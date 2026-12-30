@@ -3,10 +3,13 @@
  * it: the running jobs' records and areas, and what the last start was told (src/job-rules.ts). Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { codingJobCount } from './eva-jobs.ts';
+import type { Switches } from './config-switches.ts';
+import { REPAIR_STEP, repairWait } from './at-work.ts';
 import { repoJobs, type receiptJob } from './job-neighbours.ts';
 import { jobWait, type JobWait } from './job-rules.ts';
 import type { WorkGraphNode } from './live-index.ts';
+import { placesForJobs } from './places.ts';
+import { repairsOff } from './repair-day.ts';
 
 /** A coding job beside which a step would start. */
 export interface RunningBeside extends ReturnType<typeof receiptJob> {
@@ -18,7 +21,12 @@ const jobsOf = (running: readonly RunningBeside[]) => running.map((r) => r.id).j
 const HELD_FILES_MS = 5 * 60_000;
 
 export class BesideJobs {
-  private readonly deps: { db: DatabaseSync; repos(): readonly string[]; jobsPerRepo(): number };
+  private readonly deps: {
+    db: DatabaseSync;
+    repos(): readonly string[];
+    jobsPerRepo(): number;
+    limits?(): Switches;
+  };
   constructor(deps: BesideJobs['deps']) {
     this.deps = deps;
   }
@@ -47,6 +55,11 @@ export class BesideJobs {
    */
   private readonly told = new Map<string, { wait: JobWait; jobs: string; pass: Date }>();
 
+  /** A running repair that the owner no longer wants: the repairs are off, or he paused its queue. */
+  unwanted(step: string, paused: boolean): boolean {
+    return REPAIR_STEP.test(step) && (paused || repairsOff(this.deps.db, this.deps.limits?.() ?? {}));
+  }
+
   /** Keeps what a start of `step` was told in this pass; whether the queue's next step may start instead. */
   tell(step: string, repo: string, wait: JobWait, running: readonly RunningBeside[], pass: Date): boolean {
     const all = 'unread' in wait || 'many' in wait || wait.cause === 'git-settings';
@@ -58,10 +71,12 @@ export class BesideJobs {
   held(n: WorkGraphNode, running: readonly RunningBeside[], now: Date): JobWait | null {
     const asks = this.told.get(n.repo);
     if (asks?.wait.cause === 'git-settings' && asks.pass === now) return asks.wait;
+    const repair = repairWait(this.deps.db, n.repo, n.stepId, this.deps.limits?.() ?? {});
+    if (repair) return repair;
     const wait = jobWait(n.repo, { job: '', step: n.stepId, areas: n.areas ?? [] }, running, {
       limit: this.deps.jobsPerRepo(),
       addOnlyFiles: [],
-      all: codingJobCount(this.deps.db),
+      all: placesForJobs(this.deps.db),
     });
     if (wait || !running.length) return wait;
     for (const key of [n.id, n.repo]) {

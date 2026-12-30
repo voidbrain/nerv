@@ -222,6 +222,7 @@
         "test/timeline-rows.browser.mjs",
         "test/timeline-order.browser.mjs",
         "test/timeline-providers.browser.mjs",
+        "test/new-count.browser.mjs",
         "test/timeline-days-off.browser.mjs",
         "test/timeline-session-chips.browser.mjs",
         "test/timeline-landings.browser.mjs",
@@ -275,7 +276,8 @@
         "test/workshop-plan-scroll.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/queue-needs-save.browser.mjs",
-        "test/workshop-treemap-fit.browser.mjs"
+        "test/workshop-treemap-fit.browser.mjs",
+        "test/terminal-scroll.browser.mjs"
       ],
       "families": [
         "workshop-turn",
@@ -284,7 +286,7 @@
         "waiting-state",
         "accessibility"
       ],
-      "minimumTests": 43
+      "minimumTests": 46
     },
     {
       "id": "browser-workshop-e",
@@ -401,6 +403,7 @@
       "id": "browser-workshop-i",
       "files": [
         "test/terminals-hide.browser.mjs",
+        "test/agent-names.browser.mjs",
         "test/terminal-unguarded.browser.mjs",
         "test/terminals-over-page.browser.mjs",
         "test/adoption-effect.browser.mjs",
@@ -461,6 +464,7 @@
         "test/owner-kind-marks.browser.mjs",
         "test/workshop-project-chip.browser.mjs",
         "test/reorder-follow.browser.mjs",
+        "test/planner-panel.browser.mjs",
         "test/workshop-river-landing-board.browser.mjs"
       ],
       "families": [
@@ -841,13 +845,16 @@
         "test/terminals-rejoin.browser.mjs",
         "test/git-window.browser.mjs",
         "test/git-history.browser.mjs",
-        "test/one-header.browser.mjs"
+        "test/one-header.browser.mjs",
+        "test/model-route.browser.mjs",
+        "test/workshop-river-dock.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
-        "accessibility"
+        "accessibility",
+        "workshop-river"
       ],
-      "minimumTests": 7
+      "minimumTests": 13
     },
     {
       "id": "script-plans",

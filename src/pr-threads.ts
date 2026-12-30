@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { PrNaming } from './coding-job.ts';
 import { defaultGhAsync } from './coding-job-view.ts';
 import type { ReviewClass } from './review-class.ts';
+import { PrReviews } from './pr-reviews.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -115,10 +116,13 @@ export function storedReviewClass(db: DatabaseSync | null, repo: string, pr: num
 
 export class PrThreads {
   private readonly db: DatabaseSync;
+  /** F-192-T04: NERV's own reviews of the PRs. */
+  readonly reviews: PrReviews;
   private readonly waiters = new Map<string, { labels: readonly string[]; resolve: (label: string) => void }[]>();
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(SCHEMA);
+    this.reviews = new PrReviews(db);
   }
 
   /**

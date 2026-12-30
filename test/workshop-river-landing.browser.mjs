@@ -13,7 +13,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { stackAll } from './fixtures/river-mock.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeAlone, axeRun } from './fixtures/axe.mjs';
 
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
 const WORDS = {
@@ -218,13 +218,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'the failed check opens its run',
           );
           // Review of #1925: the panel takes focus on its heading, not its close button, whose tooltip covered the facts
-          // below it; axe measures the panel as it opens, with no blur.
+          // below it; axe measures the panel as it opens, with no blur. F-261-T02: here, at 320 px, it is a sheet over the page.
           assert.equal(
             await evaluate(`document.activeElement === ${q(panel + ' .bx-tp-title')}`),
             true,
             'the panel heading takes the focus on open',
           );
-          assert.deepEqual(await evaluate(axeRun(panel)), { violations: [], undecided: [] }, 'axe on the train panel');
+          assert.deepEqual(
+            await evaluate(axeAlone(panel)),
+            { violations: [], undecided: [] },
+            'axe on the train panel',
+          );
           await evaluate(`${q(panel + ' button')}.click()`);
           await until(`!${q(panel)}`, 10000);
           assert.equal(

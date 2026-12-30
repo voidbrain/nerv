@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { databasePath } from '../src/config.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { stackAll } from './fixtures/river-mock.mjs';
@@ -61,7 +62,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         // Step 1 merged, only its closing left; step 2 skipped: queue A's batch is finished.
-        nodes: [node(1, { status: 'implemented', remainingHours: 0 }), node(2), node(3), node(4)],
+        nodes: [...measuredSteps(), node(1, { status: 'implemented', remainingHours: 0 }), node(2), node(3), node(4)],
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });

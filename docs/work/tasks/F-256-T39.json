@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T39",
+  "title": "The check of a repair's public words leaves out what is public already",
+  "goal": "Honest repairs are not stopped for words that others can read today",
+  "status": "planned",
+  "acceptance": [
+    "Found by the reader of the keepers' repairs, 2026-12-30: of the honest repairs that are checked, 19 to 24 % would be refused for words they did not bring",
+    "The check leaves out lines that the pull request it replaces already shows, and names of files and packages that main already has; everything else is checked as before",
+    "When what is public already cannot be read, nothing is left out",
+    "Failing test first in test/repair-stops.test.ts: a repair that carries such a line and such a name is pushed, one that adds the same word in a new line is not"
+  ],
+  "dependsOn": [
+    "F-256-T13"
+  ],
+  "resources": [
+    "src/repair-push.ts",
+    "src/keeper-repair.ts",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "prs": [
+    {
+      "pr": 3114,
+      "note": "step planned"
+    }
+  ]
+}

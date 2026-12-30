@@ -97,10 +97,10 @@ test("F-185-T23: a batch takes the first step's record and area, in order, up to
     node('C1', { placement: 4, area: 'docs', parent: 'F-1', agentHours: 1 }),
     node('A3', { placement: 5, area: 'river', parent: 'F-4', agentHours: 2 }),
   ];
-  // With a 6-hour cap at a ratio of 1.5: A1 (3 h), A2 (3 h); C1 shares A1's record but would pass the cap.
-  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 6, ratio: 1.5 })), ['A1', 'A2']);
+  // With a 4-hour cap: A1 (2 h), A2 (2 h); C1 shares A1's record but would pass the cap.
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 4 })), ['A1', 'A2']);
   // A larger cap: the whole river area and A1's record, never the unrelated chat step.
-  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 20, ratio: 1 })), ['A1', 'A2', 'C1', 'A3']);
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 20 })), ['A1', 'A2', 'C1', 'A3']);
   // The next batch starts from the next step in order: the chat step.
   assert.deepEqual(
     ids(freezeBatch(nodes, { taken: new Set(['alpha:A1', 'alpha:A2', 'alpha:A3', 'alpha:C1']), hours: 6 })),

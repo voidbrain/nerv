@@ -35,8 +35,8 @@ import {
   type AllowedCodingRepo,
 } from './coding-job.ts';
 import { defaultAutoUpdatePolicy } from './update-policy.ts';
+import { nightsWithout } from './update-postponed.ts';
 import { startAutoUpdateScheduler, UPDATE_SCHEDULE_FILE, updateScheduleFile } from './update-scheduler.ts';
-import { newestGreenRevision } from './update-green.ts';
 import { buildInfo, checkRevisionSkew, type BuildInfo } from './build.ts';
 import type { UpdateControl } from './server-update.ts';
 import { clickNamedControl } from './browser-control.ts';
@@ -146,7 +146,7 @@ import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
-import { reportUpdaterResult } from './updater-result.ts';
+import { newestUntried, startUpdaterRole } from './updater-start.ts';
 import { listenPanel, makePanelServer, panelAddress } from './panel-server.ts';
 import { serviceMove } from './install-move-cli.ts';
 import { updateCommand } from './update-cli.ts';
@@ -891,7 +891,7 @@ try {
             denied: [home, installFolder(homedir())],
           });
           const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
-          runtime.startKeepers(gitPlaces);
+          runtime.startKeepers(gitPlaces, undefined, () => kaji?.peerUsage() ?? {});
           terminals = new Terminals({
             folders,
             finished: finishedNow(gitPlaces),
@@ -1021,12 +1021,16 @@ try {
               readPolicy: () => control.readPolicy(),
               check: (channel) => control.check(channel),
               evaluate: (input) => control.evaluate(input),
-              newestGreen: (installed) => newestGreenRevision(installed),
+              newestGreen: (installed) => newestUntried(runtime.updater, installed),
               saved: updateScheduleFile(join(home, UPDATE_SCHEDULE_FILE)),
               notify: (message, options) => runtime.notice(message, options),
               failures: failureTracker(join(home, FAILURES_FILE), (message, level) =>
                 runtime.notice(message, { level }),
               ),
+              nights: (night) => {
+                const { timeZone, language } = readConfig(home);
+                return nightsWithout(home, { ...night, timeZone, language });
+              },
               settings: () => {
                 const live = readConfig(home);
                 return { timeZone: live.timeZone, language: live.language, target: live.base.id };
@@ -1036,20 +1040,7 @@ try {
             })
           : undefined;
         runtime.setUpdatePostpone((text) => updates?.scheduler.postpone(text));
-        // B-108-T02: report the result the outside updater left (Update now, the scheduled apply, a terminal run): the
-        // update restarts this service before the updater finishes, so look every 30 s, report once.
-        const updaterReport = setInterval(() => {
-          const live = readConfig(home);
-          void reportUpdaterResult(
-            home,
-            (message, level) => runtime.notice(message, { level }),
-            live.language === 'it' ? 'it' : 'en',
-            live.timeZone,
-          ).catch((error) =>
-            console.error(`Updater result: ${error instanceof Error ? error.message : String(error)}`),
-          );
-        }, 30_000);
-        updaterReport.unref();
+        const updater = startUpdaterRole({ runtime, home, apps, control, port: config.port });
         // B-493-T10: what an agy job left running when NERV was killed. No test looks at this machine's programs.
         if (process.platform === 'darwin' && !underTestRunner())
           void lookAgain(
@@ -1069,7 +1060,7 @@ try {
           // First: macOS kills the service 5 seconds after its signal, and the session would work on (B-608-T04).
           runtime.nervous.stopResumes();
           updates?.stop();
-          clearInterval(updaterReport);
+          updater.stop();
           stopIdleWatch?.();
           stopAgyUsage?.();
           stopPrintEnds();

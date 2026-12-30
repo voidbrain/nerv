@@ -1,6 +1,10 @@
 // F-256-T14: the live rules map: each project's rules and what stands behind each, read at the commit of its main in the
 // live index's clone. What cannot be read says why, and is never 0 or green. Neutral invented data.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { ruleId } from '../tools/check-rules.mjs';
@@ -239,4 +243,33 @@ describe('the rules map', () => {
       store.close();
     }
   });
+});
+
+// The first call after NERV's update of 30 December 2026 was cut: a git call for each page of twelve projects took 26 s,
+// and the server closes a request after 15.
+const posix = { skip: process.platform === 'win32' && 'the git that counts is a shell script' };
+it('F-256-T18: a project with many pages is read with as few git calls as one with a single page', posix, async () => {
+  const bin = mkdtempSync(join(tmpdir(), 'nerv-rules-git-'));
+  const calls = join(bin, 'calls');
+  const real = execFileSync('/usr/bin/which', ['git'], { encoding: 'utf8' }).trim();
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\necho x >> '${calls}'\nexec '${real}' "$@"\n`, { mode: 0o755 });
+  const pages = Object.fromEntries(
+    Array.from({ length: 30 }, (_, i) => [`docs/agents/page-${i}.md`, `# Page ${i}\n\n- Invented – ünïcode ${i}.\n`]),
+  );
+  fixture.commit('one-page', files(answers, shared));
+  fixture.commit('many-pages', { ...files(answers, shared), ...pages });
+  const path = process.env['PATH'];
+  process.env['PATH'] = `${bin}:${path}`;
+  try {
+    const count = async (repo: string) => {
+      rmSync(calls, { force: true });
+      const [project] = await read(health(repo));
+      assert.ok(project && 'counts' in project, JSON.stringify(project));
+      return readFileSync(calls, 'utf8').length;
+    };
+    assert.equal(await count('many-pages'), await count('one-page'));
+  } finally {
+    process.env['PATH'] = path;
+    rmSync(bin, { recursive: true, force: true });
+  }
 });

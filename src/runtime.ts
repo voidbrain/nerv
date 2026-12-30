@@ -62,7 +62,7 @@ import {
   type ScheduleSettings,
 } from './config.ts';
 import { ApiCreditSpend, creditBackAt } from './claude-sdk-runner.ts';
-import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
+import { CommonSettingsRefused, clearBaseOverride, type CommonSettingsService } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
@@ -149,14 +149,7 @@ import type {
   LiveIndexSearchView,
   LiveIndexView,
 } from './live-index.ts';
-import {
-  proposeAreaEditFromOrigin,
-  proposeFromOrigin,
-  proposePositionsFromOrigin,
-  proposeNotesFromOrigin,
-  proposeNewRecordFromOrigin,
-  showPositionsFromOrigin,
-} from './solution-order-job.ts';
+import { offLoop } from './off-loop.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
 import { suggestRunnersFromEvidence } from './step-runner.ts';
 import { parsePositionsRequest, withOpenPins, type PositionsProposal } from './workshop-positions.ts';
@@ -206,10 +199,12 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
-import { keeperReaders } from './keeper-readers.ts';
-import { KeeperWatch } from './keeper-watch.ts';
-import { rounds, watchesHere } from './watch-rounds.ts';
-import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
+import { keeperTasks, lastPlan, repairSteps } from './keeper-tasks.ts';
+import { machineSources, startMachineKeeper } from './machine-sources.ts';
+import { roleTimesNow } from './role-stalls.ts';
+import { rounds, ticks, watchesHere } from './watch-rounds.ts';
+import type { LandingZoneReader, LandingZoneView } from './landing-zone.ts';
+import { landingReader } from './landing-reader.ts';
 import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
@@ -223,6 +218,7 @@ import {
 } from './queue-store.ts';
 import { OutsideAgents } from './outside-agents.ts';
 import { prWatchOf } from './pr-wait.ts';
+import { mayMergeOf } from './review-gate.ts';
 import { QueueSupervisor, verifyWiring, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
@@ -247,13 +243,13 @@ import { ChangeExplanations, explainChange } from './change-explain.ts';
 import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
-import { featureHeard, type BaseHealth, type HeardHealth, type PeerVerdict } from './kaji-link.ts';
-import type { RegistryPort, RunItem, VerdictAsk } from './kaji-link.ts';
+import { featureHeard, type PeerVerdict, type RunItem, type VerdictAsk } from './kaji-link.ts';
+import type { BaseHealth, HeardHealth, HeardUsage, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
   HealthSampleStore,
-  evaluateHealthWarnings,
+  healthSnapshot,
   validateHealthThresholds,
   type HealthMetricsSnapshot,
   type HealthThresholds,
@@ -464,6 +460,7 @@ export class Runtime implements StoreApi {
     return (await this.nervous.call('reminders.done', { id })) as boolean;
   }
   prWatch = prWatchOf(this); // F-173-T07
+  mayMerge = mayMergeOf(this); // F-241-T06
   async showList(name: string) {
     return (await this.nervous.call('lists.show', { list: name })) as ReturnType<
       import('./lists.ts').ListStore['show']
@@ -686,10 +683,16 @@ export class Runtime implements StoreApi {
     })).start(everyMs);
   }
   /** The lanes' database, on the same connection as the order draft. */
-  private laneDb(): DatabaseSync {
+  laneDb(): DatabaseSync {
     this.orderDrafts();
     return this.healthDb!;
   }
+  askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
+  private settings = (): Partial<ReturnType<typeof readConfig>> => (this.home ? readConfig(this.home) : {});
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, () => ownerLanguage(this.home));
+  private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
+  plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
+  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings()); // F-256-T15
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
@@ -705,7 +708,7 @@ export class Runtime implements StoreApi {
         ...this.queues().heldSteps(view.graph.nodes, new Date(), { openPrs }).taken,
         ...new Lanes(this.laneDb()).held(),
       ]);
-      const repos = new Set((this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id));
+      const repos = new Set(this.codingRepoIds());
       refs = nextLaneRefs(view.graph.nodes, next, { taken, repos });
       if (!refs.length)
         throw new Error(`No ${next.category} step is ready for an agent${next.repo ? ` in ${next.repo}` : ''}.`);
@@ -1230,12 +1233,10 @@ export class Runtime implements StoreApi {
   prReviewClass = (repo: string, pr: number) => storedReviewClass(this.landingDb(), repo, pr);
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
   landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
-    // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
-    const own = () => readOwnLandings(this.landingDb());
-    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, own, this.prReviewClass);
+    this.landingTrains ??= landingReader(() => this.landingDb());
     return this.landingTrains.read(
       {
-        allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+        allowlist: this.codingRepoIds,
         solution: async () => {
           const view = await this.liveIndexGraph();
           if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
@@ -1253,7 +1254,7 @@ export class Runtime implements StoreApi {
       repo,
       pr,
       {
-        allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+        allowlist: this.codingRepoIds,
         solution: async () => {
           const view = await this.liveIndexGraph();
           if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
@@ -1293,20 +1294,23 @@ export class Runtime implements StoreApi {
       throw new Error(
         'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
       );
-    return proposeFromOrigin({ checkout, ...parseReorderRequest(input) });
+    return await offLoop('proposeFromOrigin', { checkout, ...parseReorderRequest(input) });
   }
   /** F-164-T26: the pins (B-630: the closed ones left out), area positions and area order as origin has them now. */
   async liveIndexPositions() {
-    return withOpenPins(showPositionsFromOrigin({ checkout: this.solutionCheckout() }), await this.liveIndexGraph());
+    const view = await offLoop('showPositionsFromOrigin', { checkout: this.solutionCheckout() });
+    return withOpenPins(view, await this.liveIndexGraph());
   }
   async proposePositions(input: unknown): Promise<PositionsProposal> {
-    return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposePositionsFromOrigin', { checkout, ...parsePositionsRequest(input) });
   }
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
   async proposeNotes(
     input: unknown,
   ): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }> {
-    return proposeNotesFromOrigin({ checkout: this.solutionCheckout(), ...parseNotesPrRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeNotesFromOrigin', { checkout, ...parseNotesPrRequest(input) });
   }
   /**
    * F-185-T03: a runner proposed for steps from the Gauntlet coding pack (F-155 selector, the CLI's 0.9 threshold and
@@ -1319,10 +1323,12 @@ export class Runtime implements StoreApi {
   async proposeNewRecord(
     input: unknown,
   ): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }> {
-    return proposeNewRecordFromOrigin({ checkout: this.solutionCheckout(), ...parseNewRecordRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeNewRecordFromOrigin', { checkout, ...parseNewRecordRequest(input) });
   }
   async proposeAreaEdit(input: unknown): Promise<AreaEditProposal> {
-    return proposeAreaEditFromOrigin({ checkout: this.solutionCheckout(), ...parseAreaEditRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeAreaEditFromOrigin', { checkout, ...parseAreaEditRequest(input) });
   }
   private solutionCheckout(): string {
     const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
@@ -1701,29 +1707,10 @@ export class Runtime implements StoreApi {
     this.linkMetricsProvider = provider;
   }
   healthMetrics(): HealthMetricsSnapshot {
-    const recentSamples = (() => {
-      if (this.database === ':memory:') return [];
-      const db = new DatabaseSync(this.database);
-      try {
-        db.exec('PRAGMA busy_timeout = 5000');
-        return new HealthSampleStore(db).list(60);
-      } finally {
-        db.close();
-      }
-    })();
-    const latestSample = recentSamples[0] ?? null;
-    const links = this.linkMetricsProvider ? this.linkMetricsProvider() : [];
     const thresholds = this.home
       ? (readConfig(this.home).health?.thresholds ?? this.memoryHealthThresholds)
       : this.memoryHealthThresholds;
-    const warnings = evaluateHealthWarnings(latestSample, links, thresholds);
-    return {
-      latestSample,
-      recentSamples,
-      links,
-      thresholds,
-      warnings,
-    };
+    return healthSnapshot(this.database, this.linkMetricsProvider?.() ?? [], thresholds);
   }
   setHealthThresholds(thresholds: unknown): HealthThresholds {
     if (this.home) return persistHealthThresholds(this.home, thresholds);
@@ -1786,17 +1773,16 @@ export class Runtime implements StoreApi {
     return this.scheduleSettings();
   }
   private common?: CommonSettingsService;
-  /** F-110-T05: set by `serve` on a linked base; without it the settings routes write config.json as before. */
+  /** F-110-T05/T09: common settings on a linked base (without it the settings routes write config.json as before). */
   useCommonSettings(service: CommonSettingsService): void {
     this.common = service;
   }
-  async commonSettings(): Promise<CommonSettingsView | undefined> {
-    return this.common?.view();
-  }
-  async setCommonSettings(values: unknown): Promise<{ seq: number; took: number }> {
+  commonSettings = async () => this.common?.view();
+  async setCommonSettings(values: unknown) {
     if (!this.common) throw new CommonSettingsRefused(404, 'not_linked', 'this base is not on the Kaji line.');
     return this.common.change(values);
   }
+  clearCommonOverride = (k: unknown) => clearBaseOverride(this.common, k, this.home, () => this.scheduleSettings());
   /** F-110-T05: a schedule saved from this base's dashboard is its override when it differs from the one in force. */
   overrideUpdateSchedule(schedule: UpdateSchedule | undefined): void {
     if (!this.home || !this.common || !schedule) return;
@@ -2041,8 +2027,8 @@ export class Runtime implements StoreApi {
   async health() {
     return this.routesController.health();
   }
-  async doctor() {
-    return this.routesController.doctor();
+  async doctor(options?: { refresh?: boolean }) {
+    return this.routesController.doctor(options);
   }
   private healthDb?: DatabaseSync;
   /** F-090-T11: a coding job's view data (PR, checks, comments, diff, docs, file tree) over config codingRepos. */
@@ -2211,13 +2197,11 @@ export class Runtime implements StoreApi {
   }
   /** B-439-T06: each runner's newest queue job start, on this process's own connection (the Runtime has no `db`). */
   runnerLastStarts(): Map<string, string> {
-    this.orderDrafts();
-    return runnerLastStarts(this.healthDb!);
+    return runnerLastStarts(this.laneDb());
   }
   /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage. */
   codexLimitHit(): CodexLimitHit | null {
-    this.orderDrafts();
-    return codexLimitHit(this.healthDb!);
+    return codexLimitHit(this.laneDb());
   }
   /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
   agyUsage() {
@@ -2279,7 +2263,7 @@ export class Runtime implements StoreApi {
     const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
     // F-252-T01: a verify queue freezes only implemented steps whose work merged.
     return readQueueNext(
-      { home: this.home, toolsProcess: () => this.toolsProcess() },
+      { home: this.home, toolsProcess: () => this.toolsProcess(), first: () => this.repairs().first() },
       q,
       queue,
       run?.steps ?? [],
@@ -2325,7 +2309,7 @@ export class Runtime implements StoreApi {
       settings: () => this.forecastSettings().get(),
       nodes: async () => {
         const view = await this.liveIndexGraph();
-        return view.state === 'ready' ? view.graph.nodes : null;
+        return view.state === 'ready' ? [...this.repairs().first(), ...view.graph.nodes] : null;
       },
       repos: () => (config()?.codingRepos ?? []).map((r) => r.id),
       queueRunner: () => config()?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
@@ -2335,7 +2319,7 @@ export class Runtime implements StoreApi {
         const n = this.stepNotes()
           .list()
           .find((x) => x.ref === ref);
-        return n && `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}`;
+        return n ? `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}` : this.repairs().note(ref);
       },
       approval: (id) =>
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
@@ -2355,8 +2339,7 @@ export class Runtime implements StoreApi {
       next: (queue) => this.queueNext(queue),
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
-      // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
-      // B-540: gh may take 30 s for each read (src/queue-land.ts), so the usual 5 s is too short; nothing waits on this.
+      // B-441-T12: over the open-PR limit, the lander lands the green PRs. B-540: gh may take 30 s for each read.
       landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }, 120_000) as Promise<LandGreenResult>,
       // F-185-T39: it reads GitHub, fetches and pushes, one PR at a time; nothing waits on this.
       openSweepPr: (repo) =>
@@ -2377,6 +2360,7 @@ export class Runtime implements StoreApi {
       // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
       branchPrs: (repo, branch) => branchPrs(repo, branch),
       jobsPerRepo: () => config()?.codingJobsPerRepo ?? DEFAULT_JOBS_PER_REPO,
+      limits: this.settings,
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
       notify: (message, level) => this.notice(message, { level }),
@@ -2395,6 +2379,7 @@ export class Runtime implements StoreApi {
       ...(home
         ? {
             freeGB: this.testFreeGB ?? (() => freeGB(home)),
+            overload: (now: Date) => this.machine?.keeper.overload(now) ?? null,
             sweep: async (repo: string) => {
               const found = config()?.codingRepos?.find((r) => r.id === repo);
               return found && (await sweepRepo(found.localPath, undefined, found.defaultBranch));
@@ -2447,21 +2432,31 @@ export class Runtime implements StoreApi {
   private stallTimer?: NodeJS.Timeout;
   /** F-191-T17: whether this base is the active main (coordinator lease); set by startStallWatch. */
   private stallAuthority?: (() => boolean) & { close(): void };
-  private keeperTimer?: NodeJS.Timeout;
-  /** F-256-T12: the project keepers' look, on the base that watches for stalls (startStallWatch). */
-  startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000) {
-    const known = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
-    const readers = keeperReaders({ index: this, folders, known });
-    const keepers = new KeeperWatch(this.laneDb(), readers, () => this.scheduleSettings().timeZone);
-    this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && keepers.tick(), everyMs);
+  private keeperTimer?: NodeJS.Timeout; // F-256-T12, F-256-T16: keepers and researcher, on the base that watches for stalls
+  startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000, usage?: () => Record<string, HeardUsage>) {
+    const all = keeperTasks(this.laneDb(), this, folders, this.codingRepoIds);
+    this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && ticks(all), everyMs);
+    if (!this.home || !usage) return;
+    const sources = machineSources(
+      this.home,
+      readConfig(this.home).base.id,
+      () => this.bases(),
+      usage,
+      this.testFreeGB,
+    );
+    const timeZone = () => this.scheduleSettings().timeZone;
+    this.machine ??= startMachineKeeper(this.laneDb(), sources, timeZone, () => this.watchesHere(), everyMs);
   }
-  private watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
+  private machine?: ReturnType<typeof startMachineKeeper>;
+  /** F-256-T19: what the keeper of the machine last read of each base; null: it does not run here. */
+  machines = () => this.machine?.keeper.view() ?? null;
+  updater?: import('./updater-role.ts').Updater; // F-256-T18: set by src/updater-start.ts
+  watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
   async checkStalls(now = new Date()): Promise<string[]> {
     // F-191-T17: only the active main checks and says stalls; a standby would read the same sources and say them twice.
     if (!(await this.watchesHere())) return [];
-    this.orderDrafts();
-    const db = this.healthDb!;
+    const db = this.laneDb();
     const timeZone = this.scheduleSettings().timeZone;
     const sources = {
       db,
@@ -2470,10 +2465,11 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       queueHealth: () => this.queueHealth(),
+      roles: () => this.roleTimes(),
       updater: () => (this.home ? readUpdaterStatus(this.home) : null),
-      // F-170-T15: the night queues live in the queue state, beside the settings.
+      // F-170-T15: the night queues live beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
-      allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+      allowlist: this.codingRepoIds,
     };
     return checkStalls({
       ledger: (this.stallLedger ??= new StallLedger(db)),
@@ -2537,6 +2533,7 @@ export class Runtime implements StoreApi {
       this.stallTimer = undefined;
       if (this.keeperTimer) clearInterval(this.keeperTimer);
       this.keeperTimer = undefined;
+      clearInterval(this.machine?.timer);
       this.stallLedger = undefined;
       this.stallAuthority?.close();
       this.stallAuthority = undefined;

@@ -1,9 +1,10 @@
+import type { MergeCheckApi } from './review-gate.ts';
 import type { ChatOptions } from './chat-options.ts';
 import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import { slicedPlateRefusal } from './print-answer.ts';
 import type { PeerApproval } from './peer-approval.ts';
-import type { CommonSettingsView } from './common-settings.ts';
+import type { ClearedOverride, CommonSettingsView } from './common-settings.ts';
 import type { CodingJobView } from './coding-job-view.ts';
 import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
@@ -84,10 +85,7 @@ export function withRemoteResults(reply: string, results: string[], lang: 'it' |
   if (unsure) return `${words.unsure}\n${results.join('\n')}\n\n${reply}`;
   return `${reply}\n\n${results.join('\n')}`;
 }
-/**
- * F-087-T16: a resume on the base with the printer. That base says in words what the printer confirmed; a refusal keeps
- * its reason; anything else may have reached the printer.
- */
+/** F-087-T16: a resume on the printer's base, in that base's words. A refusal keeps its reason. The rest may have run. */
 function resumeOutcomeText(base: string, result: Record<string, unknown>, language: 'it' | 'en'): string {
   const words = printerControlWords(language);
   const line = (result.result as { line?: unknown } | undefined)?.line;
@@ -229,7 +227,7 @@ export interface OwnerAction {
 
 export type ActReply = ActResult & { casperError?: string };
 
-export interface StoreApi extends ChatHistoryApi {
+export interface StoreApi extends ChatHistoryApi, MergeCheckApi {
   /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
@@ -412,7 +410,7 @@ export interface StoreApi extends ChatHistoryApi {
     patch: { title?: string; due?: string; kind?: string; end?: string | null },
   ): Reminder | undefined | null | Promise<Reminder | undefined | null>;
   cancel(id: string): boolean | Promise<boolean>;
-  /** B-170: the owner marked a delivered reminder done; false when it is not delivered, cancelled or unknown. */
+  /** B-170: the owner marked it done; false when it is not delivered, cancelled or unknown. */
   reminderDone?(id: string): boolean | Promise<boolean>;
   prWatch?(repo: string, prs: number[], ttlMs: number): string | Promise<string>;
   showList?(name: string): ListView | null | Promise<ListView | null>;
@@ -476,7 +474,7 @@ export interface StoreApi extends ChatHistoryApi {
   listPushSubscriptions?(): Promise<PushSubscriptionRecord[]> | PushSubscriptionRecord[];
   pushStatus?(): Promise<{ subscribed: boolean; count: number }> | { subscribed: boolean; count: number };
   inbox(): unknown | Promise<unknown>;
-  doctor(): object | Promise<object>;
+  doctor(options?: { refresh?: boolean }): object | Promise<object>;
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
   /** F-142-T04: of these requests or cards, those whose words stay on this computer (src/kept-here.ts). */
@@ -595,10 +593,10 @@ export interface StoreApi extends ChatHistoryApi {
   scheduleSettings?(): ScheduleSettings | Promise<ScheduleSettings>;
   /** F-110-T04: brief time, time zone and Telegram freshness; every given field is checked before any is saved. */
   setScheduleSettings?(patch: unknown): ScheduleSettings | Promise<ScheduleSettings>;
-  /** F-110-T05: whether this base is main and where each common setting's value comes from; none when not linked. */
+  /** F-110-T05/T09: common settings view, main-base edit, and clearing one base override (none when not linked). */
   commonSettings?(): Promise<CommonSettingsView | undefined>;
-  /** F-110-T05, main base only: the owner's edit of the values every base shares, signed and pushed. */
   setCommonSettings?(values: unknown): Promise<{ seq: number; took: number }>;
+  clearCommonOverride?(key: unknown): Promise<ClearedOverride>;
   languageSettings?(): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   setLanguage?(language: unknown): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   genericPilot?(): Pilot | Promise<Pilot>;

@@ -2,8 +2,8 @@
  * F-185-T39 (owner 2026-12-19, F-185-T38: no approval card): the nervous side of the closing sweep's records-only PR.
  * It closes the steps `SweepPrs` holds for a repository, each only as the remote's main has it at that moment, in one
  * commit built with no worktree. Then it goes the way of a job's PR: the gate, the Ledger, the bound commit and
- * `coding.push_pr`, approved with the owner's decision as its source. It never merges, and automatic landing takes no
- * such source (src/auto-land.ts). Plain TypeScript.
+ * `coding.push_pr`, approved with the owner's decision as its source. It never merges: the
+ * lander role does (src/landing-duty.ts), while the PR changes the backlog only. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -26,7 +26,7 @@ import { changedPaths, folderAt, rootFile, verifiedObject, type GitRead } from '
 /** The approval's source: the owner's standing answer of 2026-12-19 (F-185-T38). */
 export const SWEEP_SOURCE = 'decision:closing-sweep-pr';
 /** NERV's own sweep PRs, and the closing PRs the coordinator opens: one of them open holds the next. */
-const SWEEP_BRANCH = /^(sweep\/|bot\/close-steps-)/;
+export const SWEEP_BRANCH = /^(sweep\/|bot\/close-steps-)/;
 const STEP = /^[A-Z]-\d{3,}-T\d{2,}$/;
 /**
  * The one thing that lets NERV close a step: its last dated line ends with this sentence, which whoever built it writes

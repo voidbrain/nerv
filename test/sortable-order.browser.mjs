@@ -17,6 +17,7 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { parseReorderRequest } from '../src/solution-order.ts';
 import { proposeFromOrigin } from '../src/solution-order-job.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import {
   advanceRemoteOrder,
@@ -48,6 +49,7 @@ test(
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
+        ...measuredSteps(),
         { id: 'alpha:F-001', repo: 'alpha', dependsOn: [] },
         { id: 'alpha:F-003', repo: 'alpha', dependsOn: ['alpha:F-001'] },
         // B-197: open work the order does not place (one record, two steps) and a done record never listed.

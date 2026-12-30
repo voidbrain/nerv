@@ -10,7 +10,8 @@
     "The coordinator gets the numbers and a proposed limit; if 3 is too low for normal claude jobs, that is said",
     "2026-12-24, kept implemented: the numbers in the history cover cost only. Missing per runner and model: median, 90th and 95th percentile and maximum of the tokens, and the same of the minutes (only the longest job is given); or the coordinator records that cost alone is enough",
     "2026-12-26, read on main: the step stays open. Left: Median, 90th and 95th percentile and maximum of tokens and minutes per runner and model, or the coordinator's note that cost is enough.",
-    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. Minutes from the start to the end of each job, from NERV's job history (read only, no job text), median / 90th / 95th / most: queue claude-sdk sonnet, 323 jobs, 1.8 / 4.8 / 6.0 / 30; queue claude sonnet, 217, 2.6 / 9.3 / 13.1 / 31; queue claude default model, 106, 3.8 / 15.5 / 25.3 / 463; other claude-sdk, 83, 2.5 / 5.8 / 7.4 / 31; queue codex, 11, 0.2 / 1.5 / 3.5 / 3.5. Tokens in thousands: queue claude sonnet, 85 jobs, 951 / 4,493 / 6,001 / 7,857; default model, 57, 1,895 / 3,103 / 3,465 / 3,931. Left: the claude-sdk and codex jobs kept no tokens, so they cannot be measured afterwards; the coordinator says that this is enough."
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. Minutes from the start to the end of each job, from NERV's job history (read only, no job text), median / 90th / 95th / most: queue claude-sdk sonnet, 323 jobs, 1.8 / 4.8 / 6.0 / 30; queue claude sonnet, 217, 2.6 / 9.3 / 13.1 / 31; queue claude default model, 106, 3.8 / 15.5 / 25.3 / 463; other claude-sdk, 83, 2.5 / 5.8 / 7.4 / 31; queue codex, 11, 0.2 / 1.5 / 3.5 / 3.5. Tokens in thousands: queue claude sonnet, 85 jobs, 951 / 4,493 / 6,001 / 7,857; default model, 57, 1,895 / 3,103 / 3,465 / 3,931. Left: the claude-sdk and codex jobs kept no tokens, so they cannot be measured afterwards; the coordinator says that this is enough.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented. Left: the coordinator says whether cost and minutes are enough: the claude-sdk and codex jobs kept no tokens, so theirs cannot be measured afterwards."
   ],
   "dependsOn": [],
   "resources": [
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0.25 h agent remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 0.5
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
   },
   "category": "research",
   "prs": [
@@ -51,6 +52,10 @@
     {
       "pr": 2888,
       "note": "read, kept"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
   ],
   "areas": [

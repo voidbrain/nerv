@@ -24,6 +24,7 @@ import type { WorkGraphData } from '../../src/live-index.ts';
 import { stepState, stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { repoMark } from '../../src/workshop-cards.ts';
 import { ForecastStore } from './forecast-store.ts';
+import { noDateText } from './measured-words.ts';
 import { Language } from './language.ts';
 import { MoreRows } from './more-rows.ts';
 import { PAGE, windowLine } from './work-graph-pages.ts';
@@ -63,6 +64,9 @@ function readProject(): string {
         />
       </div>
       <p class="bl-what">{{ all() ? t().blWhatAll : t().blWhat }}</p>
+      @if (noDate(); as none) {
+        <p class="bl-what" data-testid="bl-no-date">{{ t().blColEnds }}: {{ none }}</p>
+      }
       @if (rows().length > size) {
         <p class="bl-what" data-testid="wg-window-pos" aria-live="polite">{{ windowText() }}</p>
       }
@@ -205,12 +209,16 @@ export class BacklogView {
     const own = ids.filter((id) => id !== ALL_PROJECTS);
     return ids.includes(this.pick()) ? this.pick() : (own[0] ?? '');
   });
-  protected readonly rows = computed(() => {
-    const g = this.graph();
-    const { speed, settings } = this.store.plan(g.nodes, this.now);
-    const f = forecast(g.nodes, settings, speed, this.now);
-    return backlogRows(g.records, g.nodes, f, this.project());
+  private readonly planned = computed(() => {
+    const { nodes } = this.graph();
+    const { speed, settings } = this.store.plan(nodes, this.now);
+    return forecast(nodes, settings, speed, this.now);
   });
+  /** F-258-T10: why no record says when it ends. */
+  protected readonly noDate = computed(() => noDateText(this.planned(), this.language.lang()));
+  protected readonly rows = computed(() =>
+    backlogRows(this.graph().records, this.graph().nodes, this.planned(), this.project()),
+  );
   protected readonly open = computed(() => this.rows().filter((r) => !r.done));
   protected readonly done = computed(() => this.rows().filter((r) => r.done));
   /** F-201-T01: at 640 px or less (the Workshop's phone width) the table reflows to the list of disclosures. */

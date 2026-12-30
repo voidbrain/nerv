@@ -1345,6 +1345,17 @@
       ]
     },
     {
+      "id": "health-row",
+      "what": "One line of Health: its label, tone, words and hint",
+      "truth": "Written once, in src/health-view.ts",
+      "module": "src/health-view.ts",
+      "repeats": [],
+      "file": "src/health-view.ts",
+      "names": [
+        "HealthRow"
+      ]
+    },
+    {
       "id": "health-samples",
       "what": "Local-only bounded store for process health samples (memory, CPU, event-loop delay, poll counts)",
       "truth": "Written once, in src/health-samples.ts",
@@ -1790,6 +1801,17 @@
       ]
     },
     {
+      "id": "route-decision",
+      "what": "What the router decided for one model call: route, model and a reason code per hop",
+      "truth": "Written once, in src/route-decision.ts",
+      "module": "src/route-decision.ts",
+      "repeats": [],
+      "file": "src/route-decision.ts",
+      "names": [
+        "RouteDecision"
+      ]
+    },
+    {
       "id": "model-view",
       "what": "what the page and the base say to each other about a dropped model",
       "truth": "Written once, in src/model-view.ts",
@@ -2228,6 +2250,39 @@
         "Pattern",
         "Policy",
         "Trust"
+      ]
+    },
+    {
+      "id": "landing-round",
+      "what": "what the lander role did in each project: its last round, why each open pull request waits, repairs, lander runs and the proof of each landing (F-192-T06)",
+      "truth": "Written once, in src/landing-rounds.ts",
+      "module": "src/landing-rounds.ts",
+      "repeats": [],
+      "file": "src/landing-rounds.ts",
+      "names": [
+        "LandingRounds"
+      ]
+    },
+    {
+      "id": "landing-pr",
+      "what": "an open pull request as the lander role reads it through GitHub's REST interface, and why it may not land (F-192-T06)",
+      "truth": "Written once, in src/landing-prs.ts",
+      "module": "src/landing-prs.ts",
+      "repeats": [],
+      "file": "src/landing-prs.ts",
+      "names": [
+        "LandingPrs"
+      ]
+    },
+    {
+      "id": "flake-rerun",
+      "what": "the known unsteady tests, and the one rerun of a check that failed on them (B-441-T13)",
+      "truth": "Written once, in src/flaky-rerun.ts",
+      "module": "src/flaky-rerun.ts",
+      "repeats": [],
+      "file": "src/flaky-rerun.ts",
+      "names": [
+        "FlakeRerunner"
       ]
     },
     {
@@ -4235,6 +4290,33 @@
       ]
     },
     {
+      "id": "project-roles",
+      "what": "Who does what: the roles and the duties of each (F-256-T15)",
+      "truth": "Written once, in src/keeper-duties.ts, src/keeper-roles.ts and src/coding-roles.ts",
+      "module": "src/duty-types.ts",
+      "repeats": [],
+      "file": "src/duty-types.ts",
+      "names": [
+        "Duty",
+        "Enforcement",
+        "ProjectRole"
+      ]
+    },
+    {
+      "id": "role-times",
+      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15)",
+      "truth": "NERV's own database, read by src/role-times.ts",
+      "module": "src/role-times.ts",
+      "repeats": [],
+      "file": "src/role-times.ts",
+      "names": [
+        "LastDone",
+        "RoleState",
+        "RoleTimes",
+        "RunResult"
+      ]
+    },
+    {
       "id": "eva-instances",
       "what": "What GET /api/eva/instances answers",
       "truth": "Written once, in src/eva-instances.ts",
@@ -4261,8 +4343,165 @@
       ]
     },
     {
+      "id": "machine-look",
+      "what": "What the keeper of the machine read of each base: load, free disk, backups and restores tried, with the proof code reads again",
+      "truth": "NERV SQLite machine_samples and keeper_proofs, its findings in keeper_readings and keeper_findings (F-256-T19)",
+      "module": "src/machine-keeper.ts (MachineKeeper), src/keeper-proofs.ts (KeeperProofs)",
+      "repeats": [],
+      "proposal": "Keep: the one reader. The Health section takes it from here.",
+      "file": "src/machine-keeper.ts",
+      "names": [
+        "MachineSample",
+        "MachineKeeper"
+      ]
+    },
+    {
+      "id": "unit-version",
+      "what": "Which commit of each app and service runs, which is on main and passed, and how each update ended",
+      "truth": "NERV SQLite updater_runs and keeper_proofs (F-256-T18); the permission is updatePolicy.targets in config.json",
+      "module": "src/updater-role.ts (Updater), src/updater-units.ts",
+      "repeats": [],
+      "proposal": "Keep: the one reader. The Health section takes it from here.",
+      "file": "src/updater-role.ts",
+      "names": [
+        "Unit",
+        "Updater"
+      ]
+    },
+    {
+      "id": "restore-drill",
+      "what": "The last tried restore of each backup, with the check sum of the file it was made of",
+      "truth": "restore-drills.json in the data home (F-136-T02)",
+      "module": "src/restore-drill.ts (keepDrill, readDrills)",
+      "repeats": [],
+      "proposal": "Keep: the one record.",
+      "file": "src/restore-drill.ts",
+      "names": [
+        "Drill",
+        "DataFolder"
+      ]
+    },
+    {
+      "id": "finding-outcome",
+      "what": "The one outcome of each finding of the project keepers, with its proof, and its repair",
+      "truth": "NERV SQLite keeper_outcomes, keeper_repairs, keeper_tries, keeper_evidence, keeper_asks and keeper_unread (F-256-T13)",
+      "module": "src/keeper-repair.ts (KeeperRepairs), src/keeper-round.ts (KeeperRound), src/keeper-tries.ts, src/repair-evidence.ts",
+      "repeats": [],
+      "file": "src/keeper-outcome.ts",
+      "names": [
+        "OutcomeRow",
+        "Repair"
+      ]
+    },
+    {
+      "id": "finding-repairs",
+      "what": "The repairs of the keepers' findings: offered, tried, ended, stopped or kept for the owner",
+      "truth": "The same tables as finding-outcome (F-256-T13)",
+      "module": "src/keeper-repair.ts (KeeperRepairs)",
+      "repeats": [],
+      "file": "src/keeper-repair.ts",
+      "names": [
+        "KeeperRepairs"
+      ]
+    },
+    {
+      "id": "repair-evidence",
+      "what": "What NERV read for a repair before its job starts, or why there is none",
+      "truth": "NERV SQLite keeper_evidence and keeper_asks (F-256-T13)",
+      "module": "src/repair-evidence.ts (RepairEvidence), read by src/keeper-evidence.ts",
+      "repeats": [],
+      "file": "src/repair-evidence.ts",
+      "names": [
+        "RepairRead"
+      ]
+    },
+    {
+      "id": "at-work",
+      "what": "Who has a pull request or a project now: a repair, the lander, a reader or an update; and the places for model work",
+      "truth": "Read from eva_jobs, pr_reviews, landing_rounds, updater_runs and keeper_repairs; kept nowhere",
+      "module": "src/at-work.ts",
+      "repeats": [],
+      "file": "src/at-work.ts",
+      "names": [
+        "AtWork",
+        "PlacesView",
+        "Worker"
+      ]
+    },
+    {
+      "id": "repair-day",
+      "what": "What the keepers' repairs of the last 24 hours took of their limit",
+      "truth": "Worked out from the coding jobs of the repairs; kept nowhere",
+      "module": "src/repair-day.ts",
+      "repeats": [],
+      "file": "src/repair-day.ts",
+      "names": [
+        "RepairDay"
+      ]
+    },
+    {
+      "id": "config-switches",
+      "what": "The switches and limits of the keepers' repairs in config.json",
+      "truth": "config.json, read by src/config.ts",
+      "module": "src/config-switches.ts",
+      "repeats": [],
+      "file": "src/config-switches.ts",
+      "names": [
+        "RepairLimits",
+        "Switches"
+      ]
+    },
+    {
+      "id": "solution-unowned",
+      "what": "Repositories and settings that belong to no project, by name",
+      "truth": "NERV SQLite solution_unowned (F-256-T13)",
+      "module": "src/solution-look.ts (SolutionLook)",
+      "repeats": [],
+      "file": "src/solution-look.ts",
+      "names": [
+        "Unowned",
+        "SolutionLook"
+      ]
+    },
+    {
+      "id": "next-plan",
+      "what": "What GET /api/live-index/plan answers: which steps come next and what stands still, each with its reason. A common word that other files use for other things, so not held here: Plan",
+      "truth": "NERV SQLite plans (F-256-T17)",
+      "module": "src/planner.ts (PlanStore)",
+      "repeats": [],
+      "file": "src/planner.ts",
+      "names": [
+        "PlanLine",
+        "PlanStore"
+      ]
+    },
+    {
+      "id": "research-note",
+      "what": "What one round of the researcher found outside for a project, or why it failed. A common word that other files use for other things, so not held here: Note",
+      "truth": "NERV SQLite research_rounds (F-256-T16)",
+      "module": "src/researcher.ts (ResearchStore)",
+      "repeats": [],
+      "file": "src/research-round.ts",
+      "names": [
+        "Find",
+        "Outside"
+      ]
+    },
+    {
+      "id": "project-plan",
+      "what": "The steps and pages of a project's main, as the keepers and the researcher read them",
+      "truth": "Each project's docs/, in the live index's clones",
+      "module": "src/plan-reader.ts",
+      "repeats": [],
+      "file": "src/unbuilt-approvals.ts",
+      "names": [
+        "PlanPage",
+        "PlanStep"
+      ]
+    },
+    {
       "id": "schedule",
-      "what": "A schedule and its runs: the owner's, and NERV's own look of the project keepers",
+      "what": "A schedule and its runs: the owner's, and NERV's own for the project keepers and the researcher",
       "truth": "NERV SQLite schedules and schedule_runs (F-256-T03)",
       "module": "src/schedules.ts (Schedules)",
       "repeats": [],
@@ -4270,6 +4509,100 @@
       "file": "src/schedules.ts",
       "names": [
         "Schedules"
+      ]
+    },
+    {
+      "id": "pr-review",
+      "what": "NERV's own review of a pull request at one commit: who reads it, on which model, how it stands and what it found",
+      "truth": "NERV SQLite pr_reviews (F-192-T04)",
+      "module": "src/pr-reviews.ts (PrReviews)",
+      "repeats": [],
+      "proposal": "Keep: the one store; the comment on GitHub is a copy for people.",
+      "file": "src/pr-reviews.ts",
+      "names": [
+        "PrReviews",
+        "ReviewRow",
+        "ReviewVerdict",
+        "ReviewFinding"
+      ]
+    },
+    {
+      "id": "review-reads",
+      "what": "What GitHub says of a pull request that needs a review: its class, its commits, whether an approval still holds",
+      "truth": "GitHub, read at the PR's newest commit",
+      "module": "src/review-reads.ts (ReviewReads)",
+      "repeats": [],
+      "proposal": "Keep: the reviews and the gate read alike.",
+      "file": "src/review-reads.ts",
+      "names": [
+        "ReviewReads",
+        "ReviewPr"
+      ]
+    },
+    {
+      "id": "may-land",
+      "what": "Whether a pull request may land now, and why not",
+      "truth": "src/review-gate.ts, from NERV's recorded reviews, the owner's cards and GitHub (B-472, F-241-T06)",
+      "module": "src/review-gate.ts (ReviewGate)",
+      "repeats": [],
+      "proposal": "Keep: the one rule for every lander.",
+      "file": "src/may-land.ts",
+      "names": [
+        "MayLand"
+      ]
+    },
+    {
+      "id": "keeper-looks-view",
+      "what": "How a look of the machine's keeper and the version of an app or service are shown on the Health card",
+      "truth": "Worked out by src/keeper-proofs.ts and src/updater-role.ts from their records",
+      "module": "src/looks-view.ts",
+      "repeats": [],
+      "proposal": "Keep: free of Node imports, so the server and the page share it.",
+      "file": "src/looks-view.ts",
+      "names": [
+        "LookState",
+        "LookView",
+        "MachineView",
+        "RunState",
+        "UpdateRun",
+        "UnitView"
+      ]
+    },
+    {
+      "id": "keeper-proofs",
+      "what": "The hourly look of a keeper with its recorded proof",
+      "truth": "NERV SQLite, the readings each look leaves (F-256-T19)",
+      "module": "src/keeper-proofs.ts",
+      "repeats": [],
+      "proposal": "Keep: the machine's keeper and the updater prove their looks alike.",
+      "file": "src/keeper-proofs.ts",
+      "names": [
+        "HourlyLook",
+        "KeeperProofs"
+      ]
+    },
+    {
+      "id": "queue-sweeps",
+      "what": "What a queue may clear away, and when it last did",
+      "truth": "src/queue-sweeps.ts",
+      "module": "src/queue-sweeps.ts",
+      "repeats": [],
+      "proposal": "Keep: the disk keeper and the queue supervisor share it.",
+      "file": "src/queue-sweeps.ts",
+      "names": [
+        "Sweeps"
+      ]
+    },
+    {
+      "id": "newest-green",
+      "what": "The newest commit of main whose checks passed",
+      "truth": "GitHub runs of main, read by src/update-green.ts",
+      "module": "src/update-green.ts",
+      "repeats": [],
+      "proposal": "Keep: NERV's own update and the updater read alike.",
+      "file": "src/update-green.ts",
+      "names": [
+        "NewestGreen"
       ]
     }
   ],
@@ -4336,6 +4669,11 @@
     }
   ],
   "allow": [
+    {
+      "name": "NewCountNote",
+      "file": "web/src/new-count-note.ts",
+      "reason": "F-258-T10: one line that the Summary and the Timeline show, no thing of its own; what it says comes from newCount in src/work-hours.ts"
+    },
     {
       "name": "Turn",
       "file": "src/chat-summary.ts",

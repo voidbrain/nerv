@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { commonPacks, nervModelPacks, projectPacks, systemPacks } from './gauntlet.mjs';
+import { commonPacks, nervModelPacks, projectPacks, systemPacks } from './gauntlet-packs.mjs';
 
 const ledgerFile = 'evals/gauntlet/ledger.json';
 const key = (e) => `${e.pack}/${e.case} (profile ${e.profileHash ?? 'none'})`;

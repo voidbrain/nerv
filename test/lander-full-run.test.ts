@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { exitWords, Lander } from '../src/lander.ts';
+import { mayLandIn } from './fixtures/comment-approvals.ts';
 import { landGreenPrs, landGreenText } from '../src/queue-land.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'nerv-full-run-'));
@@ -38,7 +39,7 @@ ${body}`,
   return file;
 };
 /** gh's PR list: the PR with an APPROVE naming its head. */
-const pr7 = (pr: { headRefOid: string }) => [
+const pr7 = (pr: { number: number; headRefOid: string }) => [
   {
     ...pr,
     comments: [
@@ -73,7 +74,7 @@ const setup = (toolFile: string) => {
     tool: toolFile,
   });
   const land = async () => {
-    const r = await landGreenPrs('alpha', { lander, list: async () => pr7(pr) });
+    const r = await landGreenPrs('alpha', { lander, list: async () => pr7(pr), mayLand: mayLandIn(pr7(pr)) });
     await lander.settled('alpha');
     return r;
   };
@@ -147,7 +148,7 @@ appendFileSync(${JSON.stringify(runs)}, 'merged\\n');`,
   it('whose own failed check was running again when NERV looked, it is asked for once it is green', async () => {
     const { pr, lander, land } = setup(tool('exit-3-rerun', "console.log('#7: failed: check'); process.exit(3);"));
     const green = pr.statusCheckRollup;
-    const first = await landGreenPrs('alpha', { lander, list: async () => pr7(pr) });
+    const first = await landGreenPrs('alpha', { lander, list: async () => pr7(pr), mayLand: mayLandIn(pr7(pr)) });
     assert.deepEqual(first.started, [7]);
     pr.statusCheckRollup = [{ name: 'check', status: 'IN_PROGRESS', conclusion: '' }];
     await lander.settled('alpha');

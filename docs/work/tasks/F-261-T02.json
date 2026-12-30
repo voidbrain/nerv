@@ -4,13 +4,18 @@
   "parent": "F-261",
   "title": "A batch and a step open as panels in the right column, and the page does not move",
   "goal": "A batch and a step open as panels in the right column, and the page does not move",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A click on a batch or a step opens a panel at the top of the same 320 px column, above the plan panels, which stay; its close button removes it and puts focus back on what opened it; the River's columns keep their width and the page does not scroll or shift (a browser test measures both), as docs/design/river-v2/panels-open-1440.png",
     "The River no longer opens a step in the separate side sheet; the old batch panel's place and its width rules are removed. Other pages' step details are not changed here",
     "On the phone a batch or a step opens full screen, as today",
     "Failing browser tests first; en and it, axe, keyboard only; the style guide follows",
-    "A real screenshot of the built page with several repositories (en and it, 1440 and 390 px) is put side by side with the approved drawing and every difference is fixed or named, before any PR is marked ready (docs/design/river-v2/panels-open-1440.png, river-phone.png)"
+    "A real screenshot of the built page with several repositories (en and it, 1440 and 390 px) is put side by side with the approved drawing and every difference is fixed or named, before any PR is marked ready (docs/design/river-v2/panels-open-1440.png, river-phone.png)",
+    "2026-12-29: a step, a batch, a landing and a slot open as panels of the dock. Measured at 1440 px, en and it: opening a step took the River from 1029 to 581 px and moved the page's head 56 px down; now the River (1029 px), its four queues (231.5 px) and the column stay the same to the pixel for each opened and closed. Test: test/workshop-river-dock.browser.mjs, failing first",
+    "2026-12-29: on the phone a batch opened under the River, not full screen; it is now a Bricks side sheet that fills the screen. The one-line Run summary over a batch is gone: Run's own bar stays under it",
+    "2026-12-29: put side-by-side with docs/design/river-v2/panels-open-1440.png, two repositories, en and it: docs/design/river-v2/side-by-side-2026-12-30-dock-open-en-dark-1440.png and docs/design/river-v2/side-by-side-2026-12-30-dock-open-it-dark-1440.png; the phone: docs/design/river-v2/built-2026-12-30-dock-390.png. The differences left are named in docs/design/river-v2.md, \"Built: one dock of panels\"",
+    "2026-12-29, from CI on Linux: closing a panel whose opener was half out of view scrolled the River 18 px (its train, as the River opens there). The focus now goes back without a scroll; the same test covers a train, a batch and a step half out of view",
+    "2026-12-30: an opened batch, landing or slot drew a second title, frame and Close inside the dock's, and the step's head said its ID again. 🧱 Bricks:F-107-T01 adds the panels' docked form, the focus ring round the whole bar and a scroll that stays in its panel; the River takes them. test/workshop-river-dock.browser.mjs refuses a repeated title, a second frame, region or Close in each of the four panels, failing first; the pictures are taken again"
   ],
   "dependsOn": [
     "F-261-T01"
@@ -40,6 +45,10 @@
   "prs": [
     {
       "pr": 2382,
+      "note": "recorded"
+    },
+    {
+      "pr": 3062,
       "note": "recorded"
     }
   ],

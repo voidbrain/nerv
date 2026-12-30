@@ -9,6 +9,8 @@ import { batchTier, type StepTier } from './step-tier.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
 export const BATCH_SIZE = 10;
+/** F-240-T03: the built steps a queue closes, at most, after each batch of its own work. */
+export const CLOSE_AFTER_BATCH = 3;
 
 /**
  * Why a batch step does not start now: it waits on an open step in another queue, on a parked one, or (B-449-T01) on
@@ -128,19 +130,21 @@ export function parkedPrerequisite(
  * B-445-T01: what a skipped step's skip depends on, as one string: its record's fields in the graph (an owner's answer
  * shows as its status, readiness or block changing), its linked PRs and the state of each prerequisite. Kept when the
  * skip is made; a different one later means something changed for the step (its task file, a PR merged, a prerequisite
- * landed), so the skip no longer holds. Never its claim: the skipping job's own claim ending is no change.
+ * landed), so the skip no longer holds. Never its claim: the skipping job's own claim ending is no change. Nor hours
+ * counted anew (F-258-T10): the hours before stand in the mark, or every step set aside would start again.
  */
 export function skipMark(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): string {
+  const was = (hours: number | null) => (n.hoursRecount ? n.hoursRecount.before : hours);
   return JSON.stringify([
     n.status,
     n.agentReady,
     n.block,
-    n.remainingHours,
+    was(n.remainingHours),
     n.title,
     n.category,
     n.ownerKind,
-    n.agentHours,
-    n.estimate,
+    was(n.agentHours),
+    was(n.estimate),
     n.notBefore,
     (n.dependsOn ?? []).map((d) => [d, byId.get(d)?.state ?? null, byId.get(d)?.status ?? null]),
     (n.prs ?? []).map((p) => [p.number, p.state]),
@@ -229,8 +233,7 @@ export const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
  * The next closed batch: up to `size` steps an agent can start now, in the committed order, leaving out steps already
  * in another queue's batch (`taken`) and parked steps. F-185-T23 (owner 2026-12-12): the first such step sets the
  * batch's affinity, and only steps of a record or an area already in the batch join it, in order, so unrelated work
- * waits for the next batch; with `hours`, the batch stops before its agent hours times `ratio` (the calibrated
- * estimate) pass that cap, the first step always taken; a step with an owner part (an answer, a check or a review)
+ * waits for the next batch; with `hours`, the batch stops before its agent hours pass that cap, the first step always taken; a step with an owner part (an answer, a check or a review)
  * goes alone. F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, but in no published release of its
  * library) is not ready. F-185-T25: a batch takes steps of one model tier, `tier` being that of the steps it goes on
  * with, so a small step does not ride on a strong model; a step without a tier goes with any.
@@ -242,7 +245,6 @@ export function freezeBatch(
     parked = new Set(),
     size = BATCH_SIZE,
     hours = Infinity,
-    ratio = 1,
     unreleased = new Set(),
     tier = null,
   }: {
@@ -250,7 +252,6 @@ export function freezeBatch(
     parked?: ReadonlySet<string>;
     size?: number;
     hours?: number;
-    ratio?: number;
     unreleased?: ReadonlySet<string>;
     tier?: StepTier | null;
   },
@@ -274,13 +275,13 @@ export function freezeBatch(
   const batch = [first];
   const records = new Set<string | null>(first.parent === null ? [] : [first.parent]);
   const areas = new Set([first.area]);
-  let used = stepAgentHours(first) * ratio;
+  let used = stepAgentHours(first);
   let of = batchTier([tier, first.tier]);
   for (const n of ready.slice(ready.indexOf(first) + 1)) {
     if (!fits(n, of)) continue;
     if (batch.length >= size) break;
     if (n.ownerKind !== null || !(records.has(n.parent) || areas.has(n.area))) continue;
-    const h = stepAgentHours(n) * ratio;
+    const h = stepAgentHours(n);
     if (used + h > hours + 1e-9) continue;
     batch.push(n);
     if (n.parent !== null) records.add(n.parent);
@@ -380,8 +381,10 @@ export function batchBudgetText(
     .replace('{list}', b.batches.map(num).join('; '));
 }
 
-/** F-185-T23: a step's agent hours left for the batch cap; one hour when it has no estimate. */
-export const stepAgentHours = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours ?? 1;
+/** F-185-T23: a step's agent hours for the batch cap, as planned (F-258-T10); one hour when it has no estimate. */
+export const stepAgentHours = (n: WorkGraphNode) => agentHoursOf(n) ?? 1;
+const agentHoursOf = (n: WorkGraphNode) =>
+  n.hoursRecount ? n.hoursRecount.before : (n.remainingHours ?? n.agentHours);
 
 /**
  * The step queue `queue` starts next: the first of its batch that is not done, not waiting for verification (B-294),
@@ -530,7 +533,7 @@ export function generateQueue(
 ): GeneratedQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const isOpen = (id: string) => byId.has(id) && byId.get(id)!.state !== 'done';
-  const hoursOf = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours ?? 0;
+  const hoursOf = (n: WorkGraphNode) => agentHoursOf(n) ?? 0;
   const queueOf = new Map<string, number>();
   queues.forEach((q, i) => q.forEach((id) => queueOf.set(id, i + 1)));
   const parkedSet = new Set(parked);

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { caseHash, executeWithEvidence } from '@voidbrain/gauntlet-protocol';
 import { main, readSystemPackWithInputs, systemSourceKey } from '../tools/gauntlet.mjs';
-import { sourceInputs } from '../tools/evaluate.mjs';
+import { sourceInputs } from '../tools/evaluate-inputs.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const trackedLedger = join(root, 'evals/gauntlet/ledger.json');

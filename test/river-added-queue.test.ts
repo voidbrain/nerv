@@ -352,7 +352,7 @@ test('B-602: a step its queue holds past its limit is not free, and what needs i
     [...held],
     five.slice(1).map((n) => [n.id, 1]),
   );
-  const items = all.map((n, i) => ({ id: n.id, start: 1000 * i, end: 1000 * i + 500 }));
+  const items = all.map((n, i) => ({ id: n.id, start: 1000 * i, workEnd: 1000 * i + 500 }));
   const noEnd = river.noEndSteps(all, plan, new Set(), held);
   const pool = river.riverPool(all, plan, items, 0, [], 'day', noEnd, held);
   assert.deepEqual(

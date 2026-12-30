@@ -11,14 +11,16 @@ import { sessionAllowed } from './availability.ts';
 import type { QueueRun } from './queue-runs.ts';
 import { placeNights } from './forecast-nights.ts';
 import { nightAt, nightLength, type NightPlan } from './night-queue.ts';
+import { MIN_SAMPLES } from './step-actuals.ts';
+import { plannedHours, stepHours, workHours } from './work-hours.ts';
 import { AllowanceBook, type AllowancePlan } from './provider-allowance.ts';
+
+export { measuredSpeed, stepHours } from './work-hours.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
 export const SESSION_HOUR = 19;
 export const SESSION_MINUTES = 30;
-/** With fewer than this many measured steps the ratios fall back to 1 and 1.5 and say so. */
-const MIN_SAMPLES = 5;
 /** Agent hours per queue per day when nothing was measured: an assumption the page labels as one. */
 export const ASSUMED_HOURS_PER_DAY = 4;
 
@@ -80,6 +82,8 @@ export interface Speed {
   highRatio: number;
   /** How many closed steps with both an estimate and actual hours the ratios come from. */
   samples: number;
+  /** F-258-T10: the finished steps are not read yet, or could not be: few samples then do not mean few steps. */
+  unread?: 'reading' | 'failed';
   /** F-170-T24: the median hours a batch PR takes to land (open to merge); null when not served; absent: not asked. */
   landingHours?: number | null;
   /** F-170-T31: each repository's own median; null with fewer than 4 weeks of merges (it uses landingHours). */
@@ -104,11 +108,13 @@ export interface ForecastItem {
   /** B-612-T04: held by a queue above the saved number of queues, not planned on any active queue. */
   held?: true;
   start: number;
-  /** Landing with the median ratio, and with the 80th percentile. */
-  end: number;
-  endHigh: number;
+  /** When its work ends, with the median ratio and with the 80th percentile: never its landing, which is `landsAt`. */
+  workEnd: number;
+  workEndHigh: number;
   atLeast: boolean;
   critical: boolean;
+  /** F-258-T10: the measured wait from open to merge after `workEnd`, in ms: not work, so apart from it (`landsAt`). */
+  wait?: number;
   /** B-269: the day the owner kept for this step, when it passed with the step still open; the step moved on. */
   missed?: string;
 }
@@ -144,46 +150,14 @@ export interface Forecast {
   nights: ForecastNight[];
   /** The last landing (high end); null with nothing open. */
   last: number | null;
+  /** F-258-T10: how many steps were measured, when they are too few for a date: no page then says one. */
+  tooFew?: number;
+  unread?: Speed['unread'];
 }
 
-/** A step's hours left: the owner's for an owner step, else the agent's. */
-export const stepHours = (n: WorkGraphNode): number | null =>
-  isOwnersStep(n) ? (n.ownerHours ?? n.remainingHours) : (n.remainingHours ?? n.agentHours);
-const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
-
-/** Speed and estimate ratios from the graph's own closed steps. */
-export function measuredSpeed(
-  nodes: readonly WorkGraphNode[],
-  now: number,
-  queuesRan?: number,
-  landingHours?: number | null,
-  landingRepos?: Readonly<Record<string, number | null>>,
-): Speed {
-  const since = now - 14 * DAY;
-  let recent = 0;
-  const ratios: number[] = [];
-  for (const n of nodes) {
-    if (n.kind !== 'step' || isOwnersStep(n)) continue;
-    const landed = Date.parse(n.closedOn ?? n.implementedOn ?? '');
-    const actual = n.actualHours;
-    if (Number.isFinite(landed) && landed >= since && landed <= now) recent += actual ?? n.agentHours ?? 0;
-    if (actual !== null && actual > 0 && (n.agentHours ?? n.estimate ?? 0) > 0)
-      ratios.push(actual / (n.agentHours ?? n.estimate)!);
-  }
-  ratios.sort((a, b) => a - b);
-  const enough = ratios.length >= MIN_SAMPLES;
-  const total = recent > 0 ? Math.round((recent / 14) * 10) / 10 : null;
-  return {
-    hoursPerDay: total === null ? null : Math.round((recent / 14 / (queuesRan ?? 1)) * 10) / 10,
-    ...(queuesRan === undefined ? {} : { queuesRan, measuredTotal: total }),
-    medianRatio: enough ? quantile(ratios, 0.5) : 1,
-    highRatio: enough ? Math.max(quantile(ratios, 0.8), quantile(ratios, 0.5)) : 1.5,
-    samples: ratios.length,
-    ...(landingHours === undefined ? {} : { landingHours }),
-    ...(landingRepos === undefined ? {} : { landingRepos }),
-  };
-}
-
+/** When an item is on main: its work, then the wait to land. */
+export const landsAt = (i: Pick<ForecastItem, 'workEnd' | 'wait'>): number => i.workEnd + (i.wait ?? 0);
+export const landsHigh = (i: Pick<ForecastItem, 'workEndHigh' | 'wait'>): number => i.workEndHigh + (i.wait ?? 0);
 /** The next owner session that starts at or after `t` (19:00 local time). */
 function sessionAt(t: number): number {
   const d = new Date(t);
@@ -220,6 +194,7 @@ function schedule(
   open: readonly WorkGraphNode[],
   settings: ForecastSettings,
   ratio: number,
+  median: number,
   now: number,
   landingMs: (repos: ReadonlySet<string>) => number,
   queueOf: ReadonlyMap<string, number>,
@@ -261,9 +236,13 @@ function schedule(
   // F-170-T15: the night queues' steps first.
   const isMissing = (n: WorkGraphNode) => stepHours(n) === null || n.estimateMissing;
   const atNight = new Map(
-    open.filter((n) => !isOwnersStep(n)).map((n) => [n.id, { hours: stepHours(n), missing: isMissing(n) }]),
+    open
+      .filter((n) => !isOwnersStep(n))
+      .map((n) => [n.id, { hours: plannedHours(n), missing: isMissing(n), work: workHours(n, ratio, median) }]),
   );
-  for (const [id, slot] of placeNights(settings.nights ?? [], atNight, book, ratio, now)) out.set(id, slot);
+  for (const [id, slot] of placeNights(settings.nights ?? [], atNight, book, now)) out.set(id, slot);
+  const waitOf = new Map<string, number>();
+  for (const n of open) if (!isOwnersStep(n)) waitOf.set(n.id, landingMs(new Set([n.repo])));
   for (const n of open) {
     if (out.has(n.id)) continue;
     let ready = now;
@@ -271,7 +250,8 @@ function schedule(
     for (const dep of n.dependsOn) {
       const d = out.get(dep);
       if (d) {
-        ready = Math.max(ready, d.end);
+        // F-258-T10: what depends on a step starts from main, so after its wait to land too.
+        ready = Math.max(ready, d.end + (waitOf.get(dep) ?? 0));
         atLeast ||= d.atLeast;
       }
     }
@@ -310,7 +290,7 @@ function schedule(
       });
       continue;
     }
-    const work = (hours ?? 0) * ratio;
+    const work = workHours(n, ratio, median);
     const heldQueue = heldOf.get(n.id);
     const activeHeld = heldQueue === undefined ? undefined : activeSlotOf(heldQueue);
     if (heldQueue !== undefined && activeHeld === undefined) {
@@ -415,10 +395,11 @@ export function forecast(
   // repository with fewer than 4 weeks of merges, or none served, takes the all-repositories median.
   const landingMs = (repos: ReadonlySet<string>) =>
     Math.max(0, ...[...repos].map((r) => speed.landingRepos?.[r] ?? speed.landingHours ?? 0)) * 3_600_000;
-  const low = schedule(open, settings, speed.medianRatio, now, landingMs, queueOf, heldOf);
-  const high = schedule(open, settings, speed.highRatio, now, landingMs, queueOf, heldOf);
+  const low = schedule(open, settings, speed.medianRatio, speed.medianRatio, now, landingMs, queueOf, heldOf);
+  const high = schedule(open, settings, speed.highRatio, speed.medianRatio, now, landingMs, queueOf, heldOf);
   const items = open.map((n): ForecastItem => {
     const l = low.get(n.id)!;
+    const wait = isOwnersStep(n) ? 0 : landingMs(new Set([n.repo]));
     return {
       id: n.id,
       title: n.title,
@@ -430,10 +411,11 @@ export function forecast(
       ...(l.night ? { night: l.night.queue, ...(l.night.draft ? { draft: true } : {}) } : {}),
       ...(l.held ? { held: true as const } : {}),
       start: l.start,
-      end: l.end,
-      endHigh: Math.max(l.end, high.get(n.id)!.end),
+      workEnd: l.end,
+      workEndHigh: Math.max(l.end, high.get(n.id)!.end),
       atLeast: l.atLeast || high.get(n.id)!.atLeast,
       critical: n.onCriticalPath,
+      ...(wait ? { wait } : {}),
       ...(l.missed ? { missed: l.missed } : {}),
     };
   });
@@ -479,14 +461,17 @@ export function forecast(
       const night = nightOf(l.night.queue, l.night.at);
       night.items.push(n.id);
       if (l.night.draft) night.drafts.push(n.id);
-      night.hours = Math.round((night.hours + (stepHours(n) ?? 0)) * 10) / 10;
+      night.hours = Math.round((night.hours + (plannedHours(n) ?? 0)) * 10) / 10;
     }
   }
   return {
     items,
     sessions: [...sessions.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s),
     nights: [...nights.values()].sort((a, b) => a.start - b.start || a.queue - b.queue),
-    last: items.length ? Math.max(...items.map((i) => i.endHigh)) : null,
+    last: items.length ? Math.max(...items.map(landsHigh)) : null,
+    ...(speed.samples < MIN_SAMPLES
+      ? { tooFew: speed.samples, ...(speed.unread ? { unread: speed.unread } : {}) }
+      : {}),
   };
 }
 
@@ -518,12 +503,12 @@ export function landingReason(
   // latest one), back to the first.
   const items = new Map(g.items.map((i) => [i.id, i]));
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  let at = g.items.find((i) => i.endHigh === more)!;
+  let at = g.items.find((i) => landsHigh(i) === more)!;
   const chain = [at];
   for (;;) {
     const deps = byId.get(at.id)!.dependsOn.flatMap((d) => items.get(d) ?? []);
-    const prev = deps.sort((a, b) => b.end - a.end)[0];
-    if (!prev || prev.end < at.start) break;
+    const prev = deps.sort((a, b) => landsAt(b) - landsAt(a))[0];
+    if (!prev || landsAt(prev) < at.start) break;
     chain.unshift((at = prev));
   }
   if (chain.some((i) => i.lane === 'owner')) return { kind: 'sessions', queues, more, evenings: f.sessions.length };
@@ -534,7 +519,7 @@ export function landingReason(
 /**
  * F-170-T29 (owner 2026-12-10, "sure it's starting? starts now"): the steps sure to start: each is next in an agent
  * queue free now (the steps agents run take queues first, wherever they sit in the order) and that queue's hours left
- * today cover it (it lands before midnight, local time), with a known estimate. Every other step may wait.
+ * today cover it (its work ends before midnight, local time), with a known estimate. Every other step may wait.
  */
 export function sureToStart(f: Forecast, queues: number, running: ReadonlySet<string>, now: number): Set<string> {
   const midnight = new Date(now);
@@ -545,7 +530,7 @@ export function sureToStart(f: Forecast, queues: number, running: ReadonlySet<st
     if (free <= 0) break;
     if (i.held || running.has(i.id) || i.lane !== 'agent' || i.queue < 1 || i.start > now) continue;
     free--;
-    if (!i.atLeast && i.end <= midnight.getTime()) out.add(i.id);
+    if (!i.atLeast && i.workEnd <= midnight.getTime()) out.add(i.id);
   }
   return out;
 }
@@ -640,7 +625,10 @@ export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaF
   }
   return areas.map((a) => {
     const items = byArea.get(a.ref) ?? [];
-    const lastOne = items.reduce<ForecastItem | null>((m, i) => (m === null || i.endHigh > m.endHigh ? i : m), null);
+    const lastOne = items.reduce<ForecastItem | null>(
+      (m, i) => (m === null || landsHigh(i) > landsHigh(m) ? i : m),
+      null,
+    );
     const total = a.done + a.implemented + a.open;
     return {
       ref: a.ref,
@@ -653,8 +641,8 @@ export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaF
       percent: total ? Math.round(((a.done + a.implemented) / total) * 100) : 100,
       hoursLeft: a.hoursLeft,
       start: items.length ? Math.min(...items.map((i) => i.start)) : null,
-      end: items.length ? Math.max(...items.map((i) => i.end)) : null,
-      endHigh: lastOne?.endHigh ?? null,
+      end: items.length ? Math.max(...items.map(landsAt)) : null,
+      endHigh: lastOne ? landsHigh(lastOne) : null,
       atLeast: items.some((i) => i.atLeast),
       owner: lastOne?.lane === 'owner',
     };
@@ -774,7 +762,7 @@ export function openPrWork(nodes: readonly WorkGraphNode[]): { steps: string[]; 
 export function goalLanding(f: Forecast, goal: { openSteps: readonly string[] } | null): number | null {
   if (!goal) return null;
   const inGoal = new Set(goal.openSteps);
-  const ends = f.items.filter((i) => inGoal.has(i.id)).map((i) => i.endHigh);
+  const ends = f.items.filter((i) => inGoal.has(i.id)).map(landsHigh);
   return ends.length ? Math.max(...ends) : null;
 }
 

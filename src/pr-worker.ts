@@ -2,6 +2,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type CodingJobPushRequest } from './coding-job.ts';
 import { keepsSharedConfigIn, sharedConfigHomes } from './shared-git-config.ts';
 import { OutcomeUnknown, PR_LIMITS, type ActionLine } from './executors.ts';
+import { prReviewClass } from './review-class.ts';
 import { StartedElsewhere } from './action-line.ts';
 import {
   openAreaEditPrs,
@@ -19,7 +20,7 @@ import {
  */
 const OPENERS = {
   'coding.push_pr': (request: CodingJobPushRequest, opener?: CodingJobPrOpener) => {
-    const pushed = pushBranchAndOpenPr(request, opener);
+    const pushed = pushBranchAndOpenPr({ ...request, ...draftUntilRead(request) }, opener);
     let files: ReturnType<typeof pushedFiles> = null;
     try {
       files = pushedFiles(request, pushed);
@@ -48,6 +49,14 @@ const OPENERS = {
   ) => openNewRecordPr({ ...options, opener }),
 };
 type Openers = typeof OPENERS;
+
+/** F-192-T04: a job's new PR is a draft until NERV's reader approves it, unless its class needs no review to land. */
+function draftUntilRead(request: CodingJobPushRequest): { draft?: true } {
+  if (request.existingPrUrl !== undefined || !request.branch.trim().startsWith('coding/')) return {};
+  const at = { remote: request.remote?.trim() || 'origin', head: request.head.trim() };
+  return ['design', 'security'].includes(prReviewClass(pushedFiles(request, at))) ? { draft: true } : {};
+}
+
 interface PrWorkerInput {
   readonly nervPrWorker: true;
   readonly tool: keyof Openers;

@@ -4,7 +4,8 @@
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
 import { githubLimit, refusedForLimit } from './github-limit.ts';
-import { approvedBeforeMerges, sameChange } from './queue-land.ts';
+import { approvedBeforeMerges } from './queue-land.ts';
+import { sameChange } from './same-change.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -358,6 +359,7 @@ export class LandingZoneReader {
   private readonly held: (repo: string) => LanderHold | null;
   private readonly own: () => OwnLanding[];
   private readonly classOf: (repo: string, pr: number) => ReviewClass | undefined;
+  private readonly recorded: (repo: string, pr: number) => boolean;
   constructor(
     run: (args: string[]) => string | Promise<string> = ghListAsync,
     now: () => number = Date.now,
@@ -366,6 +368,8 @@ export class LandingZoneReader {
     classOf: (repo: string, pr: number) => ReviewClass | undefined = () => undefined,
     /** B-516-T16: whether GitHub's limit has room for a background read (src/github-limit.ts). */
     spare: () => Promise<boolean> = async () => run !== ghListAsync || githubLimit.spare(),
+    /** B-472: whether NERV recorded an approval of the PR; a comment alone shows none. */
+    recorded: (repo: string, pr: number) => boolean = () => true,
   ) {
     this.run = run;
     this.spare = spare;
@@ -374,6 +378,7 @@ export class LandingZoneReader {
     this.held = held;
     this.own = own;
     this.classOf = classOf;
+    this.recorded = recorded;
   }
 
   /**
@@ -436,7 +441,7 @@ export class LandingZoneReader {
       state: 'ready',
       landers: [...held].flatMap(([repo, h]) => (h ? [{ repo, prs: h.prs }] : [])),
       prs: fresh.lists.flatMap(([repo, list]) =>
-        prLandings(repo, [...(list as unknown[]), ...(extra.get(repo) ?? [])], this.classOf),
+        prLandings(repo, [...(list as unknown[]), ...(extra.get(repo) ?? [])], this.classOf, this.recorded),
       ),
       branches: fresh.lists.flatMap(([repo, list]) => openPrBranches(repo, list)),
       trains: fresh.lists.flatMap(([repo, list, runs]) => {

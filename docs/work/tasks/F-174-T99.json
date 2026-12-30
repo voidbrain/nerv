@@ -4,12 +4,13 @@
   "parent": "F-174",
   "title": "The Database window's browser test waits for the page before it presses Save or folds the list again",
   "goal": "A slow machine no longer fails a test of a page that is right, nor holds a landing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/open-database.browser.mjs failed twice in CI on 2026-12-28 on changes that do not touch it, at two places of the saved connections. No time limit is changed",
     "English: Save was pressed while the saved list was still being read. Save is off then, so the press did nothing. With the list's answer held back 1 s the old test fails at the same line every time; it now waits until Save is on",
     "Italian: the list was folded and unfolded in two presses at once. When the second press comes before the browser told the page of the first, the page sees no change and does not read the list again, so it does not say that there is no Keychain. When it comes after that but before the page is drawn again, the drawing folds the list and the press is lost (bx-disclosure of Bricks). Each of the two, forced, fails at the same line; which one CI met was not seen. The test now waits until the page took each press",
-    "The page is unchanged: Save shows as off and what was typed stays. A press lost between two drawings is for Bricks, and pressing again helps"
+    "The page is unchanged: Save shows as off and what was typed stays. A press lost between two drawings is for Bricks, and pressing again helps",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/open-database.browser.mjs waits until Save is on and until the list is read before it folds it again, with no time limit changed. Browser tests were read, not run; they are green in CI run 52652589620 of the same tree."
   ],
   "dependsOn": [
     "F-174-T79"
@@ -31,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -44,6 +45,10 @@
     {
       "pr": 2953,
       "note": "eighteenth and nineteenth groups"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ]
 }

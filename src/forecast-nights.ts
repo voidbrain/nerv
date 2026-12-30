@@ -9,6 +9,8 @@ import type { AllowanceBook } from './provider-allowance.ts';
 export interface NightStep {
   hours: number | null;
   missing: boolean;
+  /** The working time to expect of it (F-258-T10). */
+  work: number;
 }
 export interface NightSlot {
   start: number;
@@ -27,7 +29,6 @@ export function placeNights(
   plans: readonly NightPlan[],
   steps: ReadonlyMap<string, NightStep>,
   book: AllowanceBook,
-  ratio: number,
   now: number,
 ): Map<string, NightSlot> {
   const out = new Map<string, NightSlot>();
@@ -39,7 +40,7 @@ export function placeNights(
       for (const id of ids) {
         const step = steps.get(id);
         if (!step || out.has(id)) continue;
-        const work = (step.hours ?? 0) * ratio;
+        const { work } = step;
         // F-170-T25 (owner 2026-12-14, "delay nights too"): a step whose week has no allowance left goes to the first
         // night after its provider's reset.
         for (let from = first; ;) {

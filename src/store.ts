@@ -1,3 +1,4 @@
+import { clash } from './at-work.ts';
 import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLevel } from './notice-levels.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
@@ -41,7 +42,7 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import { LinkLoadTracker } from './link-load.ts';
-import { EvaJobs, stoppingForUpdate } from './eva-jobs.ts';
+import { activeDrain, EvaJobs, stoppingForUpdate } from './eva-jobs.ts';
 import { REFUSED_BEFORE_GATE, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { defaultEvaLimits, type EvaInstanceInfo, type EvaInstancesSnapshot } from './eva-pool.ts';
 import {
@@ -60,6 +61,7 @@ import {
   type ApplyReplicationBatchOptions,
   type ReplicationBatch,
 } from './coordinator-replication.ts';
+import { checkRepairText } from './repair-push.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
@@ -103,19 +105,12 @@ import {
 import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
-import { ghPr, Lander } from './lander.ts';
-import { parsePrState } from './pr-state.ts';
+import { KeeperStore } from './keeper.ts';
+import { Lander } from './lander.ts';
+import { LandingService } from './landing-service.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
-import { approvedPushes } from './auto-land.ts';
-import {
-  ghViewer,
-  landFailure,
-  landGreenPrs,
-  outsideLander,
-  readOpenPrList,
-  readPrVerdict,
-  type LandGreenResult,
-} from './queue-land.ts';
+import { reviewGateOf } from './review-gate.ts';
+import { landGreenPrs, type LandGreenResult } from './queue-land.ts';
 import {
   CODING_JOB_TIMEOUT_MS,
   CodingJobs,
@@ -128,7 +123,7 @@ import {
 import type { PackageCard } from './package-request.ts';
 import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';
-import { DISK_MIN_FREE_GB } from './queue-supervisor.ts';
+import { DISK_MIN_FREE_GB } from './queue-disk.ts';
 import { codingContextWindow } from './coding-route-window.ts';
 import { ADD_ONLY_FILES, DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { laneCardArgs, Lanes, stepSnapshot, type LaneStart } from './lanes.ts';
@@ -412,6 +407,7 @@ export class Store {
       allowlist: () => readConfig(home).codingRepos ?? [],
       dataDir: home,
       jobsPerRepo: () => this.jobsPerRepo(),
+      limits: () => readConfig(home),
       gitSettings: (repo) => this.gitSettings?.waits(repo) ?? false,
       addOnlyFiles: () => readConfig(home).codingAddOnlyFiles ?? ADD_ONLY_FILES,
       ...(this.codingGh ? { neighbourGh: this.codingGh } : {}),
@@ -507,6 +503,7 @@ export class Store {
   prNotNamed(naming: PrNaming, error: string): void {
     this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
   }
+  publicText = (args: Record<string, unknown>): void => checkRepairText(this.db, args);
   /** B-511-T01: the PR NERV opened on a queue job's branch names that job's step. */
   jobPrOpened(branch: string, prUrl: string): void {
     const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
@@ -639,30 +636,6 @@ export class Store {
   private pushCover({ jobId, args }: CodingPrProposal) {
     const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath(repo));
     return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
-  }
-  /**
-   * F-191-T12: the owner's card (coding.followup_job, owner: true) asking the coding job whose PR did not land to fix it.
-   * One card waits per job. False when the gate gives none, and it throws for a job that cannot be asked now; nothing
-   * runs before the owner approves it.
-   */
-  proposeFollowupCard(jobId: string, prompt: string): boolean {
-    this.assertActiveCoordinator();
-    if (!this.codingJobs) return false;
-    this.codingJobs.changeable(jobId);
-    const waiting = this.db
-      .prepare(
-        `SELECT 1 FROM approvals p JOIN actions a ON a.id = p.action_id
-         WHERE p.decision IS NULL AND p.expires > ? AND a.tool = 'coding.followup_job' AND json_extract(a.args, '$.jobId') = ?`,
-      )
-      .get(new Date().toISOString(), jobId);
-    if (waiting) return true;
-    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `NERV asks: follow up coding job ${jobId}`, 'trusted');
-    const result = this.runAction(sortieId, {
-      tool: 'coding.followup_job',
-      stage: 'production',
-      args: { jobId, prompt },
-    });
-    return result.outcome === 'approval' && !!result.approvalId;
   }
   /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
@@ -913,15 +886,18 @@ export class Store {
     const home = this.home;
     this.landerValue = new Lander({
       db: this.db,
+      updateWaits: () => activeDrain(this.db) !== undefined,
+      taken: (repo, pr) => !!clash(this.db, { who: 'lander', repo, pr }),
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       dataDir: home,
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
-      readVerdict: readPrVerdict,
-      autoRefusal: (repo, pr, head) => this.autoLandRefusal(repo, pr, head),
+      readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
+      automatic: () => readConfig(home).autoLand !== false,
+      autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
-      proposeFollowup: (jobId, prompt) => this.proposeFollowupCard(jobId, prompt),
+      handBack: (jobId, target) => this.landing.sendBack(target, jobId),
     });
     return this.landerValue;
   }
@@ -1178,6 +1154,7 @@ export class Store {
     this.cooking = createCookingStoreSlice(this.db);
     this.watch = new Watch(this.db, this.ledger);
     this.db.exec(STALL_NOTICES_SCHEMA);
+    new KeeperStore(this.db); // its tables, before the roles that keep their readings there start (B-444-T11)
     this.policySource = scrolls.source;
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS worker_legacy_outbox(id TEXT PRIMARY KEY,state TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_cancels(id TEXT PRIMARY KEY,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_attempts(id TEXT PRIMARY KEY,attempted TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_reconciliations(id TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL)',
@@ -2391,75 +2368,30 @@ export class Store {
     fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url)),
   );
   private readonly flakeRerunner = new FlakeRerunner(this.knownFlakes);
+  /** F-241-T06: what says whether a pull request has the approval it needs, for every lander. */
+  readonly reviewGate = reviewGateOf(this);
   /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
     if (!lander) throw new Error("NERV's lander is not available on this base.");
     return landGreenPrs(repo, {
       lander,
-      list: readOpenPrList,
-      outside: outsideLander,
-      viewer: ghViewer,
+      automatic: () => !this.home || readConfig(this.home).autoLand !== false,
+      ...this.reviewGate.landing,
       flakes: this.knownFlakes.flakes,
       aggregates: Object.keys(this.knownFlakes.aggregates),
       rerun: (target) => this.flakeRerunner.rerun(target),
     });
   }
-  /**
-   * F-191-T11: one pass of automatic landing: each repository's green, reviewed PRs whose push the owner approved, at
-   * that push's head, are asked for together. A push under a queue grant counts while the grant holds.
-   */
-  async autoLand(): Promise<void> {
-    const lander = this.lander;
-    if (!lander || !this.home) return;
-    const config = readConfig(this.home);
-    if (config.autoLand === false) return;
-    try {
-      this.assertActiveCoordinator();
-    } catch (e) {
-      if (e instanceof CoordinatorAuthorityError) return; // only the active main lands
-      throw e;
-    }
-    const pushes = approvedPushes(this.db).filter((p) => this.queueGrantHolds(p.approvalId));
-    for (const { id: repo, defaultBranch } of config.codingRepos ?? []) {
-      // Review of #2758: approved for the default branch and still going there; a PR moved to another base keeps its head.
-      const mine = pushes.filter((p) => p.repo === repo && p.base === defaultBranch);
-      if (!mine.length) continue;
-      try {
-        await landGreenPrs(repo, {
-          lander,
-          list: readOpenPrList,
-          outside: outsideLander,
-          viewer: ghViewer,
-          only: (g) => g.base === defaultBranch && mine.some((p) => p.pr === g.pr && p.heads.includes(g.head)),
-        });
-      } catch (e) {
-        if (this.stopping()) return;
-        console.error(`Automatic landing did not read ${repo}'s PRs: ${landFailure(e)}.`);
-      }
-    }
+  private landingValue?: LandingService;
+  /** F-192-T06: the lander role (src/landing-service.ts). */
+  private get landing(): LandingService {
+    return (this.landingValue ??= new LandingService(this, this.knownFlakes, this.flakeRerunner));
   }
-  /**
-   * Review of #2758: why a PR automatic landing asked for may not land any more, read just before its lander starts: a
-   * row may have waited for hours. A lander already at work is not stopped by the switch.
-   */
-  private async autoLandRefusal(repo: string, pr: number, head: string): Promise<string | null> {
-    const config = this.home ? readConfig(this.home) : undefined;
-    if (!config || config.autoLand === false) return 'automatic landing is off';
-    const base = config.codingRepos?.find((r) => r.id === repo)?.defaultBranch;
-    const approved = approvedPushes(this.db).some(
-      (p) =>
-        p.repo === repo &&
-        p.pr === pr &&
-        p.heads.includes(head) &&
-        p.base === base &&
-        this.queueGrantHolds(p.approvalId),
-    );
-    if (!base || !approved) return 'its approval no longer holds';
-    const raw = await ghPr(repo, pr);
-    const now = parsePrState(repo, pr, raw);
-    if (now.base !== base) return `it goes to ${now.base || 'an unknown branch'}, not to ${base}`;
-    return (raw as { reviewDecision?: unknown }).reviewDecision === 'CHANGES_REQUESTED' ? 'changes requested' : null;
+  /** One pass of the lander role over every project (F-191-T11, F-192-T06). */
+  autoLand = (): Promise<void> => this.landing.pass();
+  private autoLandRefusal(repo: string, pr: number, head: string, closing = false): Promise<string | null> {
+    return this.landing.refusal(repo, pr, head, closing);
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),

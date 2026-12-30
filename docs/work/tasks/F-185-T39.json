@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "NERV opens the closing sweep's records-only PR for a batch it closed, as the owner decided in F-185-T38",
   "goal": "NERV opens the closing sweep's records-only PR for a batch it closed, as the owner decided in F-185-T38",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "When NERV closes a batch by itself (F-185-T37) and the sweep proposal names steps to close, NERV opens the records-only sweep PR through the existing record-PR path, with or without an approval card as F-185-T38's answer says, and records the sweep 'done' naming that PR (or 'sweep: nothing to close'). Tests: a closed batch with closeable steps opens one records-only PR and the sweep names it; with nothing to close no PR opens; the card follows the owner's answer.",
     "Owner 2026-12-19 (F-185-T38, answer a): no approval card. NERV opens the PR and lands it through the landing queue once every check on it has passed; a red or conflicting sweep PR goes into the batch report, never merged; the PR changes only docs/work",
@@ -12,7 +12,8 @@
     "2026-12-27, implemented, opening only (the task given for it: never a merge): NERV keeps the steps its closing sweep can close (src/queue-sweep-prs.ts), from the batches it closes and from the late sweeps (B-482), and the nervous process opens one records-only PR per repository (queue.openSweepPr, src/sweep-pr.ts) through the gate, the Ledger and coding.push_pr, approved with the source decision:F-185-T38, no card. The sweep is then 'done' and names the PR. Nothing opens at the limit of open PRs, while another sweep PR is open (the coordinator's bot/close-steps-* too), or when gh does not answer; a push whose end is unknown is looked for on GitHub before anything opens again; at most 25 steps in one PR. Any path but the closed steps' own task files is refused. Tests: test/queue-sweep-pr.test.ts. Landing it, and naming a red one in the batch report: F-185-T45.",
     "Open question (built the safe way): an owner question that is answered, and a step that answer only names, are not closed by NERV's PR, though the sweep proposes them: their proof is words, not a merged PR. Should NERV close the answered question itself too? Until then a person or the coordinator does.",
     "2026-12-27, review: NERV closes a step only when its last dated line ends with \"Nothing is left to check.\" (the batch brief asks for it when it is true) and its record on main names the merged PR; a list of warning words missed real records. A record from before says it nowhere, so a person or the coordinator closes those. Also: a repository's steps are found letter for letter, a fork's PR holds nothing, a step's other PRs leave no note once it is closed, and a file that would not come back byte for byte is left. Its git calls are waited for off the event loop.",
-    "2026-12-28, repaired after the second look (test failing first): the PR is built and checked on the branch tip that the remote itself names, and nothing kept in the repository's own Git folder stands in for it, as for every push under a standing approval."
+    "2026-12-28, repaired after the second look (test failing first): the PR is built and checked on the branch tip that the remote itself names, and nothing kept in the repository's own Git folder stands in for it, as for every push under a standing approval.",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/queue-sweep-pr.test.ts (29) passes, run by this reader, and it works on the live service: NERV itself opened #3087 on 2026-12-30, records only, three steps. Landing that PR is F-185-T45."
   ],
   "dependsOn": [
     "F-185-T37",
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -53,6 +54,10 @@
     {
       "pr": 2927,
       "note": "joined"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "areas": [
