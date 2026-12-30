@@ -11,16 +11,13 @@
 import { createHash } from 'node:crypto';
 import { constants, type Dir, type Dirent, type Stats } from 'node:fs';
 import { open, opendir, readdir, readlink, realpath, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
-import type { IncomingMessage } from 'node:http';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { removeMade } from './made-file.ts';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
 import { closed, holdsKeys, inside, keepsSignIns, names } from './file-names.ts';
-import { handleFileUpload } from './file-upload.ts';
-import type { FileListing, FileLocked, FilePlace, FileRead, FileSave, FileShown } from './files-view.ts';
-import { recorded, type Recorder } from './joined-record.ts';
-import { isRemote, type RemoteFiles } from './remote-files.ts';
+import type { FileListing, FileLocked, FilePlace, FileRead, FileShown, LinkTarget } from './files-view.ts';
+import { findLinked, readShownPicture } from './linked-files.ts';
 
 export interface FileRoots {
   home: string;
@@ -459,8 +456,8 @@ const MAX_BUSY = 8;
 let busy = 0;
 const AGAIN_MS = 5000;
 
-/** `folder` and `file` ask only where it is (`locate`). */
-type Look = 'list' | 'read' | 'folder' | 'file' | 'write';
+/** `folder` and `file` ask only where it is (`locate`), `find` where the first of the `targets` is (src/linked-files.ts). */
+type Look = 'list' | 'read' | 'folder' | 'file' | 'write' | 'picture' | 'find';
 
 /** Lists or reads in a process of its own (src/apart.ts), so a folder that never answers holds nothing here. */
 export async function filesApart(
@@ -476,6 +473,7 @@ export async function filesApart(
     roots,
     asked: asked(input),
     ...(what === 'write' && { text: input.text as string, version: input.version as string }),
+    ...(what === 'find' && { targets: input.targets as LinkTarget[], from: input.from as Asked | undefined }),
   };
   // Refused before a process starts.
   placePath(roots, request.asked.place);
@@ -515,76 +513,35 @@ export async function filesApart(
   return result;
 }
 
-/** The longest text, where JSON takes six bytes for one, and where it goes. */
-const WRITE_LIMIT = 6 * MAX_TEXT + 32_768;
-
-/**
- * `/api/files`: the places; `/list`, `/read` and `/write` take theirs in the body, since addresses of refused requests are
- * kept. `who` is asked again once the request has fully arrived: the sign-in or the terminals may have ended meanwhile.
- */
-export async function handleFilesRoute(
-  roots: FileRoots,
-  req: IncomingMessage,
-  path: string,
-  who: () => { device: string } | undefined,
-  readBody: (req: IncomingMessage, limit?: number) => Promise<Record<string, unknown>>,
-  reply: (status: number, value: unknown) => void,
-  remote?: RemoteFiles,
-  saves?: Recorder<FileSave>,
-): Promise<void> {
-  const input = async (limit?: number) => {
-    const value = await readBody(req, limit);
-    if (!who()) throw new FilesRefused('off');
-    return value;
-  };
-  const look = async (what: 'list' | 'read') => {
-    const value = await input();
-    return remote && isRemote(value.place) ? remote.look(what, value) : filesApart(what, roots, value);
-  };
-  try {
-    if (!who()) throw new FilesRefused('off');
-    if (path === '/api/files' && req.method === 'GET')
-      reply(200, { places: [...filePlaces(roots), ...(remote?.places() ?? [])] });
-    else if (path === '/api/files/list' && req.method === 'POST') reply(200, await look('list'));
-    else if (path === '/api/files/read' && req.method === 'POST') reply(200, await look('read'));
-    else if (path === '/api/files/write' && req.method === 'POST' && saves) {
-      const value = await input(WRITE_LIMIT);
-      const device = who()!.device;
-      const label = roots.projects.find((p) => `project:${p.id}` === value.place)?.label.slice(0, 200) ?? 'NERV';
-      const note = (ok: boolean) =>
-        recorded(saves, { label, path: String(value.path), size: Buffer.byteLength(String(value.text)), device, ok })
-          // The file is saved either way, and the page must hear that.
-          .catch((e: Error) => console.error(`A saved file is not in the ledger: ${e.message}`));
-      try {
-        const saved = await filesApart('write', roots, value);
-        await note(true);
-        reply(200, saved);
-      } catch (e) {
-        if (e instanceof FilesRefused && e.code === 'silent') await note(false);
-        throw e;
-      }
-    } else if (path === '/api/files/upload' && req.method === 'POST' && saves) {
-      await handleFileUpload(roots, req, who, readBody, reply, saves);
-    } else reply(404, { error: 'Unknown operation.' });
-  } catch (e) {
-    if (!(e instanceof FilesRefused)) throw e;
-    reply(e.status, { error: e.message, code: e.code });
-  }
+interface Request {
+  what: Look;
+  roots: FileRoots;
+  asked: Asked;
+  text?: string;
+  version?: string;
+  targets?: LinkTarget[];
+  from?: Asked;
 }
-
-const look = (what: Look, roots: FileRoots, asked: Asked, text = '', version = ''): Promise<object | string> => {
+const look = ({
+  what,
+  roots,
+  asked,
+  text = '',
+  version = '',
+  targets = [],
+  from,
+}: Request): Promise<object | string> => {
   if (what === 'list') return listFolder(roots, asked);
   if (what === 'write') return writeShownFile(roots, asked, text, version);
+  if (what === 'picture') return readShownPicture(roots, asked);
+  if (what === 'find') return findLinked(roots, targets, from);
   return what === 'read' ? readShownFile(roots, asked) : locate(roots, asked, what);
 };
 
-answerApart<{ what: Look; roots: FileRoots; asked: Asked; text?: string; version?: string }>(
-  CHILD_FLAG,
-  async ({ what, roots, asked, text, version }) => {
-    try {
-      return { done: await within(READ_MS, look(what, roots, asked, text, version)) };
-    } catch (e) {
-      return { refused: refusal(e).code };
-    }
-  },
-);
+answerApart<Request>(CHILD_FLAG, async (request) => {
+  try {
+    return { done: await within(READ_MS, look(request)) };
+  } catch (e) {
+    return { refused: refusal(e).code };
+  }
+});

@@ -14,10 +14,10 @@ import {
   insideWorktree,
   defaultGh,
   readCodingJobView,
-  renderMarkdown,
   validCodingJobId,
   type GhRunner,
 } from '../src/coding-job-view.ts';
+import { renderMarkdown } from '../src/markdown.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
