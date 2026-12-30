@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-276-T08",
+  "parent": "F-276",
+  "title": "A queue's history names who paused it: NERV's own hold is not the owner's pause",
+  "goal": "The owner is never told that they paused a queue that NERV holds",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-30, with a picture of queue 3: \"paused but says pause and stop?\" The screen was right (paused by NERV, no Resume); the kept history said \"Paused by you.\", and an agent repeated it to them",
+    "A queue NERV holds is recorded as paused by NERV with the steps it waits on, in English and Italian; one the owner paused or stopped keeps \"Paused by you.\"",
+    "Test: test/queue-hold.test.ts, across the join: store, supervisor pass, hold, kept history; it failed first",
+    "Rows written before stay as they are (kept 30 days)"
+  ],
+  "dependsOn": [
+    "F-276-T02"
+  ],
+  "resources": [
+    "src/queue-health.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-hold.test.ts"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Repaired 2026-12-30 at once. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}
