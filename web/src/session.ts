@@ -219,14 +219,22 @@ export class Session {
 
   /** F-130-T59: ends the sign-in of this browser, in every tab. Here at once, also when NERV does not answer. */
   async signOut(): Promise<void> {
-    const told = this.post('session/end', { page: this.half() }).catch(() => undefined);
+    const page = this.half();
+    const told = this.post('session/end', { page });
     this.keepHalf('');
     this.end('owner');
-    await told;
+    try {
+      if ((await told).status !== 401 || !page) return;
+      // This tab's 12 hours were over: one more session, only to end the browser with.
+      const { token } = (await (await this.post('session/resume', { page })).json()) as { token?: string };
+      if (token) await this.post('session/end', { page }, token);
+    } catch {
+      /* signed out here all the same */
+    }
   }
 
-  private post(path: string, body: unknown): Promise<Response> {
-    const bearer: Record<string, string> = this.token() ? { Authorization: 'Bearer ' + this.token() } : {};
+  private post(path: string, body: unknown, token = this.token()): Promise<Response> {
+    const bearer: Record<string, string> = token ? { Authorization: 'Bearer ' + token } : {};
     return this.deps.fetch('/api/' + path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...bearer, ...SW_BYPASS },

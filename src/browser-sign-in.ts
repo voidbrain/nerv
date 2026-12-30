@@ -65,10 +65,10 @@ function used({ req, res, browsers }: Shared, page: string): string | undefined 
 }
 
 /** Signs this browser in: the sign-in it has already, or a new one, in the place of the one unused the longest. */
-function remember(c: Shared, page: string): { id: string; page: string } | undefined {
+function remember(c: Shared & Pick<RouteContext, 'sessions'>, page: string): { id: string; page: string } | undefined {
   const known = used(c, page);
   if (known) return { id: known, page };
-  if (c.browsers.full()) c.browsers.revoke(c.browsers.list().sort((a, b) => a.lastUse - b.lastUse)[0]!.id);
+  if (c.browsers.full()) endBrowser(c, c.browsers.list().sort((a, b) => a.lastUse - b.lastUse)[0]!.id);
   const made = c.browsers.pair(browserName(c.req.headers['user-agent']));
   if (!made) return undefined;
   setCookie(c.req, c.res, made.credential.slice(0, 32));
