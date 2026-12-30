@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-185-T47",
+  "parent": "F-185",
+  "title": "The closing sweep leaves a record's last open step to a reader who decides on the record",
+  "goal": "No record stays open unnoticed after its last step closed",
+  "status": "planned",
+  "acceptance": [
+    "A batch's closing sweep does not close the last open step of a record; the step waits with the reason \"the last open step of its record\". Test: test/queue-sweep-pr.test.ts",
+    "Of two steps that would close a record together, one waits. Test: test/queue-sweep-pr.test.ts",
+    "Committed failing first; the same rule as the coordinator's daily closing (coordinator:B-056-T05), read from the task files at the remote's own tip (src/sweep-pr.ts)",
+    "2026-12-30, why: this sweep closed the last steps of B-460 and F-244 and said nothing about the records, which stayed open. A script cannot read what a record's Check asks"
+  ],
+  "resources": [
+    "src/sweep-pr.ts",
+    "test/queue-sweep-pr.test.ts"
+  ],
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}

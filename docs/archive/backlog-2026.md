@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 1 | 5 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 2 | 9 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -22399,6 +22399,188 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-28 |
 | Verification | Pending |
 | Reviewed | 2026-12-28 |
+
+</details>
+
+---
+
+## Closed 2026-12-30
+
+### B-412
+
+**Review notes on #1736: commit binding and the oversized part file reply**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #1824, #2941 and #2953 merged on green CI, each defect with its failing test first; the four steps cover the four points.
+
+| | |
+|---|---|
+| **Issue** | The #1736 re-review (F-191-T19, F-121-T05) left four small defects: jobBranchCommits reads the stat and the head in two git calls, so they can describe different commits; the 40-hex head check refuses SHA-256 repositories; blueprint-print's size match /cannot read/ also reports a small malformed reply as too large; a coding.push_pr card from before F-191-T19 (no head) fails with 'Argument head must be a string.' |
+| **Reproduce** | Read src/coding-job.ts jobBranchCommits and pushBranchAndOpenPr's head check, src/blueprint-print.ts at the bytesOf catch, and approve a coding.push_pr card without head |
+| **Check** | Each defect has a failing test first and is fixed: one head read with the diff over it; 64-hex heads accepted (or a plain refusal naming the format); only the size error reads as too large; a card without head says it predates commit binding and to open a new PR card from the job view |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #1824, #2941 and #2953 merged on green CI, each defect with its failing test first; the four steps cover the four points. 2026-12-15: opened; first step B-412-T01. 2026-12-28: B-412-T03 implemented on branch coding/b-412-t03-f7ee73a7 (0 h remain): grantedRead names a reply cut at the text bound "too large to read", a small malformed one keeps "cannot read", and readPartFile reports "too large" only for the first and the IPC bound; tests for both. B-412-T03 awaits its PR's CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-460
+
+**A design change that moves who does the work leaves closed steps relying on the old actor silently undone**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2978 merged and main green: the architecture review procedure asks for the closed steps that name the old actor, with F-185-T04 as its example.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-18: F-185-T05 (closed) planned the batch closing as 'the agent does it after its steps' (docs/design/F-185-T05.md), when one agent session ran a whole batch. F-185-T04 then made the supervisor run one coding job per step, so no job is the batch's agent and nothing wrote the sweep and report: every queue waited for a session at every batch end (F-185-T37 restores it). Nothing in the architecture review or the closing of F-185-T04 re-checked the closed steps whose acceptance named the actor it removed. |
+| **Reproduce** | Change who performs a duty (agent per batch to job per step, a session to a service, a person to a tool) and close the step: steps closed earlier that assumed the old actor stay closed while their duty stops happening. |
+| **Check** | The architecture review procedure (docs/agents/architecture-review.md, a harness file: project or template decided with the owner first) gains a check: a change that moves a duty between actors lists the closed steps and design notes naming the old actor, and each is re-verified or gets a step; F-185-T04's case as the worked example. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2978 merged and main green: the architecture review procedure asks for the closed steps that name the old actor, with F-185-T04 as its example. 2026-12-20: 2026-12-20: the 🦺 Harness 14.9.0 reconcile (#2208) copied docs/agents/architecture-review.md with Harness:F-158-T01's moved-duty row (the template, not a NERV override); F-185-T04's case as the worked example still to add. 2026-12-18: opened; first step B-460-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### B-628
+
+**A failed worktree sweep does not say why, and one linked install stops it**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2896, #2905 and #2918 merged on green CI: the log and the notice give the reason, and the sweep goes on past a worktree whose files go away.
+
+| | |
+|---|---|
+| **Issue** | The service log says only "Worktree sweep of nerv failed." (17 times by 2026-12-27; also for bricks and project-harness). src/queue-supervisor.ts drops the error, so nobody can tell why, and the disk stays low. |
+| **Reproduce** | An invented repository with two clean, pushed, idle worktrees a and b, where b/node_modules is a link to a/node_modules. With the launchd PATH, node tools/worktree-sweep.mjs --idle 0 ends with 0; with --apply it frees a and ends with 1: ENOENT, stat .../b/node_modules (lastTouched). The worktrees after b are not swept. |
+| **Check** | The log line and the queues' disk notice name the exit code, the signal or the error; a worktree whose files go away during the sweep is kept with the reason and the sweep goes on. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2896, #2905 and #2918 merged on green CI: the log and the notice give the reason, and the sweep goes on past a worktree whose files go away. 2026-12-27: opened; first step B-628-T01. 2026-12-27, F-147 made this sweep; B-440, B-441-T14 and B-501 are its other faults. The cause above was reproduced with an invented repository; the live log cannot confirm it until T01 is installed, since it gives no reason. T01: the reason is in the log and in the notice (`src/queue-sweeps.ts`). T02 waits for the Harness template.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
+### B-639
+
+**A page takes an answer that broke off halfway as a good empty one and fails on it**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2953 merged on green CI with the failing test first: an answer that breaks off is a failed request; a whole answer without JSON stays an empty one.
+
+| | |
+|---|---|
+| **Issue** | Seen on 2026-12-28 in the browser test of a new window's start: "Cannot read properties of undefined (reading 'length')" in the Database window. The page's requests read a good answer's body with a fallback to an empty object. When the body broke off, because the page moved on or the connection broke, the caller got that empty object as a good answer. |
+| **Reproduce** | Open the Database window and load the page again while its list of files is on the way. |
+| **Check** | - An answer that breaks off is a failed request like one that never came: the page keeps what it showed or says that NERV was not reached. - A whole answer without JSON is still an empty one, and a refusal keeps its status. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2953 merged on green CI with the failing test first: an answer that breaks off is a failed request; a whole answer without JSON stays an empty one. 2026-12-28: no record covered this. B-639-T01 implemented, test failing first. The browser test failed once on GitHub, so the cause was read from the page's code; the new test reproduces it with a body that breaks off.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-28 |
+| Verification | Pending |
+| Reviewed | 2026-12-28 |
+
+</details>
+
+---
+
+### F-244
+
+**Retire the remove/ holding area: its prototypes and artwork move into docs/archive/design-inputs**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2976 merged and main green: remove/ is gone and its files stand in docs/archive/design-inputs/retired-prototypes.
+
+| | |
+|---|---|
+| **Issue** | remove/ (README, manifest.json and 21 files under remove/docs/NERV: 7 HTML dashboard prototypes, 3 generated JPGs, 10 pasted TIFFs, a .DS_Store; about 58 MB) is the quarantine area made on 2026-11-08 (f2427ab43, 47f6468d2) for superseded UI prototypes and reference artwork from the original docs/NERV. Its README says no deletion is approved automatically and to recheck links before any deletion. Every file is still linked: docs/audits/2026-11-08-retirement-recheck.md links all 21, docs/audits/2026-11-26-full.md one, docs/verification.md two, the frozen docs/archive/backlog-2026.md two (dashboard1.html); docs/README.md, docs/ARCHITECTURE.md, docs/archive/design-inputs/README.md, docs/agents/impact-map.md and .harness.json name the folder or manifest. Its HTML prototypes carried 11 open CodeQL alerts on 2026-11-23 (docs/archive/backlog-2026.md). Owner decision 2026-12-18 in chat ('ok record all'): delete only where nothing links there, otherwise move the linked files into docs/archive/design-inputs. Nothing qualifies for deletion, so the files move. |
+| **Reproduce** | git ls-tree -r --name-only origin/main remove/; git grep -c 'remove/docs/NERV' origin/main -- ':!remove' |
+| **Check** | remove/ no longer exists; its 21 files, README and manifest sit under docs/archive/design-inputs/retired-prototypes/ with unchanged bytes (manifest sha256 match) and the manifest's to paths updated; live links (docs/README.md, docs/ARCHITECTURE.md, docs/verification.md, docs/archive/design-inputs/README.md, docs/agents/impact-map.md, .harness.json documentation paths, as a project-only setting) point to the new place; dated evidence (the two audits) and the frozen docs/archive/backlog-2026.md keep their old links, and the design-inputs README maps old to new paths through the manifest; the .DS_Store is deleted only with the owner's OK (deleting what an agent did not create asks first), else it moves too; check:fast and the link checks pass |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2976 merged and main green: remove/ is gone and its files stand in docs/archive/design-inputs/retired-prototypes. 2026-12-18: opened from the owner's decision in chat ('ok record all'), records only; one step F-244-T01. NERV-only: no 🦺 Harness change.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
