@@ -4,9 +4,10 @@
  */
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
+import type { RepairLimits } from './config-switches.ts';
 import { promisify } from 'node:util';
 import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingRepo } from './coding-job.ts';
-import { repairClash } from './at-work.ts';
+import { repairWait } from './at-work.ts';
 import { lockHolders } from './eva-jobs.ts';
 import { placesForJobs } from './places.ts';
 import { ADD_ONLY_FILES, jobWait, jobWaitText, recordOf, type JobWait } from './job-rules.ts';
@@ -22,6 +23,8 @@ export interface NeighbourDeps {
   addOnlyFiles?: () => readonly string[];
   /** Whether the repository waits for the owner's answer about its Git settings (src/git-settings.ts). */
   gitSettings?: (repo: string) => boolean;
+  /** The limits of a day of repairs (config.json). */
+  limits?: () => RepairLimits;
   /** GitHub, asked which files a step's earlier PRs changed; tests pass a stand-in. */
   neighbourGh?: GhRun;
 }
@@ -35,6 +38,7 @@ export const neighboursOf = (deps: NeighbourDeps): JobNeighbours =>
       const { areas } = (stepFile(repo.localPath, step) ?? {}) as { areas?: unknown };
       return Array.isArray(areas) ? areas.filter((a) => typeof a === 'string') : [];
     },
+    ...(deps.limits ? { limits: deps.limits } : {}),
     ...(deps.gitSettings ? { asks: deps.gitSettings } : {}),
     ...(deps.neighbourGh ? { gh: deps.neighbourGh } : {}),
   });
@@ -84,6 +88,8 @@ export class JobNeighbours {
     addOnlyFiles: () => readonly string[];
     /** Whether the repository waits for the owner's answer about its Git settings (src/git-settings.ts). */
     asks?: (repo: string) => boolean;
+    /** The limits of a day of repairs (config.json). */
+    limits?: () => RepairLimits;
     /** A step's areas in the repository's own checkout, for a start nobody prepared. */
     areas: (repo: AllowedCodingRepo, step: string) => readonly string[];
     gh?: GhRun;
@@ -126,8 +132,8 @@ export class JobNeighbours {
    */
   wait(repo: string, me: { job: string; step: string | null }, strict: boolean): JobWait | null {
     if (this.deps.asks?.(repo)) return { cause: 'git-settings', repo };
-    const other = repairClash(this.deps.db, repo, me.step);
-    if (other) return { cause: 'at-work', repo, by: other };
+    const repair = repairWait(this.deps.db, repo, me.step, this.deps.limits?.() ?? {});
+    if (repair) return repair;
     const allowed = this.deps.repo(repo);
     const known = me.step ? this.prepared.get(`${repo}:${me.step}`) : undefined;
     const ready = known && Math.abs(Date.now() - known.at) < FRESH_MS ? known : undefined;

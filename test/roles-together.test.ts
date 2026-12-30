@@ -189,6 +189,7 @@ test('coding jobs, repairs and reviews share five places, and the page can say w
     repairLimit: 3,
     reviews: 2,
     reviewLimit: 2,
+    day: { ran: 2, limit: 12, tokens: 8_000_000, tokenLimit: 40_000_000, full: false, next: null },
   });
   assert.throws(
     () =>
@@ -377,7 +378,7 @@ test('with repairs switched off none is offered; one a queue holds goes on', () 
     repairSteps(
       w.db,
       () => ['alpha', 'beta'],
-      () => on,
+      () => ({ autoRepair: on }),
     )
       .first()
       .map((n) => n.id);

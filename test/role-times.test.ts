@@ -34,7 +34,7 @@ const read = (
 function base(sql = '') {
   const db = new DatabaseSync(':memory:');
   new Schedules(db);
-  db.exec(`CREATE TABLE coding_runs(run_id TEXT, started TEXT, ended TEXT, state TEXT, result TEXT, head TEXT, files_changed INTEGER);
+  db.exec(`CREATE TABLE coding_runs(run_id TEXT, started TEXT, ended TEXT, state TEXT, result TEXT, head TEXT, files_changed INTEGER, tokens INTEGER);
     CREATE TABLE eva_jobs(id TEXT, started TEXT, ended TEXT, state TEXT, lock_key TEXT);
     CREATE TABLE deliveries(created TEXT, read_at TEXT);
     CREATE TABLE approvals(decision TEXT, decided TEXT, source TEXT);
@@ -93,7 +93,7 @@ test('F-256-T15: a role that writes a start and an end and does nothing is not p
   assert.equal(times.roles['project-keeper']!.next, at(12, 30).toISOString());
   // A coding job that ended well and left no change; a message nobody read.
   const idle =
-    base(`INSERT INTO coding_runs VALUES('one','${at(10).toISOString()}','${at(11).toISOString()}','completed','finished',NULL,NULL);
+    base(`INSERT INTO coding_runs(run_id,started,ended,state,result,head,files_changed) VALUES('one','${at(10).toISOString()}','${at(11).toISOString()}','completed','finished',NULL,NULL);
     INSERT INTO deliveries VALUES('${at(10).toISOString()}',NULL);`);
   for (const id of ['coding-pilots', 'misato']) assert.equal(read(idle.db).roles[id]!.result, 'unproven', id);
 });
@@ -101,7 +101,7 @@ test('F-256-T15: a role that writes a start and an end and does nothing is not p
 test('F-256-T15: a run with no end after its limit is stuck; one that did not start in its time is late', () => {
   const hung = base(
     hourly(at(12, 30), started('pending', at(9, 30))) +
-      `INSERT INTO coding_runs VALUES('hangs','${at(8).toISOString()}',NULL,'running','running',NULL,NULL),
+      `INSERT INTO coding_runs(run_id,started,ended,state,result,head,files_changed) VALUES('hangs','${at(8).toISOString()}',NULL,'running','running',NULL,NULL),
         ('ended','${at(9).toISOString()}','${at(10).toISOString()}','completed','finished','${MAIN}',3);
       INSERT INTO eva_jobs(id,started,ended,state) VALUES('hangs','${at(9).toISOString()}',NULL,'running');`,
   );
@@ -151,7 +151,7 @@ test('F-256-T15: late, stuck and not proven are told by the stall watch, which i
 
 test('F-256-T15: jobs, machines, messages and answers of the owner are read from their own records', () => {
   const { db } = base(`
-    INSERT INTO coding_runs VALUES('a','${at(4).toISOString()}','${at(5).toISOString()}','completed','finished','${MAIN}',2);
+    INSERT INTO coding_runs(run_id,started,ended,state,result,head,files_changed) VALUES('a','${at(4).toISOString()}','${at(5).toISOString()}','completed','finished','${MAIN}',2);
     INSERT INTO eva_jobs(id,started,ended,state) VALUES('a','${at(5).toISOString()}','${at(6).toISOString()}','failed');
     INSERT INTO deliveries VALUES('${at(7).toISOString()}','${at(8).toISOString()}'),('${at(9).toISOString()}',NULL);
     INSERT INTO approvals VALUES('approve','${at(3).toISOString()}','telegram'),

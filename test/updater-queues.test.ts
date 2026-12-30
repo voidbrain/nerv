@@ -47,6 +47,7 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
     'pr-limit': 'own',
     'repo-held': 'own',
     'at-work': 'own',
+    'repair-day': 'own',
     'jobs-all': 'own',
     'same-record': 'own',
     'same-area': 'own',

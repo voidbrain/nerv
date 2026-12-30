@@ -16,6 +16,8 @@ export type QueueCause =
   | 'repo-held'
   // F-256-T13: the lander, a reader or an update has what the repair is for.
   | 'at-work'
+  // F-256-T13: the repairs of the last 24 hours reached their limit.
+  | 'repair-day'
   // F-239-T06: five coding jobs run over all repositories.
   | 'jobs-all'
   // F-239-T02: a job of the same record or area, or one that changes the same file, runs in the repository.
@@ -126,6 +128,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   'github-busy': 'normal',
   'repo-held': 'own',
   'at-work': 'own',
+  'repair-day': 'own',
   'jobs-all': 'own',
   'same-record': 'own',
   'same-area': 'own',
@@ -160,6 +163,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'github-busy': 'starts again by itself once fewer checks wait',
     'repo-held': 'starts once a job or the lander of the repository ends',
     'at-work': 'starts by itself once that work ends',
+    'repair-day': 'the queue lets it go, and it comes back by itself the next day',
     'jobs-all': 'starts by itself once a running coding job or review ends',
     'same-record': "starts once the record's running job ends",
     'same-area': "starts once the area's running job ends",
@@ -189,6 +193,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'github-busy': 'riparte da sola quando i controlli in attesa calano',
     'repo-held': 'avvia quando un job o il lander del repository finisce',
     'at-work': 'parte da sola quando quel lavoro finisce',
+    'repair-day': 'la coda la lascia, e torna da sola il giorno dopo',
     'jobs-all': 'parte da sola quando un job di codice o una revisione finisce',
     'same-record': 'avvia quando il job in corso dello stesso record finisce',
     'same-area': 'avvia quando il job in corso della stessa area finisce',

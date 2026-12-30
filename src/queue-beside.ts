@@ -3,7 +3,8 @@
  * it: the running jobs' records and areas, and what the last start was told (src/job-rules.ts). Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { repairClash } from './at-work.ts';
+import type { RepairLimits } from './config-switches.ts';
+import { repairWait } from './at-work.ts';
 import { repoJobs, type receiptJob } from './job-neighbours.ts';
 import { jobWait, type JobWait } from './job-rules.ts';
 import type { WorkGraphNode } from './live-index.ts';
@@ -19,7 +20,12 @@ const jobsOf = (running: readonly RunningBeside[]) => running.map((r) => r.id).j
 const HELD_FILES_MS = 5 * 60_000;
 
 export class BesideJobs {
-  private readonly deps: { db: DatabaseSync; repos(): readonly string[]; jobsPerRepo(): number };
+  private readonly deps: {
+    db: DatabaseSync;
+    repos(): readonly string[];
+    jobsPerRepo(): number;
+    limits?(): RepairLimits;
+  };
   constructor(deps: BesideJobs['deps']) {
     this.deps = deps;
   }
@@ -59,8 +65,8 @@ export class BesideJobs {
   held(n: WorkGraphNode, running: readonly RunningBeside[], now: Date): JobWait | null {
     const asks = this.told.get(n.repo);
     if (asks?.wait.cause === 'git-settings' && asks.pass === now) return asks.wait;
-    const other = repairClash(this.deps.db, n.repo, n.stepId);
-    if (other) return { cause: 'at-work', repo: n.repo, by: other };
+    const repair = repairWait(this.deps.db, n.repo, n.stepId, this.deps.limits?.() ?? {});
+    if (repair) return repair;
     const wait = jobWait(n.repo, { job: '', step: n.stepId, areas: n.areas ?? [] }, running, {
       limit: this.deps.jobsPerRepo(),
       addOnlyFiles: [],

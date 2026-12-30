@@ -73,6 +73,7 @@ for (const [language, words] of /** @type {const} */ ([
           misato: 'Late is a finding',
           kaji: 'Not built',
         },
+        day: 'Repairs in the last 24 hours, in every project: 12 of at most 12, 10.8 of at most 40 million tokens. The rest waits for the next day. The next may start on ',
         places: 'At work now: 3 of 5 places. Coding jobs 2, of which repairs 1 (at most 3); reviews 1 (at most 2).',
         count: 'Open: 4 · Part open: 6 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 6',
         outside: 'With what belongs to no project:',
@@ -126,6 +127,7 @@ for (const [language, words] of /** @type {const} */ ([
           misato: 'Avvisa se tarda',
           kaji: 'Da costruire',
         },
+        day: 'Riparazioni nelle ultime 24 ore, in ogni progetto: 12 su al massimo 12, 10,8 milioni di token su al massimo 40. Il resto aspetta il giorno dopo. La prossima può partire il ',
         places:
           'Al lavoro ora: 3 posti su 5. Job di codice 2, di cui riparazioni 1 (al massimo 3); revisioni 1 (al massimo 2).',
         count:
@@ -213,7 +215,15 @@ for (const [language, words] of /** @type {const} */ ([
       return { at, result, read, unread, found: result === 'found' ? 2 : 0, next: null, since: at };
     };
     const roleTimes = {
-      places: { limit: 5, jobs: 2, repairs: 1, repairLimit: 3, reviews: 1, reviewLimit: 2 },
+      places: {
+        limit: 5,
+        jobs: 2,
+        repairs: 1,
+        repairLimit: 3,
+        reviews: 1,
+        reviewLimit: 2,
+        day: { ran: 12, limit: 12, tokens: 10_800_000, tokenLimit: 40_000_000, full: true, next: soon },
+      },
       roles: {
         ...Object.fromEntries(ROLES.filter((r) => r.seen).map((r) => [r.id, ago(5)])),
         harness: ago(5, 'partly', 1, 2),
@@ -327,6 +337,7 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${at('ro-roles')}?.querySelectorAll('tbody tr').length === ${ROLES.length}`, 5000);
         const said = words.roles;
         assert.equal(await text(at('ro-places')), said.places);
+        assert.ok((await text(at('ro-day'))).startsWith(said.day), await text(at('ro-day')));
         const drawn = await text(at('ro-roles'));
         assert.doesNotMatch(drawn, /[A-Z]-\d{3}/, 'no record ID in the text');
         for (const r of ROLES.filter((x) => !x.by)) {

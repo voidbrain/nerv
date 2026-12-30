@@ -3,6 +3,7 @@
  * for what comes of each finding, the planner, and their repairs as the coding queues read them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import type { Switches } from './config-switches.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperRepairs } from './keeper-repair.ts';
@@ -12,6 +13,7 @@ import { KeeperStore } from './keeper.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { PlanStore, type Plan } from './planner.ts';
 import { plannerOf } from './planner-round.ts';
+import { repairDay } from './repair-day.ts';
 import { researcherOf } from './research-runner.ts';
 
 type Nerv = Parameters<typeof keeperRoundOf>[1] &
@@ -38,12 +40,17 @@ const known = new WeakMap<DatabaseSync, KeeperRepairs>();
 export function repairSteps(
   db: DatabaseSync,
   allowed: () => string[],
-  /** `autoRepair`; off, only what a queue holds goes on. */
-  on: () => boolean = () => true,
+  /** config.json: with `autoRepair` off, or no room left in the day, only what a queue holds goes on. */
+  settings: () => Switches = () => ({}),
 ): { first(): WorkGraphNode[]; note(step: string): string | undefined } {
   const repairs = known.get(db) ?? new KeeperRepairs(db, new KeeperStore(db));
   known.set(db, repairs);
-  return { first: () => repairs.nodes(allowed(), on()), note: (step) => repairs.note(step) };
+  const room = () => {
+    const { autoRepair = true, ...limits } = settings();
+    const day = repairDay(db, limits);
+    return autoRepair && !day.full ? day.limit - day.ran : 0;
+  };
+  return { first: () => repairs.nodes(allowed(), room()), note: (step) => repairs.note(step) };
 }
 
 /** The planner's newest proposals; null before its first round. */

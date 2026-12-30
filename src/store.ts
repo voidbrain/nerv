@@ -405,6 +405,7 @@ export class Store {
       allowlist: () => readConfig(home).codingRepos ?? [],
       dataDir: home,
       jobsPerRepo: () => this.jobsPerRepo(),
+      limits: () => readConfig(home),
       gitSettings: (repo) => this.gitSettings?.waits(repo) ?? false,
       addOnlyFiles: () => readConfig(home).codingAddOnlyFiles ?? ADD_ONLY_FILES,
       ...(this.codingGh ? { neighbourGh: this.codingGh } : {}),

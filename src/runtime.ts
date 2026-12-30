@@ -688,11 +688,11 @@ export class Runtime implements StoreApi {
     return this.healthDb!;
   }
   askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
-  private repairs = () =>
-    repairSteps(this.laneDb(), this.codingRepoIds, () => !this.home || readConfig(this.home).autoRepair !== false);
-  private codingRepoIds = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
+  private settings = (): Partial<ReturnType<typeof readConfig>> => (this.home ? readConfig(this.home) : {});
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings);
+  private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
-  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds()); // F-256-T15
+  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings()); // F-256-T15
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
@@ -2363,6 +2363,7 @@ export class Runtime implements StoreApi {
       // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
       branchPrs: (repo, branch) => branchPrs(repo, branch),
       jobsPerRepo: () => config()?.codingJobsPerRepo ?? DEFAULT_JOBS_PER_REPO,
+      limits: this.settings,
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
       notify: (message, level) => this.notice(message, { level }),
@@ -2452,8 +2453,7 @@ export class Runtime implements StoreApi {
   private machine?: ReturnType<typeof startMachineKeeper>;
   /** F-256-T19: what the keeper of the machine last read of each base; null: it does not run here. */
   machines = () => this.machine?.keeper.view() ?? null;
-  /** F-256-T18: what brings the apps and services to main; set by src/updater-start.ts. */
-  updater?: import('./updater-role.ts').Updater;
+  updater?: import('./updater-role.ts').Updater; // F-256-T18: set by src/updater-start.ts
   watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
   async checkStalls(now = new Date()): Promise<string[]> {

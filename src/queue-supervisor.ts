@@ -61,6 +61,8 @@ import {
   type StuckReason,
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
+import type { RepairLimits } from './config-switches.ts';
+import { NEXT_DAY } from './repair-day.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
 import type { QueueStatus } from './queue-status.ts';
@@ -139,6 +141,8 @@ export interface QueueSupervisorDeps {
   prLimit?: number;
   /** F-239-T02: how many coding jobs may run in one repository at once (absent: 1). */
   jobsPerRepo?(): number;
+  /** F-256-T13: the limits of a day of the keepers' repairs (config.json). */
+  limits?(): RepairLimits;
   /** F-260-T01: the check jobs that wait on GitHub in these repositories; rejects when unknown (absent: not asked). */
   waitingChecks?(repos: readonly string[]): Promise<Waiting>;
   /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
@@ -542,6 +546,7 @@ export class QueueSupervisor {
       db: deps.db,
       repos: () => deps.repos(),
       jobsPerRepo: () => deps.jobsPerRepo?.() ?? 1,
+      limits: () => deps.limits?.() ?? {},
     });
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
@@ -2092,6 +2097,10 @@ export class QueueSupervisor {
       this.sayBusy(busyGithub, ctx.now);
       return void (st.wait = busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()));
     }
+    // F-256-T13: a repair over the limit of the day would hold the batch until tomorrow: the queue lets it go.
+    for (const s of next.skipped)
+      if (s.wait?.cause === 'repair-day')
+        this.store.progress(queue, s.step, { state: 'skipped', note: NEXT_DAY }, ctx.now, nodes);
     st.waiting = next.waiting;
     if (uncertain && !next.step) waits.push(uncertain);
     if (next.step) {

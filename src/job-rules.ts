@@ -4,6 +4,7 @@
  * new one is expected to change. Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
  */
 import type { AtWork } from './at-work.ts';
+import type { RepairDay } from './repair-day.ts';
 import type { PrWait } from './queues.ts';
 import type { DateLanguage } from './dates.ts';
 
@@ -20,6 +21,8 @@ export const ADD_ONLY_FILES: readonly string[] = ['web/src/i18n.ts', 'docs/BACKL
 export type JobWait =
   /** F-256-T13: a keeper's repair waits for who has its pull request, or works in its project (src/at-work.ts). */
   | { cause: 'at-work'; repo: string; by: AtWork }
+  /** F-256-T13: the repairs of the last 24 hours reached their limit. */
+  | { cause: 'repair-day'; repo: string; day: RepairDay }
   /** F-239-T06: as many coding jobs run over all repositories as the rule allows. */
   | { cause: 'jobs-all'; repo: string; running: number; limit: number }
   | { cause: 'repo-held'; repo: string; running: number; limit: number }
@@ -82,6 +85,10 @@ export function jobWait(
   return null;
 }
 
+/** Tokens in millions, with one decimal at most. */
+export const millions = (tokens: number, language: DateLanguage): string =>
+  (tokens / 1e6).toLocaleString(language, { maximumFractionDigits: 1 });
+
 const TEXT = {
   en: {
     all: (limit: number) => `all ${limit} places for coding jobs and reviews are taken, in every project`,
@@ -90,6 +97,8 @@ const TEXT = {
       if (who === 'lander') return `waits for the lander, which works on ${one}`;
       return who === 'reviewer' ? `waits for the review of ${one}` : `waits for the update of ${repo}`;
     },
+    day: (d: RepairDay) =>
+      `waits for the next day: ${d.ran} of at most ${d.limit} repairs and ${millions(d.tokens, 'en')} of at most ${millions(d.tokenLimit, 'en')} million tokens in 24 hours`,
     busy: (repo: string) => `repository ${repo} busy`,
     full: (repo: string, n: number, limit: number) => `repository ${repo} runs ${n} of ${limit} jobs`,
     unread: (repo: string) => `repository ${repo}: the files its running jobs change are not read yet`,
@@ -106,6 +115,8 @@ const TEXT = {
       if (who === 'lander') return `aspetta il lander, che lavora su ${one}`;
       return who === 'reviewer' ? `aspetta la revisione di ${one}` : `aspetta l’aggiornamento di ${repo}`;
     },
+    day: (d: RepairDay) =>
+      `aspetta il giorno dopo: ${d.ran} riparazioni su al massimo ${d.limit} e ${millions(d.tokens, 'it')} milioni di token su al massimo ${millions(d.tokenLimit, 'it')} in 24 ore`,
     busy: (repo: string) => `repository ${repo} occupato`,
     full: (repo: string, n: number, limit: number) => `repository ${repo}: ${n} job in corso su ${limit}`,
     unread: (repo: string) => `repository ${repo}: i file che i job in corso cambiano non sono ancora letti`,
@@ -122,6 +133,7 @@ export function jobWaitText(w: JobWait, language: DateLanguage): string {
   const t = TEXT[language];
   if (w.cause === 'git-settings') return t.settings(w.repo);
   if (w.cause === 'at-work') return t.by(w.by);
+  if (w.cause === 'repair-day') return t.day(w.day);
   if (w.cause === 'jobs-all') return t.all(w.limit);
   if (w.cause === 'same-record') return t.record(w.on);
   if (w.cause === 'same-area') return t.area(w.on, w.area);

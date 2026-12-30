@@ -6,7 +6,9 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { codingJobsRunning, NO_PLACE, placesTaken, readersRunning } from './places.ts';
-import { MAX_CODING_JOBS } from './job-rules.ts';
+import type { RepairLimits } from './config-switches.ts';
+import { MAX_CODING_JOBS, type JobWait } from './job-rules.ts';
+import { repairDay, type RepairDay } from './repair-day.ts';
 
 export type Worker = 'repair' | 'lander' | 'reviewer' | 'updater';
 export interface AtWork {
@@ -87,6 +89,19 @@ export function repairClash(db: DatabaseSync, repo: string, step: string | null 
   if (!step || !REPAIR_STEP.test(step)) return null;
   const pr = prOf(db, step);
   return clash(db, { who: 'repair', repo, pr }) ?? (pr !== null ? givenToLander(db, repo, pr) : null);
+}
+/** The same as what a queue says, with the limit of a day; null for any other step. */
+export function repairWait(
+  db: DatabaseSync,
+  repo: string,
+  step: string | null | undefined,
+  limits: RepairLimits,
+): JobWait | null {
+  if (!step || !REPAIR_STEP.test(step)) return null;
+  const by = repairClash(db, repo, step);
+  if (by) return { cause: 'at-work', repo, by };
+  const day = repairDay(db, limits);
+  return day.full ? { cause: 'repair-day', repo, day } : null;
 }
 /** A pull request the lander has in its line is the lander's, though it does not run yet. */
 function givenToLander(db: DatabaseSync, repo: string, pr: number): AtWork | null {
@@ -174,8 +189,10 @@ export interface PlacesView {
   repairLimit: number;
   reviews: number;
   reviewLimit: number;
+  /** The repairs of the last 24 hours and their limits. */
+  day: RepairDay;
 }
-export function placesView(db: DatabaseSync, now = new Date()): PlacesView {
+export function placesView(db: DatabaseSync, limits: RepairLimits = {}, now = new Date()): PlacesView {
   const jobs = codingJobsRunning(db);
   return {
     limit: MAX_CODING_JOBS,
@@ -184,5 +201,6 @@ export function placesView(db: DatabaseSync, now = new Date()): PlacesView {
     repairLimit: REPAIRS_AT_ONCE,
     reviews: readersRunning(db, now).length,
     reviewLimit: REVIEWS_AT_ONCE,
+    day: repairDay(db, limits, now),
   };
 }

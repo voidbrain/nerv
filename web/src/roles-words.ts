@@ -32,6 +32,10 @@ export interface RolesWords {
   results: Record<RunResult, string>;
   since: string;
   places: string;
+  /** The repairs of the last 24 hours; `dayFull` when the rest waits, with when the next may start. */
+  day: string;
+  dayFull: string;
+  dayNext: string;
   read: string;
   next: string;
   nextHint: string;
@@ -110,6 +114,9 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
       off: 'switched off',
     },
     since: 'since {when}',
+    day: 'Repairs in the last 24 hours, in every project: {ran} of at most {limit}, {tokens} of at most {tokenLimit} million tokens.',
+    dayFull: 'The rest waits for the next day.',
+    dayNext: 'The next may start on {when}.',
     places:
       'At work now: {taken} of {limit} places. Coding jobs {jobs}, of which repairs {repairs} (at most {repairLimit}); reviews {reviews} (at most {reviewLimit}).',
     read: '{n} of {all} projects',
@@ -206,6 +213,9 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
       off: 'spento',
     },
     since: 'dal giorno {when}',
+    day: 'Riparazioni nelle ultime 24 ore, in ogni progetto: {ran} su al massimo {limit}, {tokens} milioni di token su al massimo {tokenLimit}.',
+    dayFull: 'Il resto aspetta il giorno dopo.',
+    dayNext: 'La prossima può partire il {when}.',
     places:
       'Al lavoro ora: {taken} posti su {limit}. Job di codice {jobs}, di cui riparazioni {repairs} (al massimo {repairLimit}); revisioni {reviews} (al massimo {reviewLimit}).',
     read: 'letti {n} su {all}',

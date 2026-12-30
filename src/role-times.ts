@@ -7,6 +7,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { placesView, type PlacesView } from './at-work.ts';
+import type { RepairLimits } from './config-switches.ts';
 import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
 import { researchState } from './research-state.ts';
@@ -60,6 +61,8 @@ const NONE: LastDone = { at: null, result: null, read: 0, unread: 0, found: 0, n
 
 export interface RunFacts {
   now: Date;
+  /** The limits of a day of repairs (config.json). */
+  limits?: RepairLimits;
   /** The projects a look must reach. */
   projects: readonly string[];
   /** Whether a project's history has this commit: a reading of one it does not have was made up. */
@@ -86,7 +89,7 @@ export const readCommits = (db: DatabaseSync): { project: string; main: string }
 const hasMain = (db: DatabaseSync) =>
   db.prepare("SELECT 1 FROM pragma_table_info('keeper_readings') WHERE name = 'main'").get() !== undefined;
 
-export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFacts): RoleTimes {
+export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits }: RunFacts): RoleTimes {
   // The tables of a base that never did the work do not exist.
   const has = (table: string) => hasTable(db, table);
   const iso = (ms: number) => new Date(ms).toISOString();
@@ -354,7 +357,7 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     return records[evidence.record](within);
   };
   return {
-    places: placesView(db, now),
+    places: placesView(db, limits, now),
     roles: Object.fromEntries(ROLES.flatMap((r) => (r.seen ? [[r.id, last(r.seen)]] : []))),
     duties: Object.fromEntries(DUTIES.flatMap((d) => (d.look ? [[d.id, look(d.id, null)]] : []))),
   };
