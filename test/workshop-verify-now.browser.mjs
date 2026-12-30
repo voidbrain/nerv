@@ -60,10 +60,10 @@ for (const language of ['en', 'it']) {
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('.wg-node-box[data-node-id="alpha:F-001-T01"]')`, 30000);
-        await until(`document.querySelectorAll('[data-testid="wg-now"] li .id').length > 0`, 10000);
+        await until(`document.querySelectorAll('[data-testid="wg-now"] li [data-step-id]').length > 0`, 10000);
         assert.deepEqual(
           await evaluate(
-            `[...document.querySelectorAll('[data-testid="wg-now"] li .id')].map((e) => e.textContent.trim())`,
+            `[...document.querySelectorAll('[data-testid="wg-now"] li [data-step-id]')].map((e) => e.dataset.stepId)`,
           ),
           ['alpha:F-001-T02'],
           'only the step to start stays in Now',

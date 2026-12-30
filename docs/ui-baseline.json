@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1285,
+  "total": 1276,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -35,9 +35,9 @@
       "copy": 2
     },
     "web/src/areas-panel.ts": {
-      "button": 3,
+      "button": 1,
       "copy": 8,
-      "look": 16,
+      "look": 9,
       "tokens": 1
     },
     "web/src/assign-menu.ts": {

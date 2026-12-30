@@ -1,13 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
-import { Component, inject, input, output, signal } from '@angular/core';
-import { BxDisclosure } from '@voidbrain/bricks/components';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { BxDisclosure, BxStepCard, type StepCardItem } from '@voidbrain/bricks/components';
+import type { WorkGraphNode } from '../../src/live-index.ts';
+import { stepHours } from '../../src/work-hours.ts';
 import {
   joinSameAreas,
+  namedStep,
   splitFinishedAreas,
   type AreaCard,
   type LiveIndexAreasView,
-  type NowNode,
   type WorkshopArea,
 } from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
@@ -15,42 +17,22 @@ import { formatDate, type FormattedDate } from '../../src/dates.ts';
 import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.ts';
 
 /**
- * F-164-T25: the Workshop's areas panel. The Now lane (pinned steps in order, each with its home area) above the
+ * F-164-T25: the Workshop's areas panel. The Now lane (pinned steps in order, each a Bricks step card, B-650) above the
  * solution's areas in order with their progress and problems. F-164-T39: hovering or focusing an area asks the card to
  * dim the others' steps (F-164-T65: a Now item lights its card, a click or Enter opens it); a click or Enter picks it (the others hide), again clears it; Shift adds it to the pick. Beside the graph on the Mac, a strip above it on the phone. Data only from the
  * live index (coordinator:F-035); the card owns the pick.
  */
 @Component({
   selector: 'nerv-areas-panel',
-  imports: [BxDisclosure, NgTemplateOutlet],
+  imports: [BxDisclosure, BxStepCard, NgTemplateOutlet],
   template: `
     <section class="areas" data-testid="wg-areas" [attr.aria-label]="t().wgAreas">
       <div data-testid="wg-sec-now">
       <bx-disclosure [summary]="t().wgNow + ' (' + now().length + ')'" [open]="opened().now" (openChange)="setOpen('now', $event)">
       <p class="what">{{ t().wgNowWhat }}</p>
       <ol class="now" data-testid="wg-now">
-        @for (n of now(); track n.id) {
-          <li>
-            <button
-              type="button"
-              class="now-item"
-              data-testid="wg-now-item"
-              (click)="openStep.emit(n.id)"
-              (mouseenter)="lightStep.emit(n.id)"
-              (mouseleave)="lightStep.emit('')"
-              (focus)="lightStep.emit(n.id)"
-              (blur)="lightStep.emit('')"
-            >
-              <span class="id">{{ n.id }}</span>
-              <span class="home">{{ n.home }}</span>
-              @if (running().get(n.id); as w) {
-                <span class="now-run" [title]="w.full"
-                  ><span aria-hidden="true">▶ </span>{{ t().wgNowRunning }}: <span aria-hidden="true">{{ w.short }}</span
-                  ><span class="bx-sr-only">{{ w.full }}</span></span
-                >
-              }
-            </button>
-          </li>
+        @for (n of pins(); track n.item.id) {
+          <li><ng-container *ngTemplateOutlet="stepCard; context: { $implicit: n, testId: 'wg-now-item' }" /></li>
         } @empty {
           <li class="empty">{{ t().wgNowEmpty }}</li>
         }
@@ -61,28 +43,8 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
         <bx-disclosure [summary]="t().wgDone + ' (' + done().length + ')'" [open]="opened().done" (openChange)="setOpen('done', $event)">
           <p class="what">{{ t().wgDoneWhat }}</p>
           <ol class="done-list" [attr.aria-label]="t().wgDone">
-            @for (d of done(); track d.id) {
-              <li data-testid="wg-done-item">
-                <button
-                  type="button"
-                  class="done-item"
-                  (click)="openStep.emit(d.id)"
-                  (mouseenter)="lightStep.emit(d.id)"
-                  (mouseleave)="lightStep.emit('')"
-                  (focus)="lightStep.emit(d.id)"
-                  (blur)="lightStep.emit('')"
-                >
-                  <span class="line">
-                    <span class="mark">{{ d.mark }}</span>
-                    <span class="id">{{ d.id }}</span>
-                    <span class="day"><time [attr.datetime]="d.day" [title]="day(d.day).full"><span class="bx-sr-only">{{ day(d.day).full }}</span><span aria-hidden="true">{{ day(d.day).short }}</span></time></span>
-                    @if (d.verify) {
-                      <span class="verify">{{ t().wgVerify }}</span>
-                    }
-                  </span>
-                  <span class="done-title">{{ d.title }}</span>
-                </button>
-              </li>
+            @for (d of finished(); track d.item.id) {
+              <li data-testid="wg-done-item"><ng-container *ngTemplateOutlet="stepCard; context: { $implicit: d, testId: null }" /></li>
             } @empty {
               <li class="empty">{{ t().wgDoneEmpty }}</li>
             }
@@ -164,6 +126,43 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       </bx-disclosure>
       </div>
     </section>
+    <!-- A step by its project (its icon in the area's colour), area and title; never its reference. -->
+    <ng-template #stepCard let-s let-testId="testId">
+      <bx-step-card
+        fit
+        [item]="s.item"
+        [bodyTemplate]="stepBody"
+        [bodyContext]="s"
+        [buttonTestId]="testId"
+        [highlight]="lit() === s.item.id ? 'lineage' : null"
+        (open)="openStep.emit($event)"
+        (mouseenter)="light(s.item.id)"
+        (mouseleave)="light('')"
+        (focusin)="light(s.item.id)"
+        (focusout)="light('')"
+      />
+    </ng-template>
+    <ng-template #stepBody let-s>
+      <span class="where">{{ s.where }}</span>&ngsp;
+      <span class="step-title">{{ s.title }}</span>&ngsp;
+      <span class="facts">
+        @if (s.hours !== null) {
+          <span>{{ s.hours }} {{ t().wgHours }}</span>&ngsp;
+        }
+        @if (s.day; as d) {
+          <time [attr.datetime]="d" [title]="day(d).full"><span class="bx-sr-only">{{ day(d).full }}</span><span aria-hidden="true">{{ day(d).short }}</span></time>&ngsp;
+        }
+        @if (s.verify) {
+          <span class="verify">{{ t().wgVerify }}</span>
+        }
+        @if (running().get(s.item.id); as w) {
+          <span class="now-run" [title]="w.full"
+            ><span aria-hidden="true">▶ </span>{{ t().wgNowRunning }}: <span aria-hidden="true">{{ w.short }}</span
+            ><span class="bx-sr-only">{{ w.full }}</span></span
+          >
+        }
+      </span>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -192,45 +191,26 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       display: grid;
       gap: 4px;
     }
-    .now li,
-    .now-item {
+    .facts {
       display: flex;
       flex-wrap: wrap;
       gap: 2px 8px;
     }
-    .now li {
-      padding: 4px 6px;
-      border: 1px solid var(--accent);
-      border-radius: 4px;
-      background: var(--panel2);
-    }
-    .now-item {
-      width: 100%;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-    .now-item:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    .step-title {
+      font-size: 0.85rem;
+      overflow-wrap: anywhere;
     }
     .now-run {
       color: var(--accent);
-      font-size: 0.85rem;
     }
     .now .empty {
-      border-style: dashed;
-      border-color: var(--border);
+      padding: 4px 6px;
+      border: 1px dashed var(--border);
+      border-radius: 4px;
       color: var(--muted);
     }
-    .id {
-      font-weight: 600;
-    }
-    .home,
+    .where,
+    .facts,
     .repo,
     .progress,
     .meta {
@@ -248,37 +228,8 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
     .done-list {
       margin-block-start: 4px;
     }
-    .done-item {
-      display: grid;
-      gap: 2px;
-      inline-size: 100%;
-      padding: 4px 6px;
-      text-align: start;
-      font: inherit;
-      font-size: 0.85rem;
-      color: var(--text);
-      background: var(--panel2);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .done-item:hover,
-    .done-item:focus-visible {
-      border-color: var(--accent);
-    }
-    .line {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 2px 8px;
-    }
-    .day {
-      color: var(--muted);
-    }
     .verify {
       color: var(--warn);
-    }
-    .done-title {
-      overflow-wrap: anywhere;
     }
     .done-list .empty {
       color: var(--muted);
@@ -349,7 +300,25 @@ export class AreasPanel {
   }
   /** Per-area open step counts in the current view when subsetted (Your turn or active search); null otherwise. */
   readonly here = input<ReadonlyMap<string, number> | null>(null);
-  readonly now = input<readonly (NowNode & { home: string })[]>([]);
+  readonly now = input<readonly WorkGraphNode[]>([]);
+  /** B-650: every area of the solution, also one the panel does not list now: a step says its area by its title. */
+  readonly areas = input<readonly WorkshopArea[]>([]);
+  protected readonly pins = computed(() => this.now().map((n) => this.named(n, stepHours(n))));
+  protected readonly finished = computed(() =>
+    this.done().map((n) => ({ ...this.named(n, n.actualHours), day: n.day, verify: n.verify })),
+  );
+  private named(n: WorkGraphNode, hours: number | null) {
+    const { icon, project, area, title } = namedStep(n, this.repos(), this.areas());
+    const colorToken = this.colours().get(n.area) ?? '--border';
+    const item: StepCardItem = {
+      id: n.id,
+      title: n.title,
+      projectLabel: project,
+      ...(icon ? { projectMark: icon } : {}),
+      areaStyle: { area, colorSlot: 'series-blue', pattern: 'solid', colorToken },
+    };
+    return { where: `${project} · ${area}`, title, item, hours: hours === null ? null : Math.round(hours * 100) / 100 };
+  }
   /** F-164-T65: the Now steps being worked on, the marker in short and in words (F-164-T05 evidence only). */
   readonly running = input<ReadonlyMap<string, { short: string; full: string }>>(new Map());
   /** The picked areas ("repo:area"). */
@@ -359,10 +328,16 @@ export class AreasPanel {
   readonly hover = output<readonly string[]>();
   /** F-164-T40: each area's colour token (by area ID), the same the cards' leading edge uses: the cards' legend. */
   readonly colours = input<ReadonlyMap<string, string>>(new Map());
-  /** F-164-T66: the steps finished in the last 7 days, newest first, each with its project's mark. */
-  readonly done = input<readonly { id: string; title: string; day: string; verify: boolean; mark: string }[]>([]);
+  /** F-164-T66: the steps finished in the last 7 days, newest first. */
+  readonly done = input<readonly (WorkGraphNode & { day: string; verify: boolean })[]>([]);
   readonly openStep = output<string>();
   readonly lightStep = output<string>();
+  /** The step under the pointer or the focus: its card here and in the view are lit. */
+  protected readonly lit = signal('');
+  protected light(id: string): void {
+    this.lit.set(id);
+    this.lightStep.emit(id);
+  }
   /** F-164-T69: Now, Done and Areas fold, each choice kept on this device (Done folded by default). */
   protected readonly opened = signal({
     now: sectionOpen('now'),
