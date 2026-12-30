@@ -40,5 +40,52 @@
   "prs": [],
   "areas": [
     "one-version"
+  ],
+  "relates": [
+    {
+      "step": "F-245-T11",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T12",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T13",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T14",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T15",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T16",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T17",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T18",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T19",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    }
   ]
 }

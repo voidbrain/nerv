@@ -54,5 +54,17 @@
   "prs": [],
   "areas": [
     "one-version"
+  ],
+  "relates": [
+    {
+      "step": "F-245-T18",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T19",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    }
   ]
 }
