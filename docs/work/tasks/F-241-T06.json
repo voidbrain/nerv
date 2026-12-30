@@ -14,7 +14,8 @@
     "2026-12-30, after a second review of the joined branch: stricter than the owner's answer F-241-T04, under his later \"i would always enforce by default\": only docs/work and docs/archive land unread. Every other page, a rule file and a lockfile need an approval of their newest commit. What waits for the owner is asked before every approval; his answer is his card on that commit. Tests: test/review-class.test.ts, test/review-gate.test.ts.",
     "2026-12-30, a change of records alone that closes, answers or removes an open step of the owner, whatever its branch or title says, waits for his card on that commit like any other. Test: test/review-gate.test.ts.",
     "2026-12-30, a change of records alone that frees a step from an open step of the owner waits for his card too, in the project itself or in another. Test: test/review-gate.test.ts.",
-    "2026-12-30, the answer of POST /api/landing/may-merge names the commit it judged, { pr, head, ok, why } for each pull request asked: a lander takes a yes only for that commit (F-192-T17)"
+    "2026-12-30, the answer of POST /api/landing/may-merge names the commit it judged, { pr, head, ok, why } for each pull request asked: a lander takes a yes only for that commit (F-192-T17)",
+    "2026-12-30, verified on main: src/review-gate.ts (MERGE_CHECK_PATH, reviewGateOf, answerMergeCheck), src/server.ts, src/queue-land.ts and src/may-land.ts hold the gate; test/review-gate.test.ts covers each item above (refused, landed, owner card, records, harness, head named). The tool's part (tools/merge-when-green.mjs asking landing.mergeCheck) waits on Harness 18.2.0 and is tracked in F-191-T26, not here. 0 h remain on this step."
   ],
   "dependsOn": [
     "F-241-T01",
