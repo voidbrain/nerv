@@ -33,7 +33,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3099,
+      "note": "planned"
+    }
+  ],
   "ownerLink": "docs/work/records/F-192.md",
   "areas": [
     "coding-agents"
