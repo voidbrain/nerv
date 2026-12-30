@@ -21,8 +21,8 @@ import { LOOKED_FOR, SolutionLook, solutionReaders, type SolutionReaders } from 
 const CLONES = join(homedir(), '.coordinator-index', 'clones');
 
 export interface RoundDeps {
-  /** The live index's steps; null when it does not answer. */
-  graph(): Promise<readonly WorkGraphNode[] | null>;
+  /** The live index's steps and the projects of the solution; null when it does not answer. */
+  graph(): Promise<{ nodes: readonly WorkGraphNode[]; projects: readonly string[] } | null>;
   /** What a proof holds on a project's main; null when it is not there; rejects when the project cannot be read. */
   proof(repo: string, proof: string): Promise<string | null>;
   read: Reader;
@@ -39,12 +39,10 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e)).split(
 export class KeeperRound {
   readonly repairs: KeeperRepairs;
   private readonly solution: SolutionLook;
-  private readonly keepers: KeeperStore;
   private readonly deps: RoundDeps;
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync, deps: RoundDeps) {
-    this.keepers = new KeeperStore(db);
-    this.repairs = new KeeperRepairs(db, this.keepers);
+    this.repairs = new KeeperRepairs(db, new KeeperStore(db));
     this.solution = new SolutionLook(db);
     this.db = db;
     db.exec('CREATE TABLE IF NOT EXISTS keeper_days(day TEXT PRIMARY KEY)');
@@ -53,7 +51,7 @@ export class KeeperRound {
 
   async tick(now = new Date()): Promise<void> {
     const steps = this.repairs.steps();
-    const nodes = steps.length ? await this.deps.graph().catch(() => null) : null;
+    const nodes = steps.length ? (await this.deps.graph().catch(() => null))?.nodes : null;
     // A project the index left out this time says nothing about its steps.
     const read = new Set(nodes?.map((n) => n.repo));
     const closed = steps.filter(
@@ -71,7 +69,7 @@ export class KeeperRound {
     try {
       if (answer.outcome === 'owner') return;
       if (answer.outcome === 'step') {
-        const nodes = await this.deps.graph();
+        const nodes = (await this.deps.graph())?.nodes;
         if (!nodes) return;
         if (isOpen(nodes.find((n) => n.id === answer.proof))) this.repairs.answer(repair, answer, { author }, now);
         else this.repairs.miss(repair, `It names a step that is not open: ${answer.proof}.`, now);
@@ -101,8 +99,10 @@ export class KeeperRound {
         !last || (last.unread ? now.getTime() - Date.parse(last.at) >= 3_600_000 : day(new Date(last.at)) < day(now))
       );
     });
-    const projects = this.keepers.projects();
-    if (!due.length || !projects.length) return;
+    if (!due.length) return;
+    // The keepers may not have looked at every project yet: the list is the live index's.
+    const projects = (await this.deps.graph().catch(() => null))?.projects;
+    if (!projects?.length) return;
     for (const kind of due) {
       const { repositories, settings } = this.deps.solution;
       this.solution.keep(kind, await (kind === 'repository' ? repositories(projects, now) : settings(projects)), now);
@@ -154,7 +154,7 @@ export function keeperRoundOf(
   return new KeeperRound(db, {
     async graph() {
       const view = await nerv.liveIndexGraph();
-      return view.state === 'ready' ? view.graph.nodes : null;
+      return view.state === 'ready' ? { nodes: view.graph.nodes, projects: view.graph.repos.map((r) => r.id) } : null;
     },
     proof: (repo, proof) => proofOnMain(clones, repo, proof),
     read: nerv.askLocal,
