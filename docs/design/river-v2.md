@@ -363,6 +363,8 @@ Differences left, drawing → built:
 
 ### Decision: the first screen (F-181-T61)
 
+**Answered** 2026-12-30 in chat, "groups 1 and 2 ok": 1, accepted as it is. F-181-T56 is closed.
+
 Measured on 2026-12-23 with the test data, the River compact as it opens:
 
 - 1440 × 1036: the head of **Not in a batch yet** is about 320 px below the first screen, because Q-01 has three waiting batches. The app's and the Workshop's heads take about 180 px above the River.

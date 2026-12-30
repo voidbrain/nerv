@@ -5,6 +5,18 @@
 export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ['the project keeper has it repaired', 'la fa riparare il custode del progetto'],
   ['CI on main is red.', 'La CI su main è rossa.'],
+  [
+    '{0} did not run on main at {1}: no machine took it.',
+    '{0} non è girato su main a {1}: nessun computer l’ha preso.',
+  ],
+  ['NERV starts it again once.', 'NERV lo fa ripartire una volta.'],
+  ['It was started again once already.', 'È già ripartito una volta.'],
+  [
+    'GitHub shows no newer good run on main of {0}.',
+    'GitHub non mostra un’esecuzione buona più nuova su main di: {0}.',
+  ],
+  ['A newer run waits.', 'Ne aspetta uno più nuovo.'],
+  ['NERV could not start it again: {0}.', 'NERV non è riuscito a farlo ripartire: {0}.'],
   ['No CI run on main has ended.', 'Nessuna esecuzione della CI su main è finita.'],
   ['Off: {0}.', 'Spento: {0}.'],
   ['the audit check', 'il controllo delle revisioni'],
@@ -21,6 +33,8 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ['{0} waits on {1}.', '{0} aspetta {1}.'],
   ['Pull request {0} has not moved for three days.', 'La pull request {0} è ferma da tre giorni.'],
   ['It waits: {0}.', 'Aspetta: {0}.'],
+  ['No role takes pull request {0} next: {1}.', 'Nessun ruolo si occupa ora della pull request {0}: {1}.'],
+  ['Pull request {0} has had nobody for a day: {1}.', 'Da un giorno nessuno si occupa della pull request {0}: {1}.'],
   ['Pull request {0} does not land: {1}.', 'La pull request {0} non viene integrata: {1}.'],
   [
     'The review of pull request {0} asks for changes; they are in its comments.',

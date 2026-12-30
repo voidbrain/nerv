@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-192-T18",
+  "parent": "F-192",
+  "title": "What GitHub does not say yet of a pull request or a run is not taken for an answer",
+  "goal": "A repair, a reader or a new start begins only on what is known",
+  "status": "planned",
+  "acceptance": [
+    "Left by the independent reading of #3121 and #3119, 2026-12-30; a failing test first for each",
+    "Whether a pull request conflicts can be not known yet on GitHub: it is said as not known and read again, never as no conflict",
+    "A draft of a finished job whose only red check is one known to be unsteady gets that check's one new start before the keeper finds it",
+    "A run on main that NERV starts again takes the place of no other run of that workflow that waits, one started by hand included (B-649)"
+  ],
+  "dependsOn": [
+    "F-192-T17"
+  ],
+  "resources": [
+    "src/review-reads.ts",
+    "src/landing-prs.ts",
+    "src/keeper-evidence.ts",
+    "src/keeper-prs.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "rules-enforced"
+  ]
+}

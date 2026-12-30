@@ -2,14 +2,15 @@
   "version": 1,
   "id": "F-265-T08",
   "parent": "F-265",
-  "title": "Owner: open, stop and look from the phone",
+  "title": "Owner: open, stop and update an app from NERV, on the Mac and the phone, 15 minutes",
   "goal": "The owner uses the page with the stand-in app of NERV's own tests and with OpenBando",
   "status": "planned",
   "acceptance": [
     "The implementing agent writes the page with exact commands and expected results: install and register the invented stand-in app that NERV's own tests use (F-265-T02), register OpenBando's public address, and remove the stand-in at the end. No other project's app has to be installed for this step",
     "With no terminal open: Open on the stand-in, which is off, opens its page; Stop turns it off; unused, it stops by itself (the page sets a short time for the check); Update brings its next version. On the phone OpenBando opens and the stand-in shows no Open. The result is recorded",
     "Not needed to pass: if a real on-demand app is installed by then, the owner also opens and stops that one, and the result is a dated note in the record",
-    "2026-12-27: its page is F-265-T15, so this step waits for that one."
+    "2026-12-27: its page is F-265-T15, so this step waits for that one.",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f-265-t08-apps.md"
   ],
   "dependsOn": [
     "F-265-T05",
@@ -25,6 +26,15 @@
     "owner-release"
   ],
   "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "Recorded in the record"
   ],
@@ -58,7 +68,15 @@
     {
       "pr": 2872,
       "note": "its page"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
-  "ownerLink": "docs/acceptance/f-265-t08-apps.md"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-browser"
 }

@@ -79,9 +79,9 @@ for (const [language, running] of /** @type {const} */ ([
           assert.ok(!texts[1].includes(running), texts[1]);
 
           // Hover and focus light the card, as hovering the card does.
-          await evaluate(`${items}[1].dispatchEvent(new MouseEvent('mouseenter'))`);
+          await evaluate(`${items}[1].closest('bx-step-card').dispatchEvent(new MouseEvent('mouseenter'))`);
           await until(lit('alpha:F-001-T02'), 5000);
-          await evaluate(`${items}[1].dispatchEvent(new MouseEvent('mouseleave'))`);
+          await evaluate(`${items}[1].closest('bx-step-card').dispatchEvent(new MouseEvent('mouseleave'))`);
           await until(`!${lit('alpha:F-001-T02')}`, 5000);
           await evaluate(`${items}[1].focus()`);
           await until(lit('alpha:F-001-T02'), 5000);

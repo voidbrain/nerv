@@ -16,6 +16,7 @@ import {
   idlePrReading,
   indexOld,
   indexUnread,
+  MAIN_RED,
   type ProjectReadings,
   type Reading,
 } from './keeper.ts';
@@ -28,9 +29,10 @@ import type { KeeperReaders } from './keeper-watch.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
-import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
+import { versionMark, type Activity, type LiveIndexHealthView } from './workshop-health.ts';
 import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
+import { mainRuns, startAgain } from './main-runs.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
@@ -118,6 +120,39 @@ async function realHours(clones: string, project: string, main: string): Promise
   const own = await inClone(clones, project, 'ls-tree', '--name-only', main, '--', REAL_HOURS);
   const said = own ? (JSON.parse(await inClone(clones, project, 'show', `${main}:${REAL_HOURS}`)) as object) : {};
   return hoursReading(lines, new Date(), 'through' in said ? String(said.through) : '');
+}
+
+/**
+ * B-649: main is red only when a job ran and failed; one that no machine took is started again, once. It is green when
+ * each workflow that the live index calls failed has a newer good run; what GitHub does not show is not known.
+ */
+async function redMain(
+  red: Reading,
+  ci: Activity | undefined,
+  gh: GhRun,
+  db: DatabaseSync,
+  project: string,
+  now: Date,
+) {
+  if (!('found' in red) || !red.found.some((f) => f.what === MAIN_RED)) return red;
+  try {
+    const { failed, good, notRun, stopped } = await mainRuns(gh, project);
+    const again = await startAgain(db, gh, project, notRun, now);
+    if (failed.length || (stopped && !again)) return red;
+    const failing = ci?.failing ?? [];
+    // The index names the run of the first one.
+    const seen = Number(/\/runs\/(\d+)/.exec(ci?.evidence ?? '')?.[1] ?? 0);
+    const open = failing.filter(
+      (name, i) => !notRun.some((r) => r.workflowName === name) && !((good.get(name) ?? -1) >= (i ? 0 : seen)),
+    );
+    if (open.length || !failing.length) {
+      const unknown = `GitHub shows no newer good run on main of ${open.join(', ') || 'what failed'}.`;
+      return { unread: [again, unknown].filter(Boolean).join(' ') };
+    }
+    return again ? { unread: again, over: true as const } : { found: [] };
+  } catch (e) {
+    return { unread: `GitHub did not answer: ${reason(e)}` };
+  }
 }
 
 /** What is found while somebody has it in hand. */
@@ -213,8 +248,13 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
             : 'The live index does not know this project.';
       // The clones are the index's own: as old as its last read.
       const old = p ? indexOld(p, now()) : silent;
+      const said = p ? healthReadings(p, now()) : indexUnread(silent);
+      const ci = p?.activities?.find((a) => a.kind === 'ci');
       return {
-        ...(p ? healthReadings(p, now()) : indexUnread(silent)),
+        ...said,
+        ...(said['main-ci'] && sources.db
+          ? { 'main-ci': await redMain(said['main-ci'], ci, gh, sources.db(), project, now()) }
+          : {}),
         ...(old ? cloneUnread(old) : await cloneReadings(clones, project)),
         'approvals-open': old
           ? { unread: old }

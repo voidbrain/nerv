@@ -144,7 +144,6 @@ const LANDING: readonly Pair[] = [
     'did not land: {0}; NERV does not try it again until its head changes',
     'non integrata: {0}; NERV non riprova finché non ha un nuovo commit',
   ],
-  ['{0} has its own review', '{0} ha una revisione sua'],
   ['it is no longer open', 'non è più aperta'],
   [
     'it comes from another copy of the project: NERV reviews and lands only our own branches',
@@ -183,6 +182,9 @@ const LANDING: readonly Pair[] = [
   ['it has a new commit', 'ha un nuovo commit'],
   ['it has a new commit ({0})', 'ha un nuovo commit ({0})'],
   ['it is a draft', 'è una bozza'],
+  ['it is a draft: {0}', 'è una bozza: {0}'],
+  ['the record of its step does not fit', 'la scheda del suo passo non corrisponde'],
+  ['it is approved, and NERV makes it ready next', 'è approvata, e NERV la segna pronta tra poco'],
   ['it goes to {0}, not to {1}', 'va in {0}, non in {1}'],
   ['an unknown branch', 'un ramo sconosciuto'],
   ['it is a train that a lander is landing', 'è un treno che un lander sta integrando'],

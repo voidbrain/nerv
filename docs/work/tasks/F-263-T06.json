@@ -4,10 +4,11 @@
   "parent": "F-263",
   "title": "Owner: set up on NERV-02 what F-263-T10 chose",
   "goal": "NERV-02 can answer with its own credential and a low limit",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "If F-263-T10 chose the API key: a copy-paste page with the expected result of each line: a console workspace named NERV-02 with its monthly limit first, a key in it, nerv models key and the monthly limit on NERV-02, one question with NERV-01 off; no value is pasted anywhere else. The page also corrects docs/guides/models-and-pilots.md, which says that Max plans include no API access",
-    "If it chose the subscription, this step is written again for it first; if neither, it is closed as not wanted"
+    "If it chose the subscription, this step is written again for it first; if neither, it is closed as not wanted",
+    "2026-12-30, closed as not wanted, as its own text says: F-263-T10 chose neither for now. If the second computer comes back, F-263-T10's question is asked again in a new step."
   ],
   "dependsOn": [
     "F-263-T10",
@@ -24,6 +25,15 @@
     "owner-check"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -34,13 +44,18 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "areas": [
     "security"
   ]

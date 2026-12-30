@@ -4,9 +4,10 @@
   "parent": "B-199",
   "title": "Agent check: the coding job finds codex from the service",
   "goal": "Agent check: the coding job finds codex from the service",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "After the owner approved the card (B-199-T03): the Coding jobs card shows codex output, not \"codex is not installed or not on PATH\"; screenshot and job log as evidence"
+    "After the owner approved the card (B-199-T03): the Coding jobs card shows codex output, not \"codex is not installed or not on PATH\"; screenshot and job log as evidence",
+    "2026-12-30, closed: seen: nine codex runs started by the service on 2026-12-21 have output and an end; two later ones stopped at the account's usage limit, none at a missing program (coding_runs, read only). The test that keeps the repair: test/coding-agents.test.ts"
   ],
   "dependsOn": [
     "B-199-T03"
@@ -26,13 +27,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0.25
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

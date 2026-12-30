@@ -3,6 +3,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { landingPrs, queueOverNumber } from '../../src/batch-river.ts';
 import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import { refLabel, titleLabel, type RepoName } from '../../src/workshop-cards.ts';
 import { generateQueue, generatedQueueNote, type GeneratedNote, type GeneratedQueue } from '../../src/queues.ts';
 import { queueRows, type QueueRow } from '../../src/workshop-filters.ts';
 import { workingMarker } from '../../src/working-marker.ts';
@@ -60,7 +61,7 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
               <ul class="notes" data-testid="wg-queue-notes">
                 @for (n of g.notes; track n.step) {
                   <li [class.skipped]="n.kind === 'skipped'">
-                    <span class="id">{{ n.step }}</span> {{ why(n) }}
+                    <span class="step">{{ named(n.step) }}</span> {{ why(n) }}
                   </li>
                 }
               </ul>
@@ -135,7 +136,7 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
     .notes .skipped {
       color: var(--muted);
     }
-    .id {
+    .step {
       font-weight: 600;
     }
   `,
@@ -143,6 +144,9 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
 export class QueuesPanel {
   /** The graph's nodes; the open steps are counted. */
   readonly nodes = input<readonly WorkGraphNode[]>([]);
+  /** The projects' icons and names (the work graph's repos). */
+  readonly repos = input<readonly RepoName[]>([]);
+  private readonly byId = computed(() => new Map(this.nodes().map((n) => [n.id, n])));
   /** Each step's queue from NERV's queue state, as the Queue filter reads it. */
   readonly queues = input<ReadonlyMap<string, number>>(new Map());
   /** The Queue filter's pick ('' all). */
@@ -228,17 +232,23 @@ export class QueuesPanel {
     return generatedQueueNote(g, this.t());
   }
 
+  /** B-650: a step by its project and title; one the graph does not hold by its reference as people read it. */
+  protected named(id: string): string {
+    return titleLabel(this.repos(), id, this.byId().get(id)?.title);
+  }
+
   protected why(n: GeneratedNote): string {
     const t = this.t();
+    const on = n.kind === 'skipped' ? `“${this.byId().get(n.on)?.title ?? refLabel(this.repos(), n.on)}”` : '';
     if (n.kind === 'taken')
       return n.why === 'docsOnly'
         ? t.wgQueueWhyDocsOnly
         : n.why === 'otherRepo'
           ? t.wgQueueWhyOtherRepo
           : t.wgQueueWhyNext;
-    if (n.queue === 'parked') return t.wgQueueWhyWaitsParked.replace('{on}', n.on);
+    if (n.queue === 'parked') return t.wgQueueWhyWaitsParked.replace('{on}', on);
     return (n.why === 'sameRepo' ? t.wgQueueWhySameRepo : t.wgQueueWhyWaits)
       .replace('{n}', queueName(n.queue))
-      .replace('{on}', n.on);
+      .replace('{on}', on);
   }
 }

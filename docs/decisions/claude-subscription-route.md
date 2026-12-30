@@ -3,6 +3,8 @@
 Status: **agreed** by the owner (chat, 2026-12-28), built off by default. Local stays the default; the Claude API route
 stays as it is.
 
+> Proposed on 2026-12-30, not decided: on this route also the conversation and the text of the projects may be sent; no tool of its own and `/clear` stay ([Misato for the daily work](misato-daily-work.md), F-192-T10).
+
 ## What was asked
 
 A third way for Misato to answer: the subscription the owner already pays, with no API credit. "cant keep it living?": the

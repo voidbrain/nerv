@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-090-T03",
   "parent": "F-090",
-  "title": "Owner check on a real interrupted session",
-  "goal": "It works after a real limit",
+  "title": "A session that really stopped at its limit went on once after the reset, read from the log",
+  "goal": "The resume is proven on a real session without asking the owner to wait for one",
   "status": "planned",
   "acceptance": [
-    "Owner lets a session hit its limit and NERV resumes it"
+    "A session that stopped at its limit by itself went on once after the reset; nobody makes one hit its limit for this",
+    "2026-12-30, turned into agent work: the agent reads NERV's own log, read-only, for the last session that stopped at its limit, and records the stop, the reset and the one resume, with times and no text. If there was none since the feature is installed, it says so and looks again at the next one; it never makes a session hit its limit"
   ],
   "dependsOn": [
     "F-090-T02",
@@ -21,6 +22,15 @@
     "privacy-review"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "Owner-observed check recorded in docs/acceptance"
   ],
@@ -29,22 +39,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement.",
-    "reviewed": "2026-11-14",
-    "ownerHours": 0.25,
-    "agentHours": 0,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
   },
-  "category": "owner-check",
+  "category": "research",
   "prs": [
     {
       "pr": 906,
       "note": "plan"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [
     "coding-agents"
-  ],
-  "ownerLink": "docs/acceptance/owner-steps-2026-11-26.md"
+  ]
 }

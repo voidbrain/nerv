@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Summary layout: Charts, Projects, Areas as folding sections with a sticky section bar",
   "goal": "Summary layout: Whole solution, Projects, Areas, Charts as folding sections with a sticky section bar",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-10 in chat on the Summary tab: \"Projects compared (rename sections?) on top, or graphs? then areas\", \"make all sections expandables\", \"make always on top bar menu\", \"margins / paddings?\", \"is this ui normalized? one label left, one top\"",
     "Order, owner 2026-12-10 (\"charts projects areas\"): Charts, Projects (renamed from Projects compared, with the whole solution as its first row), Areas; each a bricks bx-disclosure, open state remembered per device; a bar at the top of the tab stays visible while scrolling and jumps to each section; spacing only from tokens (--space-…), one gap between sections",
@@ -15,7 +15,8 @@
     "2026-12-19, kept implemented (verification sweep #2002): device: its acceptance names an iPhone and a screenshot check, not shown",
     "2026-12-26, read on main: the step stays open. Left: 'N steps merged and waiting for a check' with a link that opens them in the Workshop is not there; the basis button on an iPhone is unchecked too.",
     "2026-12-27, the link is built, a test failing first (test/workshop-summary-layout.browser.mjs, en and it): 'N steps merged and waiting for a check' in Projects counts the implemented steps of the index and opens the Workshop's Kanban with its To verify column unfolded, Hide to verify off and no area picked (on a phone the Workshop opens on its Tree, as always). The count of review results ('To check: N', F-166-T10, F-166-T18) stays beside it: it counts other things. The basis button's tooltip opens with a tap in the browser test's touch emulation. Left: the same tap on a real iPhone, for the owner",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: on the iPhone, tap the information button in the Summary's Projects: does its text open? Yes or no."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: on the iPhone, tap the information button in the Summary's Projects: does its text open? Yes or no.",
+    "2026-12-30, closed: proven by test/workshop-summary-layout.browser.mjs, which taps the button with touch and reads its text, and by e2e/icon-button-tap.spec.ts in 🧱 Bricks; the last whole browser run on what is in main passed (CI run 52669470583). Tested in Chromium's touch mode, not on an iPhone. 2026-12-30, the owner in chat: yes. They were told that it was tried in a simulated phone only"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,13 +34,13 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",
@@ -79,6 +80,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "areas": [

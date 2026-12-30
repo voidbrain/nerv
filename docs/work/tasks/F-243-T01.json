@@ -8,9 +8,12 @@
   "acceptance": [
     "NERV reconciles the 🦺 Harness release carrying F-155 (Harness:F-155-T04): the copied rules (BACKLOG-RULES, docs/backlog/records.md, ledger-header.md, docs/archive/README.md, session-start.md, parallel-work-landing.md) and tools (check-backlog, check-freshness, merge-when-green, reconcile-draft, work-items, guard) match the release; check:freshness lists no harness drift; check:fast and npm test pass",
     "After the reconcile no NERV tool appends to docs/archive/evidence-2026.md or docs/archive/reconciliation-2026.md (a landing by merge-when-green writes the step's prs and history fields instead), and both files are byte-identical to their state before the reconcile; the 72 files in docs/acceptance stay unchanged as dated evidence",
-    "2026-12-22: tools/check-conventions.mjs and docs/agents/angular.md stay held (forked in .harness.json) in this update; only F-245-T01 takes them on, because the newer script reports 387 shared types missing from docs/entities.json"
+    "2026-12-22: tools/check-conventions.mjs and docs/agents/angular.md stay held (forked in .harness.json) in this update; only F-245-T01 takes them on, because the newer script reports 387 shared types missing from docs/entities.json",
+    "2026-12-30: partly done. NERV runs harness 18.0.1, which has the evidence and check-result fields, and check:harness finds nothing to take over. Left: nothing writes to the reconciliation log any more; it was still written on 2026-12-28, and the harness stops that in project-harness:F-155-T07, for which this step now waits"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "project-harness:F-155-T07"
+  ],
   "resources": [
     "docs/archive/evidence-2026.md",
     "docs/archive/reconciliation-2026.md",
@@ -28,16 +31,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 1
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. 2026-12-30: the release is in, the log is left. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5,
+    "estimateAgentHours": 1
   },
   "category": "docs",
   "prs": [
     {
       "pr": 1965,
       "note": "recorded"
+    },
+    {
+      "pr": 3125,
+      "note": "reworded"
     }
   ],
   "areas": [

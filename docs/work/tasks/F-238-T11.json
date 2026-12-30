@@ -4,7 +4,7 @@
   "parent": "F-238",
   "title": "The River's lines take their queue's colour and say why they are there",
   "goal": "The River's lines take their queue's colour and say why they are there",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The owner, 2026-12-22, on the live River's lines: \"ok but all the same color?\", then \"colour per queue\"; the approved picture is bricks docs/design/river-lines/waits-on-colours.png. A queue keeps its colour by its own number; the words \"waits on\" on a card stay NERV's own",
     "The owner, 2026-12-22: \"legend will not cover the future. minimize and dialog or skip or better, show on each line its one on hover\", then \"... but will be not legend but motivation\": at each line one or two plain lines with NERV's reason: which step waits for which, when a batch starts or what holds its queue, the finding a PR was sent back for, the checks a train failed on, why a step was skipped, which PRs a lander waits on; \"no reason given\" where NERV has none; Italian and English; on a phone a tap on the line shows it",
@@ -14,7 +14,8 @@
     "2026-12-23, review of #2494: a reason names only pairs of steps that fit the tip's two lines whole in a wide font, then counts the rest; no line and no \"waits on\" for a step that is done; with the switch on, the gaps between the queues keep room for the lines at any number of queues (none was drawn with five at 1440 px, and not all with four), so four queues then scroll about 50 px sideways at 1440 px; a line to a step in no batch says its reason",
     "2026-12-26, read on main: the step stays open. Left: The real pictures at 1440 px with a large plan, seen by the owner, and a side-by-side are not recorded.",
     "2026-12-27: four queues no longer scroll sideways at 1440 px while every line shows: the plan column is 320 px as drawn (F-261-T01 names it), and the wider gaps come only where there are lines. test/workshop-river-four-queues.browser.mjs failed first (60 px too wide, the pool's Flow and List switch cut), in Italian and English. With the plan widened to 480 px, or with more queues, the River still scrolls sideways; F-238-T15 brings the pool's head that stays in view there. Beside the drawing: docs/design/river-v2/side-by-side-2026-12-27-four-queues-en-dark-1440.png; in the calendar a night and a session of one day stand under each other, not beside each other, and its switches are closer together to keep one row",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: look at docs/design/river-v2/side-by-side-2026-12-27-four-queues-en-dark-1440.png: do you accept the coloured lines of the River? Yes or no."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: look at docs/design/river-v2/side-by-side-2026-12-27-four-queues-en-dark-1440.png: do you accept the coloured lines of the River? Yes or no.",
+    "2026-12-30, closed: joined into F-181-T58, which asks the owner once for everything on that page or device. Built, tested and reviewed (#2494, #2506); the owner has not said that he saw the picture"
   ],
   "dependsOn": [
     "F-238-T08"
@@ -43,11 +44,11 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",
@@ -67,6 +68,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "joined and closed"
     }
   ],
   "areas": [
