@@ -28,6 +28,8 @@ import { Store } from '../src/store.ts';
 
 interface Step {
   areas?: string[];
+  /** The files the step's own record names. */
+  resources?: string[];
   prs?: number[];
 }
 const OK = { testPassed: true, testSummary: 'invented: ok', tokens: 1, costUsd: 0 };
@@ -58,7 +60,13 @@ async function world(
     writeFileSync(
       join(repo, 'docs/work/tasks', `${id}.json`),
       JSON.stringify(
-        { id, title: `Invented ${id}`, areas: s.areas ?? [], prs: (s.prs ?? []).map((pr) => ({ pr })) },
+        {
+          id,
+          title: `Invented ${id}`,
+          areas: s.areas ?? [],
+          prs: (s.prs ?? []).map((pr) => ({ pr })),
+          ...(s.resources ? { resources: s.resources } : {}),
+        },
         null,
         2,
       ),
@@ -270,6 +278,31 @@ describe('F-239-T02: jobs beside each other in one repository', { skip: process.
         wait: 'waits for alpha:F-001-T01, a step of the same record',
         causes: ['same-record'],
       });
+    } finally {
+      await w.close();
+    }
+  });
+
+  it('F-239-T08: steps of one record that name their files wait only for a shared one', async () => {
+    const area = { areas: ['ui'], prs: [11] };
+    const w = await world(
+      {
+        'F-001-T01': { ...area, resources: ['src/a.ts'] },
+        'F-001-T02': { ...area, resources: ['src/b.ts', 'src/a.ts'] },
+        'F-001-T03': { ...area, resources: ['src/c.ts'] },
+        'F-001-T04': area,
+      },
+      [['F-001-T01'], ['F-001-T02', 'F-001-T03'], ['F-001-T04']],
+      { files: { 11: ['src/a.ts', 'src/b.ts', 'src/c.ts'] } },
+    );
+    try {
+      await w.pass();
+      assert.deepEqual(w.running(), ['F-001-T01', 'F-001-T03', null], 'the queue takes its next step');
+      assert.deepEqual(w.waits(3).causes, ['same-record'], 'a step that names no file waits as before');
+      await w.end('F-001-T01');
+      await w.end('F-001-T03');
+      await w.pass();
+      assert.equal(w.running()[1], 'F-001-T02');
     } finally {
       await w.close();
     }
