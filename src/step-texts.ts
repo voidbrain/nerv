@@ -8,7 +8,7 @@ const OWNER = 'voidbrain';
 /** Files asked for in one question. */
 const AT_ONCE = 80;
 const STEP = /^docs\/work\/tasks\/([^/]+)\.json$/;
-export const isStep = (file: string): boolean => STEP.test(file);
+
 /** A pull request may change the hours of so many steps and still be records. */
 export const MOST_NEW_HOURS = 5;
 /** Every field of a step's effort that holds hours (`hourKeys` of tools/work-items.mjs). */
