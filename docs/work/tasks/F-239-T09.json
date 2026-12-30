@@ -45,5 +45,11 @@
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 3193,
+      "note": "planned"
+    }
   ]
 }
