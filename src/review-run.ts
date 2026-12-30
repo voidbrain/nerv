@@ -48,7 +48,10 @@ export interface ReviewTask {
 
 const run = promisify(execFile);
 
-/** The PR's files at its head, for the reader; it answers with the names of those that changed. They stand in `folder/files` and its diff in `folder/change.diff`; no Git folder, link or hook goes along. */
+/**
+ * The PR's files at its head in `folder/files` and its diff in `folder/change.diff`; no Git folder, link or hook goes
+ * along. Resolves to the names of the files that changed.
+ */
 export async function layOut(
   repoPath: string,
   task: Pick<ReviewTask, 'head' | 'from'>,
