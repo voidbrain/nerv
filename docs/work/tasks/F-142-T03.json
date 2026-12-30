@@ -44,6 +44,15 @@
     "regression-design"
   ],
   "privacy": "Images stay on the owner's machines: no cloud route receives an image; tests use invented images generated in the test (no personal photos, no EXIF from real devices) and no secrets.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3158,
+      "train": 3176,
+      "commit": "03385e267c0a7379a2a4aac9925083d61dc413f4"
+    }
+  ],
   "validation": [
     "npm test",
     "npm run check:fast; final applicable CI"
