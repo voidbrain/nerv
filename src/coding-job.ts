@@ -5,6 +5,7 @@ import type { AgentUsage } from './coding-usage.ts';
 import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
 import { prCreateRefused } from './pr-limit.ts';
 import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
+import type { JobPreparation } from './agy-packages.ts';
 import { killChild } from './kill-child.ts';
 import { keepJobTools } from './job-tools.ts';
 import { committedFile, stepTask, withStepProcedures } from './step-procedures.ts';
@@ -118,14 +119,6 @@ export interface CodingJobAgentOutput {
   notStarted?: true;
   /** B-383: an API-credit run with no result: the reservation it left unsettled. */
   unsettledUsd?: number;
-}
-
-/** What a runner's `prepare` gets: the job's folders, and the landed commit its branch leaves the default branch at. */
-export interface JobPreparation {
-  repoPath: string;
-  worktreePath: string;
-  start: string | undefined;
-  signal: AbortSignal;
 }
 
 export type CodingJobAgentRunner = ((

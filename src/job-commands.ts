@@ -46,6 +46,12 @@ export const AGY_JOB_RULES =
 export const READ_AGENTS_FIRST =
   'Read AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.';
 
+/**
+ * An agy job's prompt: agy has no system prompt flag, so the job rules lead it. B-523-T01: whether agy loads AGENTS.md is
+ * unverified (B-493-T08), so it is told to read it first.
+ */
+export const agyPrompt = (prompt: string) => `${AGY_JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${prompt}`;
+
 /** B-523-T01: the most of AGENTS.md a job's system prompt carries. */
 export const AGENTS_MD_MAX = 32_000;
 

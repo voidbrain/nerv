@@ -924,8 +924,7 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     // lets a command allowed by rule leave its sandbox without asking, so none is allowed by rule.
     assert.equal(settings.allowNonWorkspaceAccess, false);
     assert.deepEqual(settings.permissions.allow, []);
-    // The flags only: the job rules name BypassSandbox to forbid it (B-493-T07).
-    assert.ok(!agy.args.slice(2).some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), agy.args.join(' '));
+    assert.ok(!agy.args.slice(2).some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), agy.args.join(' ')); // the prompt forbids it
     // "default" (no model) leaves agy's own default.
     assert.ok(!buildAgentCommand('antigravity', { prompt: 'x', worktree: wt }).args.includes('--model'));
   });

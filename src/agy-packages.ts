@@ -3,8 +3,16 @@ import { lstatSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { gitCommandEnv, type JobPreparation } from './coding-job.ts';
+import { gitCommandEnv } from './tool-path.ts';
 import { committedFile } from './step-procedures.ts';
+
+/** What a runner's `prepare` gets: the job's folders, and the landed commit its branch leaves the default branch at. */
+export interface JobPreparation {
+  repoPath: string;
+  worktreePath: string;
+  start: string | undefined;
+  signal: AbortSignal;
+}
 
 const FILES = ['package.json', 'package-lock.json', '.npmrc'];
 const INSTALL_TIMEOUT_MS = 10 * 60_000;
@@ -23,7 +31,7 @@ function fileText(path: string): string | null {
  * worktree, where an earlier job may have written: it gets the package files as they landed, in a folder of its own,
  * and a branch that changed them is refused. Only the finished node_modules moves to the worktree.
  */
-export async function installAgyPackages(job: JobPreparation, home = homedir()): Promise<void> {
+export async function installAgyPackages(job: JobPreparation, env = process.env): Promise<void> {
   const { repoPath, worktreePath, start } = job;
   try {
     const landed = new Map<string, string | null>();
@@ -49,7 +57,7 @@ export async function installAgyPackages(job: JobPreparation, home = homedir()):
         cwd: dir,
         env: {
           PATH: gitCommandEnv().PATH,
-          HOME: home,
+          HOME: env.HOME || homedir(),
           npm_config_userconfig: user,
           npm_config_globalconfig: global,
           npm_config_update_notifier: 'false',

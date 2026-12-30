@@ -16,13 +16,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer, type AddressInfo, type Server } from 'node:net';
-import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { canaryMark, canaryScript } from './agy-canary.ts';
 import { notedStart, type JobMark } from './agy-leftovers.ts';
 import { agyUsageOutput, findAgy, isScript, SIGN_IN, type AgySandbox } from './agy-program.ts';
+import { refuseSavedRules, some } from './agy-rules.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
 import { CodingAgentError, isAgyFolder } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
@@ -296,45 +296,13 @@ async function agyList(input: AgySelfCheckInput, command: string, cwd = input.wo
   return (JSON.parse(out) as { command: { data: unknown } }).command.data;
 }
 
-/** What moves the rules agy shares with the Antigravity app into agy's own settings, which a job replaces. */
-const MOVE_RULES = join(import.meta.dirname, '..', 'tools', 'agy-shared-rules.mjs');
-
-const some = (names: string[]) =>
-  `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
-
-/**
- * agy adds the owner's saved rules to the session's, and an allow rule may let what it names leave the sandbox or
- * write elsewhere. A rule list with anything NERV does not know is refused.
- */
+/** The permission rules agy lists for a session with the job's settings (src/agy-rules.ts). */
 async function checkRules(input: AgySelfCheckInput, cwd?: string): Promise<void> {
-  const rules = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
-  const shared: string[] = [];
-  try {
-    const { permissions } = (await agyList(input, '/permissions', cwd)) as { permissions: Record<string, unknown>[] };
-    for (const { scope, ...lists } of permissions) {
-      if (typeof scope !== 'string') throw new Error('no scope');
-      for (const [kind, list] of Object.entries(lists)) {
-        const known = rules[kind as keyof typeof rules] as string[] | undefined;
-        if (!known || !Array.isArray(list) || !list.every((rule) => typeof rule === 'string')) throw new Error(kind);
-        known.push(...list);
-        if (kind === 'allow' && scope === 'shared') shared.push(...list);
-      }
-    }
-  } catch (e) {
+  const listed = await agyList(input, '/permissions', cwd).catch((e: unknown) => {
     if (e instanceof OutOfTime) throw e;
-    throw new Error('NERV could not read the permission rules agy lists');
-  }
-  const { deny } = (JSON.parse(input.settings) as { permissions: { deny: string[] } }).permissions;
-  const missing = deny.filter((rule) => !rules.deny.includes(rule));
-  if (missing.length) throw new Error(`agy does not list the deny rule ${missing[0]}`);
-  if (shared.length)
-    throw new Error(
-      `agy has saved rules that also apply to a job: ${some(shared)}. Move them with: node ${MOVE_RULES.replace(homedir(), '~')}`,
-    );
-  if (rules.allow.length)
-    throw new Error(
-      `agy's saved settings allow ${some(rules.allow)}; an allowed command may leave the sandbox. Remove the saved allow rules in agy (/permissions)`,
-    );
+    return undefined;
+  });
+  refuseSavedRules(listed, input.settings);
 }
 
 /** agy starts the owner's hooks, MCP servers and plugins on the host, outside its sandbox, for a job as well. */
