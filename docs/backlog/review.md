@@ -2,11 +2,8 @@
 
 Read before you reconcile the backlog or review records. Part of the [backlog rules](../BACKLOG-RULES.md).
 
-Moved to [procedures and tracked outcomes](outcomes.md): "Procedures and tracked outcomes".
-
 ## When to update and review
 
-- A plan or promise given to the user (steps, a table to build, a later fix) is recorded at once: a new record or the next action of an existing one, in the same change as the reply that makes it. A plan that lives only in the conversation is forgotten.
 - Every code, documentation or asset change and every PR updates the affected bug/feature records. Add a stable ID if needed; maintenance-only changes belong in Other changes. Do not create a new ID for each follow-up PR.
 - At PR creation, add its actual link and distinguish implementation, investigation, partial fix and verification. Replace temporary PR placeholders once the PR exists.
 - After a PR merges, when CI/verification finishes, when the user supplies acceptance or a new failure, and at the start of work on a related item, reconcile the affected records using the procedure below. Reconciling a merged PR is part of the next working PR, not a PR of its own: a verification-only or reconciliation-only PR is opened when `check:freshness` marks the backlog due (10 merged PRs or one day behind by default) or when no working PR follows. The evidence required for each status is unchanged; only where it is recorded changes.

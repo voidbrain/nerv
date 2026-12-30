@@ -10,7 +10,7 @@ The rules are split by trigger so an agent reads only what its task needs (F-076
 |---|---|---|
 | change any record | [records](backlog/records.md), with [human action](backlog/human-action.md) and [estimates](backlog/estimates.md) "Effort" | Record and evidence requirements (incl. "A bug fix starts with a failing test"), Data in JSON (evidence, PR history and check results on the step; the evidence and reconciliation logs are frozen from F-155-T02/T03), Records kept as JSON (fields, incl. mock, derived values and note fragments), Visual cues and table integrity |
 | write or change a human-action line or the Issue / Reproduce / Check table | [human action](backlog/human-action.md) | Human-action line |
-| add or start a step | [steps](backlog/steps.md) | Owner steps and the steps table, Optional explicit tasks and source-owned records |
+| add or start a step | [steps](backlog/steps.md) | Overlapping steps, Owner steps and the steps table |
 | set a step's runner, areas, category, marks, proposals or notBefore | [step fields](backlog/step-fields.md) | Optional step fields |
 | plan a feature up front or change an adopted plan | [feature plans](backlog/feature-plans.md) | Optional upfront feature plans |
 | record, build or close a feature with an approved mock | [feature plans](backlog/feature-plans.md) | Approved mocks |
