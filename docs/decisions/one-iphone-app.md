@@ -1,4 +1,4 @@
-# One NERV app on the iPhone (F-118)
+# One NERV app on the iPhone (F-130)
 
 Status: **proposed**, 2026-12-30. Nothing is built. One question to the owner is open: [the seven days](#question-for-the-owner-the-seven-days).
 
@@ -57,7 +57,7 @@ How does the one app stay alive?
 
 ## Steps
 
-In NERV: F-118-T06 to F-118-T10, then the owner's try, F-130-T46. In nerv-mosaico: docs/PLAN.md, "One NERV app". The app's part comes to about 8.5 hours without the renewal.
+In NERV: F-130-T54 to F-130-T58, then the owner's try, F-130-T46. In nerv-mosaico: docs/PLAN.md, "One NERV app". The app's part comes to about 8.5 hours without the renewal.
 
 ## Sources
 

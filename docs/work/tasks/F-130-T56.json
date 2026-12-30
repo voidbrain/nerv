@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "F-118-T08",
-  "parent": "F-118",
+  "id": "F-130-T56",
+  "parent": "F-130",
   "title": "The Mosaico's reading says that something new waits, so that it can wake the iPhone's app",
   "goal": "The Mosaico's reading says that something new waits, so that it can wake the iPhone's app",
   "status": "planned",
@@ -11,7 +11,7 @@
     "The Mosaico's and the app's part is in nerv-mosaico, docs/PLAN.md, \"One NERV app\""
   ],
   "dependsOn": [
-    "F-118-T06"
+    "F-130-T54"
   ],
   "resources": [
     "docs/decisions/one-iphone-app.md",

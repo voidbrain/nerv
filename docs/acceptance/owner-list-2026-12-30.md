@@ -4,14 +4,14 @@ The list showed 108 steps and 34.5 hours of yours. Read one by one, they are **3
 
 ## Your answers, 30 December
 
-You answered 37 of the 38 questions the same day. 38 is open, and [three of your yeses](#a-security-choice-asked-once-more) are asked once more by name, because the page did not say that they loosen a protection. Nothing of what follows is built yet, except where it says so.
+You answered 37 of the 38 questions the same day. Only 38 is open. [Three of your yeses](#a-security-choice) were asked once more by name, because the page did not say that they loosen a protection: "ok". Nothing of what follows is built yet, except where it says so.
 
 Your words: "18. fpv buddy will be a server + client (native or pwa) on phone. so why notif on mac? / 24. a finished job's button? where is it? / 30. what about? / groups 1 and 2 ok / 32 take a picture means upload or take a screenshot? buttons ok btw. / 33 "lascia andare lo step". what does this do? re-put in backlog? / 34 no. (…)", then "35 ok / 36 yes / 37 second computer for what? / 38 ?". Asked again whether 24, 30 and 37 are fine as suggested: "yes".
 
 | # | Your answer | What follows |
 |---|---|---|
 | 1, 2, 4 to 17, 20, 21, 23, 26 to 29, 31 | Yes, as recommended | Recorded in each step. What was waiting can start; where nothing was planned yet, a step now is (16, 17, 20, 21, 23) |
-| 3, 18, 25 | Yes, with the group. Your line "18" speaks of question 19 | Nothing starts yet: [asked once more](#a-security-choice-asked-once-more) |
+| 3, 18, 25 | Yes, with the group. Your line "18" speaks of question 19 | Asked [once more by name](#a-security-choice): "ok". They can start; 18 is switched on after its security review |
 | 19 | **Not on the Mac.** The reminder belongs on your phone, in FPVBuddy's own app there | FPVBuddy as a server and a client on the phone is a new record. The reminder waits for it |
 | 22 | Yes | The settings are listed first, one by one, then set |
 | 24 | Yes: first open the pull request, then approve it | Nothing changes. The button is on a finished job, in Coding |
@@ -26,7 +26,7 @@ Your words: "18. fpv buddy will be a server + client (native or pwa) on phone. s
 
 And on the phone sitting, "The new NERV app. no we added another app for mosaico, that can incorportate the iphone pwa app so we have only one.": so NERV is not added to the Home Screen as a second app. The plan is [one iPhone app](../decisions/one-iphone-app.md). It leaves one short question for you, about the seven days.
 
-**Your turn, by NERV's own count:** this list had 121 steps and 36.75 hours there (108 and 34.5 by the coordinator's count, which this page used). With your answers it has 58 steps and 16 hours, nearly all in the sittings. In the same night another reading of finished steps gave you 55 more small questions, 13.5 hours: they are not on this page yet.
+**Your turn, by NERV's own count:** this list had 121 steps and 36.75 hours there (108 and 34.5 by the coordinator's count, which this page used). With your answers it has 55 steps and 15.25 hours, nearly all in the sittings. In the same night another reading of finished steps gave you 55 more small questions, 13.5 hours: they are not on this page yet.
 
 Below is the list as you read it. Only the sittings are changed, and three questions stand in a group of their own.
 
@@ -68,9 +68,9 @@ I recommend **yes** to all of them.
 | 29 | Shall Hobo stay without Google's paid place data? | The idea is closed | A paid key and its terms are looked at | It needs a paid key, and Hobo works without it | – | hobo:F-014-T01 |
 | 30 | Shall we test none of the models found on 21 December? | The list is closed | You name the ones to test | The search read six sizes wrong and lists many old models | – | gauntlet-protocol:F-040-T04 |
 
-### A security choice, asked once more
+### A security choice
 
-These three stood in the first group. That was wrong: each one loosens a protection, and the page did not say so. You said yes to the group; nothing starts on it until you say yes to them by name. I still recommend yes to all three.
+These three stood in the first group. That was wrong: each one loosens a protection, and the page did not say so. So you were asked again, by name and with what each loosens, and answered "ok" on 30 December.
 
 | # | Question | What it loosens | Why yes all the same | Step |
 |---|---|---|---|---|

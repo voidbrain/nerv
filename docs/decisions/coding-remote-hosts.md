@@ -135,7 +135,7 @@ May the Files window also show NERV's installed folder (`~/.nerv-app`)?
 - Yes, as proposed: its own read-only place, never reached through "Open folder".
 - No: it stays not shown, as now.
 
-Owner, 2026-12-30 in chat: "groups 1 and 2 ok". The page he answered did not say that this loosens a protection, so he is asked once more, by name; nothing starts before. (F-174-T83)
+**Answered** 2026-12-30 in chat: yes, as proposed. "groups 1 and 2 ok". Then, asked once more by name because the page had not said that it loosens a protection: "ok", the same day. F-174-T83 builds it, and it is switched on after its security review.
 
 ## Owner answers
 

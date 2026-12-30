@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "F-118-T07",
-  "parent": "F-118",
+  "id": "F-130-T55",
+  "parent": "F-130",
   "title": "NERV's pages know that they are inside the iPhone app",
   "goal": "NERV's pages know that they are inside the iPhone app",
   "status": "planned",
@@ -11,7 +11,7 @@
     "The web app on other devices is unchanged, installation and web push included: its tests pass as they are; Italian and English, 390 px, axe"
   ],
   "dependsOn": [
-    "F-118-T06"
+    "F-130-T54"
   ],
   "resources": [
     "docs/decisions/one-iphone-app.md",

@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "id": "F-118-T06",
-  "parent": "F-118",
+  "id": "F-130-T54",
+  "parent": "F-130",
   "title": "One NERV app on the iPhone: security review of the plan",
   "goal": "One NERV app on the iPhone: security review of the plan",
   "status": "planned",
   "acceptance": [
     "A reviewer in a fresh context, not its author, reads docs/decisions/one-iphone-app.md: the inner view without a way to Bluetooth or position, the one address, the kept sign-in and how it is withdrawn, what the Mosaico may say to the app; verdict on the PR",
-    "Each finding is answered in the page before F-118-T07 starts"
+    "Each finding is answered in the page before F-130-T55 starts"
   ],
   "dependsOn": [],
   "resources": [
