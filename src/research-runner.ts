@@ -24,8 +24,10 @@ const ASK_MS = 4 * 60_000;
 /** One question of the round, by a program of its own that ends with it. */
 export const bySubscription =
   (home: string, timeZone: () => string): RoundReaders['ask'] =>
-  async (ask) => {
+  async (ask, signal) => {
     const program = new ClaudeSubscription();
+    const stop = () => void program.close();
+    signal?.addEventListener('abort', stop, { once: true });
     try {
       const { models } = readConfig(home);
       if (!models) throw new Error('no model is set up');
@@ -36,6 +38,7 @@ export const bySubscription =
       const tokens = r.inputTokens + r.outputTokens + (r.cacheReadTokens ?? 0) + (r.cacheWriteTokens ?? 0);
       return { text: r.text, tokens };
     } finally {
+      signal?.removeEventListener('abort', stop);
       await program.close();
     }
   };
@@ -55,16 +58,22 @@ export interface RunnerSources {
 async function packagesOf(clones: string, project: string): Promise<string[]> {
   const main = await mainOf(clones, project);
   if (!main) throw new Error("the live index's clone of this project cannot be read");
-  const file = await inClone(clones, project, 'show', `${main}:package.json`).catch(() => '{}');
-  const { dependencies = {}, devDependencies = {} } = JSON.parse(file) as Record<string, Record<string, string>>;
-  return Object.keys({ ...dependencies, ...devDependencies });
+  // A project without packages is no failure; a list that cannot be read is.
+  if (!(await inClone(clones, project, 'ls-tree', '--name-only', main, '--', 'package.json'))) return [];
+  const file = await inClone(clones, project, 'show', `${main}:package.json`);
+  try {
+    const { dependencies = {}, devDependencies = {} } = JSON.parse(file) as Record<string, Record<string, string>>;
+    return Object.keys({ ...dependencies, ...devDependencies });
+  } catch {
+    throw new Error('the package.json of this project cannot be read');
+  }
 }
 
 export function researchRunner(sources: RunnerSources): ResearchRunner {
   const { clones = CLONES, gh = ghLater, now = () => new Date() } = sources;
   return {
     projects: async () => (await sources.projects()).filter((p) => Object.hasOwn(RESEARCH_TOPICS, p)),
-    async round(project, { since, seen, tokens }) {
+    async round(project, { since, seen, tokens, signal }) {
       const names = await sources.projects();
       const plans = await Promise.all(names.map((p) => planOf(clones, p)));
       const silent = names.filter((_, i) => !plans[i]);
@@ -88,6 +97,7 @@ export function researchRunner(sources: RunnerSources): ResearchRunner {
           language: sources.language(),
         },
         { gh, ask: sources.ask },
+        signal,
       );
     },
   };

@@ -2,14 +2,16 @@
 // F-258-T10: new hours for the open steps of every project, from what closed steps like them really took. It prints a
 // proposal and changes no project. A saved one is its own proof: it names the time and the commits it was made from, so
 // --check makes it again and compares. --write puts a checked one in the step files of one checkout, never more hours
-// than before without the owner's yes.
+// than before without the owner's yes. What checked it is a review by somebody else than the writer: a JSON file with the
+// proposal's digest, `reader`, `at`, `verdict` (agree or changes), `findings` (what was read and found) and, for a project
+// whose hours change by more than a quarter, `largest`: { PROJECT: [hours before, hours after] }. It lands with the hours.
 // Usage: npm run estimate:proposal -- [--save FILE [--weekly]] [--json] [--lang en|it]
 //        npm run estimate:proposal -- --check FILE
-//        npm run estimate:proposal -- --write FILE --repo FOLDER --checked-by NAME [--owner-said-yes]
+//        npm run estimate:proposal -- --write FILE --repo FOLDER --by NAME --review FILE [--owner-said-yes]
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { isRise, propose } from '../src/new-hours.ts';
@@ -28,6 +30,10 @@ import {
   writeChecked,
 } from './step-evidence.mjs';
 
+/** The largest change of a project's hours in one write that its review need not name. */
+const LARGEST = 0.25;
+/** Where the reviews of written proposals are kept in a project. */
+const REVIEWS = 'docs/work/hours-reviews';
 const WEEK = 7 * 24 * 3_600_000;
 const WORDS = {
   en: {
@@ -134,6 +140,21 @@ function print(p, w) {
 /** @param {string} file @returns {ReturnType<typeof make>} */
 const saved = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
+/** The projects whose steps the live index counts. @param {string} index @returns {string[]} */
+function counted(index) {
+  const ix = new DatabaseSync(index, { readOnly: true });
+  try {
+    // An index without that table counts none yet.
+    if (!ix.prepare("SELECT 1 FROM sqlite_master WHERE name = 'step_hours'").get()) return [];
+    return ix
+      .prepare('SELECT DISTINCT repo FROM step_hours')
+      .all()
+      .map((r) => String(r['repo']));
+  } finally {
+    ix.close();
+  }
+}
+
 /** Whether the live index in service reads the old figure from the basis. @param {string} index */
 function saysBefore(index) {
   const ix = new DatabaseSync(index, { readOnly: true });
@@ -147,11 +168,39 @@ function saysBefore(index) {
   }
 }
 
-/** @param {string} repo @param {ReturnType<typeof make>} p @param {string} by @param {boolean} ownerSaidYes */
-function write(repo, p, by, ownerSaidYes) {
+/**
+ * The review of this proposal, when it stands: of the same proposal, by somebody else, and with what he found.
+ * @param {string} file @param {ReturnType<typeof make>} p @param {string} writer
+ * @returns {{ proposal: string, reader: string, at: string, verdict: string, findings: string[], largest?: Record<string, number[]> }}
+ */
+function reviewOf(file, p, writer) {
+  const r = JSON.parse(readFileSync(file, 'utf8'));
+  const name = (/** @type {unknown} */ v) => (typeof v === 'string' ? v.trim() : '');
+  if (r?.proposal !== p.digest) throw Error('The review is of another proposal.');
+  if (!name(r.reader)) throw Error('The review does not name its reader.');
+  if (name(r.reader).toLowerCase() === writer.toLowerCase())
+    throw Error('The review must be by somebody else than the one who writes.');
+  if (!(Date.parse(r.at) >= Date.parse(p.at))) throw Error('The review is older than the proposal, or has no time.');
+  if (r.verdict !== 'agree') throw Error('The review does not agree with the proposal.');
+  if (!Array.isArray(r.findings) || !r.findings.length || !r.findings.every(name))
+    throw Error('The review has no findings: what was read, and what was found.');
+  return { ...r, reader: name(r.reader) };
+}
+
+/**
+ * @param {string} repo @param {ReturnType<typeof make>} p @param {ReturnType<typeof reviewOf>} review
+ * @param {string} writer @param {boolean} ownerSaidYes
+ */
+function write(repo, p, review, writer, ownerSaidYes) {
   const project = projectOf(repo);
   const own = p.projects.find((x) => x.project === project);
   if (!own) throw Error(`The proposal says nothing of ${project}.`);
+  const { before, after } = own;
+  const named = review.largest?.[project];
+  if (Math.abs(after - before) > before * LARGEST && !(named?.[0] === before && named[1] === after))
+    throw Error(
+      `${project} would go from ${before} h to ${after} h, more than a quarter: the review must name both figures.`,
+    );
   /** @type {Map<string, string>} */
   const texts = new Map();
   for (const l of own.lines) {
@@ -162,7 +211,7 @@ function write(repo, p, by, ownerSaidYes) {
     if (!['planned', 'ready'].includes(task.status) || (e.agentHours ?? null) !== l.old) continue;
     const where = l.from === 'project' ? 'of this project' : 'of all projects';
     // The live index knows hours of this kind by the first words.
-    const said = `New hours from closed steps ${p.at.slice(0, 10)}: ${l.samples} ${l.kind} steps ${where}, ${l.size}; ${l.old ?? 'no'} h before, checked by ${by}.`;
+    const said = `New hours from closed steps ${p.at.slice(0, 10)}: ${l.samples} ${l.kind} steps ${where}, ${l.size}; ${l.old ?? 'no'} h before, checked by ${review.reader}.`;
     const effort = {
       ...e,
       estimate: `${l.new} h agent`,
@@ -174,8 +223,14 @@ function write(repo, p, by, ownerSaidYes) {
     };
     texts.set(file, `${JSON.stringify({ ...task, effort }, null, 2)}\n`);
   }
+  const wrote = texts.size;
+  if (wrote) {
+    const kept = join(repo, REVIEWS, `${p.digest.slice(0, 12)}.json`);
+    mkdirSync(dirname(kept), { recursive: true });
+    texts.set(kept, `${JSON.stringify({ ...review, writer, project, before, after }, null, 2)}\n`);
+  }
   writeChecked(repo, texts);
-  return { wrote: texts.size, left: own.lines.length - texts.size };
+  return { wrote, left: own.lines.length - wrote };
 }
 
 /** @param {string[]} argv */
@@ -188,7 +243,8 @@ function main(argv) {
       check: { type: 'string' },
       write: { type: 'string' },
       repo: { type: 'string' },
-      'checked-by': { type: 'string' },
+      'by': { type: 'string' },
+      'review': { type: 'string' },
       'owner-said-yes': { type: 'boolean', default: false },
       json: { type: 'boolean' },
       lang: { type: 'string', default: 'en' },
@@ -208,14 +264,14 @@ function main(argv) {
     }
     if (!o.write) return console.log(w.holds);
     if (!o.repo) throw Error('--repo names the folder of the project.');
-    const by = o['checked-by']?.trim();
-    if (!by)
-      throw Error('--checked-by names who checked the proposal: another agent than the one that built the steps.');
+    const by = o.by?.trim();
+    if (!by || !o.review) throw Error('--by names who writes, and --review the file with the review by somebody else.');
+    const review = reviewOf(o.review, p, by);
     if (!saysBefore(o.index))
       throw Error(
         'Restart the live index first: this one cannot say what the hours were before, and queues would take more steps.',
       );
-    const { wrote, left } = write(o.repo, p, by, o['owner-said-yes']);
+    const { wrote, left } = write(o.repo, p, review, by, o['owner-said-yes']);
     return console.log(w.wrote(wrote, left));
   }
   if (o.weekly) {
@@ -227,6 +283,8 @@ function main(argv) {
     .map((n) => n.replace('.git', ''))
     .sort();
   if (!names.length) throw Error('The live index has no clone.');
+  const lost = counted(o.index).filter((n) => !names.includes(n));
+  if (lost.length) throw Error(`The live index counts these projects and has no clone of them: ${lost.join(', ')}.`);
   const commits = Object.fromEntries(
     names.map((n) => [
       n,

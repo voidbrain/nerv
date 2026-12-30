@@ -24,6 +24,9 @@ export interface PlannerWords {
   full: string;
   until: string;
   unmeasured: string;
+  unread: string;
+  usage: string;
+  unlisted: string;
   reasons: Record<NextWhy | LookWhy, string>;
 }
 
@@ -51,6 +54,9 @@ export const PLANNER_WORDS: Record<'en' | 'it', PlannerWords> = {
     full: '{name} full',
     until: 'until {when}',
     unmeasured: '{name} not measured',
+    unread: 'Made without what could not be read: {names}.',
+    usage: 'the use of the subscriptions',
+    unlisted: 'A step without a title in the live index',
     reasons: {
       bug: 'Repairs something that is broken',
       begun: 'Begun and not finished, last touched {since}',
@@ -86,6 +92,9 @@ export const PLANNER_WORDS: Record<'en' | 'it', PlannerWords> = {
     full: '{name} pieno',
     until: 'fino al {when}',
     unmeasured: '{name} non misurato',
+    unread: 'Fatte senza quello che non si è potuto leggere: {names}.',
+    usage: 'l’uso degli abbonamenti',
+    unlisted: 'Un passo senza titolo nel live index',
     reasons: {
       bug: 'Ripara qualcosa di rotto',
       begun: 'Iniziato e non finito, toccato l’ultima volta il {since}',

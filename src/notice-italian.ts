@@ -257,12 +257,37 @@ const UPDATES: readonly Pair[] = [
   ['the review of {0}', 'la revisione di {0}'],
 ];
 
+const ROLES: readonly Pair[] = [
+  ['the live index could not be read', 'il live index non si è potuto leggere'],
+  ['the jobs at work could not be read', 'i job in corso non si sono potuti leggere'],
+  [
+    'what NERV keeps of the queues and the findings could not be read',
+    'quello che NERV conserva delle code e dei rilievi non si è potuto leggere',
+  ],
+  ['made without {0}', 'fatte senza {0}'],
+  ['the use of the subscriptions', 'l’uso degli abbonamenti'],
+  ['the live index does not name the projects', 'il live index non dice quali sono i progetti'],
+  ["the live index's clone of this project cannot be read", 'il clone di questo progetto nel live index non si legge'],
+  ['the package.json of this project cannot be read', 'il package.json di questo progetto non si legge'],
+  [
+    'the backlog of {0} cannot be read, so what is known is not',
+    'il backlog di {0} non si legge, quindi non si sa che cosa è già noto',
+  ],
+  ['no page could be read: {0}', 'nessuna pagina si è potuta leggere: {0}'],
+  ['{0} of the pages it found could not be read', '{0} delle pagine trovate non si sono potute leggere'],
+  ['no model is set up', 'nessun modello è configurato'],
+  ['the model did not say what it used', 'il modello non ha detto quanto ha usato'],
+  ['the model did not answer with JSON', 'il modello non ha risposto in JSON'],
+  ['the model gave no list of finds', 'il modello non ha dato un elenco di scoperte'],
+  ['the round used {0} tokens of {1}', 'il giro ha usato {0} token su {1}'],
+];
+
 const EXITS: readonly Pair[] = [null, ...Array.from({ length: 150 }, (_, code) => code)].flatMap((code) => {
   const [en, it] = [exitWords(code), exitWords(code, 'it')];
   return / with exit \d+$/.test(en) ? [] : [[en, it] as const];
 });
 
-export const PHRASES: readonly Pair[] = [...REVIEWS, ...LANDING, ...UPDATES, ...EXITS];
+export const PHRASES: readonly Pair[] = [...REVIEWS, ...LANDING, ...UPDATES, ...ROLES, ...EXITS];
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The most words of its own first, so a phrase is not taken for a wider one. */

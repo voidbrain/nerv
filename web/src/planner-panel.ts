@@ -30,6 +30,9 @@ const LATE_MS = 3 * 3_600_000;
             <bx-alert tone="warn" data-testid="pl-late">{{ w().late }}</bx-alert>
           }
           <p data-testid="pl-facts">{{ w().what }} {{ made() }}<br />{{ room() }}</p>
+          @if (unread(); as said) {
+            <bx-alert tone="warn" data-testid="pl-unread">{{ said }}</bx-alert>
+          }
           @if (p.next.length) {
             <bx-data-table data-testid="pl-next" [label]="w().next" [columns]="columns(w().next)" [rows]="rows(p.next)"
               (cellAction)="openStep.emit($event.actionId)" />
@@ -89,6 +92,12 @@ export class PlannerPanel {
     return all.length ? `${w.room} ${all.join(' · ')}` : '';
   });
 
+  protected readonly unread = computed(() => {
+    const w = this.w();
+    const names = (this.plan()!.unread ?? []).map((u) => (u === 'usage' ? w.usage : u));
+    return names.length ? w.unread.replace('{names}', names.join(', ')) : '';
+  });
+
   protected columns(first: string): TableColumn[] {
     const w = this.w();
     return [
@@ -110,7 +119,7 @@ export class PlannerPanel {
       return {
         id: `${l.why} ${l.step ?? `${l.project} ${l.title}`}`,
         cells: {
-          title: l.project ? `${l.project} · ${l.title}` : l.title,
+          title: [l.project, l.title || w.unlisted].filter((x) => x).join(' · '),
           why: more ? `${why} (${w.more.replace('{n}', String(more))})` : why,
           hours: l.hours === null ? '–' : `${l.hours} h`,
           step: l.step

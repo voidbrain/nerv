@@ -251,7 +251,16 @@ const planner: Rounds = () =>
           unknown: [],
           graph: {
             nodes: [
-              { ...node, state: 'available', status: 'planned', agentReady: true, category: 'code', dependsOn: [] },
+              {
+                ...node,
+                state: 'available',
+                status: 'planned',
+                agentReady: true,
+                category: 'code',
+                dependsOn: [],
+                prs: [],
+                claim: null,
+              },
             ],
             records: [],
           },
@@ -277,13 +286,18 @@ const researcher: Rounds = async () => {
   try {
     return await eachRefused(async (refused, seen) => {
       const db = new DatabaseSync(':memory:');
-      let now = START;
+      let now = START + 6 * HOUR; // after its hour
       let refuse: string | null = null;
-      const github: Record<string, unknown> = {
-        search: { items: [{ full_name: 'maps/free', pushed_at: '2030-03-01T00:00:00Z', license: { spdx_id: 'MIT' } }] },
-        readme: { content: Buffer.from('A planner').toString('base64') },
-        latest: { tag_name: 'v9', published_at: '2030-03-09T00:00:00Z', body: 'Faster' },
-        repository: { license: { spdx_id: 'MIT' } },
+      // Something new every day: what was looked at once is not opened again.
+      const github = (): Record<string, unknown> => {
+        const day = new Date(now).toISOString();
+        const found = { full_name: `maps/free-${day.slice(8, 10)}`, pushed_at: day, license: { spdx_id: 'MIT' } };
+        return {
+          search: { items: [found] },
+          readme: { content: Buffer.from('A planner').toString('base64') },
+          latest: { tag_name: `v${day.slice(8, 10)}`, published_at: day, body: 'Faster' },
+          repository: { license: { spdx_id: 'MIT' } },
+        };
       };
       const sources = {
         projects: async () => ['hobo', 'nerv'],
@@ -294,7 +308,7 @@ const researcher: Rounds = async () => {
           const read = ['search', 'readme', 'latest'].find((k) => args[3]!.includes(k)) ?? 'repository';
           seen.add(read);
           if (read === refuse) throw new Error('invented: HTTP 502');
-          return JSON.stringify(github[read]);
+          return JSON.stringify(github()[read]);
         },
       };
       const { gh, ...others } = sources;

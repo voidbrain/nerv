@@ -48,6 +48,8 @@ export interface Note {
   looked: string[];
   /** What the model read and wrote; 0 when nothing was left to ask it. */
   tokens: number;
+  /** Pages that were found and could not be read; they come again. Absent when all were. */
+  refused?: number;
 }
 
 export interface RoundInput {
@@ -71,7 +73,7 @@ export interface RoundInput {
 }
 export interface RoundReaders {
   gh: GhRun;
-  ask(ask: { system: string; prompt: string }): Promise<{ text: string; tokens: number }>;
+  ask(ask: { system: string; prompt: string }, signal?: AbortSignal): Promise<{ text: string; tokens: number }>;
 }
 
 /** One round asks GitHub at most this many times, two of them searches. */
@@ -124,7 +126,7 @@ export async function lookOutside(
   topic: ResearchTopic,
   input: Pick<RoundInput, 'since' | 'packages' | 'names' | 'backlog' | 'seen'>,
   gh: GhRun,
-): Promise<{ fresh: Outside[]; known: number }> {
+): Promise<{ fresh: Outside[]; known: number; refused: number }> {
   let reads = 0;
   const read = async (path: string, ...more: string[]): Promise<Record<string, unknown>> => {
     if (++reads > MAX_READS) throw new Error(`a round asks GitHub at most ${MAX_READS} times`);
@@ -134,6 +136,8 @@ export async function lookOutside(
   const says = (...words: string[]) => backlog.some((line) => words.every((w) => line.includes(w.toLowerCase())));
   const found = new Map<string, Outside>();
   let known = 0;
+  let opened = 0;
+  const refused = new Map<string, string>();
   for (const search of topic.searches.slice(0, 2)) {
     const problem = searchProblem(search, input.names);
     if (problem) throw new Error(`the search "${search}" may not be sent: ${problem}`);
@@ -146,13 +150,25 @@ export async function lookOutside(
     let taken = 0;
     for (const r of answer.items as Record<string, unknown>[]) {
       const name = String(r.full_name);
-      if (!REPOSITORY.test(name) || found.has(name) || taken === MAX_SIMILAR / 2) continue;
+      if (!REPOSITORY.test(name) || found.has(name) || refused.has(name) || taken === MAX_SIMILAR / 2) continue;
       if (input.seen.has(name) || says(name)) {
         known++;
         continue;
       }
       taken++;
-      const page = await read(`repos/${name}/readme`).catch(() => ({ content: '' }));
+      let page: Record<string, unknown>;
+      try {
+        page = await read(`repos/${name}/readme`);
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        // Many have no such page; one that was refused is not judged by its description, and comes again.
+        if (!/HTTP 404/.test(why)) {
+          refused.set(name, why.split('\n')[0]!);
+          continue;
+        }
+        page = { content: '' };
+      }
+      opened++;
       found.set(name, {
         key: name,
         kind: 'similar',
@@ -164,6 +180,7 @@ export async function lookOutside(
       });
     }
   }
+  if (refused.size && !opened) throw new Error(`no page could be read: ${[...refused.values()][0]}`);
   for (const pkg of input.packages.filter((p) => Object.hasOwn(RELEASES_OF, p)).slice(0, MAX_RELEASES)) {
     const repo = RELEASES_OF[pkg]!;
     const release = await read(`repos/${repo}/releases/latest`);
@@ -186,7 +203,7 @@ export async function lookOutside(
       text: opening(String(release.body ?? '')),
     });
   }
-  return { fresh: [...found.values()], known };
+  return { fresh: [...found.values()], known, refused: refused.size };
 }
 
 const WORD = /[\p{L}\p{N}]{4,}/gu;
@@ -276,10 +293,10 @@ export function readAnswer(answer: string, asked: readonly Outside[]): Find[] {
 }
 
 /** One round; it throws with the reason when it cannot be done. */
-export async function researchRound(input: RoundInput, readers: RoundReaders): Promise<Note> {
+export async function researchRound(input: RoundInput, readers: RoundReaders, signal?: AbortSignal): Promise<Note> {
   const topic = RESEARCH_TOPICS[input.project];
   if (!topic) throw new Error('no public words to search with are written for this project');
-  const { fresh, known } = await lookOutside(topic, input, readers.gh);
+  const { fresh, known, refused } = await lookOutside(topic, input, readers.gh);
   const system = rules(topic.about, input.language);
   const prompt = (list: readonly Outside[]) =>
     JSON.stringify({
@@ -296,9 +313,15 @@ export async function researchRound(input: RoundInput, readers: RoundReaders): P
   // What does not fit in the limit waits for the next round.
   const letters = (input.tokens - ANSWER_TOKENS) * LETTERS_PER_TOKEN - system.length;
   while (fresh.length && prompt(fresh).length > letters) fresh.pop();
-  const note = { project: input.project, day: input.day, looked: fresh.map((o) => o.key) };
+  const note = {
+    project: input.project,
+    day: input.day,
+    looked: fresh.map((o) => o.key),
+    ...(refused ? { refused } : {}),
+  };
   if (!fresh.length) return { ...note, known, finds: [], tokens: 0 };
-  const { text: answer, tokens } = await readers.ask({ system, prompt: prompt(fresh) });
+  if (signal?.aborted) throw new Error('it was switched off');
+  const { text: answer, tokens } = await readers.ask({ system, prompt: prompt(fresh) }, signal);
   const finds = readAnswer(answer, fresh);
   const own = finds.filter((f) => !sameAs(f.title, input.titles));
   return { ...note, known: known + finds.length - own.length, finds: own, tokens };

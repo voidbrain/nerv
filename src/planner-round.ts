@@ -4,11 +4,22 @@ import { allowanceReadings } from './agy-usage.ts';
 import { KeeperStore } from './keeper.ts';
 import { Lanes } from './lanes.ts';
 import { runningStepIds, type LiveIndexGraphView } from './live-index.ts';
-import { planNext, PlanStore } from './planner.ts';
+import { planNext, PlanStore, type Plan } from './planner.ts';
 import { QueueStore } from './queue-store.ts';
-import { usageView } from './usage-allowance.ts';
+import { usageView, type UsageProvider } from './usage-allowance.ts';
 
 const EVERY_MS = 3_600_000;
+const USAGE = 'the use of the subscriptions';
+
+/** A read that failed, in words the owner's page and message can say in his language. */
+const part = async <T>(what: string, read: () => T | Promise<T>): Promise<T> => {
+  try {
+    return await read();
+  } catch (e) {
+    console.error(`Planner: ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    throw new Error(`${what} could not be read`);
+  }
+};
 
 export function plannerOf(
   db: DatabaseSync,
@@ -16,37 +27,60 @@ export function plannerOf(
     home?: string | undefined;
     liveIndexGraph(): Promise<LiveIndexGraphView>;
     codingJobList(): Promise<Parameters<typeof runningStepIds>[0]>;
+    /** The readings of the subscriptions; absent: those of this Mac. */
+    allowances?(): ReturnType<typeof allowanceReadings>;
   },
 ): { tick(now?: Date): Promise<void> } {
   const store = new PlanStore(db);
-  return {
-    async tick(now = new Date()) {
-      const last = store.last();
-      if (last && now.getTime() - Date.parse(last.at) < EVERY_MS) return;
-      const view = await nerv.liveIndexGraph();
-      // Without the live index there is no new plan: the last one stands with its time, and grows late.
-      if (view.state !== 'ready') return;
-      const { nodes, records } = view.graph;
-      const keepers = new KeeperStore(db);
+  const make = async (now: Date): Promise<Plan> => {
+    const view = await part('the live index', async () => {
+      const read = await nerv.liveIndexGraph();
+      if (read.state !== 'ready') throw new Error(read.state);
+      return read;
+    });
+    const { nodes, records } = view.graph;
+    const unread = view.unknown.map((u) => u.repo);
+    let usage: UsageProvider[] = [];
+    try {
+      const read = nerv.allowances?.() ?? allowanceReadings(nerv.home, () => unread.push('usage'));
+      const all = usageView(read, now.getTime());
+      if (all.state === 'ready') usage = all.providers;
+    } catch {
+      unread.push('usage');
+    }
+    const jobs = await part('the jobs at work', () => nerv.codingJobList());
+    return part('what NERV keeps of the queues and the findings', () => {
       const queues = new QueueStore(db);
-      const usage = usageView(allowanceReadings(nerv.home), now.getTime());
       const worked = db.prepare('SELECT step,max(coalesce(ended,started)) AS at FROM queue_jobs GROUP BY step').all();
       const plan = planNext(
         {
           nodes,
           records,
-          taken: new Set([
-            ...runningStepIds(await nerv.codingJobList()),
-            ...queues.heldSteps(nodes, now).taken,
-            ...new Lanes(db).held(),
-          ]),
+          taken: new Set([...runningStepIds(jobs), ...queues.heldSteps(nodes, now).taken, ...new Lanes(db).held()]),
           worked: new Map((worked as { step: string; at: string }[]).map((w) => [w.step, w.at])),
-          findings: keepers.view(now).flatMap((p) => p.findings),
-          usage: usage.state === 'ready' ? usage.providers : [],
+          findings: new KeeperStore(db).view(now).flatMap((p) => p.findings),
+          usage,
         },
         now,
       );
+      return unread.length ? { ...plan, unread: [...new Set(unread)] } : plan;
+    });
+  };
+  return {
+    async tick(now = new Date()) {
+      const last = store.last();
+      if (last && now.getTime() - Date.parse(last.at) < EVERY_MS) return;
+      let plan: Plan;
+      try {
+        plan = await make(now);
+      } catch (e) {
+        // There is no new plan: the last one stands with its time, and why is kept.
+        store.looked((e as Error).message, now);
+        return;
+      }
       store.keep(plan);
+      const { unread } = plan;
+      store.looked(unread ? `made without ${unread.map((u) => (u === 'usage' ? USAGE : u)).join(', ')}` : null, now);
     },
   };
 }

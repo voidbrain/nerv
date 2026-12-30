@@ -50,11 +50,24 @@ export class ResearchStore {
     db.exec(
       'CREATE TABLE IF NOT EXISTS research_rounds(project TEXT NOT NULL,at TEXT NOT NULL,note TEXT,failed TEXT,every INTEGER,PRIMARY KEY(project,at))',
     );
+    db.exec('CREATE TABLE IF NOT EXISTS research_switch(one INTEGER PRIMARY KEY CHECK(one=1))');
   }
   keep(project: string, at: Date, note: Note | null, failed: string | null): void {
     this.db
-      .prepare('INSERT INTO research_rounds VALUES(?,?,?,?,NULL)')
+      .prepare('INSERT OR REPLACE INTO research_rounds VALUES(?,?,?,?,NULL)')
       .run(project, at.toISOString(), note && JSON.stringify(note), failed);
+  }
+  /** Why the day's work failed, when no project's round says it; a note that is there stays. */
+  failed(at: Date, why: string): void {
+    const own = this.db.prepare('UPDATE research_rounds SET failed=? WHERE at=?').run(why, at.toISOString());
+    if (!own.changes) this.keep('', at, null, why);
+  }
+  /** Whether the switch paused the schedule, and not the owner: only that pause ends with the switch. */
+  switchedOff(): boolean {
+    return this.db.prepare('SELECT 1 FROM research_switch').get() !== undefined;
+  }
+  switched(off: boolean): void {
+    this.db.exec(off ? 'INSERT OR IGNORE INTO research_switch VALUES(1)' : 'DELETE FROM research_switch');
   }
   /** The rhythm in days, beside the notes: a day without a round is in order only when none was due. */
   rhythm(days: number): void {
@@ -81,8 +94,15 @@ export class ResearchStore {
 export interface ResearchRunner {
   /** The projects that have words to search with. */
   projects(): Promise<string[]>;
-  round(project: string, options: { since: string; seen: ReadonlySet<string>; tokens: number }): Promise<Note>;
+  round(
+    project: string,
+    options: { since: string; seen: ReadonlySet<string>; tokens: number; signal?: AbortSignal },
+  ): Promise<Note>;
 }
+
+/** How often a round at work looks whether it still may. */
+const STOP_CHECK_MS = 2_000;
+class SwitchedOff extends Error {}
 
 export class Researcher {
   private readonly schedules: Schedules;
@@ -90,18 +110,21 @@ export class Researcher {
   private readonly runner: ResearchRunner;
   private readonly settings: () => ResearchSettings & { timeZone: string };
   private readonly tell: (note: Note) => Promise<void>;
+  private readonly checkMs: number;
 
   constructor(
     db: DatabaseSync,
     runner: ResearchRunner,
     settings: () => ResearchSettings & { timeZone: string },
     tell: (note: Note) => Promise<void>,
+    checkMs = STOP_CHECK_MS,
   ) {
     this.schedules = new Schedules(db);
     this.store = new ResearchStore(db);
     this.runner = runner;
     this.settings = settings;
     this.tell = tell;
+    this.checkMs = checkMs;
   }
 
   /** Does the round that is due. Only the active main base calls it. */
@@ -109,9 +132,11 @@ export class Researcher {
     const { on, everyDays, tokensPerRound, timeZone } = this.settings();
     const known = this.schedules.list().find((s) => s.id === OWN_SCHEDULE);
     if (!on) {
-      if (known?.state === 'on') this.schedules.pause(OWN_SCHEDULE);
-    } else if (known?.state === 'paused') this.schedules.resume(OWN_SCHEDULE, now);
-    else
+      if (known?.state === 'on') this.switchOff();
+    } else if (known?.state === 'paused') {
+      // The owner's own pause holds.
+      if (this.store.switchedOff()) this.schedules.resume(OWN_SCHEDULE, now);
+    } else
       this.schedules.keepOwn(
         OWN_SCHEDULE,
         {
@@ -122,10 +147,11 @@ export class Researcher {
         },
         now,
       );
+    if (on) this.store.switched(false);
     for (const run of this.schedules.runs().filter((r) => r.scheduleId === OWN_SCHEDULE && r.state === 'pending')) {
       const done = (state: 'done' | 'failed' | 'interrupted') =>
         this.schedules.finishRun(OWN_SCHEDULE, run.slot, state);
-      if (!on) {
+      if (!this.may()) {
         done('interrupted');
         continue;
       }
@@ -134,6 +160,12 @@ export class Researcher {
       try {
         well = await this.look(now, everyDays, tokensPerRound);
       } catch (e) {
+        if (e instanceof SwitchedOff) {
+          done('interrupted');
+          if (!this.settings().on) this.switchOff();
+          continue;
+        }
+        this.store.failed(now, reason(e));
         console.error(`Researcher: ${reason(e)}`);
       }
       this.store.rhythm(everyDays);
@@ -141,14 +173,39 @@ export class Researcher {
     }
   }
 
-  private async look(now: Date, everyDays: number, tokens: number): Promise<boolean> {
-    let projects: string[];
+  private switchOff(): void {
+    if (this.schedules.list().find((s) => s.id === OWN_SCHEDULE)?.state !== 'on') return;
+    this.schedules.pause(OWN_SCHEDULE);
+    this.store.switched(true);
+  }
+
+  /** Switched on, and not paused by the owner. */
+  private may(): boolean {
+    return this.settings().on && this.schedules.list().some((s) => s.id === OWN_SCHEDULE && s.state === 'on');
+  }
+
+  /** The round, ended at once when it may no longer go on. */
+  private async whileOn(round: (signal: AbortSignal) => Promise<Note>): Promise<Note> {
+    const stop = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
     try {
-      projects = await this.runner.projects();
-    } catch (e) {
-      console.error(`Researcher: the projects were not read: ${reason(e)}`);
-      return false;
+      return await Promise.race([
+        round(stop.signal),
+        new Promise<never>((_, reject) => {
+          timer = setInterval(() => {
+            if (this.may()) return;
+            reject(new SwitchedOff());
+            stop.abort();
+          }, this.checkMs);
+        }),
+      ]);
+    } finally {
+      clearInterval(timer);
     }
+  }
+
+  private async look(now: Date, everyDays: number, tokens: number): Promise<boolean> {
+    const projects = await this.runner.projects();
     const age = (at: string | null) => (at ? now.getTime() - Date.parse(at) : Infinity);
     const [due] = projects
       .filter((p) => age(this.store.lastDone(p)) >= everyDays * DAY_MS)
@@ -159,11 +216,13 @@ export class Researcher {
     const seen = new Set(this.store.notes().flatMap((n) => n.looked));
     let note: Note;
     try {
-      note = await this.runner.round(due, { since, seen, tokens });
+      note = await this.whileOn((signal) => this.runner.round(due, { since, seen, tokens, signal }));
     } catch (e) {
+      if (e instanceof SwitchedOff || !this.may()) throw new SwitchedOff();
       this.store.keep(due, now, null, reason(e));
       return false;
     }
+    if (!this.may()) throw new SwitchedOff();
     // Too dear is a failure the owner sees, and what it found is kept.
     const dear = note.tokens > tokens ? `the round used ${note.tokens} tokens of ${tokens}` : null;
     this.store.keep(due, now, note, dear);
@@ -185,6 +244,7 @@ const WORDS = {
     copy: 'licence {licence}: code may be taken with its notice',
     ideas: 'licence {licence}: ideas only, no code',
     none: 'no licence: ideas only, no code',
+    refused: 'Of what was found, {n} pages could not be read; they are looked at again next time.',
   },
   it: {
     title: 'Novità da fuori per {project}, {day}',
@@ -196,6 +256,7 @@ const WORDS = {
     copy: 'licenza {licence}: il codice si può prendere con la sua nota',
     ideas: 'licenza {licence}: solo idee, niente codice',
     none: 'senza licenza: solo idee, niente codice',
+    refused: 'Di quanto trovato, {n} pagine non si sono potute leggere; si riguardano la prossima volta.',
   },
 } as const;
 
@@ -210,5 +271,6 @@ export function noteText(note: Note, language: 'en' | 'it'): string {
         `\n${w.outcome[f.outcome]}: ${f.title}\n${f.learn}\n${w.part}: ${f.part}. ${w.cost}: ${f.cost}. ${w.against}: ${f.against}\n` +
         `${w.source}: ${f.source} (${formatDate(f.date, language).short}, ${licence(f)})`,
     ),
+    ...(note.refused ? [`\n${w.refused.replace('{n}', String(note.refused))}`] : []),
   ].join('\n');
 }

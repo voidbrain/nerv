@@ -13,9 +13,10 @@ export type NextWhy = 'bug' | 'begun' | 'record' | 'new';
 export type LookWhy = 'wait-over' | 'waits-for-owner' | 'waits-for-nobody' | 'still' | 'approval';
 
 export interface PlanLine<Why> {
-  /** The step (repo:ID), when it is one of the live index. */
+  /** The step (repo:ID). */
   step: string | null;
   project: string | null;
+  /** Empty: a step whose title the live index does not have. */
   title: string;
   hours: number | null;
   why: Why;
@@ -38,6 +39,8 @@ export interface Plan {
   room: Room[];
   next: PlanLine<NextWhy>[];
   look: PlanLine<LookWhy>[];
+  /** What it was made without: a project the live index could not read, or `usage`; absent when all was read. */
+  unread?: string[];
   /** What each list leaves out: only the first of each reason are named. */
   more: Partial<Record<NextWhy | LookWhy, number>>;
 }
@@ -64,6 +67,14 @@ const SMALL_HOURS = 2;
 const FULL_FROM = 90;
 
 const finished = (n: WorkGraphNode) => n.state === 'done' || ['implemented', 'verified', 'closed'].includes(n.status);
+
+/** What the owner said yes to, and on which page: the reason beside it says the rest in his language. */
+function yes(what: string): string {
+  const [, page, name] = /^(\S+): agreed on .*?, and no step carries it out: (.*)$/s.exec(what) ?? [];
+  // A record's number says nothing to him.
+  const plain = (name ?? what).replace(/\s*\(?\b[A-Z]-\d{3}(?:-T\d{2})?\b\)?/g, '').trim();
+  return page ? `${plain} (${page})` : plain;
+}
 
 export function roomOf(usage: readonly UsageProvider[], now: Date): Room[] {
   return usage.map((p) => {
@@ -121,11 +132,11 @@ export function planNext(f: PlanFacts, now: Date): Plan {
       look.push(
         n
           ? line(n, 'wait-over', { since: x.since })
-          : { step: null, project: x.project, title: x.what, hours: null, why: 'wait-over', since: x.since },
+          : { step: id, project: x.project, title: '', hours: null, why: 'wait-over', since: x.since },
       );
     }
     if (x.kind === 'approvals-open')
-      look.push({ step: null, project: x.project, title: x.what, hours: null, why: 'approval', since: x.since });
+      look.push({ step: null, project: x.project, title: yes(x.what), hours: null, why: 'approval', since: x.since });
   }
   for (const n of steps.filter((s) => !finished(s)).sort(byPlace)) {
     // Its last known sign of life; without one nothing is claimed.
@@ -188,6 +199,13 @@ function holders(
     });
 }
 
+/** The planner's last try: why it was not whole, and since when none was. */
+export interface PlanLook {
+  at: string;
+  why: string | null;
+  since: string | null;
+}
+
 /** The newest plan and when it was made: the proof that the planner did its round. */
 export class PlanStore {
   private readonly db: DatabaseSync;
@@ -196,9 +214,22 @@ export class PlanStore {
     db.exec(
       'CREATE TABLE IF NOT EXISTS plans(one INTEGER PRIMARY KEY CHECK(one=1),at TEXT NOT NULL,plan TEXT NOT NULL)',
     );
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS plan_looks(one INTEGER PRIMARY KEY CHECK(one=1),at TEXT NOT NULL,why TEXT,since TEXT)',
+    );
   }
   keep(plan: Plan): void {
     this.db.prepare('INSERT OR REPLACE INTO plans VALUES(1,?,?)').run(plan.at, JSON.stringify(plan));
+  }
+  /** The try ended: whole, or why it was not. */
+  looked(why: string | null, now: Date): void {
+    const at = now.toISOString();
+    const before = why === null ? null : (this.lastLook()?.since ?? at);
+    this.db.prepare('INSERT OR REPLACE INTO plan_looks VALUES(1,?,?,?)').run(at, why?.slice(0, 300) ?? null, before);
+  }
+  lastLook(): PlanLook | null {
+    const row = this.db.prepare('SELECT at,why,since FROM plan_looks').get();
+    return row ? { ...(row as unknown as PlanLook) } : null;
   }
   last(): Plan | null {
     const row = this.db.prepare('SELECT plan FROM plans').get() as { plan: string } | undefined;

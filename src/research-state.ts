@@ -50,8 +50,20 @@ export function researchState(db: DatabaseSync, now: Date): State {
       : undefined;
     return { at, next, result: 'failed', since, ...(said ? { why: said.failed } : {}) };
   }
-  return { at, next, result: at === null || proven(db, at) ? 'done' : 'unproven', since: at };
+  if (at !== null && !proven(db, at)) return { at, next, result: 'unproven', since: at };
+  const { n } = at === null ? { n: 0 } : refused(db, at);
+  return n
+    ? { at, next, result: 'partly', since: at, why: `${n} of the pages it found could not be read` }
+    : { at, next, result: 'done', since: at };
 }
+
+/** The pages the rounds of that day found and could not read. */
+const refused = (db: DatabaseSync, day: string) =>
+  db
+    .prepare("SELECT coalesce(sum(json_extract(note,'$.refused')),0) AS n FROM research_rounds WHERE at>=?")
+    .get(day) as {
+    n: number;
+  };
 
 /** The note of that day says what GitHub showed; without one, every project has its note and none was due. */
 function proven(db: DatabaseSync, day: string): boolean {

@@ -312,10 +312,17 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
             .prepare("SELECT at, json_array_length(plan,'$.next') + json_array_length(plan,'$.look') AS n FROM plans")
             .get() as { at: string; n: number } | undefined)
         : undefined;
-      if (!row) return NONE;
+      // Its last try, when it was not whole: a plan made without a part, or none.
+      const look = has('plan_looks')
+        ? (db.prepare('SELECT at,why AS unread,since FROM plan_looks WHERE why IS NOT NULL').get() as
+            { at: string; unread: string; since: string } | undefined)
+        : undefined;
+      const missed = look ? { why: look.unread, ...failing([look], within) } : {};
+      if (!row) return look ? { ...NONE, at: look.at, result: 'partly', since: look.since, ...missed } : NONE;
       const late = old(row.at, within * HOUR);
-      const since = late ? iso(Date.parse(row.at) + within * HOUR) : row.at;
-      return { ...NONE, at: row.at, result: late ? 'late' : row.n ? 'done' : 'unproven', since };
+      const since = late ? iso(Date.parse(row.at) + within * HOUR) : (look?.since ?? row.at);
+      const result = late ? 'late' : look ? 'partly' : row.n ? 'done' : 'unproven';
+      return { ...NONE, at: row.at, result, since, ...missed };
     },
     // The notes it wrote, with what GitHub showed (src/research-state.ts).
     research: () => ({ ...NONE, ...researchState(db, now) }),
