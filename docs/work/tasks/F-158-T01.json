@@ -4,14 +4,15 @@
   "parent": "F-158",
   "title": "Test first: the router records each sortie's decision as hops with a reason code",
   "goal": "Every routed sortie stores the path it took and a reason code per hop, when decided",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first: a sortie stores request, pilot, role, route, model and one reason code per hop (cloud enabled for this role, cheapest passing model, local because budget used up, local because data category denied, Casper always local, fallback after a measured failure)",
     "Reasons are recorded at decision time, never recomputed from current config; a join test across the router, F-155 selector and F-156 budget",
     "No prompt or private text in the stored decision",
     "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), not started: the route is chosen in the brain process (selectRoute, the F-156 refusal, the Misato fallback) and sorties are stored by the nervous process, so the hops need an RPC field and a sortie column with a join test across both; left for a fresh context rather than squeezed into the end of a nine-step queue",
     "2026-12-28, implemented on branch coding/f-158-t01-8db83aae (Queue 04, batch 37), not yet merged: the brain process builds the decision when a call ends (src/route-decision.ts, routed) and returns it beside the usage; the nervous process checks it (parseRouteDecision: names and codes only) and stores it in the call's model_usage record with the sortie id, as the usage.finish decision field. Two commits: failing tests (test/route-decision.test.ts) then the fix; test/model-usage.test.ts checks it across the real brain and nervous processes. Not done: a column on the sorties table (the record joins to its sortie by sortieId); the local-budget-used-up and local-category-denied codes exist and are tested in the builder, but the brain never routes to local for those reasons today (a refusal is an error, never another route), so the brain records them nowhere yet; Misato's wording and the graph are F-158-T02 onward",
-    "2026-12-28, review of #2932: the record holds names and codes only, and it is one more field in the call's stored record, so no table or column changes. Repaired with tests first: a pilot whose name has an accent lost its decision, and watch work, local by a rule, was recorded as the owner's choice (it has no decision now). For who verifies: cheapest-passing-model, local-budget-used-up and local-category-denied are never recorded, because today F-155 only proposes a model and a refusal is an error; and local-by-owner-choice also stands for a local model used because no route was chosen for Misato"
+    "2026-12-28, review of #2932: the record holds names and codes only, and it is one more field in the call's stored record, so no table or column changes. Repaired with tests first: a pilot whose name has an accent lost its decision, and watch work, local by a rule, was recorded as the owner's choice (it has no decision now). For who verifies: cheapest-passing-model, local-budget-used-up and local-category-denied are never recorded, because today F-155 only proposes a model and a refusal is an error; and local-by-owner-choice also stands for a local model used because no route was chosen for Misato",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/route-decision.test.ts (8) passes, run by this reader: a hop with its reason code kept at the decision, across the router, the selector and the budget, with no prompt or private text. Three of the codes exist and no path gives them yet, as the notes above say; that is said, not hidden."
   ],
   "dependsOn": [
     "F-154-T02",
@@ -44,8 +45,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Implemented 2026-12-28.",
-    "reviewed": "2026-12-28",
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Implemented 2026-12-28. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 1.25,
     "estimateAgentHours": 1.25
@@ -62,6 +63,10 @@
     {
       "pr": 2938,
       "note": "joined in the fifteenth group"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ]
 }

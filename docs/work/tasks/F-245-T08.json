@@ -30,14 +30,15 @@
   "parent": "F-245",
   "title": "One header on every page, from Bricks",
   "goal": "Every NERV page has the same header: Bricks' bx-app-header with all page links and the Display menu.",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner, 2026-12-29: each page had a header built by hand, and they differed; every page takes the one from Bricks.",
     "web/src/dashboard/page-header.ts is the only header of Home, the Dashboard, the Workshop, Coding, Print, Apps and the Gauntlet: the same links in the same order with the page itself marked, and the language, theme, mode and colour in one Display menu. test/one-header.browser.mjs opens each page and refuses a difference.",
     "On the Dashboard under Eva the header keeps the old page's look (F-130, B-405), with the same links.",
     "The Workshop's header stays on one line at 1440 px, in Italian too (test/workshop-top.browser.mjs).",
     "2026-12-29, implemented. Bricks' own colours replace the theme's header colours outside Eva's Dashboard. Left: CI, and a review by someone who did not build it.",
-    "A new page without the header, or with a header of its own, is refused: the pages are read from the app's routes. Test: test/one-header.test.ts"
+    "A new page without the header, or with a header of its own, is refused: the pages are read from the app's routes. Test: test/one-header.test.ts",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/one-header.test.ts passes, run by this reader: every route has the one header and no file writes its own; test/one-header.browser.mjs opens the seven pages and test/workshop-top.browser.mjs has the one line at 1440 px. Browser tests were read, not run; they are green in CI run 52652589620 of the same tree."
   ],
   "dependsOn": [],
   "resources": [
@@ -48,8 +49,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
+    "basis": "Built 2026-12-29. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -64,6 +65,10 @@
     {
       "pr": 3056,
       "note": "the dead index link removed"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ]
 }
