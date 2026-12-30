@@ -547,6 +547,9 @@ export function riverPlan(
   const skipped = new Set<string>();
   const carry = new Map<number, string[]>();
   const isDone = (n: WorkGraphNode) => n.state === 'done' || awaitsVerification(n) || doneInStore.has(n.id);
+  // F-256-T53: built steps that their queue's batch still has to check: its work, so to do and not done on its band.
+  const toCheck = new Set<string>();
+  const shownDone = (n: WorkGraphNode) => isDone(n) && !toCheck.has(n.id);
   const kept = new Map<number, string[]>();
   // B-368: the store batches whose every step is done or skipped (or done in the graph): finished, sweep or not.
   const ended = new Set<number>();
@@ -604,6 +607,11 @@ export function riverPlan(
     // B-435-T01: a stopped queue's skipped steps are free for the others, and so are those a Stop released (F-251-T01).
     const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step) && !freeSkip(s, stopped.has(queue)));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
+    own
+      .filter(
+        (s) => s.state === 'open' && s.brief?.startsWith('verify and close') && byId.get(s.step)!.state !== 'done',
+      )
+      .forEach((s) => toCheck.add(s.step));
     own.forEach((s) => s.note && s.state === 'skipped' && reasons.set(s.step, s.note));
     const moved = new Set(own.filter((s) => s.state === 'skipped').map((s) => s.step));
     // B-334: a step awaiting verification still holds its store batch: it shows on no planned batch.
@@ -628,14 +636,7 @@ export function riverPlan(
   for (const [queue, n] of limits) {
     // B-612: a queue above the number (or stopped) keeps its lane's open steps as they are, with no limit applied.
     if (queue > queues || stopped.has(queue)) continue;
-    // A verify-and-close step is work though the graph has it implemented.
-    const checks = new Set(
-      (current.get(queue) ?? [])
-        .filter((s) => s.state === 'open' && s.brief?.startsWith('verify and close'))
-        .map((s) => s.step),
-    );
-    const work = (n: WorkGraphNode) => !isDone(n) || (n.state !== 'done' && checks.has(n.id));
-    const own = (kept.get(queue) ?? []).filter((id) => !skipped.has(id) && work(byId.get(id)!));
+    const own = (kept.get(queue) ?? []).filter((id) => !skipped.has(id) && !shownDone(byId.get(id)!));
     const fresh = own.filter((id) => !started.has(id));
     left.set(queue, Math.max(0, n - fresh.length));
     if (fresh.length <= n) continue;
@@ -644,7 +645,7 @@ export function riverPlan(
     while (runs.length < n) {
       const after = nodes.map((x) => (ran.has(x.id) ? { ...x, state: 'done' as const } : x));
       const batches = new Map([[queue, fresh.filter((id) => !ran.has(id))]]);
-      const { step } = nextInQueue(queue, after, { batches, verify: checks });
+      const { step } = nextInQueue(queue, after, { batches, verify: toCheck });
       if (!step) break;
       runs.push(step);
       ran.add(step);
@@ -726,7 +727,7 @@ export function riverPlan(
       );
       const next = round === 1 && queue <= queues ? nextInQueue(queue, nodes, { batches: unskipped }).step : null;
       const own = batch.map((s) => byId.get(s)!);
-      const open = own.filter((n) => !isDone(n) && !(round === 1 && skipped.has(n.id)));
+      const open = own.filter((n) => !shownDone(n) && !(round === 1 && skipped.has(n.id)));
       const known = open.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);
       plan.push({
         id,
@@ -744,7 +745,7 @@ export function riverPlan(
           next: n.id === next,
           verify: awaitsVerification(n),
           // B-602: a skipped step is not done, whatever the graph says of it.
-          done: isDone(n) && !(round === 1 && skipped.has(n.id)),
+          done: shownDone(n) && !(round === 1 && skipped.has(n.id)),
           skipped: round === 1 && skipped.has(n.id),
           reason: (round === 1 && skipped.has(n.id) && reasons.get(n.id)) || null,
           waiting: !isDone(n) && !agentCanStart(n),
@@ -760,7 +761,7 @@ export function riverPlan(
           tier: n.tier ?? null,
         })),
         tier: batchTier(own.filter((n) => !(round === 1 && skipped.has(n.id))).map((n) => n.tier)),
-        done: own.filter((n) => isDone(n) && !(round === 1 && skipped.has(n.id))).length,
+        done: own.filter((n) => shownDone(n) && !(round === 1 && skipped.has(n.id))).length,
         hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
         start: known.length ? Math.min(...known) : null,
         since: kept.has(queue) && round === 1 ? (frozenAt.get(queue) ?? null) : null,
