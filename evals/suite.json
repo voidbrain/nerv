@@ -861,6 +861,16 @@
       "minimumTests": 13
     },
     {
+      "id": "browser-workshop-ag",
+      "files": [
+        "test/terminal-links.browser.mjs"
+      ],
+      "families": [
+        "dashboard-operator"
+      ],
+      "minimumTests": 5
+    },
+    {
       "id": "script-plans",
       "files": [
         "test/script-plan.test.ts"

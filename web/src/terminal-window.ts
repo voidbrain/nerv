@@ -121,6 +121,7 @@ const REFUSED = [1013, 1003];
         [watching]="!!watching()"
         [whole]="whole()"
         [label]="label()"
+        [remote]="remote()"
         (key)="press($event)"
         (pasted)="press(pasting.text($event), true)"
         (resized)="fit($event)"
@@ -184,6 +185,8 @@ const REFUSED = [1013, 1003];
 export class TerminalWindow {
   readonly terminal = input.required<string>();
   readonly label = input.required<string>();
+  /** It is on another computer. */
+  readonly remote = input(false);
   /** Whether the base still has this terminal open. */
   readonly running = input.required<boolean>();
   /** The ID of the terminal the owner opened just now, which takes the typing once; one that comes back does not. */

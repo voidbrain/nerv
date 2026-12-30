@@ -1,5 +1,5 @@
 import { ownServers } from './own-servers.ts';
-import { renderMarkdown } from './coding-job-view.ts';
+import { renderMarkdown } from './markdown.ts';
 import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';

@@ -12,6 +12,14 @@ export const screenWords = {
     tmAskedLast: 'Nessuna tua domanda dopo questa.',
     tmAskedOff:
       'Questo programma tiene da sé la sua storia. In Claude Code: la rotella scorre; Ctrl+O, poi { o }, va alle tue domande.',
+    tmLinks: 'Link',
+    tmLinksShown: 'Link sullo schermo',
+    tmLinksNone: 'Sullo schermo non c’è nessun percorso o indirizzo.',
+    tmLinkHint: '{key} e un clic lo apre',
+    tmLinkKind: 'NERV non apre questo tipo di indirizzo: {name}',
+    tmLinkThere: '{name} è sull’altro computer: aprilo dalla finestra File.',
+    tmLinkClosed: 'NERV non mostra {name}: è fuori dalle cartelle che può mostrare, o può contenere chiavi.',
+    tmLinkGone: '{name} non c’è, o non più.',
   },
   en: {
     tmLeave: 'Shift+Esc leaves the terminal',
@@ -25,5 +33,13 @@ export const screenWords = {
     tmAskedLast: 'No question of yours after this one.',
     tmAskedOff:
       'This program keeps its history itself. In Claude Code: the wheel scrolls; Ctrl+O, then { or }, goes to your questions.',
+    tmLinks: 'Links',
+    tmLinksShown: 'Links on the screen',
+    tmLinksNone: 'There is no path or address on the screen.',
+    tmLinkHint: '{key} and a click opens it',
+    tmLinkKind: 'NERV does not open this kind of address: {name}',
+    tmLinkThere: '{name} is on the other computer: open it from the Files window.',
+    tmLinkClosed: 'NERV does not show {name}: it is outside the folders it may show, or it may hold keys.',
+    tmLinkGone: '{name} is not there, or not any more.',
   },
 } as const;

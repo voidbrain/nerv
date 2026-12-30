@@ -21,7 +21,8 @@ import { LastLines } from './last-lines.ts';
 import { RpcFault } from './rpc.ts';
 import { handleConnectionRoute } from './database-connections.ts';
 import { handleDatabaseRoute } from './database.ts';
-import { handleFilesRoute } from './files.ts';
+import { FilePages } from './file-page.ts';
+import { handleFilesRoute } from './files-route.ts';
 import { workUsageStore } from './usage-allowance.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { handleAreaRoutes } from './server-routes.ts';
@@ -125,6 +126,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       .catch((e: unknown) =>
         console.error(`Terminal layouts not cleared: ${e instanceof Error ? e.message : String(e)}`),
       );
+  const filePages = new FilePages();
   const listener: RequestListener = async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
@@ -178,6 +180,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       }
       return;
     }
+    if (!options.native && filePages.serve(req, res, url)) return;
     if (!path.startsWith('/api/') && path !== '/api') {
       if (!options.webRoot || !['GET', 'HEAD'].includes(req.method ?? '')) {
         reply(404, { error: 'Unknown operation.' });
@@ -504,7 +507,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
         const who = () => (terminalsOn() ? ownSignIn() : undefined);
         const { terminals, fileSaves } = options;
-        await handleFilesRoute(options.files(), req, path, who, body, reply, terminals?.remote, fileSaves);
+        await handleFilesRoute(options.files(), req, path, who, body, reply, terminals?.remote, fileSaves, filePages);
       } else if (!options.native && options.connections && path === '/api/databases/connections') {
         const may = () => ownSignIn() !== undefined && terminalsOn();
         await handleConnectionRoute(options.connections(), req, may, body, reply);

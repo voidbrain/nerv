@@ -1,10 +1,11 @@
-import { Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
-import { BxBadge, BxButton } from '@voidbrain/bricks/components';
+import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { BxBadge, BxButton, BxTabs } from '@voidbrain/bricks/components';
 import { BxCodeView, type CodeSelection } from '@voidbrain/bricks/code-view';
 import { ofFile } from '../../src/code-selected.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { jobWorksIn, type FileRead } from '../../src/files-view.ts';
+import { isHtml, isMarkdown, isPicture, jobWorksIn, type FileRead } from '../../src/files-view.ts';
 import { hostOf } from '../../src/terminal-windows.ts';
+import { FilePage } from './file-page.ts';
 import { filesProblem, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { SelectionSend } from './selection-send.ts';
@@ -34,13 +35,16 @@ const WHY: Partial<Record<string, WordKey>> = {
 @Component({
   selector: 'nerv-file-window',
   host: { '(window:beforeunload)': 'stays($event)' },
-  imports: [BxBadge, BxButton, BxCodeView, SelectionSend],
+  imports: [BxBadge, BxButton, BxCodeView, BxTabs, FilePage, SelectionSend],
   template: `
     <div class="bar">
       @if (!editing()) {
         <bx-badge appearance="outline" tone="neutral">{{ t().tmReadOnly }}</bx-badge>
       }
       <span class="path" data-testid="fv-path" [title]="path()">{{ path() }}</span>
+      @if (paged() && !editing()) {
+        <bx-tabs #how data-testid="fv-how" [tablistOnly]="true" [label]="t().fpHow" [tabs]="ways()" [selected]="way()" (selectedChange)="way.set($event)" />
+      }
       @if (editing()) {
         <bx-button size="sm" variant="primary" data-testid="fv-save" [disabled]="saving() || !unsaved()" (pressed)="save(false)">{{ t().feSave }}</bx-button>
         <bx-button size="sm" variant="secondary" data-testid="fv-cancel" [disabled]="saving()" (pressed)="stop()">{{ t().feCancel }}</bx-button>
@@ -83,12 +87,18 @@ const WHY: Partial<Record<string, WordKey>> = {
     <ng-template #send let-lines>
       <nerv-selection-send [code]="selected(lines)" />
     </ng-template>
-    @if (text(); as x) {
-      @if (editing()) {
+    @if (picture()) {
+      <nerv-file-page [place]="place()" [path]="path()" />
+    } @else if (text(); as x) {
+      <div class="as" [attr.id]="paged() ? viewId() : null" [attr.role]="paged() ? 'tabpanel' : null" [attr.aria-label]="paged() ? path() : null">
+      @if (paged() && !editing() && way() === 'page') {
+        <nerv-file-page [place]="place()" [path]="path()" [text]="x.text" (open)="open.emit($event)" />
+      } @else if (editing()) {
         <bx-code-view data-testid="fv-editor" [label]="t().feCode + ': ' + path()" [fileName]="x.name" [code]="start()" [editable]="!saving()" [selectionBar]="send" [labels]="barName()" (codeChange)="draft.set($event)" />
       } @else {
         <bx-code-view data-testid="fv-code" [label]="path()" [fileName]="x.name" [code]="x.text" [line]="line()" [selectionBar]="send" [labels]="barName()" />
       }
+      </div>
     }
   `,
   styles: [
@@ -125,6 +135,11 @@ const WHY: Partial<Record<string, WordKey>> = {
       .offer {
         padding: 0 8px 8px;
       }
+      .as {
+        display: flex;
+        flex-direction: column;
+      }
+      .as,
       bx-code-view {
         flex: 1;
         min-height: 0;
@@ -147,6 +162,8 @@ export class FileWindow {
   readonly window = input('');
   /** F-174-T86: this file, to be opened in the Database window. */
   readonly database = output<FileAt>();
+  /** B-647-T06: a file that a link in this one leads to. */
+  readonly open = output<FileAt & { line: number | null }>();
   /** It asks about unsaved text, so its window comes to the front. */
   readonly asks = output();
   private readonly read = signal<FileRead | null>(null);
@@ -169,6 +186,17 @@ export class FileWindow {
     const r = this.read();
     return r && 'text' in r ? r : null;
   });
+  /** B-647-T06: Markdown and HTML show as a page first, but for a line that was asked for. */
+  protected readonly paged = computed(
+    () => !!this.text() && (isMarkdown(this.path()) || (isHtml(this.path()) && !hostOf(this.place()))),
+  );
+  protected readonly picture = computed(() => isPicture(this.path()) && !hostOf(this.place()));
+  protected readonly way = linkedSignal<string>(() => (this.path() && this.line() === null ? 'page' : 'text'));
+  protected readonly viewId = computed(() => `fv-as-${this.window()}`);
+  protected readonly ways = computed(() => [
+    { id: 'page', label: this.t().fpPage, controls: this.viewId() },
+    { id: 'text', label: this.t().fpText, controls: this.viewId() },
+  ]);
   protected readonly canEdit = computed(() => !!this.text()?.version);
   protected readonly isDatabase = computed(() => {
     const r = this.read();
@@ -177,6 +205,7 @@ export class FileWindow {
   protected readonly note = computed(() => {
     const t = this.t();
     const r = this.read();
+    if (this.picture()) return '';
     if (this.problem()) return filesProblem(this.problem(), t, { place: this.place(), path: this.path() });
     if (!r) return t.jcReading;
     if (this.notSaved()) return this.why(this.notSaved());
@@ -275,6 +304,7 @@ export class FileWindow {
     this.stop();
     this.read.set(null);
     this.problem.set(null);
+    if (this.picture()) return;
     this.post('read', this.at).then(
       (r) => turn === this.turn && this.read.set(r),
       (e: unknown) => turn === this.turn && this.problem.set(e),

@@ -39,6 +39,7 @@ import {
   fileWindowOf,
   onScreen,
   placed,
+  treeOfWindow,
   withAway,
 } from '../../src/terminal-windows.ts';
 import { AgentSaysLine, AgentState } from './agent-says.ts';
@@ -350,7 +351,7 @@ interface Opens {
                       (database)="opensDatabase($event)"
                     />
                   } @else if (w.show === 'file') {
-                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [line]="fileLines()[w.id] ?? null" [window]="w.id" (asks)="bring(w.id)" (database)="opensDatabase($event)" />
+                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [line]="fileLines()[w.id] ?? null" [window]="w.id" (asks)="bring(w.id)" (open)="file($event, treeOfWindow(w.id), $event.line)" (database)="opensDatabase($event)" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="text.sql" (open)="picksDatabase($event)" />
                   } @else if (w.show === 'git') {
@@ -359,7 +360,7 @@ interface Opens {
                     <nerv-terminal-window
                       [terminal]="w.id"
                       [attr.data-terminal]="w.id"
-                      [label]="title(w)"
+                      [label]="title(w)" [remote]="isThere(w)"
                       [running]="runs(w.id)"
                       [(fresh)]="fresh"
                       [busy]="shut()"
@@ -722,7 +723,7 @@ export class TerminalsPanel {
       const ask = opener.file();
       if (!ask) return;
       opener.file.set(null);
-      untracked(() => this.file(ask, FILES_IDS[0]!, ask.line));
+      untracked(() => (ask.folder ? this.files(ask) : this.file(ask, FILES_IDS[0]!, ask.line)));
     });
     showPasted(this.host, this.fresh, (id) => this.bring(id));
     const every = computed(() =>
@@ -959,12 +960,11 @@ export class TerminalsPanel {
   }
 
   /** F-174-T31: opens one more Files window. */
-  protected files(): void {
+  protected files(at: FileAt | null | undefined = this.starts.start()): void {
     this.plus.set(false);
     const id = FILES_IDS.find((x) => !this.windows().some((w) => w.id === x));
     this.note.set(id ? '' : this.t().fwFull.replace('{n}', String(MAX_FILES)));
     if (!id) return;
-    const at = this.starts.start();
     this.put({ id, show: 'files', folder: at?.place ?? NO_FOLDER, ...(at?.path && { path: at.path }) });
     this.bring(id);
   }
@@ -983,6 +983,7 @@ export class TerminalsPanel {
     const w = this.windows().find((x) => x.id === fileWindowOf(tree));
     return w?.path ? { place: w.folder, path: w.path } : null;
   }
+  protected readonly treeOfWindow = treeOfWindow;
   /** Shows a file in the file window of the Files window it was picked in. */
   protected file({ place, path }: FileAt, tree: string, line: number | null = null): void {
     const id = fileWindowOf(tree);

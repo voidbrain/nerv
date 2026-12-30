@@ -1129,6 +1129,17 @@
       ]
     },
     {
+      "id": "file-page",
+      "what": "an HTML file from this Mac as a page: the one-time address and the policy that shuts it in (B-647-T06)",
+      "truth": "Written once, in src/file-page.ts",
+      "module": "src/file-page.ts",
+      "repeats": [],
+      "file": "src/file-page.ts",
+      "names": [
+        "FilePages"
+      ]
+    },
+    {
       "id": "files-view",
       "what": "what the base tells the Coding page about folders and files (src/files.ts)",
       "truth": "Written once, in src/files-view.ts",
@@ -1137,7 +1148,9 @@
       "file": "src/files-view.ts",
       "names": [
         "FileInPlace",
+        "FileLinked",
         "FileListing",
+        "FilePicture",
         "FilePlace",
         "FileRead",
         "FileSave",
@@ -1154,6 +1167,17 @@
       "names": [
         "FileRoots",
         "FilesRefused"
+      ]
+    },
+    {
+      "id": "link-follow",
+      "what": "what an address in a terminal or a page opens, and why another does not (B-647-T06)",
+      "truth": "Written once, in web/src/link-follow.ts",
+      "module": "web/src/link-follow.ts",
+      "repeats": [],
+      "file": "web/src/link-follow.ts",
+      "names": [
+        "LinkFollow"
       ]
     },
     {
