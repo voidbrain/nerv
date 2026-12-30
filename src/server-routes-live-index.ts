@@ -8,6 +8,7 @@ import { applyFindingDecisions } from './finding-decisions.ts';
 import { servedTiers } from './step-tier.ts';
 import { readRulesMap } from './rules-map.ts';
 import { stepLandings } from './step-landing.ts';
+import type { Plan } from './planner.ts';
 import type { RoleTimes } from './role-times.ts';
 import type { RouteContext } from './server-route-context.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
@@ -105,6 +106,15 @@ export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
       return true;
     }
     reply(200, await roleTimes());
+  } else if (req.method === 'GET' && path === '/api/live-index/plan') {
+    // F-256-T17: the planner's newest proposals; null before its first round.
+    if (url.search) throw new Error('Unknown plan query.');
+    const { plan } = store as { plan?: () => Plan | null };
+    if (!plan) {
+      reply(404, { error: 'The proposals are unavailable.' });
+      return true;
+    }
+    reply(200, { plan: plan() });
   } else if (req.method === 'GET' && path === '/api/github/pr') {
     // F-191-T05: one PR's state for its buttons, from gh on a solution repository in the coding allowlist.
     const repo = url.searchParams.get('repo') ?? '';

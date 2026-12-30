@@ -4,10 +4,12 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { KeeperRepairs } from '../src/keeper-repair.ts';
 import { KeeperStore } from '../src/keeper.ts';
 import { ROLES } from '../src/keeper-duties.ts';
 import { KeeperProofs } from '../src/keeper-proofs.ts';
 import { PrReviews, REVIEW_TRIES } from '../src/pr-reviews.ts';
+import { PlanStore } from '../src/planner.ts';
 import { readRoleTimes, roleState, type LastDone } from '../src/role-times.ts';
 import { roleStalls } from '../src/role-stalls.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
@@ -47,7 +49,10 @@ const started = (state: string, when: Date) =>
 test('F-256-T15: a database without the tables knows of nothing done', () => {
   const times = read(new DatabaseSync(':memory:'));
   assert.deepEqual(Object.keys(times.roles).sort(), ROLES.flatMap((r) => (r.seen ? [r.id] : [])).sort());
-  for (const last of [...Object.values(times.roles), ...Object.values(times.duties)]) assert.deepEqual(last, NONE);
+  // F-256-T16: a researcher that never ran is switched off, and says so.
+  const { researcher, ...roles } = times.roles;
+  assert.deepEqual(researcher, { ...NONE, result: 'off' });
+  for (const last of [...Object.values(roles), ...Object.values(times.duties)]) assert.deepEqual(last, NONE);
 });
 
 test('F-256-T15: a look is as old as the project read longest ago, and one not read makes it a part', () => {
@@ -202,6 +207,39 @@ test('F-192-T06: the lander is done only by a commit main holds; its rounds alon
     at(9).toISOString(),
   );
   assert.deepEqual(said(), ['late', at(9).toISOString()]);
+});
+
+test('F-256-T13: the keepers are done only when each finding has its outcome, and Misato when a question was brought in a day', () => {
+  const { db, keeper } = base();
+  const repairs = new KeeperRepairs(db, keeper);
+  const wrong = { found: [{ subject: 'ci', what: 'CI on main is red.', clears: 'Green.' }] };
+  keeper.keep('alpha', { 'main-ci': wrong }, at(8), MAIN);
+  keeper.keep('alpha', { 'main-ci': wrong }, at(11), MAIN);
+  const last = (id: string) => [read(db, ['alpha']).roles[id]!.result, read(db, ['alpha']).roles[id]!.since];
+  assert.deepEqual(last('project-keeper'), ['partly', at(8).toISOString()]);
+  repairs.settle(at(11));
+  assert.equal(last('project-keeper')[0], 'found');
+  assert.equal(last('misato')[0], null);
+  const asked = new Date(at(11).getTime() - 24 * HOUR);
+  const [r] = repairs.repairs();
+  repairs.answer(r!, { outcome: 'owner', matter: 'money', question: 'May it cost 5 dollars?' }, {}, asked);
+  assert.deepEqual(last('misato'), ['late', asked.toISOString()]);
+  repairs.told(repairs.untold(), at(11));
+  assert.equal(last('misato')[0], null);
+});
+
+test('F-256-T17: the planner is done when its newest proposals name something, late after three hours without any', () => {
+  const { db } = base();
+  const last = () => read(db).roles['planner']!;
+  const store = new PlanStore(db);
+  const plan = { at: at(11).toISOString(), room: [], look: [], more: {} };
+  store.keep({ ...plan, next: [] });
+  assert.equal(last().result, 'unproven');
+  const next = [{ step: 'alpha:F-001-T01', project: 'alpha', title: 'Hang the lamp', hours: 1, why: 'bug' as const }];
+  store.keep({ ...plan, next });
+  assert.deepEqual([last().result, last().at], ['done', at(11).toISOString()]);
+  store.keep({ ...plan, next, at: at(8).toISOString() });
+  assert.deepEqual([last().result, last().since], ['late', at(11).toISOString()]);
 });
 
 test('F-256-T15: the route answers the times, and says so when it has none', async () => {

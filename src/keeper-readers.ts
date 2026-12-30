@@ -22,6 +22,7 @@ import {
 import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
 import { serviceReading } from './keeper-service.ts';
+import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
@@ -220,6 +221,9 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
       return {
         ...(p ? healthReadings(p, now()) : indexUnread(silent)),
         ...(old ? cloneUnread(old) : await cloneReadings(clones, project)),
+        'approvals-open': old
+          ? { unread: old }
+          : await approvalReading(clones, project, health.state === 'ready' ? health.projects.map((x) => x.repo) : []),
         'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
         ...(looksAt(project).some((d) => d.id === 'service-behind')
           ? { 'service-behind': old ? { unread: old } : await serviceReading(clones, project) }

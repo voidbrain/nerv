@@ -8,10 +8,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
+import { researchState } from './research-state.ts';
 import { DUTIES, KEEPERS_SCHEDULE, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
 
-/** `partly`: it did not read all it should. `stuck`: it started and has no end. `late`: it did not start in its time. */
-export type RunResult = 'done' | 'found' | 'failed' | 'partly' | 'stuck' | 'late' | 'unproven';
+/** `off`: the owner has it switched off. `partly`: it did not read all it should. `stuck`: it started and has no end. `late`: it did not start in its time. */
+export type RunResult = 'done' | 'found' | 'failed' | 'partly' | 'stuck' | 'late' | 'unproven' | 'off';
 
 export interface LastDone {
   /** When it was last seen; null when nothing says so. */
@@ -25,6 +26,8 @@ export interface LastDone {
   next: string | null;
   /** Since when it is as `result` says; null when nothing tells. */
   since: string | null;
+  /** F-256-T16: what the last failed run said. */
+  why?: string;
 }
 /** What GET /api/live-index/roles answers: by the id of each role that is seen, and of each duty that is a look. */
 export interface RoleTimes {
@@ -37,6 +40,7 @@ export type RoleState = 'open' | 'part' | 'unknown' | 'filled' | Exclude<RunResu
 /** Filled only when somebody has it, nothing of it is missing, and what it did was seen in its time. */
 export function roleState(r: ProjectRole, last: LastDone | null | undefined, now = new Date()): RoleState {
   if (!r.by?.length || !r.seen) return 'open';
+  if (last?.result === 'off') return 'off';
   if (r.step) return 'part';
   if (!last?.at || !last.result) return 'unknown';
   if (last.result !== 'done' && last.result !== 'found') return last.result;
@@ -208,7 +212,16 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
   };
 
   const records: Record<Extract<Evidence, { record: string }>['record'], (within?: number) => LastDone> = {
-    looks: (within) => ({ ...look(null, null, within), next }),
+    looks: (within) => {
+      const seen = { ...look(null, null, within), next };
+      // F-256-T13: a finding that the round after a look left without an outcome.
+      const open = has('keeper_outcomes')
+        ? (db.prepare(WITHOUT_OUTCOME).get(iso(now.getTime() - OUTCOME_LATE_MS)) as { since: string | null }).since
+        : null;
+      return open && (seen.result === 'found' || seen.result === 'done')
+        ? { ...seen, result: 'partly', since: open }
+        : seen;
+    },
     schedules: scheduler,
     machines: (within) => own('base:', 'nerv:machine-keeper', within),
     versions: (within) => own('unit:', 'nerv:updater', within),
@@ -253,8 +266,26 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
                   : 'done';
       return { ...NONE, at, result, read: all.length - unread, unread, found, since: stuck?.since ?? at };
     },
+    // F-256-T17: the proposals themselves; one that names nothing shows nothing.
+    plans: (within = LATE_PLAN_HOURS) => {
+      const row = has('plans')
+        ? (db
+            .prepare("SELECT at, json_array_length(plan,'$.next') + json_array_length(plan,'$.look') AS n FROM plans")
+            .get() as { at: string; n: number } | undefined)
+        : undefined;
+      if (!row) return NONE;
+      const late = old(row.at, within * HOUR);
+      const since = late ? iso(Date.parse(row.at) + within * HOUR) : row.at;
+      return { ...NONE, at: row.at, result: late ? 'late' : row.n ? 'done' : 'unproven', since };
+    },
+    // The notes it wrote, with what GitHub showed (src/research-state.ts).
+    research: () => ({ ...NONE, ...researchState(db, now) }),
     // The owner opened it.
     messages: () => {
+      // F-256-T13: a question of a finding that she did not bring within a day.
+      const kept = has('keeper_outcomes')
+        ? (db.prepare(NOT_BROUGHT).get(iso(now.getTime() - 24 * HOUR)) as { since: string | null }).since
+        : null;
       const row = has('deliveries')
         ? (db
             .prepare(
@@ -262,6 +293,7 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
             )
             .get() as { created: string; opened: number } | undefined)
         : undefined;
+      if (kept) return { ...NONE, at: row?.created ?? null, result: 'late', since: kept };
       if (!row) return NONE;
       return { ...NONE, at: row.created, result: row.opened ? 'done' : 'unproven', since: row.created };
     },
@@ -289,6 +321,15 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     duties: Object.fromEntries(DUTIES.flatMap((d) => (d.look ? [[d.id, look(d.id, null)]] : []))),
   };
 }
+
+const LATE_PLAN_HOURS = 3;
+/** The round that gives the outcomes comes right after the look. */
+const OUTCOME_LATE_MS = 2 * HOUR;
+const WITHOUT_OUTCOME =
+  'SELECT min(f.since) AS since FROM keeper_findings f LEFT JOIN keeper_outcomes o ON o.project = f.project AND ' +
+  'o.kind = f.kind AND o.subject = f.subject AND o.cleared IS NULL WHERE o.project IS NULL AND f.since < ?';
+const NOT_BROUGHT =
+  "SELECT min(at) AS since FROM keeper_outcomes WHERE outcome = 'owner' AND told IS NULL AND cleared IS NULL AND at < ?";
 
 /** The project whose CI runs the tests of NERV's own checks. */
 const OWN_PROJECT = 'nerv';

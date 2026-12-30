@@ -32,3 +32,15 @@ Owner, the same day: "considering all the procedures, checks, logic, code, scope
 ## Discovery: from a repeat to a ripe melon
 
 The nightly count (F-258-T06) names what jobs repeat. Kaji plants it: a proposal with the times it was done by hand, what it cost, and whether a script or a skill fits. An existing one is searched for first, in the harness, the project and the skills already there. It is built with a test, tried beside the hand-made way, and ripens through the trust stages that skills have today. Used less than the hand-made way after a month, it goes.
+
+## The researcher
+
+Owner, 2026-12-29: "maybe a researcher for the "check internet for similar and new and what we can learn / grab from them"".
+
+- **It cannot leak, because it does not choose its words.** A search is a line of `src/research-topics.ts`, written beforehand and public, and a test refuses one that names a project of ours. A model that writes its own searches would have to be trusted with everything it has read.
+- **It cannot be ordered about, because it can do nothing.** Plain code asks GitHub; the model gets the pages as text and has no tool, server or file. Source, date and licence are GitHub's answer, not the model's.
+- **Ideas only, unless the licence says otherwise.** MIT, Apache, BSD, ISC and the like let code be taken with its notice. Any other licence, and none, means ideas in our own words.
+- **GitHub only, for now.** Similar projects and releases are there, with a licence and a date for each. Articles and forums have neither; they come with a link from the owner (F-256-T21).
+- **A yes is not lost.** The keepers look every hour for an owner's yes on a page of ideas, decisions, designs or records, or in the step that asked for it, that no step carries out. A yes "once X has landed" counts from the day X landed. It reads the forms these pages use, in English; a yes said in other words is not seen. Naming the step beside the yes is the surest way to be read right.
+
+To turn it on, `config.json` gets `"watch": { "triggers": [], "research": { "on": true } }` (keep the triggers that are there). `tokensPerRound` (15,000 unless set) is the most one round may use, `everyDays` (30) the rhythm of each project. It asks the owner's Claude subscription, only while that is switched on in NERV and below 90 % of its window. One round was measured on 2026-12-30, on one project with the real GitHub and the real model: 7,069 tokens (6,386 read, 683 written), 10 reads of GitHub of which 2 searches, 9 seconds. Twelve projects a month are about 85,000 tokens. On the subscription that costs no extra money; bought from the API one round would be about 5 to 7 cents at the prices of that day.

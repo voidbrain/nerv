@@ -63,6 +63,34 @@ export const DUTIES: readonly Duty[] = [
     only: ['nerv'],
   },
   {
+    ...look(
+      'approvals-open',
+      'every yes of the owner has a step that carries it out',
+      'ogni sì del proprietario ha un passo che lo realizza',
+    ),
+    role: 'researcher',
+  },
+  {
+    id: 'look-outside',
+    role: 'researcher',
+    what: {
+      en: 'asks GitHub for similar projects and new versions, with words written beforehand, and leaves out what a backlog knows',
+      it: 'chiede a GitHub progetti simili e nuove versioni, con parole scritte prima, e toglie quello che un backlog conosce già',
+    },
+    by: 'code',
+    cost: 'nothing',
+  },
+  {
+    id: 'judge-outside',
+    role: 'researcher',
+    what: {
+      en: 'says of each find: worth a step, watch, or no',
+      it: 'dice di ogni cosa trovata: vale un passo, da tenere d’occhio, o no',
+    },
+    by: 'claude',
+    cost: 'subscription',
+  },
+  {
     id: 'keep-rules',
     role: 'project',
     what: { en: 'refuses a change that breaks a rule', it: 'rifiuta una modifica che viola una regola' },

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T27",
+  "title": "The owner answers a finding in the message that asks him, and the answer becomes its outcome",
+  "goal": "A question asked once is answered once, and what he said is carried out",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-256-T13: the daily message asks, and an answer in chat is not kept as the finding's outcome yet, so the finding stands as asked until it is gone",
+    "A yes to a repair starts it under the queues' limits; a no is declined with his words and the date; a repository or a setting he wants left is not named again",
+    "What needs an approval of its own (closing a pull request, a payment) still goes through its card",
+    "Failing tests first, with invented findings"
+  ],
+  "dependsOn": [
+    "F-256-T13"
+  ],
+  "resources": [
+    "src/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  }
+}

@@ -204,11 +204,10 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
-import { keeperReaders } from './keeper-readers.ts';
-import { KeeperWatch } from './keeper-watch.ts';
+import { keeperTasks, lastPlan, repairSteps } from './keeper-tasks.ts';
 import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
-import { rounds, watchesHere } from './watch-rounds.ts';
+import { rounds, ticks, watchesHere } from './watch-rounds.ts';
 import type { LandingZoneReader, LandingZoneView } from './landing-zone.ts';
 import { landingReader } from './landing-reader.ts';
 import { storedReviewClass } from './pr-threads.ts';
@@ -688,7 +687,10 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return this.healthDb!;
   }
+  askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds); // F-256-T13: the queues take them before other steps
   private codingRepoIds = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
+  plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
   roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds()); // F-256-T15
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
@@ -2263,7 +2265,7 @@ export class Runtime implements StoreApi {
     const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
     // F-252-T01: a verify queue freezes only implemented steps whose work merged.
     return readQueueNext(
-      { home: this.home, toolsProcess: () => this.toolsProcess() },
+      { home: this.home, toolsProcess: () => this.toolsProcess(), first: () => this.repairs().first() },
       q,
       queue,
       run?.steps ?? [],
@@ -2309,7 +2311,7 @@ export class Runtime implements StoreApi {
       settings: () => this.forecastSettings().get(),
       nodes: async () => {
         const view = await this.liveIndexGraph();
-        return view.state === 'ready' ? view.graph.nodes : null;
+        return view.state === 'ready' ? [...this.repairs().first(), ...view.graph.nodes] : null;
       },
       repos: () => (config()?.codingRepos ?? []).map((r) => r.id),
       queueRunner: () => config()?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
@@ -2319,7 +2321,7 @@ export class Runtime implements StoreApi {
         const n = this.stepNotes()
           .list()
           .find((x) => x.ref === ref);
-        return n && `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}`;
+        return n ? `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}` : this.repairs().note(ref);
       },
       approval: (id) =>
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
@@ -2431,12 +2433,10 @@ export class Runtime implements StoreApi {
   private stallTimer?: NodeJS.Timeout;
   /** F-191-T17: whether this base is the active main (coordinator lease); set by startStallWatch. */
   private stallAuthority?: (() => boolean) & { close(): void };
-  private keeperTimer?: NodeJS.Timeout;
-  /** F-256-T12: the project keepers' look, on the base that watches for stalls (startStallWatch). */
+  private keeperTimer?: NodeJS.Timeout; // F-256-T12, F-256-T16: keepers and researcher, on the base that watches for stalls
   startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000, usage?: () => Record<string, HeardUsage>) {
-    const readers = keeperReaders({ index: this, folders, known: this.codingRepoIds, db: () => this.laneDb() });
-    const keepers = new KeeperWatch(this.laneDb(), readers, () => this.scheduleSettings().timeZone);
-    this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && keepers.tick(), everyMs);
+    const all = keeperTasks(this.laneDb(), this, folders, this.codingRepoIds);
+    this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && ticks(all), everyMs);
     if (!this.home || !usage) return;
     const sources = machineSources(
       this.home,

@@ -4,6 +4,7 @@
  * out. Plain TypeScript.
  */
 import type { ProjectRole } from './duty-types.ts';
+import { RESEARCH_WITHIN_HOURS } from './research-state.ts';
 
 /** The keepers look every hour; one look may be missed. */
 const LOOKS = 3;
@@ -189,8 +190,8 @@ export const ROLES: readonly ProjectRole[] = [
     },
     held: { told: 'stall', test: 'test/role-times.test.ts' },
     outside: {
-      en: 'Nobody looks yet: a repository out of the list, or a setting of no project, is not seen',
-      it: 'Ancora nessuno guarda: un repository fuori elenco, o un’impostazione di nessun progetto, non si vede',
+      en: 'Once a day it names the repositories and settings of no project, and Misato asks about them once',
+      it: 'Una volta al giorno nomina i repository e le impostazioni di nessun progetto, e Misato ne chiede una volta',
     },
     does: {
       en: 'Looks at its project and gives each finding one outcome with its date: fixed, a step, declined, or nothing to do',
@@ -201,12 +202,13 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'looks' },
       how: {
-        en: 'Each look is written down; the outcomes are still to build',
-        it: 'Ogni sguardo è scritto; gli esiti sono ancora da costruire',
+        en: 'Each look is written down with the commit it read, and each finding has an outcome with its proof',
+        it: 'Ogni sguardo è scritto con il commit che ha letto, e ogni rilievo ha un esito con la prova',
       },
       within: LOOKS,
     },
-    step: 'F-256-T13',
+    // Still missing: NERV itself down is seen from outside it.
+    step: 'F-256-T30',
   },
   {
     id: 'kaji',
@@ -323,10 +325,11 @@ export const ROLES: readonly ProjectRole[] = [
     when: {
       rhythm: 'event',
       say: {
-        en: 'When the owner writes, and at the time of a brief',
-        it: 'Quando il proprietario scrive, e all’ora di un riassunto',
+        en: 'When the owner writes, at the time of a brief, and once a day with the findings',
+        it: 'Quando il proprietario scrive, all’ora di un riassunto, e una volta al giorno con i rilievi',
       },
     },
+    held: { told: 'stall', test: 'test/role-times.test.ts' },
     outside: {
       en: 'She answers the owner about anything, with or without a project',
       it: 'Risponde al proprietario su tutto, con o senza un progetto',
@@ -343,11 +346,12 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'messages' },
       how: {
-        en: 'Each message to the owner is kept; bringing the findings is still to build',
-        it: 'Ogni messaggio al proprietario è conservato; portare i rilievi è ancora da costruire',
+        en: 'Each message to the owner is kept; a question of a finding not brought within a day is late',
+        it: 'Ogni messaggio al proprietario è conservato; la domanda di un rilievo non portata entro un giorno è in ritardo',
       },
     },
-    step: 'F-256-T13',
+    // Still missing: what the owner answers becomes the finding's outcome.
+    step: 'F-256-T27',
   },
   {
     id: 'owner',
@@ -406,10 +410,11 @@ export const ROLES: readonly ProjectRole[] = [
     when: {
       rhythm: 'monthly',
       say: {
-        en: 'Once a month for each project, and when the owner sends a link',
-        it: 'Una volta al mese per ogni progetto, e quando il proprietario manda un link',
+        en: 'Once a month for each project, one project a day at most, when the owner has switched it on',
+        it: 'Una volta al mese per ogni progetto, al massimo un progetto al giorno, se il proprietario lo ha acceso',
       },
     },
+    held: { told: 'stall', test: 'test/researcher.test.ts' },
     outside: {
       en: 'To build: a find that fits no project goes to the ideas of the solution',
       it: 'Da costruire: una scoperta senza progetto va tra le idee della soluzione',
@@ -422,7 +427,16 @@ export const ROLES: readonly ProjectRole[] = [
       en: 'Puts something private in a search, installs anything, or obeys a page',
       it: 'Mette qualcosa di privato in una ricerca, installa, o ubbidisce a una pagina',
     },
-    step: 'F-256-T16',
+    by: ['code', 'claude'],
+    seen: {
+      evidence: { record: 'research' },
+      how: {
+        en: 'Each round leaves a dated note with what GitHub showed; bringing the finds into their project is still to build',
+        it: 'Ogni giro lascia una nota con la data e quello che GitHub ha mostrato; portare le novità nel loro progetto è ancora da costruire',
+      },
+      within: RESEARCH_WITHIN_HOURS,
+    },
+    step: 'F-256-T21',
   },
   {
     id: 'lander',
@@ -455,16 +469,27 @@ export const ROLES: readonly ProjectRole[] = [
     name: { en: 'Planner', it: 'Pianificatore' },
     reach: 'solution',
     when: {
-      rhythm: 'nightly',
-      say: { en: 'Every night, and when a step closes', it: 'Ogni notte, e quando si chiude un passo' },
+      rhythm: 'hourly',
+      say: { en: 'Every hour', it: 'Ogni ora' },
     },
+    held: { told: 'stall', test: 'test/role-times.test.ts' },
     outside: {
-      en: 'To build: it can propose an idea without a project, and a yes without a step',
-      it: 'Da costruire: può proporre un’idea senza progetto, e un sì senza un passo',
+      en: 'Names a yes without a step and a repository of no project; ideas without a project are still to come',
+      it: 'Nomina un sì senza un passo e un repository di nessun progetto; le idee senza progetto devono ancora arrivare',
     },
     does: { en: 'Proposes which step comes next, and says why', it: 'Propone il prossimo passo, e dice perché' },
     never: { en: 'Changes the order of the areas', it: 'Cambia l’ordine delle aree' },
-    step: 'F-256-T17',
+    by: ['code'],
+    seen: {
+      evidence: { record: 'plans' },
+      how: {
+        en: 'The newest proposals are kept with their time and their steps',
+        it: 'Le proposte più recenti sono conservate con l’ora e i passi',
+      },
+      within: LOOKS,
+    },
+    // Still missing: ideas without a project.
+    step: 'F-256-T33',
   },
   {
     id: 'updater',

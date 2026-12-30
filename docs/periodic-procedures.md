@@ -13,7 +13,7 @@ Permanent reference of every periodic review, automated health check, and recurr
 | Token review | 30 days | Harness (`docs/agents/rule-review.md`, "Periodic token review") | `docs/reviews/token/<YYYY-MM-DD>.md` + Summary table | Per project |
 | Architecture review | 30 days | Harness (`docs/agents/architecture-review.md`) | `docs/reviews/architecture/<YYYY-MM-DD>.md` + Summary table | Per project |
 | Skills review | 30 days | Harness (`docs/agents/skills.md`) | `docs/reviews/skills/<YYYY-MM-DD>.md` + Summary table | Per project |
-| Improvements from outside | Not running (30 days once built) | Approved 2026-12-07 ([decision](decisions/more-reviews.md)), to be built in Harness; no procedure page yet | None yet | Per project, once built |
+| Improvements from outside: the researcher | Built, switched off. Once on: each project every 30 days, one project a day | NERV ([who does what](design/F-256-who-does-what.md), "The researcher"; approved 2026-12-07, [decision](decisions/more-reviews.md)) | A dated note in NERV's database and the owner's inbox; whether it runs: Workshop, Summary, Roles | Per project, by NERV. It is also the outside half of the architecture review, whose jobs may not search the web |
 | Rule consolidation & behaviour checks | By judgement (on rule changes) | Harness (`docs/agents/rule-review.md`, `docs/agents/behaviour-checks.md`) | Behaviour check ledger | Per project |
 | Coverage, estimate calibration, work usage, backlog freshness | Continuous / session start | Harness, read by Coordinator | `project_health` + Summary | Per project |
 

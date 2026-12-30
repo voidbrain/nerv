@@ -19,6 +19,8 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { rulesClones } from './fixtures/rules-clones.ts';
 
+/** A year is named only when it is another one: the test says none. */
+const SINCE = `${new Date().getFullYear()}-12-28T12:00:00.000Z`;
 const AXE = axeRun('[data-testid="sm-sec-rules"]', {});
 const AXE_ROLES = axeRun('[data-testid="sm-sec-roles"]', {});
 const CHECKED = 'Every lamp has a **switch**, and `npm test` presses it.';
@@ -50,6 +52,7 @@ for (const [language, words] of /** @type {const} */ ([
         late: 'Late',
         unknown: 'Not known',
         unproven: 'Not proven',
+        trouble: 'failed · since 28 Dec',
         nobody: 'Nobody yet',
         read: '1 of 3 projects',
         partly: 'Partly',
@@ -65,7 +68,7 @@ for (const [language, words] of /** @type {const} */ ([
         held: {
           dispatcher: 'Refused without it',
           coordinator: 'Late is a finding',
-          misato: 'Not yet',
+          misato: 'Late is a finding',
           kaji: 'Not built',
         },
         count: 'Open: 8 · Part open: 5 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 3',
@@ -94,6 +97,7 @@ for (const [language, words] of /** @type {const} */ ([
         late: 'In ritardo',
         unknown: 'Non noto',
         unproven: 'Non provato',
+        trouble: 'non riuscito · dal giorno 28 dic',
         nobody: 'Ancora nessuno',
         read: 'letti 1 su 3',
         partly: 'In parte',
@@ -114,7 +118,7 @@ for (const [language, words] of /** @type {const} */ ([
         held: {
           dispatcher: 'Ferma il lavoro',
           coordinator: 'Avvisa se tarda',
-          misato: 'Non ancora',
+          misato: 'Avvisa se tarda',
           kaji: 'Da costruire',
         },
         count:
@@ -211,6 +215,7 @@ for (const [language, words] of /** @type {const} */ ([
         // One that only wrote its start and its end, and one that hangs.
         'coding-pilots': ago(5, 'unproven', 0),
         'eva-machines': ago(90, 'stuck', 0),
+        researcher: { ...ago(5, 'failed', 0), since: SINCE, why: 'GitHub did not answer' },
         owner: { at: null, result: null, read: 0, unread: 0, found: 0, next: null, since: null },
       },
       duties: Object.fromEntries(DUTIES.filter((d) => d.look).map((d) => [d.id, ago(5)])),
@@ -330,6 +335,7 @@ for (const [language, words] of /** @type {const} */ ([
           ['coding-pilots', said.unproven],
           ['eva-machines', said.stuck],
           ['misato', said.part, said.step],
+          ['researcher', said.part, said.trouble],
         ])
           for (const part of parts) {
             const line = await text(role(/** @type {string} */ (id)));
