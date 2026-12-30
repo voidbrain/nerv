@@ -8,7 +8,8 @@
   "acceptance": [
     "Pinned, Done, Arrange, Agent runway and a generated queue's notes name each step by its project's icon and name, its area's name and its title; no reference stands in the side column. A template that draws a bare step reference fails a test.",
     "test/user-text-ids.test.ts (every template of web/src) and test/workshop-side-names.browser.mjs (the whole side column, English and Italian, 1440 and 390 px, Simple and Eva, dark and light), both failing first",
-    "2026-12-30, implemented: the Summary's list of steps the longest chain does not count, which the new check found, names them the same way. The pins stay in their order, ungrouped: no Bricks or NERV part groups a list by project and area without changing the order. Left: CI"
+    "2026-12-30, implemented: the Summary's list of steps the longest chain does not count, which the new check found, names them the same way. The pins stay in their order, ungrouped: no Bricks or NERV part groups a list by project and area without changing the order. Left: CI",
+    "Pictures of the list with invented steps, before and after: docs/design/B-650"
   ],
   "dependsOn": [],
   "resources": [
