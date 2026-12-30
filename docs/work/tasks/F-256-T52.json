@@ -17,7 +17,7 @@
   "id": "F-256-T52",
   "title": "An order in words becomes an item in the queues, without a record or a pull request",
   "goal": "Work that is no step yet has a place at once",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30, on three agents that read the whole history: \"they had to be in queues? a on-the-fly queue for non bl items?\" Today a queue takes only a step of a backlog, so such work runs beside NERV: not seen in the River, not counted, its result kept nowhere",
     "An order in words, from the chat, the terminal or an agent, becomes an item in NERV's database with its text, who asked, its projects and a limit of tokens; no record and no pull request are needed",
