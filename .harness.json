@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "17.0.1",
+  "version": "18.0.1",
   "stacks": [
     "core",
     "angular"
@@ -95,7 +95,9 @@
     "tools/literal-colours.mjs": "angular/tools/literal-colours.mjs",
     "tools/tighter.mjs": "core/tools/tighter.mjs",
     "tools/check-switches.mjs": "core/tools/check-switches.mjs",
-    "tools/shell-words.mjs": "core/tools/shell-words.mjs"
+    "tools/shell-words.mjs": "core/tools/shell-words.mjs",
+    "tools/procedures.mjs": "core/tools/procedures.mjs",
+    "tools/heavy.mjs": "core/tools/heavy.mjs"
   },
   "forked": {
     "tools/check-pr-record.mjs": {
@@ -853,9 +855,9 @@
       ]
     ],
     "uiReconciled": {
-      "version": "17.0.1",
-      "total": 1287,
-      "previous": 1319
+      "version": "18.0.1",
+      "total": 1286,
+      "previous": 1287
     },
     "tokenFiles": [
       "src/dashboard-theme.ts"

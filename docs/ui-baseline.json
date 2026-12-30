@@ -246,9 +246,6 @@
       "look": 1,
       "tokens": 1
     },
-    "web/src/linked-text.ts": {
-      "look": 1
-    },
     "web/src/live-index-card.ts": {
       "button": 7,
       "copy": 3,

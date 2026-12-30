@@ -3,6 +3,7 @@
  * it: the running jobs' records and areas, and what the last start was told (src/job-rules.ts). Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { codingJobCount } from './eva-jobs.ts';
 import { repoJobs, type receiptJob } from './job-neighbours.ts';
 import { jobWait, type JobWait } from './job-rules.ts';
 import type { WorkGraphNode } from './live-index.ts';
@@ -60,6 +61,7 @@ export class BesideJobs {
     const wait = jobWait(n.repo, { job: '', step: n.stepId, areas: n.areas ?? [] }, running, {
       limit: this.deps.jobsPerRepo(),
       addOnlyFiles: [],
+      all: codingJobCount(this.deps.db),
     });
     if (wait || !running.length) return wait;
     for (const key of [n.id, n.repo]) {

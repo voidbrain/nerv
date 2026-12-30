@@ -4134,7 +4134,7 @@
     },
     {
       "id": "web/workshop-status",
-      "what": "what the Workshop card knows about its snapshot (the age, the index screen) and its Refresh, shown on the Workshop page's header line",
+      "what": "what the Workshop card knows about its snapshot (the age) and its Refresh, shown on the Workshop page's header line",
       "truth": "Written once, in web/src/workshop-status.ts",
       "module": "web/src/workshop-status.ts",
       "repeats": [],
@@ -4177,6 +4177,19 @@
       ]
     },
     {
+      "id": "project-rules",
+      "what": "What GET /api/live-index/rules answers: every rule of every project and what stands behind it (F-256-T14)",
+      "truth": "Each project's AGENTS.md, docs/agents/areas and rules-enforced.json on main, read by tools/check-rules.mjs",
+      "module": "src/rules-view.ts",
+      "repeats": [],
+      "file": "src/rules-view.ts",
+      "names": [
+        "Behind",
+        "ProjectRules",
+        "RulesMapView"
+      ]
+    },
+    {
       "id": "eva-instances",
       "what": "What GET /api/eva/instances answers",
       "truth": "Written once, in src/eva-instances.ts",
@@ -4187,6 +4200,31 @@
         "EvaInstanceInfo",
         "EvaInstancesSnapshot",
         "EvaMachineInstances"
+      ]
+    },
+    {
+      "id": "project-finding",
+      "what": "What a project keeper read of each duty of a project: its findings, or why it could not be read",
+      "truth": "NERV SQLite keeper_readings and keeper_findings (F-256-T12)",
+      "module": "src/keeper.ts (ProjectReadings, KeeperStore)",
+      "repeats": [],
+      "proposal": "Keep: the one reader. The page of F-256-T14 takes it from here.",
+      "file": "src/keeper.ts",
+      "names": [
+        "ProjectReadings",
+        "KeeperStore"
+      ]
+    },
+    {
+      "id": "schedule",
+      "what": "A schedule and its runs: the owner's, and NERV's own look of the project keepers",
+      "truth": "NERV SQLite schedules and schedule_runs (F-256-T03)",
+      "module": "src/schedules.ts (Schedules)",
+      "repeats": [],
+      "proposal": "Keep: the one store.",
+      "file": "src/schedules.ts",
+      "names": [
+        "Schedules"
       ]
     }
   ],

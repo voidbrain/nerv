@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T17",
+  "title": "A planner proposes which step comes next, and says why",
+  "goal": "The order of the work follows the facts of the day and stays the owner's",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29, on the list of roles without anybody: \"approve all, implement all, enforce all\"",
+    "Plain code reads the solution order, what waits on what, the hours left, the findings of the keepers and the room on each subscription, and proposes the next steps: first what repairs something broken, then what is half done, then new work",
+    "It proposes and never changes the order of the areas: that stays the owner's. Inside an area the queues may follow it",
+    "Each proposal names its reason in one line. A step whose wait is over, one that waits for something nobody works on, and a half-done one that stood still for a week are named",
+    "Seen where the order is seen today (Workshop, Order), not on a new page",
+    "It is a duty in the table of roles (F-256-T15) with a check that it was done; not done in its time is a finding of the keeper",
+    "Failing tests first, on invented data"
+  ],
+  "dependsOn": [
+    "F-256-T12"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 3
+  },
+  "prs": [
+    {
+      "pr": 3067,
+      "note": "planned"
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 // Two readings of check-conventions.mjs that need only a file's text: the type any, and imports of the framework.
 
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 /** B-204: where the TypeScript parser finds the type any; the word in a string, a comment or a template's markup is none. */
 export function anyTypes(ts, file, text) {
   if (file.endsWith('.html') || !/\bany\b/.test(text)) return [];
@@ -26,3 +29,57 @@ export const frameworkImports = (text, allowed) =>
           .some((n) => !allowed.includes(n.trim())),
     )
     .map((m) => m.index);
+
+const BUILT = /^(Component|Directive|Injectable|Service|Pipe)$/;
+/** Where a class the framework builds takes something in its constructor; a plain class beside it may (F-173-T27). */
+function injectedByConstructor(ts, file, text) {
+  if (!/constructor\s*\(\s*[^)\s]/.test(text) || file.endsWith('.html')) return [];
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const found = [];
+  const built = (node) =>
+    (ts.canHaveDecorators(node) ? (ts.getDecorators(node) ?? []) : []).some(
+      ({ expression: e }) => ts.isCallExpression(e) && BUILT.test(e.expression.getText()),
+    );
+  const visit = (node) => {
+    if (ts.isClassLike(node) && built(node))
+      for (const m of node.members)
+        if (ts.isConstructorDeclaration(m) && m.parameters.length) found.push(m.getStart());
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+/** A config that names JavaScript files alone: there is no place to write a type in them. */
+const javascriptOnly = (config) => {
+  const files = /"include":\s*\[([^\]]*)\]/.exec(config)?.[1].match(/"[^"]+"/g) ?? [];
+  return files.length > 0 && files.every((f) => /\.[mc]?js"$/.test(f));
+};
+const tsconfigs = (root, dir) =>
+  (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [])
+    .filter((f) => /^tsconfig.*\.json$/.test(f))
+    .map((f) => (dir === '.' ? f : `${dir}/${f}`));
+/** F-173-T23: strict types are on in the project's own tsconfig.json (TypeScript 6 has them on), no part switched off. */
+export function looseTypes(root, typescriptMajor) {
+  const out = [];
+  for (const f of [...tsconfigs(root, '.'), ...tsconfigs(root, 'web')]) {
+    const config = readFileSync(join(root, f), 'utf8');
+    if (
+      typescriptMajor < 6 &&
+      /^(web\/)?tsconfig\.json$/.test(f) &&
+      !/"strict":\s*true/.test(config)
+    )
+      out.push(`${f}: "strict": true is needed`);
+    for (const [, off] of config.matchAll(/"(strict\w*|noImplicitAny)":\s*false/g))
+      if (off !== 'noImplicitAny' || !javascriptOnly(config)) out.push(`${f}: ${off} is off`);
+  }
+  return out;
+}
+
+/** What only the shape of a file tells: each place with what is wrong there. */
+export const shapes = (ts, file, text) => [
+  ...anyTypes(ts, file, text).map((index) => [index, 'avoid any; use unknown']),
+  ...injectedByConstructor(ts, file, text).map((index) => [
+    index,
+    'use inject() instead of constructor injection',
+  ]),
+];

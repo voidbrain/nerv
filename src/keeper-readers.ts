@@ -1,0 +1,226 @@
+/**
+ * F-256-T12: where the keeper's look reads, all without a model: the live index (`project_health`) and its clones of
+ * every project's main, one GitHub request a project for the open pull requests, the finished folders on this Mac,
+ * and at night the count of the coding jobs. What fails is a reading that says so. Plain TypeScript.
+ */
+import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { finishedFolders } from './finished-folders.ts';
+import type { GitFolder } from './git-panel.ts';
+import {
+  frictionReading,
+  gapReading,
+  healthReadings,
+  idlePrReading,
+  indexOld,
+  indexUnread,
+  type ProjectReadings,
+  type Reading,
+} from './keeper.ts';
+import { filesOf, inClone, mainOf, REPOSITORY } from './keeper-clones.ts';
+import { outcomeReading } from './keeper-outcomes.ts';
+import { serviceReading } from './keeper-service.ts';
+import type { KeeperReaders } from './keeper-watch.ts';
+import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { looksAt } from './keeper-duties.ts';
+import { HOURS_LINES, hoursReading } from './step-actuals.ts';
+import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
+import type { LiveIndexGapsView } from './workshop-gaps.ts';
+
+const CLONES = join(homedir(), '.coordinator-index', 'clones');
+const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
+const VERSION = /^\d+\.\d+\.\d+$/;
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
+
+/** What a project's .harness.json says: its harness's version, the template it comes from and the files copied. */
+async function harnessOf(clones: string, project: string, main: string) {
+  const stamp = JSON.parse(await inClone(clones, project, 'show', `${main}:.harness.json`)) as {
+    version?: unknown;
+    template?: { repo?: unknown };
+    copied?: Record<string, unknown>;
+  };
+  const template = basename(String(stamp.template?.repo ?? ''));
+  const version = String(stamp.version);
+  if (!VERSION.test(version) || !REPOSITORY.test(template))
+    throw new Error('.harness.json does not name its version and its template.');
+  return { version, template, copied: Object.entries(stamp.copied ?? {}) };
+}
+
+async function harnessVersion(clones: string, project: string, main: string): Promise<Reading> {
+  const { version, template } = await harnessOf(clones, project, main);
+  const tags = (await inClone(clones, template, 'tag', '--list', 'v*', '--sort=-version:refname')).split('\n');
+  const newest = tags.find((t) => VERSION.test(t.slice(1)))?.slice(1);
+  if (!newest) return { unread: `The template ${template} has no released version here.` };
+  if (versionMark(version, newest) !== 'behind') return { found: [] };
+  const what = `The harness is ${version}; the newest is ${newest}.`;
+  return { found: [{ subject: 'harness', what, clears: 'The project is reconciled with the newest harness.' }] };
+}
+
+async function copiedFiles(clones: string, project: string, main: string): Promise<Reading> {
+  const { version, template, copied } = await harnessOf(clones, project, main);
+  if (!copied.length) return { unread: '.harness.json names no copied file.' };
+  const own = await filesOf(clones, project, main);
+  let source: Map<string, string>;
+  try {
+    source = await filesOf(clones, template, `refs/tags/v${version}`);
+  } catch {
+    return { unread: `The template ${template} has no readable version ${version} here.` };
+  }
+  const changed = copied.filter(([path, from]) => !own.has(path) || own.get(path) !== source.get(String(from)));
+  if (!changed.length) return { found: [] };
+  const names = changed.map(([path]) => path);
+  return {
+    found: [
+      {
+        subject: 'copied',
+        what: `${names.length} copied files are not the harness's: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ', …' : ''}.`,
+        clears: "Each is the harness's again, or a fork with its reason.",
+      },
+    ],
+  };
+}
+
+async function openRules(clones: string, project: string, main: string): Promise<Reading> {
+  let rules = 0;
+  let instructions = 0;
+  for (const file of ['docs/rules-enforced.json', 'tools/rules-enforced.json']) {
+    // A harness before 18.0.0 has no number for the instructions of its procedure pages.
+    const { open, openProcedures = 0 } = JSON.parse(await inClone(clones, project, 'show', `${main}:${file}`)) as {
+      open?: unknown;
+      openProcedures?: unknown;
+    };
+    if (![open, openProcedures].every((n) => Number.isSafeInteger(n) && (n as number) >= 0))
+      return { unread: `${file} does not say how many rules are open.` };
+    rules += open as number;
+    instructions += openProcedures as number;
+  }
+  const counts = [
+    ...(rules ? [`${rules} ${rules === 1 ? 'rule' : 'rules'}`] : []),
+    ...(instructions ? [`${instructions} ${instructions === 1 ? 'instruction' : 'instructions'}`] : []),
+  ];
+  if (!counts.length) return { found: [] };
+  const what = `${counts.join(' and ')} with no check and nobody who judges.`;
+  return { found: [{ subject: 'rules', what, clears: 'Each has a check, a person who judges, or is gone.' }] };
+}
+
+async function realHours(clones: string, project: string, main: string): Promise<Reading> {
+  const lines = await inClone(clones, project, 'grep', '-E', HOURS_LINES, main, '--', 'docs/work/tasks').catch(
+    (e: { code?: unknown }) => {
+      if (e.code === 1) return ''; // git grep found nothing
+      throw e;
+    },
+  );
+  return hoursReading(lines, new Date());
+}
+
+const cloneUnread = (unread: string): ProjectReadings => ({
+  'finding-outcomes': { unread },
+  'harness-version': { unread },
+  'copied-files': { unread },
+  'rules-open': { unread },
+  'real-hours': { unread },
+});
+
+/** What a project's main shows in the live index's clone. */
+export async function cloneReadings(clones: string, project: string): Promise<ProjectReadings> {
+  const main = await mainOf(clones, project);
+  if (!main) return cloneUnread("The live index's clone of this project cannot be read.");
+  const read = (of: Promise<Reading>) => of.catch((e: unknown): Reading => ({ unread: `Not read: ${reason(e)}` }));
+  return {
+    'harness-version': await read(harnessVersion(clones, project, main)),
+    'finding-outcomes': await outcomeReading(clones, project),
+    'copied-files': await read(copiedFiles(clones, project, main)),
+    'rules-open': await read(openRules(clones, project, main)),
+    'real-hours': await read(realHours(clones, project, main)),
+  };
+}
+
+/** The finished worktrees of a project that are still on this Mac. */
+export async function folderReading(folders: readonly GitFolder[], project: string): Promise<Reading> {
+  const own = folders.filter((f) => f.repo.id === project);
+  if (!own.length) return { unread: 'NERV does not know where this project is on this Mac.' };
+  const failed: string[] = [];
+  const done = await finishedFolders(own, (repo) => failed.push(repo));
+  if (failed.length) return { unread: 'Git could not read a folder of this project.' };
+  if (!done.length) return { found: [] };
+  return {
+    found: [
+      {
+        subject: 'folders',
+        what: `${done.length} ${done.length === 1 ? 'folder' : 'folders'} whose work is on main: ${done.slice(0, 5).join(', ')}${done.length > 5 ? ', …' : ''}.`,
+        clears: 'The sweep removes them.',
+      },
+    ],
+  };
+}
+
+const friction = () =>
+  new Promise<Reading>((done) =>
+    execFile(
+      process.execPath,
+      [FRICTION, '--check'],
+      { encoding: 'utf8', timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024 },
+      (e, stdout, stderr) =>
+        done(frictionReading({ code: e ? (typeof e.code === 'number' ? e.code : null) : 0, stdout, stderr })),
+    ),
+  );
+
+export interface KeeperSources {
+  index: { liveIndexHealth(): Promise<LiveIndexHealthView>; liveIndexGaps(): Promise<LiveIndexGapsView> };
+  folders: () => readonly GitFolder[];
+  /** The projects NERV works on, whatever the live index names. */
+  known: () => string[];
+  clones?: string;
+  gh?: GhRun;
+  now?: () => Date;
+}
+
+export function keeperReaders(sources: KeeperSources): KeeperReaders {
+  const { clones = CLONES, gh = ghLater, now = () => new Date() } = sources;
+  const failed = (why: string) => ({ state: 'failed' as const, reason: why });
+  let health: LiveIndexHealthView = failed('It was not asked yet.');
+  let gaps: LiveIndexGapsView = health;
+  return {
+    async projects() {
+      health = await sources.index.liveIndexHealth().catch((e: unknown) => failed(reason(e)));
+      gaps = await sources.index.liveIndexGaps().catch((e: unknown) => failed(reason(e)));
+      const known = sources.known();
+      if (health.state !== 'ready') return { projects: known, complete: false };
+      // One that NERV works on and the index leaves out is looked at too, and says that it is not read.
+      return { projects: [...new Set([...health.projects.map((p) => p.repo), ...known])], complete: true };
+    },
+    main: (project) => mainOf(clones, project),
+    async look(project, { night }) {
+      const p = health.state === 'ready' ? health.projects.find((x) => x.repo === project) : undefined;
+      const silent =
+        health.state === 'failed'
+          ? `The live index did not answer: ${health.reason}`
+          : health.state === 'not-set-up'
+            ? 'The live index is not set up.'
+            : 'The live index does not know this project.';
+      // The clones are the index's own: as old as its last read.
+      const old = p ? indexOld(p, now()) : silent;
+      return {
+        ...(p ? healthReadings(p, now()) : indexUnread(silent)),
+        ...(old ? cloneUnread(old) : await cloneReadings(clones, project)),
+        'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
+        ...(looksAt(project).some((d) => d.id === 'service-behind')
+          ? { 'service-behind': old ? { unread: old } : await serviceReading(clones, project) }
+          : {}),
+        'idle-prs': await gh([
+          'api',
+          `repos/voidbrain/${project}/pulls?state=open&sort=updated&direction=asc&per_page=100`,
+          '--jq',
+          '[.[] | {number, updated_at}]',
+        ]).then(
+          (out) => idlePrReading(JSON.parse(out), now()),
+          (e: unknown): Reading => ({ unread: `GitHub did not answer: ${reason(e)}` }),
+        ),
+        'folders-left': await folderReading(sources.folders(), project),
+        ...(night ? { 'job-friction': await friction() } : {}),
+      };
+    },
+  };
+}

@@ -5,6 +5,7 @@
  */
 import { isOwnersStep } from './live-index.ts';
 import { toVerify } from './step-state.ts';
+import { readUpdatedErrors, unreadCountCell, type UnreadCell } from './workshop-health.ts';
 
 export interface WorkshopArea {
   rank: number;
@@ -20,10 +21,12 @@ export interface WorkshopArea {
   implemented: number;
   open: number;
   hoursLeft: number;
+  /** F-245-T09: why the index's last read of this area's project failed (`updated[].error`, at most 200 characters). */
+  readError?: string;
 }
 
 export type LiveIndexAreasView =
-  | { state: 'ready'; areas: WorkshopArea[]; problems: string[] }
+  | { state: 'ready'; areas: WorkshopArea[]; problems: string[]; readErrors?: Record<string, string> }
   | { state: 'not-set-up'; commands: string[] }
   | { state: 'failed'; reason: string };
 
@@ -31,15 +34,21 @@ const AREA_REF = /^[a-z][a-z0-9-]*:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
 
 /** A `solution_areas` answer read in its contract shape: areas in rank order and the problems it names. */
-export function readSolutionAreasAnswer(value: unknown): { areas: WorkshopArea[]; problems: string[] } {
+export function readSolutionAreasAnswer(value: unknown): {
+  areas: WorkshopArea[];
+  problems: string[];
+  readErrors?: Record<string, string>;
+} {
   const a = value as Record<string, unknown> | null;
   if (!a || typeof a !== 'object' || !Array.isArray(a.items)) throw new Error('the live index sent no area list');
   if (a.problems !== undefined && !Array.isArray(a.problems)) throw new Error('the live index sent malformed problems');
+  const errors = readUpdatedErrors(a.updated);
   const areas = a.items.slice(0, 200).map((raw) => {
     const item = raw as Record<string, unknown>;
     if (!item || typeof item.ref !== 'string' || !AREA_REF.test(item.ref))
       throw new Error('the live index sent a malformed area');
     const [repo, id] = item.ref.split(':') as [string, string];
+    const readError = errors.get(repo);
     return {
       rank: count(item.rank),
       ref: item.ref,
@@ -51,6 +60,7 @@ export function readSolutionAreasAnswer(value: unknown): { areas: WorkshopArea[]
       implemented: count(item.implemented),
       open: count(item.open),
       hoursLeft: count(item.hoursLeft),
+      ...(readError ? { readError } : {}),
     };
   });
   areas.sort((x, y) => x.rank - y.rank);
@@ -58,7 +68,43 @@ export function readSolutionAreasAnswer(value: unknown): { areas: WorkshopArea[]
     .filter((p): p is string => typeof p === 'string')
     .slice(0, 50)
     .map((p) => p.slice(0, 300));
-  return { areas, problems };
+  return { areas, problems, ...(errors.size ? { readErrors: Object.fromEntries(errors) } : {}) };
+}
+
+/** F-245-T09: every project's read error from a `solution_areas` view, from `readErrors` and each area row. */
+export function areaReadErrors(view: Extract<LiveIndexAreasView, { state: 'ready' }>): Map<string, string> {
+  const out = new Map<string, string>(Object.entries(view.readErrors ?? {}));
+  for (const a of view.areas) if (a.readError && !out.has(a.repo)) out.set(a.repo, a.readError);
+  return out;
+}
+
+/** F-245-T09: one Areas table row per project whose last read failed and that has no area rows at all. */
+export function unreadAreaRows(
+  view: Extract<LiveIndexAreasView, { state: 'ready' }>,
+  projectName: (repo: string) => string,
+  cannotRead: string,
+): { id: string; cells: Record<string, UnreadCell> }[] {
+  const have = new Set(view.areas.map((a) => a.repo));
+  return [...areaReadErrors(view)]
+    .filter(([repo]) => !have.has(repo))
+    .map(([repo, readError]) => {
+      const unread = unreadCountCell(null, readError, cannotRead);
+      return {
+        id: `unread:${repo}`,
+        cells: {
+          order: '',
+          macro: '',
+          project: projectName(repo),
+          area: unread,
+          done: unread,
+          percent: unread,
+          hours: unread,
+          start: '–',
+          end: '–',
+          open: '–',
+        },
+      };
+    });
 }
 
 export interface NowNode {
@@ -153,6 +199,7 @@ export function joinSameAreas(areas: readonly WorkshopArea[]): AreaCard[] {
     card.refs.push(a.ref);
     card.repos.push(a.repo);
     card.known ||= a.known;
+    if (a.readError && !card.readError) card.readError = a.readError;
     for (const k of ['done', 'implemented', 'open', 'hoursLeft'] as const) card[k] += a[k];
   }
   return [...cards.values()];

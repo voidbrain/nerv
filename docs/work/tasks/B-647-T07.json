@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "parent": "B-647",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "category": "code",
+  "id": "B-647-T07",
+  "title": "Open anything: one field that finds a file or a folder on the Mac and opens it",
+  "goal": "The owner reaches any document or folder in a few letters, from every page",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"i need a rapid open / explore on all the computer folders\"",
+    "One key opens a field over the page: letters of a name, or a whole path pasted; the answers come while typing, the ones opened last first. Return opens the file or the folder in the Files window, a second key starts a terminal there",
+    "It searches what the Files window may show: the home folder, the repositories and worktrees. Keys, sign-ins and what macOS keeps in Library stay closed. Whether folders outside the home folder open too, read-only, is decided in the security review of this step and told to the owner",
+    "The search does not walk the disk at every letter: it uses the index macOS has already, or a list of its own that costs under a second of one core in a minute, measured",
+    "Bricks has a command field or gets one; keyboard and screen reader; a browser test committed failing first, both languages"
+  ],
+  "dependsOn": [
+    "B-647-T06"
+  ],
+  "resources": [
+    "web/src/files-window.ts",
+    "src/files.ts",
+    "test/**"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 6
+  },
+  "prs": [
+    {
+      "pr": 3057,
+      "note": "planned"
+    }
+  ]
+}

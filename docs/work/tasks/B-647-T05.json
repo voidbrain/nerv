@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "parent": "B-647",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "category": "code",
+  "id": "B-647-T05",
+  "title": "A terminal has arrows to go from one of your questions to the next, and keeps more lines",
+  "goal": "The owner finds an earlier question in a long conversation with one press",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"can (we add arrows) to navigate btwn my questions?\" and \"there is no vert scorll bar\"",
+    "Each Return with text typed at the terminal leaves a mark on its line; two buttons on the terminal's own bar, and a key for each, go to the mark before and after; at the ends they say so. It works for Claude Code, Codex and a plain shell alike, since it reads no program's text",
+    "Marks are in memory only and hold no words. A page that joins a running terminal has marks only from then on, and the buttons say so when there are none",
+    "A program that draws the whole screen itself (Claude Code after /tui fullscreen) keeps its own history: the buttons are off there and their tooltip says how it is done in that program",
+    "The kept lines and the scroll bar come from Bricks F-037-T03; the 256 KB a joining page gets is measured against a day's conversation and raised if it is short",
+    "A browser test committed failing first, English and Italian, keyboard and mouse"
+  ],
+  "dependsOn": [
+    "bricks:F-037-T03"
+  ],
+  "resources": [
+    "web/src/terminal-window.ts",
+    "src/terminal-kept.ts",
+    "test/**"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 3
+  },
+  "prs": [
+    {
+      "pr": 3057,
+      "note": "planned"
+    }
+  ]
+}
