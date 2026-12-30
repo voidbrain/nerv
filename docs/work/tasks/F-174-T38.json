@@ -38,6 +38,13 @@
     {
       "date": "2026-12-29",
       "text": "Verified on main (batch 433, branch coding/job-f-174-t38-8757d280): src/terminal-selection.ts builds the text (selectionText, redactOutput, 400 lines / 32 KB limit via selectionFits), pastes by bracketed paste without Enter and falls back to place on one line (selectionPaste), and the ledger keeps file, lines and window only (noted); test/terminal-selection.test.ts and test/code-selected.test.ts cover each. Still to look at: the built page beside coding-selection-1440.png (the owner's picture); stays implemented until someone has."
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3096,
+      "train": 3107,
+      "commit": "8898b6142b28d857cfad01e3d4e14ce185250036"
     }
   ],
   "validation": [

@@ -29,6 +29,15 @@
     "regression-design"
   ],
   "privacy": "Owner fleet and kitchen data stay local-only; tests use invented batteries, drones and recipes.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3097,
+      "train": 3107,
+      "commit": "d03856badc8b9472295afb8d42df3c5aae2a2bbb"
+    }
+  ],
   "validation": [
     "npm test",
     "npm run check:fast"

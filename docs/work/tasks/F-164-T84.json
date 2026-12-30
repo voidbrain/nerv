@@ -32,6 +32,15 @@
     "angular"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3096,
+      "train": 3107,
+      "commit": "8898b6142b28d857cfad01e3d4e14ce185250036"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",

@@ -31,6 +31,15 @@
     "evidence-review"
   ],
   "privacy": "Neutral invented data only; captured replies stay private evidence, never committed.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3097,
+      "train": 3107,
+      "commit": "d03856badc8b9472295afb8d42df3c5aae2a2bbb"
+    }
+  ],
   "validation": [
     "node tools/gauntlet.mjs pending",
     "npm run check:gauntlet-runs",
