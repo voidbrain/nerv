@@ -21,8 +21,7 @@
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
-    "Material scope growth or effort increase goes to the owner before adoption",
-    "Whole folder: it changes 40 step files, more than the 32 a step can name one by one"
+    "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
     "size": "small",

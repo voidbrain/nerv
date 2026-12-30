@@ -19,7 +19,8 @@
     ".github/workflows/ci.yml",
     ".harness.json",
     "docs/agents/angular.md",
-    "docs/rules-enforced.json"
+    "docs/rules-enforced.json",
+    "test/page-check-settings.test.mjs"
   ],
   "capabilities": [
     "bounded-edit"
