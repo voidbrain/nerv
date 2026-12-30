@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-650-T01",
+  "parent": "B-650",
+  "title": "Pinned and Done name each step by project, area and title; a check refuses a bare reference in a template",
+  "goal": "Pinned and Done name each step by project, area and title; a check refuses a bare reference in a template",
+  "status": "planned",
+  "acceptance": [
+    "Pinned, Done, Arrange, Agent runway and a generated queue's notes name each step by its project's icon and name, its area's name and its title; no reference stands in the side column. A template that draws a bare step reference fails a test."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
