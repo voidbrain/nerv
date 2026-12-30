@@ -29,7 +29,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
+    "estimate": "0.25 h agent remaining",
     "basis": "Small repair, built when found on 2026-12-29.",
     "reviewed": "2026-12-30",
     "agentHours": 0.25
@@ -39,6 +39,10 @@
     {
       "pr": 3068,
       "note": "built"
+    },
+    {
+      "pr": 3105,
+      "note": "read, planned again"
     }
   ],
   "areas": [

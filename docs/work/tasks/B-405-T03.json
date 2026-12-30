@@ -72,7 +72,7 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0.25 h agent remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
     "agentHours": 0.25
@@ -90,6 +90,10 @@
     {
       "pr": 3089,
       "note": "opened by NERV from coding/b-405-t03-9897b869"
+    },
+    {
+      "pr": 3105,
+      "note": "read, planned again"
     }
   ],
   "areas": [

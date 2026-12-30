@@ -51,6 +51,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3105,
+      "note": "read and closed"
     }
   ]
 }
