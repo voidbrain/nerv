@@ -29,7 +29,7 @@
   "src/executors.ts": 2220,
   "src/fleet.ts": 1389,
   "src/forecast.ts": 785,
-  "src/git-panel.ts": 872,
+  "src/git-panel.ts": 821,
   "src/health-view.ts": 651,
   "src/kaji-link.ts": 1841,
   "src/lander.ts": 750,
