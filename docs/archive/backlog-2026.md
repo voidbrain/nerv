@@ -12,6 +12,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
 | [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 2 | 24 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 6 | 5 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -22421,11 +22422,27 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | **Issue** | Owner 2026-12-17 (screenshot vs herdr): the bar showed Claude S and W with '27338 min' and Codex with four rings and '52450 min'; herdr showed Claude weekly 18%, resets in 5d 14h. /api/usage: Claude observedAt 2026-11-28 (ageMinutes 27342), Codex 2026-11-10, Codex buckets default:* and codex:* both shown. Cause of the stop: Claude Code's statusLine still ran ~/Projects/project-harness/tools/work-usage.mjs, gone since the 2026-11-28 move to ~/Projects/NERV (fixed by hand in ~/.claude/settings.json on 2026-12-17). The bar never says a reading is stale, never shows when a window resets or how long is left, and has no Antigravity, Qwen or Claude API credit. |
 | **Reproduce** | Stop the readings (or wait past a window): GET /api/usage still returns the old usedPercent with tone ok; the header shows it with an age in minutes. |
 | **Check** | A reading older than its window shows as unknown with its age in words ('no reading since 28 Nov'), never as a current percentage; failing test first across usageView and the header. |
+### F-205
+
+**Expand all and Collapse all act on groups in every view**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11 in chat: Collapse all hides results ('+ 1357 more' in the Graph) instead of folding groups; the owner wants groups folded and opened, the same in every view, disabled where it makes no sense |
+| **Reproduce** | Workshop, Graph, Collapse all: a window of 10 steps and a '+ N more' block; Timeline: area rows do not fold |
+| **Check** | Collapse all and Expand all fold and open the groups of every view; no result is hidden; disabled in place where a view has no groups |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
 **Next action / closure evidence:** Closed 2026-12-30: Test: test/codex-usage.test.ts; every step is closed; #1894, #1936, #1994, #2002, #2088, #2311, #2927 and others merged on green CI. Review: B-439-T10 was read on 2026-12-30 by somebody who did not build it, with test/codex-usage.test.ts run on main; the earlier steps were closed on their merged pull requests. 2026-12-28: opened again (coordinator): closed on 2026-12-23, but B-439-T10 (#2927) was added since and is implemented, not closed: its look on the live service is left. The archive keeps the closed copy with its evidence, [here](#b-439). Next: the look at B-439-T10 on the live service. 2026-12-17: opened; first step B-439-T01. 2026-12-18: B-439-T06 implemented in #1996 (test first fd6efd7a8; the served /api/usage through the Runtime's `runnerLastStarts()`, test first ccd583d3a): `nerv doctor` lists `usageSources` and the bar shows "source stopped" for a provider whose newest reading is over a day old while its runner started a queue job in the last day, naming the command (the statusLine's `claude-status`, `collect-codex`). Job starts come from `queue_jobs`; a provider run outside the queue is not seen. 2026-12-18: B-439-T04 implemented in #1995: /api/usage lists Antigravity ('no limit known': no source reports its limit) and local Qwen ('local, no quota') until a real allowance snapshot exists for them; the header shows both (browser test: test/usage-rings.browser.mjs, both languages, no sideways scroll at 390 px). 2026-12-19: B-439-T05 verified against main: #2072 had only recorded the owner's Ultra grant; the bar's per-grant entry did not exist, so it is built in #2089 (test first 32ad25ec3): config.json `apiCredit.grants` [{name, usd, expires, usedUsd?, asOf?}], /api/usage `apiCredit` (spent and left per grant, earliest expiry first, expired left out; recorded claude-sdk spend after `asOf` fills the earliest grant; a grant without `asOf` starts at the newest reading of any grant, since spend before it is inside that figure, test first 0adbb10f1), the header line "Claude API  API credit (Max): $99.49 spent, $0.51 left · expires 25 Dec". NERV cannot read the Console, so the owner sets the two grants in config.json (Max: usd 100, expires 2026-12-25, usedUsd 98.49, asOf 2026-12-19T12:45:00Z; Ultra: usd 167.65, expires 2027-01-13). The grant type lives in usage-allowance.ts, so the web bundle never imports config.ts (that chain pulled in the Agent SDK and broke `npm run build`). Unit tests pass; the browser case for the new line is not written (browsers run in CI only). 2026-12-19: the screenshot beside herdr's moved from B-439-T02 (#1994) into its own step, B-439-T08, so a sweep cannot close it on CI alone. 2026-12-19: B-439-T07 implemented in #2088 (failing tests first, b45cf9fda, kept unchanged): usage-allowance.ts exports isStaleBucket, the one rule usageView and the consumers share. providerAllowances (forecast-plan.ts, forecast cap) ignores a week the view marks stale, or whose reset passed since the read: hours null, 'allowance unknown', no cap; it no longer rolls a past-reset week forward on its old share (a deliberate change to F-170-T25's test, which now expects unknown). queue-health runnersWithRoom no longer treats a stale full window as full. quotaResetAt already ignored a past reset. 2026-12-21: B-439-T08 closed: the header's W ring beside Claude Code's /usage (herdr was not running and has no usage reading of its own; its pane showed Claude Code's): 65% used, resets 23 Dec 01:00, '↻ 1d 8h' and 81% expected all agree (#2311, docs/design/B-439-T08/side-by-side.png). No S ring because the reading has no five_hour window, which /usage also lists none of. The ring looks almost full though its arc is 65%: B-515. All B-439 steps are closed.
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree. 2026-12-10: opened; first step F-205-T01. 2026-12-15 (Queue W1, branch queue/w1-1215): F-205-T01 skipped: the Graph view is drawn by 🧱 Bricks bx-work-graph, which cannot fold an area (recorded as 🧱 Bricks:F-017-T28, branch records/f017-t28-graph-area-fold, PR left to the coordinator), and the Timeline's area rows are F-170-T11, still planned. F-205-T01 now depends on both; the other views (Tree, List, Summary, Backlog) wait with them so Collapse all and Expand all change in one step. 2026-12-27 (branch f-205-pages): F-205-T01 and F-205-T02 built together, since the window of 10 and its folded blocks were one mechanism. Every step has its place in the Graph, List and Kanban from the start and only the pages of 50 around the screen are drawn, so nothing jumps and the end of the order costs no more than its start. 2026-12-27, after the review of F-205-T02: the card with the focus stays drawn when the pointer passes over another; the line that says what is drawn is there in the Tree and the Backlog too, and counts folded steps apart; a link to a step that is not in the view says so and never jumps later; a refresh that takes steps away above leaves the cards where they were on screen; arrow keys walk over folded areas.
 
 **Estimates:** No remaining effort.
 
@@ -22437,6 +22454,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-17 |
 | Verification | Pending |
 | Reviewed | 2026-12-28 |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
 
 </details>
 
@@ -22445,6 +22465,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 ### B-486
 
 **Linux CI tests job cancelled at its 20-minute limit: `test:coverage` outgrew one runner**
+### F-226
+
+**nerv update drains coding jobs instead of refusing while any runs**
 
 | Signal | Priority | Status | Effort |
 |:---:|---|---|---|
@@ -22457,11 +22480,19 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | **Issue** | 2026-12-20: the tests job (npm run `test:coverage`, timeout-minutes 20) was cancelled at 20 minutes in the runs of 11:22, 11:39 and 12:02 UTC (job 156203074825) and passed once in 15 minutes; validate and full-suite then fail as followers, so no PR or merge train lands. |
 | **Reproduce** | gh api --allow-escape-sequences repos/voidbrain/nerv/actions/jobs/156203074825/logs: every test passed (4137 tests, fail 0, cancelled 0) and the coverage report printed; the job was cancelled 1 s later, at the limit. |
 | **Check** | The Linux suite with coverage finishes well inside its limit on a full run, coverage still merged and checked against main's baseline, and validate stays the one required check under its name |
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14 in chat, after nerv update refused with 'Coding-agent (EVA) jobs are running': "this means i can never update while agents running? this can be days potentially". Since B-270-T01 (owner 2026-12-09, "Wait for the jobs") an update is refused while any coding job runs; with API jobs started back to back, and lanes (F-223) and queue runners (F-185-T04) starting jobs by themselves, there may never be a moment with no job. |
+| **Reproduce** | Start a coding job, then run nerv update: it refuses at once and names the job; jobs started back to back leave no moment to update |
+| **Check** | nerv update puts NERV in draining: no new coding job starts (EvaJobs.begin refuses, an approval of a job card stays pending), the running ones finish within their time limit, then the update runs and NERV starts jobs again; it never kills running agent work; the CLI names the jobs and the latest time it waits, can run in the background (--background) and the drain can be cancelled (--cancel-drain); the Health page shows the drain as the updater's step; tests across the lifecycle and the job start gate |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
 **Next action / closure evidence:** Closed 2026-12-30: Test: test/lcov-merge.test.mjs; every step is closed; #2188, #2228, #2906 and #2918 merged on green CI. Review: B-486-T02 was read on 2026-12-30 by somebody who did not build it; tools/coverage-run.mjs and ci.yml have the same four shards, and test/lcov-merge.test.mjs was run on main. 2026-12-21: 2026-12-21 owner decision (chat, ~09:10), B-486-T02: no rewritten history on #2214; redo B-486-T02 on a fresh branch from main, failing test first, and close #2214 when the redo's PR opens. 2026-12-20: opened; first step B-486-T01. Recorded in [#2188](https://github.com/voidbrain/nerv/pull/2188). 2026-12-20 (B-486-T01, measured): no test hangs. In job 156203074825 the suite finished (4137 tests, fail 0, cancelled 0; duration 1160 s) and printed its coverage report; the job was cancelled 0.2 s later, at 20 minutes, before the timings step. Wall time equals the file time over the runner's three test workers: 547 files, 3477 s summed, 1180 s wall. On 2026-12-15 (B-416) a slow run summed 2719 s (wall 924 s): the suite grew about 28 % in five days with the same slowest files (test/gauntlet-ledger.test.mjs 304 s, test/gauntlet.test.mjs 266 s, test/misato.test.ts 103 s). Cause: the suite outgrew one runner, not a hang. 2026-12-20 (B-486-T01, fix, limit not raised): the suite runs as three parallel `tests-shard` jobs (checks `tests-1` to `tests-3`; one shard when the plan is not full, which runs the affected regressions as before) through tools/test-shard.mjs, which now also takes the `test:coverage` script (its `node --test` command, quotes removed) and deals the slowest files one per shard. Each shard uploads its LCOV; the `tests` job, still the one validate waits on, passes only when every shard did, merges the LCOV (tools/lcov-merge.mjs), writes the summary (tools/lcov-summary.mjs) and runs the coverage table check against main's baseline. Job names checked: `gh api repos/voidbrain/nerv/branches/main/protection/required_status_checks` lists only `validate` (the ruleset has deletion and non-fast-forward rules only); `validate`, `tests`, `checks`, `windows`, `browser-extended` and `full-suite` keep their names and needs. Local (12 cores): the three shards took 212, 213 and 151 s (1220 + 1341 + 1575 tests, fail 0) against 407 s for the unsharded run. Merged coverage against the unsharded run on the same tree: functions 91.19 % against 91.19 %, lines 94.70 % against 94.59 %, branches 84.40 % against 86.73 %; the coverage check passes against main's baseline (92.9 / 83.4 / 89.5). LCOV keeps no source offsets, so per-shard branch lists cannot be aligned exactly; recorded as B-486-T02. Tests: test/lcov-merge.test.mjs, test/windows-ci-script.test.ts and test/verification-policy.test.mjs (B-486-T01 tests, committed failing first; the B-416 test's suite assertion moved to tests-shard on purpose). Not yet seen: a green CI run with the shards (this PR's own CI). 2026-12-20 (B-486-T01, review CHANGES on #2188 at 7396cd439): the merge added a line's branch counts position by position, but V8 orders a line's branches differently per shard (src/process-client.ts:119: [111, 0] and [0, 13] merged to [111, 13], a branch no test took counted as hit). Fix: per line, tools/lcov-merge.mjs keeps one shard's whole branch list (and function list), the one with most hit, ties to the longest; lines stay keyed by number and summed. Tests first in bd181238a (the order-swapped pair; ties to the longest; a line-count case). Re-measured on one tree, unsharded against merged (lines / branches / functions): unsharded 94.74 / 86.78 / 91.20; 3 shards 94.74 / 83.94 / 91.20 (old rule 84.08); 4 shards 94.56 / 83.53 / 91.19; CI's own three shards of run 50628301684, merged with the new rule, 94.48 / 84.09 / 91.01. Per file against unsharded (3 shards): branches hit up in 4 files (old rule 22), down in 98; branches found up in 126, down in 36; lines hit up in 5, down in 14. Lines carry no order, so their remaining over-count is not this bug: a shard that never compiled an inner function counts its lines at the enclosing function's count. The error goes both ways (B-486-T02). 2026-12-20 (B-486-T01, CI run 50635926019 after the lander's update from main): tests-1 failed B-165 (test/gauntlet-ledger.test.mjs: its child `node --test test/gauntlet.test.mjs` passed the 280 s bound; file 322 s). Not a shard-isolation problem: the "cannot open the database file" and "Database schema is newer" lines are the expected error output of passing B-126 tests (test/process-client.test.ts, a child started on a newer database on purpose). Cause: the shards were unbalanced and tests-1 was the loaded one: file time 1390 s in 471 s wall, against 776 s and 969 s on tests-2 and tests-3; test/gauntlet.test.mjs alone on tests-2 took 184 s, but the same run as B-165's child, next to process-spawning files (model-setup, telegram, lifecycle-stop-descendants), took over 280 s. Fix, bound kept: four shards; tools/test-shard.mjs gains --alone=<file>, and test/gauntlet-ledger.test.mjs runs alone on tests-1 (the child then has the runner to itself); the other files are dealt over tests-2 to tests-4 as before (183, 182, 182 files). Tests first in 4ef6ad74e. browser-extended-2 failed in the same run on browser-workshop-h exceeding half its time budget (158.6 s > 150 s): not touched by this PR, the B-369-T02 family.
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree. 2026-12-14: opened; first step F-226-T01. 2026-12-14: F-226-T01 implemented in #1671; F-226-T02 recorded (Telegram notice; lifecycle stop, uninstall and nerv service stop drain). 2026-12-14, decision (owner, chat, on a card approved during a drain expiring after its usual hour): "leave 1h". Cards keep their 1-hour expiry while NERV drains. 2026-12-14: F-226-T02 implemented in #1684 (stacked on #1671); F-226-T03 recorded (nerv service move and kaji promote drain). 2026-12-14: F-226-T03 implemented in #1688 (stacked on #1671): nerv service move and kaji promote drain.
 
 **Estimates:** No remaining effort.
 
@@ -22473,6 +22504,12 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+| PR / evidence | #1671, #1684, #1688. Review: a fresh context read each of the three before its merge and found no blockers; what it asked for was fixed with tests |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
@@ -22517,6 +22554,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 ### B-412
 
 **Review notes on #1736: commit binding and the oversized part file reply**
+### F-231
+
+**Reconcile Harness 14.2.1 -> 14.2.2**
 
 | Signal | Priority | Status | Effort |
 |:---:|---|---|---|
@@ -22529,11 +22569,19 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | **Issue** | The #1736 re-review (F-191-T19, F-121-T05) left four small defects: jobBranchCommits reads the stat and the head in two git calls, so they can describe different commits; the 40-hex head check refuses SHA-256 repositories; blueprint-print's size match /cannot read/ also reports a small malformed reply as too large; a coding.push_pr card from before F-191-T19 (no head) fails with 'Argument head must be a string.' |
 | **Reproduce** | Read src/coding-job.ts jobBranchCommits and pushBranchAndOpenPr's head check, src/blueprint-print.ts at the bytesOf catch, and approve a coding.push_pr card without head |
 | **Check** | Each defect has a failing test first and is fixed: one head read with the diff over it; 64-hex heads accepted (or a plain refusal naming the format); only the size error reads as too large; a card without head says it predates commit binding and to open a new PR card from the job view |
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | Harness v14.2.2 (2026-12-14) is a patch, released at agent speed: the copied tools/merge-when-green.mjs regenerates the archive recap in a merge train (B-177, which broke Bricks train #384) and, in an Angular project, tools/check-conventions.mjs skips files git ignores (B-176). This repository is on 14.2.1 |
+| **Reproduce** | node tools/check-harness.mjs lists the copied files to update |
+| **Check** | check-harness --strict matches v14.2.2; checks and CI green |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
 **Next action / closure evidence:** Closed 2026-12-30: Test: test/coding-job.test.ts; every step is closed; #1736, #1824, #1920, #2941 and #2953 merged on green CI; test/coding-job.test.ts and test/blueprint-print.test.ts hold the four repairs. 2026-12-15: opened; first step B-412-T01. 2026-12-28: B-412-T03 implemented on branch coding/b-412-t03-f7ee73a7 (0 h remain): grantedRead names a reply cut at the text bound "too large to read", a small malformed one keeps "cannot read", and readPartFile reports "too large" only for the first and the IPC bound; tests for both. B-412-T03 awaits its PR's CI.
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree. 2026-12-14: opened; first step F-231-T01.
 
 **Estimates:** No remaining effort.
 
@@ -22545,6 +22593,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
@@ -22553,6 +22604,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 ### B-628
 
 **A failed worktree sweep does not say why, and one linked install stops it**
+### F-247
+
+**Agent screenshot checks for implemented steps that wait only on a look**
 
 | Signal | Priority | Status | Effort |
 |:---:|---|---|---|
@@ -22565,6 +22619,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | **Issue** | The service log says only "Worktree sweep of nerv failed." (17 times by 2026-12-27; also for bricks and project-harness). src/queue-supervisor.ts drops the error, so nobody can tell why, and the disk stays low. |
 | **Reproduce** | An invented repository with two clean, pushed, idle worktrees a and b, where b/node_modules is a link to a/node_modules. With the launchd PATH, node tools/worktree-sweep.mjs --idle 0 ends with 0; with --apply it frees a and ends with 1: ENOENT, stat .../b/node_modules (lastTouched). The worktrees after b are not swept. |
 | **Check** | The log line and the queues' disk notice name the exit code, the signal or the error; a worktree whose files go away during the sweep is kept with the reason and the sweep goes on. |
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test or page named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | About 113 steps are implemented but not verified (2026-12-19 sweep, #2002): most wait on a visual check an agent can make in a browser. Owner 2026-12-19 OK to a queue of agent screenshot checks. |
+| **Reproduce** | The live index lists the implemented steps; #2002 closed 28 and left the rest waiting on visual, device, owner or live checks |
+| **Check** | Each checked step closes with a screenshot compared to its acceptance (and approved mock where one exists), or reopens with what differs; device, owner and live-service checks stay out |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -22678,6 +22739,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <summary>Next action, estimates and evidence</summary>
 
 **Next action / closure evidence:** Closed 2026-12-30: Test: test/recipe-card.browser.mjs; every step is closed; #2098 and #2997 merged on green CI; the photo loads in test/recipe-card.browser.mjs, and the page policy was reviewed; read on 2026-12-30 by somebody who did not build it. 2026-12-19: opened; first step B-468-T01. 2026-12-22: B-468-T01 waits on 🧱 Bricks:F-091-T01, from the security review of #2416 (a first version, not landed). No normal way to reach a recipe card on the page was found, only a test hook, so its priority may drop. 2026-12-22 (#2446): priority from P2 to P3, as no owner sees the broken photo today. #2416 stays a draft: its `blob:` address made `bx-surface` refuse the whole card, and the server's `img-src 'self' data:` would block the photo anyway. Its fetch with the token can be used again. 2026-12-28: the normal way to a recipe card is to ask Misato for a saved recipe: `docs.show` puts the card in its step, and Home and Comms now show it under the answer, as they do a checklist. Before, both left it out, so no owner saw the card at all. The page reads each `/api/photos/<id>` with the sign-in in the header and hands bx-surface an address of its own (`blob:`), which the page's policy allows for images only. 2026-12-28, limits: a step of more than 12,000 characters is recorded without its result, so a recipe longer than about 5,500 characters shows no card (its text is in the result twice). Bricks writes "Step 1" before a step's photo in English only. The old dashboard shows checklists only, as before.
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test or page named in the step; CI run 52652589620 is green on the same tree. 2026-12-27: F-247-T01 implemented: the list is docs/evaluations/2026-12-27-implemented-steps.md. 15 of the 98 implemented steps can be checked by an agent's screenshot; its first ten are F-247-T03's batch. Next: F-247-T02, the brief. 2026-12-19: relates distinct to F-195 (verify and close records whose steps were all implemented on 2026-12-09): F-247 checks the current implemented steps by screenshot, through queue batches. 2026-12-19: opened; first step F-247-T01.
 
 **Estimates:** No remaining effort.
 
@@ -22689,6 +22751,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-19 |
 | Verification | Pending |
 | Reviewed | 2026-12-28 |
+| Reviewed | 2026-12-19 |
 
 </details>
 
@@ -22733,6 +22796,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 ### B-532
 
 **One cloud answer from a fallback model without a price blocks every cloud call for the rest of the month**
+### F-275
+
+**The Workshop says what a picked step holds up, and which closing dates move when it is late**
 
 | Signal | Priority | Status | Effort |
 |:---:|---|---|---|
@@ -22745,6 +22811,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | **Issue** | Found in the review of #2375 (2026-12-22, reproduced there); older than that PR. NERV asks the Claude API with fallbacks default, so when the requested model declines, another model may answer. src/model-usage.ts prices the call by the model that answered. Without a price for that model in model-prices.json the call has no cost, cloudSpend returns null for the month, and cloudBudgetRefusal refuses every later cloud call with 'this month's cloud spend cannot be estimated', without naming the model whose price is missing. From the code, a price added afterwards does not help: the cost is computed once, when the call finishes. |
 | **Reproduce** | With a priced claude-opus-5-6, a monthly limit and a rate, finish one cloud call whose observation names claude-opus-5-5 with no price snapshot, then ask again: refused until the 1st. |
 | **Check** | A failing test first: after an answer from an unpriced fallback model the owner is told which price is missing, and adding it lets the month's spend be estimated again. The spend is still never guessed. |
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test or page named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-27 in chat, about a site whose graph lights only what a change touches, then after a clickable preview of the same idea for the Workshop: "ok plan". The Workshop lights a step's chain on hover and shows each step's slack, but does not say in words what a step holds up, which areas cannot close without it, or what moves when it is late. |
+| **Reproduce** | Workshop, Graph: point at a step. Its chain lights up; the areas that wait for it and their closing dates are not named, and the light goes when the pointer leaves. |
+| **Check** | Pick a step: a sentence names how many steps wait for it and which areas, with the dates the Summary shows; make it longer: the dates that move are shown with how much, and nothing is saved. |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -22786,6 +22859,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <summary>Next action, estimates and evidence</summary>
 
 **Next action / closure evidence:** Closed 2026-12-30: Test: test/now-done-pins.test.ts; every step is closed; #2901 and #2905 merged on green CI; test/now-done-pins.test.ts passes; read on 2026-12-30 by somebody who did not build it. 2026-12-27: Verify on the live Workshop after the update
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test or page named in the step; CI run 52652589620 is green on the same tree. 2026-12-27: opened with F-275-T01 (the answer and the chain alone) and F-275-T02 (what if it takes longer). 2026-12-27, what exists and is used, not repeated: F-164-T19 (the chain's highlight), F-164-T77 (the wait on a card), F-166-T28 (an area's closing date), F-205-T02 (pages of 50). 2026-12-28: F-275-T01 closed on main after a check.
 
 **Estimates:** No remaining effort.
 

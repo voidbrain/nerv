@@ -13,7 +13,8 @@
     "2026-12-27, built for registered projects (docs/decisions/coding-git-panel.md): the Git window with its close button; state, fetch, pull (fast-forward only), commit of ticked files, push of the current branch, switch, new branch and new worktree from origin/main; refusals in words with \"Open a terminal here\". Tested on temporary repositories with a local bare origin (test/git-panel.test.ts), from the request to git and the ledger through the real processes (test/git-routes.test.ts), and in the browser in English and Italian with axe, by keyboard, at 1440 and 390 px (test/git-window.browser.mjs). Found on the way: a layout with a Files, Database, SSH, minimized or maximized window, or with more than 16 windows, was refused between the coordinator and the process that keeps it, so it was not saved; fixed, its failing test committed first (test/terminal-layout-rpc.test.ts). The commit message is one line, since the pinned Bricks has no bx-textarea and a new interim needs the owner's decision; the base already takes more lines. Not in this step: the graph and diff beside it (F-174-T08, still planned) and unregistered projects (F-174-T47). The claim was refused only because the step was `planned`; no other claim, branch or PR named it",
     "2026-12-27, after a security review, each point with its failing test first (test/git-panel-limits.test.ts): a project whose own settings hold any but known plain ones is refused; git does not work in a submodule; only known kinds of address are asked; a pull ignores merge options; no link anywhere in what git writes; git's words show only an address's host; a branch that stands for another is not offered",
     "Open question for the owner, 2026-12-27, not answered by the builder: \"May the Git window pull `main` in a project's own checkout (fast-forward only)? Until the owner answers it refuses.\"",
-    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. test/git-panel.test.ts, test/git-panel-limits.test.ts and test/git-routes.test.ts pass; test/git-window.browser.mjs is green in that main's CI. Left, for the owner: the question above, whether the Git window may pull main in a project's own checkout."
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. test/git-panel.test.ts, test/git-panel-limits.test.ts and test/git-routes.test.ts pass; test/git-window.browser.mjs is green in that main's CI. Left, for the owner: the question above, whether the Git window may pull main in a project's own checkout.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: may the Git window update main in a project's own folder, only when nothing there would be lost? Yes or no."
   ],
   "dependsOn": [
     "F-174-T13"
@@ -47,10 +48,12 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "0 remaining",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -69,9 +72,14 @@
     {
       "pr": 2888,
       "note": "read, kept"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
   ],
   "areas": [
     "coding-agents"
-  ]
+  ],
+  "ownerLink": "docs/decisions/coding-git-panel.md"
 }
