@@ -75,11 +75,21 @@ test('F-256-T15: every role has who does it and how that is seen, or an open ste
 });
 
 test('F-256-T15: the roles of the page and the eight new ones are in the table, and those eight are open', () => {
-  const open = ['estimator', 'researcher', 'lander', 'planner', 'updater', 'machine-keeper'];
+  const open = ['estimator', 'researcher', 'planner', 'updater', 'machine-keeper'];
   const reviewers = ['security-reviewer', 'interface-reviewer'];
   const page = ['harness', 'project', 'bricks', 'coordinator', 'scheduler', 'dispatcher', 'project-keeper', 'kaji'];
   const ids = ROLES.map((r) => r.id);
-  for (const id of [...open, ...reviewers, ...page, 'coding-pilots', 'reviewer', 'eva-machines', 'misato', 'owner'])
+  for (const id of [
+    'lander',
+    ...open,
+    ...reviewers,
+    ...page,
+    'coding-pilots',
+    'reviewer',
+    'eva-machines',
+    'misato',
+    'owner',
+  ])
     assert.ok(ids.includes(id), id);
   for (const r of ROLES.filter((x) => [...open, ...reviewers].includes(x.id))) assert.equal(roleState(r, null), 'open');
 });
@@ -156,7 +166,7 @@ test('F-256-T15: every role is enforced: one nothing holds needs an open step th
   const of = (id: string) => enforcement(ROLES.find((r) => r.id === id)!);
   for (const id of ['harness', 'project', 'bricks', 'dispatcher', 'eva-machines', 'owner'])
     assert.equal(of(id), 'refused');
-  for (const id of ['coordinator', 'reviewer', 'coding-pilots', 'scheduler', 'project-keeper'])
+  for (const id of ['coordinator', 'reviewer', 'coding-pilots', 'scheduler', 'project-keeper', 'lander'])
     assert.equal(of(id), 'late');
   // Honest exceptions, each with its open step: nobody is told when one of them stops.
   const none = ROLES.filter((r) => enforcement(r) === 'no').map((r) => r.id);

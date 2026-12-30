@@ -8,6 +8,7 @@ import { KeeperStore } from '../src/keeper.ts';
 import { ROLES } from '../src/keeper-duties.ts';
 import { readRoleTimes, roleState, type LastDone } from '../src/role-times.ts';
 import { roleStalls } from '../src/role-stalls.ts';
+import { LandingRounds } from '../src/landing-rounds.ts';
 import { Schedules } from '../src/schedules.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -152,6 +153,48 @@ test('F-256-T15: jobs, machines, messages and answers of the owner are read from
     [7, 'done'],
     [3, 'done'],
   ]);
+});
+
+test('F-192-T06: the lander is done only by a commit main holds; its rounds alone prove nothing', () => {
+  const { db } = base(`CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, state TEXT, merged_as TEXT,
+    proof TEXT, updated TEXT);`);
+  const said = () => {
+    const last = read(db).roles['lander']!;
+    return [last.result, last.at];
+  };
+  assert.deepEqual(said(), [null, null]);
+  const rounds = new LandingRounds(db);
+  const round = (repo: string, minute: number) => {
+    rounds.begin(repo, at(11, minute));
+    rounds.end(repo, { prs: [] }, at(11, minute));
+  };
+  round('alpha', 50);
+  round('beta', 55);
+  assert.deepEqual(said(), [null, at(11, 50).toISOString()], 'nothing landed yet: not known, and never done');
+  const landed = (proof: string | null) => {
+    db.exec('DELETE FROM landings');
+    db.prepare("INSERT INTO landings VALUES(1,'alpha',7,'merged',?,?,?)").run(MAIN, proof, at(11).toISOString());
+  };
+  landed(null);
+  assert.equal(said()[0], null, 'main was not asked yet');
+  landed('missing');
+  assert.equal(said()[0], 'unproven');
+  landed('held');
+  assert.deepEqual(said(), ['done', at(11, 50).toISOString()]);
+  rounds.end('beta', { error: 'GitHub did not answer' }, at(11, 56));
+  assert.equal(said()[0], 'partly');
+  round('beta', 57);
+  // A lander past its limit is stuck, whatever the rounds say.
+  rounds.runBegan('beta', { pid: 1, born: null, prs: [8], limitMs: HOUR }, at(10));
+  assert.deepEqual([said()[0], roleStalls(read(db)).map((s) => s.key)], ['stuck', ['role:lander']]);
+  rounds.runEnded('beta', at(11, 58));
+  // A project whose rounds stopped is late, though the other one goes on.
+  round('alpha', 0);
+  db.prepare("UPDATE landing_rounds SET started=?, ended=? WHERE repo='alpha'").run(
+    at(9).toISOString(),
+    at(9).toISOString(),
+  );
+  assert.deepEqual(said(), ['late', at(9).toISOString()]);
 });
 
 test('F-256-T15: the route answers the times, and says so when it has none', async () => {

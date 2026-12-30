@@ -35,6 +35,8 @@ export interface LandingProject {
   state: 'done' | 'running' | 'stuck' | 'late' | 'unread';
   /** When the last round that ended did. */
   last: string | null;
+  /** When what is stuck began; null when nothing is. */
+  since: string | null;
   /** What is wrong, in words; null when nothing is. */
   why: string | null;
   prs: KeptWord[];
@@ -192,6 +194,7 @@ export class LandingRounds {
         repo: r.repo,
         state: stuck ? 'stuck' : late ? 'late' : r.error ? 'unread' : r.ended ? 'done' : 'running',
         last: r.ended,
+        since: stuck ? (stuckRun?.started ?? r.started) : null,
         why: stuck ?? late ?? r.error,
         prs: JSON.parse(r.prs) as KeptWord[],
         owner: this.db

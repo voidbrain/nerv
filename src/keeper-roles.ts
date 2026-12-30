@@ -439,6 +439,16 @@ export const ROLES: readonly ProjectRole[] = [
     },
     does: { en: 'Merges what is green and reviewed', it: 'Unisce a main quello che è verde e rivisto' },
     never: { en: 'Merges past a check', it: 'Unisce saltando un controllo' },
+    held: { told: 'stall', test: 'test/role-times.test.ts' },
+    by: ['code'],
+    seen: {
+      evidence: { record: 'landings' },
+      how: {
+        en: 'Every five minutes it looks at each project; a landing counts once the main branch holds its commit',
+        it: 'Ogni cinque minuti guarda ogni progetto; un’unione conta quando main contiene il suo commit',
+      },
+      within: 1,
+    },
     step: 'F-192-T06',
   },
   {

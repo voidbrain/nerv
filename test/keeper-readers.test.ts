@@ -202,7 +202,15 @@ test('F-256-T12: the join: index, clones, GitHub and folders give every hourly d
 test('F-192-T06: an idle pull request says why the lander does not take it, and a landing that stopped is a finding', () => {
   const idle = idlePrReading([{ number: 7, updated_at: '2030-03-01T00:00:00Z' }], new Date('2030-03-10T12:00:00Z'));
   const said = {
-    ...{ repo: 'alpha', state: 'stuck' as const, last: null, why: 'The round did not end.', unproved: [], landed: [] },
+    ...{
+      repo: 'alpha',
+      state: 'stuck' as const,
+      last: null,
+      since: null,
+      why: 'The round did not end.',
+      unproved: [],
+      landed: [],
+    },
     prs: [{ pr: 7, lands: false, why: 'it is a draft', since: '2030-03-01T00:00:00Z' }],
     owner: [{ pr: 8, why: 'a check is red', since: '2030-03-09T00:00:00Z' }],
   };

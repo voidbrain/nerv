@@ -6,6 +6,7 @@
  * filled; the page shares it. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { DUTIES, KEEPERS_SCHEDULE, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
 
 /** `partly`: it did not read all it should. `stuck`: it started and has no end. `late`: it did not start in its time. */
@@ -178,6 +179,30 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     // NERV writes the receipt, not the program that ran.
     'eva-jobs': () =>
       ended('eva_jobs', "state = 'cancelled'", "state NOT IN ('completed', 'reconciled')", "state <> 'running'"),
+    // F-192-T06: its rounds say when; its proof is the merge commit of each landing, which main holds.
+    landings: (within) => {
+      const all = has('landing_rounds') && has('landings') ? new LandingRounds(db).view(now) : [];
+      const at = all.flatMap((p) => p.last ?? []).sort()[0] ?? null;
+      const stuck = all.find((p) => p.state === 'stuck');
+      if (!at && !stuck) return NONE;
+      const unread = all.filter((p) => p.state === 'unread').length;
+      const found = all.flatMap((p) => landingFindings(p, now)).length;
+      const late = at !== null && within !== undefined && old(at, within * HOUR);
+      const result = stuck
+        ? 'stuck'
+        : late
+          ? 'late'
+          : all.some((p) => p.unproved.length)
+            ? 'unproven'
+            : unread
+              ? 'partly'
+              : !all.some((p) => p.landed.some((l) => l.proved))
+                ? null // nothing landed yet: not known
+                : found
+                  ? 'found'
+                  : 'done';
+      return { ...NONE, at, result, read: all.length - unread, unread, found, since: stuck?.since ?? at };
+    },
     // The owner opened it.
     messages: () => {
       const row = has('deliveries')
