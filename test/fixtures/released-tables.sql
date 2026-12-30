@@ -256,7 +256,7 @@ CREATE TABLE kaji_outbox_pilots(id TEXT PRIMARY KEY, pilot TEXT NOT NULL);
 CREATE TABLE kaji_seen(base_id TEXT PRIMARY KEY, last_seen TEXT NOT NULL);
 CREATE TABLE keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL, held INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(project,kind,subject));
 CREATE TABLE keeper_proofs(project TEXT NOT NULL,kind TEXT NOT NULL,at TEXT NOT NULL,read TEXT NOT NULL,PRIMARY KEY(project,kind));
-CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL, main TEXT,PRIMARY KEY(project,kind));
+CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL, main TEXT, over INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(project,kind));
 CREATE TABLE landing_notices(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
   level TEXT NOT NULL, message TEXT);
@@ -292,6 +292,7 @@ CREATE TABLE lists (
 );
 CREATE TABLE live_index_cache(route TEXT NOT NULL, key TEXT NOT NULL, answer TEXT NOT NULL, snapshot TEXT, commit_sha TEXT, read_at TEXT NOT NULL, PRIMARY KEY(route, key));
 CREATE TABLE machine_samples(base TEXT NOT NULL,at TEXT NOT NULL,load REAL NOT NULL,cores INTEGER NOT NULL,free REAL,programs TEXT NOT NULL,PRIMARY KEY(base,at));
+CREATE TABLE main_restarts(project TEXT NOT NULL,workflow TEXT NOT NULL,head TEXT NOT NULL,at TEXT NOT NULL,refused TEXT,PRIMARY KEY(project,workflow,head));
 CREATE TABLE milestones(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '');
 CREATE TABLE model_usage(id TEXT PRIMARY KEY, operation TEXT NOT NULL, started TEXT NOT NULL, record TEXT NOT NULL);
 CREATE TABLE notice_digests(day TEXT PRIMARY KEY, at TEXT NOT NULL);
