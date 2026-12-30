@@ -3,6 +3,7 @@
  * (src/landing-duty.ts does one project). F-191-T11: a push the owner approved counts for its repository and its default
  * branch, one under a queue grant while the grant holds. Plain TypeScript.
  */
+import { inLanguage } from './notice-italian.ts';
 import { approvedPushes } from './auto-land.ts';
 import { readConfig } from './config.ts';
 import { CoordinatorAuthorityError } from './coordinator-authority.ts';
@@ -57,7 +58,10 @@ export class LandingService {
       aggregates: Object.keys(this.known.aggregates),
       rerun: (target) => this.rerunner.rerun(target),
       repair: (jobId, prompt) => host.proposeFollowupCard(jobId, prompt),
-      tell: (message) => void host.addBrief(message, new Date(), undefined, { level: 'info' }),
+      tell: (message) => {
+        const language = host.home && readConfig(host.home).language === 'it' ? 'it' : 'en';
+        void host.addBrief(inLanguage(message, language), new Date(), undefined, { level: 'info' });
+      },
     }));
   }
 

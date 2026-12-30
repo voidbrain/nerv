@@ -5,7 +5,7 @@
  */
 import { DEFAULT_OPUS } from './cloud-models.ts';
 import { prReviewClass, RANK, reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
-import { onlyBaseMerged, sameChange } from './queue-land.ts';
+import { onlyBaseMerged, sameChange } from './same-change.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import type { ReviewRow } from './pr-reviews.ts';
 
