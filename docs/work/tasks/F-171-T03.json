@@ -54,5 +54,12 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-morning"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-morning",
+  "relates": [
+    {
+      "step": "F-170-T05",
+      "kind": "distinct",
+      "why": "One sitting, two answers: that one is about the forecast over a week, this one about what Misato says of the day in the agenda"
+    }
+  ]
 }
