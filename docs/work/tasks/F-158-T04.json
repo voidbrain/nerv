@@ -8,7 +8,8 @@
   "acceptance": [
     "Test first: every reason code has all four sentences and none is empty; examples \"cloud: enabled for this role\", \"Haiku 5.5: cheapest model that passed this pilot's tests\", \"local: cloud budget used up\", \"Casper: always local\" with Italian and Eva equivalents",
     "Wording follows the voice rules in docs/STYLE-GUIDE.md",
-    "2026-12-30, implemented (F-158-T04): src/route-reasons.ts has a sentence for each reason in both voices and both languages, shown in the Models panel. Budget used up, category refused and picked by cost are never recorded by the router yet: F-158-T05. Test: test/route-reasons.test.ts"
+    "2026-12-30, implemented (F-158-T04): src/route-reasons.ts has a sentence for each reason in both voices and both languages, shown in the Models panel. Budget used up, category refused and picked by cost are never recorded by the router yet: F-158-T05. Test: test/route-reasons.test.ts",
+    "2026-12-30, verified on main (F-158-T04): test/route-reasons.test.ts:11 checks all four sentences per reason are non-empty and unique, :58 checks the four examples in both voices and languages; src/model-route-map.ts:253 uses routeReason for the Models panel. Recording the other reasons is F-158-T05, its own step. Nothing is left to check."
   ],
   "dependsOn": [
     "F-158-T01"
@@ -53,6 +54,10 @@
     {
       "pr": 3109,
       "note": "built"
+    },
+    {
+      "pr": 3159,
+      "note": "opened by NERV from coding/f-158-t04-87785035"
     }
   ]
 }
