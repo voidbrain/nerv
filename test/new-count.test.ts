@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newCount, workHours } from '../src/work-hours.ts';
-import { freezeBatch } from '../src/queues.ts';
+import { freezeBatch, skipMark } from '../src/queues.ts';
 import { readWorkGraphAnswer, type WorkGraphNode } from '../src/live-index.ts';
 import { newCountText } from '../web/src/measured-words.ts';
 
@@ -44,6 +44,14 @@ test('F-258-T10: a batch keeps its number of jobs when the hours of its steps fa
   assert.deepEqual([size(none, 6), size(then, 6)], [6, 6]);
 });
 
+test('F-258-T10: a step a queue set aside stays aside when only its hours are counted anew', () => {
+  const by = new Map<string, WorkGraphNode>();
+  const was = node(1, { estimate: 2 });
+  assert.equal(skipMark(node(1, { ...anew(), estimate: 0.05 }), by), skipMark(was, by));
+  assert.notEqual(skipMark(node(1, { ...anew(), estimate: 0.05, title: 'Another' }), by), skipMark(was, by));
+  assert.notEqual(skipMark(node(1, { estimate: 1, agentHours: 1, remainingHours: 1 }), by), skipMark(was, by));
+});
+
 test('F-258-T10: the queues weigh a step by its planned hours, never by the measured ratio', () => {
   const source = readFileSync(new URL('../src/queue-store.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /medianRatio|ratio,/);
@@ -72,7 +80,7 @@ test('F-258-T10: it is said in plain words, in both languages', () => {
 
 test('F-258-T10: the page reads it from the live index, and nothing it cannot use', () => {
   const read = (hoursRecount: unknown) =>
-    readWorkGraphAnswer({ nodes: [{ ...node(1), hoursRecount }], edges: [] }).nodes[0]?.hoursRecount;
+    readWorkGraphAnswer({ version: 1, nodes: [{ ...node(1), hoursRecount }], edges: [] }).nodes[0]?.hoursRecount;
   assert.deepEqual(read({ on: '2030-01-07', before: 2 }), { on: '2030-01-07', before: 2 });
   assert.deepEqual(read({ on: '2030-01-07', before: null }), { on: '2030-01-07', before: null });
   for (const bad of [null, undefined, 'x', { on: 'soon', before: 2 }, { before: 2 }])
