@@ -410,11 +410,9 @@
         "test/terminal-unguarded.browser.mjs",
         "test/terminals-over-page.browser.mjs",
         "test/adoption-effect.browser.mjs",
-        "test/sorties-panel.browser.mjs",
         "test/sortie-spear.browser.mjs",
         "test/sortie-retry.browser.mjs",
         "test/sortie-plan.browser.mjs",
-        "test/fit-window.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
         "test/workshop-river.browser.mjs"
@@ -429,7 +427,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 23
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-j",
@@ -704,15 +702,14 @@
       "files": [
         "test/coding-screens.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
-        "test/apps-page.browser.mjs",
-        "test/older-messages.browser.mjs"
+        "test/apps-page.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 16
+      "minimumTests": 12
     },
     {
       "id": "browser-workshop-t",
@@ -830,7 +827,6 @@
         "test/database-diagram.browser.mjs",
         "test/file-upload.browser.mjs",
         "test/print-page.browser.mjs",
-        "test/own-window.browser.mjs",
         "test/browser-sign-in.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
         "test/workshop-late-step.browser.mjs",
@@ -841,7 +837,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 18
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-af",
@@ -864,12 +860,27 @@
       "id": "browser-workshop-ag",
       "files": [
         "test/terminal-links.browser.mjs",
-        "test/file-page-network.browser.mjs"
+        "test/file-page-network.browser.mjs",
+        "test/own-window.browser.mjs"
       ],
       "families": [
-        "dashboard-operator"
+        "dashboard-operator",
+        "accessibility"
       ],
-      "minimumTests": 6
+      "minimumTests": 8
+    },
+    {
+      "id": "browser-workshop-ah",
+      "files": [
+        "test/older-messages.browser.mjs",
+        "test/sorties-panel.browser.mjs",
+        "test/fit-window.browser.mjs"
+      ],
+      "families": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "minimumTests": 9
     },
     {
       "id": "script-plans",
