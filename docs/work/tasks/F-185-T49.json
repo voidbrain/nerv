@@ -44,5 +44,10 @@
   "areas": [
     "rules-enforced"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ]
 }

@@ -41,5 +41,10 @@
     "agentHours": 4,
     "ownerHours": 0
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ]
 }
