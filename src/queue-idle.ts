@@ -146,7 +146,6 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   index: 'broken',
   other: 'broken',
 };
-export const QUEUE_CAUSES = Object.keys(KINDS) as QueueCause[];
 
 /** Whether a queue stands still for a reason that NERV knows; no cause at all explains nothing. */
 export const explained = (causes: readonly QueueCause[] = []): boolean =>

@@ -2,7 +2,7 @@
 // the supervisor says of a queue to what the updater does, for every cause there is. Invented data and a fake clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { QUEUE_CAUSES, queueHealth, trackIdle, type QueueCause, type QueueIdleStatus } from '../src/queue-idle.ts';
+import { queueHealth, trackIdle, type QueueCause, type QueueIdleStatus } from '../src/queue-idle.ts';
 import { Store } from '../src/store.ts';
 import { Updater, type Before, type Unit } from '../src/updater-role.ts';
 import { lookAfter } from '../src/updater-units.ts';
@@ -34,21 +34,40 @@ function pages(cause: QueueCause, minutes: number) {
 }
 
 test('F-256-T18: only a queue that stands for no reason of its own says that an update broke something', async () => {
-  // Each cause is named here: a new one fails until somebody has said which it is.
-  const broken: QueueCause[] = ['update-uncertain', 'index', 'other'];
-  const normal: QueueCause[] = ['github-busy', 'git-settings', 'window', 'load', 'disk'];
-  const own: QueueCause[] = [
-    ...(['pr-limit', 'repo-held', 'jobs-all', 'same-record', 'same-area', 'file-overlap', 'prerequisite'] as const),
-    ...(['verification', 'pr-check', 'in-pr', 'claimed', 'not-ready', 'owner', 'release', 'card'] as const),
-    ...(['needs-save', 'approval-limit'] as const),
-  ];
-  assert.deepEqual([...QUEUE_CAUSES].sort(), [...broken, ...normal, ...own].sort());
-  for (const cause of QUEUE_CAUSES) {
+  // Each cause is named here: a new one does not compile until somebody has said which it is.
+  const kinds: Record<QueueCause, 'broken' | 'normal' | 'own'> = {
+    'update-uncertain': 'broken',
+    'index': 'broken',
+    'other': 'broken',
+    'github-busy': 'normal',
+    'git-settings': 'normal',
+    'window': 'normal',
+    'load': 'normal',
+    'disk': 'normal',
+    'pr-limit': 'own',
+    'repo-held': 'own',
+    'jobs-all': 'own',
+    'same-record': 'own',
+    'same-area': 'own',
+    'file-overlap': 'own',
+    'prerequisite': 'own',
+    'verification': 'own',
+    'pr-check': 'own',
+    'in-pr': 'own',
+    'claimed': 'own',
+    'not-ready': 'own',
+    'owner': 'own',
+    'release': 'own',
+    'card': 'own',
+    'needs-save': 'own',
+    'approval-limit': 'own',
+  };
+  for (const cause of Object.keys(kinds) as QueueCause[]) {
     const get = pages(cause, 26);
     const said = await lookAfter(get, BEFORE);
-    assert.deepEqual(said, broken.includes(cause) ? ['No queue starts anything any more.'] : [], cause);
+    assert.deepEqual(said, kinds[cause] === 'broken' ? ['No queue starts anything any more.'] : [], cause);
     const { queues } = (await get('/api/queues/health')) as { queues: { state: string }[] };
-    assert.equal(queues[0]!.state, normal.includes(cause) ? 'waiting' : 'idle', cause);
+    assert.equal(queues[0]!.state, kinds[cause] === 'normal' ? 'waiting' : 'idle', cause);
   }
 });
 
