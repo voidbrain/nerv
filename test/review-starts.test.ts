@@ -459,6 +459,64 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.reviews.again('alpha', 1, new Date(T0)), 0);
   });
 
+  it('nor when a later part ends with an error of another kind: what came before is kept and counted', async () => {
+    let n = 0;
+    const w = world([job(1, { files: many })], {
+      read: async () => {
+        if (++n === 1) return { ...yes, verdict: 'CHANGES', findings: [wrong] };
+        if (n === 2) throw new Error('its commits could not be fetched');
+        return yes;
+      },
+    });
+    await w.look();
+    await w.look();
+    assert.deepEqual([w.row(1)!.state, w.row(1)!.findings[0], w.row(1)!.tokens], ['changes', wrong, 1000]);
+    assert.match(w.row(1)!.findings[1]!.what, /its commits could not be fetched/);
+  });
+
+  it('nor when NERV was switched off, or started again, in the middle: the next try of that commit still says no', async () => {
+    for (const how of ['off', 'restart']) {
+      let n = 0;
+      let off: string | null = null;
+      const w = world([job(1, { files: many })], {
+        off: () => off,
+        read: async () => {
+          if (++n === 1) return { ...yes, verdict: 'CHANGES', findings: [wrong] };
+          if (n > 2) return yes;
+          if (how === 'restart') return new Promise(() => undefined); // cut with NERV itself
+          off = 'reviews are switched off (config autoReview)';
+          throw new NoVerdict('NERV stopped it', 0);
+        },
+      });
+      if (how === 'off') {
+        await w.look();
+        off = null;
+        await w.look();
+      } else {
+        await w.jobs.tick();
+        while (n < 2) await new Promise((r) => setImmediate(r));
+        await w.look(w.start());
+      }
+      assert.ok(n > 2, `${how}: it was read again`);
+      assert.deepEqual([w.row(1)!.state, w.row(1)!.findings], ['changes', [wrong]], how);
+    }
+  });
+
+  it('a no whose findings are all small is kept as a no too', async () => {
+    let n = 0;
+    const small = { ...wrong, blocking: false };
+    const w = world([job(1, { files: many })], {
+      read: async () => {
+        if (++n === 1) return { ...yes, verdict: 'CHANGES', findings: [small] };
+        if (n === 2) throw new Error('its commits could not be fetched');
+        return yes;
+      },
+    });
+    await w.look();
+    await w.look();
+    assert.equal(w.row(1)!.state, 'changes');
+  });
+
   it('nor when a file could not be read', async () => {
     const w = world([job(1, { files: ['src/a.ts', 'src/b.ts'] })], {
       read: async (_p, task) => {
