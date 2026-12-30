@@ -59,14 +59,14 @@ export class LandingRounds {
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(TABLES);
-    // F-185-T48: when `prs` was last written; a round that never ends renews `started` and says nothing new.
-    if (
-      !db
-        .prepare('PRAGMA table_info(landing_rounds)')
-        .all()
-        .some((c) => c.name === 'said')
-    )
-      db.exec('ALTER TABLE landing_rounds ADD COLUMN said TEXT');
+    // `unread` came three hours after the first table. `said` (F-185-T48) is when `prs` was last written: a round that
+    // never ends renews `started` and says nothing new.
+    const has = db
+      .prepare('PRAGMA table_info(landing_rounds)')
+      .all()
+      .map((c) => c.name);
+    for (const column of ['unread', 'said'])
+      if (!has.includes(column)) db.exec(`ALTER TABLE landing_rounds ADD COLUMN ${column} TEXT`);
   }
 
   begin(repo: string, now = new Date()): void {

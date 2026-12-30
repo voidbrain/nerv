@@ -47,8 +47,9 @@ export interface PrWait {
   why?: string;
   drafts?: number;
   draftCap?: number;
-  /** The drafts that `drafts` leaves out. */
+  /** The drafts that cannot move: `drafts` leaves them out, or counts them too (`all`). */
   still?: StillDraft[];
+  all?: true;
 }
 
 /** The wait the count asks for, or null when the queue may take the step. */
@@ -58,7 +59,9 @@ export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT):
   const drafts = count.drafts ?? 0;
   const all = drafts + (count.still?.length ?? 0);
   if (drafts < DRAFT_PR_CAP)
-    return all < DRAFTS_IN_ALL ? null : { repo, open: count.open, limit, drafts: all, draftCap: DRAFTS_IN_ALL };
+    return all < DRAFTS_IN_ALL
+      ? null
+      : { repo, open: count.open, limit, drafts: all, draftCap: DRAFTS_IN_ALL, still: count.still, all: true };
   const still = count.still ? { still: count.still } : {};
   return { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP, ...still };
 }

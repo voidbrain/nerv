@@ -206,7 +206,7 @@ export interface StillDraft {
 /** More drafts than this are counted, not named. */
 const NAMED_DRAFTS = 5;
 
-/** F-185-T48: the drafts that the limit leaves out, each with who has to act, after the wait's own words; '' for none. */
+/** F-185-T48: the drafts that cannot move, each with who has to act, after the wait's own words; '' for none. */
 export function stillText(w: PrWait, language: DateLanguage): string {
   if (!w.still?.length) return '';
   const it = language === 'it';
@@ -216,7 +216,8 @@ export function stillText(w: PrWait, language: DateLanguage): string {
   const more = w.still.length - NAMED_DRAFTS;
   const named = w.still.slice(0, more > 0 ? NAMED_DRAFTS : undefined).map((s) => `#${s.pr} ${who[s.who]}`);
   const rest = more > 0 ? (it ? ` e altre ${more}` : ` and ${more} more`) : '';
-  return `; ${it ? 'fuori dal conto' : 'not counted'}: ${named.join(', ')}${rest}`;
+  const place = w.all ? (it ? 'tra queste' : 'among them') : it ? 'fuori dal conto' : 'not counted';
+  return `; ${place}: ${named.join(', ')}${rest}`;
 }
 
 /** The wait for open PRs to land or drafts to close, for the queue's line. */
