@@ -23,7 +23,12 @@
     "docs/decisions/standing-decisions.md holds them, one line each with its date, how far it reaches and what enforces it; docs/decisions/README.md lists it. Test: test/standing-decisions.test.ts refuses a line with nothing behind it",
     "Left: the harness's guard refuses an assistant's note about a project (its own memory folder) that does not link to a document or record of that project or of NERV, and says where it belongs; for every project, with the rule in AGENTS.md; failing test first",
     "Left: a chat message sent by an agent is signed as the agent's or refused, never as the owner's; failing test first",
-    "Left: the decisions are seen on the Summary beside the roles and rules, with the state of each"
+    "Left: the decisions are seen on the Summary beside the roles and rules, with the state of each",
+    "Owner 2026-12-30: \"if a decision go approved, it should not sit on a bl item but put in an official document, guide, and always ask if has to be shown in nerv pages. correct?\" A step holds the work and links to the page; the decision itself stands in its official page: a standing one in standing-decisions.md, one of a part of NERV in that part's page or guide",
+    "The question that asks for the approval also asks whether it is shown in NERV, and on which page: one question, not two. The answer stands beside the decision (\"shown in …\" or \"not shown\", with its date)",
+    "A step cannot close while an approved decision stands only in its text: check:work names the step and the sentence. It reads the owner's words with a date in the acceptance lines, as the look for an approval without a step does (F-256-T47); failing test first with invented steps",
+    "The steps that hold such a sentence today are read once, and each decision still valid gets its place; closed steps and archives too. Counted before and after",
+    "Found on 2026-12-30 in no page and no step, by a search through the owner's messages; each is asked for or placed: 13 December, the checkouts of the harness and the Coordinator may be brought forward without asking; 15 December, release tags for every project; 22 December, the virtual Windows machine is not touched by us; 22 December, a finished screen is shown with a picture; 23 December, OpenClaw is no longer used and goes"
   ],
   "dependsOn": [
     "F-256-T15"
@@ -39,7 +44,7 @@
     "estimate": "4 h agent",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 4,
+    "agentHours": 8,
     "ownerHours": 0
   },
   "prs": [
@@ -50,6 +55,10 @@
     {
       "pr": 3082,
       "note": "joined with five others"
+    },
+    {
+      "pr": 3144,
+      "note": "recorded"
     }
   ]
 }

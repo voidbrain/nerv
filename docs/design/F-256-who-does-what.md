@@ -29,6 +29,64 @@ Owner, the same day: "considering all the procedures, checks, logic, code, scope
 - **Every role is enforced by default.** Owner, 2026-12-30: "btw i would always enforce by default". Work is refused without it where that can be, else a miss becomes a finding with its date. A history that nobody reads enforces nothing. The code works this out from the table; one that nothing enforces needs an open step.
 - **Who judges a rule is a role.** A name in the answers of the rules that no role has is refused.
 
+## What went wrong, and who should have caught it
+
+Owner, 2026-12-30: "do we still have holes in the architecture? It's 2 days I ask you if roles cover all and if we need other". The answer given before was measured the wrong way: each role was asked whether it has somebody, a time and a last run. Nobody asked the other way round, whether each thing that goes wrong has a role that sees it. Asked that way, with what went wrong or was done by hand on 29 and 30 December:
+
+| What went wrong, or was done by hand | Role | Today | Step |
+|---|---|---|---|
+| A queue stands, or stops whole for one step | Dispatcher | **Hole**: it runs on time and says "done" while five queues stand | F-185-T50 |
+| A queue names a wrong cause | Dispatcher | **Hole** | F-185-T50 |
+| Built steps wait for days to be confirmed and hold others | none | **Hole**: 24 steps held 45 waits | F-240-T05 |
+| Many small pull requests, each with its own round of checks; four notes fill the limit of drafts | Lander | **Hole** | project-harness:F-173-T45, F-185-T50 |
+| An agent shows or saves a document outside NERV | Harness | **Hole**, built and not on yet | project-harness:F-173-T44 |
+| A plan changes outside the live index | Planner | **Hole** | F-256-T46, T47 |
+| A step was overtaken by a newer one | Planner | **Hole** | F-256-T45 |
+| A builder's title lands on the owner's list | Planner | **Hole** | F-256-T48 |
+| Finished work stays on a side branch | Project keeper | **Hole** | F-256-T50 |
+| A long conversation runs on lost details | none | **Hole** | F-256-T49 |
+| A risky or a visible change is read by somebody who knows what to look for | Security, interface | **Hole**: a session asks for it by hand | F-256-T20 |
+| NERV itself is down | none | **Hole** | F-256-T30 |
+| A new version of the harness reaches the projects | Updater | **Hole**: seen by the keeper, carried out by a session | F-256-T51 |
+| After an update, somebody looks whether everything works | Updater | Half: its own look, not what a finished step promised to show | F-185-T50 |
+| Work that is no step of a backlog runs beside the queues, seen and counted by nobody | Dispatcher | **Hole** | F-256-T52 |
+| A role says "done" and its purpose is not reached | none | **Hole**: this is the one that hid the others | F-256-T51 |
+
+No new role is needed for these: the ones without a name go to a role that exists (confirming to the reviewer, a long conversation to the dispatcher, NERV down to the machine keeper outside NERV). What was missing is a purpose for each role that is measured, not its last run alone.
+
+## The whole history, and when the clean-up is finished
+
+Owner, the same day: "its months we work on it. we know what possible problems are. we have all the data and clues", and that at the end all is "solid, covered, organic, consistent, consoidated, documented, enforced,  not repeated, no hidden". So the two days above were not enough: 836 recorded faults of NERV, the harness and the Coordinator, 389 of the ten other projects and what the owner had to say more than once were sorted by cause.
+
+**What it says.** Most kinds came back after a repair (40 of 45 in the first group), because the repair and its test cover only the place that broke and stay in one project. The step that ends this stands first.
+
+| Kind, with the faults counted | Role | Step |
+|---|---|---|
+| A repair covers only its own place: nearly all kinds | Harness | project-harness:F-173-T46 |
+| A test fails on speed, date, machine or leftovers: 156 | Harness, lander | project-harness:F-173-T47 |
+| Right in the check, wrong to the eye; cut, covered, colours, keyboard, names of the code: 163 | Interface reviewer | project-harness:F-173-T48, F-256-T20 |
+| A number or a state that is not true: 95 | Project keeper | F-256-T53 |
+| A check that proves less than it says, or refuses right work; a shared script that stops: 108 | Harness | project-harness:F-173-T50 |
+| A lost error, wrong input, a part shown as the whole, "done" and it is not, built and not reached: 124 | Reviewer | project-harness:F-173-T51 |
+| A page or README tells an older state: 50 | Harness | project-harness:F-173-T49 |
+| One bad item stops all; a fixed limit; lost in a restart; works only in a terminal: 52 | Dispatcher, updater | F-256-T55 |
+| A queue stands, and its reason is lost | Dispatcher | F-185-T50, F-185-T51 |
+| Finished, and nobody confirmed it | Reviewer | F-240-T05, F-256-T56 |
+| What the owner asks, says and expects is lost | Misato | F-256-T54, F-256-T27, F-256-T47 |
+| A risky file, a real device, an outside service | Security reviewer | project-harness:F-173-T52, F-256-T20 |
+| The same thing built in several projects | Harness | project-harness:F-173-T53, F-173-T20 |
+
+**The clean-up is finished when all of this is seen in NERV, and not before:**
+
+- Covered: each kind of the whole history has a role, a check or a judge, and what ends it.
+- Enforced: no rule is open, in any project.
+- Solid: each role reaches its purpose for seven days in a row (F-256-T51).
+- Consistent and not repeated: each rule, tool and fact has one source, and copies are checked against it.
+- Documented and not hidden: each decision of the owner that is valid stands in an official page, with what enforces it (F-256-T23).
+- Consolidated: no finished work on side branches, nothing of NERV outside NERV, no built step without its confirmation.
+
+Nobody can promise that nothing new breaks. The aim is that a known kind cannot come back unseen, and that NERV sees a new one before the owner does.
+
 ## Discovery: from a repeat to a ripe melon
 
 The nightly count (F-258-T06) names what jobs repeat. Kaji plants it: a proposal with the times it was done by hand, what it cost, and whether a script or a skill fits. An existing one is searched for first, in the harness, the project and the skills already there. It is built with a test, tried beside the hand-made way, and ripens through the trust stages that skills have today. Used less than the hand-made way after a month, it goes.

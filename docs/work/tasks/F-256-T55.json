@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T55",
+  "title": "One bad item never stops the rest, and what must survive a restart does",
+  "goal": "NERV goes on",
+  "status": "planned",
+  "acceptance": [
+    "In the whole history 19 times one item that could not be read stopped everything beside it, 13 programs worked in a terminal and not in the service, 20 fixed ceilings were outgrown, and what was open got lost in a restart",
+    "Every loop over projects, queues, bases, files or notices goes on after an item that fails, and names it; one test runs each loop with a broken item in the middle",
+    "Every start of a program goes through the shared finder; a start beside it is refused (about 102 stand today, and only become fewer)",
+    "A list says what must be there after a restart, and a test restarts and compares",
+    "A fixed limit names what happens when it is reached, and is a finding at 80 %",
+    "After an update each base is looked at, not only the main one",
+    "Failing tests first, committed first; browser test in Italian and English at 1440 and 390 px where a page changes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "8 h agent",
+    "basis": "By size, after the reading of the whole history on 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 8
+  },
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ]
+}
