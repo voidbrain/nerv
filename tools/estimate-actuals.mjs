@@ -1,33 +1,27 @@
 // @ts-check
 // F-258-T10: the real hours of closed steps, from NERV's coding jobs and the merges the live index knows. It prints
-// what it found; with --write it fills effort.actualAgentHours (from start to merge, in quarter hours, "measured") and
-// the first estimate when closing lost it, and says in the basis why a step has none. It never replaces a figure and
-// opens both databases read-only.
+// what it found; with --write it fills effort.actualAgentHours (the jobs' working time, in quarter hours, "measured";
+// the time from start to merge stands beside it in the basis) and the first estimate when closing lost it. One file of
+// the project, docs/work/real-hours.json, says why the other steps have none. It never replaces a figure and opens both
+// databases read-only.
 // Usage: npm run estimate:actuals -- --repo FOLDER [--write] [--json] [--lang en|it] [--db FILE] [--index FILE]
-import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
-import { quietTimes, ratios, sharedPullRequests, stepActual, UNKNOWN } from '../src/step-actuals.ts';
-import { VERIFY_BRIEF } from '../src/queue-store.ts';
-import { sizeOfHours } from './work-items.mjs';
+import { quarters } from '../src/new-hours.ts';
+import { ratios, REAL_HOURS, UNKNOWN } from '../src/step-actuals.ts';
+import {
+  dayOf,
+  firstEstimates,
+  kindOf,
+  measure,
+  projectOf,
+  readEvidence,
+  sizeOf,
+  SOURCES,
+  TASKS,
+} from './step-evidence.mjs';
 
-const TASKS = 'docs/work/tasks';
-/** The brief's words before its reason: "verify and close". */
-const VERIFY = /** @type {string} */ (VERIFY_BRIEF.split(' (')[0]);
-
-/** What a step's basis says; records are in English. */
-const NO_ACTUAL = {
-  outside: 'the work was done outside the queues.',
-  older: 'the work is older than the job history.',
-  'part-outside': 'part of the work was done outside the queues.',
-  'no-build': 'its jobs only closed it, changed nothing or were stopped.',
-  several: 'one job did the work of several steps.',
-  'not-merged': 'the merge of its work is not known.',
-  pause: 'its time holds a pause nobody recorded.',
-};
 const WORDS = {
   en: {
     head: (/** @type {string} */ p, /** @type {string} */ d) =>
@@ -85,90 +79,6 @@ const WORDS = {
   },
 };
 
-/** @param {string} repo @param {string[]} args */
-const git = (repo, ...args) =>
-  execFileSync('git', ['-C', repo, ...args], {
-    encoding: 'utf8',
-    maxBuffer: 1024 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-
-/** The first hours each step was planned with: closing sets the hours left to 0. @param {string} repo */
-function firstEstimates(repo) {
-  /** @type {Map<string, number>} */
-  const first = new Map();
-  let id = '';
-  for (const line of git(
-    repo,
-    'log',
-    '--reverse',
-    '--no-merges',
-    '--no-ext-diff',
-    '--format=',
-    '-p',
-    '-U0',
-    '--',
-    TASKS,
-  ).split('\n')) {
-    const file = /^\+\+\+ b\/.*\/([BF]-\d{3}-T\d{2})\.json$/.exec(line);
-    if (file) id = String(file[1]);
-    const hours = Number(/^\+ +"agentHours": ([\d.]+)/.exec(line)?.[1] ?? 0);
-    if (hours > 0 && !first.has(id)) first.set(id, hours);
-  }
-  return first;
-}
-
-/** @param {string} project @param {string} nerv @param {string} index */
-function readEvidence(project, nerv, index) {
-  const db = new DatabaseSync(nerv, { readOnly: true });
-  const ix = new DatabaseSync(index, { readOnly: true });
-  try {
-    const rows = /** @type {any[]} */ (
-      db
-        .prepare(
-          `SELECT r.repo_id, r.step_id, r.started, r.ended, r.state, r.result, r.detail, coalesce(r.pr, s.pr) AS pr,
-             s.state AS outcome, j.job_id AS queued, b.brief FROM coding_runs r LEFT JOIN queue_jobs j ON j.job_id = r.job_id
-           LEFT JOIN queue_steps s ON s.queue = j.queue AND s.batch = j.batch AND s.step = j.step
-           LEFT JOIN queue_step_briefs b ON b.queue = j.queue AND b.batch = j.batch AND b.step = j.step
-           WHERE r.ended IS NOT NULL`,
-        )
-        .all()
-    );
-    const merges = /** @type {any[]} */ (ix.prepare('SELECT repo, number, merged_at FROM merged_prs').all());
-    const own = merges.filter((m) => m.repo === project);
-    if (!own.length) throw Error(`The live index knows no merge of ${project}.`);
-    const jobs = rows.filter((r) => r.repo_id === project && r.step_id);
-    if (!jobs.length) throw Error(`NERV has no coding job of ${project}.`);
-    const queued = rows.filter((r) => r.queued).map((r) => Date.parse(r.started));
-    if (!queued.length) throw Error('NERV has no job of a queue.');
-    const since = Math.min(...queued);
-    return {
-      since,
-      runs: jobs.map((r) => ({
-        step: String(r.step_id),
-        started: Date.parse(r.started),
-        ended: Date.parse(r.ended),
-        // A provider that refused the job ended it as "completed" before NERV told the two apart.
-        completed: r.state === 'completed' && !/^codex exit \d/.test(r.detail ?? ''),
-        changed: r.result !== 'no-changes' && r.outcome !== 'skipped',
-        verify: String(r.brief ?? '').startsWith(VERIFY),
-        pr: r.pr === null ? null : Number(r.pr),
-      })),
-      merged: new Map(own.map((m) => [Number(m.number), Date.parse(m.merged_at)])),
-      quiet: quietTimes([
-        ...rows.flatMap((r) => [Date.parse(r.started), Date.parse(r.ended)]),
-        ...merges.map((m) => Date.parse(m.merged_at)),
-      ]),
-    };
-  } finally {
-    db.close();
-    ix.close();
-  }
-}
-
-/** Real hours in quarters, as the records hold them; the exact figures stand in the basis. @param {number} hours */
-const quarters = (hours) => Math.max(0.25, Math.round(hours * 4) / 4);
-
 /** @param {string[]} argv */
 function main(argv) {
   const { values: o } = parseArgs({
@@ -178,86 +88,65 @@ function main(argv) {
       write: { type: 'boolean' },
       json: { type: 'boolean' },
       lang: { type: 'string', default: 'en' },
-      db: { type: 'string', default: join(homedir(), '.nerv', 'nerv.sqlite') },
-      index: { type: 'string', default: join(homedir(), '.coordinator-index', 'index.sqlite') },
+      ...SOURCES,
     },
   });
   if (!o.repo) throw Error('--repo names the folder of the project.');
   if (o.lang !== 'en' && o.lang !== 'it') throw Error('--lang is en or it.');
   const repo = o.repo;
-  const project =
-    git(repo, 'remote', 'get-url', 'origin')
-      .trim()
-      .replace(/\.git$/, '')
-      .split(/[/:]/)
-      .at(-1)
-      ?.toLowerCase() ?? '';
-  const files = readdirSync(join(repo, TASKS))
-    .filter((name) => name.endsWith('.json'))
-    .map((name) => join(repo, TASKS, name));
-  const tasks = files.map((file) => ({ file, task: JSON.parse(readFileSync(file, 'utf8')) }));
-  const { runs, since: from, merged, quiet } = readEvidence(project, o.db, o.index);
-  const since = new Date(from).toISOString().slice(0, 10);
-  /** @type {Map<string, typeof runs>} */
-  const byStep = new Map();
-  for (const r of runs) byStep.set(r.step, [...(byStep.get(r.step) ?? []), r]);
-  const steps = tasks.map(({ task }) => ({ id: task.id, prs: task.prs ?? [] }));
-  const shared = sharedPullRequests(steps, new Set(byStep.keys()));
-  const estimates = firstEstimates(repo);
-
-  const closed = tasks.filter(
-    ({ task: t }) => t.status === 'closed' && t.category !== 'owner-check' && t.effort.reviewed >= since,
+  const project = projectOf(repo);
+  const files = new Map(
+    readdirSync(join(repo, TASKS))
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => [name.replace('.json', ''), join(repo, TASKS, name)]),
   );
-  const had = closed.filter(({ task: { effort: e } }) => 'actualAgentHours' in e || 'actualDays' in e).length;
-  const looked = closed
-    .filter(({ task: { effort: e } }) => !('actualAgentHours' in e || 'actualDays' in e))
-    .map(({ file, task }) => ({
-      file,
-      task,
-      estimate: task.effort.baselineAgentHours ?? estimates.get(task.id),
-      actual: stepActual({ id: task.id, prs: task.prs ?? [] }, byStep.get(task.id) ?? [], {
-        merged,
-        shared,
-        quiet,
-        since: from,
-      }),
-    }));
+  const tasks = [...files.values()].map((file) => JSON.parse(readFileSync(file, 'utf8')));
+  const evidence = readEvidence(o.db, o.index);
+  if (!evidence.merges.some((m) => m.project === project)) throw Error(`The live index knows no merge of ${project}.`);
+  const since = dayOf(evidence.since);
+  const closed = measure(project, tasks, firstEstimates(repo), evidence);
+  const has = (/** @type {any} */ { effort: e }) => 'actualAgentHours' in e || 'actualDays' in e;
+  const had = closed.filter(({ task }) => has(task)).length;
+  const looked = closed.filter(({ task }) => !has(task));
+  const unknown = looked.flatMap(({ actual }) => (actual.known ? [] : [actual.why]));
 
   let wrote = 0;
-  if (o.write)
-    for (const { file, task, estimate, actual } of looked) {
+  if (o.write) {
+    for (const { task, estimate, actual } of looked) {
+      if (!actual.known) continue;
       const e = task.effort;
-      if (!actual.known && e.basis.includes('No actual:')) continue;
-      const said = actual.known
-        ? `Measured from the coding jobs: working time ${actual.workingHours} h; from start to merge ${actual.mergeHours} h.`
-        : `No actual: ${NO_ACTUAL[actual.why]}`;
+      const said = `Measured from the coding jobs: working time ${actual.workingHours} h; from start to merge ${actual.mergeHours} h.`;
       const effort = {
         ...e,
         // The basis holds 2,000 characters: what was written before is cut, never what was measured.
         basis: `${e.basis.trim().slice(0, 1999 - said.length)} ${said}`,
-        ...(actual.known
-          ? {
-              ...(estimate === undefined ? {} : { baselineAgentHours: estimate }),
-              actualAgentHours: quarters(actual.mergeHours),
-              actualSource: 'measured',
-            }
-          : {}),
+        ...(estimate === undefined ? {} : { baselineAgentHours: estimate }),
+        actualAgentHours: quarters(actual.workingHours),
+        actualSource: 'measured',
       };
-      writeFileSync(file, `${JSON.stringify({ ...task, effort }, null, 2)}\n`);
+      writeFileSync(String(files.get(task.id)), `${JSON.stringify({ ...task, effort }, null, 2)}\n`);
       wrote += 1;
     }
+    const why = Object.fromEntries(
+      UNKNOWN.flatMap((u) => {
+        const n = unknown.filter((x) => x === u).length;
+        return n ? [[u, n]] : [];
+      }),
+    );
+    const said = { through: dayOf(Date.now()), since, known: had + wrote, unknown: why };
+    writeFileSync(join(repo, REAL_HOURS), `${JSON.stringify(said, null, 2)}\n`);
+  }
 
   const samples = looked.flatMap(({ task, estimate, actual }) =>
-    actual.known && estimate ? [{ id: task.id, estimate, ...actual }] : [],
+    actual.known && estimate ? [{ kind: kindOf(task), estimate, ...actual }] : [],
   );
-  const table = ratios(samples, (h) => sizeOfHours(h).replace(/^\S+ /, '').toLowerCase());
+  const table = ratios(samples, sizeOf);
   if (o.json) {
     const list = looked.map(({ task, estimate, actual }) => ({ id: task.id, estimate: estimate ?? null, ...actual }));
     console.log(JSON.stringify({ project, since, had, wrote, ratios: table, steps: list }, null, 2));
     return;
   }
   const w = WORDS[o.lang];
-  const unknown = looked.flatMap(({ actual }) => (actual.known ? [] : [actual.why]));
   console.log(w.head(project, since));
   console.log(`${w.had}: ${had}`);
   console.log(`${w.found}: ${looked.length - unknown.length}`);
@@ -270,7 +159,9 @@ function main(argv) {
   for (const r of table) {
     const size = w[/** @type {'small' | 'medium' | 'large' | 'very large'} */ (r.size)];
     const said = r.merge === null ? w.few : w.line(`×${r.merge}`, `×${r.working}`);
-    console.log(`- ${w[r.kind]}, ${size}: ${said} (${r.samples} ${w.samples})`);
+    console.log(
+      `- ${r.kind === 'bug' || r.kind === 'feature' ? w[r.kind] : r.kind}, ${size}: ${said} (${r.samples} ${w.samples})`,
+    );
   }
   console.log(o.write ? w.wrote(wrote) : w.dry);
 }

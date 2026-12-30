@@ -1,5 +1,5 @@
 import type { WorkGraphNode, WorkGraphRecord } from './live-index.ts';
-import { stepHours, type Forecast } from './forecast.ts';
+import { landsAt, landsHigh, stepHours, type Forecast } from './forecast.ts';
 
 /**
  * F-200-T01: one record of a project's backlog in the Workshop: its area (its first open step's), its steps (open ones
@@ -54,8 +54,8 @@ export function backlogRows(
         ...r,
         area: home?.area ?? null,
         hoursLeft: open.reduce((sum, n) => sum + (stepHours(n) ?? 0), 0),
-        end: landed.length ? Math.max(...landed.map((i) => i.end)) : null,
-        endHigh: landed.length ? Math.max(...landed.map((i) => i.endHigh)) : null,
+        end: landed.length ? Math.max(...landed.map(landsAt)) : null,
+        endHigh: landed.length ? Math.max(...landed.map(landsHigh)) : null,
         atLeast: landed.some((i) => i.atLeast),
         done: DONE_STATUS.has(r.status) || (r.steps > 0 && r.stepsDone === r.steps),
         stepIds: [...open, ...own.filter((n) => n.state === 'done')].map((n) => n.id),

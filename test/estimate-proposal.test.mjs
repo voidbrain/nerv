@@ -1,0 +1,147 @@
+// @ts-check
+// F-258-T10: the weekly proposal of new hours, over invented clones, jobs and merges: what it says, the proof that code
+// can check again, and what it takes to write it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { CodingJobHistory } from '../src/coding-job-history.ts';
+
+const tool = fileURLToPath(new URL('../tools/estimate-proposal.mjs', import.meta.url));
+
+/** @param {import('node:test').TestContext} t */
+function world(t) {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-proposal-'));
+  const clones = join(root, 'clones');
+  mkdirSync(clones);
+  const folder = (/** @type {string} */ project) => join(root, project);
+  /** @param {string} cwd @param {string[]} args */
+  const git = (cwd, ...args) =>
+    execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args], { cwd, stdio: 'pipe' });
+  const file = (/** @type {string} */ p, /** @type {string} */ id) => join(folder(p), 'docs/work/tasks', `${id}.json`);
+  /** @param {string} p @param {string} id @param {string} status @param {number} hours @param {object[]} [prs] */
+  const put = (p, id, status, hours, prs = []) =>
+    writeFileSync(
+      file(p, id),
+      `${JSON.stringify({ id, status, category: 'code', effort: { size: 'medium', estimate: `${hours} h agent`, basis: 'Invented.', reviewed: '2030-03-10', agentHours: hours }, prs }, null, 2)}\n`,
+    );
+  const publish = (/** @type {string} */ p) => {
+    git(folder(p), 'add', '-A');
+    git(folder(p), 'commit', '-qm', 'x');
+    git(folder(p), 'push', '-q', join(clones, `${p}.git`), 'main');
+  };
+  const nerv = join(root, 'nerv.sqlite');
+  const db = new DatabaseSync(nerv);
+  new CodingJobHistory(db);
+  db.exec(`CREATE TABLE queue_jobs(queue, batch, step, job_id);
+    CREATE TABLE queue_steps(queue, batch, step, state, pr);
+    CREATE TABLE queue_step_briefs(queue, batch, step, brief)`);
+  const index = join(root, 'index.sqlite');
+  const ix = new DatabaseSync(index);
+  ix.exec('CREATE TABLE merged_prs(repo, number, merged_at, created_at)');
+  t.after(() => {
+    db.close();
+    ix.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  for (const p of ['relay', 'lamp']) {
+    mkdirSync(join(folder(p), 'docs/work/tasks'), { recursive: true });
+    git(folder(p), 'init', '-q', '-b', 'main');
+    git(folder(p), 'remote', 'add', 'origin', `https://example.invalid/team/${p}.git`);
+    git(root, 'init', '-q', '--bare', '-b', 'main', join(clones, `${p}.git`));
+  }
+  const ids = [1, 2, 3, 4, 5].map((n) => `B-001-T0${n}`);
+  for (const id of ids) put('relay', id, 'planned', 2);
+  put('relay', 'B-002-T01', 'planned', 4);
+  put('lamp', 'B-001-T01', 'planned', 3);
+  put('lamp', 'F-001-T01', 'planned', 3);
+  publish('relay');
+  publish('lamp');
+  ids.forEach((id, n) => {
+    put('relay', id, 'closed', 0, [{ pr: n + 1 }]);
+    db.prepare(
+      "INSERT INTO coding_runs(run_id,job_id,repo_id,agent,step_id,started,ended,state,result,pr) VALUES(?,?,'relay','claude',?,'2020-03-10T10:00:00.000Z','2020-03-10T10:30:00.000Z','completed','finished',?)",
+    ).run(id, id, id, n + 1);
+    db.prepare('INSERT INTO queue_jobs VALUES(1,?,?,?)').run(n, `relay:${id}`, id);
+    ix.prepare("INSERT INTO merged_prs VALUES('relay',?,'2020-03-10T12:00:00Z',NULL)").run(n + 1);
+  });
+  publish('relay');
+  const saved = join(root, 'proposal.json');
+  const run = (/** @type {string[]} */ ...args) =>
+    spawnSync(process.execPath, [tool, '--clones', clones, '--db', nerv, '--index', index, ...args], {
+      encoding: 'utf8',
+    });
+  const read = (/** @type {string} */ p, /** @type {string} */ id) => JSON.parse(readFileSync(file(p, id), 'utf8'));
+  return { run, saved, read, folder, put, db, ix };
+}
+
+test('F-258-T10: it says old and new hours for each project, from how many steps and where, with no record IDs', (t) => {
+  const w = world(t);
+  const ran = w.run();
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /relay: 4 h left, 1 h with the new hours/);
+  assert.match(ran.stdout, /lamp: 6 h left, 3\.75 h with the new hours/);
+  assert.match(ran.stdout, /5 steps of this project/);
+  assert.match(ran.stdout, /5 steps of all projects/);
+  assert.match(ran.stdout, /too few closed steps.*: 1\b/);
+  assert.doesNotMatch(ran.stdout, /B-00|F-00/);
+  assert.match(w.run('--lang', 'it').stdout, /relay: restano 4 h, 1 h con le ore nuove/);
+});
+
+test('F-258-T10: the saved proposal is its own proof: code makes it again and refuses one that was changed', (t) => {
+  const w = world(t);
+  assert.equal(w.run('--save', w.saved).status, 0);
+  // What landed later does not change what was proposed then.
+  w.ix.exec("INSERT INTO merged_prs VALUES('relay',99,'2999-01-01T00:00:00Z',NULL)");
+  const good = w.run('--check', w.saved);
+  assert.equal(good.status, 0, good.stderr);
+  const p = JSON.parse(readFileSync(w.saved, 'utf8'));
+  p.projects[1].lines[0].new = 8;
+  writeFileSync(w.saved, JSON.stringify(p));
+  assert.equal(w.run('--check', w.saved).status, 1);
+  assert.equal(w.run('--check', `${w.saved}.none`).status, 2, 'no proof is no yes');
+});
+
+test('F-258-T10: --weekly makes one a week, not one a run', (t) => {
+  const w = world(t);
+  assert.equal(w.run('--weekly', '--save', w.saved).status, 0);
+  const first = readFileSync(w.saved, 'utf8');
+  assert.equal(w.run('--weekly', '--save', w.saved).status, 0);
+  assert.equal(readFileSync(w.saved, 'utf8'), first);
+  const old = { ...JSON.parse(first), at: new Date(Date.now() - 8 * 24 * 3600_000).toISOString() };
+  writeFileSync(w.saved, JSON.stringify(old));
+  assert.equal(w.run('--weekly', '--save', w.saved).status, 0);
+  assert.notEqual(JSON.parse(readFileSync(w.saved, 'utf8')).at, old.at);
+});
+
+test('F-258-T10: it is written only when somebody checked it, for steps that did not move, and keeps the baseline', (t) => {
+  const w = world(t);
+  w.run('--save', w.saved);
+  const write = ['--write', w.saved, '--repo', w.folder('relay')];
+  assert.equal(w.run(...write).status, 2, 'nobody checked it');
+  const ran = w.run(...write, '--checked-by', 'Reviewer');
+  assert.equal(ran.status, 0, ran.stderr);
+  const { effort } = w.read('relay', 'B-002-T01');
+  assert.deepEqual([effort.agentHours, effort.estimateAgentHours, effort.baselineAgentHours], [1, 1, 4]);
+  assert.equal(effort.estimate, '1 h agent');
+  assert.match(effort.basis, /New hours from closed steps \d{4}-\d\d-\d\d: 5 .*, checked by Reviewer/);
+  w.put('lamp', 'B-001-T01', 'planned', 7);
+  w.run('--write', w.saved, '--repo', w.folder('lamp'), '--checked-by', 'Reviewer');
+  assert.equal(w.read('lamp', 'B-001-T01').effort.agentHours, 7, 'somebody estimated it again since');
+});
+
+test('F-258-T10: more hours than before wait for the owner', (t) => {
+  const w = world(t);
+  w.db.exec("UPDATE coding_runs SET started = '2020-03-10T08:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
+  const ran = w.run('--save', w.saved);
+  assert.match(ran.stdout, /for the owner/i);
+  const write = ['--write', w.saved, '--repo', w.folder('relay'), '--checked-by', 'Reviewer'];
+  w.run(...write);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
+  w.run(...write, '--owner-said-yes');
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 5);
+});

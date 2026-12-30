@@ -1,6 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
+import { workHours } from './work-hours.ts';
 import { DEFAULT_JOBS_PER_REPO, type JobWait } from './job-rules.ts';
 import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
@@ -276,13 +277,13 @@ export function freezeBatch(
   const batch = [first];
   const records = new Set<string | null>(first.parent === null ? [] : [first.parent]);
   const areas = new Set([first.area]);
-  let used = stepAgentHours(first) * ratio;
+  let used = batchHours(first, ratio);
   let of = batchTier([tier, first.tier]);
   for (const n of ready.slice(ready.indexOf(first) + 1)) {
     if (!fits(n, of)) continue;
     if (batch.length >= size) break;
     if (n.ownerKind !== null || !(records.has(n.parent) || areas.has(n.area))) continue;
-    const h = stepAgentHours(n) * ratio;
+    const h = batchHours(n, ratio);
     if (used + h > hours + 1e-9) continue;
     batch.push(n);
     if (n.parent !== null) records.add(n.parent);
@@ -384,6 +385,9 @@ export function batchBudgetText(
 
 /** F-185-T23: a step's agent hours left for the batch cap; one hour when it has no estimate. */
 export const stepAgentHours = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours ?? 1;
+/** F-258-T10: the working time a batch counts for it; never the wait to land. */
+export const batchHours = (n: WorkGraphNode | undefined, ratio: number) =>
+  n ? workHours(n, ratio, ratio, stepAgentHours(n)) : ratio;
 
 /**
  * The step queue `queue` starts next: the first of its batch that is not done, not waiting for verification (B-294),

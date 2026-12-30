@@ -94,6 +94,7 @@
     "job:tokens": "node tools/job-tokens.mjs",
     "job:friction": "node tools/job-friction.mjs",
     "estimate:actuals": "node tools/estimate-actuals.mjs",
+    "estimate:proposal": "node tools/estimate-proposal.mjs",
     "impact-map": "node tools/impact-map.mjs",
     "rule-load": "node tools/rule-load.mjs",
     "check:rule-load": "node tools/rule-load.mjs --check",

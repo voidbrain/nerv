@@ -794,10 +794,10 @@ export class TimelineView {
     const ratios =
       s.samples >= 5
         ? `${t.tlRatio} ×${s.medianRatio.toFixed(2)}–×${s.highRatio.toFixed(2)} (${s.samples})`
-        : `${t.tlRatio} ×1–×1.5 (${t.tlFewSamples})`;
+        : `${t.tlRatio} ×1–×1.5 (${s.samples ? `${t.tlFewSamples}: ${s.samples}` : t.tlNoSamples})`;
     // F-185-T17: each queue's batch budget and its basis.
     const budgets = [...this.budgets()].map(([q, b]) => batchBudgetText(b, t.rvQueue.replace('{n}', queueName(q)), t));
-    return [...basisLines(s, this.draft(), t), ratios, ...budgets];
+    return [...basisLines(s, this.draft(), t), ...(s.landingHours ? [t.tlWaitApart] : []), ratios, ...budgets];
   });
   /** F-170-T18: what one more queue does to the last landing shown, and what sets it. */
   protected readonly reason = computed(() => {
