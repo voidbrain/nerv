@@ -46,7 +46,12 @@
     "agentHours": 6,
     "ownerHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3138,
+      "note": "planned"
+    }
+  ],
   "relates": [
     {
       "step": "F-272-T03",
