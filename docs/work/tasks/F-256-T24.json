@@ -15,18 +15,21 @@
     "rules-enforced"
   ],
   "id": "F-256-T24",
-  "title": "Another base tells the age of its own backups and its last tried restore",
-  "goal": "Every base is known to come back, not only the main one",
+  "title": "The keepers also look at what belongs to no project: repositories out of the list, and settings of the solution",
+  "goal": "A repository or a setting that is in no list is seen by somebody",
   "status": "planned",
   "acceptance": [
-    "Left by F-256-T19: the main base hears load and disk of another base, but not its backups; Health says so and is not green",
-    "Another base reads its own data folders and tries its own restores with the code of F-256-T19, and sends the four readings with their time in the heartbeat; an older version that does not send them still says so",
-    "A reading that another base sent is not green when it is older than three hours",
-    "No path, network name or address of a machine is sent",
-    "Failing tests first, on invented bases"
+    "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". The project keepers look only at the projects of the list",
+    "Read that day: the owner has a repository without the harness and a new one that are in no list, so no keeper names them",
+    "One look for the solution itself, beside those of the projects: the owner's repositories against the list of the Coordinator. One in no list is a finding with its date; its outcome is in the list, left out on purpose with the reason, or archived",
+    "The settings that belong to no project are listed by name, each with who looks at it and when; one nobody looks at is a finding. Those that are about security are F-256-T20's",
+    "It reads names and dates only: no content of a repository, no value of a setting. It changes nothing",
+    "GitHub not readable, or a right that is missing, says so and is never green; a private name stays in NERV and never goes into a public file",
+    "It is a duty in src/keeper-duties.ts, seen in the Roles section; the role then no longer says that nobody looks",
+    "Failing tests first, on invented repositories"
   ],
   "dependsOn": [
-    "F-256-T19"
+    "F-256-T12"
   ],
   "resources": [
     "src/**",
@@ -35,11 +38,16 @@
   ],
   "category": "code",
   "effort": {
-    "size": "small",
-    "estimate": "2 h agent",
+    "size": "medium",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-30. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 3
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 3071,
+      "note": "planned"
+    }
+  ]
 }

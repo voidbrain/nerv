@@ -25,7 +25,9 @@
     "It stops only NERV's own work, by the pause that exists, and never a program of the owner. It deletes nothing beyond what the clean-up may already delete",
     "A backup nobody ever restored is not shown as green",
     "It is a duty in the table of roles (F-256-T15) with a check that it was done; not done in its time is a finding of the keeper",
-    "Failing tests first, on invented data"
+    "Failing tests first, on invented data",
+    "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". One keeper for each base, not only this Mac: each base looks at itself and the main base shows them all. A base that cannot be read says so, with since when, and is never green",
+    "Owner 2026-12-30: \"btw i would always enforce by default\". When: every hour, the restore once a month. No look for three hours, or no tried restore for 35 days, is a finding with its date"
   ],
   "dependsOn": [
     "F-256-T12"
@@ -38,10 +40,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 3
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-30: 3 h before, more for what belongs to no project. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 4
   },
   "prs": [
     {

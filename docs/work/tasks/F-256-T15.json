@@ -25,23 +25,33 @@
     "Owner 2026-12-29: \"considering all the procedures, checks, logic, code, scope, do we have all the scopes roles / pilots needed?\" Held against the table that day, these duties have no role yet and get one: estimator (F-258-T10), researcher (F-256-T16), lander (merging what is green and reviewed, F-192-T06), planner (F-256-T17), updater (F-256-T18), keeper of the machine (F-256-T19), security reviewer and interface reviewer (F-256-T20). Scheduler, dispatcher, Kaji and Misato are on the page but not in the data. No new model is needed for any of them: plain code, a reviewer that exists, or a job with the right to search",
     "Owner 2026-12-29, on the list of roles without anybody: \"approve all, implement all, enforce all\". A role counts as filled only when something carries it out and a check sees it; until then it is shown open",
     "NERV shows it as a page beside the rules map: a role opens its duties and when each was last done. docs/ARCHITECTURE.md names the file and its readers; docs/design/F-256-who-does-what.md keeps the reasons and no longer the table",
-    "A test refuses a role in an answer of docs/rules-enforced.json that the file does not know, and a new page in docs/design that no record names"
+    "A test refuses a role in an answer of docs/rules-enforced.json that the file does not know, and a new page in docs/design that no record names",
+    "2026-12-29, built (branch feat/roles-table): one file, src/keeper-duties.ts, extended with the roles, and no docs/roles.json. 21 roles: 9 filled, 3 open in part (project keeper and Misato F-256-T13, reviewer F-192-T04), 9 open (Kaji F-258-T09 and the eight new ones). dutyProblems refuses a role with nobody and no step, one nothing sees done, one whose step is closed or not in the backlog, and a judge no role knows, the harness's answers included (test/keeper-duties.test.ts). When each was last done is read by src/role-times.ts (test/role-times.test.ts) and drawn by web/src/roles-map.ts, Workshop, Summary, Roles (test/workshop-summary-rules.browser.mjs, both languages, 390 px, axe). A page in docs/design no record names is refused, 14 older ones listed (test/design-pages.test.ts). Left to check: the section on the installed NERV",
+    "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". Each role now has its reach (all projects, each project, each machine, each change) and what it does with what belongs to no project; dutyProblems (src/duty-problems.ts) refuses one without. The lander is one per repository (src/lander.ts, its lock) and the updater one per machine. What is missing is in F-256-T17 to T20, F-256-T24 and F-258-T10; the researcher's part is planned in its own branch",
+    "Owner 2026-12-30: \"is it clear when they act, how often, what they do, if it is enforced?\" and \"btw i would always enforce by default\". Each role says when it acts; how it is enforced is worked out by the code (enforcement in src/duty-types.ts) and never typed: refused, with the check and its test (test/roles-enforced.test.mjs for the harness, Bricks and the dispatcher), or late, when a miss becomes a finding. dutyProblems refuses a role nothing enforces unless an open step will. One such exception: Misato (F-256-T13). Now 9 open, 4 open in part (the scheduler while nothing outside NERV looks at it), 8 that a proven run fills",
+    "Owner 2026-12-30: \"and last time it run so we see it dont stuck? (can fake / think has run?)\" and \"enforce all asap\". Last run with its result in words, and next run. A run counts by what it left (src/role-times.ts): a look by its reading of each project with a commit that project has; the scheduler by the readings made since it started them; a coding job by the commit and changed files NERV found; an Eva run by the receipt NERV writes; a message by the owner having opened it; a test by the CI of main. No proof is \"Not proven\", no end after an hour is \"Stuck\", projects not read are counted, and none is green. Late, stuck and not proven are told once, with their since, by the stall watch"
   ],
   "dependsOn": [
     "F-256-T14"
   ],
   "resources": [
-    "docs/roles.json",
-    "src/keeper.ts",
+    "src/keeper-duties.ts",
+    "src/keeper-roles.ts",
+    "src/duty-types.ts",
+    "src/duty-problems.ts",
+    "src/role-times.ts",
+    "src/server-routes-live-index.ts",
+    "web/src/roles-map.ts",
     "docs/ARCHITECTURE.md",
+    "docs/design/F-256-who-does-what.md",
     "test/**"
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 4
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-30: the table and the section are built; left is the proof of each run. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 5
   },
   "prs": [
     {
@@ -51,6 +61,10 @@
     {
       "pr": 3067,
       "note": "roles named"
+    },
+    {
+      "pr": 3071,
+      "note": "built"
     }
   ]
 }

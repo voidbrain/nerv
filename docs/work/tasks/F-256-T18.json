@@ -26,7 +26,9 @@
     "After an update it looks: the page answers, the Summary has every project with its steps, the queues go on. If not, it goes back to the version before and says so",
     "The permission per app is a setting of the owner and starts off; restarting a service that has no permission is asked",
     "It is a duty in the table of roles (F-256-T15) with a check that it was done; not done in its time is a finding of the keeper",
-    "Failing tests first, on invented data"
+    "Failing tests first, on invented data",
+    "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". One updater for each machine. What runs there and is built by no project is named and not updated",
+    "Owner 2026-12-30: \"btw i would always enforce by default\". When: a look every hour, an update only in a quiet moment. No look for three hours is a finding with its date"
   ],
   "dependsOn": [
     "F-256-T12"
