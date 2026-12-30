@@ -86,6 +86,10 @@
     {
       "pr": 3114,
       "note": "joined: new hours, the forecast and the smaller write"
+    },
+    {
+      "pr": 3118,
+      "note": "the weekly run by NERV built; the first write of new hours is left"
     }
   ],
   "marks": {
