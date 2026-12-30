@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T40",
+  "title": "A repair counts only the pull request that NERV opened for it",
+  "goal": "A number that a job wrote never stands for its own pull request",
+  "status": "planned",
+  "acceptance": [
+    "Found by the reader of the keepers' repairs, 2026-12-30: src/keeper-repair.ts still reads the number a job named, and asks GitHub about it again after the answer that it is another's",
+    "madeBy() and unmerged() use only the number NERV wrote when it opened the pull request; a number the job named is not used at all",
+    "After the answer that a pull request is not the job's own, GitHub is not asked about it again",
+    "Failing test first in test/repair-own-pr.test.ts: the calls to GitHub are counted, and a named number makes no finding its own"
+  ],
+  "dependsOn": [
+    "F-256-T13"
+  ],
+  "resources": [
+    "src/keeper-repair.ts",
+    "src/keeper-round.ts",
+    "src/queue-store.ts",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  }
+}

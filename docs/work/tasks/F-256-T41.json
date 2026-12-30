@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T41",
+  "title": "The owner's answer about a repair that was not pushed does something",
+  "goal": "\"Reword it, or leave it?\" is a question he can answer",
+  "status": "planned",
+  "acceptance": [
+    "Found by the reader of the keepers' repairs, 2026-12-30: the question about a repair that stays on this Mac has no action behind it, and the refusal says that the owner is asked also when nobody asks him",
+    "\"Reword it\" starts one job on the same work with the reason of the refusal; \"leave it\" ends the repair and says what happens with its branch; each works once",
+    "\"The owner is asked\" is said only when the question is kept for him; otherwise the refusal says that nobody was asked",
+    "Failing test first in test/repair-stops.test.ts: both answers, a second answer, and a refusal of a repair nobody knows"
+  ],
+  "dependsOn": [
+    "F-256-T13"
+  ],
+  "resources": [
+    "src/repair-push.ts",
+    "src/keeper-repair.ts",
+    "src/keeper-day.ts",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  }
+}
