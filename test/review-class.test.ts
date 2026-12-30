@@ -2,14 +2,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  hoursChanged,
-  isRecord,
-  prReviewClass,
-  reviewClass,
-  reviewGlobs,
-  type ReviewClass,
-} from '../src/review-class.ts';
+import { isRecord, prReviewClass, reviewClass, reviewGlobs, type ReviewClass } from '../src/review-class.ts';
+import { hoursChanged } from '../src/step-texts.ts';
 
 const verification = JSON.parse(readFileSync('.harness.json', 'utf8')).verification;
 const globs = reviewGlobs(verification)!;

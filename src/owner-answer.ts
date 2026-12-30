@@ -8,6 +8,7 @@
  */
 import type { GhRun } from './released-prerequisites.ts';
 import type { ReviewPr } from './review-reads.ts';
+import { stepTexts } from './step-texts.ts';
 
 interface Step {
   status?: unknown;
@@ -27,37 +28,19 @@ function asksOwner(step: Step): boolean {
 }
 
 const FILE = /^docs\/work\/tasks\/([BF]-\d{3,}-T\d{2,})\.json$/;
-/** Files asked for in one question. */
-const AT_ONCE = 80;
-
 /** Step files of one project as GitHub has them, in the order asked; null: it is not there, or no step can be read in it. */
 async function stepsAt(
   gh: GhRun,
   repo: string,
   files: readonly { ref: string; id: string }[],
 ): Promise<(Step | null)[]> {
-  const read: (Step | null)[] = [];
-  for (let i = 0; i < files.length; i += AT_ONCE) {
-    const some = files.slice(i, i + AT_ONCE);
-    const asked = some.map(
-      ({ ref, id }, n) =>
-        `f${n}: object(expression: ${JSON.stringify(`${ref}:docs/work/tasks/${id}.json`)}) { ... on Blob { text } }`,
-    );
-    const query = `query { repository(owner: "voidbrain", name: ${JSON.stringify(repo)}) { ${asked.join(' ')} } }`;
-    const said = JSON.parse(await gh(['api', 'graphql', '-f', `query=${query}`])) as {
-      data?: { repository?: Record<string, { text?: string | null } | null | undefined> };
-    };
-    for (const n of some.keys()) {
-      const kept = said.data?.repository?.[`f${n}`];
-      if (kept === undefined || (kept && typeof kept.text !== 'string')) throw new Error('GitHub did not give a step');
-      try {
-        read.push(kept && (JSON.parse(kept.text!) as Step));
-      } catch {
-        read.push(null);
-      }
+  return (await stepTexts(gh, repo, files)).map((text) => {
+    try {
+      return text === null ? null : (JSON.parse(text) as Step);
+    } catch {
+      return null;
     }
-  }
-  return read;
+  });
 }
 
 /** What a step depends on, by project and ID, with the words of its file. */

@@ -4,19 +4,10 @@
  * built it, and whether an approval still holds after only its base branch was merged in. Plain TypeScript.
  */
 import { DEFAULT_OPUS } from './cloud-models.ts';
-import {
-  hoursChanged,
-  isStep,
-  MOST_NEW_HOURS,
-  prReviewClass,
-  RANK,
-  reviewClass,
-  reviewGlobs,
-  type ListedFile,
-  type ReviewClass,
-} from './review-class.ts';
+import { prReviewClass, RANK, reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
 import { onlyBaseMerged, sameChange } from './same-change.ts';
 import type { GhRun } from './released-prerequisites.ts';
+import { MOST_NEW_HOURS, newHours } from './step-texts.ts';
 import type { ReviewRow } from './pr-reviews.ts';
 
 const OWNER = 'voidbrain';
@@ -183,7 +174,8 @@ export class ReviewReads {
       .filter(Boolean)
       .map((line) => JSON.parse(line) as string[]);
     const verification = await this.verification(pr.repo, pr.base, now);
-    const many = await this.newHours(api, files.flat().filter(isStep).length);
+    const at = { repo: pr.repo, base: pr.base, head: pr.head };
+    const many = (await newHours(this.gh, at, files as [string, string?][])) > MOST_NEW_HOURS;
     // The files are of the commit GitHub had when it was asked.
     if ((await this.gh(['api', api, '--jq', '.head.sha'])).trim() !== pr.head)
       throw new Error(`#${pr.pr} got a new commit while it was read`);
@@ -194,20 +186,6 @@ export class ReviewReads {
     const read = { class: found, files: names };
     this.classes.set(key, read);
     return read;
-  }
-
-  /** F-258-T10: whether it changes the hours of more steps than records may; read only when it has that many steps. */
-  private async newHours(api: string, steps: number): Promise<boolean> {
-    if (steps <= MOST_NEW_HOURS) return false;
-    const said = await this.gh([
-      ...['api', '--paginate', `${api}/files?per_page=100`],
-      ...[
-        '--jq',
-        '.[] | select(.filename | startswith("docs/work/tasks/")) | {filename, status, changes, patch: .patch} | @json',
-      ],
-    ]);
-    const files = said.split('\n').filter(Boolean);
-    return hoursChanged(files.map((line) => JSON.parse(line) as ListedFile)) > MOST_NEW_HOURS;
   }
 
   private async verification(repo: string, base: string, now: number): Promise<unknown> {
