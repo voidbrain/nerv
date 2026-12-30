@@ -41,7 +41,12 @@
     "reviewed": "2026-12-30",
     "agentHours": 10
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ],
   "relates": [
     {
       "step": "F-256-T27",

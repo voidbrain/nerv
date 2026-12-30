@@ -47,7 +47,12 @@
   "areas": [
     "rules-enforced"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ],
   "relates": [
     {
       "step": "F-185-T48",

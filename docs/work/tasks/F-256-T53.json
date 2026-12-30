@@ -23,8 +23,10 @@
     "Owner, many times since October, and on 2026-12-30: \"what about these and future slopes?\" In the whole history 67 faults showed a state that was not true and 28 a number that was old, counted wrongly or not measured; the owner saw 58 of them first",
     "Every number and state on a page comes with where it was read and when; older than its limit it says so, and \"not read\" is its own state, never 0, never green",
     "One part for this in Bricks, used everywhere; a page that writes a number without it is refused by a check, and those that stand only become fewer",
+    "A reading says of which computer, project or base it is. Seen on 2026-12-30: the keeper of the machine was red with \"The free disk space was not read\" while the disk of the main Mac was read every five minutes; it was another base that gives none, and nothing said so",
     "Once a day NERV compares the numbers it shows with their source, read again in another way; a difference is a finding with both values",
     "The same question has the same answer on every page: \"your turn\", steps, hours, tokens, what runs. A test asks each page and compares",
+    "The River says one thing about a queue. Seen by the owner on 2026-12-30 at 15:35: the head of queue 3 said \"working\" while its batch said \"waiting\" and \"no job runs\"; queue 2 said \"working\" and showed no batch; a pull request whose checks were stopped by hand was shown as failed",
     "Failing tests first, committed first; browser test in Italian and English at 1440 and 390 px where a page changes"
   ],
   "dependsOn": [],
@@ -41,5 +43,10 @@
     "reviewed": "2026-12-30",
     "agentHours": 10
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ]
 }
