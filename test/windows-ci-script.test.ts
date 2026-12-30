@@ -10,10 +10,11 @@ test('B-198: test:windows-ci is npm test with --test-concurrency=2 and nothing e
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
   assert.ok(scripts['test:windows-ci'], 'the Windows CI script exists');
   assert.equal(scripts['test:windows-ci'], scripts.test!.replace('node --test ', 'node --test --test-concurrency=2 '));
-  // B-444-T01/T02, requirement changed on purpose: CI runs this script in three shards through tools/test-shard.mjs.
+  // B-444-T01/T02, requirement changed on purpose: CI runs this script in shards through tools/test-shard.mjs.
+  // B-444-T16, changed on purpose: four shards, since three ran into the time limit.
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
-  assert.match(ci, /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 3\n/);
-  assert.match(ci, /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3\]' \|\| '\[1\]'\) \}\}/);
+  assert.match(ci, /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 4\n/);
+  assert.match(ci, /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3, 4\]' \|\| '\[1\]'\) \}\}/);
 });
 
 // B-444-T02: each shard keeps the script's options, the shards together run every file once, and the slowest files
