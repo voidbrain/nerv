@@ -1,5 +1,5 @@
 /**
- * F-258-T10: the hours the forecast and the queues' batches count: the working time to expect of a step, and the measured
+ * F-258-T10: the hours the forecast counts and those the queues' batches weigh: the working time to expect of a step, and the measured
  * speed behind it. Waiting for a merge is never in them. Plain TypeScript, no I/O.
  */
 import type { Speed } from './forecast.ts';
@@ -13,13 +13,31 @@ const MIN_SAMPLES = 5;
 /** A step's hours left: the owner's for an owner step, else the agent's. */
 export const stepHours = (n: WorkGraphNode): number | null =>
   isOwnersStep(n) ? (n.ownerHours ?? n.remainingHours) : (n.remainingHours ?? n.agentHours);
+/**
+ * The hours a batch or a night weighs a step by: as it was planned, before its hours were counted anew. A batch holds
+ * as many jobs as it did, however few minutes they work.
+ */
+export const plannedHours = (n: WorkGraphNode): number | null =>
+  n.hoursRecount ? n.hoursRecount.before : stepHours(n);
+/**
+ * Since when the hours left are counted anew, and what the same open work is now and was before; null while no open
+ * step is. A lower figure is then not work done.
+ */
+export function newCount(nodes: readonly WorkGraphNode[]): { on: string; now: number; before: number } | null {
+  const open = nodes.filter((n) => n.kind === 'step' && n.state !== 'done');
+  const days = open.flatMap((n) => n.hoursRecount?.on ?? []).sort();
+  const sum = (of: (n: WorkGraphNode) => number | null) =>
+    Math.round(open.reduce((t, n) => t + (of(n) ?? 0), 0) * 10) / 10;
+  return days.length ? { on: days[0]!, now: sum(stepHours), before: sum(plannedHours) } : null;
+}
 /** The least an agent step is estimated at (F-258-T10). */
-const LEAST_HOURS = 0.25;
+const LEAST_HOURS = 0.05;
 /**
  * F-258-T10: the working time to expect of an agent step: its hours left by the measured `ratio` of real to estimated
  * hours, except hours that already come from closed steps. Waiting for a merge is never in it.
  */
-export function workHours(n: WorkGraphNode, ratio: number, median = ratio, hours = stepHours(n) ?? 0): number {
+export function workHours(n: WorkGraphNode, ratio: number, median = ratio): number {
+  const hours = stepHours(n) ?? 0;
   // The spread of a range (the high ratio over the median) stays.
   if (n.hoursFrom === 'samples') return hours * (ratio / median);
   return Math.max(Math.min(hours, LEAST_HOURS), hours * ratio);

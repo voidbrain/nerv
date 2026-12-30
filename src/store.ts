@@ -1,3 +1,4 @@
+import { clash } from './at-work.ts';
 import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLevel } from './notice-levels.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
@@ -882,6 +883,7 @@ export class Store {
     this.landerValue = new Lander({
       db: this.db,
       updateWaits: () => activeDrain(this.db) !== undefined,
+      taken: (repo, pr) => !!clash(this.db, { who: 'lander', repo, pr }),
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       dataDir: home,

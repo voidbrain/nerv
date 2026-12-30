@@ -40,10 +40,10 @@ const ORDER: readonly RoleState[] = [
         @if (t.failed) {
           <bx-alert tone="warn" data-testid="ro-failed">{{ w().failed }} {{ t.failed }}</bx-alert>
         }
-        <bx-alert data-testid="ro-all" [tone]="notFilled() ? 'warn' : 'ok'">{{ headline() }}</bx-alert>
         @if (t.places; as p) {
           <p data-testid="ro-places">{{ places(p) }}</p>
         }
+        <bx-alert data-testid="ro-all" [tone]="notFilled() ? 'warn' : 'ok'">{{ headline() }}</bx-alert>
         <bx-data-table
           data-testid="ro-roles"
           [label]="w().title"

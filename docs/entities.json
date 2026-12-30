@@ -4354,27 +4354,25 @@
     },
     {
       "id": "next-plan",
-      "what": "What GET /api/live-index/plan answers: which steps come next and what stands still, each with its reason",
+      "what": "What GET /api/live-index/plan answers: which steps come next and what stands still, each with its reason. A common word that other files use for other things, so not held here: Plan",
       "truth": "NERV SQLite plans (F-256-T17)",
       "module": "src/planner.ts (PlanStore)",
       "repeats": [],
       "file": "src/planner.ts",
       "names": [
-        "Plan",
         "PlanLine",
         "PlanStore"
       ]
     },
     {
       "id": "research-note",
-      "what": "What one round of the researcher found outside for a project, or why it failed",
+      "what": "What one round of the researcher found outside for a project, or why it failed. A common word that other files use for other things, so not held here: Note",
       "truth": "NERV SQLite research_rounds (F-256-T16)",
       "module": "src/researcher.ts (ResearchStore)",
       "repeats": [],
       "file": "src/research-round.ts",
       "names": [
         "Find",
-        "Note",
         "Outside"
       ]
     },
@@ -4560,6 +4558,11 @@
     }
   ],
   "allow": [
+    {
+      "name": "NewCountNote",
+      "file": "web/src/new-count-note.ts",
+      "reason": "F-258-T10: one line that the Summary and the Timeline show, no thing of its own; what it says comes from newCount in src/work-hours.ts"
+    },
     {
       "name": "Turn",
       "file": "src/chat-summary.ts",

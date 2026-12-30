@@ -43,6 +43,7 @@ function world(t) {
   const index = join(root, 'index.sqlite');
   const ix = new DatabaseSync(index);
   ix.exec('CREATE TABLE merged_prs(repo, number, merged_at, created_at)');
+  ix.exec('CREATE TABLE step_hours(repo, id, hours_before)');
   t.after(() => {
     db.close();
     ix.close();
@@ -129,6 +130,7 @@ test('F-258-T10: it is written only when somebody checked it, for steps that did
   assert.deepEqual([effort.agentHours, effort.estimateAgentHours, effort.baselineAgentHours], [1, 1, 4]);
   assert.equal(effort.estimate, '1 h agent');
   assert.match(effort.basis, /New hours from closed steps \d{4}-\d\d-\d\d: 5 .*, checked by Reviewer/);
+  assert.match(effort.basis, /; 4 h before,/, 'the live index reads the old figure here');
   w.put('lamp', 'B-001-T01', 'planned', 7);
   w.run('--write', w.saved, '--repo', w.folder('lamp'), '--checked-by', 'Reviewer');
   assert.equal(w.read('lamp', 'B-001-T01').effort.agentHours, 7, 'somebody estimated it again since');
@@ -144,4 +146,14 @@ test('F-258-T10: more hours than before wait for the owner', (t) => {
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
   w.run(...write, '--owner-said-yes');
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 5);
+});
+
+test('F-258-T10: it writes nothing while the live index cannot say what the hours were before', (t) => {
+  const w = world(t);
+  w.run('--save', w.saved);
+  w.ix.exec('ALTER TABLE step_hours DROP COLUMN hours_before');
+  const ran = w.run('--write', w.saved, '--repo', w.folder('relay'), '--checked-by', 'Reviewer');
+  assert.equal(ran.status, 2);
+  assert.match(ran.stderr, /live index/);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
 });

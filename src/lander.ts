@@ -8,7 +8,6 @@
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own. B-538-T02: a
  * PR is said once when it starts to wait and once when it lands or fails, held in quiet hours.
  */
-import { clash } from './at-work.ts';
 import type { NoticeLevel } from './notice-level.ts';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { statSync } from 'node:fs';
@@ -92,6 +91,8 @@ export interface LanderDeps {
   readVerdict?(repo: string, pr: number): Promise<MayLand | null>;
   /** F-256-T18: an update of NERV waits for what runs, so no lander starts. */
   updateWaits?(): boolean;
+  /** F-256-T13: a repair, a reader or an update has this pull request or its project (src/at-work.ts). */
+  taken?(repo: string, pr: number): boolean;
   /**
    * F-191-T11: why a PR automatic landing asked for may not land any more, read again just before it lands (the switch,
    * its queue, its base), or null when it may; a reader that throws keeps it out.
@@ -487,8 +488,8 @@ export class Lander {
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
     // F-256-T13, F-256-T18: an update that waits, a keeper's repair and a pull request being read end first.
-    const other = waiting.map((r) => clash(this.deps.db, { who: 'lander', repo, pr: r.pr })).find((o) => o);
-    if (this.leftover(repo) || this.deps.updateWaits?.() || other) {
+    const taken = waiting.some((r) => this.deps.taken?.(repo, r.pr));
+    if (this.leftover(repo) || this.deps.updateWaits?.() || taken) {
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;
     }

@@ -35,12 +35,12 @@ test('F-258-T10: too few anywhere, or another kind or size: nothing is proposed,
   assert.deepEqual(propose('alpha', [open(4)], samples, sizeOf), { lines: [], few: 1, before: 4, after: 4 });
 });
 
-test('F-258-T10: hours are in quarters and never under one; the first estimate decides, not an earlier proposal', () => {
+test('F-258-T10: hours are in steps of three minutes and never under one; the first estimate decides, not an earlier proposal', () => {
   const samples = done('alpha', 5, 2, 0.02);
   const [line] = propose('alpha', [open(4)], samples, sizeOf).lines;
-  assert.equal(line?.new, 0.25);
-  const again = propose('alpha', [open(0.25, { first: 4 })], samples, sizeOf);
-  assert.deepEqual(again, { lines: [], few: 0, before: 0.25, after: 0.25 });
+  assert.equal(line?.new, 0.05);
+  const again = propose('alpha', [open(0.05, { first: 4 })], samples, sizeOf);
+  assert.deepEqual(again, { lines: [], few: 0, before: 0.05, after: 0.05 });
 });
 
 test('F-258-T10: more hours than before are the owner’s to say yes to', () => {
@@ -49,4 +49,16 @@ test('F-258-T10: more hours than before are the owner’s to say yes to', () => 
   assert.equal(isRise(lines[0]!), true);
   assert.equal(isRise({ ...lines[0]!, old: 8 }), false);
   assert.deepEqual([before, after], [2, 6]);
+});
+
+test('F-258-T10: small and medium stay different where the samples say so', () => {
+  const samples = [...done('alpha', 5, 1, 0.1), ...done('alpha', 5, 2, 0.4)];
+  const { lines } = propose('alpha', [open(1), open(2)], samples, sizeOf);
+  assert.deepEqual(
+    lines.map((l) => [l.size, l.new]),
+    [
+      ['small', 0.1],
+      ['medium', 0.4],
+    ],
+  );
 });

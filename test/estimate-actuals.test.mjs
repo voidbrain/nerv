@@ -111,7 +111,7 @@ test('F-258-T10: --write fills only what was measured, by its working time, and 
   const ran = w.run('--write');
   assert.equal(ran.status, 0, ran.stderr);
   const built = w.read('B-001-T01').effort;
-  assert.equal(built.actualAgentHours, 0.25, 'in quarter hours, never under one');
+  assert.equal(built.actualAgentHours, 0.2, 'in steps of three minutes');
   assert.equal(built.actualSource, 'measured');
   assert.equal(built.baselineAgentHours, 2);
   assert.match(built.basis, /working time 0\.2 h; from start to merge 2\.17 h/);
@@ -130,6 +130,20 @@ test('F-258-T10: --write fills only what was measured, by its working time, and 
   const once = String(w.git('diff'));
   assert.equal(w.run('--write').status, 0);
   assert.equal(String(w.git('diff')), once, 'a second run changes no step');
+});
+
+test('F-258-T10: a project whose own check refuses such hours is left as it was, and it says why', (t) => {
+  const w = world(t);
+  mkdirSync(join(w.repo, 'tools'), { recursive: true });
+  writeFileSync(join(w.repo, 'tools/work-items.mjs'), "console.error('Invalid task effort');\nprocess.exit(1);\n");
+  w.git('add', '-A');
+  w.git('commit', '-qm', 'x');
+  w.put('B-001-T02', 'closed', { agentHours: 0 }, [{ pr: 3 }]);
+  w.git('commit', '-qam', 'x');
+  const ran = w.run('--write');
+  assert.equal(ran.status, 2);
+  assert.match(ran.stderr, /own check refuses.*Invalid task effort/s);
+  assert.equal(String(w.git('status', '--porcelain')), '');
 });
 
 test('F-258-T10: one job whose pull request holds another step too is of several steps', (t) => {

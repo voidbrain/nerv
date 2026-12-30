@@ -41,8 +41,8 @@ export interface HoursProposal {
   after: number;
 }
 
-/** Hours as the records hold them: in quarters, never under one. */
-export const quarters = (hours: number): number => Math.max(0.25, Math.round(hours * 4) / 4);
+/** Hours in steps of three minutes, never under one: finer than quarters, or every step would be the same. */
+export const roundHours = (hours: number): number => Math.max(1, Math.round(hours * 20)) / 20;
 
 /** More hours than before change the owner's plan: the owner says yes to them. */
 export const isRise = (line: Pick<NewHours, 'old' | 'new'>): boolean => line.old !== null && line.new > line.old;
@@ -71,7 +71,7 @@ export function propose(
       out.after += step.hours ?? 0;
       continue;
     }
-    const hours = quarters(
+    const hours = roundHours(
       step.first === null
         ? middle(samples.map((s) => s.workingHours))
         : step.first * middle(samples.map((s) => s.workingHours / s.estimate)),
@@ -81,5 +81,8 @@ export function propose(
     const from = samples === own ? 'project' : 'all';
     out.lines.push({ id: step.id, kind: step.kind, size, old: step.hours, new: hours, samples: samples.length, from });
   }
+  // Sums of twentieths, without the noise of binary fractions.
+  out.before = Math.round(out.before * 100) / 100;
+  out.after = Math.round(out.after * 100) / 100;
   return out;
 }

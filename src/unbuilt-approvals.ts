@@ -77,7 +77,7 @@ const NOT_YET =
 const NOTHING_TO_BUILD =
   /\bnothing (?:to build|is to be built|else to build)\b|\bkeep (?:it |the [\w -]{1,40} )?as an? idea\b|\bkept as (?:an? )?ideas?\b|\bno step (?:is )?needed\b/i;
 
-interface Approval {
+interface OwnerYes {
   /** What the yes is about, when the page gives it a name. */
   name: string | null;
   text: string;
@@ -92,8 +92,8 @@ const plain = (s: string) =>
     .trim();
 
 /** The yeses of a page, each with its day: its own, that of its heading, or the last one named before it. */
-export function approvalsOf(text: string): Approval[] {
-  const out: Approval[] = [];
+export function approvalsOf(text: string): OwnerYes[] {
+  const out: OwnerYes[] = [];
   let heading = '';
   let headingDay = '';
   for (const block of text.split(/\n\s*\n|\n(?=\s*[-*] |\s*\d+\. |#|\|)/)) {
@@ -141,7 +141,7 @@ export function unbuiltApprovals(project: string, pages: readonly PlanPage[], st
   return [...own, ...asked].flatMap(({ path, text }) => {
     const file = path.split('/').at(-1)!;
     const about = namedIn(`${file} ${text.slice(0, 1500)}`, project).filter((n) => n.project === project);
-    const forgotten: { a: Approval; from: string }[] = [];
+    const forgotten: { a: OwnerYes; from: string }[] = [];
     let waiting = false;
     for (const a of approvalsOf(text)) {
       if (NOTHING_TO_BUILD.test(a.text)) continue;

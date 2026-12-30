@@ -11,7 +11,7 @@ import { sessionAllowed } from './availability.ts';
 import type { QueueRun } from './queue-runs.ts';
 import { placeNights } from './forecast-nights.ts';
 import { nightAt, nightLength, type NightPlan } from './night-queue.ts';
-import { stepHours, workHours } from './work-hours.ts';
+import { plannedHours, stepHours, workHours } from './work-hours.ts';
 import { AllowanceBook, type AllowancePlan } from './provider-allowance.ts';
 
 export { measuredSpeed, stepHours } from './work-hours.ts';
@@ -232,7 +232,7 @@ function schedule(
   const atNight = new Map(
     open
       .filter((n) => !isOwnersStep(n))
-      .map((n) => [n.id, { hours: stepHours(n), missing: isMissing(n), work: workHours(n, ratio, median) }]),
+      .map((n) => [n.id, { hours: plannedHours(n), missing: isMissing(n), work: workHours(n, ratio, median) }]),
   );
   for (const [id, slot] of placeNights(settings.nights ?? [], atNight, book, now)) out.set(id, slot);
   const waitOf = new Map<string, number>();
@@ -455,7 +455,7 @@ export function forecast(
       const night = nightOf(l.night.queue, l.night.at);
       night.items.push(n.id);
       if (l.night.draft) night.drafts.push(n.id);
-      night.hours = Math.round((night.hours + (stepHours(n) ?? 0)) * 10) / 10;
+      night.hours = Math.round((night.hours + (plannedHours(n) ?? 0)) * 10) / 10;
     }
   }
   return {

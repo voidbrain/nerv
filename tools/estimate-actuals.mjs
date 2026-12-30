@@ -1,14 +1,14 @@
 // @ts-check
 // F-258-T10: the real hours of closed steps, from NERV's coding jobs and the merges the live index knows. It prints
-// what it found; with --write it fills effort.actualAgentHours (the jobs' working time, in quarter hours, "measured";
+// what it found; with --write it fills effort.actualAgentHours (the jobs' working time, in steps of three minutes, "measured";
 // the time from start to merge stands beside it in the basis) and the first estimate when closing lost it. One file of
 // the project, docs/work/real-hours.json, says why the other steps have none. It never replaces a figure and opens both
 // databases read-only.
 // Usage: npm run estimate:actuals -- --repo FOLDER [--write] [--json] [--lang en|it] [--db FILE] [--index FILE]
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { quarters } from '../src/new-hours.ts';
+import { roundHours } from '../src/new-hours.ts';
 import { ratios, REAL_HOURS, UNKNOWN } from '../src/step-actuals.ts';
 import {
   dayOf,
@@ -20,6 +20,7 @@ import {
   sizeOf,
   SOURCES,
   TASKS,
+  writeChecked,
 } from './step-evidence.mjs';
 
 const WORDS = {
@@ -112,6 +113,8 @@ function main(argv) {
 
   let wrote = 0;
   if (o.write) {
+    /** @type {Map<string, string>} */
+    const texts = new Map();
     for (const { task, estimate, actual } of looked) {
       if (!actual.known) continue;
       const e = task.effort;
@@ -121,10 +124,10 @@ function main(argv) {
         // The basis holds 2,000 characters: what was written before is cut, never what was measured.
         basis: `${e.basis.trim().slice(0, 1999 - said.length)} ${said}`,
         ...(estimate === undefined ? {} : { baselineAgentHours: estimate }),
-        actualAgentHours: quarters(actual.workingHours),
+        actualAgentHours: roundHours(actual.workingHours),
         actualSource: 'measured',
       };
-      writeFileSync(String(files.get(task.id)), `${JSON.stringify({ ...task, effort }, null, 2)}\n`);
+      texts.set(String(files.get(task.id)), `${JSON.stringify({ ...task, effort }, null, 2)}\n`);
       wrote += 1;
     }
     const why = Object.fromEntries(
@@ -134,7 +137,8 @@ function main(argv) {
       }),
     );
     const said = { through: dayOf(Date.now()), since, known: had + wrote, unknown: why };
-    writeFileSync(join(repo, REAL_HOURS), `${JSON.stringify(said, null, 2)}\n`);
+    texts.set(join(repo, REAL_HOURS), `${JSON.stringify(said, null, 2)}\n`);
+    writeChecked(repo, texts);
   }
 
   const samples = looked.flatMap(({ task, estimate, actual }) =>

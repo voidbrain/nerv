@@ -144,7 +144,8 @@ test('a queue says why its repair waits, before and at the start, in both langua
 test('the lander waits for a repair in its project; the pull request stays asked for', async () => {
   const w = world();
   w.job('alpha', 'K-001-T01');
-  const lander = new Lander({ db: w.db, checkout: () => '/nowhere', notify: () => undefined, retryMs: 60_000 });
+  const taken = (repo: string, pr: number) => !!clash(w.db, { who: 'lander', repo, pr });
+  const lander = new Lander({ db: w.db, checkout: () => '/nowhere', notify: () => undefined, retryMs: 60_000, taken });
   lander.request({ repo: 'alpha', pr: 3, head: sha(3) }, 'one', 'auto');
   await lander.settled('alpha');
   assert.equal(lander.rows()[0]!.state, 'waiting');

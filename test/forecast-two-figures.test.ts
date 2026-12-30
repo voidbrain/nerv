@@ -61,20 +61,17 @@ test('F-258-T10: the speed of a day counts a closed step without real hours at w
   assert.equal(measuredSpeed(nodes, now).hoursPerDay, 1, '28 steps of half an hour in 14 days');
 });
 
-test('F-258-T10: hours that already come from closed steps are not corrected again, and none is under a quarter', () => {
+test('F-258-T10: hours that already come from closed steps are not corrected again, and none is under three minutes', () => {
   assert.equal(workHours(node('A', { agentHours: 4 }), 0.25), 1);
-  assert.equal(workHours(node('A', { agentHours: 2 }), 0.01), 0.25);
+  assert.equal(workHours(node('A', { agentHours: 2 }), 0.001), 0.05);
   assert.equal(workHours(node('A', { agentHours: 2, hoursFrom: 'samples' }), 0.25), 2);
 });
 
 test('F-258-T10: a batch does not shrink because pull requests wait to land', () => {
   const open = Array.from({ length: 8 }, (_, i) => node(`F-003-T0${i + 1}`));
-  const batch = (landingHours: number) => {
-    const { medianRatio } = measuredSpeed([...five(2), ...open], now, 1, landingHours);
-    return freezeBatch(open, { taken: new Set(), hours: 4, ratio: medianRatio }).length;
-  };
-  assert.equal(batch(0.1), 8);
-  assert.equal(batch(48), 8);
+  // Its hours are the steps' own: neither the wait nor the measured speed is in them.
+  assert.equal(measuredSpeed([...five(2), ...open], now, 1, 48).medianRatio, 0.25);
+  assert.equal(freezeBatch(open, { taken: new Set(), hours: 4 }).length, 2);
 });
 
 test('F-258-T10: a date is the working time and then the wait to land, kept apart', () => {
