@@ -4341,6 +4341,29 @@
       ]
     },
     {
+      "id": "repair-day",
+      "what": "What the keepers' repairs of the last 24 hours took of their limit",
+      "truth": "Worked out from the coding jobs of the repairs; kept nowhere",
+      "module": "src/repair-day.ts",
+      "repeats": [],
+      "file": "src/repair-day.ts",
+      "names": [
+        "RepairDay"
+      ]
+    },
+    {
+      "id": "config-switches",
+      "what": "The switches and limits of the keepers' repairs in config.json",
+      "truth": "config.json, read by src/config.ts",
+      "module": "src/config-switches.ts",
+      "repeats": [],
+      "file": "src/config-switches.ts",
+      "names": [
+        "RepairLimits",
+        "Switches"
+      ]
+    },
+    {
       "id": "solution-unowned",
       "what": "Repositories and settings that belong to no project, by name",
       "truth": "NERV SQLite solution_unowned (F-256-T13)",

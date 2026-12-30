@@ -2,6 +2,7 @@ import { Component, computed, inject, output, signal } from '@angular/core';
 import { BxAlert, BxDisclosure, BxSkeleton } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { formatDate } from '../../src/dates.ts';
+import { inLanguage } from '../../src/notice-italian.ts';
 import type { LookWhy, NextWhy, Plan, PlanLine } from '../../src/planner.ts';
 import { Language } from './language.ts';
 import { PLANNER_WORDS } from './planner-words.ts';
@@ -128,7 +129,10 @@ export class PlannerPanel {
       return {
         id: `${l.why} ${l.step ?? `${l.project} ${l.title}`}`,
         cells: {
-          title: [l.project, l.title || w.unlisted].filter((x) => x).join(' · '),
+          // A finding has no step, and is kept in English.
+          title: [l.project, l.step ? l.title || w.unlisted : inLanguage(l.title, this.language.lang())]
+            .filter((x) => x)
+            .join(' · '),
           why: more ? `${why} (${w.more.replace('{n}', String(more))})` : why,
           hours: l.hours === null ? '–' : `${l.hours} h`,
           step: l.step

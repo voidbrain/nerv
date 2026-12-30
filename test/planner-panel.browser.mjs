@@ -21,6 +21,7 @@ const PLAN = {
   ],
   next: [
     { ...line, title: 'CI on main is red.', why: 'repair', since: '2030-03-01T10:00:00Z' },
+    { ...line, step: 'alpha:B-001-T01', title: 'The lamp stays dark', hours: 1, why: 'bug' },
     { ...line, step: 'alpha:F-002-T02', title: 'Hang the second lamp', hours: 2, why: 'record', n: 1, of: 3 },
   ],
   look: [
@@ -84,11 +85,12 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await evaluate(`document.querySelector('[data-testid="li-tab-order"]').click()`);
         };
         const text = () => evaluate(`document.querySelector('[data-testid="li-planner"]').innerText`);
+        const red = language === 'it' ? 'La CI su main è rossa.' : 'CI on main is red.';
         const [record, owner, room, old, unread, unlisted] = WORDS[language];
         await open();
         await until(`!!document.querySelector('[data-testid="pl-look"]')`, 30000);
         const shown = await text();
-        for (const w of [record, owner, room, unread, unlisted, 'The lamp stays dark', 'F-002-T02', 'F-077-T01'])
+        for (const w of [record, owner, room, unread, unlisted, red, 'The lamp stays dark', 'F-002-T02', 'F-077-T01'])
           assert.ok(shown.includes(w), `${w} in ${shown}`);
         assert.ok(!shown.includes(old));
         await evaluate(AXE_SOURCE);
