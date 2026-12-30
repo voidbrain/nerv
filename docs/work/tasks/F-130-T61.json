@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3187,
+      "note": "opened by NERV from coding/f-130-t54-fbcd9246"
+    }
+  ],
   "ownerLink": "docs/decisions/one-iphone-app.md"
 }
