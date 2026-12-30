@@ -40,9 +40,16 @@
     {
       "pr": 1966,
       "note": "recorded"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "maintenance"
+  ],
+  "externalMet": [
+    "project-harness:F-156-T01"
   ]
 }

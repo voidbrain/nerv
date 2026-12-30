@@ -11,7 +11,8 @@
     "Then the fix; a screenshot of the live header beside the tooltip is the evidence (a unit or browser test does not replace it)",
     "2026-12-22, fixed on branch fix/b-515-week-ring: the arc (64%) and the tick (80%) were right; the unused part of the ring was drawn in Bricks' light border colour on the dark header, so the whole ring looked filled, and the tick was dark on dark. test/usage-rings.browser.mjs failed first on that colour and passes in both themes, dark and light. Pictures from the test's invented data: docs/acceptance/B-515-T01/. Still to do: the live header, once this is installed",
     "2026-12-26, read on main: the step stays open. Left: Look at the live header: the week's ring must look as full as its tooltip says; keep a screenshot of both.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the header, does the week's ring look as full as the number in its tooltip: yes or no?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the header, does the week's ring look as full as the number in its tooltip: yes or no?",
+    "2026-12-30, not the owner's step any more: a picture proves it. The arc, the tick and the colours are tested (test/usage-rings.browser.mjs). Left, an agent's: one picture of the header of the running NERV with the tooltip open, read only; the ring is as full as the number says. It goes in docs/acceptance/B-515-T01"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,9 +35,8 @@
     "estimate": "0.25 h agent",
     "basis": "Fixed 2026-12-22; left: the live look after the update. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "agentHours": 0.25,
+    "ownerHours": 0
   },
   "category": "code",
   "areas": [
@@ -61,7 +61,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "an agent's step now"
     }
-  ],
-  "ownerLink": "docs/work/records/B-515.md#notes"
+  ]
 }

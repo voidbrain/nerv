@@ -54,9 +54,16 @@
     {
       "pr": 2516,
       "note": "recorded"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "assistant-skills"
+  ],
+  "externalMet": [
+    "coordinator:F-061-T07"
   ]
 }

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T50",
+  "title": "Finished work that stands only on a side branch comes in or is let go, each with its reason",
+  "goal": "No finished work is built twice or lost, and no branch keeps a promise nobody sees",
+  "status": "planned",
+  "acceptance": [
+    "Read on 2026-12-30 by an agent that compared branch names and commit titles with the open steps: four finished steps were not on main. Three came in as pull requests that day (#3130, #3132, #3135), one was there in another form (#3131). What follows was only compared quickly",
+    "Looks missing on main, first: branch b-559-sweep-log (B-559-T02: what the nightly clean-up leaves behind, in the service log; the step waits for exactly that). Then work/b-493-t07-1223 (B-493-T18, after #3132), feat/f-215-t03-host-panel (a draft of the design), coding/f-143-t06-c44b5d89 (unfinished), eval/f-126-qwen38-nothink (results of a model test), keep/f-174-t90-coding-fix (a small fix of the Coding page that stood on no branch)",
+    "Needs a real comparison: ci/lander-second-pr, feat/f-268-t11-own-card-end, queue/b423-1215, f-275-t01-before-tenth, fix/b-369-fourth-part",
+    "Each gets one outcome with its evidence: brought in with its tests as a pull request that names the author, already there in another form (where), or no longer wanted (why). A branch is removed only after that, and only one of ours",
+    "Pull requests standing still get the same: #3116, #3085, #3126, #3053, #3070, #3058, #2824, #2859. #3055 stays out until it was reviewed; #2977 waits for the owner",
+    "The project keeper names a branch with finished work and an open step after seven days; a test with invented branches is committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/tasks/**",
+    "src/keeper-readers.ts",
+    "test/keeper-readers.test.ts"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 4,
+    "ownerHours": 0
+  },
+  "prs": []
+}

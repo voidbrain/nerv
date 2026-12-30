@@ -1,7 +1,7 @@
 // @ts-check
 // B-635: four flaws seen in the look checks of 2026-12-27, in Chrome against the real service and the production build
 // (run `npm run build` first): a card's date field stands with its own card in Your turn, the field to write to Misato is
-// inside Home's window under a line above the page too, an ID stays whole at its hyphens in Arrange, and Arrange's lists
+// inside Home's window under a line above the page too, a step in Arrange is named by its title (its ID was kept whole until B-650), and Arrange's lists
 // have the theme's colours. Neutral invented data. With NERV_PICTURES=<folder> it keeps pictures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -116,7 +116,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
   );
 
   test(
-    `B-635-T03, B-635-T04: Arrange keeps an ID whole and has the theme's colours (${language})`,
+    `B-635-T03, B-635-T04: Arrange names a step by its title and has the theme's colours (${language})`,
     { timeout: 180000 },
     () =>
       homeService(async ({ store, origin, code }) => {
@@ -157,22 +157,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             probe.remove();
             return { wanted, seen: [...document.querySelectorAll('[data-testid="wg-arrange"] select')].map(of) };
           })()`);
-            // Where the lines of each label break: never inside the step's ID.
+            // B-650 (owner 2026-12-30): a step is named by its title, so there is no ID left for a line to break.
             for (const width of [1440, 390]) {
               await size(page, width, width === 390 ? 844 : 1000);
               await new Promise((ok) => setTimeout(ok, 300));
-              const ids =
-                await evaluate(`[...document.querySelectorAll('[data-testid="wg-arrange-lane"] li[data-item-id^="alpha:"] .bx-sortable-list-label')].map((label) => {
-              const text = label.firstChild, from = text.data.indexOf('F'), range = document.createRange();
-              range.setStart(text, from);
-              range.setEnd(text, text.data.length);
-              return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-            })`);
-              assert.ok(ids.length > 1);
-              assert.ok(
-                ids.every((/** @type {number} */ lines) => lines === 1),
-                `${at} ${width}: each ID on one line, seen ${ids}`,
+              const labels = await evaluate(
+                `[...document.querySelectorAll('[data-testid="wg-arrange-lane"] li[data-item-id^="alpha:"] .bx-sortable-list-label')].map((label) => label.textContent.trim())`,
               );
+              assert.ok(labels.length > 1);
+              for (const label of labels) assert.match(label, /^Invented step \d+$/, `${at} ${width}`);
               assert.equal(
                 await evaluate(`document.documentElement.scrollWidth <= innerWidth`),
                 true,

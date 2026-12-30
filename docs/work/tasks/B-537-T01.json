@@ -4,11 +4,12 @@
   "parent": "B-537",
   "title": "Failing test: a base under another main acts by itself",
   "goal": "The bug is proved before anything is changed",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A committed test fails on today's code: a base enrolled under another main, with no coordinator_state row and a model that answers, adds a list item from a chat request while the main one is off",
     "Beside it, tests that pass today and must keep passing: a NERV never enrolled; a main base with no coordinator_state row; a worker job for the main one and its approval; a reminder kept on the base itself still rings",
-    "It lands in the same PR as B-537-T02, as its first commit; the fix does not edit it"
+    "It lands in the same PR as B-537-T02, as its first commit; the fix does not edit it",
+    "2026-12-30, closed: its tests came first in #2396: test/local-answer.test.ts has the base under another main with no row, and beside it the NERV never enrolled, the main base and the reminder that still rings"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0.5
   },
   "category": "code",
   "prs": [
@@ -41,6 +43,10 @@
     {
       "pr": 2396,
       "note": "draft: failing test and fix"
+    },
+    {
+      "pr": 3127,
+      "note": "closed"
     }
   ],
   "areas": [

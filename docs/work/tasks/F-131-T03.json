@@ -53,9 +53,18 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "assistant-skills"
+  ],
+  "externalMet": [
+    "fpvbuddy:F-009-T03",
+    "hobo:F-011-T01",
+    "fpvbuddy:F-011-T03"
   ]
 }

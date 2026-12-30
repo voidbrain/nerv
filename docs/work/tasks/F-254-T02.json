@@ -8,7 +8,8 @@
   "acceptance": [
     "Built to docs/decisions/pwa-offline.md (F-254-T01): each view the owner opened saves its last data on the phone; with no base reachable the PWA shows it with its age and an offline mark; nothing that the decision keeps off the phone is stored",
     "A committed failing browser test first (an invented base goes away, the view still shows the saved data and its age)",
-    "Owner 2026-12-22 in chat, with the Workshop page empty while the service was too busy: \"NOT REALLY working offline btw\". A base that is reachable but busy (503, a timeout) counts as away here: the Workshop shows its last data with its age and tries again by itself. Today nothing is saved: web/ngsw-config.json caches only the app's own files, and no view keeps its last answer"
+    "Owner 2026-12-22 in chat, with the Workshop page empty while the service was too busy: \"NOT REALLY working offline btw\". A base that is reachable but busy (503, a timeout) counts as away here: the Workshop shows its last data with its age and tries again by itself. Today nothing is saved: web/ngsw-config.json caches only the app's own files, and no view keeps its last answer",
+    "2026-12-30, the first build (#3116) was read against docs/decisions/pwa-offline.md and stays a draft. Before it can land: the saved views are emptied on sign-out, on a revoked pairing and by Clear offline data (or saving stays off until then); a list of the fields that may be stored, not of those left out; the chat's `exchanges` cut to 50 and what was asked to stay on the computer never stored; the base of a saved view kept and compared; the offline mark kept for each view until that view is read again; the workshop, river and jobs list tests green again; ViewStore in docs/entities.json"
   ],
   "dependsOn": [
     "F-254-T01"
@@ -54,6 +55,10 @@
     {
       "pr": 2229,
       "note": "recorded"
+    },
+    {
+      "pr": 3121,
+      "note": "noted"
     }
   ]
 }

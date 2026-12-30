@@ -2,7 +2,8 @@
  * F-256-T13: what a repair is told of its finding, read by NERV itself: why a pull request does not land, with the points of its
  * review and the end of its failed log; the end of main's failed log; the package to update and its version. The job gets
  * no permission for it. All of it is data from outside: secrets are hidden, each part has its length, and what cannot be
- * handed over in full starts no job. A security finding is never written where a job could repeat it: it is the owner's.
+ * handed over in full starts no job, nor does a pull request with no defect. A security finding is never written where a job
+ * could repeat it: it is the owner's.
  */
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
@@ -10,10 +11,13 @@ import { promisify } from 'node:util';
 import { prNumber } from './at-work.ts';
 import { gitCommandEnv } from './coding-job-git-env.ts';
 import { redactOutput } from './coding-job-output.ts';
+import { IDLE_PR_MS } from './keeper.ts';
 import type { FindingKind } from './keeper-duties.ts';
+import { didNotRun, mainRuns } from './main-runs.ts';
 import { neutralText } from './neutral-words.ts';
 import { waitsForOwner } from './owner-answer.ts';
 import { PrReviews } from './pr-reviews.ts';
+import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { RepairRead } from './repair-evidence.ts';
 import { prReviewClass } from './review-class.ts';
 import type { GhRun } from './released-prerequisites.ts';
@@ -31,6 +35,7 @@ const LOG_MAX = 4_000;
 /** Failed runs that are read; one more is named. */
 const LOGS = 3;
 const REVIEW_MAX = 3_500;
+const MISFIT_MAX = 1_000;
 
 /** `gh` for a log: it is long, and GitHub takes its time. */
 export const ghLogs: GhRun = async (args) =>
@@ -62,30 +67,9 @@ async function logs(gh: GhRun, repo: string, runs: readonly { id: string; name: 
 }
 
 async function redMain(gh: GhRun, repo: string): Promise<RepairRead> {
-  const fields = 'databaseId,workflowName,conclusion,status,headSha,event';
-  const list = JSON.parse(
-    await gh(['run', 'list', ...at(repo), '--branch', 'main', '--event', 'push', '--limit', '40', '--json', fields]),
-  ) as {
-    databaseId: number;
-    workflowName: string;
-    conclusion: string | null;
-    status: string;
-    headSha: string;
-    event: string;
-  }[];
-  // Only a push to our own main says how it is.
-  const ended = list.filter(
-    (r) =>
-      r.event === 'push' &&
-      r.status === 'completed' &&
-      r.conclusion !== 'action_required' &&
-      r.conclusion !== 'cancelled' &&
-      r.conclusion !== 'skipped',
-  );
-  if (!ended.length) return { text: 'GitHub shows no run on main that has ended.' };
-  // The newest ended run of each workflow says how it is now.
-  const newest = [...new Map([...ended].reverse().map((r) => [r.workflowName, r])).values()];
-  const red = newest.filter((r) => !['success', 'neutral'].includes(r.conclusion ?? ''));
+  const { ended, failed: red, notRun } = await mainRuns(gh, repo);
+  if (!red.length && notRun.length) return { unread: notRun.map(didNotRun).join(' ') };
+  if (!ended) return { text: 'GitHub shows no run on main that has ended.' };
   if (!red.length) return { unread: 'the last runs on main are green again' };
   const parts = await logs(
     gh,
@@ -105,20 +89,29 @@ interface Pr {
   title?: string;
   body?: string;
   isDraft?: boolean;
+  updatedAt?: string;
   isCrossRepository?: boolean;
   mergeable: string;
   files?: { path: string }[];
   statusCheckRollup: { name?: string; context?: string; conclusion?: string; state?: string; detailsUrl?: string }[];
 }
 
-async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string): Promise<RepairRead> {
+/** What NERV wrote on the pull request about the record of its step. */
+function misfits(body: string): string {
+  const [, after = ''] = body.split(`${MISFIT}\n\n`);
+  return redactOutput(after.split('\n\n')[0]!.slice(0, MISFIT_MAX));
+}
+
+async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string, now: Date): Promise<RepairRead> {
   const n = prNumber(subject);
   if (n === null) return { unread: `${subject} is no pull request` };
   const fields =
-    'state,headRefName,headRefOid,baseRefName,title,body,isDraft,isCrossRepository,mergeable,files,statusCheckRollup';
+    'state,headRefName,headRefOid,baseRefName,title,body,isDraft,updatedAt,isCrossRepository,mergeable,files,statusCheckRollup';
   const pr = JSON.parse(await gh(['pr', 'view', String(n), ...at(repo), '--json', fields])) as Pr;
   if (pr.state !== 'OPEN') return { unread: `${subject} is no longer open` };
-  if (pr.isDraft) return { held: 'it is a draft' };
+  // The draft of a session is its maker's while it moves; that of a finished job is nobody's.
+  if (pr.isDraft && !JOB_BRANCH.test(pr.headRefName) && !(now.getTime() - Date.parse(pr.updatedAt ?? '') > IDLE_PR_MS))
+    return { held: 'it is a draft' };
   if (pr.isCrossRepository) return { held: 'it is not ours' };
   const { title = '', body = '', baseRefName: base = 'main' } = pr;
   const asked = { repo, title, body, branch: pr.headRefName, head: pr.headRefOid, base };
@@ -127,6 +120,8 @@ async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string
   if (waits) return { held: waits };
   const parts = [`Pull request ${subject}, branch ${pr.headRefName}, commit ${pr.headRefOid}.`];
   if (pr.mergeable === 'CONFLICTING') parts.push(`It conflicts with ${base}.`);
+  const record = misfits(body);
+  if (record) parts.push(`The record of its step does not fit what it changes; correct the record:\n${record}`);
   const review = new PrReviews(db)
     .of(repo, n)
     .filter((r) => r.state === 'approved' || r.state === 'changes')
@@ -159,6 +154,7 @@ async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string
       [...runs].map(([id, name]) => ({ id, name })),
     )),
   );
+  if (parts.length === 1) return { held: 'nothing is wrong with it that a job could mend' };
   // A change of what is guarded, or one that says so itself, can touch a weakness.
   const guarded = review?.class === 'security' || (files.length > 0 && prReviewClass(files) === 'security');
   return { text: parts.join('\n\n'), delicate: guarded || !neutralText(`${title}\n${body}`) };
@@ -195,10 +191,10 @@ async function packages(gh: GhRun, repo: string): Promise<RepairRead> {
 }
 
 /** What NERV reads for a repair; `unread` when it could not, so that it is read again and no job starts. */
-export async function evidenceOf(db: DatabaseSync, gh: GhRun, ask: EvidenceAsk): Promise<RepairRead> {
+export async function evidenceOf(db: DatabaseSync, gh: GhRun, ask: EvidenceAsk, now = new Date()): Promise<RepairRead> {
   try {
     if (ask.kind === 'main-ci') return await redMain(gh, ask.repo);
-    if (ask.kind === 'idle-prs') return await openPr(db, gh, ask.repo, ask.subjects[0] ?? '');
+    if (ask.kind === 'idle-prs') return await openPr(db, gh, ask.repo, ask.subjects[0] ?? '', now);
     if (ask.kind === 'security-alerts') return await packages(gh, ask.repo);
     return { unread: `nothing is read for ${ask.kind}` };
   } catch (e) {

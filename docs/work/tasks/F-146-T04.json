@@ -50,5 +50,14 @@
   "category": "code",
   "areas": [
     "fpv"
+  ],
+  "externalMet": [
+    "fpvbuddy:F-024-T03"
+  ],
+  "prs": [
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
+    }
   ]
 }

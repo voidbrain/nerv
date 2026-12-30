@@ -11,7 +11,7 @@ import { landingFindings, landingText, ROUND_LIMIT_MS } from '../src/landing-rou
 import { inItalian } from '../src/notice-italian.ts';
 import { partitionPrs } from '../src/queue-land.ts';
 import { REVIEW_LIMIT_MS, REVIEW_TRIES } from '../src/pr-reviews.ts';
-import { APPROVE, closing, pull, sha, world } from './fixtures/landing-world.ts';
+import { APPROVE, closing, pull, sha, world, type Pull } from './fixtures/landing-world.ts';
 
 describe('F-192-T06 what lands by itself', () => {
   it('a derived closing lands with no review, and its commit on main is the proof', async () => {
@@ -122,7 +122,7 @@ describe('F-192-T06 what lands by itself', () => {
     await w.round();
     assert.deepEqual(w.words(), {
       1: 'its newest commit has no review yet: NERV has it read once its checks are green',
-      2: 'it is a draft',
+      2: 'its newest commit has no review yet: NERV has it read once its checks are green',
       3: 'check failed: build; the project keeper has it repaired',
       4: 'it conflicts with main; the project keeper has it repaired',
       5: 'its checks still run',
@@ -195,15 +195,52 @@ describe('F-192-T06 what lands by itself', () => {
     );
   });
 
-  it('a pull request of the harness never lands by itself, reviewed or not', async () => {
-    const w = world([pull(1), closing(2)].map((p) => ({ ...p, from: 'voidbrain/project-harness' })));
-    w.read(1, 'APPROVE');
-    await w.round([], 'project-harness');
-    assert.deepEqual(w.landed(), []);
+  // Owner, 2026-12-30, "yes": the harness lands by itself once a second model approved the newest commit.
+  it('a pull request of the harness lands on its approval, a closing of its backlog too, and never without one', async () => {
+    const all = [pull(1), closing(2), closing(3), pull(4)];
+    const w = world(all.map((p) => ({ ...p, from: 'voidbrain/project-harness' })));
+    for (const n of [1, 3]) w.read(n, 'APPROVE', sha(n), new Date(), ['project-harness', 'security']);
+    w.read(4, 'APPROVE', sha(4), new Date(), ['project-harness', 'design']);
+    await w.round([1, 3], 'project-harness');
+    assert.deepEqual(w.landed(), [
+      [1, 'merged', 'auto'],
+      [3, 'merged', 'auto'],
+    ]);
+    assert.match(w.words()[2]!, /has no review yet/);
+    assert.match(w.words()[4]!, /read as a design change and is more than that/);
+  });
+
+  // The owner, 2026-12-30: "ten unread drafts, who handles them?"
+  it('the draft of a finished job says who has it next; it is never landed as a draft', async () => {
+    const misfit = "**The step's record does not fit this result**\n\n- the step still says ready";
+    const red: Partial<Pull> = { checks: [['build', 'completed', 'failure']] };
+    const w = world([
+      pull(1, { draft: true }),
+      pull(2, { draft: true, ...red }),
+      pull(3, { draft: true, mergeable: false }),
+      pull(4, { draft: true, body: misfit }),
+      pull(5, { draft: true }),
+      pull(6, { draft: true, body: 'Waits for the owner: which colour' }),
+      pull(7, { draft: true, checks: [['build', 'in_progress', null]] }),
+      pull(8, { draft: true, branch: 'feat/x', ...red }),
+    ]);
+    w.read(5, 'APPROVE');
+    await w.round();
     assert.deepEqual(w.words(), {
-      1: 'project-harness has its own review',
-      2: 'project-harness has its own review',
+      1: 'its newest commit has no review yet: NERV has it read once its checks are green',
+      2: 'it is a draft: a check is red: build',
+      3: 'it is a draft: it conflicts with main',
+      4: 'it is a draft: the record of its step does not fit',
+      5: 'it is approved, and NERV makes it ready next',
+      6: "waits for the owner's answer: its own text says so",
+      7: 'it is a draft: its checks still run',
+      8: 'it is a draft',
     });
+    assert.deepEqual([w.landed(), w.rounds.view()[0]!.back], [[], []]);
+    for (const why of Object.values(w.words())) assert.doesNotMatch(inItalian(why), /\b(it|is|its)\b/);
+    w.pulls[6]!.checks = [['build', 'completed', 'success']];
+    await w.round();
+    assert.match(w.words()[7]!, /has no review yet/, 'checks that ran are read again');
   });
 
   it('a closing behind its base lands on the gate’s yes for that commit, and never without it', () => {
@@ -241,7 +278,7 @@ describe('F-192-T06 what lands by itself', () => {
   });
 
   it('a review that could not be read leaves the round unread, and what the round said stands', async () => {
-    const w = world([pull(1), pull(2, { draft: true })]);
+    const w = world([pull(1), pull(2, { draft: true, branch: 'feat/x' })]);
     w.now.refuse = (call) => call.startsWith('gate');
     await w.round();
     const view = w.rounds.view()[0]!;

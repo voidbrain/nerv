@@ -14,7 +14,8 @@
   "goal": "Step 0b of the relocation page passes on NERV-01",
   "status": "planned",
   "acceptance": [
-    "Step 0b of the relocation page passes on NERV-01"
+    "Step 0b of the relocation page passes on NERV-01",
+    "2026-12-30, not the owner's turn yet: it needs the second computer, which the owner put aside for now (\"yes\", 2026-12-30, F-263-T10). Looked at again on 2027-06-30, or sooner when it is there"
   ],
   "resources": [
     "docs/work/records/B-172.md",
@@ -22,6 +23,15 @@
   ],
   "capabilities": [
     "owner-check"
+  ],
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
   ],
   "validation": [
     "owner runs step 0b of docs/acceptance/f016-t09-two-device-relocation.md"
@@ -41,5 +51,12 @@
   "ownerLink": "docs/acceptance/f016-t09-two-device-relocation.md",
   "areas": [
     "multi-node"
+  ],
+  "notBefore": "2027-06-30",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
   ]
 }

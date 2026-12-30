@@ -86,6 +86,8 @@ test('main is red by a push to main and nothing else', async () => {
       async (args) => {
         asked.push(args.join(' '));
         if (args.includes('list')) return JSON.stringify(list);
+        // Its job had a machine, and failed there.
+        if (args[0] === 'api') return '{"total_count":1,"jobs":[{"conclusion":"failure","runner_id":7,"steps":[{}]}]}';
         return args.includes('5') ? 'the real error of main' : 'words of a stranger';
       },
       { repo: 'alpha', kind: 'main-ci', subjects: ['ci'] },

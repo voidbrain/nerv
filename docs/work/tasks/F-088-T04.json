@@ -6,7 +6,8 @@
   "goal": "The rule works with a real card",
   "status": "planned",
   "acceptance": [
-    "Owner inserts a card twice; the second insert copies nothing"
+    "Owner inserts a card twice; the second insert copies nothing",
+    "2026-12-30, not the owner's turn yet: it needs a memory card from a day of flying. Looked at again on 2027-03-15, or sooner when it is there"
   ],
   "dependsOn": [
     "F-088-T03"
@@ -20,6 +21,15 @@
     "privacy-review"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "Owner-observed check recorded in docs/acceptance"
   ],
@@ -39,5 +49,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "ownerLink": "docs/acceptance/owner-steps-2026-11-26.md"
+  "ownerLink": "docs/acceptance/owner-steps-2026-11-26.md",
+  "notBefore": "2027-03-15",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ]
 }

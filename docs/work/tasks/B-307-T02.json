@@ -4,9 +4,10 @@
   "parent": "B-307",
   "title": "Agent check: search an open step ID in the Workshop on the running service",
   "goal": "Agent check: search an open step ID in the Workshop on the running service",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "On the running service, the Workshop search for an open step ID the live index holds lists it, or names the projects it skipped; screenshot and the ID recorded here. #1438 fixed the empty answer; the owner reported it with bricks:F-029-T11, so use an ID that is open that day"
+    "On the running service, the Workshop search for an open step ID the live index holds lists it, or names the projects it skipped; screenshot and the ID recorded here. #1438 fixed the empty answer; the owner reported it with bricks:F-029-T11, so use an ID that is open that day",
+    "2026-12-30, closed: overtaken by B-243-T02. The fix is tested; the look moves there, one look with the live index instead of four. The test that keeps the repair: test/workshop-search-id-hit.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,13 +25,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0.25
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
