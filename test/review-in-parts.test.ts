@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { reviewStand } from '../src/pr-reviews.ts';
 import { readInParts } from '../src/review-parts.ts';
+import { filesBetween } from '../src/review-reads.ts';
 import { NoVerdict, type ReviewTask } from '../src/review-run.ts';
 import { budgetNotice, reviewLine } from '../src/review-words.ts';
 import { job, sha, T0, world } from './fixtures/review-world.ts';
@@ -407,5 +408,44 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
       'src/d.ts',
     ]);
     assert.equal(w.row(1)!.state, 'approved');
+  });
+
+  it('a file that moved since the first reading is read at both its names, in the same half', async () => {
+    let n = 0;
+    const moved = { 'src/b.ts': 'old/z.ts', 'src/c.ts': 'old/a.ts' };
+    const w = world([job(1, { files: ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts'], moved })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (++n === 2) throw new NoVerdict('it needs more than its share', 600, [], true, true);
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    w.prs[0]!.head = sha('b');
+    await w.look();
+    assert.deepEqual(
+      w.tasks.slice(2, 4).map((t) => t.only),
+      [
+        ['src/a.ts', 'src/b.ts', 'old/z.ts'],
+        ['src/c.ts', 'old/a.ts', 'src/d.ts'],
+      ],
+    );
+  });
+
+  it('the files between two commits count as GitHub lists them, a moved one once', async () => {
+    const list = (count: number) =>
+      filesBetween(
+        async (args) =>
+          Array.from({ length: count }, (_, i) =>
+            args.at(-1)!.includes('previous_filename') ? JSON.stringify([`new/${i}`, `old/${i}`]) : `new/${i}`,
+          ).join('\n'),
+        'alpha',
+        sha('a'),
+        sha('b'),
+      );
+    assert.equal(await list(300), null);
+    const files = await list(299);
+    assert.equal(files?.length, 299);
+    assert.equal(files!.flat().length, 598);
   });
 });

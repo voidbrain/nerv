@@ -110,3 +110,46 @@ test('nothing is written in the place: not a save, not an upload', async (t) => 
   assert.equal(readFileSync(file, 'utf8'), before);
   assert.throws(() => readFileSync(join(m.install, 'src/new.txt')));
 });
+
+test('the installed folder’s place keeps the data folder closed when it lies inside', async (t) => {
+  const m = mac(t);
+  m.put('home/.nerv-app/data/nerv.sqlite');
+  m.put('home/.nerv-app/data/notes.txt');
+  const roots = { ...m.roots, denied: [join(m.install, 'data'), m.install] };
+  assert.deepEqual(
+    (await listFolder(roots, { place: PLACE, path: '' })).entries.map((e) => e.name),
+    ['src', 'package.json'],
+  );
+  await assert.rejects(listFolder(roots, { place: PLACE, path: 'data' }), refused('not-shown'));
+  await assert.rejects(readShownFile(roots, { place: PLACE, path: 'data/notes.txt' }), refused('not-shown'));
+});
+
+test('the installed folder’s place is closed when the data folder is the same one or contains it', async (t) => {
+  const m = mac(t);
+  m.put('home/.nerv/notes.txt');
+  const data = join(m.home, '.nerv');
+  const link = join(m.home, 'app-link');
+  symlinkSync(data, link);
+  m.put('home/.nerv/app/notes.txt');
+  const inData = join(data, 'app');
+  for (const [install, denied] of [
+    [link, [data, link]],
+    [data, [data, data]],
+    [inData, [data, inData]],
+  ] as const) {
+    const roots = { ...m.roots, install, denied };
+    await assert.rejects(listFolder(roots, { place: PLACE, path: '' }), refused('not-shown'), install);
+    await assert.rejects(readShownFile(roots, { place: PLACE, path: 'notes.txt' }), refused('not-shown'), install);
+  }
+});
+
+test('an install path that is a link to the program still opens it, and the data folder stays closed', async (t) => {
+  const m = mac(t);
+  const link = join(m.home, 'app-link');
+  symlinkSync(m.install, link);
+  const roots = { ...m.roots, install: link, denied: [join(m.home, '.nerv'), link] };
+  assert.deepEqual(
+    (await listFolder(roots, { place: PLACE, path: '' })).entries.map((e) => e.name),
+    ['src', 'package.json'],
+  );
+});

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
+import { riverPlan, servedLanes } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { heldText, nervHold } from '../src/queue-hold.ts';
 import { queueHealth, shouldWork, trackIdle, type QueueIdleStatus } from '../src/queue-idle.ts';
@@ -203,6 +204,77 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
     ];
     const again = queues.next(1, graph, clock);
     assert.ok(again.frozen && again.batch!.steps.some((s) => s.step === A1), again.note);
+  });
+
+  for (const language of ['en', 'it'] as const)
+    it(`a step put aside for two waits running comes back once the second is over (${language})`, async () => {
+      const db = new DatabaseSync(':memory:');
+      const queues = new QueueStore(db);
+      const clock = new Date('2030-01-08T10:30:00Z');
+      const B8 = 'beta:F-008-T01';
+      const graphOf = (open: string[], done: string[]) => [
+        node(A1, { dependsOn: [...done, ...open], agentReady: true } as Partial<WorkGraphNode>),
+        ...open.map((id) => node(id)),
+        ...done.map((id) => node(id, { status: 'done', state: 'done' })),
+      ];
+      let graph = graphOf([B9], []);
+      const cards: { id: string; args: StartBatchCard }[] = [];
+      const supervisor = new QueueSupervisor({
+        db,
+        settings: () => ({ queues: 1 }),
+        nodes: async () => graph,
+        repos: () => ['alpha'],
+        queueRunner: () => DEFAULT_QUEUE_RUNNER,
+        localModel: () => undefined,
+        language: () => language,
+        note: () => undefined,
+        approval: () => null,
+        act: async (a) => {
+          cards.push({ id: `ap-${cards.length + 1}`, args: a.args as unknown as StartBatchCard });
+          return { approvalId: `ap-${cards.length}`, outcome: 'approval', reason: 'r' };
+        },
+        startStep: async () => ({ state: 'running', jobId: 'job-1' }),
+        notify: () => undefined,
+        now: () => clock,
+      });
+      queues.freeze(1, [A1], clock);
+      const putAside = async (batch: number) => {
+        await supervisor.tick();
+        const { args, id } = cards.at(-1)!;
+        assert.equal(args.batch, batch);
+        approveStartBatch({ grants: queues.grants, queues, count: 1 }, { ...args }, id);
+        await supervisor.tick();
+        assert.equal(queues.current(1)!.steps[0]!.state, 'skipped');
+        queues.sweep(1, 'skipped', 'invented');
+        queues.report(1, REPORT);
+      };
+      await putAside(1);
+      graph = graphOf([], [B9]);
+      assert.ok(queues.next(1, graph, clock).frozen);
+      graph = graphOf([B8], [B9]);
+      await putAside(2);
+      graph = graphOf([], [B9, B8]);
+      const third = queues.next(1, graph, clock);
+      assert.ok(third.frozen && third.batch!.steps.some((s) => s.step === A1), third.note);
+    });
+
+  it('the river plans it so too: back in its own queue, and in no other queue before', () => {
+    const nodes = Array.from({ length: 30 }, (_, i) =>
+      node(`alpha:F-1${String(i).padStart(2, '0')}-T01`, { agentReady: true, placement: i } as Partial<WorkGraphNode>),
+    );
+    const aside = nodes[0]!.id;
+    const batch = {
+      queue: 2,
+      batch: 2,
+      frozen: '2030-01-08T10:00:00Z',
+      closing: { sweep: 'skipped', updated: '2030-01-08T11:00:00Z' },
+      carried: [{ step: aside, from: 1, reason: `put aside: waits on ${B9}` }],
+      steps: [{ step: aside, state: 'skipped', note: 'put aside: waits on beta:F-008-T01', pr: null }],
+    };
+    const { closed, numbers } = servedLanes([batch], []);
+    const plan = riverPlan(nodes, { queues: 2, rounds: 1, current: new Map(), closed, numbers });
+    const holds = (queue: number) => plan.some((b) => b.queue === queue && b.steps.some((s) => s.id === aside));
+    assert.deepEqual([holds(1), holds(2)], [false, true]);
   });
 
   it('a batch with one step that can still run is not put aside', async () => {

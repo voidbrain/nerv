@@ -100,7 +100,7 @@ describe('F-110-T08 changing the threshold', () => {
     assert.deepEqual(pending(store), ['policy.lower_sync']);
     assert.equal(store.ledger.policy.syncThreshold, 90);
     assert.equal(saved(dir).syncThreshold, 90);
-    const done = store.decide(out.pending, 'approve', 'test');
+    const done = store.decide(out.pending, 'approve', 'dashboard');
     assert.equal(done.error, undefined);
     assert.equal(store.ledger.policy.syncThreshold, 60);
     assert.equal(saved(dir).syncThreshold, 60);
@@ -119,7 +119,7 @@ describe('F-110-T08 changing the threshold', () => {
     const store = open(dir);
     const { pending: card } = store.changeSyncThreshold(50);
     store.changeSyncThreshold(95);
-    const done = store.decide(card!, 'approve', 'test');
+    const done = store.decide(card!, 'approve', 'dashboard');
     assert.ok(done.error);
     assert.equal(store.ledger.policy.syncThreshold, 95);
     assert.equal(saved(dir).syncThreshold, 95);
@@ -131,5 +131,51 @@ describe('F-110-T08 changing the threshold', () => {
     assert.equal(store.ledger.policy.syncThreshold, 90);
     assert.deepEqual(saved(dir), { syncThreshold: 90 });
     assert.deepEqual(pending(store), []);
+  });
+});
+
+describe("F-110-T08 the threshold's card comes from the setting, and is answered on the page or the phone", () => {
+  const args = { from: 90, to: 60 };
+  it('no proposal makes one, whatever its spelling or base', () => {
+    const store = open(home({ syncThreshold: 90 }));
+    for (const trust of ['trusted', 'tainted'] as const)
+      for (const action of [
+        { tool: 'policy.lower_sync', args },
+        { tool: ' Policy.Lower_Sync ', args },
+        { tool: 'kaji.run', args: { base: 'NERV-02', tool: 'policy.lower_sync', args } },
+      ]) {
+        const sortie = store.ledger.openSortie('misato', 'an invented request', trust);
+        assert.throws(
+          () => store.runAction(sortie, { ...action, stage: 'production' }),
+          /Only the owner lowers the Sync Ratio threshold|no tool/,
+        );
+      }
+    assert.deepEqual(pending(store), []);
+  });
+  it('its approval counts only from the page or the phone; elsewhere it can be rejected', () => {
+    const dir = home({ syncThreshold: 90 });
+    const store = open(dir);
+    const { pending: card } = store.changeSyncThreshold(60);
+    for (const source of ['api', 'cli', 'telegram', 'peer:NERV-01', 'panel:invented', 'grant:invented'])
+      for (const decision of ['approve', 'edit'] as const)
+        assert.throws(
+          () => store.decide(card!, decision, source),
+          /threshold is lowered only on the page or the phone/,
+        );
+    assert.deepEqual(pending(store), ['policy.lower_sync']);
+    assert.equal(saved(dir).syncThreshold, 90);
+    assert.equal(store.decide(card!, 'approve', 'dashboard').error, undefined);
+    assert.equal(saved(dir).syncThreshold, 60);
+    const again = store.changeSyncThreshold(50).pending;
+    assert.equal(store.decide(again!, 'reject', 'api').decision, 'reject');
+    assert.equal(saved(dir).syncThreshold, 60);
+  });
+  it('one that failed is not sent again: the setting asks anew', async () => {
+    const store = open(home({ syncThreshold: 90 }));
+    const { pending: card } = store.changeSyncThreshold(50);
+    store.changeSyncThreshold(95);
+    assert.ok(store.decide(card!, 'approve', 'dashboard').error);
+    const { id } = store.db.prepare("SELECT id FROM sorties WHERE status = 'failed'").get() as { id: string };
+    await assert.rejects(async () => store.retrySortie(id), /Only the owner lowers the Sync Ratio threshold/);
   });
 });
