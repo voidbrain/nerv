@@ -45,7 +45,7 @@ export interface LandingRow {
   updated: string;
   /** B-538-T02: who asked; the owner is answered at once when the landing needs him. */
   /** 'auto': automatic landing (F-191-T11), which is allowed again just before it lands. */
-  /** F-192-T06: 'closing' is a derived closing, which needs no approval; the rest does. */
+  /** F-192-T06: 'closing' is a derived closing: records alone, which the gate lets through unread. */
   asked_by: 'owner' | 'queue' | 'auto' | 'closing';
 }
 
@@ -433,13 +433,11 @@ export class Lander {
         reason =
           v === null
             ? 'no review verdict'
-            : r.asked_by === 'closing' && v.verdict !== 'CHANGES'
-              ? null // the owner decided that a closing of the backlog needs no review
-              : v.verdict !== 'APPROVE'
-                ? (v.why ?? 'changes requested')
-                : v.head !== r.head
-                  ? `the approval names ${v.head ? 'another' : 'no'} head`
-                  : null;
+            : v.verdict !== 'APPROVE'
+              ? (v.why ?? 'changes requested')
+              : v.head !== r.head
+                ? `the approval names ${v.head ? 'another' : 'no'} head`
+                : null;
       } catch {
         reason = UNREAD;
         unread = true;

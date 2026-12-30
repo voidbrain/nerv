@@ -231,7 +231,7 @@ export function partitionPrs(
   list: unknown,
   viewer: string | null = null,
   said: ReadonlyMap<number, MayLand> = new Map(),
-  /** F-192-T06: the derived closings, which need no review; one behind its base lands too, the tool updates it. */
+  /** F-192-T06: the derived closings; one behind its base lands too, the tool updates it. */
   closings: ReadonlySet<number> = new Set(),
 ): {
   green: { pr: number; head: string; base: string }[];
@@ -259,7 +259,7 @@ export function partitionPrs(
     const closing = closings.has(number);
     if (!ready(state, closing)) continue;
     if (back || review?.verdict === 'CHANGES') failing.push({ pr: number, why: review?.why ?? 'changes requested' });
-    else if (review && review.head === state.head && (closing || review.verdict === 'APPROVE'))
+    else if (review && review.head === state.head && review.verdict === 'APPROVE')
       green.push({ pr: number, head: state.head, base: state.base });
     else unread.push({ pr: number, why: review ? (review.why ?? 'it has a new commit') : 'its review was not read' });
   }
@@ -429,7 +429,7 @@ export async function landGreenPrs(
     rerun?(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
     /** F-191-T11: automatic landing asks only for the PRs whose push, at this head and base, the owner approved. */
     only?(target: { pr: number; head: string; base: string }): boolean;
-    /** F-192-T06: of those, the derived closings that need no review. */
+    /** F-192-T06: of those, the derived closings. */
     closings?: ReadonlySet<number>;
   },
 ): Promise<LandGreenResult> {

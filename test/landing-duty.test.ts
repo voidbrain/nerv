@@ -263,6 +263,14 @@ describe('F-192-T06 what lands by itself', () => {
     });
     assert.equal(outsideBacklog([{ filename: 'docs/work/../../src/a.ts' }]), 'docs/work/../../src/a.ts');
     assert.equal(outsideBacklog([{ filename: 'docs/works/a' }]), 'docs/works/a');
+    assert.equal(outsideBacklog([{ filename: 'docs/work/../agents/a.md' }]), 'docs/work/../agents/a.md');
+  });
+
+  it("a closing whose text says it waits for the owner's answer does not", async () => {
+    const w = world([closing(1, { body: 'Waits for the owner: is the step done?' })]);
+    await w.round([1]);
+    assert.deepEqual(w.landed(), []);
+    assert.match(w.words()[1]!, /^waits for the owner's answer/);
   });
 
   it('a closing that changed after it was asked for is refused just before it lands', async () => {
@@ -363,13 +371,21 @@ describe('F-192-T06 what lands by itself', () => {
     });
   });
 
-  it('a closing needs no approval where its project calls the backlog no documentation, but its head must be known', () => {
+  it('a closing behind its base lands on the gate’s yes for that commit, and never without it', () => {
     const w = world([closing(1)]);
     const list = [{ ...w.row(w.pulls[0]!), number: 1, mergeStateStatus: 'BEHIND' }];
-    const green = (closings: number[], head: string | null) =>
-      partitionPrs('alpha', list, null, new Map([[1, { verdict: 'NONE', head, why: 'no review' }]]), new Set(closings))
-        .green.length;
-    assert.deepEqual([green([1], sha(1)), green([1], null), green([], sha(1))], [1, 0, 0]);
+    const green = (closings: number[], verdict: 'APPROVE' | 'NONE', head: string | null) =>
+      partitionPrs('alpha', list, null, new Map([[1, { verdict, head, why: 'no review' }]]), new Set(closings)).green
+        .length;
+    assert.deepEqual(
+      [
+        green([1], 'APPROVE', sha(1)),
+        green([1], 'APPROVE', null),
+        green([1], 'NONE', sha(1)),
+        green([], 'APPROVE', sha(1)),
+      ],
+      [1, 0, 0, 0],
+    );
   });
 
   it('one that may land and has not for an hour is a finding, since it was ready', () => {

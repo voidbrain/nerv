@@ -1,7 +1,7 @@
 /**
  * F-192-T06: the lander role. For each project of the solution, a round every few minutes: the open pull requests are
  * read, those that may land are given to the project's one lander (src/lander.ts), and every other one gets its reason.
- * What lands by itself: the derived closings, and everything of ours that src/review-gate.ts lets through (owner,
+ * What lands by itself: everything of ours that src/review-gate.ts lets through, the derived closings among it (owner,
  * 2026-12-25 and 2026-12-30). What others or bots opened, and project-harness, never do. Plain TypeScript.
  */
 import type { ApprovedPush } from './auto-land.ts';
@@ -101,9 +101,7 @@ export class LandingDuty {
     const ours = (pr: number, head: string, to: unknown) =>
       to === base &&
       !ownReview &&
-      (closings.has(pr) ||
-        pushed(pr, head) ||
-        (answers.get(pr)?.verdict === 'APPROVE' && answers.get(pr)?.head === head));
+      (pushed(pr, head) || (answers.get(pr)?.verdict === 'APPROVE' && answers.get(pr)?.head === head));
     const oursRow = (pr: number) => {
       const row = rows.get(pr);
       // A red one was not asked for its review: each of the owner's own is repaired.
@@ -187,8 +185,7 @@ export class LandingDuty {
     const held = back.get(p.number) ?? p.why;
     if (held) return waits(held);
     if (OWN_REVIEW.includes(repo)) return waits(`${repo} has its own review`);
-    if (said?.verdict !== 'APPROVE' && !(p.closing && said?.verdict === 'NONE' && said.head === p.head))
-      return waits(said?.why ?? 'it has no approval');
+    if (said?.verdict !== 'APPROVE') return waits(said?.why ?? 'it has no approval');
     if (said.head !== p.head) return waits('it has a new commit');
     const sentBack = result.failing.find((f) => f.pr === p.number);
     if (sentBack) return waits(sentBack.why);

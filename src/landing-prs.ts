@@ -6,13 +6,13 @@
  */
 import { parsePrState } from './pr-state.ts';
 import type { GhRun } from './released-prerequisites.ts';
+import { isRecord } from './review-class.ts';
 import { TRAIN } from './step-landing.ts';
 import { SWEEP_BRANCH } from './sweep-pr.ts';
 
 const OWNER = 'voidbrain';
 /** Its changes reach every project, so its pull requests have a review of their own. */
 export const OWN_REVIEW: readonly string[] = ['project-harness'];
-const BACKLOG_ONLY = /^docs\/(?:work|archive)\/(?!.*(?:^|\/)\.\.(?:\/|$))/;
 const PAGE = 100;
 
 type Raw = Record<string, unknown>;
@@ -25,7 +25,7 @@ export interface LandingPr {
   branch: string;
   /** The owner's own, not a draft, for the default branch: the lander role may care for it. */
   mine: boolean;
-  /** A derived closing that needs no review. */
+  /** A derived closing: it changes the backlog alone. */
   closing: boolean;
   /** Why it may not land, a missing review left out; null when nothing else holds it. */
   why: string | null;
@@ -97,7 +97,7 @@ export function outsideBacklog(files: readonly Raw[]): string | null {
     text(f.filename),
     ...(f.previous_filename === undefined ? [] : [text(f.previous_filename)]),
   ]);
-  return paths.find((p) => !BACKLOG_ONLY.test(p)) ?? null;
+  return paths.find((p) => !isRecord(p)) ?? null;
 }
 
 /** Whether a pull request with a closing's branch changes the backlog only, at this head; else why it is no closing. */
