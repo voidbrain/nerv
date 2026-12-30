@@ -4,7 +4,7 @@
   "parent": "F-265",
   "title": "Owner: register Hobo as an app",
   "goal": "Hobo's card shows its state and opens it",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Only after the owner's answer in F-265-T11 allows it",
     "The implementing agent writes the page with exact commands and expected results; the owner runs nerv apps add hobo in a terminal, reads what will run and types the id. The card shows Running and Open opens Hobo",
@@ -36,12 +36,18 @@
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "owner-check",
   "areas": [
     "companion-and-phone"
   ],
-  "prs": []
+  "prs": [],
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Closed. The owner on 2026-12-25: \"added hobo and fpvbuddy\". On 2026-12-30 Hobo is in this base's list of apps and its service runs."
+    }
+  ]
 }

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-648",
+  "kind": "bug",
+  "title": "Late procedures are named as in the code, one line for each project, and a merge cancels the weekly scan",
+  "priority": "P2",
+  "opened": "2026-12-30",
+  "reviewed": "2026-12-30"
+}
