@@ -57,7 +57,7 @@ How does the one app stay alive?
 
 ## Steps
 
-In NERV: F-118-T06 to F-118-T10, then the owner's try, F-130-T46. In nerv-mosaico: docs/PLAN.md, "One NERV app". The app's part comes to about 9 hours without the renewal.
+In NERV: F-118-T06 to F-118-T10, then the owner's try, F-130-T46. In nerv-mosaico: docs/PLAN.md, "One NERV app". The app's part comes to about 8.5 hours without the renewal.
 
 ## Sources
 

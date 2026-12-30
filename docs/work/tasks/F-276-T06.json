@@ -10,11 +10,12 @@
     "A block starts at its time and ends at its time or after its number of steps, then pauses, stops or closes; a job at work is finished, not cut. After a restart of NERV the plan goes on and no block runs twice",
     "The rules that exist hold: at most three jobs a repository and five over all, the hold at 90% of a subscription's window (F-268-T07), the disk and GitHub's holds. A lane that waits says why and until when",
     "An agent paid by use stops at its price limit",
-    "One place for the queue's length, start and end: the older settings use it or go (F-185-T46 is reconciled with it first)",
+    "One place for the queue's length, start and end: what F-185-T46 kept is used here, and the older settings the timeline replaces go",
     "Tests committed failing first, with a clock the test holds: a renewal in the middle of a block, a restart, a summer time change, two lanes on one account"
   ],
   "dependsOn": [
-    "F-276-T05"
+    "F-276-T05",
+    "F-185-T46"
   ],
   "resources": [
     "src/queue-supervisor.ts",

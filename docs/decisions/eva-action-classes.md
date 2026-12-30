@@ -2,7 +2,7 @@
 
 Planning note, 20 December 2026. It maps every action and tool to the EVA class it is admitted to, and to the receipt, events and limits of that class, and it plans the macOS, Linux (`bwrap`) and Windows bases. **It builds nothing and enables nothing.** `F-049-T16` (macOS, read-only and local classes) and `F-049-T17` (Linux and Windows, remaining classes) build from it. Contract: [eva-runner.md](eva-runner.md); Linux mechanism: [eva-linux-enforcement.md](eva-linux-enforcement.md).
 
-**Owner, 2026-12-30** in chat, "groups 1 and 2 ok" (F-049-T19): the read-only and local groups may run in EVA instances on macOS before the job user `_nervjob` is set, with containment best effort until then.
+**Open** (F-049-T19): may the read-only and local groups run in EVA instances on macOS before the job user `_nervjob` is set, with containment best effort until then? Owner, 2026-12-30 in chat: "groups 1 and 2 ok". The page he answered did not say that this loosens a protection, so he is asked once more, by name; nothing starts before.
 
 ## Where actions run today
 

@@ -1,17 +1,17 @@
 # Your list, 30 December 2026
 
-The list showed 108 steps and 34.5 hours of yours. Read one by one, they are **38 questions** (30 of them need one answer together) and **7 sittings**. 25 steps leave your list: 15 wait for something, 5 you had already answered, 5 go to an agent first.
+The list showed 108 steps and 34.5 hours of yours. Read one by one, they are **38 questions** (27 of them need one answer together) and **7 sittings**. 25 steps leave your list: 15 wait for something, 5 you had already answered, 5 go to an agent first.
 
 ## Your answers, 30 December
 
-You answered 37 of the 38 questions the same day. Only 38 is open. Nothing of what follows is built yet, except where it says so.
+You answered 37 of the 38 questions the same day. 38 is open, and [three of your yeses](#a-security-choice-asked-once-more) are asked once more by name, because the page did not say that they loosen a protection. Nothing of what follows is built yet, except where it says so.
 
 Your words: "18. fpv buddy will be a server + client (native or pwa) on phone. so why notif on mac? / 24. a finished job's button? where is it? / 30. what about? / groups 1 and 2 ok / 32 take a picture means upload or take a screenshot? buttons ok btw. / 33 "lascia andare lo step". what does this do? re-put in backlog? / 34 no. (…)", then "35 ok / 36 yes / 37 second computer for what? / 38 ?". Asked again whether 24, 30 and 37 are fine as suggested: "yes".
 
 | # | Your answer | What follows |
 |---|---|---|
-| 1 to 17, 20, 21, 23, 25 to 29, 31 | Yes, as recommended | Recorded in each step. What was waiting can start; where nothing was planned yet, a step now is (16, 17, 20, 21, 23) |
-| 18 | Yes, with the group. Your line "18" speaks of question 19 | F-174-T83 builds it |
+| 1, 2, 4 to 17, 20, 21, 23, 26 to 29, 31 | Yes, as recommended | Recorded in each step. What was waiting can start; where nothing was planned yet, a step now is (16, 17, 20, 21, 23) |
+| 3, 18, 25 | Yes, with the group. Your line "18" speaks of question 19 | Nothing starts yet: [asked once more](#a-security-choice-asked-once-more) |
 | 19 | **Not on the Mac.** The reminder belongs on your phone, in FPVBuddy's own app there | FPVBuddy as a server and a client on the phone is a new record. The reminder waits for it |
 | 22 | Yes | The settings are listed first, one by one, then set |
 | 24 | Yes: first open the pull request, then approve it | Nothing changes. The button is on a finished job, in Coding |
@@ -22,13 +22,13 @@ Your words: "18. fpv buddy will be a server + client (native or pwa) on phone. s
 | 35 | Yes | The preview window can be built |
 | 36 | Yes | Reading a page can be built |
 | 37 | Yes: the second computer is put aside for now | Its key is closed and its four checks wait |
-| 38 | Open | Only this question is left |
+| 38 | Open | Described in your own note |
 
 And on the phone sitting, "The new NERV app. no we added another app for mosaico, that can incorportate the iphone pwa app so we have only one.": so NERV is not added to the Home Screen as a second app. The plan is [one iPhone app](../decisions/one-iphone-app.md). It leaves one short question for you, about the seven days.
 
-**Your turn, by NERV's own count:** this list had 121 steps and 36.75 hours there (108 and 34.5 by the coordinator's count, which this page used). With your answers it has 55 steps and 15.25 hours, nearly all in the sittings. In the same night another reading of finished steps gave you 55 more small questions, 13.5 hours: they are not on this page yet.
+**Your turn, by NERV's own count:** this list had 121 steps and 36.75 hours there (108 and 34.5 by the coordinator's count, which this page used). With your answers it has 58 steps and 16 hours, nearly all in the sittings. In the same night another reading of finished steps gave you 55 more small questions, 13.5 hours: they are not on this page yet.
 
-Below is the list as you read it. Only the sittings are changed.
+Below is the list as you read it. Only the sittings are changed, and three questions stand in a group of their own.
 
 "Frees" is the agent work that waits behind the answer, in hours. Some of it waits for other things too. A step without a project name is NERV's.
 
@@ -36,13 +36,12 @@ Below is the list as you read it. Only the sittings are changed.
 
 ### First group: safe, and cheap to undo
 
-I recommend **yes** to all thirty.
+I recommend **yes** to all of them.
 
 | # | Question | Yes | No | Why yes | Frees | Step |
 |---|---|---|---|---|---|---|
 | 1 | In the four levels of how much NERV may use, may work move only between agents you listed, may one queue have its own level, and does the highest level need a tap in Telegram? | The later part is reviewed, then built this way | Work never moves to another agent; only the first two levels are built | Three limits; nothing moves until you save a list and a level | 29.5 | F-273-T03 |
 | 2 | Is the River's first screen fine as it is? | That work ends | The heads above the River get smaller | Smaller heads would not bring the waiting steps into view | 13 | F-181-T61 |
-| 3 | May NERV run its harmless actions in a closed box on this Mac before the separate user account exists? | The box is built now and gets stronger with that account | It waits for the Terminal sitting below | These actions are protected sooner | 12 | F-049-T19 |
 | 4 | If you approve something offline and the phone sends it more than an hour later, should NERV refuse it and ask again? | One hour, as for every card | You say which cards may wait longer | An old yes may no longer fit | 8 | F-254-T08 |
 | 5 | May the list of shared code parts start with today's 387 gaps, if it can only get shorter? | New parts are checked at once | All 387 are listed first, about 8 hours more | The same protection for new work, sooner | 5 | project-harness:F-157-T04 |
 | 6 | When you start work in a project NERV does not know, may it show you a card to add it? | You press Add | You go on editing a file by hand | Only your press adds it | 4.5 | F-218-T05 |
@@ -57,19 +56,27 @@ I recommend **yes** to all thirty.
 | 15 | May OpenBando's 24 test questions run one night on small models on this Mac? | A model is recommended from results | The model stays a guess | Free, and nothing leaves the Mac | 0.5 | openbando:F-057-T03 |
 | 16 | May the 04:00 update go on when a run is open but nothing has worked on it for two hours? | It updates and names the run | It waits until somebody closes the run | A forgotten run held an update back | small | F-249-T06 |
 | 17 | May NERV's hand-made step groups, side panels and messages become the shared parts? | Three steps are planned | They stay hand-made | You decided "Bricks first" on 29 December | to plan | F-178-T23 |
-| 18 | May the Files window show NERV's installed folder, read-only, in a place of its own? | A small step, with a security review | It stays hidden | Terminals already offer it read-only | small | F-174-T83 |
 | 19 | When NERV is down, should FPVBuddy show its battery reminders as a Mac notification at 21:00? | A small step | They stay in a log nobody reads | The smallest change that reaches you | small | fpvbuddy:F-013-T05 |
 | 20 | Should OpenBando stop sending the point you Alt+click to an outside address service? | The bando is called "New bando" and you rename it | It keeps sending the point to get a name | Typed coordinates already never go there | small | openbando:B-065-T02 |
 | 21 | May the invented test jobs move out of the usage figures into a dated folder? | Counts of jobs become true | Reports leave them out by name | 3,295 of 3,654 jobs were invented; the move can be undone | small | B-583-T02 |
 | 22 | May an agent give the last few projects the same standard settings as the others: on GitHub, and one check before a push on this Mac? | It sets them and checks them | They stay different, or you do it | The other projects work this way; each setting can be put back | – | coordinator:F-067-T05, grover:F-025-T02, openbando:B-071-T01 |
 | 23 | May the Mosaico project be listed with the others and follow the same rules? | Checks and reviews reach it | A line says why it stays out | Its name is public already; its code stays private | small | coordinator:F-067-T09 |
 | 24 | Shall a finished job's button stay as built: first open the pull request, then approve it? | Nothing changes | You say which one to keep | It has worked this way since 3 December | – | F-090-T16 |
-| 25 | May you go on pasting a database address with its password in it? | Nothing changes | Such an address is refused; a small step | Only your own screen shows it, until Save | – | F-174-T98 |
 | 26 | Shall two cards stay: for each batch of a local agent, and for moving a queue to another agent? | Nothing changes | Both start without asking | Question 1 would replace the second one later | – | F-268-T12 |
 | 27 | Shall NERV stay without Docker? | Nothing changes | A trial on the Linux computer is planned | In Docker the Mac's local models lose the graphics chip | – | F-177-T02 |
 | 28 | May an outside library enter Bricks only apart, optional and loaded when needed? | The page stands as written | You say what to change | The three we use already do; your choices on charts and graphs stay | – | bricks:F-103-T08 |
 | 29 | Shall Hobo stay without Google's paid place data? | The idea is closed | A paid key and its terms are looked at | It needs a paid key, and Hobo works without it | – | hobo:F-014-T01 |
 | 30 | Shall we test none of the models found on 21 December? | The list is closed | You name the ones to test | The search read six sizes wrong and lists many old models | – | gauntlet-protocol:F-040-T04 |
+
+### A security choice, asked once more
+
+These three stood in the first group. That was wrong: each one loosens a protection, and the page did not say so. You said yes to the group; nothing starts on it until you say yes to them by name. I still recommend yes to all three.
+
+| # | Question | What it loosens | Why yes all the same | Step |
+|---|---|---|---|---|
+| 3 | May NERV run its harmless actions in a closed box on this Mac before the separate user account exists? | They run under your own account; the box holds them as well as it can, not surely | They only read, or change local files, and today they run with no box at all | F-049-T19 |
+| 18 | May the Files window show NERV's installed folder, read-only, in a place of its own? | A folder that is hidden there today can be read there | Terminals already offer it read-only; it gets its own security review | F-174-T83 |
+| 25 | May you go on pasting a database address with its password in it? | The password can be read on your screen until Save | It is your own screen, and it works so today | F-174-T98 |
 
 ### Second group: look at a picture, then say yes
 

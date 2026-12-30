@@ -185,7 +185,7 @@ connections through an SSH host, after F-174-T14's tunnel, 2 h; (7) the owner's 
    the whole schema?
 4. May the two drivers (`pg`, `mysql2`) be added when their step comes (the npm gate asks you then)?
 
-Asked 2026-12-28, answered 2026-12-30 in chat, "groups 1 and 2 ok": (a), as built (F-174-T98):
+Asked 2026-12-28, open (F-174-T98; owner, 2026-12-30 in chat: "groups 1 and 2 ok" to (a). The page he answered did not say that this loosens a protection, so he is asked once more, by name; nothing starts before.):
 
 5. A pasted address shows its password until Save, since that field is plain text. May it stay so, as built (a), or is an
    address with a password in it refused, so that a password is typed only in its own hidden field (b)?
