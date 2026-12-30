@@ -3,8 +3,8 @@
  * when. The Roles section shows it, so this file has nothing that a page cannot load. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import type { WeekRun } from './estimator.ts';
 import type { LastDone } from './role-times.ts';
+import type { WeekRun } from './week-run.ts';
 
 const HOUR = 3_600_000;
 

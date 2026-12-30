@@ -12,31 +12,9 @@ import { promisify } from 'node:util';
 import { databasePath, ownerLanguage, readConfig } from './config.ts';
 import { formatDate } from './dates.ts';
 import { ESTIMATOR_SCHEDULE } from './estimate-state.ts';
-import type { HoursDoubt } from './hours-doubts.ts';
 import { ESTIMATOR_CHECK, Schedules } from './schedules.ts';
 import { gitCommandEnv } from './tool-path.ts';
-
-/** What one run did, as its program says it. */
-export interface WeekRun {
-  at: string;
-  /** The check sum of the whole proposal, which is kept in a file. */
-  digest: string;
-  samples: number;
-  /** The commit of each project it was made from. */
-  commits: Record<string, string>;
-  projects: {
-    project: string;
-    /** The hours left, and with the new ones. */
-    before: number;
-    after: number;
-    /** Steps with other hours than now, and those with too few closed steps like them. */
-    changed: number;
-    few: number;
-    doubt: HoursDoubt | null;
-    why: string | null;
-    pr: number | null;
-  }[];
-}
+import type { WeekRun } from './week-run.ts';
 
 /** Monday, before the owner's day; a Mac that sleeps then does it when it wakes. */
 const WHEN = { weekly: { days: [1], time: '05:40' } };

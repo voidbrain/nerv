@@ -3,11 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { Estimator, weekText, type WeekRun } from '../src/estimator.ts';
+import { Estimator, weekText } from '../src/estimator.ts';
 import { ROLES } from '../src/keeper-duties.ts';
 import { roleLine, roleStalls } from '../src/role-stalls.ts';
 import { readCommits, readRoleTimes, roleState } from '../src/role-times.ts';
 import { OWN_CHECKS, Schedules } from '../src/schedules.ts';
+import type { WeekRun } from '../src/week-run.ts';
 
 const ROLE = ROLES.find((r) => r.id === 'estimator')!;
 const DAY = 86_400_000;
