@@ -69,6 +69,28 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
       if (!(e instanceof CommonSettingsRefused)) throw e;
       reply(e.status, { error: e.message, code: e.code });
     }
+  } else if (req.method === 'DELETE' && path.startsWith('/api/settings/common/overrides/')) {
+    if (!store.clearCommonOverride) {
+      reply(503, { error: 'Common settings unavailable.' });
+      return true;
+    }
+    if (url.search) {
+      reply(400, { error: 'Clearing an override takes no query parameters.' });
+      return true;
+    }
+    let key: string;
+    try {
+      key = decodeURIComponent(path.slice('/api/settings/common/overrides/'.length));
+    } catch {
+      reply(400, { error: 'Invalid setting key.', code: 'not_allowed' });
+      return true;
+    }
+    try {
+      reply(200, { ok: true, ...(await store.clearCommonOverride(key)) });
+    } catch (e) {
+      if (!(e instanceof CommonSettingsRefused)) throw e;
+      reply(e.status, { error: e.message, code: e.code });
+    }
   } else if (!options.native && options.sshConfig && req.method === 'GET' && path === '/api/ssh-config') {
     // F-174-T24: the hosts of the owner's SSH config, with their addresses: for the signed-in owner's page only, never logged.
     if (url.search) throw new Error('Unknown SSH config query.');
