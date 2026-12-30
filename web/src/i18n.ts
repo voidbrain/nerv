@@ -5,6 +5,7 @@ import { MODEL_ROUTE_WORDS } from './model-route-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
+
 export const messages = {
   it: {
     ...guardWords.it,
@@ -532,8 +533,6 @@ export const messages = {
     ...CONNECTION_WORDS.it,
     ...HOLDS_UP_WORDS.it,
     ...MODEL_ROUTE_WORDS.it,
-    fwHere: 'Apri un terminale qui',
-    fwPaste: 'Incolla il suo percorso nel terminale',
     dbTitle: 'Database',
     dbOpen: 'Apri un database',
     dbOpenHint: 'Parte del nome, o un percorso',
@@ -2817,8 +2816,6 @@ export const messages = {
     ...CONNECTION_WORDS.en,
     ...HOLDS_UP_WORDS.en,
     ...MODEL_ROUTE_WORDS.en,
-    fwHere: 'Open a terminal here',
-    fwPaste: 'Paste its path in the terminal',
     dbTitle: 'Database',
     dbOpen: 'Open a database',
     dbOpenHint: 'Part of its name, or a path',

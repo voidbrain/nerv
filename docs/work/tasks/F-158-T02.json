@@ -4,10 +4,11 @@
   "parent": "F-158",
   "title": "Read API: the graph nodes, the possible links and the last paths",
   "goal": "A dashboard endpoint returns nodes by column, links between possible followers, and recent decisions",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Test first on the endpoint shape; nodes come from config (roles, routes, models), links from what each column may reach (Casper only to local)",
-    "Auth like the other dashboard endpoints; a bounded number of recent sorties"
+    "Auth like the other dashboard endpoints; a bounded number of recent sorties",
+    "2026-12-30, implemented (F-158-T02): GET /api/models/routing gives five columns from the settings, the links each may reach (Casper only to local) and the last 20 decisions, signed in like the other dashboard routes. Test: test/model-routes-runtime.test.ts"
   ],
   "dependsOn": [
     "F-158-T01"

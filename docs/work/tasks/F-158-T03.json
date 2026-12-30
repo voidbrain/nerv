@@ -4,11 +4,12 @@
   "parent": "F-158",
   "title": "The graph: columns of nodes, links and the lit path, in plain SVG or 🧱 bricks charts",
   "goal": "A component draws request, pilot, role, route and model columns with their links and lights the chosen path",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; tokens only, no new literal colour; a new shared component updates the style guide in the same change",
     "Lit path animates once on a new sortie and respects reduced motion; the path is also a text list for screen readers; works at phone width (scrolls inside its box)",
-    "A component test with a fixture decision; no backlog IDs in text"
+    "A component test with a fixture decision; no backlog IDs in text",
+    "2026-12-30, implemented (F-158-T03): the Models panel draws the columns with Bricks' bx-topology-map, lights the newest decision's path once (still with reduced motion), lets an older one be chosen, also one whose model left the settings, and lists the path in words; on a phone the map scrolls inside its box. Tests: test/model-route-map.test.ts, test/model-route.browser.mjs"
   ],
   "dependsOn": [
     "F-158-T02"
