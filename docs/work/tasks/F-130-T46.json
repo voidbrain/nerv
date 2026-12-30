@@ -15,7 +15,8 @@
     "6. The notification comes; tap it: the new app opens. While both apps are on the phone it may come twice, once from each. After 15 minutes nothing has come on Telegram",
     "7. Only when step 6 worked: delete the old NERV icon",
     "The owner says ok or what went wrong in chat; the words and the day are recorded here",
-    "2026-12-30, the owner in chat, to point 1 of the phone sitting: \"The new NERV app. no we added another app for mosaico, that can incorportate the iphone pwa app so we have only one.\" So lines 1 to 7 above do not hold any more: the web app is not installed on his iPhone. The app made for the Mosaico takes NERV's pages in (docs/decisions/one-iphone-app.md); this try comes after it is there (F-130-T58), and its steps are written then. Alerts with the app closed come on Telegram"
+    "2026-12-30, the owner in chat, to point 1 of the phone sitting: \"The new NERV app. no we added another app for mosaico, that can incorportate the iphone pwa app so we have only one.\" So lines 1 to 7 above do not hold any more: the web app is not installed on his iPhone. The app made for the Mosaico takes NERV's pages in (docs/decisions/one-iphone-app.md); this try comes after it is there (F-130-T58), and its steps are written then. Alerts with the app closed come on Telegram",
+    "2026-12-30: the first line of the new try is putting the one app on the iPhone, together with the owner (F-130-T58 only makes it ready)"
   ],
   "dependsOn": [
     "F-130-T44",

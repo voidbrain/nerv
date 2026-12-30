@@ -10,7 +10,9 @@
     "Owner, 2026-12-30: \"can misato chat handle all the situation you have in terminal? (will be able to switch to terminal claude subscription passing context?) misato - terminal - claude subcscription - nerv context - claude context. how to handle?\"",
     "The one page is docs/decisions/misato-daily-work.md. Yes, or what to change; the table in it names five earlier decisions and what is proposed for each. The answer, its words and its date are written there, and after a yes in docs/decisions/claude-subscription-route.md and docs/decisions/coordinator-session.md"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-192-T11"
+  ],
   "resources": [
     "docs/decisions/misato-daily-work.md"
   ],

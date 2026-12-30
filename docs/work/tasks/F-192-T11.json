@@ -9,9 +9,7 @@
     "A reviewer in a fresh context, not its author, reads docs/decisions/misato-daily-work.md: what may go to the subscription and what never does, one card for many jobs, a file of a project that tries to give orders, what a terminal may write back, and the rescue without NERV; verdict on the PR",
     "Each finding is answered in the page before the building steps start"
   ],
-  "dependsOn": [
-    "F-192-T10"
-  ],
+  "dependsOn": [],
   "resources": [
     "docs/decisions/misato-daily-work.md"
   ],

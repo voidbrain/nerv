@@ -49,5 +49,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "project-harness:F-173-T31",
+      "kind": "overlaps",
+      "why": "the harness step builds it in the shared lander; this one sets and tests it in NERV"
+    }
   ]
 }

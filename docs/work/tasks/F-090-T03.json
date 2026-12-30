@@ -6,7 +6,7 @@
   "goal": "The resume is proven on a real session without asking the owner to wait for one",
   "status": "planned",
   "acceptance": [
-    "Owner lets a session hit its limit and NERV resumes it",
+    "A session that stopped at its limit by itself went on once after the reset; nobody makes one hit its limit for this",
     "2026-12-30, turned into agent work: the agent reads NERV's own log, read-only, for the last session that stopped at its limit, and records the stop, the reset and the one resume, with times and no text. If there was none since the feature is installed, it says so and looks again at the next one; it never makes a session hit its limit"
   ],
   "dependsOn": [

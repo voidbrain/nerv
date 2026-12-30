@@ -34,7 +34,8 @@
     "A finding goes first to the agent or role that can repair it. The owner sees one only when it is a day old and still open, or needs their decision",
     "It stays one duty in the Roles section, with its last run and result; a look that did not run or could not read is said and never green",
     "Nothing of the conversations leaves the computer or enters Git; the finding keeps the one sentence it is about",
-    "Failing tests first on invented messages: an order without a step, an order already in the plan, a question that is no order, a document outside, a look that cannot read"
+    "Failing tests first on invented messages: an order without a step, an order already in the plan, a question that is no order, a document outside, a look that cannot read",
+    "2026-12-30, \"still using out of nerv folders\": pictures and drawings count too. The stray ones about NERV were moved that day, into docs/design/<record>/ or, private, into ~/.nerv/private-notes. What saves or shows a new one outside is stopped by project-harness:F-173-T44; this look finds the rest"
   ],
   "dependsOn": [],
   "resources": [
