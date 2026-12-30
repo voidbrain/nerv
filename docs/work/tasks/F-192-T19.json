@@ -31,6 +31,10 @@
       "pr": 3138,
       "train": 3152,
       "commit": "b639fb86fab3e684dc6871783c94a00dada7aa09"
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Verified on main: src/review-jobs.ts tellDay tells once in 24 hours and stops no review; tests in test/review-starts.test.ts, test/review-jobs.test.ts, test/notice-italian.test.ts. Left to check: the installed NERV starts a review after a day passed the amount (live service)."
     }
   ],
   "validation": [
