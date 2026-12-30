@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3175,
+      "note": "opened by NERV from coding/f-192-t21-ac127566"
+    }
+  ],
   "ownerLink": "docs/design/telegram-notice-levels.md"
 }
