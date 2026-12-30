@@ -892,12 +892,13 @@ export const underDialog = (html: string): string =>
       gap: var(--bx-space-2);
       min-width: 0;
       overflow-wrap: anywhere;
+      /* For the tables of the Rules and Roles sections too: every column is seen, also with Linux's wider letters. */
+      --bx-data-table-padding: 4px 8px;
     }
     /* The Bricks table scrolls sideways inside itself on the phone. */
     bx-data-table {
       position: relative;
       font-size: 0.85rem;
-      --bx-data-table-padding: 4px 8px;
     }
     .summary > p {
       margin: 0;
