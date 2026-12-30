@@ -63,6 +63,11 @@ test('F-239-T08: steps of one record or area run together when both name their f
   const { files: _files, ...unread } = job('F-001-T01', over([]));
   assert.deepEqual(jobWait('alpha', mine, [unread], rules), { cause: 'repo-held', repo: 'alpha', unread: true });
   assert.equal(
+    jobWait('alpha', { ...mine, named: false }, [unread], rules)?.cause,
+    'same-record',
+    'the reason that is known comes first',
+  );
+  assert.equal(
     jobWait('alpha', { ...mine, step: 'F-001-T01' }, [job('F-001-T01', over([]))], rules)?.cause,
     'same-record',
   );

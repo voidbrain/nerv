@@ -13,6 +13,8 @@ export interface FakePr {
   head: string;
   branch: string;
   files: string[];
+  /** How many files GitHub says it changes, when it does not list them all. */
+  changed?: number;
   draft?: boolean;
   /** Somebody made it a draft again on GitHub. */
   held?: boolean;
@@ -66,7 +68,7 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
                   headRefOid: p.head,
                   headRefName: p.branch,
                   baseRefName: p.base ?? 'main',
-                  changedFiles: p.files.length,
+                  changedFiles: p.changed ?? p.files.length,
                   mergeable: p.mergeable ?? 'MERGEABLE',
                   author: { login: p.author ?? 'voidbrain' },
                   commits: {

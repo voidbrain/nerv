@@ -122,6 +122,44 @@ describe('F-239-T02: jobs beside each other in one repository', { skip: process.
     }
   });
 
+  it('F-239-T08: a step that names only its record or files that are only added to names no file', async () => {
+    const own = {
+      resources: ['AGENTS.md', 'docs/work/records/F-001.md', 'web/src/i18n.ts', 'generated:backlog-views'],
+      prs: [12],
+    };
+    const w = await world(
+      { 'F-001-T01': own, 'F-001-T02': own, 'F-003-T01': { prs: [12] } },
+      [['F-001-T01'], ['F-001-T02'], ['F-003-T01']],
+      { files: { 12: ['src/a.ts'] } },
+    );
+    try {
+      await w.pass();
+      assert.deepEqual(w.waits(2).causes, ['same-record']);
+      assert.deepEqual(w.waits(3).causes, ['file-overlap'], 'the files of its earlier pull requests still count');
+    } finally {
+      await w.close();
+    }
+  });
+
+  it('F-239-T08: files that were not read are not "none": the start waits until they are', async () => {
+    const steps = {
+      'F-001-T01': { areas: ['ui'] },
+      'F-002-T01': { prs: [12] },
+      'F-003-T01': { areas: ['ui'], prs: [12] },
+    };
+    const w = await world(steps, [['F-001-T01'], ['F-002-T01'], ['F-003-T01']], { files: { 12: ['src/a.ts'] } });
+    try {
+      await w.pass();
+      assert.deepEqual(w.running(), ['F-001-T01', 'F-002-T01', null]);
+      await w.end('F-001-T01');
+      // What was read while F-001-T01 ran is still fresh; nothing is read again before this start.
+      const wait = w.store.codingJobs!.neighbours.wait('alpha', { job: '', step: 'F-003-T01' }, true);
+      assert.deepEqual(wait, { cause: 'repo-held', repo: 'alpha', unread: true });
+    } finally {
+      await w.close();
+    }
+  });
+
   it('a step of the same area waits by name', async () => {
     const w = await world({ 'F-001-T01': { areas: ['ui'] }, 'F-002-T01': { areas: ['ui', 'web'] } }, [
       ['F-001-T01'],

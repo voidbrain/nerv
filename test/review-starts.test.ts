@@ -2,12 +2,12 @@
 // its start, and one that was killed or cut counts as that whole share. Neutral invented data.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { REVIEW_DAY_TOKENS, REVIEW_RUN_TOKENS } from '../src/pr-reviews.ts';
+import { REVIEW_DAY_TOKENS, REVIEW_RUN_TOKENS, reviewStand } from '../src/pr-reviews.ts';
 import type { ReviewJobsDeps } from '../src/review-jobs.ts';
 import { readInParts } from '../src/review-parts.ts';
 import { NoVerdict } from '../src/review-run.ts';
 import { budgetNotice, reviewLine } from '../src/review-words.ts';
-import { job, T0, world } from './fixtures/review-world.ts';
+import { job, sha, T0, world } from './fixtures/review-world.ts';
 
 const jobs = (n: number) => Array.from({ length: n }, (_, i) => job(i + 1));
 const DAY = 24 * 60 * 60_000;
@@ -334,7 +334,6 @@ describe('a subscription whose use cannot be read (F-192-T21)', () => {
 });
 
 describe('F-192-T20: a large review is read in parts, a second reading only what changed', () => {
-  const sha = (c: string) => c.repeat(40);
   const many = Array.from({ length: 130 }, (_, i) => `src/d${i % 13}/f${i}.ts`);
 
   it('a change read before is read from the head of that reading, with its findings', async () => {
@@ -438,6 +437,92 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
       { signal: new AbortController().signal, limitMs: 1000, onUse: (n) => used.push(n) },
     );
     assert.deepEqual(used, [400, 1400, 2400]);
+  });
+
+  const wrong = { where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false };
+  const yes = { verdict: 'APPROVE' as const, findings: [], tokens: 1000, usage: [] };
+
+  it('a finding that must be mended ends the review as a no, also when a later part breaks', async () => {
+    let n = 0;
+    const w = world([job(1, { files: many })], {
+      read: async () => {
+        if (++n === 1) return { ...yes, verdict: 'CHANGES', findings: [wrong] };
+        if (n === 2) throw new NoVerdict('the reader gave no answer', 500);
+        return yes;
+      },
+    });
+    await w.look();
+    await w.look();
+    assert.equal(w.row(1)!.state, 'changes', 'no later try can turn it into a yes');
+    assert.deepEqual(w.row(1)!.findings[0], wrong);
+    assert.match(w.row(1)!.findings[1]!.what, /not read whole: the reader gave no answer/);
+    assert.equal(w.reviews.again('alpha', 1, new Date(T0)), 0);
+  });
+
+  it('nor when a file could not be read', async () => {
+    const w = world([job(1, { files: ['src/a.ts', 'src/b.ts'] })], {
+      read: async (_p, task) => {
+        if (task.only?.[0] === 'src/a.ts' && task.only.length === 1)
+          return { ...yes, verdict: 'CHANGES', findings: [wrong] };
+        throw new NoVerdict('it needs more than its share', 600, [], true, true);
+      },
+    });
+    await w.look();
+    assert.equal(w.row(1)!.state, 'changes');
+    assert.match(w.row(1)!.findings[1]!.what, /src\/b\.ts/);
+  });
+
+  it('each reading has its own limit; one that does not end is stopped, and no other begins after it', async () => {
+    let n = 0;
+    const stopped: boolean[] = [];
+    const reading = readInParts(
+      (_p, _t, o) => {
+        if (++n === 1) return Promise.resolve({ ...yes, verdict: 'CHANGES' as const, findings: [wrong] });
+        o.signal.addEventListener('abort', () => stopped.push(true));
+        return new Promise(() => undefined);
+      },
+      5000,
+      '/invented',
+      { repo: 'alpha', pr: 1, title: '', class: 'design', head: sha('a'), from: sha('0'), model: 'x' },
+      ['a/1', 'b/2', 'c/3'],
+      [['a/1'], ['b/2'], ['c/3']],
+      { signal: new AbortController().signal, limitMs: 10, graceMs: 10 },
+    );
+    const v = await reading;
+    assert.deepEqual([v.verdict, v.findings[0], v.tokens], ['CHANGES', wrong, 6000], 'what was found and used is kept');
+    assert.deepEqual([n, stopped], [2, [true]]);
+  });
+
+  it('a review in parts is at work for as long as its parts go on, not stuck after the limit of one', async () => {
+    const seen: string[] = [];
+    const w = world([job(1, { files: many })], {
+      read: async () => {
+        w.state.now += 20 * 60_000;
+        seen.push(reviewStand(w.row(1)!, new Date(w.state.now)));
+        return yes;
+      },
+    });
+    await w.look();
+    assert.ok(seen.length >= 3);
+    assert.deepEqual([...new Set(seen)], ['running']);
+  });
+
+  it('a change whose files GitHub does not list whole is given to one reader, never to parts of a short list', async () => {
+    const w = world([job(1, { files: many, changed: 3200 })]);
+    await w.look();
+    assert.equal(w.tasks.length, 1);
+    assert.equal(w.tasks[0]!.only, undefined);
+  });
+
+  it('a first reading of a lighter class does not count for a change that became a security one', async () => {
+    const pr = job(1);
+    const w = world([pr]);
+    await w.look();
+    pr.head = sha('b');
+    pr.files = [...pr.files, 'src/gate.ts'];
+    await w.look();
+    assert.equal(w.tasks[1]!.class, 'security');
+    assert.equal(w.tasks[1]!.since, undefined);
   });
 
   it('the page and the owner name a review that used more than 3 million tokens, with its change', async () => {
