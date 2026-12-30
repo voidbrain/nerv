@@ -25,7 +25,7 @@ export interface WeekRun {
     /** Steps left as they are because somebody is on them. */
     taken: number;
   }[];
-  /** The projects not looked at yet: none, unless the run was cut off. */
+  /** The projects not finished yet, one whose pull request was just opened among them: none, unless the run was cut off. */
   todo: string[];
   /** When the live index last brought each project's clone up to date; null when it does not say. */
   fetched: Record<string, string | null>;

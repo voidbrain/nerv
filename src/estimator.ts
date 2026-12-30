@@ -14,7 +14,7 @@ import { databasePath, ownerLanguage, readConfig } from './config.ts';
 import { formatDate } from './dates.ts';
 import { ESTIMATOR_SCHEDULE } from './estimate-state.ts';
 import { inLanguage } from './notice-italian.ts';
-import { CUT_OFF, ESTIMATOR_CHECK, Schedules } from './schedules.ts';
+import { CUT_OFF, ESTIMATOR_CHECK, Schedules, type ScheduleRun } from './schedules.ts';
 import { gitCommandEnv } from './tool-path.ts';
 import { notRead, notWhole, oldestHours, type WeekRun } from './week-run.ts';
 
@@ -51,15 +51,20 @@ export class Estimator {
     const job = { kind: 'check' as const, check: ESTIMATOR_CHECK };
     this.schedules.keepOwn(ESTIMATOR_SCHEDULE, { name: 'Estimator', job, when: WHEN, timeZone: this.timeZone() }, now);
     const { due, cut } = this.schedules.begin(ESTIMATOR_SCHEDULE);
-    if (!due.length && !cut.length) return;
+    // One that a stop of NERV cut off is not done again, it may have opened pull requests: what it left is kept and told.
+    for (const r of cut) await this.end([], new Date(r.created), async () => this.left(new Date(r.created)));
+    if (due.length) await this.end(due, now, this.run);
+  }
+
+  /** Keeps how a run ended, and tells what the owner should read. */
+  private async end(due: readonly ScheduleRun[], at: Date, work: () => Promise<WeekRun | null>): Promise<void> {
     const keep = (run: WeekRun | null, failed: string | null) =>
       this.db
         .prepare('INSERT OR REPLACE INTO hour_proposals VALUES(?,?,?)')
-        .run(run?.at ?? now.toISOString(), run && JSON.stringify(run), failed);
+        .run(run?.at ?? at.toISOString(), run && JSON.stringify(run), failed);
     let run: WeekRun | null = null;
     try {
-      // One that a stop of NERV cut off is not done again: it may have opened pull requests.
-      run = due.length ? await this.run() : this.left(new Date(cut[0]!.created));
+      run = await work();
       keep(run, run ? null : CUT_OFF);
     } catch (e) {
       keep(null, (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200));

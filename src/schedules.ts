@@ -229,15 +229,15 @@ const view = (r: Stored): ScheduleRow => ({
   created: r.created,
 });
 
-/** Beside a pending run: a process of NERV works on it. */
-const BEGUN = 'begun';
+/** Beside a pending run: this process of NERV works on it. Another mark is of one that is gone. */
+const BEGUN = `begun by ${randomUUID()}`;
+/** Beside a run that a stop cut off, until its role has heard of it. */
+const CUT = 'cut off';
 /** Why a run that a stop of NERV cut off has failed. */
 export const CUT_OFF = 'NERV stopped while it worked';
 
 export class Schedules {
   private readonly db: DatabaseSync;
-  /** The runs this process began: one begun by an earlier process ended with it. */
-  private readonly begun = new Set<string>();
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(`CREATE TABLE IF NOT EXISTS schedules(id TEXT PRIMARY KEY,name TEXT NOT NULL,job TEXT NOT NULL,when_ TEXT NOT NULL,time_zone TEXT NOT NULL,state TEXT NOT NULL,next_at TEXT,created TEXT NOT NULL);
@@ -349,22 +349,29 @@ export class Schedules {
   }
 
   /**
-   * The runs of one of NERV's own schedules that are to be done now, marked as begun. One that an earlier process began
-   * was cut off by a stop: it may have done part of its work, so it has failed and is never repeated (`cut`).
+   * A run that an earlier process began was cut off by its stop: it may have done part of its work, so it has failed and
+   * is never repeated. Before anything is started, so that it holds no later turn.
    */
+  private cutOff(): void {
+    this.db
+      .prepare(
+        "UPDATE schedule_runs SET state='failed',reason=? WHERE state='pending' AND reason LIKE 'begun%' AND reason<>?",
+      )
+      .run(CUT, BEGUN);
+  }
+
+  /** The runs of one of NERV's own schedules that are to be done now, marked as begun, and those cut off since it last asked. */
   begin(id: string): { due: ScheduleRun[]; cut: ScheduleRun[] } {
     return transaction(this.db, () => {
-      const due: ScheduleRun[] = [];
-      const cut: ScheduleRun[] = [];
-      const mark = this.db.prepare('UPDATE schedule_runs SET state=?,reason=? WHERE schedule_id=? AND slot=?');
-      for (const run of this.runs().filter((r) => r.scheduleId === id && r.state === 'pending')) {
-        const key = `${id} ${run.slot}`;
-        const over = run.reason === BEGUN && !this.begun.has(key);
-        mark.run(over ? 'failed' : 'pending', over ? CUT_OFF : BEGUN, id, run.slot);
-        if (!over) this.begun.add(key);
-        (over ? cut : due).push(run);
-      }
-      return { due, cut };
+      this.cutOff();
+      const own = this.runs().filter((r) => r.scheduleId === id);
+      const mark = this.db.prepare('UPDATE schedule_runs SET reason=? WHERE schedule_id=? AND state=? AND reason IS ?');
+      mark.run(BEGUN, id, 'pending', null);
+      mark.run(CUT_OFF, id, 'failed', CUT);
+      return {
+        due: own.filter((r) => r.state === 'pending'),
+        cut: own.filter((r) => r.state === 'failed' && r.reason === CUT),
+      };
     });
   }
 
@@ -397,6 +404,7 @@ export class Schedules {
   tick(now: Date, ctx: RunContext): ScheduleDecision[] {
     if (!ctx.mainBase) return [];
     return transaction(this.db, () => {
+      this.cutOff();
       const due = this.db
         .prepare("SELECT * FROM schedules WHERE state='on' AND next_at<=? ORDER BY next_at,rowid")
         .all(now.toISOString()) as unknown as Stored[];

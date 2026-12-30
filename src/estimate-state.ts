@@ -53,8 +53,8 @@ export function estimateState(
   const proven = made.length > 0 && made.every(([project, sha]) => commit(project, sha));
   const found = run.projects.filter((p) => p.doubt).length;
   const why = notRead(run);
-  const failing = run.projects.filter((p) => p.doubt === 'failed').length;
-  const unread = failing + run.todo.length;
+  const read = run.projects.filter((p) => p.doubt !== 'failed' && !run.todo.includes(p.project)).length;
+  const unread = new Set([...run.projects.map((p) => p.project), ...run.todo]).size - read;
   const result = !proven ? 'unproven' : why ? 'partly' : found ? 'found' : 'done';
-  return { at, next, result, read: run.projects.length - failing, unread, found, since: at, ...(why ? { why } : {}) };
+  return { at, next, result, read, unread, found, since: at, ...(why ? { why } : {}) };
 }

@@ -33,6 +33,14 @@ import { git, SOURCES } from './step-evidence.mjs';
 const FOLDER = 'nerv-new-hours-';
 const HOUR = 3_600_000;
 const TIME = { timeoutMs: 120_000 };
+const OWNER = 'voidbrain';
+/** The most pull requests asked for one branch. */
+const MOST = 1000;
+/** What the title of each pull request begins with, and its first commit. */
+const TITLE = 'docs: new hours for ';
+/** The GitHub CLI, its standard output. @param {string[]} args @param {string} [cwd] */
+const asked = (args, cwd) =>
+  execFileSync('gh', args, { cwd, env: gitCommandEnv(), encoding: 'utf8', timeout: 60_000, stdio: 'pipe' });
 
 /** @typedef {ReturnType<typeof make>} Proposal */
 /** @param {unknown} e */
@@ -50,29 +58,48 @@ function clearFolders() {
 }
 
 /**
- * What a run that was cut off left on GitHub: a branch of ours that never got a pull request.
- * @param {string} project @param {string} clone
+ * The pull request of a branch of ours, open or not; null when it has none. It throws when nobody can tell: GitHub did
+ * not answer, or its list is full.
+ * @param {string} project @param {string} branch @returns {number | null}
  */
-function clearBranches(project, clone) {
-  const env = gitCommandEnv();
-  const at = { cwd: clone, env, ...TIME };
+function pullRequestOf(project, branch) {
+  const args = ['pr', 'list', '--repo', `${OWNER}/${project}`, '--head', branch, '--state', 'all'];
+  /** @type {{ number: number, isCrossRepository: boolean }[]} */
+  const list = JSON.parse(asked([...args, '--limit', String(MOST), '--json', 'number,isCrossRepository']));
+  if (list.length >= MOST) throw Error(`${branch} has too many pull requests to tell which is ours`);
+  return list.find((p) => !p.isCrossRepository)?.number ?? null;
+}
+
+/**
+ * Deletes a branch while it is still at this commit: one that somebody added to stays, and git says so.
+ * @param {string} url @param {string} branch @param {string} sha @param {string} cwd
+ */
+function deleteBranch(url, branch, sha, cwd) {
+  const ref = `refs/heads/${branch}`;
+  runRemoteGitSync(['push', '-q', `--force-with-lease=${ref}:${sha}`, url, `:${ref}`], {
+    cwd,
+    env: gitCommandEnv(),
+    ...TIME,
+  });
+}
+
+/**
+ * What a run that was cut off left on GitHub: a branch of ours that never got a pull request. One of today may be at
+ * work, and one whose last commit is not ours belongs to whoever went on with it.
+ * @param {string} project @param {string} clone @param {string} today
+ */
+function clearBranches(project, clone, today) {
   // By its address, so that nothing is written in the clone of the live index.
   const url = git(clone, ['remote', 'get-url', 'origin']).trim();
+  const at = { cwd: clone, env: gitCommandEnv(), ...TIME };
   const heads = runRemoteGitSync(['ls-remote', url, `refs/heads/${HOURS_BRANCH}*`], { ...at, encoding: 'utf8' });
   for (const line of heads.split('\n')) {
-    const branch = line.split('\trefs/heads/')[1];
-    if (!branch || !/^\d{4}-\d{2}-\d{2}$/.test(branch.slice(HOURS_BRANCH.length))) continue;
-    const args = ['pr', 'list', '--repo', `voidbrain/${project}`, '--head', branch, '--state', 'all'];
-    /** @type {{ isCrossRepository: boolean }[]} */
-    const prs = JSON.parse(
-      execFileSync('gh', [...args, '--json', 'isCrossRepository'], {
-        env,
-        encoding: 'utf8',
-        timeout: 60_000,
-        stdio: 'pipe',
-      }),
-    );
-    if (prs.every((p) => p.isCrossRepository)) runRemoteGitSync(['push', '-q', url, '--delete', branch], at);
+    const [sha, branch] = line.split('\trefs/heads/');
+    const day = branch?.slice(HOURS_BRANCH.length) ?? '';
+    if (!sha || !branch || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= today) continue;
+    if (pullRequestOf(project, branch)) continue;
+    const said = asked(['api', `repos/${OWNER}/${project}/commits/${sha}`, '--jq', '.commit.message']);
+    if (said.startsWith(TITLE)) deleteBranch(url, branch, sha, clone);
   }
 }
 
@@ -80,23 +107,26 @@ function clearBranches(project, clone) {
  * One project's pull request, from a copy of its own that is thrown away.
  * @param {Proposal} p @param {Proposal['projects'][number]} own @param {string} clone @param {string} db
  * @param {() => boolean} on the switch, as it is now; it throws when it cannot be read
+ * @param {(pr: number, taken: number) => void} opened called as soon as it is open
  * @returns {Promise<{ pr: number | null, doubt: 'open' | 'off' | 'refused' | 'failed' | null, why: string | null, taken: number }>}
  */
-async function openPullRequest(p, own, clone, db, on) {
+async function openPullRequest(p, own, clone, db, on, opened) {
   const folder = mkdtempSync(join(tmpdir(), FOLDER));
   const repo = join(folder, 'repo');
   const env = gitCommandEnv();
   /** @param {string[]} args */
-  const gh = (...args) =>
-    execFileSync('gh', args, { cwd: repo, env, encoding: 'utf8', timeout: 60_000, stdio: 'pipe' });
+  const gh = (...args) => asked(args, repo);
   const remote = (/** @type {string[]} */ ...args) => runRemoteGitSync(args, { cwd: repo, env, ...TIME });
   const day = p.at.slice(0, 10);
   const branch = `${HOURS_BRANCH}${day}`;
-  let pushed = false;
+  let pushed = '';
   let taken = 0;
+  /** Takes the pushed branch away, unless it has a pull request: its number then. */
   const takeBack = () => {
-    remote('push', '-q', 'origin', '--delete', branch);
-    pushed = false;
+    const has = pullRequestOf(own.project, branch);
+    if (!has) deleteBranch('origin', branch, pushed, repo);
+    pushed = '';
+    return has;
   };
   /** @type {number | null} */
   let pr = null;
@@ -125,7 +155,7 @@ async function openPullRequest(p, own, clone, db, on) {
     const { project, before, after, lines } = own;
     const proof = { at: p.at, digest: p.digest, commit: p.commits[project], project, before, after, lines };
     writeFileSync(join(repo, PROOF), `${JSON.stringify(proof, null, 2)}\n`);
-    const title = `docs: new hours for ${wrote} open steps, from the real hours of closed ones`;
+    const title = `${TITLE}${wrote} open steps, from the real hours of closed ones`;
     const commit = (/** @type {string} */ message) => {
       git(repo, ['add', '-A']);
       git(repo, ['commit', '-q', '-m', message]);
@@ -133,10 +163,10 @@ async function openPullRequest(p, own, clone, db, on) {
     commit(title);
     if (!on()) return { pr: null, doubt: 'off', why: null, taken };
     remote('push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
-    pushed = true;
+    pushed = git(repo, ['rev-parse', 'HEAD']).trim();
     if (!on()) {
-      takeBack();
-      return { pr: null, doubt: 'off', why: null, taken };
+      pr = takeBack();
+      return { pr, doubt: 'off', why: null, taken };
     }
     const body = [
       textOf({ at: p.at, samples: p.samples, projects: [own] }, WORDS.en),
@@ -148,6 +178,8 @@ async function openPullRequest(p, own, clone, db, on) {
     const url = gh('pr', 'create', '--head', branch, '--base', 'main', '--title', title, '--body', body).trim();
     pr = Number(/\/pull\/(\d+)\s*$/.exec(url)?.[1]) || null;
     if (!pr) throw Error(`GitHub named no pull request: ${url}`);
+    pushed = ''; // it is open now: whatever comes, its branch stays
+    opened(pr, taken);
     // A pull request names itself in the backlog (check:pr-record), here in the log: named in a step, it would keep the
     // step out of the queues.
     const log = join(repo, 'docs/archive', `reconciliation-${day.slice(0, 4)}.md`);
@@ -157,16 +189,17 @@ async function openPullRequest(p, own, clone, db, on) {
       log,
       `\n## ${day}: new hours of open steps\n\nPR #${pr}: new hours for ${wrote} open steps, from closed ones.\n`,
     );
-    pushed = false; // it is open now: whatever comes, its branch stays
     commit(`docs: name pull request #${pr} in the log`);
     remote('push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
     return { pr, doubt: null, why: null, taken };
   } catch (e) {
     if (pushed)
       try {
-        takeBack();
+        // `gh` may have been cut off after GitHub opened it. Cut off at its own limit, it may open it still.
+        if (/** @type {{ code?: string }} */ (e).code !== 'ETIMEDOUT') pr = takeBack();
+        else pr = pullRequestOf(own.project, branch);
       } catch {
-        // The first error is the one to report; the next run takes the branch away.
+        // Nobody can tell: the branch stays. The first error is the one to report, and a later run looks again.
       }
     return { pr, doubt: 'failed', why: reason(e), taken };
   } finally {
@@ -213,7 +246,7 @@ async function main(argv) {
   };
   /** @param {import('../src/week-run.ts').WeekRun['projects'][number]} done */
   const ended = (done) => {
-    run.projects.push(done);
+    run.projects = [...run.projects.filter((x) => x.project !== done.project), done];
     run.todo = run.todo.filter((n) => n !== done.project);
     report();
   };
@@ -222,23 +255,29 @@ async function main(argv) {
   if (may.length && !home) throw Error('--open needs --home, the folder with the switch.');
   const on = () => readConfig(String(home)).autoEstimate !== false;
   /** @param {Proposal['projects'][number]} own */
-  const work = async (own) => {
+  const work = async (own, /** @type {(pr: number, taken: number) => void} */ opened) => {
     const doubt = own.lines.length ? hoursDoubt(own, { samples, index }) : null;
     const none = { pr: null, doubt, why: null, taken: 0 };
     if (!may.includes(own.project)) return none;
     const clone = join(o.clones, `${own.project}.git`);
     try {
       if (!on()) return { ...none, doubt: own.lines.length ? /** @type {const} */ ('off') : null };
-      clearBranches(own.project, clone);
+      clearBranches(own.project, clone, at.slice(0, 10));
     } catch (e) {
       return { ...none, doubt: /** @type {const} */ ('failed'), why: reason(e) };
     }
-    return doubt || !own.lines.length ? none : openPullRequest(p, own, clone, o.db, on);
+    return doubt || !own.lines.length ? none : openPullRequest(p, own, clone, o.db, on, opened);
   };
   if (may.length) clearFolders();
   for (const own of p.projects) {
     const { project, before, after, few, lines } = own;
-    ended({ project, before, after, changed: lines.length, few, ...(await work(own)) });
+    const what = { project, before, after, changed: lines.length, few };
+    // It is still to do, for its log; its number is kept from now on.
+    const opened = (/** @type {number} */ pr, /** @type {number} */ taken) => {
+      run.projects.push({ ...what, pr, doubt: null, why: null, taken });
+      report();
+    };
+    ended({ ...what, ...(await work(own, opened)) });
   }
   // A project NERV works in whose clone is not there was not read: it is named, never left out.
   const none = { before: 0, after: 0, changed: 0, few: 0, pr: null, taken: 0 };
