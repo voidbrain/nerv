@@ -73,7 +73,7 @@ for (const [language, words] of /** @type {const} */ ([
           misato: 'Not yet',
           kaji: 'Not built',
         },
-        count: 'Open: 4 · Part open: 6 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 6',
+        count: 'Open: 3 · Part open: 7 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 6',
         outside: 'With what belongs to no project:',
       },
     },
@@ -126,7 +126,7 @@ for (const [language, words] of /** @type {const} */ ([
           kaji: 'Da costruire',
         },
         count:
-          'Aperto: 4 · Aperto in parte: 6 · Bloccato: 1 · Non provato: 1 · In parte: 1 · In ritardo: 1 · Non noto: 1 · Coperto: 6',
+          'Aperto: 3 · Aperto in parte: 7 · Bloccato: 1 · Non provato: 1 · In parte: 1 · In ritardo: 1 · Non noto: 1 · Coperto: 6',
         outside: 'Con quello che non è di nessun progetto:',
       },
     },
