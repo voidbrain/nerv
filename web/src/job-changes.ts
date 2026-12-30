@@ -23,6 +23,7 @@ export interface JobChangesPick {
   index: number;
   path: string;
   view: FileViewKind;
+  line: number;
   seq: number;
 }
 
@@ -93,7 +94,7 @@ export interface JobChangesPick {
                     }
                   </p>
                 } @else if (shown(); as s) {
-                  <nerv-file-view [viewId]="codeId()" [file]="f" [texts]="s" [note]="s.hidden ? t().jcHiddenHere : ''" [forceView]="forcedView()" [sends]="sends">
+                  <nerv-file-view [viewId]="codeId()" [file]="f" [texts]="s" [note]="s.hidden ? t().jcHiddenHere : ''" [forceView]="forcedView()" [line]="pickedLine()" [sends]="sends">
                     <span bar class="bar-actions">
                       <bx-button variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
                       @if (cloudAllowed()) {
@@ -248,6 +249,7 @@ export class JobChanges {
   protected readonly failed = signal(false);
   protected readonly opened = signal<number | null>(null);
   protected readonly forcedView = signal<{ view: FileViewKind; seq: number } | null>(null);
+  protected readonly pickedLine = signal<number | null>(null);
   protected readonly note = signal('');
   protected readonly shown = signal<ShownTexts | null>(null);
   protected readonly sends = (lines: SelectedLines) => {
@@ -286,12 +288,13 @@ export class JobChanges {
           : changes.files.findIndex((f) => f.path === pick.path);
       if (idx < 0) return;
       this.handledPick = pick.seq;
-      untracked(() => this.openPicked(idx, pick.view, pick.seq));
+      untracked(() => this.openPicked(idx, pick.view, pick.line, pick.seq));
     });
   }
 
-  private openPicked(n: number, view: FileViewKind, seq: number): void {
+  private openPicked(n: number, view: FileViewKind, line: number, seq: number): void {
     this.forcedView.set({ view, seq });
+    this.pickedLine.set(line);
     if (this.opened() !== n) {
       this.opened.set(n);
       this.note.set('');
@@ -308,7 +311,10 @@ export class JobChanges {
     try {
       const changes = (await this.session.request(this.path(jobId))) as CodingJobChanges;
       if (jobId !== this.jobId()) return;
-      if (changes.head !== this.changes()?.head) this.opened.set(null);
+      if (changes.head !== this.changes()?.head) {
+        this.opened.set(null);
+        this.pickedLine.set(null);
+      }
       this.changes.set(changes);
     } catch {
       if (jobId === this.jobId()) this.failed.set(true);
@@ -318,6 +324,7 @@ export class JobChanges {
   protected toggle(n: number): void {
     const open = this.opened() !== n;
     this.forcedView.set(null);
+    this.pickedLine.set(null);
     this.opened.set(open ? n : null);
     this.note.set('');
     this.shown.set(null);

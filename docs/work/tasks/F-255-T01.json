@@ -4,11 +4,12 @@
   "parent": "F-255",
   "title": "Design: one Telegram supergroup for all base bots (docs/decisions/telegram-group.md)",
   "goal": "The owner talks to every base in one Telegram group and mutes noisy topics",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "docs/decisions/telegram-group.md answers: group versus broadcast channel (a channel has no conversation, considered for notices only), the topics map by notice kind and F-249 level, which base answers in the group (the one-channel authority; a reply or @mention addresses a base), the gate (the one group id and the owner's Telegram user id on messages and callbacks, anyone else ignored), privacy mode off, migration and the private chat kept as fallback",
     "Reviewed in a fresh context by a design reviewer; its fixes written in",
-    "2026-12-28, implemented (PR #2951): docs/decisions/telegram-group.md, reviewed in a fresh context against the code, its fixes written in. The owner's two questions are F-255-T02"
+    "2026-12-28, implemented (PR #2951): docs/decisions/telegram-group.md, reviewed in a fresh context against the code, its fixes written in. The owner's two questions are F-255-T02",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: docs/decisions/telegram-group.md answers each point of the first line and has the review with its fixes. The owner's approval is F-255-T02, building it T03 to T07."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,8 +35,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-21 at agent speed. Design note and fresh-context review. Not a measurement. Target 2026-12-22.",
-    "reviewed": "2026-12-28",
+    "basis": "Estimated 2026-12-21 at agent speed. Design note and fresh-context review. Not a measurement. Target 2026-12-22. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
@@ -56,6 +57,10 @@
     {
       "pr": 2954,
       "note": "lands it, twentieth group"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ]
 }

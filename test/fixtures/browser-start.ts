@@ -19,11 +19,15 @@ interface Started {
  */
 export async function startBrowser(
   program: string,
-  { before = [], waitsMs = [20_000, 45_000] }: { before?: string[]; waitsMs?: [number, number] } = {},
+  {
+    before = [],
+    waitsMs = [20_000, 45_000],
+    url = 'about:blank',
+  }: { before?: string[]; waitsMs?: [number, number]; url?: string } = {},
 ): Promise<Started & { endpoint: string }> {
   endLeft();
   for (const [attempt, waitMs] of waitsMs.entries()) {
-    const started = launch(program, before);
+    const started = launch(program, before, url);
     try {
       const { endpoint, said } = await door(started, waitMs);
       if (endpoint) return { ...started, endpoint };
@@ -71,7 +75,7 @@ function isAlive(pid: number): boolean {
   }
 }
 
-function launch(program: string, before: string[]): Started {
+function launch(program: string, before: string[], url: string): Started {
   const profile = mkdtempSync(join(tmpdir(), 'nerv-eval-browser-'));
   const child = spawn(
     program,
@@ -89,7 +93,7 @@ function launch(program: string, before: string[]): Started {
       '--remote-debugging-port=0',
       `--nerv-test=${process.pid}`,
       `--user-data-dir=${profile}`,
-      'about:blank',
+      url,
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );

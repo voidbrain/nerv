@@ -192,7 +192,7 @@ export function prBody(p: {
   const own = [
     p.actedBy,
     // F-192-T04: src/owner-answer.ts reads this line, and nothing lands while it stands.
-    ...(/^[^\w\n]{0,20}questions? for (you|the owner)\b/im.test(report)
+    ...(/^[^\S\n]*[^\w\n]{0,20}questions? for (you|the owner)\b/im.test(report)
       ? ["Waits for the owner: his answer to the questions in the job's report."]
       : []),
     ...(p.misfits.length

@@ -1,6 +1,8 @@
 /** F-174-T15: what the file window says of a database and while a file is edited; web/src/i18n.ts takes these in. */
 export const FILE_WINDOW_WORDS = {
   it: {
+    fwHere: 'Apri un terminale qui',
+    fwPaste: 'Incolla il suo percorso nel terminale',
     fwDatabase: 'Questo file è un database SQLite.',
     fwOpenDatabase: 'Apri come database',
     feEdit: 'Modifica',
@@ -54,6 +56,8 @@ export const FILE_WINDOW_WORDS = {
     fuProtected: 'Questa cartella o questo file è protetto: qui non si carica nulla.',
   },
   en: {
+    fwHere: 'Open a terminal here',
+    fwPaste: 'Paste its path in the terminal',
     fwDatabase: 'This file is a SQLite database.',
     fwOpenDatabase: 'Open as database',
     feEdit: 'Edit',

@@ -212,7 +212,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(
-            `document.querySelector('[data-testid="wg-lines-deps"] button').getAttribute('aria-checked') === 'true'`,
+            `document.querySelector('[data-testid="wg-lines-deps"] button').getAttribute('aria-checked') === 'true' && !!${river}.querySelector('bx-river .bx-wg-line')`,
             5000,
           );
           const lines = await evaluate(
@@ -265,8 +265,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-352-T03: the now line is first scrolled out of view and asserted so, then Now brings it back; with a Now
           // that does nothing the last wait fails.
           const nowInView = `(() => { const a = ${area}.getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`;
-          await evaluate(`${area}.scrollTop = ${area}.scrollHeight`);
-          await until(`!${nowInView}`, 5000);
+          // Scrolled again until it holds: the cards Stack all opened may still be growing.
+          await until(`(${area}.scrollTop = ${area}.scrollHeight, !${nowInView})`, 5000);
           assert.equal(await evaluate(nowInView), false, 'the now line is out of view before Now is pressed');
           assert.match(await evaluate(`${nowButton}.textContent.trim()`), words.toNow);
           await evaluate(`${nowButton}.click()`);
@@ -344,15 +344,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const stackedId = await evaluate(`${stacked}.querySelector('button').innerText.match(/F-\\d+-T\\d+/)[0]`);
           await evaluate(`${stacked}.querySelector('button').click()`);
           await until(
-            `document.querySelector('[data-testid="wg-detail-head"]')?.innerText.includes(${JSON.stringify(stackedId)})`,
+            `document.querySelector('[data-panel="step"] .bx-dock-bar')?.innerText.includes(${JSON.stringify(stackedId)})`,
             10000,
           );
 
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
-          // F-181-T10: the batch opens in the one group panel (🧱 Bricks bx-group-panel), its kind in words.
-          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), words.batch);
+          // F-181-T10: the batch opens in the one group panel (🧱 Bricks bx-group-panel), its kind in words. F-261
+          // (deliberate change): the dock's bar says it, once.
+          assert.match(await evaluate(`document.querySelector('[data-panel="batch"]').innerText`), words.batch);
           assert.match(
             await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`),
             new RegExp(`${words.since} ${today}`),
@@ -392,24 +393,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             5000,
           ).catch(() => {});
           const fit = await evaluate(`(() => {
-            const p = document.querySelector('[data-testid="rv-panel"]');
+            const p = document.querySelector('[data-panel="batch"]');
             p.scrollIntoView({ block: 'start' });
-            const list = p.querySelector('.bx-gp-steps');
-            const head = p.querySelector('.bx-gp-head');
+            const list = p.querySelector('.bx-dock-body');
+            const head = p.querySelector('.bx-dock-bar');
             const top = head.getBoundingClientRect().top;
             list.scrollTop = list.scrollHeight;
             return {
               inside: p.getBoundingClientRect().bottom <= innerHeight + 1,
               scrolls: list.scrollHeight > list.clientHeight + 1 && list.scrollTop > 0,
-              headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
               contained: getComputedStyle(list).overscrollBehaviorY === 'contain',
-              // F-181-T23: the panel shares the river's row, so it never ends below the river.
+              headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
+              // F-261-T02 (deliberate change): the dock's panel scrolls, under its bar. F-181-T23: it shares the river's row, so it never ends below the river.
               riverFits:
                 p.getBoundingClientRect().bottom <=
                 ${river}.querySelector('bx-river').getBoundingClientRect().bottom + 1,
             };
           })()`);
-          assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, contained: true, riverFits: true });
+          assert.deepEqual(fit, { inside: true, scrolls: true, contained: true, headStill: true, riverFits: true });
           // Back to the top of the view and the browser fixture's window.
           await evaluate(`document.querySelector('[data-testid="rv-panel"]').closest('.wg-view').scrollTop = 0`);
           await page('Emulation.setDeviceMetricsOverride', {
@@ -487,7 +488,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('[data-testid="rv-found"]').textContent.trim()`),
             words.found,
           );
-          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), /Q-01·2/);
+          assert.match(await evaluate(`document.querySelector('[data-panel="batch"]').innerText`), /Q-01·2/);
           await search('F-001-T99');
           await until(`/T99/.test(document.querySelector('[data-testid="rv-found"]').textContent)`, 5000);
           assert.equal(
@@ -496,7 +497,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // F-181-T25 (owner 2026-12-11, "close batch panel once i click out"): Escape and a click outside the batch
           // panel close it and give the focus back to the batch that opened it; another batch's click switches it.
-          const panelText = `document.querySelector('[data-testid="rv-panel"]')?.innerText ?? ''`;
+          const panelText = `document.querySelector('[data-panel="batch"]')?.innerText ?? ''`;
           const band = (b) => `${river}.querySelector('[data-batch-id="${b}"] button')`;
           await evaluate(`${band('q1-b2')}.focus()`);
           await evaluate(
@@ -546,9 +547,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${band('q1-b2')}.click()`);
           await until(`/Q-01·2/.test(${panelText})`, 5000);
 
-          // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting. F-181-T17: it sits in the
-          // Run block on top of the plan column, which the batch panel takes the place of: close the panel first.
-          await evaluate(`document.querySelector('[data-testid="rv-tools"]').click()`);
+          // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting. F-261-T01: it sits in the
+          // dock's Run panel, folded until its bar is pressed.
+          await evaluate(`document.querySelector('[data-panel="run"] .bx-dock-title').click()`);
           await until(`!!document.querySelector('[data-testid="rv-run"] [data-testid="rv-queues"]')`, 5000);
           // F-181-T38 (the approved mock): the Run row's ⋯ sets the queues in parallel, in place of a select.
           const queues = async (n) => {
@@ -563,6 +564,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(store.forecastSettings().get().queues, 3, 'saved as the Timeline setting');
           await queues(2);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
+          await evaluate(`document.querySelector('[data-panel="run"] .bx-dock-title').click()`);
           await evaluate(`${band('q1-b2')}.click()`);
           await until(`/Q-01·2/.test(${panelText})`, 5000);
           await evaluate(AXE_SOURCE);
@@ -574,9 +576,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // F-181-T13: with no batch open, the right column is the plan: the calendar in its day-cell look with the
           // Nights and Me toggles (both on), the picked day's slots under it and Planned, each slot kept or planned in
           // words; a slot opens the group panel there and Back returns.
-          await evaluate(
-            `document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`,
-          );
+          await evaluate(`document.querySelector('[data-panel="batch"] .bx-dock-bar > bx-icon-button button').click()`);
           const plan = `document.querySelector('[data-testid="rv-plan"]')`;
           await until(`!!${plan}?.querySelector('bx-calendar .bx-cal-grid.bx-calendar-planner')`, 5000);
           // F-181-T26: the toggles are Bricks switches (bx-toggle), no native toggle buttons.
@@ -600,8 +600,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${plan}.querySelectorAll('[data-cal-night]').length > 0`, 5000);
           // F-181-T26 and B-326 (owner 2026-12-11: "keep calendar always on, scroll only section", "reserve plus zone
           // for the day selected so the queue dont move"; this replaces one cut line per slot with its title): each
-          // slot is a bx-step-card row with its whole text, wrapped, nothing cut; the column has a frame like the batch
-          // panel's; the calendar stays put while the sections scroll; the day's zone is there before a day is picked.
+          // slot is a bx-step-card row with its whole text, wrapped, nothing cut; the calendar stays put while the sections scroll. F-261-T01
+          // (deliberate change): the day's zone comes with the picked day, in the dock whose height never changes.
           const slots = await evaluate(
             `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] bx-step-card[data-testid="rv-slot"]')].map((c) => [c.innerText.replace(/\\s+/g, ' '), [...c.querySelectorAll('*')].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')])`,
           );
@@ -610,23 +610,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             assert.ok(text.includes(words.slotKept) || text.includes(words.slotPlanned), text);
             assert.equal(cut, false, `nothing cut: ${text}`);
           }
-          const frame = await evaluate(
-            `(() => { const f = getComputedStyle(${plan}.querySelector('[data-testid="rv-plan-frame"] .bx-card')); return [f.borderTopStyle, parseFloat(f.borderTopLeftRadius) > 0]; })()`,
-          );
-          // F-181-T38 (the approved mock): the calendar is a Bricks card, today picked on open.
-          assert.deepEqual(frame, ['solid', true], "the calendar card's frame");
-          assert.doesNotMatch(
-            await evaluate(`${plan}.querySelector('[data-testid="rv-plan-day"]').innerText`),
-            words.pickDay,
-            'today is picked on open',
-          );
-          const scroller = `${plan}.querySelector('[data-testid="rv-plan-scroll"]')`;
-          assert.equal(await evaluate(`getComputedStyle(${scroller}).overflowY`), 'auto', 'the sections scroll');
           assert.equal(
-            await evaluate(`${scroller}.contains(${plan}.querySelector('bx-calendar'))`),
+            await evaluate(`!!${plan}.querySelector('[data-testid="rv-plan-day"]')`),
             false,
-            'the calendar is not in the scrolling part',
+            'no day picked',
           );
+          const scroller = `${plan}.querySelector('[data-panel="planned"] .bx-dock-body')`;
+          assert.equal(await evaluate(`getComputedStyle(${scroller}).overflowY`), 'auto', 'the sections scroll');
           const calTop = `${plan}.querySelector('bx-calendar').getBoundingClientRect().top`;
           const top0 = await evaluate(calTop);
           await evaluate(`${scroller}.scrollTop = ${scroller}.scrollHeight`);
@@ -645,24 +635,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(await evaluate(queuesAt), before, 'picking a day moves no queue');
           // F-181-T26 (owner: "once i click a day i cannot deselect"; 🧱 Bricks 0.25.0, B-042): a second click clears it.
           await evaluate(`${plan}.querySelector('[data-cal-day="${nightDay}"] .bx-cal-daybtn').click()`);
-          await until(`${plan}.querySelector('[data-testid="rv-plan-day"]').innerText.match(${words.pickDay})`, 5000);
+          await until(`!${plan}.querySelector('[data-testid="rv-plan-day"]')`, 5000);
           await evaluate(`${plan}.querySelector('[data-cal-day="${nightDay}"] .bx-cal-daybtn').click()`);
           await until(
             `(${plan}.querySelector('[data-testid="rv-plan-day"]')?.innerText ?? '').includes(${JSON.stringify(words.nightWord)})`,
             5000,
           );
-          // The expand control widens the column and narrows it back, kept on this device.
-          const width = `${plan}.getBoundingClientRect().width`;
-          const narrowW = await evaluate(width);
-          const wide = `${plan}.querySelector('[data-testid="rv-plan-wide"] button')`;
-          assert.equal(await evaluate(`${wide}.getAttribute('aria-label')`), words.widen);
-          await evaluate(`${wide}.click()`);
-          await until(`${width} > ${narrowW} + 50`, 5000);
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.planWide')`), 'true');
-          await evaluate(`${wide}.click()`);
-          await until(`${width} === ${narrowW}`, 5000);
-          // F-181-T17: the Run block above leaves the sections less room: axe reads them from the top of their scroll.
-          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-scroll"]').scrollTop = 0`);
+          // axe reads the sections from the top of their scroll.
+          await evaluate(`${scroller}.scrollTop = 0`);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="rv-plan"]')),
             { violations: [], undecided: [] },
@@ -672,11 +652,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...${plan}.querySelectorAll('[data-testid="rv-plan-day"] [data-testid="rv-slot"] button')].find((b) => b.innerText.includes(${JSON.stringify(words.nightWord)})).click()`,
           );
           await until(`!!${plan}.querySelector('[data-testid="group-panel"]')`, 5000);
-          assert.match(await evaluate(`${plan}.querySelector('[data-testid="group-panel"]').innerText`), words.night);
-          // B-325-T01: Back is a text button with an arrow; the X says Close.
-          const back = `[...${plan}.querySelectorAll('[data-testid="group-panel"] .bx-gp-actions button')].find((b) => b.innerText.trim() === '← ' + ${JSON.stringify(words.back)})`;
-          assert.equal(await evaluate(`!!(${back})`), true);
-          await evaluate(`${back}.click()`);
+          assert.match(await evaluate(`${plan}.querySelector('[data-panel="slot"]').innerText`), words.night);
+          // F-261 (deliberate change): its kind is in the dock's bar, once. T02: the plan stays under the slot's panel, so there is no Back; its Close shuts it.
+          await evaluate(`${plan}.querySelector('[data-panel="slot"] .bx-dock-bar > bx-icon-button button').click()`);
           await until(
             `!!${plan}.querySelector('bx-calendar') && !${plan}.querySelector('[data-testid="group-panel"]')`,
             5000,

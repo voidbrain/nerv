@@ -102,7 +102,7 @@ import { Session } from './session.ts';
 import { ownerLegend, ownerMarks } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
-import { procedureColumn } from './procedure-icon.ts';
+import { optInColumn, procedureColumn } from './procedure-icon.ts';
 import { RolesMap } from './roles-map.ts';
 import { rolesTitle } from './roles-words.ts';
 import { RulesMap } from './rules-map.ts';
@@ -1259,7 +1259,6 @@ export class SummaryPanel {
   /** F-198-T05: the table's sort: the rows below are put in its order by value, not by the cells' words. */
   protected readonly areaSort = signal<TableSort | null>(null);
   private readonly forecast = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
-  /** F-258-T10: why no area says when it starts or ends. */
   protected readonly noDate = computed(() => noDateText(this.forecast(), this.language.lang()));
   /** F-198-T04: each macro-area's subtotal row, then its areas; F-198-T09: sorted by a value or a name, one list. */
   protected readonly areaRows = computed((): TableRow[] => {
@@ -1866,15 +1865,15 @@ export class SummaryPanel {
       { id: 'open', label: t.smOpenSteps, sortable: true, align: 'end', hint: t.smOpenHint },
       { id: 'yours', label: t.smYours, sortable: true, align: 'end', hint: t.smYoursHint },
       { id: 'runway', label: t.smRunway, sortable: true, align: 'end', hint: t.smRunwayHint },
-      { id: 'harness', label: t.smHarness, sortable: true, hint: t.smHarnessHint },
-      { id: 'bricks', label: 'Bricks', sortable: true, hint: t.smBricksHint },
+      { id: 'harness', label: t.smHarness, sortable: true, align: 'center', hint: t.smHarnessHint },
+      { id: 'bricks', label: 'Bricks', sortable: true, align: 'center', hint: t.smBricksHint },
       ...(audited ? [] : [{ id: 'audit', label: t.smLastAudit, sortable: true, hint: t.smAuditHint }]),
       ...this.procedures().map((c) =>
         procedureColumn(c.kind, this.kindName(c.kind), !c.shared, this.procedureHint(c.kind)),
       ),
       // F-166-T38: a column per harness opt-in, its name and what it does on hover.
       ...(this.rows().some((r) => r.harnessOptIns)
-        ? optInColumns.map((k) => ({ id: `o:${k}`, label: this.optName(k), sortable: true, hint: this.optHelp(k) }))
+        ? optInColumns.map((k) => optInColumn(k, this.optName(k), this.optHelp(k)))
         : []),
     ];
   });

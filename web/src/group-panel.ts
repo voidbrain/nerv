@@ -1,5 +1,14 @@
 import { queueName } from '../../src/queue-runs.ts';
-import { Component, computed, inject, input, output, viewChild, type TemplateRef } from '@angular/core';
+import {
+  Component,
+  booleanAttribute,
+  computed,
+  inject,
+  input,
+  output,
+  viewChild,
+  type TemplateRef,
+} from '@angular/core';
 import {
   BxCopyBlock,
   BxDisclosure,
@@ -34,7 +43,8 @@ import { workingShort } from './working-words.ts';
       class="gp-panel"
       data-testid="group-panel"
       [attr.data-group]="group().id"
-      [kind]="kind()"
+      [docked]="docked()"
+      [kind]="docked() ? '' : kind()"
       [heading]="heading()"
       [meta]="meta()"
       [steps]="steps()"
@@ -100,6 +110,8 @@ export class GroupPanel {
   readonly paste = input<ReadonlyMap<string, readonly string[]>>(new Map());
   /** F-216-T05: the job that runs a step, by step ID: its ticks stand on the step's row and open it. */
   readonly jobs = input<ReadonlyMap<string, CodingJobSummary>>(new Map());
+  /** F-261: in the River's dock, whose bar says the kind and which one it is, with the frame and Close. */
+  readonly docked = input(false, { transform: booleanAttribute });
   readonly stepOpen = output<string>();
   readonly closed = output<void>();
 
@@ -170,7 +182,7 @@ export class GroupPanel {
     const n = g.steps.length;
     if (g.kind === 'batch') {
       const parts = [
-        t.rvQueue.replace('{n}', queueName(g.queue)),
+        ...(this.docked() ? [] : [t.rvQueue.replace('{n}', queueName(g.queue))]),
         t.rvSteps.replace('{n}', String(n)),
         t.rvDoneOf.replace('{n}', String(g.done)).replace('{total}', String(n)),
         `${g.hoursLeft} ${t.rvHoursLeft}`,
@@ -182,7 +194,9 @@ export class GroupPanel {
     }
     const length = g.kind === 'session' ? t.gpMinutes.replace('{n}', String(g.minutes)) : `${g.hours} h`;
     const state = g.kind === 'session' ? [g.kept ? t.gpKept : t.gpProposed] : [];
-    return [...state, length, t.rvSteps.replace('{n}', String(n))];
+    // The dock's bar has the day alone.
+    const from = this.docked() ? [formatDate(new Date(g.start).toISOString(), this.language()).time] : [];
+    return [...from, ...state, length, t.rvSteps.replace('{n}', String(n))];
   });
   protected readonly steps = computed<StepCardItem[]>(() => {
     const t = this.t();

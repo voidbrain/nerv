@@ -1,15 +1,14 @@
 // @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import WebSocket from 'ws';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { axeRun, textContrast } from './fixtures/axe.mjs';
+import { startBrowser, stopBrowser } from './fixtures/browser-start.ts';
 import { testChrome } from '../tools/test-chrome.mjs';
 const require = createRequire(import.meta.url);
 /** axe found nothing: no violation and no colour contrast it could not decide (B-154). */
@@ -35,7 +34,6 @@ test(
       'dedicated development port',
     );
     assert.ok(chrome, 'Install Chrome/Chromium or set CHROME_BIN. Run npm run build first.');
-    const profile = mkdtempSync(join(tmpdir(), 'nerv-browser-'));
     const artifacts = process.env.NERV_BROWSER_ARTIFACTS;
     if (artifacts) mkdirSync(artifacts, { recursive: true });
     const store =
@@ -82,48 +80,14 @@ test(
     });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-    const child = spawn(
-      chrome,
-      [
-        '--headless',
-        '--use-mock-keychain',
-        '--password-store=basic',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-features=MacAppCodeSignClone', // B-559
-        ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-        '--remote-debugging-port=0',
-        `--user-data-dir=${profile}`,
-        'about:blank',
-      ],
-      { stdio: ['ignore', 'ignore', 'pipe'] },
-    );
+    let started;
     let ws;
     const pending = new Map();
     let serial = 0;
     const errors = [];
     try {
-      const endpoint = await new Promise((done, fail) => {
-        let output = '';
-        const timer = setTimeout(() => fail(new Error('Chrome startup timed out: ' + output)), 45000);
-        child.once('error', (e) => {
-          clearTimeout(timer);
-          fail(e);
-        });
-        child.once('exit', (code) => {
-          clearTimeout(timer);
-          fail(new Error('Chrome exited: ' + code));
-        });
-        child.stderr.on('data', (chunk) => {
-          output = (output + chunk).slice(-4000);
-          const match = /DevTools listening on (ws:\/\/\S+)/.exec(output);
-          if (match) {
-            clearTimeout(timer);
-            done(match[1]);
-          }
-        });
-      });
-      ws = new WebSocket(endpoint);
+      started = await startBrowser(chrome);
+      ws = new WebSocket(started.endpoint);
       await new Promise((done, fail) => {
         ws.once('open', done);
         ws.once('error', fail);
@@ -646,22 +610,12 @@ test(
       }
       pending.clear();
       ws?.terminate();
-      if (child.exitCode === null) {
-        await new Promise((/** @type {(value?: unknown) => void} */ done) => {
-          const timer = setTimeout(() => child.kill('SIGKILL'), 2000);
-          child.once('exit', () => {
-            clearTimeout(timer);
-            done();
-          });
-          child.kill();
-        });
-      }
+      if (started) await stopBrowser(started);
       await new Promise((done) => {
         server.close(done);
         server.closeAllConnections();
       });
       store.close();
-      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   },
 );

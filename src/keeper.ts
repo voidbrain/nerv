@@ -220,10 +220,13 @@ export class KeeperStore<K extends string = FindingKind> {
     this.scope = scope;
     if (scope.prefix !== null && !/^[a-z]+:$/.test(scope.prefix)) throw new Error('Invalid keeper scope.');
     this.own = scope.prefix === null ? "project NOT LIKE '%:%'" : `project LIKE '${scope.prefix}%'`;
-    db.exec(`CREATE TABLE IF NOT EXISTS keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,main TEXT,PRIMARY KEY(project,kind));
+    // B-444-T12: the look at the columns and the ALTER are one write, or two processes both add the column.
+    transaction(db, () => {
+      db.exec(`CREATE TABLE IF NOT EXISTS keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,main TEXT,PRIMARY KEY(project,kind));
    CREATE TABLE IF NOT EXISTS keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL,PRIMARY KEY(project,kind,subject));`);
-    const columns = db.prepare('PRAGMA table_info(keeper_readings)').all() as { name: string }[];
-    if (!columns.some((c) => c.name === 'main')) db.exec('ALTER TABLE keeper_readings ADD COLUMN main TEXT');
+      const columns = db.prepare('PRAGMA table_info(keeper_readings)').all() as { name: string }[];
+      if (!columns.some((c) => c.name === 'main')) db.exec('ALTER TABLE keeper_readings ADD COLUMN main TEXT');
+    });
   }
 
   /**
