@@ -7,7 +7,16 @@ import { hostname } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdsKeys, inside } from './file-names.ts';
-import { FilesRefused, openReal, placePath, resolved, shownFile, type Asked, type FileRoots } from './files.ts';
+import {
+  FilesRefused,
+  openReal,
+  otherName,
+  placePath,
+  resolved,
+  shownFile,
+  type Asked,
+  type FileRoots,
+} from './files.ts';
 import type { FileLinked, FilePicture, LinkTarget } from './files-view.ts';
 
 /** A program that breaks its own lines leaves some readings open: as many as Bricks' terminal gives, with some to spare. */
@@ -65,7 +74,9 @@ export async function findLinked(roots: FileRoots, targets: readonly LinkTarget[
         throw holdsKeys(at.path) && e.code === 'ENOENT' ? new FilesRefused('not-shown') : e;
       });
       if ((await stat(path)).isDirectory()) return { ...at, kind: 'folder' };
-      await resolved(roots, at, 'file');
+      const file = await resolved(roots, at, 'file');
+      // Nor is a second name told of a file that would not open by it.
+      if (otherName(await stat(file.path), file.path, file.k)) throw new FilesRefused('not-shown');
       return { ...at, kind: 'file', ...(line && { line }) };
     } catch (e) {
       const { code } = e as NodeJS.ErrnoException;
@@ -87,11 +98,14 @@ const PICTURES: [type: string, begins: RegExp][] = [
 /** A picture by its first bytes, whatever its name says; its text is not looked for secrets, since it has none. */
 export async function readShownPicture(roots: FileRoots, asked: Asked): Promise<FilePicture> {
   const path = await shownFile(roots, asked);
+  const { k } = await resolved(roots, asked, 'file');
   const name = basename(path);
   const file = await openReal(path);
   try {
     const info = await file.stat();
     if (!info.isFile()) return { name, missing: 'binary' };
+    // Asked again of the open file: it may have been swapped since.
+    if (otherName(info, path, k)) throw new FilesRefused('not-shown');
     if (info.size > MAX_PICTURE) return { name, missing: 'large', size: info.size };
     const bytes = Buffer.alloc(info.size);
     let read = 0;

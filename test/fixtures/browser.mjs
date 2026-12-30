@@ -14,11 +14,11 @@ process.env.NERV_WORK_USAGE_STORE=usageStore;
 process.once('exit',()=>rmSync(usageStore,{recursive:true,force:true}));
 /**
  * @param {(tools: any) => Promise<unknown>} work
- * @param {{ before?: string[], profile?: string }} [options] more arguments for Chrome, such as `--screen-info`
- * (F-174-T46); a profile folder of the test's own, to start the same browser again (F-130-T59)
+ * @param {{ before?: string[], profile?: string, chrome?: string }} [options] more arguments for Chrome, such as
+ * `--screen-info` (F-174-T46); a profile folder of the test's own, to start the same browser again (F-130-T59); and
+ * another browser than the tests' own
  */
-export async function browser(work,{before=[],profile}={}){
- const chrome=testChrome();
+export async function browser(work,{before=[],profile,chrome=testChrome()}={}){
  if(!chrome)throw Error('Chrome/Chromium required');
  const started=await startBrowser(chrome,{before,profile});
  let ws,serial=0;const pending=new Map(),errors=[],network=[],handlers=[];

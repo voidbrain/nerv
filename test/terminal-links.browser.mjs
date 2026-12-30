@@ -30,7 +30,7 @@ const WORDS = {
       `NERV does not show ${x}: it is outside the folders it may show, or it may hold keys.`,
     gone: (/** @type {string} */ x) => `${x} is not there, or not any more.`,
     kind: 'NERV does not open this kind of address: javascript:alert(1)',
-    apart: 'Shown without its scripts, so that it reaches neither the network nor NERV: what they draw is missing.',
+    apart: 'Shown without its scripts and what it would load from the network; its links lead nowhere.',
   },
   it: {
     links: 'Link',
@@ -41,7 +41,8 @@ const WORDS = {
       `NERV non mostra ${x}: è fuori dalle cartelle che può mostrare, o può contenere chiavi.`,
     gone: (/** @type {string} */ x) => `${x} non c’è, o non più.`,
     kind: 'NERV non apre questo tipo di indirizzo: javascript:alert(1)',
-    apart: 'Mostrata senza i suoi script, così non raggiunge né la rete né NERV: quello che disegnano manca.',
+    apart:
+      'Mostrata senza i suoi script e senza quello che caricherebbe dalla rete; i suoi link non portano da nessuna parte.',
   },
 };
 const PNG = Buffer.from(

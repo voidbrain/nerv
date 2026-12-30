@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { BxFloatingPanel, BxIconButton } from '@voidbrain/bricks/components';
+import { shownName } from '../../src/files-view.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
@@ -41,7 +42,7 @@ export class LinkedFile {
   private readonly opener = inject(TerminalOpener);
   private readonly editor = viewChild(FileWindow);
   protected readonly at = signal<(FileAt & { line: number | null; folder?: true }) | null>(null);
-  protected readonly name = computed(() => this.at()?.path.split('/').at(-1) || this.at()?.place || '');
+  protected readonly name = computed(() => shownName(this.at()?.path.split('/').at(-1) || this.at()?.place || ''));
   protected readonly width = Math.min(900, innerWidth - 16);
   protected readonly height = Math.max(240, innerHeight - 80);
 

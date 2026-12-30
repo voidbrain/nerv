@@ -1,7 +1,7 @@
 /** B-647-T06: what a path printed in a terminal opens, a picture's bytes, and an HTML file as a page. All of it invented. */
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -135,6 +135,15 @@ test('what the tree hides stays closed, whatever a program prints', async (t) =>
     assert.throws(() => linkTargets(bad), refused('not-shown'));
 });
 
+test('a second name of a file is not found where the file itself would not open', async (t) => {
+  const { home, find } = mac(t);
+  linkSync(join(home, '.ssh/config'), join(home, 'code/notes.txt'));
+  await assert.rejects(find('~/code/notes.txt'), refused('not-shown'));
+  // In a project package managers link files so.
+  linkSync(join(home, 'code/relay/docs/plan.md'), join(home, 'code/relay/docs/same.md'));
+  assert.equal((await find('~/code/relay/docs/same.md')).path, 'docs/same.md');
+});
+
 test('a picture comes by its bytes, not by its name, and by the same rules', async (t) => {
   const { put, roots } = mac(t);
   const picture = (path: string) => filesApart('picture', roots, { place: 'home', path });
@@ -160,6 +169,45 @@ test('a Markdown file made to be slow is drawn in no time', () => {
   const from = performance.now();
   for (const text of ['['.repeat(256_000), '[a]('.repeat(64_000), `|a|\n${' '.repeat(64_000)}x`]) renderMarkdown(text);
   assert.ok(performance.now() - from < 2000);
+});
+
+test('a link of Markdown whose words are another address says where it leads', () => {
+  const drawn = (text: string) => renderMarkdown(text).replace(/<[^>]*>/g, '');
+  assert.equal(
+    drawn('[https://bank.example/in](https://away.example/x)'),
+    'https://bank.example/in (https://away.example)',
+  );
+  assert.equal(drawn('[**bank.example**](http://away.example:81/x)'), 'bank.example (http://away.example:81)');
+  assert.equal(drawn('[bank.example](//away.example/x)'), 'bank.example (https://away.example)');
+  assert.equal(drawn('[away.example](https://away.example.org)'), 'away.example (https://away.example.org)');
+  assert.equal(
+    drawn('[https://bank.example/](https://bank.example@away.example)'),
+    'https://bank.example/ (https://away.example)',
+  );
+  assert.equal(
+    drawn('[away.example, or bank.example](https://away.example)'),
+    'away.example, or bank.example (https://away.example)',
+  );
+  assert.equal(
+    drawn('[b\u0430nk.example](https://b\u0430nk.example)'),
+    `b\u0430nk.example (${new URL('https://b\u0430nk.example').origin})`,
+  );
+  for (const plain of [
+    '[away.example](https://away.example/x)',
+    '[https://away.example/x?a=1&b=2](https://away.example/y)',
+    '[Notes](https://away.example)',
+    '[plan.md](docs/plan.md)',
+  ])
+    assert.equal(drawn(plain).includes('('), false, plain);
+  for (const words of ['The plan, part 2 (B-647)', 'Don’t', '“The plan”', 'and/or', 'Perché no?', '計画', 'תוכנית'])
+    assert.equal(drawn(`[${words}](https://away.example)`), words);
+  // Words made to look like an address.
+  for (const words of [
+    ...['bank\uFF0Eexample', 'bank\u2024example', 'ba\u200Bnk', 'bank\u3002example', 'bank\uA4F8example'],
+    ...['bank\u0660example', 'bank:81', 'me@bank', '**bank**.example'],
+  ])
+    assert.ok(drawn(`[${words}](https://away.example)`).endsWith(' (https://away.example)'), words);
+  assert.equal(drawn('[a\u202Eb](https://away.example)'), 'a\u2039U+202E\u203Ab (https://away.example)');
 });
 
 test('an address of a page opens once, and not for long', () => {
@@ -237,7 +285,7 @@ test('over HTTP: only the owner’s own sign-in gets a page, and it comes with a
   const { ticket } = (await call('files/page', session, page)).body;
   const shown = await fetch(`${base}files/page?ticket=${ticket}`);
   assert.equal(shown.status, 200);
-  assert.equal(await shown.text(), '<p>[redacted]</p>');
+  assert.equal(await shown.text(), '<html><head></head><body><p>[redacted]</p></body></html>');
   const policy = shown.headers.get('content-security-policy')!.split('; ');
   for (const rule of ['sandbox', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"])
     assert.ok(policy.includes(rule), rule);

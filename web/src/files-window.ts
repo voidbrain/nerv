@@ -23,7 +23,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
 import { DATABASE_NAME } from '../../src/database-view.ts';
-import type { FileListing, FilePlace } from '../../src/files-view.ts';
+import { shownName, type FileListing, type FilePlace } from '../../src/files-view.ts';
 import { hostOf } from '../../src/terminal-windows.ts';
 import { droppedUploadFiles, isExternalFileDrag, runFileUploads, type UploadTarget } from './files-upload.ts';
 import { Language } from './language.ts';
@@ -324,12 +324,12 @@ export class FilesWindow {
 
   private entry(path: string, name: string): FileTreeEntry {
     const read = this.listed()[path];
-    if (!read) return { path, name, kind: 'folder' };
+    if (!read) return { path, name: shownName(name), kind: 'folder' };
     const entries = 'failed' in read ? [] : read.entries;
     const line = this.line(read, name);
     return {
       path,
-      name,
+      name: shownName(name),
       kind: 'folder',
       children: [
         ...entries.map((e) =>
@@ -344,9 +344,10 @@ export class FilesWindow {
   }
   /** On another computer a file's size and day stand after its name, and a link says that it is one. */
   private row({ name, kind, size, day }: FileListing['entries'][number]): string {
-    const short = truncateMiddle(name, MAX_NAME);
+    const whole = shownName(name);
+    const short = truncateMiddle(whole, MAX_NAME);
     if (kind === 'link') return `${short} · ${this.t().fwLinkRow}`;
-    if (size === undefined || !day) return name;
+    if (size === undefined || !day) return whole;
     const lang = this.language.lang();
     return [short, bytes(size, lang), formatDate(day, lang).short].join(' · ');
   }
@@ -575,5 +576,5 @@ export function filesProblem(e: unknown, t: ReturnType<Language['t']>, at: FileA
     wordOf(e, t) ??
     { 0: t.tmOffline, 403: t.fwNotShown, 404: t.fwGone, 503: t.fwUnread, 504: t.fwSilent }[statusOf(e)] ??
     (e as Error).message;
-  return why.replace('{name}', () => name);
+  return why.replace('{name}', () => shownName(name));
 }

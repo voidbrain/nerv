@@ -256,7 +256,7 @@ export async function filesOfProject(
 }
 
 /** The same file may have a name in a closed folder too; in a repository package managers link files so. */
-const otherName = (info: Stats, path: string, k: Known): boolean =>
+export const otherName = (info: Stats, path: string, k: Known): boolean =>
   info.isFile() && info.nlink > 1 && !projectOf(path, k);
 
 /** Opens a real path with no link followed anywhere in it, and never waits on a pipe. */

@@ -1,8 +1,36 @@
-const escapeHtml = (s: string) =>
+import { shownName } from './files-view.ts';
+
+export const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /** http(s), mailto, or a target with no scheme at all (relative path or anchor). */
 const safeHref = (href: string) => /^(https?|mailto):/i.test(href) || !/^[^/?#]*:/.test(href);
+
+const unescaped = (s: string) =>
+  s.replace(/&(?:lt|gt|quot|#39|amp);/g, (e) => ({ '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[e] ?? '&');
+
+/**
+ * Words that are plainly no address: between two letters or digits stands nothing but a blank or a mark that is common in
+ * a sentence. Anything else could pass for the dot of an address, some letters and digits of other scripts too, and a
+ * character that is not seen could hide one.
+ */
+const plainWords = (said: string): boolean =>
+  !/[\p{Default_Ignorable_Code_Point}\p{C}\p{Lm}]|(?![0-9])\p{N}|[\p{L}\p{N}]\p{M}*[^\p{L}\p{N}\p{M}\s\-'’_,&+()"“”«»/]/u.test(
+    said.replace(/[.:;!?…]+(?=\s|$)/g, ''),
+  );
+
+/** What stands after the words of a web link: where it leads, unless they say just that or are plainly no address. */
+function leads(words: string, href: string): string {
+  const url = /^(?:https?:|[\\/]{2})/i.test(href) ? URL.parse(unescaped(href), 'https://nerv.invalid') : null;
+  if (!url) return '';
+  const said = unescaped(words.replace(/<[^>]*>/g, ''))
+    .trim()
+    .toLowerCase();
+  const start = [url.origin, url.host].find((x) => said.startsWith(x));
+  const rest = start && said.slice(start.length);
+  const same = rest !== undefined && /^(?:[/?#]\S*)?$/.test(rest) && !rest.includes('://');
+  return same || plainWords(said) ? '' : ` (${escapeHtml(url.origin)})`;
+}
 
 /**
  * Inline markup on already escaped text: code, bold, italic and links with a safe target only. The parts of a link have
@@ -14,7 +42,7 @@ function inline(escaped: string): string {
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
     .replace(/\[([^[\]]{1,1000})\]\(([^()\s]{1,2000})\)/g, (_, text: string, href: string) =>
-      safeHref(href) ? `<a href="${href}" rel="noopener noreferrer">${text}</a>` : text,
+      safeHref(href) ? `<a href="${href}" rel="noopener noreferrer">${shownName(text)}${leads(text, href)}</a>` : text,
     );
 }
 

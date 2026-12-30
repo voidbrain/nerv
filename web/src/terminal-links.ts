@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { BxButton, BxMenu } from '@voidbrain/bricks/components';
 import type { TerminalLink } from '@voidbrain/bricks/terminal';
+import { shownName } from '../../src/files-view.ts';
 import { Language } from './language.ts';
 import { LinkFollow, linkName } from './link-follow.ts';
 
@@ -62,7 +63,7 @@ export class TerminalLinks {
   async follow({ kind, text, targets }: TerminalLink): Promise<void> {
     this.said.set('');
     if (kind !== 'file') return this.said.set(this.to.web(targets[0]!.target));
-    if (this.remote()) return this.said.set(this.t().tmLinkThere.replace('{name}', () => text));
+    if (this.remote()) return this.said.set(this.t().tmLinkThere.replace('{name}', () => shownName(text)));
     const found = await this.to.find(targets, text);
     if (typeof found === 'string') this.said.set(found);
     else this.to.show(found);

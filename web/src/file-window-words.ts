@@ -8,7 +8,8 @@ export const FILE_WINDOW_WORDS = {
     fpHow: 'Come mostrare il file',
     fpPage: 'Pagina',
     fpText: 'Testo',
-    fpApart: 'Mostrata senza i suoi script, così non raggiunge né la rete né NERV: quello che disegnano manca.',
+    fpApart:
+      'Mostrata senza i suoi script e senza quello che caricherebbe dalla rete; i suoi link non portano da nessuna parte.',
     fpNoPicture: 'Questo file non è un’immagine che NERV sa mostrare.',
     fpLargePicture: 'Questa immagine è troppo grande per mostrarla qui (oltre 10 MB).',
     fpClose: 'Chiudi il file',
@@ -70,7 +71,7 @@ export const FILE_WINDOW_WORDS = {
     fpHow: 'How to show the file',
     fpPage: 'Page',
     fpText: 'Text',
-    fpApart: 'Shown without its scripts, so that it reaches neither the network nor NERV: what they draw is missing.',
+    fpApart: 'Shown without its scripts and what it would load from the network; its links lead nowhere.',
     fpNoPicture: 'This file is not a picture that NERV can show.',
     fpLargePicture: 'This picture is too large to show here (over 10 MB).',
     fpClose: 'Close the file',

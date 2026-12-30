@@ -6,7 +6,7 @@
   "goal": "A drawing that its script draws shows whole",
   "status": "planned",
   "acceptance": [
-    "B-647-T06 shows an HTML file without its scripts: a security review proved that Chromium lets a script send over WebRTC whatever the policy of the page says (it does not know the webrtc directive), so a page could send out its own text and look for devices at home",
+    "B-647-T06 shows an HTML file without its scripts: a security review proved that Chromium lets a script send over WebRTC whatever the policy of the page says (it does not know the webrtc directive), so a page could send out its own text and look for devices at home. Since the second security reading the page also goes out without what loads and with links that lead nowhere (src/page-clean.ts): the choice says whether a page with scripts keeps those out",
     "The owner chooses first: a press per page that runs its scripts, with words that it can then reach the network; or scripts only in folders the owner names; or none. Never the token, API or storage of NERV, as now",
     "test/terminal-links.browser.mjs has the WebRTC case: it changes only with the choice of the owner"
   ],

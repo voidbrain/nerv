@@ -1,11 +1,14 @@
 /**
  * B-647-T06: an HTML file of this Mac shown as a page, in a frame of the file window. It may be anyone's: a program wrote
- * it. So it is served with a policy of its own, on an address that opens once:
+ * it. So what makes a browser act is taken out of it first (src/page-clean.ts): elements that load, run or send, and where
+ * its links lead. A policy alone does not do that: a browser opens some connections, for a hint in the page or a press on
+ * a link, without asking it. Then it is served with a policy of its own, on an address that opens once:
  * - `sandbox`: it runs no script, sends no form, opens no window and has an origin of its own. In the header, so it
  *   holds without the frame too. No policy keeps a script from the network: Chromium sends over WebRTC whatever it says;
- * - nothing from the network: no request, picture, font, frame or form but what stands in the file itself;
+ * - no request, picture, font, frame or form but what stands in the file itself;
  * - only NERV's own pages may frame it, and NERV's own policy keeps the frame from going to another site.
- * The text is what src/files.ts gives the page for the same file, its secrets hidden.
+ * The text is what src/files.ts gives the page for the same file, its secrets hidden. test/file-page-network.browser.mjs
+ * counts the connections of such a page.
  */
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';

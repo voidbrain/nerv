@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { truncateMiddle } from '@voidbrain/bricks/components';
-import type { FileLinked, LinkTarget } from '../../src/files-view.ts';
+import { shownName, type FileLinked, type LinkTarget } from '../../src/files-view.ts';
 import { filesProblem, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -12,7 +12,7 @@ const WEB = /^https?:\/\//i;
 /** An address for a list: shortened in the middle, but where a web one leads always stands there in full. */
 export function linkName(address: string): string {
   const url = WEB.test(address) ? URL.parse(address) : null;
-  if (!url) return truncateMiddle(address, MAX_NAME);
+  if (!url) return truncateMiddle(shownName(address), MAX_NAME);
   const { origin, href, host } = url;
   const rest = url.username || url.password ? url.pathname : href.slice(href.indexOf(host) + host.length);
   return origin + truncateMiddle(rest, Math.max(16, MAX_NAME - origin.length));
@@ -45,7 +45,7 @@ export class LinkFollow {
       const t = this.t();
       const code = e instanceof RequestError ? e.code : '';
       const why = code === 'not-shown' ? t.tmLinkClosed : code === 'gone' ? t.tmLinkGone : '';
-      return why ? why.replace('{name}', () => name) : filesProblem(e, t, name);
+      return why ? why.replace('{name}', () => shownName(name)) : filesProblem(e, t, name);
     }
   }
 
