@@ -195,12 +195,9 @@ function write(repo, p, review, writer, ownerSaidYes) {
   const project = projectOf(repo);
   const own = p.projects.find((x) => x.project === project);
   if (!own) throw Error(`The proposal says nothing of ${project}.`);
-  const { before, after } = own;
-  const named = review.largest?.[project];
-  if (Math.abs(after - before) > before * LARGEST && !(named?.[0] === before && named[1] === after))
-    throw Error(
-      `${project} would go from ${before} h to ${after} h, more than a quarter: the review must name both figures.`,
-    );
+  /** The hours that go down and up in what is written: a rise that waits, or a step that moved, is in neither. */
+  let less = 0;
+  let more = 0;
   /** @type {Map<string, string>} */
   const texts = new Map();
   for (const l of own.lines) {
@@ -209,6 +206,8 @@ function write(repo, p, review, writer, ownerSaidYes) {
     const task = JSON.parse(readFileSync(file, 'utf8'));
     const e = task.effort;
     if (!['planned', 'ready'].includes(task.status) || (e.agentHours ?? null) !== l.old) continue;
+    less += Math.max(0, (l.old ?? 0) - l.new);
+    more += Math.max(0, l.new - (l.old ?? 0));
     const where = l.from === 'project' ? 'of this project' : 'of all projects';
     // The live index knows hours of this kind by the first words.
     const said = `New hours from closed steps ${p.at.slice(0, 10)}: ${l.samples} ${l.kind} steps ${where}, ${l.size}; ${l.old ?? 'no'} h before, checked by ${review.reader}.`;
@@ -223,11 +222,21 @@ function write(repo, p, review, writer, ownerSaidYes) {
     };
     texts.set(file, `${JSON.stringify({ ...task, effort }, null, 2)}\n`);
   }
+  const { before } = own;
+  const round = (/** @type {number} */ h) => Math.round(h * 100) / 100;
+  [less, more] = [round(less), round(more)];
+  const after = round(before - less + more);
+  const named = review.largest?.[project];
+  // Both ways count: a rise does not make up for a cut.
+  if (less + more > before * LARGEST && !(named?.[0] === before && named[1] === after))
+    throw Error(
+      `${project} would go from ${before} h to ${after} h (${less} h less, ${more} h more), more than a quarter: the review must name both figures.`,
+    );
   const wrote = texts.size;
   if (wrote) {
     const kept = join(repo, REVIEWS, `${p.digest.slice(0, 12)}.json`);
     mkdirSync(dirname(kept), { recursive: true });
-    texts.set(kept, `${JSON.stringify({ ...review, writer, project, before, after }, null, 2)}\n`);
+    texts.set(kept, `${JSON.stringify({ ...review, writer, project, before, after, less, more }, null, 2)}\n`);
   }
   writeChecked(repo, texts);
   return { wrote, left: own.lines.length - wrote };

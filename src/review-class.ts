@@ -1,6 +1,6 @@
 /**
  * F-241-T01: the review class of a PR, from its changed files. Plain TypeScript.
- * none = the records of the backlog only (docs/work, docs/archive), which land unread; quick = a lockfile, which needs an
+ * none = the records of the backlog only (docs/work, docs/archive), which land unread, but not new hours (`newHours`); quick = a lockfile, which needs an
  * approval of a middle model; design = everything else, pages for people and agents included: a procedure, a decision or
  * a list that rules read steers what agents do; security = a risk-sensitive area (strongest model). Risk is
  * `.harness.json` `verification` `risk`, the list tools/verification.mjs (run by tools/plan-verification.mjs) reads.
@@ -16,9 +16,43 @@ export interface ReviewGlobs {
 
 /** Mechanical: lockfiles, which a dependency bump regenerates. */
 const MECHANICAL = ['package-lock.json', '*/package-lock.json'];
+/** F-258-T10: a proposal of new hours, and the review it was written with: another reads them before they land. */
+const HOURS = /^docs\/work\/hours-/;
 /** The records of the backlog, the one thing that lands unread; never a path that leads out of them. */
 export const isRecord = (file: string): boolean =>
-  /^docs\/(?:work|archive)\//.test(file) && !file.split('/').includes('..');
+  /^docs\/(?:work|archive)\//.test(file) && !HOURS.test(file) && !file.split('/').includes('..');
+
+/** A changed file as GitHub lists it. */
+export interface ChangedFile {
+  filename: string;
+  status?: string;
+  changes?: number;
+  /** What changed in it; absent when GitHub does not show it. */
+  patch?: string | null;
+}
+const STEP = /^docs\/work\/tasks\/[^/]+\.json$/;
+export const isStep = (file: string): boolean => STEP.test(file);
+/** A pull request may change the hours of so many steps and still be records. */
+export const MOST_NEW_HOURS = 5;
+
+/** The steps whose hours a pull request changes. A new step has its first hours, and one that closes has none left. */
+export function hoursChanged(files: readonly ChangedFile[]): number {
+  const hours = (patch: string, sign: '-' | '+') =>
+    patch
+      .split('\n')
+      .filter((l) => l.startsWith(sign))
+      .flatMap((l) =>
+        [...l.matchAll(/"(agentHours|estimateAgentHours)":\s*([\d.]+|null)/g)].map((m) => `${m[1]} ${m[2]}`),
+      )
+      .sort();
+  return files.filter(({ filename, status, changes, patch }) => {
+    if (!STEP.test(filename) || status === 'added' || status === 'removed' || changes === 0) return false;
+    if (typeof patch !== 'string') return true;
+    const now = hours(patch, '+');
+    if (now.join() === hours(patch, '-').join()) return false;
+    return !(/^\+.*"status":\s*"closed"/m.test(patch) && now.every((h) => h === 'agentHours 0'));
+  }).length;
+}
 
 /** An approval counts for its own class and those below. */
 export const RANK: Record<ReviewClass, number> = { none: 0, quick: 1, design: 2, security: 3 };

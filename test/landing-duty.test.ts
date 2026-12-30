@@ -67,6 +67,22 @@ describe('F-192-T06 what lands by itself', () => {
     assert.equal(outsideBacklog([{ filename: 'docs/work/../agents/a.md' }]), 'docs/work/../agents/a.md');
   });
 
+  it('a closing that changes the hours of many steps is not one; steps it closes have none left', async () => {
+    const steps = (more: string, to: number) =>
+      Array.from({ length: 6 }, (_, i) => ({
+        filename: `docs/work/tasks/F-001-T0${i}.json`,
+        status: 'modified',
+        patch: `@@ -4,9 +4,9 @@\n${more}-    "agentHours": 4\n+    "agentHours": ${to}`,
+      }));
+    const w = world([
+      closing(1, { files: steps('', 1) }),
+      closing(2, { files: steps('-  "status": "implemented",\n+  "status": "closed",\n', 0) }),
+    ]);
+    await w.round([2]);
+    assert.deepEqual(w.landed(), [[2, 'merged', 'closing']]);
+    assert.match(w.words()[1]!, /hours of 6 steps/);
+  });
+
   it("a closing whose text says it waits for the owner's answer does not", async () => {
     const w = world([closing(1, { body: 'Waits for the owner: is the step done?' })]);
     await w.round([1]);

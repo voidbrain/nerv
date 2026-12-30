@@ -1,10 +1,10 @@
 /**
  * F-192-T04: whether a pull request waits for the owner's answer. A model's approval never stands in for it. The backlog
  * of its project says so (its step is the owner's, or depends on a step of his that is still open; or a file it changes
- * would answer, close or remove such a step) or a line in its own text: `Waits for the owner: …`. An owner step that
- * comes after the merge depends on this one, so it holds nothing. The main branch decides: a PR's own copy of the backlog
- * can add such a step, never answer or remove one, a PR of records alone neither. His answer is his card on the commit
- * (src/review-gate.ts). Plain TypeScript.
+ * would answer, close or remove such a step, or free another step from it) or a line in its own text: `Waits for the
+ * owner: …`. An owner step that comes after the merge depends on this one, so it holds nothing. The main branch decides: a
+ * PR's own copy of the backlog can add such a step, never answer or remove one, a PR of records alone neither. His answer
+ * is his card on the commit (src/review-gate.ts). Plain TypeScript.
  */
 import type { GhRun } from './released-prerequisites.ts';
 import type { ReviewPr } from './review-reads.ts';
@@ -28,38 +28,82 @@ function asksOwner(step: Step): boolean {
 
 const FILE = /^docs\/work\/tasks\/([BF]-\d{3,}-T\d{2,})\.json$/;
 /** Files asked for in one question. */
-const AT_ONCE = 40;
+const AT_ONCE = 80;
 
-/** The first step of his, open on the main branch, that asks him nothing any more once these files are merged; or null. */
+/** Step files of one project as GitHub has them, in the order asked; null: it is not there, or no step can be read in it. */
+async function stepsAt(
+  gh: GhRun,
+  repo: string,
+  files: readonly { ref: string; id: string }[],
+): Promise<(Step | null)[]> {
+  const read: (Step | null)[] = [];
+  for (let i = 0; i < files.length; i += AT_ONCE) {
+    const some = files.slice(i, i + AT_ONCE);
+    const asked = some.map(
+      ({ ref, id }, n) =>
+        `f${n}: object(expression: ${JSON.stringify(`${ref}:docs/work/tasks/${id}.json`)}) { ... on Blob { text } }`,
+    );
+    const query = `query { repository(owner: "voidbrain", name: ${JSON.stringify(repo)}) { ${asked.join(' ')} } }`;
+    const said = JSON.parse(await gh(['api', 'graphql', '-f', `query=${query}`])) as {
+      data?: { repository?: Record<string, { text?: string | null } | null | undefined> };
+    };
+    for (const n of some.keys()) {
+      const kept = said.data?.repository?.[`f${n}`];
+      if (kept === undefined || (kept && typeof kept.text !== 'string')) throw new Error('GitHub did not give a step');
+      try {
+        read.push(kept && (JSON.parse(kept.text!) as Step));
+      } catch {
+        read.push(null);
+      }
+    }
+  }
+  return read;
+}
+
+/** What a step depends on, by project and ID, with the words of its file. */
+const needsOf = (repo: string, step: Step | null): Map<string, { repo: string; id: string; said: string }> =>
+  new Map(
+    (Array.isArray(step?.dependsOn) ? (step.dependsOn as unknown[]) : []).flatMap((need) => {
+      const [, other, needed] = DEPENDS.exec(String(need)) ?? [];
+      if (!needed) return [];
+      const on = { repo: other?.toLowerCase() ?? repo, id: needed.toUpperCase(), said: String(need) };
+      return [[`${on.repo}:${on.id}`, on] as const];
+    }),
+  );
+
+/**
+ * The first step of his, open on the main branch, that these files pass over once merged: one that asks him nothing any
+ * more, or one that a step not yet done no longer waits for; or null.
+ */
 async function answered(
   gh: GhRun,
   { repo, head, base }: Pick<ReviewPr, 'repo' | 'head' | 'base'>,
   files: readonly string[],
 ): Promise<string | null> {
   const ids = [...new Set(files.flatMap((f) => FILE.exec(f)?.[1] ?? []))];
-  for (let i = 0; i < ids.length; i += AT_ONCE) {
-    const some = ids.slice(i, i + AT_ONCE);
-    const file = (key: string, ref: string, id: string) =>
-      `${key}: object(expression: ${JSON.stringify(`${ref}:docs/work/tasks/${id}.json`)}) { ... on Blob { text } }`;
-    const asked = some.flatMap((id, n) => [file(`m${n}`, base, id), file(`h${n}`, head, id)]);
-    const query = `query { repository(owner: "voidbrain", name: ${JSON.stringify(repo)}) { ${asked.join(' ')} } }`;
-    const said = JSON.parse(await gh(['api', 'graphql', '-f', `query=${query}`])) as {
-      data?: { repository?: Record<string, { text?: string | null } | null | undefined> };
-    };
-    const read = (key: string): Step | null => {
-      const kept = said.data?.repository?.[key];
-      if (kept === undefined || (kept && typeof kept.text !== 'string')) throw new Error('GitHub did not give a step');
-      if (!kept) return null;
-      try {
-        return JSON.parse(kept.text!) as Step;
-      } catch {
-        return null; // no step can be read there
-      }
-    };
-    for (const [n, id] of some.entries()) {
-      const [main, here] = [read(`m${n}`), read(`h${n}`)];
-      if (main && asksOwner(main) && !(here && asksOwner(here))) return id;
-    }
+  const both = await stepsAt(
+    gh,
+    repo,
+    ids.flatMap((id) => [base, head].map((ref) => ({ ref, id }))),
+  );
+  const dropped = new Map<string, { repo: string; id: string; said: string }>();
+  for (const [n, id] of ids.entries()) {
+    const [main, here] = [both[2 * n]!, both[2 * n + 1]!];
+    if (main && asksOwner(main) && !(here && asksOwner(here))) return id;
+    if (!main || main.status === 'verified' || main.status === 'closed') continue;
+    const kept = needsOf(repo, here);
+    for (const [key, need] of needsOf(repo, main)) if (!kept.has(key)) dropped.set(key, need);
+  }
+  for (const project of new Set([...dropped.values()].map((d) => d.repo))) {
+    const needs = [...dropped.values()].filter((d) => d.repo === project);
+    const ref = project === repo ? base : 'HEAD';
+    const steps = await stepsAt(
+      gh,
+      project,
+      needs.map(({ id }) => ({ ref, id })),
+    );
+    const his = needs.find((_, n) => steps[n] && asksOwner(steps[n]));
+    if (his) return his.said;
   }
   return null;
 }

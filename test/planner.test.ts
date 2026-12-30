@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { KeeperStore } from '../src/keeper.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { planNext, PlanStore, type PlanFacts } from '../src/planner.ts';
 import { plannerOf } from '../src/planner-round.ts';
@@ -48,6 +49,14 @@ const plan = (nodes: WorkGraphNode[], more: Partial<PlanFacts> = {}) =>
       ...more,
     },
     NOW,
+  );
+/** The two kinds of finding a plan is made of, read and empty. */
+const looked = (db: DatabaseSync, project: string, at: Date, more: object = {}) =>
+  new KeeperStore(db).keep(
+    project,
+    { 'approvals-open': { found: [] }, 'waits-on-done': { found: [] }, ...more } as never,
+    at,
+    'main',
   );
 const usage = (usedPercent: number): UsageProvider[] => [
   {
@@ -226,6 +235,7 @@ test('F-256-T17: a plan made without a part of its facts says which, in the plan
       }) as never,
     codingJobList: async () => [],
   });
+  looked(db, 'alpha', NOW);
   await planner.tick(NOW);
   assert.deepEqual(new PlanStore(db).last()!.unread, ['beta']);
   assert.match(String(new PlanStore(db).lastLook()!.why), /beta/);
@@ -247,4 +257,31 @@ test('F-256-T17: a finding is named by what it is about, with no English sentenc
       ['approval', 'A second lamp (docs/ideas/lamps.md)', null],
     ],
   );
+});
+
+test('F-256-T17: findings nobody could read are named, by project; before any look it says that too', async () => {
+  const db = new DatabaseSync(':memory:');
+  const nodes = [step('alpha:F-001-T01'), step('beta:F-001-T01')];
+  const planner = plannerOf(db, {
+    liveIndexGraph: async () => ({ state: 'ready', unknown: [], graph: { nodes, records: [] } }) as never,
+    codingJobList: async () => [],
+    allowances: () => [],
+  });
+  const store = new PlanStore(db);
+  await planner.tick(NOW);
+  assert.deepEqual(store.last()!.unread, ['findings'], 'nobody looked yet');
+  const later = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000);
+  looked(db, 'alpha', later(1));
+  await planner.tick(later(1));
+  assert.deepEqual(store.last()!.unread, ['findings:beta'], 'one project was never looked at');
+  looked(db, 'alpha', later(2), { 'approvals-open': { unread: 'The live index did not answer.' } });
+  looked(db, 'beta', later(2), { 'main-ci': { unread: 'The plan does not use this one.' } });
+  await planner.tick(later(2));
+  assert.deepEqual(store.last()!.unread, ['findings:alpha']);
+  assert.match(String(store.lastLook()!.why), /findings of alpha/);
+  looked(db, 'alpha', later(3));
+  looked(db, 'beta', later(3));
+  await planner.tick(later(3));
+  assert.equal(store.last()!.unread, undefined);
+  assert.equal(store.lastLook()!.why, null);
 });

@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { basename } from 'node:path';
 import type { LandingRounds } from './landing-rounds.ts';
+import { later } from './watch-rounds.ts';
 
 /** The start time and command line of a process; null when it ended or this system does not say. */
 export function processSays(pid: number): { born: string; command: string } | null {
@@ -24,6 +25,15 @@ export function processSays(pid: number): { born: string; command: string } | nu
   }
 }
 
+/** Whether the owner switched landing off, as far as config.json can be read: one that cannot stops no lander at work. */
+function switchedOff(automatic?: () => boolean): boolean {
+  try {
+    return automatic?.() === false;
+  } catch {
+    return false;
+  }
+}
+
 /** Whether such a lander still holds the repository; one that is gone gets its end written. */
 export function leftoverRuns(rounds: LandingRounds, repo: string, tool: string, automatic?: () => boolean): boolean {
   const run = rounds.openRuns().find((r) => r.repo === repo);
@@ -36,10 +46,10 @@ export function leftoverRuns(rounds: LandingRounds, repo: string, tool: string, 
     rounds.runEnded(repo);
     return false;
   }
-  const off = automatic?.() === false && !rounds.askedByOwner(repo, run.prs);
+  const off = switchedOff(automatic) && !rounds.askedByOwner(repo, run.prs);
   if (off || Date.now() >= Date.parse(run.due)) {
     process.kill(run.pid!, 'SIGTERM');
-    setTimeout(() => same() && process.kill(run.pid!, 'SIGKILL'), 60_000).unref();
+    later(`The end of the lander of ${repo}`, () => same() && process.kill(run.pid!, 'SIGKILL'), 60_000).unref();
   }
   return true;
 }

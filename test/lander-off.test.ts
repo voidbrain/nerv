@@ -118,6 +118,52 @@ test(
   },
 );
 
+test(
+  'F-192-T06: a config.json that cannot be read stops nothing and throws out of no timer',
+  { timeout: 20_000, skip: process.platform === 'win32' },
+  async () => {
+    const db = new DatabaseSync(':memory:');
+    let refused = 0;
+    let broken = true;
+    const cannot = () => {
+      if (!broken) return;
+      refused++;
+      throw new Error('config.json cannot be read');
+    };
+    const w = world("console.log('ready'); setInterval(() => {}, 1000);", {
+      db,
+      retryMs: 20,
+      automatic: () => (cannot(), true),
+      checkout: () => (cannot(), dir),
+    });
+    const old = spawn(process.execPath, [w.tool], { stdio: ['ignore', 'pipe', 'ignore'] });
+    try {
+      await new Promise((ready) => old.stdout.once('data', ready));
+      const { born } = processSays(old.pid!)!;
+      new LandingRounds(db).runBegan('alpha', { pid: old.pid!, born, prs: [9], limitMs: 60 * 60_000 });
+      w.lander.resume();
+      await new Promise((r) => setTimeout(r, 200));
+      assert.ok(refused > 2, 'its timer asked again');
+      assert.equal(old.signalCode, null);
+      // It breaks right after a landing was asked for: that one waits, and goes on by itself.
+      writeFileSync(w.tool, 'process.exit(1);');
+      broken = false;
+      w.ask(1, 'owner');
+      broken = true;
+      await new Promise((r) => setTimeout(r, 100));
+      assert.equal(w.lander.rows()[0]!.state, 'waiting');
+      broken = false;
+      old.kill('SIGKILL');
+      for (let i = 0; i < 200 && w.lander.rows()[0]!.exit_code === null; i++)
+        await new Promise((r) => setTimeout(r, 20));
+      assert.equal(w.lander.rows()[0]!.exit_code, 1);
+    } finally {
+      w.lander.stop();
+      old.kill('SIGKILL');
+    }
+  },
+);
+
 test('F-191-T11: a queue at its open-PR limit asks for none, and says why', async () => {
   const asked: number[] = [];
   const result = await landGreenPrs('alpha', {

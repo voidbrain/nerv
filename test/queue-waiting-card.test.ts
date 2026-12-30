@@ -246,7 +246,7 @@ describe('B-516-T03 a job whose Open PR card waits holds its step for later batc
     assert.deepEqual(r.started, []);
     assert.match(r.wait, /F-001-T02 may already be in PR #704/);
     assert.match(r.wait, /F-001-T01 .*Open PR card/);
-    assert.deepEqual([...r.causes].sort(), ['card', 'other']);
+    assert.deepEqual([...r.causes].sort(), ['card', 'in-pr']);
     assert.equal(r.approval, r.waiting);
   });
 

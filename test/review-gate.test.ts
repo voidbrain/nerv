@@ -244,6 +244,39 @@ describe('F-241-T06 what may land', () => {
     assert.equal(await code.why(), waits);
   });
 
+  it("a change of records alone that takes a step off the owner's step waits for his card", async () => {
+    const his = { status: 'planned', dependsOn: [], effort: { ownerKind: 'decision' } };
+    const needs = (...dependsOn: string[]) => ({ status: 'planned', dependsOn, effort: {} });
+    const steps = {
+      'F-050-T01': needs('F-050-T02', 'F-050-T04', 'F-050-T05'),
+      'F-050-T02': his,
+      'F-050-T04': { ...his, status: 'closed' },
+      'F-050-T05': needs(),
+    };
+    const at = (kept: Record<string, object | null>) => ({
+      headRefName: 'bot/tidy-2030-01-08',
+      files: ['docs/work/tasks/F-050-T01.json'],
+      steps,
+      stepsAt: { [HEAD]: kept },
+    });
+    const waits = "waits for the owner's answer: F-050-T02";
+    for (const [name, kept] of [
+      ['taken off', needs('F-050-T04', 'F-050-T05')],
+      ['the step is gone', null],
+      ['its needs are gone', { status: 'planned', effort: {} }],
+      ['closed meanwhile', { ...needs('F-050-T04'), status: 'closed' }],
+    ] as const) {
+      const w = world(at({ 'F-050-T01': kept }));
+      assert.equal(await w.why(), waits, name);
+      w.state.owner = [{ head: HEAD, at: T(2).getTime() }];
+      assert.equal(await w.why(), null, `${name}: his card on this commit`);
+    }
+    // Off a step that he answered, or that was never his: nothing of his is passed over.
+    assert.equal(await world(at({ 'F-050-T01': needs('F-050-T02') })).why(), null);
+    const other = { ...at({ 'F-050-T01': needs() }), steps: { ...steps, 'F-050-T01': needs('alpha:F-050-T02') } };
+    assert.equal(await world(other).why(), "waits for the owner's answer: alpha:F-050-T02", 'named with its project');
+  });
+
   it("a lander that starts by itself takes only the owner's own, and none of the harness; his card still counts", async () => {
     const lock = { files: ['package-lock.json'] };
     const w = world({ ...lock, author: { login: 'dependabot' } });
@@ -373,5 +406,30 @@ describe('F-241-T06 a lander outside NERV asks over HTTP', () => {
       throw new Error('invented');
     };
     assert.equal((await ask(good, '127.0.0.1', down)).status, 503);
+  });
+});
+
+describe('F-258-T10 new hours do not land unread', () => {
+  const steps = (n: number) => Array.from({ length: n }, (_, i) => `docs/work/tasks/F-001-T0${i}.json`);
+  const cut = '@@ -9,3 +9,3 @@\n-    "agentHours": 4\n+    "agentHours": 1';
+  const hours = (files: string[]) => ({ files, patches: Object.fromEntries(files.map((f) => [f, cut])) });
+
+  it('of more than five steps they wait for a reader NERV recorded, and a comment is none', async () => {
+    const w = world({ ...hours(steps(6)), comments: [comment('APPROVE', HEAD)] });
+    assert.match((await w.why())!, /has no review yet/);
+    w.read('APPROVE', HEAD, 1, 'quick');
+    assert.notEqual(await w.why(), null, 'a review of a lower class');
+    const read = world(hours(steps(6)));
+    read.read('APPROVE');
+    assert.equal(await read.why(), null);
+  });
+
+  it('five steps, or six whose change is not in the hours, are records; a proposal or its review never is', async () => {
+    assert.equal(await world(hours(steps(5))).why(), null);
+    const other = Object.fromEntries(steps(6).map((f) => [f, '@@ -1 +1 @@\n-  "title": "a"\n+  "title": "b"']));
+    assert.equal(await world({ files: steps(6), patches: other }).why(), null);
+    assert.match((await world({ files: steps(6) }).why())!, /has no review yet/, 'a change GitHub does not show');
+    for (const file of ['docs/work/hours-reviews/0a1b.json', 'docs/work/hours-proposals/0a1b.json'])
+      assert.match((await world({ files: [file] }).why())!, /has no review yet/);
   });
 });

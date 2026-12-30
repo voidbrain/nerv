@@ -7,6 +7,8 @@ export interface FakeGhPr {
   number: number;
   headRefOid: string;
   files?: string[];
+  /** What GitHub shows of a file's change; a file without one here has a change it does not show. */
+  patches?: Record<string, string>;
   commits?: { oid: string; title: string }[];
   diffs?: Record<string, string>;
   /** The steps in its project's backlog, on main. */
@@ -96,6 +98,11 @@ export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): str
   if (compared) return prs.map((p) => p.diffs?.[compared[1]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
   const pr = prs.find((p) => p.number === Number(/\/pulls\/(\d+)/.exec(all)?.[1]));
   if (!pr) throw new Error(`fake gh: unknown ${all}`);
+  if (all.includes('/files') && all.includes('.patch'))
+    return (pr.files ?? [])
+      .filter((f) => f.startsWith('docs/work/tasks/'))
+      .map((filename) => JSON.stringify({ filename, status: 'modified', patch: pr.patches?.[filename] ?? null }))
+      .join('\n');
   return all.includes('/files') ? (pr.files ?? ['src/a.ts']).map((f) => JSON.stringify([f])).join('\n') : pr.headRefOid;
 }
 

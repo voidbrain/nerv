@@ -15,6 +15,7 @@ import type { Store } from './store.ts';
 import { subscriptionHeld } from './subscription-route.ts';
 import { gitCommandEnv } from './tool-path.ts';
 import { workUsageStore } from './usage-allowance.ts';
+import { later, rounds } from './watch-rounds.ts';
 
 /** `gh pr comment` with the text on its standard input: no word of it is an argument. */
 function comment(repo: string, pr: number, body: string): Promise<void> {
@@ -78,13 +79,10 @@ export function startReviews(store: Store): () => void {
       await finishUsage(await beginUsage(workUsageStore(), { ...meta, model: row.model ?? undefined }), usage, outcome);
     },
   });
-  const look = () =>
-    void jobs
-      .tick()
-      .catch((e: unknown) => console.error(`Reviews failed: ${e instanceof Error ? e.message : String(e)}`));
-  const timer = setInterval(look, REVIEW_EVERY_MS);
-  look();
+  const now = later('Reviews', () => jobs.tick(), 0);
+  const timer = rounds('Reviews', () => jobs.tick(), REVIEW_EVERY_MS);
   return () => {
+    clearTimeout(now);
     clearInterval(timer);
     jobs.stop();
   };

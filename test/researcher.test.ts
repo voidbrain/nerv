@@ -42,7 +42,8 @@ const note = (project: string, more: Partial<Note> = {}): Note => ({
   ...more,
 });
 
-function researcher(round: (project: string, signal?: AbortSignal) => Promise<Note> = async (p) => note(p)) {
+type Round = (project: string, signal?: AbortSignal, used?: (tokens: number | null) => void) => Promise<Note>;
+function researcher(round: Round = async (p) => note(p)) {
   const db = new DatabaseSync(':memory:');
   const schedules = new Schedules(db);
   const settings = { ...RESEARCH_OFF, timeZone: 'UTC' };
@@ -58,10 +59,13 @@ function researcher(round: (project: string, signal?: AbortSignal) => Promise<No
       },
       round: (p, o) => {
         rounds.push([p, o.since, [...o.seen]]);
-        return round(p, o.signal);
+        return round(p, o.signal, o.used);
       },
     },
-    () => settings,
+    () => {
+      if (world.broken === 'settings') throw new Error('invented: a comma too many');
+      return settings;
+    },
     async (n) => {
       if (world.broken === 'tell') throw new Error('no inbox');
       told.push(n);
@@ -361,3 +365,59 @@ test('the owner is told when it is late, stuck, not proven or failed, and not wh
   );
   assert.deepEqual(told(after(4))[0]?.what, ['researcher', 'late']);
 });
+
+for (const when of ['at work', 'at its end'] as const)
+  test(
+    `settings that cannot be read ${when} of a round end it with its reason; NERV goes on, and it is not run again`,
+    { timeout: 5_000 },
+    async () => {
+      const r = researcher(async (p) => {
+        r.broken = 'settings';
+        return when === 'at work' ? new Promise<Note>(() => undefined) : note(p);
+      });
+      r.settings.on = true;
+      await r.day(START);
+      await r.day(after(1));
+      assert.equal(r.rounds.length, 1);
+      assert.deepEqual(r.told, [], 'cannot tell is may not');
+      assert.deepEqual(
+        new Schedules(r.db).runs().filter((x) => x.state === 'pending'),
+        [],
+      );
+      r.broken = '';
+      assert.equal(r.state(after(1)).shown, 'failed');
+      assert.match(String(r.state(after(1)).why), /could not be read.*invented: a comma too many/);
+      await r.day(after(1)); // NERV started again
+      assert.equal(r.rounds.length, 1);
+    },
+  );
+
+test('one that never ran is not known: the word is not "done"', async () => {
+  const r = researcher();
+  r.settings.on = true;
+  await r.day(START);
+  const last = readRoleTimes(r.db, { now: START, ...FACTS }).roles['researcher']!;
+  assert.deepEqual([last.at, last.result], [null, null]);
+  assert.equal(roleState({ ...ROLE, step: undefined }, last, START), 'unknown');
+});
+
+for (const [how, asked, want] of [
+  ['before it asked the model', undefined, /nothing was used/],
+  ['while the model answered', null, /what it used is not known/],
+  ['after the answer', 4_200, /4200 tokens were used/],
+] as const)
+  test(`a round stopped ${how} leaves what it used`, { timeout: 5_000 }, async () => {
+    const r = researcher((_p, _signal, used) => {
+      if (asked !== undefined) used!(asked);
+      r.settings.on = false;
+      return new Promise(() => undefined);
+    });
+    r.settings.on = true;
+    await r.day(START);
+    await r.day(after(1));
+    const rows = r.db.prepare('SELECT project,note,failed FROM research_rounds').all() as Record<string, string>[];
+    assert.deepEqual([rows.length, rows[0]?.project, rows[0]?.note], [1, 'alpha', null]);
+    assert.match(rows[0]!.failed!, /switched off/);
+    assert.match(rows[0]!.failed!, want);
+    assert.equal(r.state(after(1)).shown, 'off');
+  });

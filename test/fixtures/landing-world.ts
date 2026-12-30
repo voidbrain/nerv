@@ -48,7 +48,7 @@ export interface Pull {
   mergeable: boolean;
   state: 'open' | 'closed';
   checks: [name: string, status: string, conclusion: string | null][];
-  files: { filename: string; previous_filename?: string }[];
+  files: { filename: string; previous_filename?: string; status?: string; patch?: string }[];
   comments: unknown[];
   body?: string;
 }
@@ -170,6 +170,7 @@ export function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } =
           body: p.body ?? '',
           comments: p.comments,
           files: p.files.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]),
+          patches: Object.fromEntries(p.files.map((f) => [f.filename, f.patch ?? ''])),
         })),
         args,
       );

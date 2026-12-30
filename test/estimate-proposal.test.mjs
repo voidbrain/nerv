@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -94,7 +94,14 @@ function world(t) {
   };
   /** @param {string} project @param {string[]} more */
   const write = (project, ...more) => run('--write', saved, '--repo', folder(project), '--by', 'Writer', ...more);
-  return { run, saved, read, folder, put, db, ix, review, write };
+  /** The one review kept in a project. @param {string} project */
+  const kept = (project) => {
+    const at = join(folder(project), 'docs/work/hours-reviews');
+    const [name, ...more] = readdirSync(at);
+    assert.deepEqual(more, []);
+    return JSON.parse(readFileSync(join(at, /** @type {string} */ (name)), 'utf8'));
+  };
+  return { run, saved, read, folder, put, publish, db, ix, review, write, kept };
 }
 
 test('F-258-T10: it says old and new hours for each project, from how many steps and where, with no record IDs', (t) => {
@@ -214,4 +221,69 @@ test('F-258-T10: a project the live index counts and has no clone of is an error
   const ran = w.run('--save', w.saved);
   assert.equal(ran.status, 2);
   assert.match(ran.stderr, /kettle/);
+});
+
+/** Two features at 1 h that the closed ones say take longer, beside the bug at 4 h that takes less. @param {ReturnType<typeof world>} w */
+function risesBesideCuts(w) {
+  const done = [1, 2, 3, 4, 5].map((n) => ({ id: `F-008-T0${n}`, pr: 20 + n }));
+  for (const id of ['F-009-T01', 'F-009-T02', ...done.map((d) => d.id)]) w.put('relay', id, 'planned', 1);
+  w.publish('relay');
+  for (const { id, pr } of done) {
+    w.put('relay', id, 'closed', 0, [{ pr }]);
+    w.db
+      .prepare(
+        "INSERT INTO coding_runs(run_id,job_id,repo_id,agent,step_id,started,ended,state,result,pr) VALUES(?,?,'relay','claude',?,'2020-03-10T09:10:00.000Z','2020-03-10T11:50:00.000Z','completed','finished',?)",
+      )
+      .run(id, id, id, pr);
+    w.db.prepare('INSERT INTO queue_jobs VALUES(1,?,?,?)').run(pr, `relay:${id}`, id);
+    w.ix.prepare("INSERT INTO merged_prs VALUES('relay',?,'2020-03-10T12:00:00Z',NULL)").run(pr);
+  }
+  w.publish('relay');
+}
+
+test('F-258-T10: the limit measures what is written: a rise that waits for the owner does not hide a cut', (t) => {
+  const w = world(t);
+  risesBesideCuts(w);
+  w.run('--save', w.saved);
+  const own = JSON.parse(readFileSync(w.saved, 'utf8')).projects.find((/** @type {any} */ p) => p.project === 'relay');
+  assert.equal(own.before, 6);
+  assert.ok(own.after >= own.before * 0.75, `the rises hide the cut: ${own.after}`);
+  const refused = w.write('relay', '--review', w.review({ largest: undefined }));
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /6 h.*3 h/);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
+  assert.equal(w.write('relay', '--review', w.review({ largest: { relay: [6, 3] } })).status, 0);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 1);
+  assert.equal(w.read('relay', 'F-009-T01').effort.agentHours, 1);
+  const kept = w.kept('relay');
+  assert.deepEqual([kept.before, kept.after, kept.less, kept.more], [6, 3, 3, 0]);
+});
+
+test('F-258-T10: with the yes of the owner cuts and rises are both counted, never one against the other', (t) => {
+  const w = world(t);
+  risesBesideCuts(w);
+  w.run('--save', w.saved);
+  const own = JSON.parse(readFileSync(w.saved, 'utf8')).projects.find((/** @type {any} */ p) => p.project === 'relay');
+  assert.ok(
+    Math.abs(own.after - own.before) <= own.before / 4,
+    `the two nearly cancel: ${own.before} and ${own.after}`,
+  );
+  const refused = w.write('relay', '--review', w.review({ largest: undefined }), '--owner-said-yes');
+  assert.equal(refused.status, 2);
+  const named = w.review({ largest: { relay: [own.before, own.after] } });
+  assert.equal(w.write('relay', '--review', named, '--owner-said-yes').status, 0);
+  const kept = w.kept('relay');
+  assert.deepEqual(
+    [kept.before, kept.after, kept.less, kept.more],
+    [6, own.after, 3, Math.round((own.after - 3) * 100) / 100],
+  );
+});
+
+test('F-258-T10: a step that moved since the proposal is not in the figures', (t) => {
+  const w = world(t);
+  w.run('--save', w.saved);
+  w.put('relay', 'B-002-T01', 'planned', 3);
+  const ran = w.write('relay', '--review', w.review({ largest: undefined }));
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 3);
 });

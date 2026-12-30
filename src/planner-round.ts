@@ -12,6 +12,14 @@ import { usageView, type UsageProvider } from './usage-allowance.ts';
 
 const EVERY_MS = 3_600_000;
 const USAGE = 'the use of the subscriptions';
+/** The kinds of finding a plan is made of (src/planner.ts). */
+const FINDINGS: readonly string[] = ['approvals-open', 'waits-on-done'];
+/** What a plan was made without, in words. */
+const said = (part: string): string => {
+  if (part === 'usage') return USAGE;
+  const [what, project] = part.split(':');
+  return what === 'findings' ? `the findings of ${project ?? 'the projects'}` : part;
+};
 
 /** A read that failed, in words the owner's page and message can say in his language. */
 const part = async <T>(what: string, read: () => T | Promise<T>): Promise<T> => {
@@ -56,13 +64,22 @@ export function plannerOf(
       const keepers = new KeeperStore(db);
       const repairs = new KeeperRepairs(db, keepers);
       const worked = db.prepare('SELECT step,max(coalesce(ended,started)) AS at FROM queue_jobs GROUP BY step').all();
+      const looks = keepers.view(now);
+      // A project nobody looked at, or whose look failed or is too old, has no findings to plan with.
+      const projects = [...new Set([...nodes.map((n) => n.repo), ...looks.map((p) => p.project)])].sort();
+      const blind = projects.filter((project) => {
+        const look = looks.find((p) => p.project === project);
+        return !look || look.unread.some((u) => FINDINGS.includes(u.kind));
+      });
+      if (blind.length)
+        unread.push(...(blind.length === projects.length ? ['findings'] : blind.map((p) => `findings:${p}`)));
       const plan = planNext(
         {
           nodes,
           records,
           taken: new Set([...runningStepIds(jobs), ...queues.heldSteps(nodes, now).taken, ...new Lanes(db).held()]),
           worked: new Map((worked as { step: string; at: string }[]).map((w) => [w.step, w.at])),
-          findings: keepers.view(now).flatMap((p) => p.findings),
+          findings: looks.flatMap((p) => p.findings),
           outcomes: repairs.outcomes(),
           repairs: repairs.repairs(),
           unowned: new SolutionLook(db).found(),
@@ -87,7 +104,7 @@ export function plannerOf(
       }
       store.keep(plan);
       const { unread } = plan;
-      store.looked(unread ? `made without ${unread.map((u) => (u === 'usage' ? USAGE : u)).join(', ')}` : null, now);
+      store.looked(unread ? `made without ${unread.map(said).join(', ')}` : null, now);
     },
   };
 }
