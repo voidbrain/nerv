@@ -250,6 +250,22 @@ test('F-256-T13: a queue that still holds a repair that is over reads it as done
   );
 });
 
+test('F-185-T49: a repair whose findings outgrew the limit while a queue holds it is refused by name, not told empty', async () => {
+  const s = setup();
+  s.look('alpha', 'main-ci', [one('CI on main is red.')]);
+  await s.tick(NIGHT);
+  s.queues.freeze(1, ['alpha:K-001-T01'], at(NIGHT));
+  s.look(
+    'alpha',
+    'main-ci',
+    [one('CI is red because of '.concat('a long line of words '.repeat(400)))],
+    '2030-03-10T01:00:00Z',
+  );
+  await s.tick('2030-03-10T01:00:00Z');
+  assert.match(s.round.repairs.onCard('alpha:K-001-T01', 'en')!.note, /alpha:K-001-T01.*too many/);
+  assert.throws(() => s.round.repairs.note('alpha:K-001-T01'), /alpha:K-001-T01.*too many/);
+});
+
 test('F-256-T13: the queues freeze a repair before the other steps, and its note fits a start card', async () => {
   const s = setup();
   for (let i = 0; i < 9; i++)
