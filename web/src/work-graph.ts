@@ -187,7 +187,7 @@ import { controlRows } from '../../src/queue-rows.ts';
 import { RUNNERS } from '../../src/queue-runs.ts';
 import { parkedPrerequisite } from '../../src/queues.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
-import { forecast, isoDay, ownerSessions, SESSION_HOUR, sureToStart } from '../../src/forecast.ts';
+import { forecast, isoDay, ownerSessions, SESSION_HOUR, startDays, sureToStart } from '../../src/forecast.ts';
 
 /** F-197-T02: a Tree row that groups steps: a project, an area or a record. */
 type TreeGroupRow = Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>;
@@ -5068,7 +5068,7 @@ export class WorkGraphView {
     const now = Date.now();
     const { speed, settings } = this.forecastStore.plan(nodes, now);
     const f = forecast(nodes, settings, speed, now);
-    return { now, queues: settings.queues, forecast: f, starts: new Map(f.items.map((i) => [i.id, i.start])) };
+    return { now, queues: settings.queues, forecast: f, starts: startDays(f) };
   });
   /** F-170-T29: the Ready steps sure to start (next in a queue free now, today's hours cover them): "starts now". */
   private readonly sure = computed(() => {

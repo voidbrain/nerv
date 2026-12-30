@@ -270,9 +270,10 @@ test('F-258-T13: a start day follows the landing dates: none with four measured 
   assert.equal(startDays(four).size, 0);
   assert.deepEqual(
     [...startDays(five)].map(([id]) => id),
-    ['F-001-T01', 'F-001-T02'],
+    five.items.map((i) => i.id),
   );
-  assert.equal(startDays(five).get('F-001-T01'), five.items[0]!.start);
+  assert.equal(startDays(five).size, 2);
+  assert.equal(startDays(five).get(five.items[0]!.id), five.items[0]!.start);
 });
 
 const anew = (over: Partial<WorkGraphNode> = {}) =>

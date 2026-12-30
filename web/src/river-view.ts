@@ -83,7 +83,7 @@ import {
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { clockWhen, dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { noDateText } from './measured-words.ts';
-import { forecast, isoDay, landsAt, type Forecast } from '../../src/forecast.ts';
+import { forecast, isoDay, landsAt, startDays, type Forecast } from '../../src/forecast.ts';
 import { slotMoves, whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
 import { landingBoard, prQueues } from '../../src/landing-board.ts';
@@ -1642,7 +1642,7 @@ export class RiverView {
     return riverPlan(night.size ? this.nodes().filter((n) => !night.has(n.id)) : this.nodes(), {
       queues,
       controls: this.store.controls(),
-      starts: new Map(fc.items.map((i) => [i.id, i.start])),
+      starts: startDays(fc),
       current: this.kept(),
       frozen: this.frozenAt(),
       numbers: this.numbers(),
@@ -2112,7 +2112,8 @@ export class RiverView {
       const from = (id: string) => carries.get(b.id)?.get(id)?.from;
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
-      const start = b.since ?? times.starts.get(b.id) ?? b.start;
+      // F-258-T13: a planned batch's start day is a date too: none from too few measured steps.
+      const start = b.since ?? (this.noDate() ? null : (times.starts.get(b.id) ?? b.start));
       const note = this.note(b, plan, times.steps, through, count);
       return {
         id: b.id,
@@ -2606,7 +2607,7 @@ export class RiverView {
     const start =
       queue !== undefined && this.noEndFor(this.lanes()).has(queue)
         ? null
-        : (this.forecast().items.find((i) => i.id === s.at!.step)?.start ?? null);
+        : (startDays(this.forecast()).get(s.at!.step) ?? null);
     const n = s.at.batches === 1 ? t.rvBatchOne : t.rvBatches.replace('{n}', String(s.at.batches));
     return (start === null ? t.rvFoundNoDay : t.rvFound)
       .replace('{step}', refLabel(this.repos(), s.at.step))
