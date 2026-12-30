@@ -135,6 +135,15 @@ test('words of the lander stay old when its next rounds never end, or NERV was s
   }
 });
 
+test('a table made in the night of 30 December, which does not hold since when it is unread, gets that column', () => {
+  const { db } = world({ 1: RED });
+  db.exec('ALTER TABLE landing_rounds DROP COLUMN unread');
+  const rounds = new LandingRounds(db);
+  rounds.begin('alpha', ago(2));
+  rounds.end('alpha', { error: 'GitHub did not answer' }, ago(2));
+  assert.deepEqual({ ...db.prepare('SELECT error FROM landing_rounds').get() }, { error: 'GitHub did not answer' });
+});
+
 test('a table of before, which does not hold when the words were written, takes no draft out', () => {
   const { db } = world({ 1: RED });
   db.exec('ALTER TABLE landing_rounds DROP COLUMN said');
@@ -151,7 +160,11 @@ test('thirty drafts in all hold the queues, however few of them move; a long lis
   const still = stillDrafts(world(words).db, 'alpha', NOW);
   assert.equal(prWait('alpha', countOpenPrs('alpha', list(upTo(29)), still)), null);
   const wait = prWait('alpha', countOpenPrs('alpha', list(upTo(30)), still))!;
-  assert.match(prWaitText(wait, 'en'), /has 30 draft PRs \(cap 30\): fix or close some$/);
+  assert.match(
+    prWaitText(wait, 'en'),
+    /has 30 draft PRs \(cap 30\): fix or close some; among them: #1 needs .* and 25 more$/,
+  );
+  assert.match(prWaitText(wait, 'it'), /; tra queste: #1 .* e altre 25$/);
   const moving = Array.from({ length: 10 }, (_, i) => 100 + i);
   const long = prWait('alpha', countOpenPrs('alpha', list([...upTo(12), ...moving]), still))!;
   assert.match(prWaitText(long, 'en'), /not counted: #1 needs .*#5 needs the project keeper and 7 more$/);
