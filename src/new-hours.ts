@@ -22,12 +22,16 @@ export interface OpenStep {
   size: string;
   /** The hours left as they stand. */
   hours: number | null;
+  /** The hours before they were first counted from closed steps, when they were. */
+  planned?: number | undefined;
 }
 export interface NewHours {
   id: string;
   kind: string;
   size: string;
   old: number | null;
+  /** What it was planned with, when its hours were counted from closed steps before. */
+  planned?: number;
   new: number;
   samples: number;
   from: 'project' | 'all';
@@ -44,8 +48,11 @@ export interface HoursProposal {
 /** Hours in steps of three minutes, never under one: finer than quarters, or every step would be the same. */
 export const roundHours = (hours: number): number => Math.max(1, Math.round(hours * 20)) / 20;
 
-/** More hours than before change the owner's plan: the owner says yes to them. */
-export const isRise = (line: Pick<NewHours, 'old' | 'new'>): boolean => line.old !== null && line.new > line.old;
+/** More hours than it was planned with change the owner's plan: the owner says yes to them. */
+export function isRise(line: Pick<NewHours, 'old' | 'planned' | 'new'>): boolean {
+  const planned = line.planned ?? line.old;
+  return planned !== null && line.new > planned;
+}
 
 export const middle = (values: readonly number[]): number => {
   const s = [...values].sort((a, b) => a - b);
@@ -79,7 +86,9 @@ export function propose(
     out.after += hours;
     if (hours === step.hours) continue;
     const from = samples === own ? 'project' : 'all';
-    out.lines.push({ id: step.id, kind: step.kind, size, old: step.hours, new: hours, samples: samples.length, from });
+    const { id, kind, hours: old, planned } = step;
+    const before = planned === undefined ? {} : { planned };
+    out.lines.push({ id, kind, size, old, ...before, new: hours, samples: samples.length, from });
   }
   // Sums of twentieths, without the noise of binary fractions.
   out.before = Math.round(out.before * 100) / 100;

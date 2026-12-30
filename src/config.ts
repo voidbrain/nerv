@@ -111,6 +111,8 @@ export interface Config extends QueueLimits {
   autoLand?: boolean;
   /** F-192-T04: NERV reviews the open pull requests by itself; on when absent. Off, what needs a review does not land. */
   autoReview?: boolean;
+  /** F-258-T10: new hours that no doubt keeps back become a pull request once a week; off, they are only proposed. */
+  autoEstimate?: boolean;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
@@ -168,6 +170,7 @@ const SETTINGS: Record<keyof Config, true> = {
   quickCommands: true,
   autoLand: true,
   autoReview: true,
+  autoEstimate: true,
   queueRunner: true,
 };
 export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);

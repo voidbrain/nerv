@@ -7,12 +7,19 @@ import { Estimator, weekText, type WeekRun } from '../src/estimator.ts';
 import { ROLES } from '../src/keeper-duties.ts';
 import { roleLine, roleStalls } from '../src/role-stalls.ts';
 import { readCommits, readRoleTimes, roleState } from '../src/role-times.ts';
-import { OWN_CHECKS } from '../src/schedules.ts';
+import { OWN_CHECKS, Schedules } from '../src/schedules.ts';
 
 const ROLE = ROLES.find((r) => r.id === 'estimator')!;
 const DAY = 86_400_000;
 const START = new Date('2026-12-30T12:00:00Z'); // a Wednesday
 const after = (days: number) => new Date(START.getTime() + days * DAY);
+const CONTEXT = {
+  mainBase: true,
+  billing: 'subscription',
+  subscriptionShare: null,
+  apiDaySpentUsd: 0,
+  apiDayUsd: 0,
+} as const;
 const SHA = 'a'.repeat(40);
 const week = (at: Date, more: Partial<WeekRun['projects'][number]> = {}): WeekRun => ({
   at: at.toISOString(),
@@ -24,6 +31,7 @@ const week = (at: Date, more: Partial<WeekRun['projects'][number]> = {}): WeekRu
 
 function estimator(run: (now: Date) => Promise<WeekRun>) {
   const db = new DatabaseSync(':memory:');
+  const schedules = new Schedules(db);
   let now = START;
   const told: WeekRun[] = [];
   let runs = 0;
@@ -40,7 +48,12 @@ function estimator(run: (now: Date) => Promise<WeekRun>) {
     told,
     runs: () => runs,
     times,
-    tick: (at: Date) => ((now = at), e.tick(at)),
+    /** NERV's clock says what is due, then the estimator does it. */
+    async tick(at: Date) {
+      now = at;
+      schedules.tick(at, CONTEXT);
+      await e.tick(at);
+    },
     at: (when: Date) => (now = when),
   };
 }

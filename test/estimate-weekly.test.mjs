@@ -157,10 +157,10 @@ const nothing = (/** @type {ReturnType<typeof world>} */ w, /** @type {string} *
 };
 test('F-258-T10: the first write is never automatic', (t) => nothing(world(t, { basis: 'Invented.' }), 'first'));
 test('F-258-T10: more than a quarter of the hours changing is left to a person', (t) =>
-  nothing(world(t, { feature: 0.25 }), 'much'));
+  nothing(world(t, { hours: 1, feature: 0.25 }), 'much'));
 test('F-258-T10: a rise above the planned hours is left to a person', (t) => {
-  const w = world(t, { feature: 90 });
-  w.db.exec("UPDATE coding_runs SET started = '2020-03-10T04:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
+  const w = world(t, { basis: COUNTED.replace('4 h before', '2 h before'), feature: 90 });
+  w.db.exec("UPDATE coding_runs SET started = '2020-03-10T08:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
   nothing(w, 'rise');
 });
 test('F-258-T10: a live index without the hours before is left to a person', (t) => {

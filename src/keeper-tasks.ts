@@ -1,8 +1,9 @@
 /**
- * F-256-T12, F-256-T16, F-256-T17: what the running NERV does by the hour or the day for its projects: the project
- * keepers' look, the researcher and the planner. Plain TypeScript.
+ * F-256-T12, F-256-T16, F-256-T17, F-258-T10: what the running NERV does by the hour or the day for its projects: the project
+ * keepers' look, the researcher, the planner and the estimator. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { estimatorOf } from './estimator.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperWatch } from './keeper-watch.ts';
@@ -24,7 +25,7 @@ export function keeperTasks(
 ): { tick(): Promise<void> }[] {
   const readers = keeperReaders({ index: nerv, folders, known: allowed, db: () => db });
   const watch = new KeeperWatch(db, readers, () => nerv.scheduleSettings().timeZone);
-  return [watch, researcherOf(db, nerv), plannerOf(db, nerv)];
+  return [watch, researcherOf(db, nerv), plannerOf(db, nerv), estimatorOf(db, nerv, allowed)];
 }
 
 /** The planner's newest proposals; null before its first round. */

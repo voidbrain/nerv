@@ -6,6 +6,7 @@
  * filled; the page shares it. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { estimateCommits, estimateState } from './estimate-state.ts';
 import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
 import { researchState } from './research-state.ts';
@@ -77,10 +78,12 @@ const hasTable = (db: DatabaseSync, table: string) =>
   db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
 
 /** The commits the readings name, for `RunFacts.commit`. */
-export const readCommits = (db: DatabaseSync): { project: string; main: string }[] =>
-  hasTable(db, 'keeper_readings') && hasMain(db)
+export const readCommits = (db: DatabaseSync): { project: string; main: string }[] => [
+  ...(hasTable(db, 'keeper_readings') && hasMain(db)
     ? (db.prepare('SELECT DISTINCT project, main FROM keeper_readings WHERE main IS NOT NULL').all() as never)
-    : [];
+    : []),
+  ...estimateCommits(db),
+];
 /** A base that did not look since its update has no such column. */
 const hasMain = (db: DatabaseSync) =>
   db.prepare("SELECT 1 FROM pragma_table_info('keeper_readings') WHERE name = 'main'").get() !== undefined;
@@ -326,6 +329,8 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     },
     // The notes it wrote, with what GitHub showed (src/research-state.ts).
     research: () => ({ ...NONE, ...researchState(db, now) }),
+    // The proposal it left, made from commits the clones have (src/estimate-state.ts).
+    'new-hours': () => ({ ...NONE, ...estimateState(db, now, commit) }),
     // The owner opened it.
     messages: () => {
       const row = has('deliveries')

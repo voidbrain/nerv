@@ -5,6 +5,7 @@
  */
 import { CODING_ROLES } from './coding-roles.ts';
 import type { ProjectRole } from './duty-types.ts';
+import { ESTIMATE_WITHIN_HOURS } from './estimate-state.ts';
 import { RESEARCH_WITHIN_HOURS } from './research-state.ts';
 
 /** The keepers look every hour; one look may be missed. */
@@ -307,8 +308,8 @@ export const ROLES: readonly ProjectRole[] = [
     when: {
       rhythm: 'weekly',
       say: {
-        en: 'Once a week, and when enough steps closed',
-        it: 'Una volta a settimana, e quando si sono chiusi abbastanza passi',
+        en: 'Once a week, on Monday before the day starts',
+        it: 'Una volta a settimana, il lunedì prima che inizi la giornata',
       },
     },
     outside: {
@@ -320,8 +321,18 @@ export const ROLES: readonly ProjectRole[] = [
       it: 'Confronta ogni stima con le ore vere del lavoro, e propone nuove ore per i passi aperti',
     },
     never: {
-      en: 'Counts nothing known as zero, or checks its own proposal',
-      it: 'Conta come zero quello che non si sa, o controlla la propria proposta',
+      en: 'Counts nothing known as zero, checks its own proposal, or writes the first new hours of a project',
+      it: 'Conta come zero quello che non si sa, controlla la propria proposta, o scrive le prime ore nuove di un progetto',
+    },
+    held: { told: 'stall', test: 'test/estimator.test.ts' },
+    by: ['code'],
+    seen: {
+      evidence: { record: 'new-hours' },
+      how: {
+        en: 'Each week leaves a dated proposal made from commits that exist; code can make it again and compare',
+        it: 'Ogni settimana lascia una proposta con la data, fatta da commit che esistono; il codice può rifarla e confrontare',
+      },
+      within: ESTIMATE_WITHIN_HOURS,
     },
     step: 'F-258-T10',
   },

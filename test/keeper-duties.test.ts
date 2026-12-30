@@ -87,11 +87,11 @@ test('F-256-T15: a role somebody has names the hours it may stay unseen, or says
   );
 });
 
-// Filled since: the planner and the researcher.
+// Filled since: the planner, the researcher and the estimator.
 test('F-256-T15: the roles of the page and the eight new ones are in the table, and those nobody fills are open', () => {
-  const open = ['estimator'];
   const reviewers = ['security-reviewer', 'interface-reviewer'];
   const page = [
+    'estimator',
     'planner',
     'researcher',
     'harness',
@@ -104,19 +104,9 @@ test('F-256-T15: the roles of the page and the eight new ones are in the table, 
     'kaji',
   ];
   const ids = ROLES.map((r) => r.id);
-  for (const id of [
-    'lander',
-    ...open,
-    ...reviewers,
-    ...page,
-    'coding-pilots',
-    'reviewer',
-    'eva-machines',
-    'misato',
-    'owner',
-  ])
+  for (const id of ['lander', ...reviewers, ...page, 'coding-pilots', 'reviewer', 'eva-machines', 'misato', 'owner'])
     assert.ok(ids.includes(id), id);
-  for (const r of ROLES.filter((x) => [...open, ...reviewers].includes(x.id))) assert.equal(roleState(r, null), 'open');
+  for (const r of ROLES.filter((x) => reviewers.includes(x.id))) assert.equal(roleState(r, null), 'open');
 });
 
 test('F-256-T15: a role that nothing carries out and no step will fill is refused', () => {
@@ -128,13 +118,16 @@ test('F-256-T15: a role that nothing carries out and no step will fill is refuse
     said(role('scheduler', { by: [], seen: undefined, step: undefined })),
     /scheduler: nothing carries it out/,
   );
-  assert.match(said(role('estimator', { step: undefined })), /estimator: nothing carries it out/);
+  assert.match(said(role('security-reviewer', { step: undefined })), /security-reviewer: nothing carries it out/);
   assert.match(said(role('scheduler', { by: ['somebody'] })), /scheduler: nobody known carries it out/);
 });
 
 test('F-256-T15: a role somebody has and nothing sees done is refused, and so is the other way round', () => {
   assert.match(said(role('scheduler', { seen: undefined })), /scheduler: nothing sees that it is done/);
-  assert.match(said(role('estimator', { seen: ROLES[0]!.seen })), /estimator: seen done, and nobody carries it out/);
+  assert.match(
+    said(role('security-reviewer', { seen: ROLES[0]!.seen })),
+    /security-reviewer: seen done, and nobody carries it out/,
+  );
   const unknown = { evidence: { duty: 'wind' }, how: { en: 'a', it: 'b' } };
   assert.match(said(role('scheduler', { seen: unknown })), /scheduler: no duty looks for wind/);
 });

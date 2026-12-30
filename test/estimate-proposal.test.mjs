@@ -117,6 +117,15 @@ test('F-258-T10: it says old and new hours for each project, from how many steps
   assert.match(w.run('--lang', 'it').stdout, /relay: restano 4 h, 1 h con le ore nuove/);
 });
 
+test('F-258-T10: steps of the owner are not in it, as in the hours of the page', (t) => {
+  const w = world(t);
+  const file = join(w.folder('lamp'), 'docs/work/tasks/F-002-T01.json');
+  const effort = { size: 'medium', estimate: '6 h', basis: 'Invented.', reviewed: '2030-03-10', agentHours: 6 };
+  writeFileSync(file, JSON.stringify({ id: 'F-002-T01', status: 'planned', category: 'hardware', effort, prs: [] }));
+  w.publish('lamp');
+  assert.match(w.run().stdout, /lamp: 6 h left/);
+});
+
 test('F-258-T10: the saved proposal is its own proof: code makes it again and refuses one that was changed', (t) => {
   const w = world(t);
   assert.equal(w.run('--save', w.saved).status, 0);
