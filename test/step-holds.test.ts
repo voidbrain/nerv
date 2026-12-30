@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import { databasePath, readConfig } from '../src/config.ts';
 import { EvaJobs } from '../src/eva-jobs.ts';
+import { PR_WORKER_MS } from '../src/executors.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { queueTerms } from '../src/queue-setting.ts';
@@ -245,7 +246,7 @@ describe('B-516-T08 what holds a finished step', () => {
     w.store.db.prepare('UPDATE grants SET used = ? WHERE id = ?').run(new Date().toISOString(), grantId!);
     const early = await w.pass();
     assert.deepEqual([early.started, early.causes], [[], ['in-pr']]);
-    assert.deepEqual((await w.pass(11 * MINUTE)).causes, ['pr-failed']);
+    assert.deepEqual((await w.pass(PR_WORKER_MS + MINUTE)).causes, ['pr-failed']);
   });
 });
 
