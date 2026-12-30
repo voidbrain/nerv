@@ -18,7 +18,8 @@ const flat = (node: ts.Node) => node.getText().replace(/\s+/g, ' ');
 /** The name of the function, method or property that holds a node. */
 function holder(node: ts.Node): string {
   for (let at: ts.Node | undefined = node.parent; at; at = at.parent)
-    if (
+    if (ts.isVariableDeclaration(at) && at.parent.parent.parent === node.getSourceFile()) return at.name.getText();
+    else if (
       (ts.isMethodDeclaration(at) || ts.isFunctionDeclaration(at) || ts.isPropertyAssignment(at)) &&
       at.name &&
       (ts.isMethodDeclaration(at) || ts.isFunctionDeclaration(at) || ts.isFunctionLike(at.initializer))
@@ -38,8 +39,7 @@ const callsIn = (root: ts.Node, wanted: (callee: string, call: ts.CallExpression
 
 /** Texts that NERV writes itself, or that were asked before: nothing else may go through `own`. */
 const OWN: Record<string, string> = {
-  part: 'a page of a text that `out` has already',
-  text: 'relayed by another base, which asked before it sent it',
+  text: 'relayed by another base: that base asked, before its `out` passed it on (`forRelay`); this one cannot',
   'outcome.slice(0, 180)': 'the answer of another base to a decision, which asked before it answered',
   '`🛰 ${far[1]} · ${outcome}`': 'the same answer',
   'tap.said': "NERV's line about a choice",
@@ -57,7 +57,12 @@ const OWN: Record<string, string> = {
   "lang === 'it' ? 'Richiesta annullata in coda.' : 'Queued request cancelled.'": 'fixed',
   'codingNoticeText(item.notice)': 'a coding job that the owner approved',
   'codingNoticeHtml(item.notice)': 'the same',
-  'plainKind(item.kind) ? item.message : `⏰ ${item.message}`': 'the inbox: its lines ask when they are written',
+  'plainKind(item.kind) ? item.message : `⏰ ${item.message}`':
+    'the inbox: not asked here, and not by all who write to it; INBOX below says who asks and what the others send',
+  "'The list changed.'": 'fixed',
+  "toggled.item.done ? 'Checked.' : 'Unchecked.'": 'fixed',
+  'tap.toast': "NERV's line about a choice",
+  "'Unknown button.'": 'fixed',
   'part.text': 'held for the morning: asked when it was held',
   'n.text': 'the same, from another base',
 };
@@ -82,7 +87,11 @@ test('nothing is sent on Telegram that did not ask, or is not in the list of wha
     if ((ts.isMethodDeclaration(n) || ts.isMethodSignature(n)) && n.parameters[0])
       takes[n.name.getText()] = n.parameters[0].type?.getText() ?? '';
   });
-  for (const name of ['out', 'sendLocal', 'sendMessage', 'relay']) assert.equal(takes[name], 'Leaves', name);
+  for (const name of ['out', 'sendLocal', 'sendMessage']) assert.equal(takes[name], 'Leaves', name);
+  assert.equal(takes.relay, 'Relayed', 'another base gets only what may go there too');
+  const body = readFileSync('src/telegram.ts', 'utf8');
+  assert.equal(body.match(/\bas (unknown as )?Relayed\b/g)?.length, 1, 'a page of a text that `forRelay` passed');
+  assert.match(body, /const relays = forRelay\(text\);/);
   assert.match(takes.sendCard!, /text: Leaves/);
   const casts = sources.filter((file) => /\bas (unknown as )?Leaves\b/.test(readFileSync(file, 'utf8')));
   assert.deepEqual(casts, ['src/kept-asks.ts']);
@@ -99,7 +108,8 @@ test('Telegram is reached only from these places', () => {
       parse(file),
       (callee, call) =>
         /(^|\.)api\.send$/.test(callee) ||
-        (/\.call$/.test(callee) && /^'(send(?!ChatAction)|edit|copy|forward)/.test(call.arguments[0]?.getText() ?? '')),
+        (/\.call$/.test(callee) &&
+          /^'(send(?!ChatAction)|edit|copy|forward|answer)/.test(call.arguments[0]?.getText() ?? '')),
     ).map((call) => `${file} ${holder(call)}`),
   );
   assert.deepEqual([...new Set(reach)].sort(), [
@@ -109,6 +119,7 @@ test('Telegram is reached only from these places', () => {
     'src/telegram.ts send',
     'src/telegram.ts sendChecklist',
     'src/telegram.ts sendMessage',
+    'src/telegram.ts toast',
   ]);
   const made = sources.filter((file) => /new TelegramApi\(/.test(readFileSync(file, 'utf8')));
   // cli: the channel above. cli-commands: the first setup. updater-notice: the end of an update.
@@ -223,6 +234,31 @@ test('a new place that opens a request says whether it is made from another one'
     ['src/runtime-pilots.ts', /from: \[/],
   ] as const)
     assert.match(readFileSync(file, 'utf8'), by, file);
+});
+
+/** Every place that writes a line of the inbox, which goes on to Telegram, the phone and a standby. */
+const INBOX: Record<string, string> = {
+  'src/batteries.ts deliverDueResistancePrompts': 'does not ask: the name of a battery he saved',
+  'src/lane-jobs.ts deliverNotices': 'does not ask: a queue of coding jobs that he approved',
+  'src/plan-cards.ts send': 'asks, then calls addInboxQuestion',
+  'src/store-alerts.ts ingest': 'does not ask: an alarm of NERV about itself',
+  'src/store-inbox.ts addBrief':
+    "does not ask: a request's line comes through queueNotice, the brief or a plan's question, which ask",
+  'src/store-reminders.ts tick': 'does not ask: a reminder that he saved (Outside the promise)',
+  'src/store-sorties.ts deliverApproval': 'a fixed line, without the card',
+  'src/store.ts addCodingJobNotice': 'does not ask: the title and summary of a job he approved (Outside the promise)',
+};
+
+test('every place that writes to the inbox is known, with what it sends', () => {
+  const writes = new Set<string>();
+  for (const file of sources)
+    walk(parse(file), (n) => {
+      const sql = ts.isStringLiteralLike(n) && /INTO deliveries\b/.test(n.text);
+      const calls = ts.isCallExpression(n) && /\.addInboxQuestion$/.test(flat(n.expression));
+      if (sql || calls) writes.add(`${file} ${holder(n)}`);
+    });
+  assert.deepEqual([...writes].sort(), Object.keys(INBOX).sort());
+  assert.match(readFileSync('src/plan-cards.ts', 'utf8'), /isKept\(db, id\)/);
 });
 
 test('the mark is read in one file, and a line for the inbox is queued in one place', () => {
