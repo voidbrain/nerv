@@ -229,6 +229,34 @@ async function taskTexts(git: GitRead, base: string, ids: readonly string[]): Pr
   return texts;
 }
 
+/** A step's record: its ID without the step number. */
+const recordOf = (id: string): string => id.slice(0, id.lastIndexOf('-T'));
+
+/**
+ * F-185-T47: whether each step of the records of `ids` is closed, as `base` has it (the files `STEP` names, `-T` and its
+ * number after the record). A file that cannot be read counts as open.
+ */
+async function closedSteps(git: GitRead, base: string, ids: readonly string[]): Promise<Map<string, boolean>> {
+  const records = new Set(ids.map(recordOf));
+  const out = new Map<string, boolean>();
+  for (const [name, entry] of await folderAt(git, base, TASKS)) {
+    const id = name.replace(/\.json$/, '');
+    if (!name.endsWith('.json') || !STEP.test(id) || !records.has(recordOf(id))) continue;
+    let closed = false;
+    if (entry.mode === '100644') {
+      try {
+        closed =
+          (JSON.parse((await verifiedObject(git, 'blob', entry.id)).toString('utf8')) as { status?: unknown })
+            .status === 'closed';
+      } catch {
+        // not JSON: it stays open
+      }
+    }
+    out.set(id, closed);
+  }
+  return out;
+}
+
 /**
  * The rule of a push under a standing approval (`standingPushRefusal`), against the remote's own tip: no guard or
  * harness file, and beyond it no path but the closed steps' own files.
@@ -299,6 +327,8 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
   let stillOpen: number | undefined;
   const steps = waiting.map((r) => idOf(r.step)).filter((id) => STEP.test(id));
   const texts = await certain(repo, (g) => taskTexts(g, base, steps));
+  const settled = await certain(repo, (g) => closedSteps(g, base, steps));
+  const closing = new Set<string>();
   for (const row of waiting) {
     if (closes.length === SWEEP_PR_STEPS) break;
     const id = idOf(row.step);
@@ -310,9 +340,16 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
     if ('closed' in r) prs.closed([row], now);
     else if ('waits' in r) stillOpen = r.waits;
     else if ('left' in r) left.push({ ...row, why: r.left });
+    else if (
+      ![...settled].some(
+        ([other, done]) => other !== id && recordOf(other) === recordOf(id) && !done && !closing.has(other),
+      )
+    )
+      left.push({ ...row, why: 'the last open step of its record' });
     else {
       files.set(taskFile(id), r.text);
       closes.push(row);
+      closing.add(id);
     }
   }
   if (left.length) prs.left(left, now);
