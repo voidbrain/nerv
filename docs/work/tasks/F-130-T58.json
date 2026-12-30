@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-130-T58",
+  "parent": "F-130",
+  "title": "The one app, with NERV's pages in it, is ready for the owner's iPhone",
+  "goal": "The one app, with NERV's pages in it, is on the owner's iPhone",
+  "status": "planned",
+  "acceptance": [
+    "The parts 1 to 4 of \"One NERV app\" in nerv-mosaico's docs/PLAN.md are built and tested there; this step records the commit and what was seen on the simulator, with invented data",
+    "It is built and tested here; putting it on the iPhone is the first line of F-130-T46, together with the owner, so neither step waits for the other's end",
+    "docs/acceptance/f130-t46-new-app-on-the-phone.md is written again for the one app"
+  ],
+  "dependsOn": [
+    "F-130-T55"
+  ],
+  "resources": [
+    "docs/decisions/one-iphone-app.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

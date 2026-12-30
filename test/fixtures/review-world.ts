@@ -14,6 +14,8 @@ export interface FakePr {
   branch: string;
   files: string[];
   draft?: boolean;
+  /** Somebody made it a draft again on GitHub. */
+  held?: boolean;
   fork?: boolean;
   base?: string;
   checks?: string | null;
@@ -93,6 +95,8 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
       return '';
     }
     const path = args.find((a) => a.startsWith('repos/')) ?? '';
+    const events = /\/issues\/(\d+)\/events/.exec(path);
+    if (events) return find(events[1]).held ? '1\n' : '';
     if (path.includes('/contents/.harness.json'))
       return JSON.stringify({ verification: { risk: ['src/gate.ts'], documentation: [] } });
     const step = /repos\/voidbrain\/([^/]+)\/contents\/docs\/work\/tasks\/([^.]+)\.json(?:\?ref=(.+))?$/.exec(path);

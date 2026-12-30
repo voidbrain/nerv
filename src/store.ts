@@ -61,7 +61,7 @@ import {
   type ApplyReplicationBatchOptions,
   type ReplicationBatch,
 } from './coordinator-replication.ts';
-import { checkRepairText } from './repair-push.ts';
+import { checkRepairText, repairText } from './repair-push.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
@@ -2353,6 +2353,7 @@ export class Store {
         count: this.queueCount(),
         start: (input, sortieId) => jobs.start(input, sortieId),
         wait: (repo, step) => jobs.neighbours.wait(repo, { job: '', step }, true),
+        repairText: (step, told) => repairText(this.db, step, told),
         limited: {
           told: (jobId) => this.sessionLimits.told(jobId),
           resume: (jobId, prompt) => jobs.resumeLimited(jobId, Date.now(), prompt),

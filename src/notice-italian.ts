@@ -144,7 +144,6 @@ const LANDING: readonly Pair[] = [
     'did not land: {0}; NERV does not try it again until its head changes',
     'non integrata: {0}; NERV non riprova finché non ha un nuovo commit',
   ],
-  ['{0} has its own review', '{0} ha una revisione sua'],
   ['it is no longer open', 'non è più aperta'],
   [
     'it comes from another copy of the project: NERV reviews and lands only our own branches',
@@ -183,6 +182,9 @@ const LANDING: readonly Pair[] = [
   ['it has a new commit', 'ha un nuovo commit'],
   ['it has a new commit ({0})', 'ha un nuovo commit ({0})'],
   ['it is a draft', 'è una bozza'],
+  ['it is a draft: {0}', 'è una bozza: {0}'],
+  ['the record of its step does not fit', 'la scheda del suo passo non corrisponde'],
+  ['it is approved, and NERV makes it ready next', 'è approvata, e NERV la segna pronta tra poco'],
   ['it goes to {0}, not to {1}', 'va in {0}, non in {1}'],
   ['an unknown branch', 'un ramo sconosciuto'],
   ['it is a train that a lander is landing', 'è un treno che un lander sta integrando'],
@@ -286,7 +288,33 @@ const EXITS: readonly Pair[] = [null, ...Array.from({ length: 150 }, (_, code) =
   return / with exit \d+$/.test(en) ? [] : [[en, it] as const];
 });
 
-export const PHRASES: readonly Pair[] = [...REVIEWS, ...LANDING, ...UPDATES, ...ROLES, ...KEEPERS, ...EXITS];
+/** F-258-T10: what the estimator's weekly run did not read (src/week-run.ts). */
+const ESTIMATES: readonly Pair[] = [
+  [
+    'It waits for the restart of the live index: the running one does not send the hours before yet.',
+    'Aspetta il riavvio dell’indice: quello in funzione non manda ancora le ore di prima.',
+  ],
+  ['Not finished in {0}: {1}', 'Non finito in {0}: {1}'],
+  ['its clone in the live index was not read', 'la sua copia nell’indice non è stata letta'],
+  ['It was cut off; not done: {0}', 'È stato interrotto; non fatti: {0}'],
+  ['The copy of {0} in the live index is {1} h old', 'La copia di {0} nell’indice ha {1} h'],
+  [
+    'Nobody knows how old the copy of {0} in the live index is',
+    'Non si sa quanto sia vecchia la copia di {0} nell’indice',
+  ],
+  ['NERV stopped while it worked', 'NERV si è fermato mentre lavorava'],
+  ['new hours are switched off (config autoEstimate)', 'le ore nuove sono spente (config autoEstimate)'],
+];
+
+export const PHRASES: readonly Pair[] = [
+  ...ESTIMATES,
+  ...REVIEWS,
+  ...LANDING,
+  ...UPDATES,
+  ...ROLES,
+  ...KEEPERS,
+  ...EXITS,
+];
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The most words of its own first, so a phrase is not taken for a wider one. */

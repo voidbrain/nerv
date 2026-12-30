@@ -4,11 +4,12 @@
   "parent": "F-269",
   "title": "Owner: may Misato read a public web page whose address you wrote in the same message?",
   "goal": "The reading of web pages starts only with his yes",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "docs/decisions/web-page-reading.md, in plain words, after its security review",
     "A remaining risk he accepts with a yes: NERV does not know the home's public address and asks no outside service for it, so a service at home that is published to the internet, with a valid certificate for its name, could be read",
-    "The question: may she read one public page as text, on this Mac only, and only answer about it? Recommended: yes. The cost: \"read this and add a reminder\" takes a second message"
+    "The question: may she read one public page as text, on this Mac only, and only answer about it? Recommended: yes. The cost: \"read this and add a reminder\" takes a second message",
+    "2026-12-30, answered by the owner in chat: \"36 yes\" (question 36 of docs/acceptance/owner-list-2026-12-30.md). One public page whose address the owner wrote in the same message, read as text, on this Mac only, and only to answer about it."
   ],
   "dependsOn": [
     "F-269-T01"
@@ -20,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,13 +40,18 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-23. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "areas": [
     "assistant-skills"
   ],

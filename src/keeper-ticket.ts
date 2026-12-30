@@ -4,6 +4,8 @@
  */
 import { ANSWER_FORMS } from './keeper-answer.ts';
 import type { WorkGraphNode } from './live-index.ts';
+import { inItalian } from './notice-italian.ts';
+import { promptHash } from './session-limit-resume.ts';
 
 /** What a repair that can touch a weakness is told of its words. */
 const WORDS =
@@ -27,6 +29,43 @@ export function repairNote(
     ...(delicate ? [WORDS] : []),
     `Ended with commits, report it done. If you change nothing, report it skipped with one of these lines as the note, at most 500 characters${his}:\n${ANSWER_FORMS.join('\n')}`,
   ].join('\n\n');
+}
+
+/** A repair's line on a start card. */
+const LINE_MAX = 300;
+const TIMES =
+  /\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?)?|\b\d\d?:\d\d(?::\d\d(?:\.\d+)?)?\b|\b\d+(?:\.\d+)? ?(?:ms|s|m|h|seconds?|minutes?|hours?|days?)\b/g;
+/** F-185-T48: a text as two looks that found the same have it: without times, ages and the order of its lines. */
+const alike = (text: string) =>
+  text
+    .replace(TIMES, '*')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .sort();
+
+/**
+ * F-185-T48: a repair on the start card: one line in the owner's language, and what binds it to the text that its job
+ * gets from NERV at the start. `same`: a finding's words as they stay while it is the same; `rest`: what else it is told.
+ */
+export function repairOnCard(
+  ticket: {
+    step: string;
+    about: readonly { project: string; subject: string; what: string; same: string }[];
+    read: string;
+    rest: readonly unknown[];
+  },
+  language: 'en' | 'it',
+): { note: string; told: string } {
+  const { step, about, read, rest } = ticket;
+  const what = (about[0]?.what ?? '').replace(/\s+/g, ' ');
+  const more = about.length - 1;
+  const others = more < 1 ? '' : language === 'it' ? ` (e altri ${more})` : ` (and ${more} more)`;
+  const found = about.map((o) => [o.project, o.subject, o.same].join(' ')).sort();
+  return {
+    note: `${about[0]?.project ?? step.split(':')[0]}: ${(language === 'it' ? inItalian(what) : what).slice(0, LINE_MAX)}${others}`,
+    told: promptHash(JSON.stringify([step, language, ...rest, found, alike(read)])),
+  };
 }
 
 /** A repair as a step of the queues; `over`: a queue still holds it, and lets it go. */

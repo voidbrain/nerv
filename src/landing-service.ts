@@ -10,6 +10,7 @@ import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import { ghAsync, type FlakeRerunner, type KnownFlakes } from './flaky-rerun.ts';
 import { KeeperStore } from './keeper.ts';
 import { ghPr } from './lander.ts';
+import { heldHours } from './hours-doubts.ts';
 import { LandingDuty } from './landing-duty.ts';
 import { LandingPrs } from './landing-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
@@ -45,6 +46,7 @@ export class LandingService {
       prs: new LandingPrs(ghAsync),
       mayLand: (repo, pr) => host.reviewGate.landing.mayLand(repo, pr),
       listed: readOpenPrList,
+      held: (branch) => heldHours(branch, !!host.home && readConfig(host.home).autoEstimate !== false),
       outside: outsideLander,
       viewer: ghViewer,
       flakes: this.known.flakes,

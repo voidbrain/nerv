@@ -72,8 +72,8 @@ export function manyNotice(what: 'late' | 'failed', rows: readonly ReviewRow[], 
 export function budgetNotice(tokens: number, budget: number, language: LanguageCode): string {
   const m = (n: number) => `${Math.round(n / 1e6)}`;
   return language === 'it'
-    ? `Le revisioni delle ultime 24 ore hanno usato ${m(tokens)} dei ${m(budget)} milioni di token di un giorno: non bastano per un'altra. Le altre partono da sole quando saranno passate 24 ore dalle prime.`
-    : `The reviews of the last 24 hours used ${m(tokens)} of the ${m(budget)} million tokens of a day: too few are left for another. The others start by themselves once 24 hours have passed since the first ones.`;
+    ? `Le revisioni delle ultime 24 ore hanno usato ${m(tokens)} milioni di token, più dei ${m(budget)} previsti per un giorno. Continuano: NERV te lo dice una volta ogni 24 ore.`
+    : `The reviews of the last 24 hours used ${m(tokens)} million tokens, more than the ${m(budget)} million planned for a day. They go on: NERV tells you once in 24 hours.`;
 }
 
 /** One review as `nerv review list` prints it. */

@@ -138,7 +138,7 @@ test(
         await until(`!!document.querySelector('[data-testid="wg-move-confirm"]')`, 10000);
         assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-move-confirm"]').textContent`),
-          /Move alpha:F-001-T01 to area alpha:docs\?/,
+          /Move “alpha:F-001-T01” to area “Docs”\?/,
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the move question open');

@@ -54,6 +54,13 @@ export function refLabel(repos: readonly RepoName[], ref: string): string {
   return `${repo.mark === repo.name ? '' : repo.mark + ' '}${repo.name}${ref.slice(at)}`;
 }
 
+/** B-650: a step by its project's icon and name and its title; without one as `refLabel`. */
+export function titleLabel(repos: readonly RepoName[], ref: string, title: string | undefined): string {
+  if (!title) return refLabel(repos, ref);
+  const { mark, name } = repoMark(repos, ref.slice(0, ref.indexOf(':')));
+  return `${mark === name ? '' : mark + ' '}${name} · ${title}`;
+}
+
 /**
  * F-164-T35: when a step can start: now when it is Ready, else after the hours of unfinished work on its longest chain
  * of prerequisites (at least that, when one has no estimate); null when done or the index sends no start.

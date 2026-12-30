@@ -4,14 +4,15 @@
   "parent": "F-268",
   "title": "The River says which queues wait at 90% and when they go on, with Go on anyway",
   "goal": "The owner sees why the queues wait and can override it with one press",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "One line in the River's alerts per subscription, no second one: \"90% of Claude’s 5-hour limit is used (read at 11:40). Q-01 and Q-02 go on at 14:00.\" with one Go on anyway per queue, and the way to take it back; English and Italian, 1440 and 390 px; browser test",
     "The line says in one plain sentence, in English and Italian, that going on can run past 100% and cost money if paid extra use is on in the subscription account, which NERV cannot see for sure",
     "The owner sees the picture before this lands",
     "2026-12-26, verified on main, kept implemented. Left: Look at the River's line for queues waiting at 90%, with its Go on anyway buttons and the cost sentence.",
     "2026-12-27, verified on main by a reader who did not build it, kept implemented. Checked again: test/window-hold.test.ts, test/queue-supervisor.test.ts and test/queue-window.browser.mjs (English and Italian, 1440 and 390 px, axe) pass, and the line reads as asked. Left, for the owner: look at the River's line for queues waiting at 90%, with its Go on anyway buttons and the cost sentence.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: look at the River's line for queues that wait at 90%, with Go on anyway: do you accept it? Yes or no."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: look at the River's line for queues that wait at 90%, with Go on anyway: do you accept it? Yes or no.",
+    "2026-12-30, closed: joined into F-181-T58, which asks the owner once for everything on that page or device. Built, tested and reviewed (#2546); the owner has not said that he saw the line. It works meanwhile"
   ],
   "dependsOn": [
     "F-268-T07"
@@ -40,11 +41,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",
@@ -60,6 +61,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "joined and closed"
     }
   ],
   "areas": [

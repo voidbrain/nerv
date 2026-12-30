@@ -4,10 +4,11 @@
   "parent": "B-179",
   "title": "Live check: a night cad-3d report records its four cases",
   "goal": "Live check: a night cad-3d report records its four cases",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The next night run's cad-3d rest report goes through gauntlet.mjs ledger with all four cases recorded; evidence is the report and its ledger entry",
-    "This step reads a report; it runs no model (real-model runs are the owner-approved night queue)"
+    "This step reads a report; it runs no model (real-model runs are the owner-approved night queue)",
+    "2026-12-30, closed: the night runs after the fix are in evals/gauntlet/ledger.json with every case: cad-3d of 2026-11-28 with its four cases, and of 2026-11-29, 2026-11-30 and 2026-12-01 with six each. The test that keeps the repair: test/gauntlet.test.mjs"
   ],
   "dependsOn": [
     "B-179-T02"
@@ -27,13 +28,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0.25
   },
   "category": "research",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]

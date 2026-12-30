@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import {
   areaHereCounts,
   areaPositions,
+  namedStep,
   nowLane,
   joinSameAreas,
   pickAreas,
@@ -66,19 +67,31 @@ describe('F-164-T25 Now lane and area filter', () => {
     pinned,
     placement,
   });
-  it('the Now lane lists pinned steps by placement, each with its home area', () => {
+  it('the Now lane lists pinned steps by placement', () => {
     const lane = nowLane([
       node('alpha:F-001-T02', 'core', true, 2),
       node('alpha:F-001-T01', 'core', false, 1),
       node('beta:F-003-T01', 'docs', true, 1),
     ]);
     assert.deepEqual(
-      lane.map((n) => [n.id, n.home]),
-      [
-        ['beta:F-003-T01', 'beta:docs'],
-        ['alpha:F-001-T02', 'alpha:core'],
-      ],
+      lane.map((n) => n.id),
+      ['beta:F-003-T01', 'alpha:F-001-T02'],
     );
+  });
+  it('B-650: a step is named by its project, its area and its title, never by its reference', () => {
+    const repos = [
+      { id: 'alpha', emoji: '🚦', label: 'Greenhouse' },
+      { id: 'beta', emoji: null, label: 'Harbour' },
+    ];
+    const areas = [{ repo: 'alpha', id: 'core', title: 'Glass and light' }];
+    assert.deepEqual(namedStep(node('alpha:F-001-T02', 'core', true, 2), repos, areas), {
+      icon: '🚦',
+      project: 'Greenhouse',
+      area: 'Glass and light',
+      title: 'Invented alpha:F-001-T02',
+    });
+    const other = namedStep(node('beta:F-003-T01', 'core', true, 1), repos, areas);
+    assert.deepEqual([other.icon, other.project, other.area], ['', 'Harbour', 'core']);
   });
 });
 

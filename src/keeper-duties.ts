@@ -50,6 +50,14 @@ export const DUTIES: readonly Duty[] = [
     'nessuna pull request resta ferma, resta rossa o aspetta modifiche',
   ),
   look('landing', 'the lander goes on, and what may land lands', 'il lander va avanti, e quello che può entrare entra'),
+  {
+    ...look(
+      'queues-stopped',
+      'no coding queue stands still with work that nothing will start',
+      'nessuna coda di codice resta ferma con del lavoro che niente farà partire',
+    ),
+    only: ['nerv'],
+  },
   look('security-alerts', 'security alerts are looked at', 'gli avvisi di sicurezza sono guardati'),
   look('folders-left', 'no finished folder stays on disk', 'nessuna cartella finita resta sul disco'),
   look('waits-on-done', 'no step waits for something already done', 'nessun passo aspetta qualcosa che è già fatto'),
