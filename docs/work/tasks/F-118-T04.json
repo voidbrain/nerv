@@ -8,7 +8,7 @@
   "acceptance": [
     "docs/acceptance/f004-t06-phone-push-procedure.md covers enabling HTTPS certificates, tailscale serve, pairing the installed workspace and push",
     "F-004-T06 owner check runs on it",
-    "2026-12-30, closed: item 1 is on main (read 2026-12-29); item 2, the check on a real iPhone, is F-004-T10, which holds it since 2026-12-23"
+    "2026-12-30, closed by a reader who did not build it: docs/acceptance/f004-t06-phone-push-procedure.md was read and has the four parts asked: certificates, tailscale serve, pairing and push. The check on the phone that ran on it, F-004-T06, is closed, and what was left of it is the owner's step F-004-T10"
   ],
   "dependsOn": [
     "F-118-T02"
@@ -65,6 +65,10 @@
     {
       "pr": 3011,
       "note": "opened by NERV from coding/f-118-t04-bb1c94f4"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md"

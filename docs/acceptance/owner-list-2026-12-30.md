@@ -111,14 +111,14 @@ An agent first makes FPVBuddy open on the phone and checks that Grover answers. 
 
 ### Sitting: browser
 
-About 60 minutes, on the Mac.
+About 90 minutes, on the Mac.
 
 1. **Coding:** put two terminals side by side, drag a file onto one, reload. [Page](f174-t06-terminals.md). (F-174-T06)
 2. **Coding:** the [three tries](coding-owner-checks.md). You have worked without the guard and in an own window since 29 December, so say only what is wrong there. (F-174-T90)
 3. **Coding → Database:** save and remove one invented password. [Page](f174-t97-keychain.md). (F-174-T97)
 4. **River:** scroll up into the past. Does the orange line stay until you move? (bricks:B-096-T02)
 5. **River:** open one batch. Do the other queues stay still? (bricks:F-033-T67)
-6. **River:** compare the landing area with its pictures. [Part C](river-live-checks.md#part-c). (F-238-T06)
+6. **River:** compare the landing area with its pictures. [Part C](river-live-checks.md#part-c). (F-238-T06) Then the whole River with its drawing, the last word on it, about 30 minutes: [Part B](river-live-checks.md#part-b). New since your answer to 2. (F-181-T58)
 7. **Apps:** open, stop and update the invented app, then remove it. [Page](f-265-t08-apps.md). (F-265-T08)
 8. **Safari, OpenBando:** save a bando and open Bandos. Does it name the seven days and "Back up all"? (openbando:F-100-T05)
 9. **OpenBando, demo flight:** pin three moments and correct one height. [Page](https://github.com/voidbrain/openbando/blob/main/docs/owner-checks.md#b-017-villetta-replay-pinned-to-the-video). (openbando:B-017-T01)
