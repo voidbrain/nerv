@@ -105,8 +105,6 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     if (compared && args.includes('.merge_base_commit.sha')) return `${sha('0')}\n`;
     if (compared) return prs.map((p) => p.diffs?.[compared[2]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
     const pr = find(/\/pulls\/(\d+)/.exec(path)?.[1]);
-    if (path.includes('/files') && args.join(' ').includes('.patch'))
-      return pr.files.map((filename) => JSON.stringify({ filename, status: 'modified', patch: '' })).join('\n');
     return path.includes('/files') ? pr.files.map((f) => JSON.stringify([f])).join('\n') : `${pr.head}\n`;
   };
   const db = new DatabaseSync(':memory:');

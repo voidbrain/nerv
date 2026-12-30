@@ -48,7 +48,10 @@ export interface Pull {
   mergeable: boolean;
   state: 'open' | 'closed';
   checks: [name: string, status: string, conclusion: string | null][];
-  files: { filename: string; previous_filename?: string; status?: string; patch?: string }[];
+  files: { filename: string; previous_filename?: string }[];
+  /** The steps as main has them, and as a commit does. */
+  steps?: Record<string, object>;
+  stepsAt?: Record<string, Record<string, object>>;
   comments: unknown[];
   body?: string;
 }
@@ -109,6 +112,7 @@ export function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } =
     assert.ok(!args.includes('-X'), 'the role itself writes nothing on GitHub');
     if (now.down || now.refuse(args.join(' ')))
       throw Object.assign(new Error('no'), { stderr: 'error connecting to api.github.com' });
+    if (args[1] === 'graphql') return ghAnswer(pulls as unknown as Parameters<typeof ghAnswer>[0], args);
     const at = args[1]!.replace(/^repos\/voidbrain\/[a-z-]+\//, '').split('?')[0]!;
     if (at === 'pulls') return JSON.stringify(pulls.filter((p) => p.state === 'open').map(raw));
     const compare = /^compare\/([0-9a-f]{40})\.\.\.main$/.exec(at);
@@ -170,7 +174,8 @@ export function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } =
           body: p.body ?? '',
           comments: p.comments,
           files: p.files.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]),
-          patches: Object.fromEntries(p.files.map((f) => [f.filename, f.patch ?? ''])),
+          ...(p.steps ? { steps: p.steps } : {}),
+          ...(p.stepsAt ? { stepsAt: p.stepsAt } : {}),
         })),
         args,
       );

@@ -410,25 +410,26 @@ describe('F-241-T06 a lander outside NERV asks over HTTP', () => {
 });
 
 describe('F-258-T10 new hours do not land unread', () => {
-  const steps = (n: number) => Array.from({ length: n }, (_, i) => `docs/work/tasks/F-001-T0${i}.json`);
-  const cut = '@@ -9,3 +9,3 @@\n-    "agentHours": 4\n+    "agentHours": 1';
-  const hours = (files: string[]) => ({ files, patches: Object.fromEntries(files.map((f) => [f, cut])) });
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `F-001-T0${i}`);
+  const hours = (n: number, after: object = { effort: { agentHours: 1 } }) => {
+    const all = (step: object) => Object.fromEntries(ids(n).map((id) => [id, { status: 'planned', ...step }]));
+    const files = ids(n).map((id) => `docs/work/tasks/${id}.json`);
+    return { files, steps: all({ effort: { agentHours: 4 } }), stepsAt: { [HEAD]: all(after) } };
+  };
 
   it('of more than five steps they wait for a reader NERV recorded, and a comment is none', async () => {
-    const w = world({ ...hours(steps(6)), comments: [comment('APPROVE', HEAD)] });
+    const w = world({ ...hours(6), comments: [comment('APPROVE', HEAD)] });
     assert.match((await w.why())!, /has no review yet/);
     w.read('APPROVE', HEAD, 1, 'quick');
     assert.notEqual(await w.why(), null, 'a review of a lower class');
-    const read = world(hours(steps(6)));
+    const read = world(hours(6));
     read.read('APPROVE');
     assert.equal(await read.why(), null);
   });
 
   it('five steps, or six whose change is not in the hours, are records; a proposal or its review never is', async () => {
-    assert.equal(await world(hours(steps(5))).why(), null);
-    const other = Object.fromEntries(steps(6).map((f) => [f, '@@ -1 +1 @@\n-  "title": "a"\n+  "title": "b"']));
-    assert.equal(await world({ files: steps(6), patches: other }).why(), null);
-    assert.match((await world({ files: steps(6) }).why())!, /has no review yet/, 'a change GitHub does not show');
+    assert.equal(await world(hours(5)).why(), null);
+    assert.equal(await world(hours(6, { effort: { agentHours: 4 }, title: 'b' })).why(), null);
     for (const file of ['docs/work/hours-reviews/0a1b.json', 'docs/work/hours-proposals/0a1b.json'])
       assert.match((await world({ files: [file] }).why())!, /has no review yet/);
   });
