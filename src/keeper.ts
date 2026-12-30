@@ -228,10 +228,18 @@ export class KeeperStore<K extends string = FindingKind> {
     this.own = scope.prefix === null ? "project NOT LIKE '%:%'" : `project LIKE '${scope.prefix}%'`;
     db.exec(`CREATE TABLE IF NOT EXISTS keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,main TEXT,PRIMARY KEY(project,kind));
    CREATE TABLE IF NOT EXISTS keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL,PRIMARY KEY(project,kind,subject));`);
-    const columns = db.prepare('PRAGMA table_info(keeper_readings)').all() as { name: string }[];
-    if (!columns.some((c) => c.name === 'main')) db.exec('ALTER TABLE keeper_readings ADD COLUMN main TEXT');
-    if (!db.prepare("SELECT 1 FROM pragma_table_info('keeper_findings') WHERE name='held'").get())
-      db.exec('ALTER TABLE keeper_findings ADD COLUMN held INTEGER NOT NULL DEFAULT 0');
+    this.column('keeper_readings', 'main', 'ALTER TABLE keeper_readings ADD COLUMN main TEXT');
+    this.column('keeper_findings', 'held', 'ALTER TABLE keeper_findings ADD COLUMN held INTEGER NOT NULL DEFAULT 0');
+  }
+  /** Adds a column that an older database has not; another process that opens it may do so in the same moment. */
+  private column(table: string, name: string, add: string): void {
+    const there = () => this.db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name=?').get(table, name);
+    if (there()) return;
+    try {
+      this.db.exec(add);
+    } catch (e) {
+      if (!there()) throw e;
+    }
   }
 
   /**

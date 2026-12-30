@@ -74,7 +74,7 @@ const READS_KEPT_ARGS = {
   'src/review-gate.ts': 1,
   'src/step-taken.ts': 1,
   'src/store-sorties.ts': 6,
-  'src/store.ts': 3,
+  'src/store.ts': 2,
   'src/unrun-approval.ts': 1,
 };
 const keptArgs = (/** @type {Record<string, string>} */ files) => {
