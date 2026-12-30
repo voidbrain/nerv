@@ -157,7 +157,8 @@ export function dataFolders(home: string, userHome = homedir()): DataFolder[] {
     const files = filesOf(data).filter((f) => relative(kept, f).startsWith('..'));
     if (!files.length) continue;
     const newest = newestIn([join(base, 'backups'), join(base, 'snapshots'), kept]);
-    const last = Math.max(...files.map((f) => statSync(f).mtimeMs));
+    // In whole milliseconds, as the backup's own time is kept.
+    const last = Math.floor(Math.max(...files.map((f) => statSync(f).mtimeMs)));
     out.push({ id: app.id, name: app.app.name, newest, changed: !newest || last > Date.parse(newest.at) });
   }
   return out;
