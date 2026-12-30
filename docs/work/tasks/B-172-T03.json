@@ -24,6 +24,15 @@
   "capabilities": [
     "owner-check"
   ],
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "owner runs step 0b of docs/acceptance/f016-t09-two-device-relocation.md"
   ],
