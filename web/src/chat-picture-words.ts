@@ -39,7 +39,7 @@ export const CHAT_PICTURE_WORDS: Record<
     strip: {
       remove: 'Togli',
       busy: 'Preparo l’immagine',
-      prompt: 'Per cambiarla, trascina qui un’altra immagine.',
+      prompt: 'Misato legge un’immagine alla volta.',
       choose: 'Cambia immagine',
       hint: 'Parte solo quando premi Invia, e la legge un modello su questo computer.',
       wrongType: 'non è un’immagine',
@@ -59,7 +59,7 @@ export const CHAT_PICTURE_WORDS: Record<
     strip: {
       remove: 'Remove',
       busy: 'Preparing the picture',
-      prompt: 'To change it, drop another picture here.',
+      prompt: 'Misato reads one picture at a time.',
       choose: 'Change picture',
       hint: 'It goes only when you press Send, and a model on this computer reads it.',
       wrongType: 'not a picture',

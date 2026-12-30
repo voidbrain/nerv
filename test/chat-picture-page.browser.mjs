@@ -122,7 +122,7 @@ test('dropped anywhere on the chat it is taken, and a drop beside it never opens
       true,
     );
     await until(`${shown}?.alt.endsWith('prima.png')`);
-    assert.match(await evaluate(note), /una immagine|un’immagine alla volta/);
+    assert.match(await evaluate(note), /ho tenuto la prima/);
     // The owner's own question stays, and another picture takes the place of the first.
     await evaluate(`(${box}.value = 'Che errore è?', ${box}.dispatchEvent(new Event('input', { bubbles: true })))`);
     await evaluate(give('drop', log, [drawn({ name: 'altra.png' })]));
@@ -213,7 +213,7 @@ test('what NERV stores draws the same picture, for each of the three kinds', { t
           const c = new OffscreenCanvas(b.width, b.height); const p = c.getContext('2d'); p.drawImage(b, 0, 0);
           return p.getImageData(0, 0, b.width, b.height).data;
         };
-        const [a, b] = [await points(window.given), await points(await (await fetch('data:${type};base64,${file.toString('base64')}')).blob())];
+        const [a, b] = [await points(window.given), await points(new Blob([new Uint8Array(${JSON.stringify([...file])})], { type: '${type}' }))];
         return a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 1);
       })()`).catch((/** @type {Error} */ e) => String(e));
       assert.equal(same, true, type);
@@ -269,8 +269,9 @@ test(
       await page('Emulation.setTouchEmulationEnabled', { enabled: false });
       await page('Page.navigate', { url: origin + '/print' });
       const floating = `document.querySelector('nerv-workshop-chat')`;
-      await until(`!!${floating}?.querySelector('.bx-chat-fab')`, 30000);
-      await evaluate(`${floating}.querySelector('.bx-chat-fab').click()`);
+      const round = `[...document.querySelectorAll('nerv-workshop-chat button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent).trim() === 'Parla con Misato')`;
+      await until(`!!${round}`, 30000);
+      await evaluate(`${round}.click()`);
       const field = `${floating}.querySelector('.bx-composer-input')`;
       await until(`!!${field} && !!${floating}.querySelector('nerv-chat-picture')`);
       await evaluate(give('paste', field, [drawn()]));
