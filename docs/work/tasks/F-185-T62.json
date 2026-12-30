@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-185-T62",
+  "parent": "F-185",
+  "title": "A job repairs its step's record before its pull request opens, and NERV looks at that remark again at each new commit",
+  "goal": "A job repairs its step's record before its pull request opens, and NERV looks at that remark again at each new commit",
+  "status": "planned",
+  "acceptance": [
+    "Seen 2026-12-30: five of ten open drafts were finished work held by a missing note or hours not set to 0 in their step's record. NERV wrote the remark into the pull request's text once and never looked again, so the draft limit stopped all queues",
+    "Before its pull request opens, a job whose record does not fit (jobRecord in src/job-pr.ts) gets the list and one short turn to repair it, in the same worktree and within its limits; only what is left then becomes a remark",
+    "The remark is worked out from the newest commit when the draft is looked at, not read from its text: once the record fits, the draft goes on by itself to its checks and its reading, and the text loses the remark",
+    "A step built in part, with hours left, its status planned and a note that says what is left, fits: it is said as one part of its step and goes on like any other",
+    "A record that cannot be read holds the draft, and the page says so; a draft held longer than a day is a finding of the project keeper, with who repairs it",
+    "Tests failing first, in their own commit, with invented steps: the missing note, the hours, the part, and a repair pushed later"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/job-pr.ts",
+    "src/pr-roles.ts",
+    "src/landing-prs.ts",
+    "src/review-jobs.ts",
+    "src/coding-job-runner.ts",
+    "test/job-pr.test.ts",
+    "test/job-record.test.ts",
+    "test/review-starts.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}
