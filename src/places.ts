@@ -35,12 +35,16 @@ export function readersRunning(db: DatabaseSync, now = new Date()): { repo: stri
 export const placesTaken = (db: DatabaseSync, now = new Date()): number =>
   codingJobsRunning(db).length + readersRunning(db, now).length;
 
-/** The places taken as a coding job must see them: one is kept for a review that waits for nothing else. */
+/**
+ * The places taken as a coding job must see them: one is kept for a review that waits for nothing else,
+ * unless the last look could not take place: then no review starts.
+ */
 export function placesForJobs(db: DatabaseSync, now = new Date()): number {
   const readers = readersRunning(db, now).length;
   const waits =
     !readers &&
     has(db, 'pr_reviews') &&
-    db.prepare("SELECT 1 FROM pr_reviews WHERE state='waiting' AND note=?").get(NO_PLACE);
+    db.prepare("SELECT 1 FROM pr_reviews WHERE state='waiting' AND note=?").get(NO_PLACE) &&
+    !(has(db, 'pr_review_looks') && db.prepare('SELECT 1 FROM pr_review_looks WHERE why IS NOT NULL').get());
   return codingJobsRunning(db).length + readers + (waits ? 1 : 0);
 }
