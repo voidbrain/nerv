@@ -29,7 +29,8 @@
     "Failing tests first, on invented data",
     "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". One updater for each machine. What runs there and is built by no project is named and not updated",
     "Owner 2026-12-30: \"btw i would always enforce by default\". When: a look every hour, an update only in a quiet moment. No look for three hours is a finding with its date",
-    "2026-12-30, an update of NERV waits for a running lander and a running review, no new one starts meanwhile, and past the time bound it gives up until the next night (test/drain-lander-reviews.test.ts)"
+    "2026-12-30, an update of NERV waits for a running lander and a running review, no new one starts meanwhile, and past the time bound it gives up until the next night (test/drain-lander-reviews.test.ts)",
+    "2026-12-30, after a second review of the joined branch: a queue that waits for load, disk, GitHub, a limit, the owner or any other reason NERV names says nothing against an update; only one that stands still for no known reason does, and each cause must say which it is (test/updater-queues.test.ts, the whole chain). An update that gives up names the lander or the review it waited for; three nights without one are told once, as important (test/update-postponed.test.ts)."
   ],
   "dependsOn": [
     "F-256-T12"

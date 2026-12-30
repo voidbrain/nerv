@@ -4,7 +4,7 @@
  * built it, and whether an approval still holds after only its base branch was merged in. Plain TypeScript.
  */
 import { DEFAULT_OPUS } from './cloud-models.ts';
-import { prReviewClass, reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
+import { prReviewClass, RANK, reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
 import { onlyBaseMerged, sameChange } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import type { ReviewRow } from './pr-reviews.ts';
@@ -216,7 +216,6 @@ export class ReviewReads {
 }
 
 const ended = (r: ReviewRow) => Date.parse(r.ended ?? '') || 0;
-const RANK: Record<ReviewClass, number> = { none: 0, quick: 0, design: 1, security: 2 };
 
 /** The same for a PR as it is read here. */
 export const onlyBaseMergedAfter = (pr: Pick<ReviewPr, 'commits' | 'head' | 'base'>, head: string): boolean =>

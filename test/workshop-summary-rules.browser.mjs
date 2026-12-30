@@ -60,6 +60,8 @@ for (const [language, words] of /** @type {const} */ ([
         failed: 'When each role was last done could not be read.',
         step: 'Open the step',
         never: 'Never:',
+        why: 'Automatic landing is off',
+        limit: 'Late after 3 hours without it.',
         reach: { lander: 'Each project', dispatcher: 'Each machine', kaji: 'All projects', reviewer: 'Each change' },
         when: { scheduler: 'All the time', kaji: 'Every week', owner: 'At an event' },
         held: {
@@ -104,6 +106,8 @@ for (const [language, words] of /** @type {const} */ ([
         failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
         step: 'Apri il passo',
         never: 'Mai:',
+        why: 'L’integrazione automatica è spenta',
+        limit: 'In ritardo dopo 3 ore senza.',
         reach: {
           lander: 'Ogni progetto',
           dispatcher: 'Ogni macchina',
@@ -206,7 +210,7 @@ for (const [language, words] of /** @type {const} */ ([
         ...Object.fromEntries(ROLES.filter((r) => r.seen).map((r) => [r.id, ago(5)])),
         harness: ago(5, 'partly', 1, 2),
         project: ago(5, 'found'),
-        bricks: ago(600),
+        bricks: { ...ago(600), why: 'Automatic landing is off (config autoLand).' },
         scheduler: { ...ago(5), next: soon },
         // One that only wrote its start and its end, and one that hangs.
         'coding-pilots': ago(5, 'unproven', 0),
@@ -325,7 +329,7 @@ for (const [language, words] of /** @type {const} */ ([
           ['project', said.filled, words.age, said.found],
           ['dispatcher', said.filled, said.done],
           ['harness', said.partly, said.read],
-          ['bricks', said.late],
+          ['bricks', said.late, said.why],
           ['owner', said.unknown],
           ['coding-pilots', said.unproven],
           ['eva-machines', said.stuck],
@@ -353,7 +357,8 @@ for (const [language, words] of /** @type {const} */ ([
         const duties = DUTIES.filter((d) => d.role === 'project-keeper').length;
         await until(`${at('ro-duties')}?.querySelectorAll(':scope tbody tr').length === ${duties}`, 5000);
         assert.ok((await text(at('ro-never'))).startsWith(said.does));
-        for (const part of [said.never, said.outside]) assert.ok((await text(at('ro-never'))).includes(part), part);
+        for (const part of [said.never, said.outside, said.limit])
+          assert.ok((await text(at('ro-never'))).includes(part), part);
         assert.ok((await text(at('ro-duties'))).includes(words.age));
         assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, duties');
         await evaluate(`${at('ro-never')}.scrollIntoView({ block: 'center' })`);
