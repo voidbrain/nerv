@@ -4625,6 +4625,11 @@
   ],
   "allow": [
     {
+      "name": "WeekRun",
+      "file": "src/week-run.ts",
+      "reason": "F-258-T10: what one weekly run of the estimator leaves, kept and read back by the two files of that role"
+    },
+    {
       "name": "NewCountNote",
       "file": "web/src/new-count-note.ts",
       "reason": "F-258-T10: one line that the Summary and the Timeline show, no thing of its own; what it says comes from newCount in src/work-hours.ts"

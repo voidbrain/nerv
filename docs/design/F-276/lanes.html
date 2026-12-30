@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en" data-theme="simple" data-mode="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agents as lanes</title>
+<style>
+:root{--accent:#ff6600;--on:#000;--ok:#22c55e;--bg:#0b0c10;--panel:#12141a;--panel2:#0e1015;--border:#2a2e3a;--text:#e6e8ee;--muted:#8b93a7;--warn:#f59e0b;--danger:#ef4444;--info:#38bdf8;--r:8px;--r2:4px;--font:system-ui,-apple-system,sans-serif;--head:var(--panel);--head-text:var(--text)}
+[data-theme=eva]{--bg:#050508;--panel:#0d0d12;--panel2:#09090d;--border:rgba(255,102,0,.4);--text:#ffaa66;--muted:#b88b5f;--warn:#ffcc00;--danger:#ff4d5e;--info:#00aaff;--r:0px;--r2:0px;--font:ui-monospace,Menlo,Consolas,monospace;--head:#ff6600;--head-text:#000}
+[data-mode=light]{--accent:#b34700;--on:#fff;--ok:#166534;--bg:#f4f5f7;--panel:#fff;--panel2:#f7f8fa;--border:#c3cad8;--text:#1a1d26;--muted:#5c657a;--warn:#a15c07;--danger:#b91c1c;--info:#075985}
+[data-theme=eva][data-mode=light]{--bg:#f3f1ec;--panel2:#f8f7f3;--border:rgba(179,71,0,.45);--text:#5a2400;--muted:#a34000;--head:#ff6600;--head-text:#000}
+*{box-sizing:border-box}
+html{color-scheme:dark}html[data-mode=light]{color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--font)}
+button,summary{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+p,h1,h2,h3,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.page{max-width:1440px;margin:auto;padding:16px 24px 32px}
+.frame{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;border:1px dashed var(--border);border-radius:var(--r);padding:8px 12px;margin-bottom:16px;color:var(--muted)}
+.set{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.seg button{border:0;background:none;padding:0 12px;min-height:32px;min-width:44px}
+.seg button+button{border-left:1px solid var(--border)}
+.seg [aria-pressed=true]{background:var(--accent);color:var(--on);font-weight:600}
+.seg button:focus-visible{outline-offset:-3px}
+.adds{margin:0 0 16px}
+.panel{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);overflow:hidden}
+.ph{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px 16px;background:var(--head);color:var(--head-text);border-bottom:1px solid var(--border)}
+.ph h1{font-size:15px;font-weight:700}
+[data-theme=eva] .ph h1{text-transform:uppercase;letter-spacing:.06em}
+.ph .seg{margin-left:auto}
+[data-theme=eva] .ph .seg{border-color:#000}[data-theme=eva] .ph .seg button+button{border-color:#000}
+[data-theme=eva] .ph .seg [aria-pressed=true]{background:#000;color:#ffaa66}
+[data-theme=eva] .ph :focus-visible{outline-color:#000}[data-theme=eva] .ph [aria-pressed=true]:focus-visible{outline-color:#ffaa66}
+.you{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);border-left:4px solid var(--warn)}
+.you p{flex:1 1 320px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--on);border-radius:var(--r);min-height:36px;padding:0 14px;font-weight:600}
+.row{display:grid;grid-template-columns:220px minmax(0,1fr) 316px;gap:16px;align-items:center;padding:8px 16px;border-top:1px solid var(--border)}
+.row.axis{border-top:0;padding-block:6px 4px;color:var(--muted);font-size:12px}
+h2{font-size:12px;font-weight:600;color:var(--muted);padding:14px 16px 6px;border-top:1px solid var(--border)}
+h2+.lanes .row:first-child{border-top:0}
+.who b{display:block;font-weight:600}.who span{color:var(--muted);font-size:13px}
+.track,.ticks{position:relative;height:36px}
+.ticks{height:18px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks .nowt{transform:none;right:0;color:var(--text);font-weight:600}
+.track{background:var(--panel2);border-right:2px solid var(--accent);background-image:var(--grid)}
+.bar{position:absolute;top:4px;height:28px;min-width:3px;display:flex;align-items:center;gap:5px;padding:0 7px;border:1px solid;border-radius:var(--r2);overflow:hidden;white-space:nowrap;font-size:12px;background:var(--panel);text-align:left}
+.bar .tx{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bar.tiny{padding:0;justify-content:center;gap:0}.bar.tiny .tx{display:none}.bar.bare .sg{display:none}
+.bar.ok{border-color:var(--ok)}.bar.ok .sg{color:var(--ok)}
+.bar.bad{border-color:var(--danger)}.bar.bad .sg{color:var(--danger)}
+.bar.run{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.bar.wait{border-color:var(--muted);background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--muted) 45%,transparent) 5px 7px),var(--panel)}
+.bar.need{border:2px solid var(--warn);background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--warn) 45%,transparent) 5px 7px),var(--panel)}
+.bar.lost{border:1px dashed var(--muted);background:var(--panel2)}
+.bar.dark{border:1px dotted var(--muted);background:var(--panel2);color:var(--muted)}
+.bar.wait .tx,.bar.need .tx,.bar.wait .sg,.bar.need .sg{background:var(--panel);padding:1px 4px}
+.bar.wait.tiny .sg,.bar.need.tiny .sg{padding:0 2px}
+.bar.sel{outline:2px solid var(--text);outline-offset:1px}
+.now .st{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.badge{border:1px solid;border-radius:var(--r2);padding:0 7px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge.run{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.badge.need{color:var(--warn)}.badge.wait,.badge.lost{color:var(--text);border-color:var(--muted)}.badge.lost{border-style:dashed}.badge.ok{color:var(--ok)}
+.now .for{font-variant-numeric:tabular-nums}
+.now p{color:var(--muted);font-size:13px}
+.pick{padding:10px 16px;border-top:1px solid var(--border);min-height:42px;color:var(--muted)}.pick b{color:var(--text)}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 16px;border-top:1px solid var(--border);color:var(--muted);font-size:13px}
+.key li{display:flex;gap:6px;align-items:center}.key .bar{position:static;width:30px;height:18px;padding:0;justify-content:center}
+details{padding:0 16px;border-top:1px solid var(--border)}summary{padding:10px 0;color:var(--muted)}
+.tw{overflow-x:auto;padding-bottom:14px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:5px 14px 5px 0;border-top:1px solid var(--border);vertical-align:top}thead th{border:0;color:var(--muted);font-weight:600}
+.notes{margin-top:16px;color:var(--muted);max-width:110ch}.notes h2{border:0;padding:0 0 4px;color:var(--text);font-size:14px}.notes li{margin:4px 0;padding-left:16px;text-indent:-16px}.notes li::before{content:"– "}
+.past{display:none}
+@media(max-width:900px){
+.page{padding:12px}.row{grid-template-columns:minmax(0,1fr);gap:6px;padding:12px}.row.axis,.pick{display:none}
+.ph{padding:10px 12px}.ph .seg{margin-left:0;width:100%}.ph .seg button{flex:1;min-height:44px}
+.seg button{min-height:44px}.you{padding:12px}.btn{width:100%;min-height:44px}
+.who{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}
+.now{order:1}.track{display:none}.past{display:block;order:2;padding:0;border:0}.past summary{padding:12px 0 0;min-height:44px}
+.past li{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:13px}.past .t{flex:0 0 92px;color:var(--muted);font-variant-numeric:tabular-nums}
+.key{display:none}#tab summary{min-height:44px;padding:12px 0}h2{padding-inline:12px}details{padding-inline:12px}.lanes details.past{padding:0}
+}
+</style></head>
+<body><main class="page">
+<div class="frame"><span>Preview, not built. Every agent, step and time is invented.</span>
+<div class="set"><div class="seg" role="group" aria-label="Theme"><button data-set="theme" data-v="simple">Simple</button><button data-set="theme" data-v="eva">Eva</button></div>
+<div class="seg" role="group" aria-label="Mode"><button data-set="mode" data-v="dark">Dark</button><button data-set="mode" data-v="light">Light</button></div></div></div>
+<p class="adds"><b>What this adds:</b> the hours behind each agent and why it waited. What each does now is mostly in Running agents already.</p>
+<section class="panel" aria-labelledby="ti">
+<div class="ph"><h1 id="ti">Agents</h1><span id="sum"></span>
+<div class="seg" role="group" aria-label="How far back"><button data-h="2">2 h</button><button data-h="8">8 h</button><button data-h="24">24 h</button></div></div>
+<div class="you"><p><b>Queue 3 waits for you, 22 min.</b> Its agent asks to install one package.</p><button class="btn" id="ask">See the request</button></div>
+<div id="out"></div>
+<p class="pick" id="pick" role="status">Press a bar to see it. In NERV it opens the job.</p>
+<ul class="key" id="key" aria-label="What the bars mean"></ul>
+<details id="tab"><summary>The same as a table</summary><div class="tw" tabindex="0" role="region" aria-label="Table of the lanes"><table><thead><tr><th scope="col">Lane</th><th scope="col">From</th><th scope="col">To</th><th scope="col">State</th><th scope="col">What</th></tr></thead><tbody></tbody></table></div></details>
+</section>
+<section class="notes"><h2>To know before saying yes</h2><ul>
+<li>The pages there are: River shows what the queues do next, Coding the jobs and terminals one by one, Running agents who works now. None shows the last hours side by side.</li>
+<li>NERV does not keep a queue’s past waits today. They would show from the day this is built; before that a gap reads “not known”.</li>
+<li>An outside agent has a lane only if it says when it starts and ends. One that goes quiet for 30 minutes reads “not heard from”, never “finished”.</li>
+<li>Bricks has no part that puts several pieces of work on one line, so that part comes first.</li></ul></section>
+</main>
+<script>
+const NOW=14*60+30,$=q=>document.querySelector(q),KIND={run:['▶','working'],ok:['✓','finished'],bad:['✕','failed'],wait:['⏸','waiting'],need:['!','needs you'],lost:['?','not heard from'],dark:['·','not known']};
+// [minutes ago it began, minutes ago it ended, kind, step, words]
+const G=[['Queues',[
+ ['Queue 1','Claude · Opus',[[1290,1130,'ok','F-004-T02','Seed list'],[1130,960,'ok','F-004-T03','Seed list on the phone'],[960,480,'wait','','No step was ready'],[480,395,'ok','F-012-T01','Read the rain sensor'],[395,300,'bad','F-012-T02','Keep a reading every hour'],[300,185,'ok','F-012-T02','Keep a reading every hour'],[185,160,'wait','','Waited for the checks'],[160,47,'ok','F-012-T03','Do not water after rain'],[47,0,'run','F-012-T04','Rain chart by week']]],
+ ['Queue 2','Claude · Sonnet',[[1200,1010,'ok','F-009-T01','Pump starts and stops'],[1010,420,'dark','','No record of these hours'],[420,290,'ok','F-009-T02','Watering plan by week'],[290,35,'ok','F-009-T03','Plan in both languages'],[35,0,'wait','','Provider’s 5-hour limit, until 15:10']]],
+ ['Queue 3','Qwen · on this Mac',[[540,380,'ok','B-021-T01','Wrong hour after midnight'],[380,240,'wait','','Queue 1 had to finish F-012-T02'],[240,22,'ok','B-022-T01','Chart is cut on the phone'],[22,0,'need','B-023-T01','Asks to install one package']]]]],
+['Started by hand on this Mac',[
+ ['Review of the door camera','Claude · Opus',[[72,0,'run','F-015-T02','Reads the change, runs its tests']]],
+ ['Release notes','Claude · Sonnet',[[64,9,'ok','','Wrote the first draft'],[9,0,'wait','','Another agent runs the tests']]],
+ ['New icons','Claude · Sonnet',[[150,40,'ok','F-018-T01','Icons in both themes']]]]],
+['Outside agents',[
+ ['Antigravity','Gemini',[[330,210,'ok','F-016-T01','Quiet hours page'],[28,0,'run','F-016-T02','One notice, not ten']]],
+ ['Codex','GPT',[[95,50,'ok','','Looked for missing words'],[50,0,'lost','F-017-T01','Translate the settings page']]]]]];
+let H=8;
+const hm=a=>{const m=((NOW-a)%1440+1440)%1440;return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const dur=m=>m<60?m+' min':(m/60|0)+' h'+(m%60?' '+m%60+' min':'');
+const say=p=>`${KIND[p[2]][1]}, ${p[3]?p[3]+' ':''}${p[4]}, ${p[1]?`${hm(p[0])} to ${hm(p[1])}`:`since ${hm(p[0])}`}, ${dur(p[0]-p[1])}`;
+function draw(){
+ const W=H*60,px=(($('#out').clientWidth||1390)-600)/W,every=H===2?15:H===8?60:180,pc=m=>(100*(W-m)/W).toFixed(3)+'%';
+ const first=NOW%every,ticks=[];for(let a=first;a<W;a+=every)if(a>W*.06&&a<W*.97)ticks.push(a);
+ const grid=ticks.map(a=>{const p=100*(W-a)/W;return `linear-gradient(90deg,transparent calc(${p}% - .5px),var(--border) calc(${p}% - .5px) calc(${p}% + .5px),transparent calc(${p}% + .5px))`}).join(',');
+ let h=`<div class="row axis" aria-hidden="true"><span></span><div class="ticks">${ticks.filter(a=>a*px>105).map(a=>`<span style="left:${pc(a)}">${hm(a)}</span>`).join('')}<span class="nowt">now ${hm(0)}</span></div><span></span></div>`,rows='';
+ const n={run:0,wait:0,need:0,lost:0};
+ for(const [g,lanes] of G){const shown=lanes.filter(l=>l[2].at(-1)[1]<W);h+=`<h2>${g}</h2><ul class="lanes">`;
+  for(const [name,ag,ps] of shown){const l=ps.at(-1),on=l[1]===0,k=on?l[2]:'ok';if(on)n[k]++;
+   const vis=ps.filter(p=>p[1]<W);
+   const bars=vis.map(p=>{const a=Math.min(p[0],W),w=(a-p[1])*px,c=w<84?'tiny'+(w<13?' bare':''):'';
+    return `<button class="bar ${p[2]} ${c}" style="left:${pc(a)};width:calc(${100*(a-p[1])/W}% - 1px)" title="${say(p)}" aria-label="${name}: ${say(p)}"><span class="sg" aria-hidden="true">${KIND[p[2]][0]}</span><span class="tx">${p[2]==='run'||p[2]==='ok'||p[2]==='bad'||p[2]==='lost'?p[3]||p[4]:p[4]}</span></button>`}).join('');
+   const past=vis.filter(p=>p[1]>0&&(on||p!==l)).reverse();
+   h+=`<li class="row"><div class="who"><b>${name}</b><span>${ag}</span></div><div class="track" style="--grid:${grid}">${bars}</div>
+   <div class="now"><div class="st"><span class="badge ${k}">${on?KIND[k][0]+' '+KIND[k][1]:'✓ finished'}</span><span class="for">${on?(k==='lost'?`since ${hm(l[0])}, ${dur(l[0])}`:'for '+dur(l[0])):dur(l[1])+' ago'}</span></div><p>${l[3]?l[3]+' · ':''}${l[4]}</p></div>
+   ${past.length?`<details class="past"><summary>Before: ${past.length}</summary><ul>${past.map(p=>`<li><span class="t">${hm(p[0])}–${hm(p[1])}</span><span>${KIND[p[2]][0]} ${KIND[p[2]][1]}: ${p[3]?p[3]+' ':''}${p[4]}</span></li>`).join('')}</ul></details>`:''}</li>`;
+   for(const p of vis)rows+=`<tr><th scope="row">${name}</th><td>${hm(p[0])}</td><td>${p[1]?hm(p[1]):'now'}</td><td>${KIND[p[2]][1]}</td><td>${p[3]?p[3]+' ':''}${p[4]}</td></tr>`}
+  h+='</ul>'}
+ $('#out').innerHTML=h;$('#tab tbody').innerHTML=rows;
+ $('#sum').textContent=`${n.run} working · ${n.wait} waiting · ${n.need} needs you · ${n.lost} not heard from`;
+ document.querySelectorAll('[data-h]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h===H));
+ document.querySelectorAll('.bar[title]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');$('#pick').textContent=b.getAttribute('aria-label')+'.'});
+}
+$('#key').innerHTML=Object.entries(KIND).map(([k,[s,w]])=>`<li><span class="bar ${k}" aria-hidden="true"><span class="sg">${s}</span></span>${w}</li>`).join('');
+const root=document.documentElement,look=(k,v)=>{root.dataset[k]=v;document.querySelectorAll(`[data-set=${k}]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>look(b.dataset.set,b.dataset.v));
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{H=+b.dataset.h;draw()});
+$('#ask').onclick=()=>{$('#ask').textContent='In NERV this opens the request'};
+const q=new URLSearchParams(location.search);look('theme',q.get('theme')==='eva'?'eva':'simple');look('mode',q.get('mode')==='light'?'light':'dark');if(+q.get('h'))H=+q.get('h');
+draw();addEventListener('resize',draw);
+</script></body></html>

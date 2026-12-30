@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The owner prioritises two steps from the graph, collapses a lane, follows the critical path in the tree and uses the minimap, on the Mac and the phone; recorded",
-    "2026-12-23 (owner-step check): the design was approved by the owner (F-164-T02); what is left is whether it works. The agent does it in headless Chrome at 1440 and 390 px, on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance: prioritise two steps from the graph, collapse a lane, follow the critical path in the tree, use the minimap"
+    "2026-12-23 (owner-step check): the design was approved by the owner (F-164-T02); what is left is whether it works. The agent does it in headless Chrome at 1440 and 390 px, on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance: prioritise two steps from the graph, collapse a lane, follow the critical path in the tree, use the minimap",
+    "2026-12-30, one look for six more fixes, after F-235-T06, since Bricks then draws these views anew: with an area picked, the place reads like \"1/13\" and the card's top line fits its border (B-208); a dimmed card dims its number, area place and area edge too (B-211); the steps chart names projects by name (B-212); in the Eva theme every card keeps its area colour on its leading edge (B-214); a card on the critical path shows no selected frame until hovered (B-216); the cards of a row line up, whatever their title length (B-218)"
   ],
   "dependsOn": [
     "F-164-T04",
@@ -23,7 +24,8 @@
     "F-164-T19",
     "F-164-T20",
     "F-164-T21",
-    "F-164-T22"
+    "F-164-T22",
+    "F-235-T06"
   ],
   "resources": [
     "src/**",
@@ -55,10 +57,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1
+    "estimate": "1.25 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement. Re-estimated 2026-12-30: what is left. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25,
+    "estimateAgentHours": 1.25
   },
   "category": "evaluation",
   "prs": [
@@ -69,9 +72,45 @@
     {
       "pr": 2516,
       "note": "recorded"
+    },
+    {
+      "pr": 3127,
+      "note": "reworded"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "B-208-T02",
+      "kind": "supersedes",
+      "why": "the same look at the Workshop; its line is in this step's acceptance"
+    },
+    {
+      "step": "B-211-T02",
+      "kind": "supersedes",
+      "why": "the same look at the Workshop; its line is in this step's acceptance"
+    },
+    {
+      "step": "B-212-T02",
+      "kind": "supersedes",
+      "why": "the same look at the Workshop; its line is in this step's acceptance"
+    },
+    {
+      "step": "B-214-T02",
+      "kind": "supersedes",
+      "why": "the same look at the Workshop; its line is in this step's acceptance"
+    },
+    {
+      "step": "B-216-T02",
+      "kind": "supersedes",
+      "why": "the same look at the Workshop; its line is in this step's acceptance"
+    },
+    {
+      "step": "B-218-T02",
+      "kind": "supersedes",
+      "why": "the same look at the Workshop; its line is in this step's acceptance"
+    }
   ]
 }

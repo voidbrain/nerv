@@ -100,6 +100,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 22c | After an update something does not work: it went back, waits to go back, or could not (F-256-T18) | "Coordinator is back at acb7dad18: …" | `updater-role.ts` | **important** | something may be down |
 | 22d | The day's message of the project keepers: what was repaired, answered or stopped, and each question once (F-256-T13) | "Alpha: CI on main was red, repaired in #12" | `keeper-round.ts` | info; **important** when it asks | a question waits for the owner |
 | 22e | What the researcher found, once a round (F-256-T16) | "Alpha: two ideas from outside…" | `research-runner.ts` | none | inbox only: nothing goes to the phone |
+| 22f | What the estimator's weekly run did, or why it kept new hours back (F-258-T10) | "New hours for the open steps, 4 Jan…" | `estimator.ts` | none | inbox only: nothing goes to the phone |
 
 ### Queues
 

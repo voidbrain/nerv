@@ -4,14 +4,15 @@
   "parent": "F-173",
   "title": "Later: autorun, agents start queued work on their own, with pre-approved tool grants",
   "goal": "Agents work through the queue without being started, inside limits the owner set",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-03 (\"save autorun idea for later (yolo to pre-enable tools?)\"): recorded for later; the owner decides when it is designed",
     "Idea: an autorun switch per agent or queue (hours, providers, budget from F-170-T06); a \"yolo\" profile pre-grants chosen tools for the run so it does not stop on Green or Orange cards it was given in advance",
     "Boundary to keep: Blue actions and anything outside the pre-granted set still reach the owner, every action still passes the gate at the executor, and the ledger names the profile that allowed it",
     "Design first (a decision page), then steps",
     "Same closing sweep at the end of the run as F-164-T12 (owner 2026-12-06: \"also in nerv queues flows?\")",
-    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
+    "2026-12-30, closed: overtaken by F-268 (owner 2026-12-23: \"work has to be done, dont need auth card. they have cost limits\"). A queue the owner saved starts its work by itself: agent and model per queue, night hours (F-170-T15), limits per day and per job, and the pushes of its jobs under the same Save. What touches .github/ or guard files still asks, and the ledger names the approval. The closing sweep at the end is F-185-T05"
   ],
   "dependsOn": [
     "F-173-T02",
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Rough placeholder 2026-12-03, to re-estimate at design. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Rough placeholder 2026-12-03, to re-estimate at design. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -59,6 +60,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 3127,
+      "note": "closed"
     }
   ]
 }

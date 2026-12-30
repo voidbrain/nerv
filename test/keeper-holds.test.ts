@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { MODEL_TIMEOUT_MS } from '../src/model.ts';
+import { RuntimeRoutes, type RuntimeRoutesHost } from '../src/runtime-routes.ts';
 import { at, keeperWorld, NIGHT, one } from './fixtures/keeper-round.ts';
 
 const RED = [one('CI on main is red.', 'ci')];
@@ -140,6 +142,27 @@ test('the tries of one finding do not stop another of the same repair', async ()
   assert.deepEqual(tickets(s), ['alpha:K-001-T03']);
 });
 
+// F-185-T48: a repair whose text no start could hold was skipped by hand, and that counted as a try of it.
+test('a repair skipped before any job of it ran is no try: it comes back an hour later, as often as that happens', async () => {
+  const s = keeperWorld();
+  s.look('alpha', 'main-ci', RED);
+  await s.tick(NIGHT);
+  for (const [n, hour] of [2, 4, 6].entries()) {
+    const step = `alpha:K-001-T0${n + 1}`;
+    const now = day(10, `0${hour}:00`);
+    s.queues.freeze(n + 1, [step], at(now));
+    s.queues.progress(n + 1, step, { state: 'skipped', note: 'too long for one start' }, at(now));
+    await s.tick(now);
+    assert.deepEqual([s.round.repairs.repairs()[0]!.misses, s.outcome()[0]!.outcome], [0, 'repair']);
+    assert.deepEqual(s.round.repairs.nodes(['alpha'], 2, at(day(10, `0${hour}:30`))), [], 'not at once');
+    const later = s.round.repairs.nodes(['alpha'], 2, at(day(10, `0${hour + 1}:05`)));
+    assert.deepEqual(
+      later.map((x) => x.id),
+      [`alpha:K-001-T0${n + 2}`],
+    );
+  }
+});
+
 const only = (nodes: Partial<WorkGraphNode>[]) => ({ nodes: nodes as WorkGraphNode[], projects: ['alpha'] });
 
 test('nobody answers for eight days: each is said, and none of it is a try', async () => {
@@ -169,6 +192,53 @@ test('nobody answers for eight days: each is said, and none of it is a try', asy
     const said = s.round.unread().find((u) => u.what === what);
     assert.ok(said && said.since <= at(day(10)).toISOString(), `${label}: ${JSON.stringify(s.round.unread())}`);
   }
+});
+
+test('a local model that never answers holds the round for its limit only: the rest is done, and it is asked again', async (t) => {
+  let asked = 0;
+  // As src/process-client.ts: a call without an answer ends at the limit it was given.
+  const host = {
+    modelCall: (_method: string, _params: unknown, timeoutMs: number) => (
+      asked++,
+      new Promise((_, no) => setTimeout(() => no(new Error('the model did not answer in time')), timeoutMs))
+    ),
+  } as unknown as RuntimeRoutesHost;
+  const model = new RuntimeRoutes(host).explainModel();
+  const s = keeperWorld({
+    read: (ask) => model.ask({ ...ask, privacy: 'local-only', route: 'local', think: false }),
+    solution: { repositories: async () => ({ names: ['lantern'] }), settings: async () => ({ names: [] }) },
+  });
+  s.look('alpha', 'main-ci', RED);
+  await s.tick(NIGHT);
+  s.work(T1, { state: 'skipped', note: 'outcome: nothing | proof: docs/page.md | why: It is so.' }, day(10, '02:00'));
+  s.look('beta', 'main-ci', RED, day(10));
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const turn = () => new Promise(setImmediate);
+  let over = false;
+  const round = s.tick(day(10)).then(() => (over = true));
+  while (!asked) await turn();
+  t.mock.timers.tick(MODEL_TIMEOUT_MS - 1);
+  await turn();
+  assert.equal(over, false, 'it has its whole time');
+  t.mock.timers.tick(1);
+  await round;
+  t.mock.timers.reset();
+  assert.ok(MODEL_TIMEOUT_MS <= 120_000, 'the next look waits for it');
+  assert.deepEqual(
+    s.round.unread().map((u) => [u.what, u.why]),
+    [['second-reader', 'the model did not answer in time']],
+  );
+  assert.deepEqual([s.outcome()[0]!.outcome, s.round.repairs.repairs()[0]!.misses], ['repair', 0], 'it is no try');
+  assert.equal(s.outcome('beta')[0]!.outcome, 'repair', 'the finding after it has its repair');
+  assert.equal(s.offered().length, 1);
+  assert.equal(s.told.length, 1, 'and the owner has the message of the day');
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const next = s.tick(day(10, '10:05'));
+  while (asked < 2) await turn();
+  t.mock.timers.tick(MODEL_TIMEOUT_MS);
+  await next;
 });
 
 test('while NERV cannot read whether it is merged, a finding that went waits too', async () => {

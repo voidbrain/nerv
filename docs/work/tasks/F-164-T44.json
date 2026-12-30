@@ -11,7 +11,8 @@
     "Italian and English; axe clean; tests committed failing first",
     "Owner 2026-12-04 (Bricks first, F-178): drag on the graph is built in Bricks first (bricks:F-017-T10); NERV wires the drop to the positions draft",
     "Owner 2026-12-04 in chat: \"Graph and Tree are visualiations of same thing, list is the list of owner todo. at least that's what i see. should not be mixed. icon on colored area instead of title here too, will be draggable?\": the List drag applies in the owner's to-do tab (F-164-T52)",
-    "2026-12-08 (Claude batch): drag on a card needs the Bricks graph's drag (bricks:F-017-T10, closed), which NERV gets only when it draws with bx-work-graph in F-164-T48; NERV's matrix is still its local copy, and a drag added there would be a second implementation (as found for F-164-T45)"
+    "2026-12-08 (Claude batch): drag on a card needs the Bricks graph's drag (bricks:F-017-T10, closed), which NERV gets only when it draws with bx-work-graph in F-164-T48; NERV's matrix is still its local copy, and a drag added there would be a second implementation (as found for F-164-T45)",
+    "2026-12-30, from F-160-T03: a drop past a step it depends on is refused before any call, with \"X depends on Y\" on the card, and the card goes back; a stale base is said and the graph reads again. Tests across the join, with an invented Coordinator: a move that is accepted, one across a dependency, a stale base"
   ],
   "dependsOn": [
     "F-164-T41",
@@ -45,7 +46,7 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
+    "reviewed": "2026-12-30",
     "agentHours": 2,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2
@@ -62,6 +63,17 @@
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 3127,
+      "note": "reworded"
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-160-T03",
+      "kind": "supersedes",
+      "why": "the same drag in the graph, through the draft of positions; its refusals and tests are in this step's acceptance"
     }
   ]
 }

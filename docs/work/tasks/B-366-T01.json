@@ -11,7 +11,8 @@
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
     "2026-12-22 (sweep #2391), kept implemented: missing: someone watching the screen during a browser run with a temporary HOME, to see that no keychain dialog appears.",
     "2026-12-26, read on main: the step stays open. Left: Watch the Mac's screen during one browser test run with a temporary HOME and confirm that no keychain dialog appears.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: while browser tests run on this Mac, do you still see a keychain window: yes or no?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: while browser tests run on this Mac, do you still see a keychain window: yes or no?",
+    "2026-12-30, not the owner's step any more: the behaviour is proven (test/test-chrome-keychain.test.ts refuses a start without the two flags; on 2026-12-30 a headless browser with an empty home folder ran on this Mac and no keychain window came). It repairs a P1 record and no review of it is recorded, so what is left is an agent's: somebody who did not build it reads the change for bugs and security, writes `Review: <how, outcome>` in the record, and closes the step"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,12 +30,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "agentHours": 0.25,
+    "ownerHours": 0
   },
   "category": "code",
   "prs": [
@@ -53,10 +53,13 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "an agent's step now"
     }
   ],
   "areas": [
     "ci-and-tests"
-  ],
-  "ownerLink": "docs/work/records/B-366.md#notes"
+  ]
 }

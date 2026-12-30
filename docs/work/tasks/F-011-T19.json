@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-011-T19",
   "parent": "F-011",
-  "title": "Owner: try the queues on a real desk panel with a real NERV",
+  "title": "Owner: pause, stop and resume a queue from the Mosaico on your desk, 15 minutes",
   "goal": "The desk panel shows and orders the queues of the owner's own NERV",
   "status": "planned",
   "acceptance": [
@@ -44,6 +44,10 @@
     {
       "pr": 2905,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "areas": [

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-192-T19",
+  "parent": "F-192",
+  "title": "The day's review tokens are told and never stop a review",
+  "goal": "Reviews go on, and the owner knows when a day used more than planned",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-30: \"i see the review alert for the 22 million tokens. fix if some review got too large but dont stop for the 25m limit\"",
+    "docs/design/F-248.md always called the amount \"a reserve, not a cap that stops work\"; F-192-T04 built it as a stop: at 21.9 million the next review would have waited until the next morning",
+    "More than the day was planned for stops no review; the owner is told once in 24 hours, also after a restart, in their language. Test: test/review-starts.test.ts, test/review-jobs.test.ts, test/notice-italian.test.ts, committed failing first",
+    "Unchanged: 5 million tokens for one review, three tries, two at once, and the subscription's own windows",
+    "Left to check: the installed NERV starts a review after a day passed the amount"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/review-jobs.ts",
+    "src/review-words.ts",
+    "src/pr-reviews.ts",
+    "test/review-starts.test.ts",
+    "test/review-jobs.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": [
+    {
+      "pr": 3138,
+      "note": "built"
+    }
+  ]
+}

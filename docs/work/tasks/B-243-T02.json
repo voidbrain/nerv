@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "With the owner's Coordinator index running, every Summary card loads without \"did not answer in time\"; a failing card offers Try again",
-    "Waits for an agent allowed to read the live service or the live index (queue agents may not, 2026-12-09 queue rules), or a development NERV built from main with the live index as F-167-T02 did; evidence is the screenshot and what it shows"
+    "Waits for an agent allowed to read the live service or the live index (queue agents may not, 2026-12-09 queue rules), or a development NERV built from main with the live index as F-167-T02 did; evidence is the screenshot and what it shows",
+    "2026-12-30, one look with the live index for three more fixes, in the Workshop: inside an area the numbers are consecutive and follow the Coordinator's placement (B-209); on the whole solution, reload, scroll and hover stay smooth (B-217); the search for the ID of a step open that day lists it, or names the projects it skipped (B-307)"
   ],
   "dependsOn": [
     "B-243-T01"
@@ -27,19 +28,41 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T04. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T04. Not a measurement. Re-estimated 2026-12-30: what is left. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
   "category": "research",
   "prs": [
     {
       "pr": 1768,
       "note": "recorded"
+    },
+    {
+      "pr": 3127,
+      "note": "reworded"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "B-209-T02",
+      "kind": "supersedes",
+      "why": "the same look with the live index; its line is in this step's acceptance"
+    },
+    {
+      "step": "B-217-T02",
+      "kind": "supersedes",
+      "why": "the same look with the live index; its line is in this step's acceptance"
+    },
+    {
+      "step": "B-307-T02",
+      "kind": "supersedes",
+      "why": "the same look with the live index; its line is in this step's acceptance"
+    }
   ]
 }

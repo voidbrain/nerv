@@ -121,6 +121,28 @@ export async function unsureStart(
     : `${step} is already ${status} on main and NERV's index is behind: it does not start again`;
 }
 
+/** F-185-T48: a step the work graph has no work for is asked of main at most this often. */
+const MAIN_ASK_MS = 10 * 60_000;
+/**
+ * F-185-T48: how main has a step the work graph has no work for, when it is finished there; null when it is not, is not
+ * found, was asked just now (`asked`) or cannot be read.
+ */
+export async function finishedOnMain(
+  read: ((repo: string) => Promise<TakenSteps>) | undefined,
+  step: string,
+  asked: Map<string, number>,
+  now: Date,
+): Promise<string | null> {
+  if (!read || now.getTime() - (asked.get(step) ?? 0) < MAIN_ASK_MS) return null;
+  asked.set(step, now.getTime());
+  try {
+    const status = await (await read(step.slice(0, step.indexOf(':')))).onMain?.(step);
+    return status && FINISHED.has(status) ? status : null;
+  } catch {
+    return null;
+  }
+}
+
 /** B-516-T03: a finished job's Open PR card that waits for the owner: its approval id and the job. */
 export interface WaitingJobCard {
   approval: string;

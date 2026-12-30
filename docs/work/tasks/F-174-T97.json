@@ -4,10 +4,12 @@
   "parent": "F-174",
   "title": "🧑 Owner: one real save and removal of a database password in the Keychain",
   "goal": "NERV's saved connections are seen to work with the real Keychain, once",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner follows docs/acceptance/f174-t97-keychain.md on the Mac: one Save and one Remove with invented values. \"Saved.\" means that the password was also read back; in Keychain Access the entry nerv-db is there after the first and gone after the second",
-    "If macOS shows a question of its own, or NERV says that the Keychain did not do it, the owner says which words. A repair then gets a step of its own before F-174-T80 closes, since F-174-T80 reads these passwords"
+    "If macOS shows a question of its own, or NERV says that the Keychain did not do it, the owner says which words. A repair then gets a step of its own before F-174-T80 closes, since F-174-T80 reads these passwords",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f174-t97-keychain.md",
+    "2026-12-30, closed: joined into F-174-T06, which asks the owner once for everything on that page or device. Only the owner's own Mac and Keychain can show it, and nobody has tried it yet"
   ],
   "dependsOn": [
     "F-174-T79"
@@ -19,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -27,22 +38,30 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-28. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-28. Not a measurement. No actual: closed on records, no job was timed.",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerKind": "procedure",
-    "ownerHours": 0.25
+    "ownerHours": 0
   },
   "category": "owner-check",
   "prs": [
     {
       "pr": 2927,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "joined and closed"
     }
   ],
   "areas": [
     "coding-agents"
   ],
-  "ownerLink": "docs/acceptance/f174-t97-keychain.md"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-browser"
 }

@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-256-T44",
+  "parent": "F-256",
+  "title": "A role opens its last runs: what it found or concluded, what came of it, and the proof",
+  "goal": "The owner reads what each role concluded and what came of it",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30, on the roles: \"will i see they while working? where, in river? (and their results / conclusions if any)\". Today a role shows its last run and a short result only",
+    "A role's line opens its last runs, newest first: the date, what it found or concluded in one plain sentence, what came of it (a repair, a step, a question to the owner, nothing) and a link to the proof or report, such as the researcher's report, the estimator's proposal or a review's verdict",
+    "Read from what each run left, never from its own word that it ran. A run without a conclusion says so; one that failed or stopped is never shown as nothing found. A secret or a security detail is not shown: the line says where the owner finds it",
+    "Beside F-256-T28, which shows the outcome of each finding on a project's line: one reading for both, by role here and by project there. T28 cannot carry it alone, because runs without a finding, reports and verdicts are not findings",
+    "One view used in both places: the bar of a role on the timeline (F-276-T03) opens the same. Failing tests first; Bricks' parts; Italian and English, 1440 and 390 px, axe"
+  ],
+  "dependsOn": [
+    "F-256-T15"
+  ],
+  "resources": [
+    "src/keeper-duties.ts",
+    "src/keeper-outcomes.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

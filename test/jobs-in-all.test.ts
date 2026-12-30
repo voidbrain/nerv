@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { EvaJobs, EvaLockedError } from '../src/eva-jobs.ts';
 import { neighboursOf } from '../src/job-neighbours.ts';
-import { jobWaitText } from '../src/job-rules.ts';
+import { jobWaitText, linePlaceText, numberLine } from '../src/job-rules.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { BesideJobs } from '../src/queue-beside.ts';
 
@@ -39,6 +39,21 @@ describe('F-239-T06: five coding jobs at once over all repositories', () => {
     assert.equal(beside.held(node, [], new Date())?.cause, 'jobs-all');
     jobs.finish(ids[4]!, 'completed');
     assert.equal(beside.held(node, [], new Date()), null);
+  });
+
+  it('names its place in line in English and Italian', () => {
+    assert.equal(linePlaceText(2, 'en'), 'place 2 in line');
+    assert.equal(linePlaceText(2, 'it'), 'posto 2 in coda');
+    const queues = [
+      { wait: 'a', causes: ['jobs-all'] },
+      { wait: 'b', causes: ['pr-limit'] },
+      { wait: 'c', causes: ['jobs-all'] },
+    ];
+    numberLine(queues, 'en');
+    assert.deepEqual(
+      queues.map((q) => q.wait),
+      ['a (place 1 in line)', 'b', 'c (place 2 in line)'],
+    );
   });
 
   it("the owner's own press in a free repository is refused, not run", () => {

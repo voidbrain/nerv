@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T48",
+  "title": "A step reaches the owner only with what he does in its title and a reason no machine can take over",
+  "goal": "A builder's title is never the owner's turn, and what a machine or another reader can check never reaches him",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"your turn still 144 is that right?\" It was not. Of the 98 that were left after his answers, 36 were his: the others were answered, provable, or several looks at one page (docs/acceptance/owner-list-2026-12-30.md)",
+    "Found: a finished step of the builder became his turn when a reader wrote ownerKind and ownerHours on it, and kept the builder's title, such as \"Strip a leading UTF-8 BOM before parsing slicer JSON files\". check:work asks such a step only for its ownerLink",
+    "check:work refuses a step that this branch gives to the owner (ownerKind or ownerHours above 0, new or changed) unless all three hold: its category is owner-check, so a question about built work is a step of its own; its title begins with \"Owner:\" and says in plain words what he does and how long it takes, with no step ID and no file name; and `ownerOnly` names why no machine or other reader can: money, account, device, taste, security, privacy or deletion",
+    "A second owner step with the same ownerLink is refused: it joins the first. Steps on main keep their text until somebody changes them",
+    "The check is the harness's (tools/work-items.mjs), so it goes there first, beside project-harness:F-173-T38, whose line \"Read by the owner: <what>\" asks for the same reason; then every project takes it. The role that judges the reason is the independent reader of the pull request",
+    "Failing tests first, with invented steps: a built step with owner hours, a title of the builder, a title with an ID, no reason, a reason not on the list, two looks at one page, and a right one"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3,
+    "ownerHours": 0
+  },
+  "prs": [
+    {
+      "pr": 3136,
+      "note": "planned"
+    }
+  ]
+}

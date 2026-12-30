@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "The River's right column as the mock's panels: Run, calendar, Planned, Unplanned",
   "goal": "The right column reads as mock2-1440.png's four panels",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found by F-181-T33 (Queue A batch 57, owner 2026-12-13 \"panels, check ticks\") comparing the River at 1440 px with docs/design/river-v2/mock2-1440.png: the built column is one Run block over one Plan frame; the mock draws four panels. Run: the head \"the same as the Timeline's Queues in parallel\" (built: a Queues in parallel select), \"Run 2 agents until tomorrow 07:00 ⋯\" (built: no ⋯), \"Ask Misato · Code page\" (built: Ask Misato only), \"Start 1 agent at tomorrow 01:00 · Queue C ⋯\" (built: \"Start 1 agent at 8 Dec 01:00\"). Calendar: Week | Month with the Nights and Me toggles on one row, seven days from today, the legend line, today picked and its slots listed (built: a \"Plan\" title, a \"Plan calendar\" label, Day off and Holiday, a Monday-first week, \"Pick a day\"). Planned: each slot a card with its steps as chips and \"Drop steps here\" on an empty one (built: one line per slot). Unplanned: as built, in its own panel",
     "Each panel matches the mock side by side at 1440 and 390 px (Plan full screen on a phone), Italian and English, axe clean; Bricks first: 🧱 Bricks:F-033-T23 for the calendar's head row, rolling week and legend; the existing plan-column and Run block tests keep passing or change only where the mock changed the requirement",
@@ -13,7 +13,8 @@
     "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): differences left beside docs/design/river-v2/mock2-1440.png (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-pool.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-390-plan.png): (1) the Planned and picked-day slot chips carry no area colour or project icon (mock \"▪ ⚘ F-170-T23 · 1 h\", built \"Alpha:F-001-T06 · 0.5 h\"); (2) slot cards do not say the night's model or \"1 check done\"; (3) Week and Month in English on the Italian page (F-181-T13, 🧱 Bricks:F-029-T15). Now matching: night and session side by side in a day cell, today picked with its slots, quiet cards (F-181-T54). Left to build: (1) and (2) in web/src/plan-column.ts (the chips as the pool's, with the step's project and area), browser test first in test/workshop-river-panels.browser.mjs",
     "2026-12-26, verified on main, kept implemented. Left: Slot chips have no area colour or project icon, and slot cards do not say the night's model or '1 check done'.",
     "2026-12-27, both built. A slot's chips have the area's square and the project's icon, as the pool's; a night's card ends with its runner and model (a runner's own default has no name, so the runner stands alone, as in the Run block); a session's with how many of the owner's steps kept at its day and hour are done. test/workshop-river-panels.browser.mjs, en and it, light and dark, 1440 and 390 px, axe. Left, for the owner to decide: a session whose steps are all done is not drawn, because the forecast lists open steps only; the mock draws one with no steps. Not looked at on the live River.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: when all the steps of one of your sessions are done, should it stay in the River's calendar? Yes or no; today it goes."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: when all the steps of one of your sessions are done, should it stay in the River's calendar? Yes or no; today it goes.",
+    "2026-12-30, closed: joined into F-181-T58, which asks the owner once for everything on that page or device. All four panels are built and tested; the one question left is asked there"
   ],
   "dependsOn": [
     "F-181-T33"
@@ -41,11 +42,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",
@@ -65,6 +66,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "joined and closed"
     }
   ],
   "areas": [

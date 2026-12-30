@@ -100,6 +100,16 @@ describe('F-166-T02 project_health answers are read only in the contract shape',
     ])
       assert.throws(() => readHealthAnswer(bad), Error);
   });
+
+  it('B-649: keeps which workflows failed on main, and leaves out what is no name', () => {
+    const ci = { kind: 'ci', last: null, next: null, state: 'overdue', evidence: null };
+    const of = (failing: unknown) => {
+      const alpha = { repo: 'a', harnessVersion: null, lastAudit: null, reviews: [], activities: [{ ...ci, failing }] };
+      return readHealthAnswer({ version: 1, projects: [alpha] }).projects[0]!.activities![0]!.failing;
+    };
+    assert.deepEqual(of(['Native macOS', 7, '']), ['Native macOS']);
+    assert.equal(of('Native macOS'), undefined);
+  });
 });
 
 describe('F-166-T06 a review names its result document', () => {

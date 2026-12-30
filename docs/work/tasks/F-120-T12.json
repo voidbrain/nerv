@@ -13,10 +13,12 @@
     "Owner 2026-12-15 in chat, relayed by the coordinator: \"gauntlet 0.12: ok\". 2026-12-15, implemented on branch queue/ci2-1215 (Queue CI2): the pin moved to gauntlet-protocol 0.12.0 (vendor/voidbrain-gauntlet-protocol-0.12.0.tgz packed from tag v0.12.0, commit 757b91a, release PR gauntlet-protocol#206, CI run 49417828752). scheduling-time/* (12), estimation/* (8) and research/* (8) are consumed, each with Italian and English cases, so no gauntlet-protocol record is needed. The same pin also brings aero-design/* (15), search-memory/* (14) and image-generation/* (6) as new packs and changes bilingual-it-en/* (2.1.0) and tool-use/* (2.1.0, six native tool-calling cases added); all of these run in the next owner-approved campaign. image-generation's runner image-generation-reference is not in evals/gauntlet/runners.json and its cases are expensive, so they stay unrun until the owner asks for them. Found with the pin: cad-3d 1.1.0's 18 slow-host cases scaled the suite budget to 67.5 min, which Gauntlet refuses (over one hour), so modelLimits in tools/gauntlet.mjs caps the suite at one hour (every case keeps its 180 s); caught by the existing F-120-T03 test. Count assertions in test/gauntlet.test.mjs follow the new packs (deliberate). No model ran.",
     "2026-12-18 (closing sweep #1920), kept implemented: #1781 (train #1821) merged on green CI; left: the packs run in the next owner-approved campaign.",
     "2026-12-26, read on main: the step stays open. Left: Approve a model campaign that runs the scheduling-time, estimation and research cases.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: may a Gauntlet run ask the local model the 28 cases about time, estimates and research on one night: yes or no?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: may a Gauntlet run ask the local model the 28 cases about time, estimates and research on one night: yes or no?",
+    "2026-12-30, not the owner's step any more: the question is asked once, in F-120-T23, with two other sets. After a yes an agent runs the 28 cases on time, estimates and research in that night and writes the results in the test ledger; a failed case becomes a step"
   ],
   "dependsOn": [
-    "F-120-T03"
+    "F-120-T03",
+    "F-120-T23"
   ],
   "resources": [
     "package.json",
@@ -37,14 +39,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0.25 h agent",
     "basis": "From coordinator:F-016-T03 proposal 4; 0.5 h agent per release; Italian phrasings are part of every case set (owner 2026-11-26): each capability has Italian and English requests. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0,
+    "agentHours": 0.25,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "ownerHours": 0
   },
   "category": "code",
   "areas": [
@@ -62,7 +63,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "an agent's step now"
     }
-  ],
-  "ownerLink": "docs/work/records/F-120.md#notes"
+  ]
 }

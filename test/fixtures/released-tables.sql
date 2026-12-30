@@ -256,7 +256,7 @@ CREATE TABLE kaji_outbox_pilots(id TEXT PRIMARY KEY, pilot TEXT NOT NULL);
 CREATE TABLE kaji_seen(base_id TEXT PRIMARY KEY, last_seen TEXT NOT NULL);
 CREATE TABLE keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL, held INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(project,kind,subject));
 CREATE TABLE keeper_proofs(project TEXT NOT NULL,kind TEXT NOT NULL,at TEXT NOT NULL,read TEXT NOT NULL,PRIMARY KEY(project,kind));
-CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL, main TEXT,PRIMARY KEY(project,kind));
+CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL, main TEXT, over INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(project,kind));
 CREATE TABLE landing_notices(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
   level TEXT NOT NULL, message TEXT);
@@ -292,6 +292,7 @@ CREATE TABLE lists (
 );
 CREATE TABLE live_index_cache(route TEXT NOT NULL, key TEXT NOT NULL, answer TEXT NOT NULL, snapshot TEXT, commit_sha TEXT, read_at TEXT NOT NULL, PRIMARY KEY(route, key));
 CREATE TABLE machine_samples(base TEXT NOT NULL,at TEXT NOT NULL,load REAL NOT NULL,cores INTEGER NOT NULL,free REAL,programs TEXT NOT NULL,PRIMARY KEY(base,at));
+CREATE TABLE main_restarts(project TEXT NOT NULL,workflow TEXT NOT NULL,head TEXT NOT NULL,at TEXT NOT NULL,refused TEXT,PRIMARY KEY(project,workflow,head));
 CREATE TABLE milestones(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '');
 CREATE TABLE model_usage(id TEXT PRIMARY KEY, operation TEXT NOT NULL, started TEXT NOT NULL, record TEXT NOT NULL);
 CREATE TABLE notice_digests(day TEXT PRIMARY KEY, at TEXT NOT NULL);
@@ -374,7 +375,7 @@ CREATE TABLE queue_closings(queue INTEGER NOT NULL, batch INTEGER NOT NULL, swee
 CREATE TABLE queue_controls(queue INTEGER PRIMARY KEY, control TEXT NOT NULL CHECK(control IN ('paused','stopped')), since TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE queue_drafts(queue INTEGER NOT NULL, step TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(queue, step));
 CREATE TABLE queue_go_on(queue INTEGER NOT NULL, provider TEXT NOT NULL, until TEXT, approval TEXT NOT NULL, PRIMARY KEY(queue, provider));
-CREATE TABLE queue_grants(queue INTEGER NOT NULL, batch INTEGER NOT NULL, frozen TEXT NOT NULL, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','interrupted','ended')), steps TEXT NOT NULL, round INTEGER NOT NULL, reason TEXT, created TEXT NOT NULL, decided TEXT, cover TEXT, switch_to TEXT, PRIMARY KEY(queue, batch));
+CREATE TABLE queue_grants(queue INTEGER NOT NULL, batch INTEGER NOT NULL, frozen TEXT NOT NULL, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','interrupted','ended')), steps TEXT NOT NULL, round INTEGER NOT NULL, reason TEXT, created TEXT NOT NULL, decided TEXT, cover TEXT, switch_to TEXT, first_round INTEGER, PRIMARY KEY(queue, batch));
 CREATE TABLE queue_jobs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, job_id TEXT PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('running','ended','failed','interrupted')), round INTEGER NOT NULL, reason TEXT, started TEXT NOT NULL, ended TEXT, cause TEXT, reset_at TEXT, notified TEXT, stopped TEXT, grant_id TEXT);
 CREATE TABLE queue_late_sweeps(step TEXT PRIMARY KEY, pr INTEGER, verdict TEXT NOT NULL, reason TEXT NOT NULL, checked TEXT NOT NULL, said TEXT);
 CREATE TABLE queue_nights(queue INTEGER PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, from_time TEXT NOT NULL, to_time TEXT NOT NULL);

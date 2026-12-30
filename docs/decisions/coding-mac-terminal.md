@@ -1,7 +1,7 @@
 # Open in Mac terminal (F-174-T61)
 
-Status: **proposed**, 2026-12-23. Nothing is built. The owner said "sudo can be useful", and "ok" to adding this button to
-the Coding page. He sees the [drawing](../design/F-174-T36/README.md#the-two-buttons) before it is built, and a security
+Status: **accepted**, 2026-12-30 (the drawing: "buttons ok btw", F-174-T57). Nothing is built. The owner said "sudo can be useful", and "ok" to adding this button to
+the Coding page. He saw the [drawing](../design/F-174-T36/README.md#the-two-buttons) before it is built, and a security
 review in a fresh context comes first.
 
 ## In plain words

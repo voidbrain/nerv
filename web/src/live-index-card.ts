@@ -300,6 +300,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
                 [here]="areaHereCounts()"
                 [repos]="gr.graph.repos"
                 [now]="now()"
+                [areas]="areaList()"
                 [selected]="pickedAreas()"
                 [colours]="areaColours()"
                 [done]="doneSteps()"
@@ -311,6 +312,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
               />
               <nerv-queues-panel
                 [nodes]="gr.graph.nodes"
+                [repos]="gr.graph.repos"
                 [queues]="stepQueue()"
                 [pick]="filterQueue()"
                 (pickChange)="filterQueue.set($event)"
@@ -411,7 +413,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
                     <li [attr.data-ref]="r.ref">
                       <span class="title">{{ refName(graphRepos(), r.ref) }} <span class="repo">· {{ r.steps }} · {{ r.hours }} h</span></span>
                       <button type="button" class="rank" (click)="rank(r.ref)">
-                        {{ t().liOrderRankEnd }}<span class="sr-only"> · {{ r.ref }}</span>
+                        {{ t().liOrderRankEnd }}<span class="sr-only"> · {{ refName(graphRepos(), r.ref) }}</span>
                       </button>
                     </li>
                   }
@@ -1015,13 +1017,13 @@ export class LiveIndexCard implements OnInit {
     const v = this.graphView();
     return v?.state === 'ready' ? areaTokens(v.graph.nodes) : new Map<string, string>();
   });
-  /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first, with their project's mark. */
+  /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first. */
   protected readonly doneSteps = computed(() => {
     const v = this.graphView();
     if (v?.state !== 'ready') return [];
     const d = new Date();
     const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    return doneLane(v.graph.nodes, today).map((n) => ({ ...n, mark: repoMark(v.graph.repos, n.repo).mark }));
+    return doneLane(v.graph.nodes, today);
   });
   protected readonly now = computed(() => {
     const v = this.graphView();

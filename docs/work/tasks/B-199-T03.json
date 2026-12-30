@@ -4,9 +4,10 @@
   "parent": "B-199",
   "title": "Owner: approve the codex job's Blue card",
   "goal": "Owner 2026-12-10 (\"split it\"): an agent never approves its own card",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner approves the Blue card B-199-T02 opened, in the dashboard or by Telegram"
+    "The owner approves the Blue card B-199-T02 opened, in the dashboard or by Telegram",
+    "2026-12-30, closed: nothing left to approve: this card only served to see codex start from the service, and that was seen without it (B-199-T02). The test that keeps the repair: test/coding-agents.test.ts"
   ],
   "dependsOn": [
     "B-199-T02"
@@ -26,15 +27,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-10: approving one card. Not a measurement.",
-    "reviewed": "2026-12-10",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10: approving one card. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerKind": "procedure",
-    "ownerHours": 0.25
+    "ownerHours": 0
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

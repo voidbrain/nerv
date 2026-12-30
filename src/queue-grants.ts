@@ -11,6 +11,7 @@ import { redactOutput } from './coding-job-output.ts';
 import type { RunFailureCause } from './queue-health.ts';
 import type { Runner } from './queue-runs.ts';
 import type { QueueSetAction } from './queue-setting.ts';
+import { addQueueColumns } from './queue-columns.ts';
 import { coversModel, type CardStep } from './step-tier.ts';
 import type { CodexLimitHit } from './usage-allowance.ts';
 
@@ -42,6 +43,8 @@ export interface QueueGrant {
   steps: CardStep[];
   /** 1, then one more at each re-proposal: steps are tried once per round. */
   round: number;
+  /** F-185-T48: the first round of a batch whose steps did not fit on one card; null when this one is the first. */
+  firstRound: number | null;
   /** F-221-T02: the other runner this round's card offered while a limit held the queue's own; null for its own card. */
   switchTo: Runner | null;
   reason: string | null;
@@ -123,24 +126,24 @@ export interface StandingGrant {
   decided: string | null;
 }
 
-interface GrantRow extends Omit<QueueGrant, 'steps' | 'switchTo'> {
+interface GrantRow extends Omit<QueueGrant, 'steps' | 'switchTo' | 'firstRound'> {
   steps: string;
+  first_round: number | null;
   switch_to: Runner | null;
 }
 const hide = (s: string | null): string | null => (s === null ? null : redactOutput(s));
-const toGrant = ({ switch_to, ...r }: GrantRow): QueueGrant => ({
+const toGrant = ({ switch_to, first_round, ...r }: GrantRow): QueueGrant => ({
   ...r,
   reason: hide(r.reason),
   steps: JSON.parse(r.steps) as CardStep[],
   switchTo: switch_to ?? null,
+  firstRound: first_round ?? null,
 });
 const toJob = (r: QueueJob): QueueJob => ({ ...r, reason: hide(r.reason) });
 const toStanding = (r: StandingGrant): StandingGrant => ({ ...r, reason: hide(r.reason) });
 const JOB_COLUMNS =
   'queue, batch, step, job_id AS jobId, runner, model, state, round, reason, started, ended, cause, ' +
   'reset_at AS resetAt, notified, stopped, grant_id AS "grant" FROM queue_jobs';
-/** F-221-T01, additive: a job's end cause, a limit's reset and the Stuck message's mark; F-164-T93: a queue Stop. */
-const JOB_END_COLUMNS = ['cause', 'reset_at', 'notified', 'stopped', 'grant_id'];
 
 /** B-439-T06: each runner's newest job start; empty where the queue tables do not exist yet. */
 export function runnerLastStarts(db: DatabaseSync): Map<string, string> {
@@ -188,19 +191,7 @@ export class QueueGrants {
     this.db = db;
     this.base = base;
     db.exec(SCHEMA);
-    const have = new Set((db.prepare('PRAGMA table_info(queue_jobs)').all() as { name: string }[]).map((c) => c.name));
-    for (const c of JOB_END_COLUMNS) if (!have.has(c)) db.exec(`ALTER TABLE queue_jobs ADD COLUMN ${c} TEXT`);
-    // F-185-T34, additive: the queue grant a batch was started under.
-    const grantColumns = (db.prepare('PRAGMA table_info(queue_grants)').all() as { name: string }[]).map((c) => c.name);
-    if (!grantColumns.includes('cover')) db.exec('ALTER TABLE queue_grants ADD COLUMN cover TEXT');
-    // F-221-T02, additive: the round's card was a switch offer.
-    if (!grantColumns.includes('switch_to')) db.exec('ALTER TABLE queue_grants ADD COLUMN switch_to TEXT');
-    const standingColumns = (db.prepare('PRAGMA table_info(queue_standing)').all() as { name: string }[]).map(
-      (c) => c.name,
-    );
-    if (!standingColumns.includes('steps')) db.exec('ALTER TABLE queue_standing ADD COLUMN steps INTEGER');
-    for (const c of ['base', 'told'])
-      if (!standingColumns.includes(c)) db.exec(`ALTER TABLE queue_standing ADD COLUMN ${c} TEXT`);
+    addQueueColumns(db);
   }
 
   /** F-268-T08: the owner's Go on anyway for a queue, until the subscription's window renews; null takes it back. */
@@ -300,7 +291,9 @@ export class QueueGrants {
       .prepare(`SELECT approval FROM queue_grants WHERE ${own} AND state = 'proposed' AND approval IS NOT NULL`)
       .all(queue) as { approval: string }[];
     this.db
-      .prepare(`UPDATE queue_grants SET state = 'interrupted', reason = ?, decided = ? WHERE ${own}`)
+      .prepare(
+        `UPDATE queue_grants SET state = 'interrupted', reason = ?, decided = ?, first_round = NULL WHERE ${own}`,
+      )
       .run(reason.slice(0, 500), now.toISOString(), queue);
     return cards.map((c) => c.approval);
   }
@@ -437,6 +430,8 @@ export class QueueGrants {
           "INSERT INTO queue_grants(queue, batch, frozen, approval, state, steps, round, reason, created, switch_to) VALUES(?, ?, ?, NULL, 'proposed', ?, 1, NULL, ?, ?) " +
             "ON CONFLICT(queue, batch) DO UPDATE SET state = 'proposed', approval = NULL, frozen = excluded.frozen, " +
             'steps = excluded.steps, round = round + 1, reason = NULL, created = excluded.created, decided = NULL, ' +
+            // F-185-T48: a start of the rest that a busy NERV did not take is still one of the same rounds.
+            "first_round = CASE WHEN state = 'interrupted' AND approval IS NULL THEN first_round END, " +
             "switch_to = excluded.switch_to, cover = NULL WHERE state IN ('refused', 'interrupted')",
         )
         .run(queue, batch, frozen, JSON.stringify(steps), at, switchTo).changes > 0;
