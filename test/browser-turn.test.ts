@@ -391,6 +391,8 @@ test('a slow answer never puts an older half over a newer one', async () => {
   };
   assert.equal(await after(page(3, 'b')), page(3, 'b'));
   assert.equal(await after(page(2, 'b')), 'its own', 'NERV counts the one it answered with');
+  const newSignIn = 'e'.repeat(32) + page(0, 'b').slice(32);
+  assert.equal(await after(newSignIn), newSignIn, 'another tab signed in anew meanwhile');
 });
 
 test('the page keeps what a new sign-in says of an older one until the next page', async () => {
