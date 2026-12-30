@@ -492,9 +492,21 @@
       "repeats": [],
       "file": "src/chat-options.ts",
       "names": [
+        "ChatNoteKind",
         "ChatOptions",
         "ChatStop",
         "LoopOptions"
+      ]
+    },
+    {
+      "id": "chat-pictures",
+      "what": "the pictures given to Misato, kept on this computer for some days",
+      "truth": "Written once, in src/chat-pictures.ts",
+      "module": "src/chat-pictures.ts",
+      "repeats": [],
+      "file": "src/chat-pictures.ts",
+      "names": [
+        "ChatPictures"
       ]
     },
     {
@@ -1544,6 +1556,28 @@
         "BaseEntry",
         "Registry",
         "SignedRecord"
+      ]
+    },
+    {
+      "id": "kept-asks",
+      "what": "the question before the words of a request leave this computer",
+      "truth": "Written once, in src/kept-asks.ts",
+      "module": "src/kept-asks.ts",
+      "repeats": [],
+      "file": "src/kept-asks.ts",
+      "names": [
+        "AsksKept"
+      ]
+    },
+    {
+      "id": "picture-words",
+      "what": "what is said when a picture cannot be read, and why",
+      "truth": "Written once, in src/picture-words.ts",
+      "module": "src/picture-words.ts",
+      "repeats": [],
+      "file": "src/picture-words.ts",
+      "names": [
+        "PictureRefusal"
       ]
     },
     {
@@ -2722,17 +2756,6 @@
       ]
     },
     {
-      "id": "runtime-chat",
-      "what": "the request ended before anything ran",
-      "truth": "Written once, in src/runtime-chat.ts",
-      "module": "src/runtime-chat.ts",
-      "repeats": [],
-      "file": "src/runtime-chat.ts",
-      "names": [
-        "ChatNoteKind"
-      ]
-    },
-    {
       "id": "runtime-instrumentality",
       "what": "how long before the brief the local model is warmed (the brief ticks every minute)",
       "truth": "Written once, in src/runtime-instrumentality.ts",
@@ -3633,6 +3656,17 @@
       ]
     },
     {
+      "id": "web-chat-picture",
+      "what": "a picture for Misato beside the message box: paste, drop or button",
+      "truth": "Written once, in web/src/chat-picture.ts",
+      "module": "web/src/chat-picture.ts",
+      "repeats": [],
+      "file": "web/src/chat-picture.ts",
+      "names": [
+        "ChatPicture"
+      ]
+    },
+    {
       "id": "web/changed-file",
       "what": "a changed file in a row of its list, of a coding job or of two versions",
       "truth": "Written once, in web/src/changed-file.ts",
@@ -3908,6 +3942,17 @@
       "file": "web/src/dashboard/page-links.ts",
       "names": [
         "NervPage"
+      ]
+    },
+    {
+      "id": "web-picture-draft",
+      "what": "the picture chosen and not sent yet, the same in every chat of the tab",
+      "truth": "Written once, in web/src/picture-draft.ts",
+      "module": "web/src/picture-draft.ts",
+      "repeats": [],
+      "file": "web/src/picture-draft.ts",
+      "names": [
+        "PictureDraft"
       ]
     },
     {

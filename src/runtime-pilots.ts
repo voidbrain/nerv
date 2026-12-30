@@ -79,13 +79,14 @@ export class RuntimePilots {
     this.getPilotRegistry().recordPeer(baseId, pilots, now);
   }
 
-  proposePilot(domain: string, now = new Date()): Promise<boolean> {
-    const next = this.pilotProposal.then(() => this.proposePilotOnce(domain, now));
+  /** `by`: the request that asks for it, and whose words `domain` has. */
+  proposePilot(domain: string, now = new Date(), by?: string): Promise<boolean> {
+    const next = this.pilotProposal.then(() => this.proposePilotOnce(domain, now, by));
     this.pilotProposal = next.catch(() => {});
     return next;
   }
 
-  private async proposePilotOnce(domain: string, now: Date): Promise<boolean> {
+  private async proposePilotOnce(domain: string, now: Date, by?: string): Promise<boolean> {
     const cleanDomain = sanitizeProposedDomain(domain);
     if (!cleanDomain) return false;
     if (choosePilot(cleanDomain, this.host.getPilots())) return false;
@@ -102,6 +103,7 @@ export class RuntimePilots {
     const sortieId = (await this.host.nervous.call('sorties.open', {
       title: `Marduk Institute: a pilot for ${cleanDomain}?`,
       source: 'marduk',
+      from: [...seen.sorties.map((s) => s.id), ...(by ? [by] : [])],
     })) as string;
     const why = `${seen.count} requests about ${cleanDomain} in 30 days (sample size ${seen.count}) had no specialist: ${seen.sorties.map((s) => `S-${s.id.slice(0, 4).toUpperCase()} “${s.title.slice(0, 60)}”`).join(', ')}.`;
     await this.host.gate(

@@ -6,7 +6,14 @@ import { ownerUseSchemas } from './rpc-schemas-owner.ts';
 import { gitSchemas } from './rpc-schemas-git.ts';
 import { HISTORY_LIMIT } from './history.ts';
 import { terminalSchemas } from './rpc-schemas-terminals.ts';
-import { cloudSpend, codingLeases, modelComplete } from './rpc-model-schemas.ts';
+import {
+  cloudSpend,
+  codingLeases,
+  KEPT_SCHEMA,
+  misatoPicture,
+  MODEL_OPERATIONS,
+  modelComplete,
+} from './rpc-model-schemas.ts';
 
 const history = {
   type: 'object',
@@ -190,9 +197,7 @@ export const methodSchemas = {
   'coding.runInfo': {
     type: 'object',
     required: ['jobId'],
-    properties: {
-      jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' },
-    },
+    properties: { jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' } },
     additionalProperties: false,
   },
   'queue.startStep': {
@@ -272,16 +277,7 @@ export const methodSchemas = {
     type: 'object',
     required: ['operation'],
     properties: {
-      operation: {
-        enum: [
-          'model.complete',
-          'misato.step',
-          'casper.verdict',
-          'consultant.advise',
-          'instrumentality.digest',
-          'orchestration.turn',
-        ],
-      },
+      operation: { enum: [...MODEL_OPERATIONS] },
     },
     additionalProperties: false,
   },
@@ -577,6 +573,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'sorties.kept': KEPT_SCHEMA,
   'approvals.hold': {
     type: 'object',
     required: ['ids'],
@@ -807,6 +804,8 @@ export const methodSchemas = {
     properties: {
       title: { type: 'string', minLength: 1, maxLength: 500 },
       source: { enum: ['owner', 'misato', 'instrumentality', 'marduk'] },
+      from: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 100 } },
+      kept: { enum: ['picture'] },
     },
     additionalProperties: false,
   },
@@ -1160,6 +1159,7 @@ export const methodSchemas = {
     properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
     additionalProperties: false,
   },
+  'misato.picture': misatoPicture,
   'misato.step': {
     type: 'object',
     required: ['request', 'history'],

@@ -386,6 +386,7 @@
     {
       "id": "browser-workshop-h",
       "files": [
+        "test/chat-picture-page.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
@@ -399,7 +400,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 16
+      "minimumTests": 24
     },
     {
       "id": "browser-workshop-i",
@@ -455,6 +456,7 @@
     {
       "id": "browser-workshop-k",
       "files": [
+        "test/gauntlet-picture-drawn.browser.mjs",
         "test/workshop-notes.browser.mjs",
         "test/workshop-summary-areas.browser.mjs",
         "test/workshop-fastest-order.browser.mjs",
@@ -479,7 +481,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 24
+      "minimumTests": 25
     },
     {
       "id": "browser-workshop-l",

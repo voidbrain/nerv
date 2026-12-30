@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-142-T13",
+  "parent": "F-142",
+  "title": "A WebP or PNG saved on its side is read upright",
+  "goal": "The model sees a picture the way the owner sees it, whatever its format",
+  "status": "planned",
+  "acceptance": [
+    "On the page, a WebP and a PNG whose hidden data says a turn go out drawn upright, as a JPEG does today (web/src/picture-fit.ts); a browser test, failing first, has a picture of each kind drawn in the test",
+    "One sent on Telegram as a file is not read, and NERV asks for it as a photo, as for a JPEG; a test, failing first, also sees that nothing of it is kept",
+    "One place reads the turn for the three formats (src/picture-limits.ts); a picture with no turn, or with hidden data cut short, goes as today; the known limit leaves docs/decisions/vision-in-chat.md"
+  ],
+  "dependsOn": [
+    "F-142-T05"
+  ],
+  "resources": [
+    "src/picture-limits.ts",
+    "src/telegram-photos.ts",
+    "web/src/picture-fit.ts",
+    "test/chat-picture-stored.test.ts",
+    "test/chat-picture-page.browser.mjs",
+    "docs/decisions/vision-in-chat.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3111,
+      "note": "plan"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

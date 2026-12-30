@@ -7,6 +7,7 @@ import { forgetOutboxArgs } from './store-kaji-outbox.ts';
 import { watchQuiet, watchQuietEnd, type ScheduleStart, type Watch, type WatchWork } from './watch.ts';
 import { OWN_CHECKS, Schedules, type RunContext } from './schedules.ts';
 import { drainNotices } from './drain-notices.ts';
+import { noticeOf } from './kept-here.ts';
 
 /** A request or a check costs nothing, so no limit stops it. With no share known a code job only waits (F-256-T11). */
 const SCHEDULE_CONTEXT: RunContext = {
@@ -166,15 +167,20 @@ export class StoreWatch {
     return this.host.watch.reserveStep(sortieId);
   }
 
+  /** Every line of a request that goes to the inbox by itself is queued here; false when it was already. */
+  queueNotice(id: string, sortieId: string, message: string): boolean {
+    const line = noticeOf(this.host.db, sortieId, message, this.watchSettings().language);
+    const queued = this.host.db.prepare('INSERT OR IGNORE INTO watch_notices VALUES(?,?,?,NULL)');
+    return Number(queued.run(id, sortieId, line).changes) > 0;
+  }
+
   watchFinish(sortieId: string, status: 'done' | 'failed', reply: string, now = new Date()): boolean {
     if (typeof reply !== 'string' || !reply.trim() || reply.length > 4000)
       throw Error('Watch reply must contain 1–4000 characters.');
     this.syncWatch(now);
     return transaction(this.host.db, () => {
       if (!this.host.watch.finish(sortieId, status, now, reply)) return false;
-      this.host.db
-        .prepare('INSERT OR IGNORE INTO watch_notices VALUES(?,?,?,NULL)')
-        .run('completion:' + sortieId, sortieId, reply);
+      this.queueNotice('completion:' + sortieId, sortieId, reply);
       this.releaseWatch(now);
       return true;
     });
@@ -190,11 +196,7 @@ export class StoreWatch {
       throw Error('A notice is 1–4000 characters.');
     const id = `tool:${now.toISOString().slice(0, 10)}:${createHash('sha256').update(message).digest('hex').slice(0, 32)}`;
     return transaction(this.host.db, () => {
-      const queued =
-        Number(
-          this.host.db.prepare('INSERT OR IGNORE INTO watch_notices VALUES(?,?,?,NULL)').run(id, sortieId, message)
-            .changes,
-        ) > 0;
+      const queued = this.queueNotice(id, sortieId, message);
       this.releaseWatch(now);
       return queued;
     });

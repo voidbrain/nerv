@@ -20,6 +20,20 @@ export interface ChatStop {
   byNerv?: () => void;
 }
 
+/** The events of a request that the chat itself writes. */
+export type ChatNoteKind =
+  | 'misato.request'
+  | 'misato.context.error'
+  | 'misato.step'
+  | 'misato.waiting'
+  | 'misato.consult'
+  | 'pilot.unmatched'
+  | 'skill.applied'
+  | 'skill.refused'
+  | 'kaji.forwarded'
+  | 'kaji.answered'
+  | 'misato.print-route';
+
 /** What comes with a message to Misato. */
 export interface ChatOptions {
   requestId?: string;
@@ -30,6 +44,8 @@ export interface ChatOptions {
   quoted?: boolean;
   /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
   about?: string;
+  /** F-142-T03: the stored picture (its ID) that the words ask about: read here, by a model of this computer. */
+  picture?: string;
   stop?: ChatStop;
 }
 
@@ -105,3 +121,10 @@ export async function spearedReply(
   const now = (await nervous.call('sorties.get', { id: sortieId }).catch(() => null)) as { status?: string } | null;
   return now?.status === 'revoked' ? { sortieId, error: stoppedText(steps), steps, waiting } : undefined;
 }
+
+/** B-436-T10: the request ended before anything ran; the message is for the owner. */
+export class NotStarted extends Error {}
+export const notStartedText = (language: 'en' | 'it') =>
+  language === 'it'
+    ? 'NERV era troppo occupato e non ha iniziato questa richiesta. Non è stato fatto niente: inviala di nuovo.'
+    : 'NERV was too busy and did not start this request. Nothing was done: send it again.';

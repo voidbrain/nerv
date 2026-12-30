@@ -11,7 +11,7 @@
     "The other base keeps the mark with the request, so its own lists, later messages and digest tell a cloud model no words of it",
     "A base too old to know the mark: the sending base finds it out before anything is sent and says so on the card, so the owner decides knowing it",
     "The mark can only make the rules stricter: a base that sends none is served as today",
-    "The Models page and docs/decisions/native-approvals.md lose the exception that they name until then (web/src/local-means.ts)"
+    "The Models page and docs/decisions/native-approvals.md lose the exception about another base that they name until then; the one about a coding job stays (web/src/local-means.ts)"
   ],
   "dependsOn": [
     "F-011-T20"

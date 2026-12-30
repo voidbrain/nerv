@@ -14,6 +14,7 @@ describe('F-080-T01: peer handlers module', () => {
       chat: async () => ({ reply: 'ok' }),
       sortie: async () => null,
       events: async () => [],
+      kept: async () => [],
     });
 
     assert.equal(await handlers.onRelay('NERV-02', { text: 'hi' }), false);
@@ -43,6 +44,7 @@ describe('F-080-T01: peer handlers module', () => {
       chat: async () => ({ reply: 'ok' }),
       sortie: async () => null,
       events: async () => [],
+      kept: async () => [],
     });
 
     const ok = await handlers.onDecide('ap-1', 'approve', 'NERV-02');
@@ -68,6 +70,7 @@ describe('F-080-T01: peer handlers module', () => {
       chat: async () => ({ reply: 'ok' }),
       sortie: async () => null,
       events: async () => [],
+      kept: async () => [],
     });
 
     await handlers.onDecide('ap-1', 'approve', 'NERV-02');
@@ -87,6 +90,7 @@ describe('F-080-T01: peer handlers module', () => {
       },
       sortie: async () => null,
       events: async () => [],
+      kept: async () => [],
     });
 
     const first = await handlers.onChat('NERV-02', 'status');
@@ -105,6 +109,7 @@ describe('F-080-T01: peer handlers module', () => {
       chat: async () => ({ reply: 'ok' }),
       sortie: async (id) => (id === 'S-1' ? { id: 'S-1', status: 'done' } : null),
       events: async () => [{ sequence: 1, kind: 'sortie.done' }],
+      kept: async () => [],
     });
 
     assert.equal(await handlers.onSortie('NERV-02', 'S-MISSING'), null);

@@ -1,4 +1,6 @@
-import { CONVERSATION_EXCHANGES } from './chat-summary.ts';
+import { cutText } from './chat-secrets.ts';
+import { CONVERSATION_EXCHANGES, type Turn } from './chat-summary.ts';
+import { withContext } from './comms-view.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Ledger } from './ledger.ts';
 import { saidIn, type SaidPage } from './older-messages.ts';
@@ -77,6 +79,31 @@ const answerIn = (ledger: Ledger, { conversation, sequence, text, route }: Recor
   );
 
 type Nervous = Pick<ProcessClient, 'call'>;
+
+/**
+ * The earlier exchanges of a conversation, for the planner. B-175-T09: a read that fails is said and returned as `error`,
+ * so it cannot pass for an empty conversation.
+ */
+export async function earlierTurns(
+  nervous: Nervous,
+  conversation: string | undefined,
+): Promise<{ context: Turn[]; secretGone: boolean; error?: string }> {
+  if (!conversation) return { context: [], secretGone: false };
+  try {
+    const turns = (await nervous.call('misato.context', { conversation })) as (Turn & {
+      about?: string;
+      secretGone?: true;
+    })[];
+    return {
+      secretGone: turns.some((t) => t.secretGone),
+      context: turns.map(({ about, secretGone: _, ...t }) => ({ ...t, request: withContext(t.request, about ?? '') })),
+    };
+  } catch (err) {
+    const error = cutText(err instanceof Error ? err.message : String(err), 500) || 'misato.context failed';
+    console.error(`misato.context failed for conversation ${conversation}: ${error}`);
+    return { context: [], secretGone: false, error };
+  }
+}
 
 /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
 export async function stillSeen(
