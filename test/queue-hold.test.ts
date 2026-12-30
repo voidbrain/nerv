@@ -253,6 +253,7 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
       assert.ok(queues.next(1, graph, clock).frozen);
       graph = graphOf([B8], [B9]);
       await putAside(2);
+      assert.deepEqual(queues.skippedTwice(), [], 'it does not wait on the owner either');
       graph = graphOf([], [B9, B8]);
       const third = queues.next(1, graph, clock);
       assert.ok(third.frozen && third.batch!.steps.some((s) => s.step === A1), third.note);
