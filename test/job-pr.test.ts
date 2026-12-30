@@ -62,6 +62,7 @@ describe('B-467-T06 the text of a job’s PR', () => {
     for (const report of [
       'Drew it.\n\n**Questions for you**\n1. Is it right?',
       'Done.\n\n## Question for the owner\nWhich?',
+      `Done.\n\n${' '.repeat(40)}- **Questions for you**\nWhich?`,
     ])
       assert.match(prBody({ ...facts, report }), /^Waits for the owner: \S/m);
     assert.doesNotMatch(prBody({ ...facts, report: 'Tests pass. No questions for you.' }), /^Waits for the owner/m);
@@ -332,6 +333,8 @@ describe('B-467-T06 the job’s words in a public PR', () => {
       '2001:'.repeat(100_000),
       'a-'.repeat(200_000),
       '1:'.repeat(200_000),
+      ' '.repeat(400_000) + 'x',
+      ' -'.repeat(200_000),
     ]) {
       const start = performance.now();
       prBody({ ...facts, report });
