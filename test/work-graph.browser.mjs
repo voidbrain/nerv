@@ -693,7 +693,13 @@ test(
           await until(`!document.querySelector('[data-testid="wg-detail"]')`, 5000);
         };
         await openPanel();
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe with the task panel open');
+        // The panel lies over the cards at its place; the cards were measured whole just before it opened.
+        const under = { '.wg-node': 'under the open panel, measured before it opened' };
+        assert.deepEqual(
+          await evaluate(axeRun('nerv-live-index-card', under)),
+          NO_FINDINGS,
+          'Eva light axe with the task panel open',
+        );
         await closePanel();
 
         // F-197-T01 (requirement changed, owner 2026-12-10: the Tree lists all open work as project › area › record ›

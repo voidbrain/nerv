@@ -197,6 +197,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       gap: 2px 8px;
     }
     .step-title {
+      font-size: 0.85rem;
       overflow-wrap: anywhere;
     }
     .now-run {

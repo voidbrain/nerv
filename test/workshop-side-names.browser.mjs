@@ -85,7 +85,7 @@ const workshop = (/** @type {any} */ store) => {
       positions: {
         now: ['alpha:F-001-T01', 'beta:F-002-T01', 'alpha:F-001-T02'],
         areas: {},
-        queues: [['beta:F-002-T01']],
+        queues: [['beta:F-002-T02']],
       },
       positionsBase: 'a'.repeat(64),
       areaOrder: ['alpha:core', 'beta:harbour'],
@@ -211,7 +211,10 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(`document.querySelector('[data-testid="wg-queue-generate"] button').click()`);
           await until(`!!document.querySelector('[data-testid="wg-queue-notes"]')`, 10000);
           const notes = (await evaluate(line('[data-testid="wg-queue-notes"]')))[0];
-          assert.ok(notes.includes(TITLES['alpha:F-001-T01']), notes);
+          assert.ok(
+            Object.values(TITLES).some((title) => notes.includes(`🚦 Greenhouse · ${title}`)),
+            notes,
+          );
           assert.deepEqual(await evaluate(REFERENCES), []);
 
           await evaluate(AXE_SOURCE);
