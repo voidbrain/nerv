@@ -41,9 +41,17 @@
     {
       "pr": 1772,
       "note": "recorded"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "old-dashboard-migration"
+  ],
+  "externalMet": [
+    "bricks:B-021-T01",
+    "bricks:F-017-T22"
   ]
 }

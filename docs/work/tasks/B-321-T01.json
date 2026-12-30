@@ -50,9 +50,16 @@
     {
       "pr": 1824,
       "note": "Queue QA 2026-12-16"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "bricks:F-006-T24"
   ]
 }
