@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-268-T14",
+  "parent": "F-268",
+  "title": "The steps of a batch switched to another agent count towards the queue's job limit",
+  "goal": "A queue limited to 5 jobs does 5 in all, whichever agent did them",
+  "status": "planned",
+  "acceptance": [
+    "Tests first, failing (test/queue-standing-grant.test.ts): a batch switched to another agent stops once the queue has started its limit in all, says why and asks nothing; its last job finishes and hands in its work; a start past the limit is refused also on the approved card; a Save counts anew; a later queue on opencode-local is not stopped by it",
+    "A step tried on both agents counts once, as a retry does",
+    "The card of the switch says so in one sentence, in English and Italian",
+    "2026-12-30 (F-256-T50): built by voidbrain on 2026-12-24 on the local branch feat/f-268-t11-own-card-end (tests 7bd4b1e3f, then b5ab582ae) and never on main, where stepsUsed (src/queue-grants.ts) still counts only the jobs that name the grant. Bring both commits onto main's form of F-268-T11, tests first, naming the author; the branch goes after that"
+  ],
+  "dependsOn": [
+    "F-268-T11",
+    "F-268-T12"
+  ],
+  "resources": [
+    "src/queue-grants.ts",
+    "src/queue-start.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-standing-grant.test.ts",
+    "docs/decisions/queue-setting-approval.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30: two built commits to bring onto a main that moved. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

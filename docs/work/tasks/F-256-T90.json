@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-256-T90",
+  "parent": "F-256",
+  "title": "The look reader gets pictures before and after a visible change",
+  "goal": "A page that is wrong to the eye does not land",
+  "status": "planned",
+  "acceptance": [
+    "The look: pictures at desktop and phone width, light and dark, in English and Italian, before and after, held against Bricks and the style guide: a part built by hand, a colour or space missing, words cut off, things that touch or jump",
+    "Hobo on 2026-12-29 is a case for the tests: parts taken from Bricks without their theme; every check was green and the page was wrong",
+    "2026-12-30, Left: pictures before and after (two widths, light and dark, two languages). They need the change built and opened, which runs code nobody has read yet: settle first where it runs.",
+    "Where the change is built and opened is written in docs/decisions/look-pictures.md, with what that code can reach, and read by the security reader before anything runs",
+    "Failing test first, in test/look-pictures.test.ts, on an invented change: the eight pictures of a page before and after reach the reader, and one that is missing is named"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/look-pictures.ts",
+    "src/review-run.ts",
+    "docs/decisions/look-pictures.md",
+    "test/look-pictures.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T20 (6.5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

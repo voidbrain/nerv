@@ -30,6 +30,7 @@ export const FINDING_KINDS = [
   'queues-stopped',
   'security-alerts',
   'folders-left',
+  'branches-left',
   'service-behind',
   'waits-on-done',
   'finding-outcomes',

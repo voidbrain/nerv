@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-260-T06",
+  "parent": "F-260",
+  "title": "GitHub opens as a panel of the right column",
+  "goal": "The details stand one press away from the line",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"or a github panel, dunno\". Both, from the same data: the line is always there, and a press opens GitHub as a panel of the right column that can be moved, folded and floated like the others (F-261-T06): the incident in GitHub's words, the checks that run and wait for each project, the trains with their check and their waiting time, and the runs that were stopped, by whom",
+    "Parts from Bricks. Browser test committed failing first, test/github-panel.browser.mjs, in Italian and English at 1440 and 390 px, axe: a press on the line opens it, and it moves and folds like the others"
+  ],
+  "dependsOn": [
+    "F-260-T05"
+  ],
+  "resources": [
+    "web/src/github-panel.ts",
+    "web/src/github-line.ts",
+    "test/github-panel.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-260-T04 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

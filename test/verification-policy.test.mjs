@@ -358,8 +358,8 @@ test('B-403-T03, B-369-T09: each browser group runs in one of four parallel jobs
     const next = workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
     return workflow.slice(start, next < 0 ? undefined : start + 2 + next);
   };
-  const dealt = ['b c i l m v ac ag', 'f g h j k n aa af', 'p q r s t u y ad', 'a d e o w x z ab ae'].map((part) =>
-      part.split(' ').map((group) => 'browser-workshop-' + group),
+  const dealt = ['a b d x ab ac ah', 'c k l u y ad', 'f g h i r z ae', 'e j o v aa af ag', 'm n p q s t w'].map(
+      (part) => part.split(' ').map((group) => 'browser-workshop-' + group),
     ),
     parts = dealt.map((_, i) => job('browser-extended-' + (i + 1))),
     gate = job('browser-extended');
@@ -379,7 +379,10 @@ test('B-403-T03, B-369-T09: each browser group runs in one of four parallel jobs
       .sort(),
     'every group of the suite is dealt once',
   );
-  assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3, browser-extended-4\]/);
+  assert.match(
+    gate,
+    /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3, browser-extended-4, browser-extended-5\]/,
+  );
   assert.match(gate, /if: always\(\)/);
   assert.doesNotMatch(gate, /evaluate\.mjs|npm /, 'the gate only checks results');
   const script = /run: \|\n((?: {10}.*\n)+)/.exec(gate);
@@ -398,26 +401,38 @@ test('B-403-T03, B-369-T09: each browser group runs in one of four parallel jobs
     PART_2: 'success',
     PART_3: 'success',
     PART_4: 'success',
+    PART_5: 'success',
     FRONTEND: 'true',
   };
   assert.equal(passes(ok), true);
   assert.equal(
-    passes({ ...ok, PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped', PART_4: 'skipped', FRONTEND: 'false' }),
+    passes({
+      ...ok,
+      PART_1: 'skipped',
+      PART_2: 'skipped',
+      PART_3: 'skipped',
+      PART_4: 'skipped',
+      PART_5: 'skipped',
+      FRONTEND: 'false',
+    }),
     true,
-    'no frontend work: all four are skipped',
+    'no frontend work: all five are skipped',
   );
   for (const bad of [
     { PART_1: 'failure' },
     { PART_2: 'failure' },
     { PART_3: 'failure' },
     { PART_4: 'failure' },
+    { PART_5: 'failure' },
     { PART_1: 'cancelled' },
     { PART_2: 'cancelled' },
     { PART_3: 'cancelled' },
     { PART_4: 'cancelled' },
+    { PART_5: 'cancelled' },
     { PART_2: 'skipped' },
     { PART_3: 'skipped' },
     { PART_4: 'skipped' },
+    { PART_5: 'skipped' },
     { PLAN: 'failure' },
   ])
     assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));

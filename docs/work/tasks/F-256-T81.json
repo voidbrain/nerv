@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-256-T81",
+  "parent": "F-256",
+  "title": "One press hands a conversation over to NERV and starts a new one; jobs do it by themselves",
+  "goal": "It goes on without losing what is open, promised or decided",
+  "status": "planned",
+  "acceptance": [
+    "One press: the conversation writes what is open, promised and decided into NERV (the plan, the records, the decisions), NERV checks that each open promise has its step, and a new conversation starts from that. If something has no place, it does not start and says what",
+    "Jobs of queues and agents that NERV starts do it by themselves between two steps, never in the middle of one; a conversation of the owner only after their press",
+    "The old conversation stays readable and can be opened again",
+    "Failing tests first, in test/session-handover.test.ts, with invented sessions: a promise without a step, a job in the middle of a step"
+  ],
+  "dependsOn": [
+    "F-256-T49",
+    "F-256-T46"
+  ],
+  "resources": [
+    "src/session-handover.ts",
+    "src/session-pause.ts",
+    "test/session-handover.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T49 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ],
+  "relates": [
+    {
+      "step": "F-272-T03",
+      "kind": "overlaps",
+      "why": "the handover note at 90% of a window is used again, not written a second time"
+    }
+  ]
+}

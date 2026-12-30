@@ -118,6 +118,10 @@ repository belongs to:
 - the same **area** (the `areas` of the task file, for example `coding-agents`); cause `same-area`, naming the area
   and the running step. A step with no area is excluded only by its record.
 
+**Changed 2026-12-30** (F-239-T08, owner: "yes, if they share no file."). Two steps of one record or area run together
+when both name their files (`resources` in the task file) and share none. `folder/**` counts as every file in it, and
+what the running job has changed so far counts too. A step that names no file still waits by its record or area.
+
 The refused step waits; the queue supervisor may start another open step of the queue instead, as it skips a held
 repository today.
 

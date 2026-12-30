@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-256-T67",
+  "parent": "F-256",
+  "title": "One part for a number with its source and time, and a page without it is refused",
+  "goal": "Every page says where a number comes from in the same way",
+  "status": "planned",
+  "acceptance": [
+    "One part for this in Bricks, used everywhere; a page that writes a number without it is refused by a check, and those that stand only become fewer",
+    "Bricks first: the part is built in the bricks repository, by a queue of that project; it has no step there yet. A job here takes the released part and builds the check, with the numbers that stand today in a list that only shrinks",
+    "Failing tests first, committed first: test/reading-shown.test.ts, a new page with a bare number is refused; test/reading-shown.browser.mjs, browser test in Italian and English at 1440 and 390 px where a page changes"
+  ],
+  "dependsOn": [
+    "F-256-T53"
+  ],
+  "resources": [
+    "web/src/health-panel.ts",
+    "docs/STYLE-GUIDE.md",
+    "test/reading-shown.test.ts",
+    "test/reading-shown.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T53 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

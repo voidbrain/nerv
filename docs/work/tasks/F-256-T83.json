@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-256-T83",
+  "parent": "F-256",
+  "title": "Misato changes the plan with the same tool",
+  "goal": "The way to change the plan is the same for the owner, Misato and every agent",
+  "status": "planned",
+  "acceptance": [
+    "Beside the command one tool of Misato's does the same, over the same code (src/plan-change.ts)",
+    "Failing test first, in test/plan-change-tool.test.ts: a step moved through the tool and one moved through the command leave the same plan; a refusal is said in words"
+  ],
+  "dependsOn": [
+    "F-256-T46"
+  ],
+  "resources": [
+    "src/runtime-tools.ts",
+    "src/tool-index.ts",
+    "test/plan-change-tool.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-256-T46 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

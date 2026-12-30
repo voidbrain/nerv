@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-258-T18",
+  "parent": "F-258",
+  "title": "Four more figures: one job per step, refused calls, start to merge, and repairs after a close",
+  "goal": "Cheap work that is worse work is seen",
+  "status": "planned",
+  "acceptance": [
+    "Four more figures, for tokens and minutes alone can look good while the work gets worse: steps finished with one job; calls refused (F-258-T06); time from a step's start to its merge; repairs in the two weeks after a step closed. Each with its baseline once a month of it exists",
+    "Failing test first, in test/job-quality.test.ts: each figure from invented steps and jobs, and none without its data"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/job-quality.ts",
+    "test/job-quality.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-258-T08 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

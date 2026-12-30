@@ -3,8 +3,7 @@
   "parent": "F-256",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
-    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
@@ -16,34 +15,34 @@
     "rules-enforced"
   ],
   "id": "F-256-T53",
-  "title": "A number or a state on a page has its source and its time, and what was not read is never shown as true",
-  "goal": "The owner can believe what NERV shows",
+  "title": "A reading carries its value, its source, its time and its computer, and \"not read\" is its own state",
+  "goal": "What was not read is never shown as true",
   "status": "planned",
   "acceptance": [
     "Owner, many times since October, and on 2026-12-30: \"what about these and future slopes?\" In the whole history 67 faults showed a state that was not true and 28 a number that was old, counted wrongly or not measured; the owner saw 58 of them first",
     "Every number and state on a page comes with where it was read and when; older than its limit it says so, and \"not read\" is its own state, never 0, never green",
-    "One part for this in Bricks, used everywhere; a page that writes a number without it is refused by a check, and those that stand only become fewer",
     "A reading says of which computer, project or base it is. Seen on 2026-12-30: the keeper of the machine was red with \"The free disk space was not read\" while the disk of the main Mac was read every five minutes; it was another base that gives none, and nothing said so",
-    "Once a day NERV compares the numbers it shows with their source, read again in another way; a difference is a finding with both values",
-    "The same question has the same answer on every page: \"your turn\", steps, hours, tokens, what runs. A test asks each page and compares",
-    "The River says one thing about a queue. Seen by the owner on 2026-12-30 at 15:35: the head of queue 3 said \"working\" while its batch said \"waiting\" and \"no job runs\"; queue 2 said \"working\" and showed no batch; a pull request whose checks were stopped by hand was shown as failed",
-    "Seen by the owner on 2026-12-30 at 16:27: a batch of queue 2 showed three ticks and 3/3 while two of its steps were still to be checked. Cause: a built step counted as done, also in the batch whose work is to check it. Repaired the same day, one rule in src/batch-river.ts with its test (test/river-added-queue.test.ts). Still open there: the reason is cut off and names an ID, and the mark \"you\" covers the tick; it says in words what is asked of the owner, with a link",
-    "Before a change lands, and not only once a day: a set of invented states (a queue that checks built steps, one that waits, one that stopped, a refused check, a source not read) is put through every page that shows them, and each page must say what the data say. It runs for each pull request that touches those pages or their data; a state that once was shown wrongly is added to the set",
-    "Failing tests first, committed first; browser test in Italian and English at 1440 and 390 px where a page changes"
+    "Here is the one form of a reading and the readings of the keepers and the machines in it; the part that draws it is F-256-T67",
+    "Failing tests first, committed first, in test/reading.test.ts: one older than its limit, one not read, two bases of which one gives no disk space",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T67, F-256-T68, F-256-T69, F-256-T70"
   ],
   "dependsOn": [],
   "resources": [
+    "src/reading.ts",
+    "src/keeper-readers.ts",
+    "src/machine-sources.ts",
     "src/live-index.ts",
-    "web/src/**",
-    "docs/STYLE-GUIDE.md"
+    "test/reading.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "10 h agent",
-    "basis": "By size, after the reading of the whole history on 2026-12-30. Not a measurement.",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 10
+    "agentHours": 2,
+    "baselineAgentHours": 10,
+    "estimateAgentHours": 2
   },
   "prs": [
     {

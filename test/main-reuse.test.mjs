@@ -64,9 +64,14 @@ test(
     const reused = { PLAN: 'success', CHECKS: 'success', SHARDS: 'skipped', NODE_WORK: 'false' };
     assert.equal(gate('validate', reused), 0);
     assert.notEqual(gate('validate', { ...reused, CHECKS: 'failure' }), 0);
-    const parts = { PLAN: 'success', PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped', PART_4: 'skipped' };
+    // The parts are read from the job itself, so a new one is never left out of this test.
+    const names = [...job('browser-extended').matchAll(/^ {10}(PART_\d+): /gm)].map((m) => m[1] ?? '');
+    assert.ok(names.length >= 5);
+    /** @type {Record<string, string>} */
+    const parts = { PLAN: 'success', ...Object.fromEntries(names.map((n) => [n, 'skipped'])) };
     assert.equal(gate('browser-extended', { ...parts, FRONTEND: 'false' }), 0);
-    assert.notEqual(gate('browser-extended', { ...parts, PART_4: 'failure', FRONTEND: 'false' }), 0);
+    for (const n of names)
+      assert.notEqual(gate('browser-extended', { ...parts, [n]: 'failure', FRONTEND: 'false' }), 0, n);
     assert.notEqual(gate('browser-extended', { ...parts, FRONTEND: '' }), 0, 'a plan without an answer never passes');
     assert.equal(gate('windows', { PLAN: 'success', SHARDS: 'success', DOCS_ONLY: 'false', UNIT: 'false' }), 0);
     assert.match(job('full-suite'), /if: always\(\) && needs\.plan\.outputs\.full == 'true'\n/);

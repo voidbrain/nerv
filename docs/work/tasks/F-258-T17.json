@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-258-T17",
+  "parent": "F-258",
+  "title": "Each week's median is held against the baseline, by the keepers",
+  "goal": "A rising cost becomes a finding before the owner notices it",
+  "status": "planned",
+  "acceptance": [
+    "The week's median is held against the baseline: more than 15 % over it for two weeks, with ten jobs or more on each side, is a finding with its own step; under it is shown as better. Fewer jobs: it says so and judges nothing",
+    "No keeper of its own: each project's keeper reads its project, the keeper of NERV reads all of them together, helpers and terminal sessions included, and Misato tells the owner only what is over a limit or has turned (F-256-T12, F-256-T13). It is plain code and uses no model",
+    "Failing tests first, in test/job-trend.test.ts, on invented weeks: 20 % over for two weeks is a finding, for one week none, nine jobs judge nothing"
+  ],
+  "dependsOn": [
+    "F-258-T08"
+  ],
+  "resources": [
+    "src/job-trend.ts",
+    "src/keeper-duties.ts",
+    "test/job-trend.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Split 2026-12-30 from F-258-T08 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

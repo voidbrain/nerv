@@ -23,7 +23,7 @@
     "Measured over 436 jobs of the week to 2026-12-29: 33,511 calls, 4,106 refused (12%): no search tool (Grep missing, and grep and git grep refused), packages not installed yet, more than one simple command",
     "2026-12-29, implemented, test first: npm run job:friction (tools/job-friction.mjs) counts refusals by reason and names what most jobs run by hand; --check fails over its limits. It prints tool, program and script names only",
     "With the tool list of F-258-T05 the Claude program has Grep and Glob again (checked with a real start); the job rules say to search with them only",
-    "The web is no longer named: 61 of 61 searches were refused. Whether a pilot may use it is F-193-T15",
+    "The web is no longer named: 61 of 61 searches were refused. Whether a pilot may use it is F-193-T19",
     "Left: the count again after a week with it (2027-01-05); under the limits, or a step for each reason that is over",
     "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: the count after a week with it: under the limits, or a step for each reason that is over (tools/job-friction.mjs)."
   ],

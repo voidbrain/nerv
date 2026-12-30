@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-651-T08",
+  "parent": "B-651",
+  "title": "A card's Change… button takes the owner's own words back to the job, which asks again",
+  "goal": "A card's Change… button takes the owner's own words back to the job, which asks again",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"it does not say in which queue, it is a wall of text, dont see what asking and want to change\". That card had 5,247 characters: the whole text of a pull request, the queue only inside it",
+    "A third button, Change…, takes the owner's own words back to the job; it goes on with them and asks again",
+    "Failing tests first: the words reach the job, the old card counts no more, and the new one says what changed"
+  ],
+  "dependsOn": [
+    "B-651-T07"
+  ],
+  "resources": [
+    "src/card-change.ts",
+    "test/card-change.test.ts",
+    "src/telegram.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-651-T06",
+  "parent": "B-651",
+  "title": "A package card shows the package's own dependencies by name, and only those may change",
+  "goal": "A package card shows the package's own dependencies by name, and only those may change",
+  "status": "planned",
+  "acceptance": [
+    "A change of the lockfile that belongs to the named package (its own dependencies) is shown on the card by name and version, and only those are allowed. Anything else is refused as today",
+    "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
+    "Failing tests first, committed first, with invented packages: a new version that needs another version of its own dependency, and a change of the lockfile that belongs to no named package"
+  ],
+  "dependsOn": [
+    "B-651-T01"
+  ],
+  "resources": [
+    "src/package-install.ts",
+    "src/package-request.ts",
+    "test/package-install.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-256-T60",
+  "parent": "F-256",
+  "title": "What is done by hand for NERV, and what the owner had to say first, is counted each night",
+  "goal": "A hole that only people fill does not stay hidden",
+  "status": "planned",
+  "acceptance": [
+    "What a session of the owner's assistant does by hand for NERV (joins pull requests, confirms a step, rolls out a version, ends a wait) is counted each night by kind. A kind that comes back twice and has no role is a hole by itself",
+    "Each time the owner says that something stands, is wrong or is missing before NERV said it, it is written as a trouble that no role saw, with its date, and gets a role",
+    "What the owner said comes from the reading of F-256-T47; no second reader of his messages",
+    "Failing tests first, committed first, in test/hand-work.test.ts: a hand-made action seen twice is a hole; a trouble that the owner named first has its date and no role"
+  ],
+  "dependsOn": [
+    "F-256-T58",
+    "F-256-T47"
+  ],
+  "resources": [
+    "src/hand-work.ts",
+    "src/nightly-store.ts",
+    "test/hand-work.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T51 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

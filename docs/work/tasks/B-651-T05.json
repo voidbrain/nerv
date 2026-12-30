@@ -35,11 +35,12 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "By size. Not a measurement.",
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "The first part is built (#3158); what is left, estimated 2026-12-30. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 4
+    "agentHours": 2,
+    "baselineAgentHours": 4
   },
   "category": "code",
   "prs": [],

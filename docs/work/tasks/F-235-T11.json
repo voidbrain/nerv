@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-235-T11",
+  "parent": "F-235",
+  "title": "Arrange, the agenda and the Runway draw each step as the Bricks card",
+  "goal": "The side column shows a step as every other place does",
+  "status": "planned",
+  "acceptance": [
+    "The agenda, arranger and Now lane use the bx-step-card row",
+    "The Runway counts here only while its own Bricks card (F-164-T31) does not draw them",
+    "2026-12-30 (B-650-T01): the Now lane is a bx-step-card already, with no ID (owner 2026-12-30)",
+    "2026-12-30, from F-178-T14 (B-650-T01): left of the side column are the Tree rows, and Arrange and the Runway as cards; none of them shows a step's ID",
+    "A browser test for each place, committed failing first, in Italian and English, axe: test/side-column-cards.browser.mjs"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/positions-arranger.ts",
+    "web/src/agenda-card.ts",
+    "web/src/runway-panel.ts",
+    "test/side-column-cards.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-235-T05 (4.5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

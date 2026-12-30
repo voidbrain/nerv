@@ -147,6 +147,40 @@ describe("the day's tokens", () => {
     assert.equal(told(w), 1);
   });
 
+  // F-192-T21: the notice comes while reviews run: what ended counts as used, what runs as what it used so far.
+  const holding = (soFar: number) => {
+    const release: (() => void)[] = [];
+    const read = ((_p, _t, o) => {
+      (o as { onUse?: (tokens: number) => void }).onUse?.(soFar);
+      return new Promise((done) =>
+        release.push(() => done({ verdict: 'APPROVE', findings: [], tokens: 100, usage: [] })),
+      );
+    }) as ReviewJobsDeps['read'];
+    return { read, release: () => release.forEach((f) => f()) };
+  };
+
+  it('is told while reviews still run, as what they really used so far', async () => {
+    const h = holding(1500);
+    const w = world(jobs(2), { dayTokens: 2500, runTokens: 1000, read: h.read });
+    await w.jobs.tick();
+    w.state.now += 5 * 60_000;
+    await w.jobs.tick();
+    assert.equal(told(w), 1, 'two readers at work, 3000 used so far');
+    h.release();
+    await w.jobs.idle();
+  });
+
+  it('what runs counts as what it used so far, not as its whole share', async () => {
+    const h = holding(100);
+    const w = world(jobs(2), { dayTokens: 1500, runTokens: 1000, read: h.read });
+    await w.jobs.tick();
+    w.state.now += 5 * 60_000;
+    await w.jobs.tick();
+    assert.equal(told(w), 0, '200 used so far, though 2000 are held');
+    h.release();
+    await w.jobs.idle();
+  });
+
   it('less than that is not told', async () => {
     const w = world(jobs(2), { dayTokens: 2500, runTokens: 1000 });
     await w.look();
@@ -244,6 +278,56 @@ describe("the day's tokens", () => {
     await w.look();
     assert.equal(share, REVIEW_RUN_TOKENS);
     assert.equal(REVIEW_DAY_TOKENS / REVIEW_RUN_TOKENS, 5);
+  });
+});
+
+describe('a subscription whose use cannot be read (F-192-T21)', () => {
+  const MIN = 60_000;
+  const said = (w: ReturnType<typeof world>) => w.notices.filter((n) => /subscription/i.test(n)).length;
+  const holdOne = () => {
+    const release: (() => void)[] = [];
+    const read = (() =>
+      new Promise((done) =>
+        release.push(() => done({ verdict: 'APPROVE', findings: [], tokens: 100, usage: [] })),
+      )) as ReviewJobsDeps['read'];
+    return { read, release: () => release.splice(0).forEach((f) => f()) };
+  };
+
+  it('starts none for 30 minutes, then one line, then one at a time and slower', async () => {
+    const h = holdOne();
+    const w = world(jobs(3), { read: h.read, unreadable: () => true } as Partial<ReviewJobsDeps>);
+    await w.jobs.tick();
+    w.state.now = T0 + 29 * MIN;
+    await w.jobs.tick();
+    assert.deepEqual([w.tasks.length, said(w)], [0, 0], 'it waits up to 30 minutes');
+    w.state.now = T0 + 31 * MIN;
+    await w.jobs.tick();
+    assert.deepEqual([w.reviews.open().filter((r) => r.state === 'running').length, said(w)], [1, 1], 'one, and told');
+    w.state.now = T0 + 32 * MIN;
+    await w.jobs.tick();
+    assert.equal(w.reviews.open().filter((r) => r.state === 'running').length, 1, 'one at a time');
+    h.release();
+    await w.jobs.idle();
+    assert.equal(w.reviews.open().filter((r) => r.state === 'running').length, 0, 'the next one is not at once');
+    w.state.now = T0 + 50 * MIN;
+    await w.jobs.tick();
+    assert.deepEqual(
+      [w.reviews.open().filter((r) => r.state === 'running').length, said(w)],
+      [1, 1],
+      'later, not told again',
+    );
+    h.release();
+    await w.jobs.idle();
+  });
+
+  it('read again, it starts as before', async () => {
+    let unread = true;
+    const w = world(jobs(3), { unreadable: () => unread } as Partial<ReviewJobsDeps>);
+    await w.look();
+    assert.equal(w.tasks.length, 0);
+    unread = false;
+    await w.look();
+    assert.equal(w.tasks.length, 3);
   });
 });
 

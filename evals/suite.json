@@ -184,7 +184,6 @@
     {
       "id": "browser-workshop-b",
       "files": [
-        "test/card-time.browser.mjs",
         "test/workshop-lines.browser.mjs",
         "test/workshop-list-layout.browser.mjs",
         "test/workshop-list-lines.browser.mjs",
@@ -199,10 +198,8 @@
         "test/workshop-side-folds.browser.mjs",
         "test/workshop-side-sticky.browser.mjs",
         "test/workshop-side-toggle.browser.mjs",
-        "test/workshop-timeline-goal.browser.mjs",
-        "test/workshop-chain.browser.mjs",
-        "test/workshop-columns.browser.mjs",
-        "test/terminal-scroll.browser.mjs"
+        "test/workshop-window.browser.mjs",
+        "test/workshop-place.browser.mjs"
       ],
       "families": [
         "workshop-search",
@@ -211,7 +208,7 @@
         "accessibility",
         "coding-jobs"
       ],
-      "minimumTests": 33
+      "minimumTests": 27
     },
     {
       "id": "browser-workshop-c",
@@ -341,9 +338,7 @@
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-counts.browser.mjs",
-        "test/workshop-window.browser.mjs",
         "test/workshop-fold-all.browser.mjs",
-        "test/workshop-place.browser.mjs",
         "test/plan-column-panel.browser.mjs",
         "test/comms-panel.browser.mjs"
       ],
@@ -354,7 +349,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 35
+      "minimumTests": 31
     },
     {
       "id": "browser-workshop-g",
@@ -410,11 +405,9 @@
         "test/terminal-unguarded.browser.mjs",
         "test/terminals-over-page.browser.mjs",
         "test/adoption-effect.browser.mjs",
-        "test/sorties-panel.browser.mjs",
         "test/sortie-spear.browser.mjs",
         "test/sortie-retry.browser.mjs",
         "test/sortie-plan.browser.mjs",
-        "test/fit-window.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
         "test/workshop-river.browser.mjs"
@@ -429,7 +422,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 23
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-j",
@@ -704,15 +697,14 @@
       "files": [
         "test/coding-screens.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
-        "test/apps-page.browser.mjs",
-        "test/older-messages.browser.mjs"
+        "test/apps-page.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 16
+      "minimumTests": 12
     },
     {
       "id": "browser-workshop-t",
@@ -830,7 +822,6 @@
         "test/database-diagram.browser.mjs",
         "test/file-upload.browser.mjs",
         "test/print-page.browser.mjs",
-        "test/own-window.browser.mjs",
         "test/browser-sign-in.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
         "test/workshop-late-step.browser.mjs",
@@ -841,7 +832,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 18
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-af",
@@ -864,12 +855,32 @@
       "id": "browser-workshop-ag",
       "files": [
         "test/terminal-links.browser.mjs",
-        "test/file-page-network.browser.mjs"
+        "test/file-page-network.browser.mjs",
+        "test/own-window.browser.mjs"
       ],
       "families": [
-        "dashboard-operator"
+        "dashboard-operator",
+        "accessibility"
       ],
-      "minimumTests": 6
+      "minimumTests": 8
+    },
+    {
+      "id": "browser-workshop-ah",
+      "files": [
+        "test/older-messages.browser.mjs",
+        "test/sorties-panel.browser.mjs",
+        "test/fit-window.browser.mjs",
+        "test/card-time.browser.mjs",
+        "test/workshop-timeline-goal.browser.mjs",
+        "test/workshop-chain.browser.mjs",
+        "test/workshop-columns.browser.mjs",
+        "test/terminal-scroll.browser.mjs"
+      ],
+      "families": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "minimumTests": 19
     },
     {
       "id": "script-plans",

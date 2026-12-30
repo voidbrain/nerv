@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-203-T07",
+  "parent": "F-203",
+  "title": "Split web/src/work-graph.ts: the panel of a step moves out, and a thin shell stays",
+  "goal": "The file is a shell that holds the views together",
+  "status": "planned",
+  "acceptance": [
+    "The panel of a step, its menu and the toolbar, by the rules of F-203-T01: the same tests, unchanged, pass before and after; the shell under 600 lines where a seam allows",
+    "Test: test/workshop-step-panel.browser.mjs, test/workshop-card-menu.browser.mjs and test/workshop-toolbar.browser.mjs, unchanged"
+  ],
+  "dependsOn": [
+    "F-203-T01",
+    "F-203-T06"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/workshop-step-panel.ts",
+    "docs/source-sizes.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-203-T01 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

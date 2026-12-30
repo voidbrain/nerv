@@ -1,0 +1,1 @@
+B-647-T08: a mode code that the 2 MB limit cuts in two is kept until its end is dropped too, and a page that joins in between gets it whole; a full reset forgets the modes, and one mode of a kind replaces the other (src/terminal-kept.ts, test/terminal-kept.test.ts). Found by the review of #3164. Left: the terminal host keeps 256 KB only.

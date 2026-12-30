@@ -3,8 +3,7 @@
   "parent": "F-256",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
-    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
@@ -16,29 +15,32 @@
     "rules-enforced"
   ],
   "id": "F-256-T55",
-  "title": "One bad item never stops the rest, and what must survive a restart does",
-  "goal": "NERV goes on",
+  "title": "A loop goes on after an item that fails, and names it",
+  "goal": "One bad item never stops the rest",
   "status": "planned",
   "acceptance": [
     "In the whole history 19 times one item that could not be read stopped everything beside it, 13 programs worked in a terminal and not in the service, 20 fixed ceilings were outgrown, and what was open got lost in a restart",
     "Every loop over projects, queues, bases, files or notices goes on after an item that fails, and names it; one test runs each loop with a broken item in the middle",
-    "Every start of a program goes through the shared finder; a start beside it is refused (about 102 stand today, and only become fewer)",
-    "A list says what must be there after a restart, and a test restarts and compares",
-    "A fixed limit names what happens when it is reached, and is a finding at 80 %",
-    "After an update each base is looked at, not only the main one",
-    "Failing tests first, committed first; browser test in Italian and English at 1440 and 390 px where a page changes"
+    "Failing test first, committed first: test/broken-item.test.ts, the one test with a list of the loops",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T71, F-256-T72, F-256-T73"
   ],
   "dependsOn": [],
   "resources": [
-    "src/**"
+    "src/keeper-round.ts",
+    "src/queue-supervisor.ts",
+    "src/stall-watch.ts",
+    "src/landing-rounds.ts",
+    "test/broken-item.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "8 h agent",
-    "basis": "By size, after the reading of the whole history on 2026-12-30. Not a measurement.",
+    "estimate": "2.25 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 8 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 8
+    "agentHours": 2.25,
+    "baselineAgentHours": 8,
+    "estimateAgentHours": 2.25
   },
   "prs": [
     {

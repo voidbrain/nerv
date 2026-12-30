@@ -1,0 +1,1 @@
+F-185-T47: the closing sweep leaves the last open step of a record to a reader, and one of two that would close it together (src/sweep-pr.ts, test/queue-sweep-pr-records.test.ts). Built by a queue job in #3166; the test of twenty-five steps got an open step beside them.
