@@ -232,7 +232,7 @@ const view = (r: Stored): ScheduleRow => ({
 
 /** Beside a pending run: the process of NERV that works on it, and when that process started. */
 const BEGUN = `begun by ${SELF.join(' ')}`;
-/** Nobody can tell whether a round goes on: after this long that is said. */
+/** So long the system is asked whether a round goes on, and a turn that is due waits; then it is said that nobody can tell. */
 const UNKNOWN_MS = 3_600_000;
 /** Beside a run that a stop cut off, until its role has heard of it. */
 const CUT = 'cut off';
@@ -242,8 +242,8 @@ export const CUT_OFF = 'NERV stopped while it worked';
 export class Schedules {
   private readonly db: DatabaseSync;
   private readonly gone: typeof processGone;
-  /** The rounds of which it was said that nobody can tell. */
-  private readonly unknown = new Set<string>();
+  /** The rounds of which nobody can tell yet whether they go on: since when, and whether that was said. */
+  private readonly unknown = new Map<string, { since: number; said: boolean }>();
   constructor(db: DatabaseSync, gone = processGone) {
     this.db = db;
     this.gone = gone;
@@ -358,16 +358,18 @@ export class Schedules {
   /**
    * A run whose process has ended was cut off: it may have done part of its work, so it has failed and is never repeated.
    * Before anything is started, so that it holds no later turn. One that another process works on is left alone: the
-   * scheduler and the roles are two processes, and during an update there are two NERVs.
+   * scheduler and the roles are two processes, and during an update there are two NERVs. Gives the schedules with a run
+   * of which the system is still asked.
    */
-  private cutOff(): void {
+  private cutOff(): Set<string> {
+    const asking = new Set<string>();
     const others = this.db
       .prepare(
-        `SELECT r.schedule_id AS id,r.slot,r.reason,r.created,s.name FROM schedule_runs r JOIN schedules s ON s.id=r.schedule_id
+        `SELECT r.schedule_id AS id,r.slot,r.reason,s.name FROM schedule_runs r JOIN schedules s ON s.id=r.schedule_id
          WHERE r.state='pending' AND r.reason LIKE 'begun by %' AND r.reason<>?`,
       )
-      .all(BEGUN) as { id: string; slot: string; reason: string; created: string; name: string }[];
-    for (const { id, slot, reason, created, name } of others) {
+      .all(BEGUN) as { id: string; slot: string; reason: string; name: string }[];
+    for (const { id, slot, reason, name } of others) {
       const [pid = NaN, started = NaN] = reason.slice('begun by '.length).split(' ').map(Number);
       const gone = this.gone([pid, started]);
       if (gone)
@@ -377,10 +379,20 @@ export class Schedules {
           )
           .run(CUT, id, slot);
       const key = `${id} ${slot}`;
-      if (gone !== null || this.unknown.has(key) || Date.now() - Date.parse(created) < UNKNOWN_MS) continue;
-      this.unknown.add(key);
-      console.error(`${name}: whether its round of ${slot} still goes on cannot be read, so its next turns wait.`);
+      if (gone !== null) {
+        this.unknown.delete(key);
+        continue;
+      }
+      const { since, said } = this.unknown.get(key) ?? { since: Date.now(), said: false };
+      const over = Date.now() - since >= UNKNOWN_MS;
+      this.unknown.set(key, { since, said: over });
+      if (!over) asking.add(id);
+      else if (!said)
+        console.error(
+          `${name}: whether its round of ${slot} still goes on cannot be read, so its next turns are skipped.`,
+        );
     }
+    return asking;
   }
 
   /** The runs of one of NERV's own schedules that this process is to do now, marked as begun, and those cut off since it last asked. */
@@ -427,7 +439,7 @@ export class Schedules {
   tick(now: Date, ctx: RunContext): ScheduleDecision[] {
     if (!ctx.mainBase) return [];
     return transaction(this.db, () => {
-      this.cutOff();
+      const asking = this.cutOff();
       const due = this.db
         .prepare("SELECT * FROM schedules WHERE state='on' AND next_at<=? ORDER BY next_at,rowid")
         .all(now.toISOString()) as unknown as Stored[];
@@ -444,13 +456,20 @@ export class Schedules {
           const end = lateUntil(s.when, latest, s.timeZone);
           if (latest > slots[0]! && end && now < end) slots.push(latest);
         }
-        for (const planned of slots) this.decide(s, planned, now, ctx, out);
+        for (const planned of slots) this.decide(s, planned, now, ctx, out, asking.has(s.id));
       }
       return out;
     });
   }
 
-  private decide(s: ScheduleRow, planned: Date, now: Date, ctx: RunContext, out: ScheduleDecision[]): void {
+  private decide(
+    s: ScheduleRow,
+    planned: Date,
+    now: Date,
+    ctx: RunContext,
+    out: ScheduleDecision[],
+    asking: boolean,
+  ): void {
     const slot = planned.toISOString();
     const end = lateUntil(s.when, planned, s.timeZone);
     const late = now.getTime() - planned.getTime() >= LATE_AFTER_MS;
@@ -461,7 +480,8 @@ export class Schedules {
       outcome = 'skipped';
       reason = 'The run was missed and its time to catch up has passed.';
     } else if (this.db.prepare("SELECT 1 FROM schedule_runs WHERE schedule_id=? AND state='pending'").get(s.id)) {
-      outcome = 'skipped';
+      // One whose process may be gone is no reason yet to lose this turn: the next tick knows.
+      outcome = asking ? 'waiting' : 'skipped';
       reason = 'The previous run is still running.';
     } else {
       reason = limitReason(s.job, ctx) ?? undefined;

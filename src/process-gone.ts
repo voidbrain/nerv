@@ -45,7 +45,8 @@ export function processGone(known: KnownProcess, read: typeof bornAt = bornAt): 
   if (!processAlive(pid)) return true;
   const key = known.join(' ');
   const last = said.get(key);
-  if (!asking.has(key) && (!last || Date.now() - last.at > AGAIN_MS)) {
+  const fresh = last && Date.now() - last.at <= AGAIN_MS;
+  if (!asking.has(key) && !fresh) {
     asking.add(key);
     void read(pid)
       .catch(() => undefined)
@@ -55,5 +56,6 @@ export function processGone(known: KnownProcess, read: typeof bornAt = bornAt): 
         asking.delete(key);
       });
   }
-  return last?.gone ?? null;
+  // An answer of long ago is none: the number may have come round since.
+  return fresh ? last.gone : null;
 }

@@ -1,9 +1,8 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { setTimeout as pause } from 'node:timers/promises';
 import { Schedules, validateSchedule, type RunContext } from '../src/schedules.ts';
-import { beginElsewhere, tickElsewhere } from './fixtures/round-elsewhere.ts';
+import { beginElsewhere, tickElsewhere, tickUntilKnown } from './fixtures/round-elsewhere.ts';
 import { databaseFile } from './fixtures/database-file.ts';
 
 const tz = 'Europe/Rome';
@@ -257,7 +256,7 @@ test('F-256-T03: a run whose process has ended has failed, is not begun again, a
   assert.equal(other.begun, 1);
   // Two NERVs, as during an update: neither takes the other's round, nor fails it.
   assert.deepEqual(s.begin('nerv:round'), { due: [], cut: [] });
-  assert.equal(s.tick(at('2027-06-03T06:00:00Z'), ctx)[0]!.outcome, 'skipped');
+  assert.deepEqual(await tickUntilKnown(s, at('2027-06-03T06:00:00Z')), ['skipped']);
   assert.equal(s.runs()[0]!.state, 'pending');
   await other.ends();
   // The scheduler comes first, and the next turn is not lost.
@@ -277,12 +276,7 @@ test('F-256-T03: a turn that is due while the system is still asked waits for th
     ['waiting'],
   );
   assert.equal(s.runs().length, 1, 'nothing is written of a turn that waits');
-  let next: string[] = [];
-  for (let n = 0; n < 200 && next[0] !== 'started'; n++) {
-    await pause(100);
-    next = s.tick(new Date(+due + 60_000), ctx).map((d) => d.outcome);
-  }
-  assert.deepEqual(next, ['started']);
+  assert.deepEqual(await tickUntilKnown(s, new Date(+due + 60_000)), ['started']);
   assert.deepEqual(
     s.runs().map((r) => [r.slot, r.state]),
     [

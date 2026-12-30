@@ -39,6 +39,15 @@ export function tickElsewhere(db: DatabaseSync, ...times: string[]): string[] {
   return JSON.parse(ran.stdout) as string[];
 }
 
+/** Looks until no turn waits any more for what was asked of the system; what it did with the runs that were due. */
+export async function tickUntilKnown(schedules: Schedules, time: Date): Promise<string[]> {
+  for (let n = 0; ; n++) {
+    const did = schedules.tick(time, CONTEXT).map((d) => d.outcome);
+    if (!did.includes('waiting') || n === 200) return did;
+    await pause(100);
+  }
+}
+
 if (process.argv[1] === FILE) {
   const [, , what, file, ...rest] = process.argv;
   const schedules = new Schedules(new DatabaseSync(file!));
@@ -47,11 +56,7 @@ if (process.argv[1] === FILE) {
     process.stdin.resume(); // its round goes on
   } else {
     const did: string[] = [];
-    for (const [n, time] of rest.entries()) {
-      // What the first look asked of the system is answered by the second.
-      if (n) await pause(1_500);
-      did.push(...schedules.tick(new Date(time), CONTEXT).map((d) => d.outcome));
-    }
+    for (const time of rest) did.push(...(await tickUntilKnown(schedules, new Date(time))));
     process.stdout.write(JSON.stringify(did));
   }
 }
