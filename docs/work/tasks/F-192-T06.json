@@ -4,10 +4,10 @@
   "parent": "F-192",
   "title": "NERV runs the lander itself: approved green PRs land in trains, failures go back to their owner job",
   "goal": "NERV runs the lander itself: approved green PRs land in trains, failures go back to their owner job",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "NERV starts merge-when-green for every approved green non-draft PR per repository (one lander per repo, the lock kept), a failed or conflicting PR goes back to a fix job, one rerun for a known flaky check; tested with a fake gh",
-    "2026-12-30, part built: rounds over every project, closings that change only the backlog land by themselves, every other open pull request has its reason, one repair and then the owner's list, one rerun of a known flaky check, stuck runs shown and their process stopped, each landing proved by its commit on main; test/landing-duty.test.ts. Left: REVIEW_RULE of src/landing-duty.ts is null until F-192-T04 and F-241-T06 give it, so a reviewed pull request that the owner did not approve himself does not land by itself yet",
+    "2026-12-30, built: rounds over every project; a pull request of ours lands by itself when it is green and src/review-gate.ts lets it (F-192-T04, F-241-T06), a closing that changes only the backlog when it is green; every other open pull request has its reason, one repair and then the owner's list, one rerun of a known flaky check, stuck runs shown and their process stopped, each landing proved by its commit on main. Never: a pull request of a bot or of somebody else, or of project-harness. An update of NERV waits for a lander and a review at work (src/live-helpers.ts). Off: autoLand false in config.json. Tests: test/landing-duty.test.ts, test/auto-land.test.ts, test/drain-lander-reviews.test.ts. Left to check: one reviewed pull request landing on the installed NERV",
     "Owner 2026-12-30: \"btw i would always enforce by default\". When: a pull request turns green and reviewed. One that is and does not land for an hour is a finding with its date; one without a verdict it needs is refused (F-241-T06)"
   ],
   "dependsOn": [
@@ -29,11 +29,11 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "What is left: connect the review rule and see one reviewed pull request land. Estimated at agent speed.",
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Built; what is left is to see it on the installed NERV.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
