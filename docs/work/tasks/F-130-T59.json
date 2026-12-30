@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "A browser stays signed in for 30 days, renewed when it is used",
   "goal": "The owner signs in once in each browser: a new tab, a bookmark or the typed address then opens NERV without a token",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "What the owner met on 2026-12-30: signed in on Coding, the Workshop in a new tab asks for the token. The sign-in lived in one tab (B-195). The owner's answer the same day: remembered for 30 days in each browser, renewed when used (docs/decisions/browser-sign-in.md)",
     "Failing test first, in Chrome with two tabs: signed in on Coding, the Workshop opened in a new tab is signed in and never shows the sign-in box; signed out in one, the other is signed out too and a new tab asks",
@@ -26,7 +26,9 @@
     "docs/decisions/browser-sign-in.md",
     "test/browser-sign-in.test.ts",
     "test/browser-sign-in.browser.mjs",
-    "test/open-browser.test.ts"
+    "test/open-browser.test.ts",
+    "web/src/browser-sign-in-words.ts",
+    "docs/security/agentic-threats.md"
   ],
   "capabilities": [
     "bounded-edit",
