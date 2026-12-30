@@ -16,7 +16,9 @@
   "resources": [
     "AGENTS.md",
     "src/solution-order-job.ts",
-    "src/runtime.ts"
+    "src/runtime.ts",
+    "src/off-loop.ts",
+    "test/off-loop.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
