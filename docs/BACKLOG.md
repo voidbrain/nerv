@@ -9,12 +9,12 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 1 | 10 | 5 |
+| **This week** | 1 | 1 | 11 | 5 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 153 |
-| **Require Human 🧑** | 32 | 7 |
+| **Open** | 137 | 154 |
+| **Require Human 🧑** | 31 | 7 |
 
 ### Require Human 🧑
 
@@ -33,17 +33,16 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | [F-259](#f-259) | [F-049](#f-049) |  |  |
 | [F-086](#f-086) | [F-156](#f-156) |  |  |
 | [F-088](#f-088) | [F-174](#f-174) |  |  |
-| [F-092](#f-092) | [F-110](#f-110) |  |  |
-| [F-118](#f-118) | [F-177](#f-177) |  |  |
-| [F-174](#f-174) | [F-218](#f-218) |  |  |
-| [F-163](#f-163) |  |  |  |
+| [F-118](#f-118) | [F-110](#f-110) |  |  |
+| [F-174](#f-174) | [F-177](#f-177) |  |  |
+| [F-163](#f-163) | [F-218](#f-218) |  |  |
 | [F-171](#f-171) |  |  |  |
 | [F-170](#f-170) |  |  |  |
 | [F-007](#f-007) |  |  |  |
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1091.75 h agent + 33.25 h owner across 798 open steps of 135 features and 147 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1096.75 h agent + 32.5 h owner across 799 open steps of 136 features and 148 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3501,7 +3500,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 13.5 h agent + 0.25 h owner | [F-256-T15](#f-256-t15), [F-256-T12](#f-256-t12) | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 13.5 h | [F-256-T15](#f-256-t15), [F-256-T12](#f-256-t12) | — | 🤖 | — | — |
 
 💻 **→** Next: F-278-T01 — Copy the changed files from v14.16.0 and move the stamp (Implemented; verification pending).
 
@@ -3519,13 +3518,20 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-278-t02"></a>F-278-T02 — Harness 14.16.0 to 15.0.0: every rule has something behind it, and every check is on | — | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built |
 | 🟢 Small | <a id="f-278-t03"></a>F-278-T03 — The rules still open in docs/rules-enforced.json get their check, one by one | — | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded; [PR #3040](https://github.com/voidbrain/nerv/pull/3040) opened by NERV from coding/f-278-t03-419cdcc8 |
 | 🟢 Small | <a id="f-278-t04"></a>F-278-T04 — Harness 16.0.1: dead code, literal colours and private data stop the pull request | — | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #3048](https://github.com/voidbrain/nerv/pull/3048) built |
-| 🟢 Small | <a id="f-278-t05"></a>F-278-T05 — Say yes or no to the guard's hook in Claude Code's settings on this Mac | — | 0 h | 0 h agent + 0.25 h owner | Implemented; verification pending | — | — | — | [🤔](rules-enforced.json) | [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built |
 | 🟢 Small | <a id="f-278-t06"></a>F-278-T06 — Harness 17.0.0: a reading limit that refuses, and no way round the checks | — | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built |
 | 🟢 Small | <a id="f-278-t07"></a>F-278-T07 — Harness 18.0.1: procedure pages and findings have answers, heavy runs wait their turn | — | 0 h | 1 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #3066](https://github.com/voidbrain/nerv/pull/3066) built |
 | 🟡 Medium | <a id="f-278-t10"></a>F-278-T10 — Tests are named by what they test, not by a backlog number | — | 0 h | 2 h | Planned | — | — | coding-agents | 🤖 | [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned |
 | 🟡 Medium | <a id="f-278-t08"></a>F-278-T08 — Design pages in order: one folder per subject, finished ones in the archive | — | 0 h | 4 h | Planned | [F-256-T15](#f-256-t15) | — | coding-agents | ⏳ 🤖 | [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned |
 | 🔴 Large | <a id="f-278-t09"></a>F-278-T09 — All work copies in one place: jobs, with one folder per project | — | 0 h | 6 h | Planned | [F-256-T12](#f-256-t12) | — | coding-agents | ⏳ 🤖 | [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned |
-| 🟣 Very large | **Total** | — | 0 h (0 of 10 steps recorded) | 13.5 h agent + 0.25 h owner | 0 of 10 completed | | | | | |
+| 🟣 Very large | **Total** | — | 0 h (0 of 10 steps recorded) | 13.5 h | 1 of 10 completed | | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-278-t05"></a>F-278-T05 — Say yes or no to the guard's hook in Claude Code's settings on this Mac | — | 0 h | Completed | [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6845,6 +6851,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-648"></a>[🐞 B-648](#top)
+
+**Late procedures are named as in the code, one line for each project, and a merge cancels the weekly scan**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-648-T01 — Late procedures in plain words, one line for all the projects with the same reason (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Your turn showed thirteen lines such as "backlog-freshness overdue since 22 Dec". They named a procedure as the code does, gave no number and no reason, and said the same thing once for each project. One of the late runs, the weekly CodeQL scan, was late because a merge to main had cancelled its Swift job. |
+| **Reproduce** | - Notices: two projects whose index answer says `backlog-freshness` is overdue give two lines, with no count. - Scan: a push to main while the weekly run waits for a macOS machine; both are in the group `CodeQL-refs/heads/main`. |
+| **Check** | A notice says what is late, how much, since when and why, in English and Italian, without a name from the code. Projects late with the same thing are one line. No push or pull request shares a group with the weekly scan. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-648-t01"></a>B-648-T01 — Late procedures in plain words, one line for all the projects with the same reason | — | 0 h | 0 h | Implemented; verification pending | workshop-and-planning | [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded |
+| 🟢 Small | <a id="b-648-t02"></a>B-648-T02 — No merge cancels the weekly CodeQL scan | — | 0 h | 0 h | Implemented; verification pending | ci-and-tests | [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-648.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-648-T01: [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded · B-648-T02: [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-30 |
+| Verification | Pending |
+| Reviewed | 2026-12-30 |
+
+</details>
+
+---
+
 ### <a id="f-082"></a>[✨ F-082](#top)
 
 **Lists: add items by chat or Telegram, recall them as a checklist card**
@@ -7002,6 +7050,59 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-14 |
 | Verification | Pending |
 | Reviewed | 2026-11-24 |
+
+</details>
+
+---
+
+### <a id="f-092"></a>[✨ F-092](#top)
+
+**Record desktop input and replay it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-092-T06 — Agent: record a short mouse sequence, replay it, and try a mismatch and an interruption (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner job 2026-11-14: "record my mouse movements and replay them". NERV has no desktop control; replaying input acts on whatever is on screen at the time. |
+| **Reproduce** | Follow the [desktop replay owner check](acceptance/f092-desktop-replay.md) on the Mac. |
+| **Check** | Recording starts and stops on the owner's command, is bounded in time, stays local, and records no text typed into password fields; replay is Blue, checks its preconditions (screen size, front window) and stops on the first mismatch or any owner input; NERV reports what it replayed and what it observed afterwards; host accessibility permission is granted by the owner, never requested silently. Gauntlet skip (F-120-T10): no model in the loop; recording and replay are deterministic. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
+|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-092-t06"></a>F-092-T06 — Agent: record a short mouse sequence, replay it, and try a mismatch and an interruption | — | 0 h | 0.5 h | Planned | assistant-skills | 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
+| 🟢 Small | **Total** | 6 h (4 of 6 steps) | 0.25 h (1 of 6 steps recorded) | 0.5 h | 5 of 6 completed | | | |
+
+<details><summary>Done steps (5)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-092-t01"></a>F-092-T01 — Feasibility: recording, permissions and privacy | 0.5 h | 0.25 h (measured) | Completed | — |
+| — | <a id="f-092-t02"></a>F-092-T02 — Bounded local recording | 1.5 h | 0 h | Completed | [PR #496](https://github.com/voidbrain/nerv/pull/496) implementation |
+| — | <a id="f-092-t03"></a>F-092-T03 — Replay as a Blue action with preconditions | 1.5 h | 0 h | Completed | [PR #607](https://github.com/voidbrain/nerv/pull/607) Desktop replay as Blue action with preconditions |
+| — | <a id="f-092-t04"></a>F-092-T04 — Owner: grant Accessibility to the service's node | — | 0 h | Completed | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
+| — | <a id="f-092-t05"></a>F-092-T05 — Wire the macOS desktop driver into the service | 2.5 h | 0 h | Completed | [PR #817](https://github.com/voidbrain/nerv/pull/817) Service binds the macOS desktop driver for recording and replay |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-092.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-092-T02: [PR #496](https://github.com/voidbrain/nerv/pull/496) implementation · F-092-T03: [PR #607](https://github.com/voidbrain/nerv/pull/607) Desktop replay as Blue action with preconditions · F-092-T04: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-092-T05: [PR #817](https://github.com/voidbrain/nerv/pull/817) Service binds the macOS desktop driver for recording and replay · F-092-T06: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-14 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
 
 </details>
 
@@ -7692,7 +7793,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h agent + 0.5 h owner | `hobo:F-038-T01` | — | 🤖 | 🧑‍🔧 | — |
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h agent + 0.25 h owner | — | — | 🤖 | 🧑‍🔧 | — |
 
 💻 **→** Next: F-265-T14 — A build whose update job was killed ends too (Implemented; verification pending).
 
@@ -7709,10 +7810,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-265-t08"></a>F-265-T08 — Owner: open, stop and look from the phone | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-265-T09](#f-265-t09) | companion-and-phone | [🧑‍🔧](acceptance/f-265-t08-apps.md) | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2867](https://github.com/voidbrain/nerv/pull/2867) recorded; [PR #2872](https://github.com/voidbrain/nerv/pull/2872) its page |
 | 🟢 Small | <a id="f-265-t14"></a>F-265-T14 — A build whose update job was killed ends too | 1 h | 0 h | 0 h | Implemented; verification pending | — | — | companion-and-phone | 🤖 | [PR #2873](https://github.com/voidbrain/nerv/pull/2873) built; [PR #2885](https://github.com/voidbrain/nerv/pull/2885) joined; [PR #2894](https://github.com/voidbrain/nerv/pull/2894) recorded |
 | 🟢 Small | <a id="f-265-t09"></a>F-265-T09 — Later: Misato opens an app when asked | 1 h | 0 h | 1 h | Planned | [F-265-T08](#f-265-t08) | — | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
-| 🟢 Small | <a id="f-265-t12"></a>F-265-T12 — Owner: register Hobo as an app | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | `hobo:F-038-T01` | — | companion-and-phone | ⏳ 🧑‍🔧 | — |
-| 🟢 Small | **Total** | 13.75 h (14 of 15 steps) | 0 h (0 of 15 steps recorded) | 1 h agent + 0.5 h owner | 11 of 15 completed | | | | | |
+| 🟢 Small | **Total** | 13.75 h (14 of 15 steps) | 0 h (0 of 15 steps recorded) | 1 h agent + 0.25 h owner | 12 of 15 completed | | | | | |
 
-<details><summary>Done steps (11)</summary>
+<details><summary>Done steps (12)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
@@ -7725,6 +7825,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | — | <a id="f-265-t07"></a>F-265-T07 — Update an app from its card | 2 h | 0 h | Completed | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2518](https://github.com/voidbrain/nerv/pull/2518) recorded; [PR #2842](https://github.com/voidbrain/nerv/pull/2842) recorded; [PR #2867](https://github.com/voidbrain/nerv/pull/2867) closed |
 | — | <a id="f-265-t10"></a>F-265-T10 — NERV's coding jobs cannot reach the apps' ports | 1 h | 0 h | Completed | [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
 | — | <a id="f-265-t11"></a>F-265-T11 — Owner decision: register Hobo as an app although a Claude or OpenCode job can reach it | — | 0 h | Completed | [PR #2694](https://github.com/voidbrain/nerv/pull/2694) decision recorded |
+| — | <a id="f-265-t12"></a>F-265-T12 — Owner: register Hobo as an app | 0 h | 0 h | Completed | — |
 | — | <a id="f-265-t13"></a>F-265-T13 — A comment mark that is no comment hides nothing in another launchd file | 0.5 h | 0 h | Completed | [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24 |
 | — | <a id="f-265-t15"></a>F-265-T15 — The page for the owner's check of the apps | 1 h | 0 h | Completed | [PR #2867](https://github.com/voidbrain/nerv/pull/2867) recorded; [PR #2872](https://github.com/voidbrain/nerv/pull/2872) built; [PR #2894](https://github.com/voidbrain/nerv/pull/2894) closed |
 
@@ -9792,6 +9893,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-279"></a>[✨ F-279](#top)
+
+**The Order tab shows and reorders the areas; the old list of records is retired**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-279-T01 — The Order tab shows the areas in order and reorders them through the draft Arrange uses (Planned).
+
+| | |
+|---|---|
+| **Issue** | The Order tab edits a list of 48 records in the coordinator, a third of them closed, and calls the other 520 "not ranked". Since December the order is the order of the areas, with the Now pins first; the tab shows neither. |
+| **Reproduce** | Open the live index card's Order tab: the first line is "Not ranked", with every record the old list does not name. |
+| **Check** | The tab lists the areas in their order, each with its open steps and hours, and a drag ends in the same pull request as Arrange in the Workshop. Nothing reads the old list, and it is gone from the coordinator. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-279-t01"></a>F-279-T01 — The Order tab shows the areas in order and reorders them through the draft Arrange uses | — | 0 h | 3 h | Planned | — | [F-279-T02](#f-279-t02) | workshop-and-planning | [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded |
+| 🟡 Medium | <a id="f-279-t02"></a>F-279-T02 — NERV stops reading and proposing the old order list | — | 0 h | 2 h | Planned | [F-279-T01](#f-279-t01) | — | workshop-and-planning | [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 5 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-279.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-279-T01: [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded · F-279-T02: [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-30 |
+| Verification | Pending |
+| Reviewed | 2026-12-30 |
+
+</details>
+
+---
+
 ### <a id="f-258"></a>[✨ F-258](#top)
 
 **Queue-job token report: npm run job:tokens reads job transcripts and prints aggregates**
@@ -10325,59 +10468,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-14 |
 | Verification | Pending |
 | Reviewed | 2026-11-18 |
-
-</details>
-
----
-
-### <a id="f-092"></a>[✨ F-092](#top)
-
-**Record desktop input and replay it**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h agent + 0.25 h owner | — | — | ⏳ | 🧑‍🔧 | — |
-
-🧑 **→** Next: [🧑‍🔧](acceptance/f092-desktop-replay.md) F-092-T04 — Owner: grant Accessibility to the service's node (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner job 2026-11-14: "record my mouse movements and replay them". NERV has no desktop control; replaying input acts on whatever is on screen at the time. |
-| **Reproduce** | Follow the [desktop replay owner check](acceptance/f092-desktop-replay.md) on the Mac. |
-| **Check** | Recording starts and stops on the owner's command, is bounded in time, stays local, and records no text typed into password fields; replay is Blue, checks its preconditions (screen size, front window) and stops on the first mismatch or any owner input; NERV reports what it replayed and what it observed afterwards; host accessibility permission is granted by the owner, never requested silently. Gauntlet skip (F-120-T10): no model in the loop; recording and replay are deterministic. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-092-t04"></a>F-092-T04 — Owner: grant Accessibility to the service's node | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-092-T06](#f-092-t06) | assistant-skills | [🧑‍🔧](acceptance/f092-desktop-replay.md) | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
-| 🟢 Small | <a id="f-092-t06"></a>F-092-T06 — Agent: record a short mouse sequence, replay it, and try a mismatch and an interruption | — | 0 h | 0.5 h | Planned | [F-092-T04](#f-092-t04) | — | assistant-skills | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
-| 🟢 Small | **Total** | 6 h (4 of 6 steps) | 0.25 h (1 of 6 steps recorded) | 0.5 h agent + 0.25 h owner | 4 of 6 completed | | | | | |
-
-<details><summary>Done steps (4)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-092-t01"></a>F-092-T01 — Feasibility: recording, permissions and privacy | 0.5 h | 0.25 h (measured) | Completed | — |
-| — | <a id="f-092-t02"></a>F-092-T02 — Bounded local recording | 1.5 h | 0 h | Completed | [PR #496](https://github.com/voidbrain/nerv/pull/496) implementation |
-| — | <a id="f-092-t03"></a>F-092-T03 — Replay as a Blue action with preconditions | 1.5 h | 0 h | Completed | [PR #607](https://github.com/voidbrain/nerv/pull/607) Desktop replay as Blue action with preconditions |
-| — | <a id="f-092-t05"></a>F-092-T05 — Wire the macOS desktop driver into the service | 2.5 h | 0 h | Completed | [PR #817](https://github.com/voidbrain/nerv/pull/817) Service binds the macOS desktop driver for recording and replay |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-092.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-092-T02: [PR #496](https://github.com/voidbrain/nerv/pull/496) implementation · F-092-T03: [PR #607](https://github.com/voidbrain/nerv/pull/607) Desktop replay as Blue action with preconditions · F-092-T04: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-092-T05: [PR #817](https://github.com/voidbrain/nerv/pull/817) Service binds the macOS desktop driver for recording and replay · F-092-T06: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-11-14 |
-| Verification | Pending |
-| Reviewed | 2026-11-26 |
 
 </details>
 
