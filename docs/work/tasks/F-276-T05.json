@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-276-T05",
+  "parent": "F-276",
+  "title": "A clickable picture: agents planned on a timeline, a lane each, by drag or by a sentence",
+  "goal": "The owner sees and tries the way to plan agents before any of it is built",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"a timeline with many lanes, i can drag and drop agents in (o tell add 3 claude agents, 2 api claude) and drage / tell it from a to b (now to tomorrow morning, starting from 5am, etc) (should handle agent usage and refill), or continue other 5 steps then pause / stop / close\"",
+    "A lane is one agent and its account. A block on it says from when to when, or how many steps, and what comes after: pause, stop or close. The past of F-276-T03 stands left of now and the plan right of it, on one axis",
+    "Under the lanes, each account's limit: what is left, when it renews, and where the plan would run out. A block that does not fit is shown as waiting until the renewal, never as working. The forecast says what it is measured from, and says so when it cannot know",
+    "An agent paid by use shows its price limit on the block; without one it cannot be saved",
+    "The same plan by a sentence: it is drawn as blocks not yet saved, and nothing starts before Save. One Save approves what is drawn; the picture says in words what that covers",
+    "What it does not repeat: which work an agent takes stays with the queues and the River; the picture says how a lane and a queue belong together, and what goes away (the length of a queue in its menu, the night lane of the calendar)",
+    "Made with parts from 🧱 Bricks; what is missing there is named. At 390 px it is a list with the same facts and actions; every drag has a way by keyboard and by touch",
+    "Shown to the owner as one page; the owner's answer is written in the record"
+  ],
+  "dependsOn": [
+    "F-276-T02"
+  ],
+  "resources": [
+    "docs/design/F-276/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed, before the picture is approved. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "category": "docs",
+  "areas": [
+    "coding-agents"
+  ]
+}

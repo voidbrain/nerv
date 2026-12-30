@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-276-T06",
+  "parent": "F-276",
+  "title": "The plan of agents in the backend: lanes, blocks, what comes after, and the accounts' limits",
+  "goal": "A saved plan starts, holds and ends agents by itself, within the limits",
+  "status": "planned",
+  "acceptance": [
+    "After the owner's yes to F-276-T05; the acceptance is made exact from it before the start",
+    "A block starts at its time and ends at its time or after its number of steps, then pauses, stops or closes; a job at work is finished, not cut. After a restart of NERV the plan goes on and no block runs twice",
+    "The rules that exist hold: at most three jobs a repository and five over all, the hold at 90% of a subscription's window (F-268-T07), the disk and GitHub's holds. A lane that waits says why and until when",
+    "An agent paid by use stops at its price limit",
+    "One place for the queue's length, start and end: the older settings use it or go (F-185-T46 is reconciled with it first)",
+    "Tests committed failing first, with a clock the test holds: a renewal in the middle of a block, a restart, a summer time change, two lanes on one account"
+  ],
+  "dependsOn": [
+    "F-276-T05"
+  ],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/queue-setting.ts"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed, before the picture is approved. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 8
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
