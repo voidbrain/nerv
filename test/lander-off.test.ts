@@ -145,9 +145,11 @@ test(
       await new Promise((r) => setTimeout(r, 200));
       assert.ok(refused > 2, 'its timer asked again');
       assert.equal(old.signalCode, null);
-      // Asked while it cannot be read, a landing waits and goes on by itself.
+      // It breaks right after a landing was asked for: that one waits, and goes on by itself.
       writeFileSync(w.tool, 'process.exit(1);');
+      broken = false;
       w.ask(1, 'owner');
+      broken = true;
       await new Promise((r) => setTimeout(r, 100));
       assert.equal(w.lander.rows()[0]!.state, 'waiting');
       broken = false;

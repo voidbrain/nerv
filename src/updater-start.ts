@@ -78,16 +78,15 @@ export function startUpdaterRole(from: {
   const { runtime, home, apps, control, port } = from;
   // B-108-T02: report the result the outside updater left (Update now, the scheduled apply, a terminal run): the update
   // restarts this service before the updater finishes, so look every 30 s, report once.
-  const report = setInterval(() => {
-    const live = readConfig(home);
-    const language = live.language === 'it' ? 'it' : 'en';
-    void reportUpdaterResult(
-      home,
-      (message, level) => runtime.notice(message, { level }),
-      language,
-      live.timeZone,
-    ).catch((error) => console.error(`Updater result: ${error instanceof Error ? error.message : String(error)}`));
-  }, 30_000);
+  const report = rounds(
+    'Updater result',
+    async () => {
+      const live = readConfig(home);
+      const language = live.language === 'it' ? 'it' : 'en';
+      await reportUpdaterResult(home, (message, level) => runtime.notice(message, { level }), language, live.timeZone);
+    },
+    30_000,
+  );
   report.unref();
   const spoken = () => (readConfig(home).language === 'it' ? 'it' : 'en');
   const main = mainReader(join(homedir(), '.coordinator-index', 'clones'));

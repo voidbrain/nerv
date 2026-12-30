@@ -37,6 +37,21 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
     'card': 'own',
     'needs-save': 'own',
     'approval-limit': 'own',
+    'limit': 'normal',
+    'credit': 'normal',
+    'usage-unread': 'normal',
+    'run-stopped': 'own',
+    'run-failed': 'broken',
+    'start-failed': 'broken',
+    'nerv-busy': 'broken',
+    'no-work': 'own',
+    'outside-agent': 'normal',
+    'paused': 'normal',
+    'above': 'normal',
+    'run-over': 'own',
+    'declined': 'own',
+    'card-size': 'own',
+    'not-set-up': 'own',
   };
   for (const cause of Object.keys(kinds) as QueueCause[]) {
     const get = pages([cause], 26);

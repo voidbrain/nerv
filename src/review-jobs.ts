@@ -23,6 +23,7 @@ import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
 import { budgetNotice, failedNotice, keptNotice, lateNotice, manyNotice, verdictComment } from './review-words.ts';
+import { rounds } from './watch-rounds.ts';
 
 export const REVIEW_EVERY_MS = 5 * 60_000;
 /** Readers at once. */
@@ -96,8 +97,6 @@ export class ReviewJobs {
   private readonly prs = new Map<string, ReviewPr>();
   private busy = false;
   private stopped = false;
-  /** When the owner was last told that the day's tokens are used up. */
-  private overBudget = 0;
   private offTimer?: NodeJS.Timeout;
   /** One round of starts at a time: each asks first, and what it is told holds for that one start. */
   private filling: Promise<void> = Promise.resolve();
@@ -374,9 +373,9 @@ export class ReviewJobs {
       return now.getTime() < this.pause.until ? 'the last review broke off; NERV waits a little' : this.deps.held(now);
     // While others run, their real use may leave room yet.
     if (this.active.size) return OVER_BUDGET;
-    if (now.getTime() - this.overBudget < DAY_MS) return OVER_BUDGET;
+    if (now.getTime() - this.deps.reviews.toldBudget() < DAY_MS) return OVER_BUDGET;
     this.deps.notify(budgetNotice(used, budget, this.deps.language()), 'important');
-    this.overBudget = now.getTime();
+    this.deps.reviews.tellsBudget(now);
     return OVER_BUDGET;
   }
 
@@ -400,7 +399,7 @@ export class ReviewJobs {
         void this.fill(); // the next one need not wait for the next look
       });
     this.active.set(row.id, { stop, done });
-    this.offTimer ??= setInterval(() => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
+    this.offTimer ??= rounds('Reviews', () => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
   }
 
   private async run(row: ReviewRow, reader: string, model: string, path: string, signal: AbortSignal): Promise<void> {

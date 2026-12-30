@@ -44,6 +44,33 @@ export type QueueCause =
   // F-268-T07: 90% of the subscription's window is used.
   | 'window'
   | 'index'
+  // F-256-T18: a usage limit whose end is known: the provider's reset, or the job's own session that goes on after it.
+  | 'limit'
+  // The day's API credit is used up.
+  | 'credit'
+  // The next reading of the agent's limits says whether one stopped its job.
+  | 'usage-unread'
+  // The job of a step ended in a way that only the owner settles, and no fault of NERV: a limit whose end is unknown, a
+  // sign-in, a step out of time, a fix without its test.
+  | 'run-stopped'
+  // A run that broke: the agent is missing, its settings are refused, it crashed.
+  | 'run-failed'
+  // NERV could not make the start card, or could not start the step.
+  | 'start-failed'
+  // NERV's own service was too busy to take the start.
+  | 'nerv-busy'
+  // No batch, or one that is done.
+  | 'no-work'
+  | 'outside-agent'
+  // The owner's Pause or Stop; and a queue above the number of queues.
+  | 'paused'
+  | 'above'
+  // The end that the owner set for the queue has passed.
+  | 'run-over'
+  | 'declined'
+  | 'card-size'
+  // The step's agent or repository is not set up in config.json.
+  | 'not-set-up'
   | 'other';
 
 /** How long a queue that should work may start nothing before it is idle. */
@@ -147,6 +174,21 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   load: 'normal',
   window: 'normal',
   index: 'broken',
+  limit: 'normal',
+  credit: 'normal',
+  'usage-unread': 'normal',
+  'run-stopped': 'own',
+  'run-failed': 'broken',
+  'start-failed': 'broken',
+  'nerv-busy': 'broken',
+  'no-work': 'own',
+  'outside-agent': 'normal',
+  paused: 'normal',
+  above: 'normal',
+  'run-over': 'own',
+  declined: 'own',
+  'card-size': 'own',
+  'not-set-up': 'own',
   other: 'broken',
 };
 
@@ -154,7 +196,8 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
 export const explained = (causes: readonly QueueCause[] = []): boolean =>
   causes.length > 0 && causes.every((c) => KINDS[c] !== 'broken');
 
-const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
+/** What NERV does about each; null: the wait's own words say it all. */
+const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
   en: {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
     'github-busy': 'starts again by itself once fewer checks wait',
@@ -182,6 +225,21 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     load: 'starts once the load of this machine is under its cores again',
     window: 'goes on by itself when the limit renews',
     index: 'reads the live index again every minute',
+    limit: 'goes on by itself when the limit renews',
+    credit: 'goes on by itself when there is credit again',
+    'usage-unread': 'goes on by itself after that reading',
+    'run-stopped': 'starts nothing until then',
+    'run-failed': 'starts nothing until then',
+    'start-failed': 'checks again every minute',
+    'nerv-busy': null,
+    'no-work': null,
+    'outside-agent': 'starts the next step once that agent ends',
+    paused: null,
+    above: null,
+    'run-over': 'starts again once you save the queue in the River with a later end',
+    declined: null,
+    'card-size': 'checks again every minute',
+    'not-set-up': 'starts once config.json has it',
     other: 'checks again every minute',
   },
   it: {
@@ -210,9 +268,27 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     load: 'avvia quando il carico di questa macchina torna sotto i suoi core',
     window: 'riparte da sola quando il limite si rinnova',
     index: "rilegge l'indice live ogni minuto",
+    limit: 'riparte da sola quando il limite si rinnova',
+    credit: "riparte da sola quando c'è di nuovo credito",
+    'usage-unread': 'riparte da sola dopo quella lettura',
+    'run-stopped': 'non avvia niente fino ad allora',
+    'run-failed': 'non avvia niente fino ad allora',
+    'start-failed': 'ricontrolla ogni minuto',
+    'nerv-busy': null,
+    'no-work': null,
+    'outside-agent': 'avvia il passo successivo quando quell’agente finisce',
+    paused: null,
+    above: null,
+    'run-over': 'riparte quando salvi la coda nel River con una fine più avanti',
+    declined: null,
+    'card-size': 'ricontrolla ogni minuto',
+    'not-set-up': 'parte quando config.json lo ha',
     other: 'ricontrolla ogni minuto',
   },
 };
+
+const actionOf = (causes: readonly QueueCause[], language: DateLanguage): string | null =>
+  causes.flatMap((c) => ACTIONS[language][c] ?? []).join('; ') || null;
 
 /**
  * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
@@ -296,7 +372,7 @@ function healthOf(
         wait: s.wait ?? s.held ?? null,
         causes: [...s.causes],
         since: null,
-        action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
+        action: actionOf(s.causes, language),
         ...(s.window ? { window: s.window } : {}),
         ...(s.approval ? { approval: s.approval } : {}),
         ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
@@ -309,7 +385,7 @@ function healthOf(
       wait: s.wait,
       causes,
       since: from,
-      action: causes.map((c) => ACTIONS[language][c]).join('; '),
+      action: actionOf(causes, language),
       ...(s.approval ? { approval: s.approval } : {}),
       ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
     };
@@ -339,6 +415,8 @@ const OWNERS: ReadonlySet<QueueCause> = new Set([
   'approval-limit',
   'update-uncertain',
   'git-settings',
+  'run-over',
+  'declined',
 ]);
 const needsOwner = (h: QueueHealth): boolean =>
   (h.state === 'waiting' || h.state === 'idle') && h.causes.some((c) => OWNERS.has(c));
