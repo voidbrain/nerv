@@ -281,7 +281,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(
-            `document.querySelector('[data-testid="wg-lines-deps"] button').getAttribute('aria-checked') === 'true'`,
+            `document.querySelector('[data-testid="wg-lines-deps"] button').getAttribute('aria-checked') === 'true' && !!${river}.querySelector('bx-river .bx-wg-line')`,
             5000,
           );
           const lines = await evaluate(
@@ -334,8 +334,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-352-T03: the now line is first scrolled out of view and asserted so, then Now brings it back; with a Now
           // that does nothing the last wait fails.
           const nowInView = `(() => { const a = ${area}.getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`;
-          await evaluate(`${area}.scrollTop = ${area}.scrollHeight`);
-          await until(`!${nowInView}`, 5000);
+          // Scrolled again until it holds: the cards Stack all opened may still be growing.
+          await until(`(${area}.scrollTop = ${area}.scrollHeight, !${nowInView})`, 5000);
           assert.equal(await evaluate(nowInView), false, 'the now line is out of view before Now is pressed');
           assert.match(await evaluate(`${nowButton}.textContent.trim()`), words.toNow);
           await evaluate(`${nowButton}.click()`);
