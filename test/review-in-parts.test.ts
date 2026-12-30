@@ -383,4 +383,27 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.doesNotMatch(reviewLine({ ...big, tokens: 2_900_000 }, new Date(T0)), /million tokens/);
     assert.match(budgetNotice(26e6, 25e6, 'en', [big]), /alpha#1/);
   });
+
+  it('a second reading that passes its share is split by the files that changed since, like a first one', async () => {
+    let n = 0;
+    const w = world([job(1, { files: ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts'] })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (++n === 2) throw new NoVerdict('it needs more than its share', 600, [], true, true);
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    w.prs[0]!.head = sha('b');
+    await w.look();
+    const [second, ...parts] = w.tasks.slice(1);
+    assert.equal(second!.since?.head, sha('a'));
+    assert.equal(parts.length, 3); // the two halves, then the look at the joins
+    assert.ok(parts.every((t) => t.since?.head === sha('a')));
+    assert.deepEqual(
+      [...parts.slice(0, 2).flatMap((t) => t.only!)].sort(),
+      ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts'],
+    );
+    assert.equal(w.row(1)!.state, 'approved');
+  });
 });
