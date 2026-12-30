@@ -17,7 +17,7 @@
   "id": "F-256-T53",
   "title": "A reading carries its value, its source, its time and its computer, and \"not read\" is its own state",
   "goal": "What was not read is never shown as true",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner, many times since October, and on 2026-12-30: \"what about these and future slopes?\" In the whole history 67 faults showed a state that was not true and 28 a number that was old, counted wrongly or not measured; the owner saw 58 of them first",
     "Every number and state on a page comes with where it was read and when; older than its limit it says so, and \"not read\" is its own state, never 0, never green",
@@ -40,7 +40,7 @@
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2,
+    "agentHours": 1,
     "baselineAgentHours": 10,
     "estimateAgentHours": 2
   },
