@@ -8,7 +8,7 @@ import {
   prReviewClass,
   reviewClass,
   reviewGlobs,
-  type ChangedFile,
+  type ListedFile,
   type ReviewClass,
 } from '../src/review-class.ts';
 
@@ -75,7 +75,7 @@ describe('the hours of a backlog are read before they land (F-258-T10)', () => {
   const patch = (from: number, to: number, more = '') =>
     `@@ -9,7 +9,7 @@\n${more}   "effort": {\n-    "agentHours": ${from}\n+    "agentHours": ${to}\n   },`;
   const closes = '-  "status": "implemented",\n+  "status": "closed",\n';
-  const steps = (n: number, one: Partial<ChangedFile>): ChangedFile[] =>
+  const steps = (n: number, one: Partial<ListedFile>): ListedFile[] =>
     Array.from({ length: n }, (_, i) => ({ filename: `docs/work/tasks/F-001-T${i}.json`, status: 'modified', ...one }));
 
   it('an estimate proposal and its review are no records, wherever a closing asks', () => {

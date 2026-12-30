@@ -12,7 +12,7 @@ import {
   RANK,
   reviewClass,
   reviewGlobs,
-  type ChangedFile,
+  type ListedFile,
   type ReviewClass,
 } from './review-class.ts';
 import { onlyBaseMerged, sameChange } from './same-change.ts';
@@ -207,7 +207,7 @@ export class ReviewReads {
       ],
     ]);
     const files = said.split('\n').filter(Boolean);
-    return hoursChanged(files.map((line) => JSON.parse(line) as ChangedFile)) > MOST_NEW_HOURS;
+    return hoursChanged(files.map((line) => JSON.parse(line) as ListedFile)) > MOST_NEW_HOURS;
   }
 
   private async verification(repo: string, base: string, now: number): Promise<unknown> {
