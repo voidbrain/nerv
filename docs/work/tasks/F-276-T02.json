@@ -4,7 +4,7 @@
   "parent": "F-276",
   "title": "One reading of who worked and who waited: lanes with their times and reasons",
   "goal": "The view asks once and gets every lane of a stretch of time",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A read-only route gives, for a stretch of at most seven days, a lane per queue, per outside agent and per Antigravity job: pieces of work (project, step, agent, model, start, end, result) and waits with the reason NERV recorded",
     "Every time is one NERV recorded. A stretch it has no record for is \"not known\", never idle and never guessed; a piece of work with no end and no beat is open \"since\", with its last sign of life",
@@ -12,7 +12,8 @@
     "The answer is a pure function over the tables with unit tests: overlapping jobs of one queue, a job over midnight and over the change of clocks, a restart of NERV in between, an empty stretch, the limit of days",
     "It holds no prompt, no output and no secret; the same sign-in as the job list",
     "2026-12-29, implemented on the job branch coding/f-276-t02-1fecafc8: src/work-lanes.ts (the pure workLanes, the QueueStateLog table queue_state_changes written by the queue supervisor, GET /api/coding/lanes), retention 30 days, docs/decisions/coding-jobs.md. Tests: test/work-lanes.test.ts. Not tried: the route over HTTP and a live queue's rows; docs/API.md does not exist, the decision file holds the description",
-    "2026-12-29, read by someone who did not build it: right as asked. Known limit: NERV does not record when it was off, so a queue's last state counts as going on over that time; F-276-T03's page says so, or a later step records it"
+    "2026-12-29, read by someone who did not build it: right as asked. Known limit: NERV does not record when it was off, so a queue's last state counts as going on over that time; F-276-T03's page says so, or a later step records it",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/work-lanes.test.ts passes, run by this reader, with every case of the list; GET /api/coding/lanes stands behind the same sign-in as the job list (src/server-routes-coding.ts); the live table holds a queue's changes with their reasons."
   ],
   "dependsOn": [
     "F-276-T01"
@@ -40,9 +41,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed: runs have their times; new are the state changes of a queue and the joined answer. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed: runs have their times; new are the state changes of a queue and the joined answer. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -57,6 +58,10 @@
     {
       "pr": 3010,
       "note": "opened by NERV from coding/f-276-t02-1fecafc8"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ]
 }

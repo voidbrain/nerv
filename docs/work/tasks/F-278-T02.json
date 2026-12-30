@@ -19,10 +19,11 @@
   "id": "F-278-T02",
   "title": "Harness 14.16.0 to 15.0.0: every rule has something behind it, and every check is on",
   "goal": "A rule nobody enforces, a check nobody runs and a changed copied file stop the pull request here too",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "npm run check:rules passes: each rule has its check, its judge or its open step, and each check of the harness is on or says why",
-    "Owner 2026-12-29: \"find what never run or failed or superseed, for all prohects and global ... enforce already existing ... update harness, roll all projects\""
+    "Owner 2026-12-29: \"find what never run or failed or superseed, for all prohects and global ... enforce already existing ... update harness, roll all projects\"",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: npm run check:rules passes, run by this reader: 107 rules, each with its check or its judge, none open."
   ],
   "resources": [
     ".harness.json",
@@ -34,14 +35,18 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-29 at agent speed.",
-    "reviewed": "2026-12-29",
+    "basis": "Built 2026-12-29 at agent speed. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "prs": [
     {
       "pr": 3032,
       "note": "built"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ]
 }
