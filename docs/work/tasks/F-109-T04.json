@@ -60,6 +60,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ],
   "ownerLink": "docs/work/records/F-109.md#notes"

@@ -58,6 +58,10 @@
     {
       "pr": 2545,
       "note": "recorded"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ],
   "areas": [

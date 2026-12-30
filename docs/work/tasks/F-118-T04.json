@@ -65,6 +65,10 @@
     {
       "pr": 3011,
       "note": "opened by NERV from coding/f-118-t04-bb1c94f4"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md"

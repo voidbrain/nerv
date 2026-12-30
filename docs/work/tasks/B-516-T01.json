@@ -69,6 +69,10 @@
     {
       "pr": 2362,
       "note": "recorded"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ],
   "ownerLink": "docs/work/records/B-516.md#notes"
