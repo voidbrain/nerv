@@ -12,7 +12,8 @@
     "2026-12-09, implemented (Queue A, batch 1): the Workshop toolbar, Arrange and the Order tab use Bricks' bx-draft-bar (0.16.0); (drop) became (dropDraft); labels and test ids stay inputs. web/src/draft-bar.ts is removed. web/src/styles.css maps the Bricks tokens on bx-draft-bar to the workspace's (text, muted, border, panel2, accent, warn): without it the PR link failed axe contrast on the phone in Eva. Bricks puts a test id on the bx-button host, so the browser tests click its inner button (selector change only). Passing locally: positions-arrange, workshop-move, workshop-prioritise and angular browser tests, check:fast, npm test. test/sortable-order.browser.mjs still fails locally, as it does on main (it is outside the suite: B-256-T01). To verify (owner): the buttons now draw as Bricks buttons (sm, primary Commit), and errors show with a side line instead of warn-coloured text; Simple and Eva on the Workshop, Arrange and Order tab, accept or ask for changes",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: look as, the owner accepts; manual: needs a live or visual check, or is a sweep/record step with open work",
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner accepts the Bricks draft bar in Simple and Eva.",
-    "2026-12-26, read on main: the step stays open. Left: Look at the draft bar (its buttons and Commit) on Workshop, Arrange and the Order tab in Simple and Eva and accept it."
+    "2026-12-26, read on main: the step stays open. Left: Look at the draft bar (its buttons and Commit) on Workshop, Arrange and the Order tab in Simple and Eva and accept it.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: move a card in Arrange: do you accept how the bar with Commit looks, in Simple and in Eva? Yes or no."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,10 +31,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
-    "agentHours": 1
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -47,9 +50,14 @@
     {
       "pr": 2390,
       "note": "closing sweep 2026-12-22: kept"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
   ],
   "areas": [
     "old-dashboard-migration"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-130.md"
 }

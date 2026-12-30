@@ -22,7 +22,7 @@ Permanent reference of every periodic review, automated health check, and recurr
 | Procedure | Cadence | Where defined | Output / surface | Runs |
 |---|---|---|---|---|
 | CI health, flaky tests, security alerts, dependency currency, housekeeping, owner queue | Continuous | Coordinator (`project_health` activities) | Summary table | Per project, read once per solution |
-| Cross-project audit & gap review | Periodic | Coordinator (`docs/agents/solution-gaps.md` in its repository) | Summary Gap review table | Once per solution |
+| Cross-project audit & gap review | Periodic | Coordinator (`docs/agents/gap-review.md` in its repository) | Summary Gap review table | Once per solution |
 | Live-index health (snapshot age) | Every 5 minutes | Coordinator | Workshop header status | Once per solution |
 
 ## NERV & project-only procedures

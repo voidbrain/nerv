@@ -105,13 +105,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await page('Emulation.setDeviceMetricsOverride', PHONE);
         await until(`!!${line}`, 5000);
         assert.equal(await said(), `${empty.join(', ')}: ${w.many}`, 'the added queue is not said to wait');
-        // Beside the widened plan column the River is as narrow: "Landers not read" lies over no word of the line.
+        // Beside the widened dock the River is as narrow: "Landers not read" lies over no word of the line.
         landersFail = true;
         await page('Emulation.setDeviceMetricsOverride', { ...PHONE, width: 900, mobile: false });
         await fixture.open(b);
-        await until(`!!document.querySelector('[data-testid="rv-plan-wide"]')`, 5000);
+        // F-261-T01 (deliberate change): the column is widened by the dock's own handle, not by a button.
+        await until(`!!document.querySelector('bx-dock .bx-dock-width')`, 5000);
         await evaluate(
-          `document.querySelector('[data-testid="rv-plan-wide"] button, button[data-testid="rv-plan-wide"]').click()`,
+          `document.querySelector('bx-dock .bx-dock-width').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))`,
         );
         const unread = `${river}.querySelector('[data-testid="rv-unread"]')`;
         await until(`!!${line} && ${unread}.textContent.trim() !== ''`, 10000);

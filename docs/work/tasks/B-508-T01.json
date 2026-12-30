@@ -4,12 +4,13 @@
   "parent": "B-508",
   "title": "Index every decision page and add the coding-job boundary to the target schema",
   "goal": "Index every decision page and add the coding-job boundary to the target schema",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "docs/decisions/README.md lists every page in docs/decisions/ with its status, and a check (an existing docs check extended, or a test) fails when a page is missing",
     "docs/decisions/coding-jobs.md states its real status (accepted with the owner's words and date, or the open question)",
     "docs/architecture/target-schema.md shows the coding-job path (job in its own worktree, NERV's push card, the lander) with I/Partial/P labels",
-    "2026-12-28, implemented on branch coding/job-b-508-t01-43ce35b5 (hours left: 0): 27 missing pages added to docs/decisions/README.md, each with its status from the page; test/decisions-index.test.ts fails when a page has no row; coding-jobs.md reads accepted on the owner's direction of 2026-11-27 and names its one open assumption (F-090-T12); target-schema.md has the job, push card and lander in the diagram and a Coding jobs row (I, Partial, P). Nothing is left to check."
+    "2026-12-28, implemented on branch coding/job-b-508-t01-43ce35b5 (hours left: 0): 27 missing pages added to docs/decisions/README.md, each with its status from the page; test/decisions-index.test.ts fails when a page has no row; coding-jobs.md reads accepted on the owner's direction of 2026-11-27 and names its one open assumption (F-090-T12); target-schema.md has the job, push card and lander in the diagram and a Coding jobs row (I, Partial, P). Nothing is left to check.",
+    "2026-12-30, closed by a reader who did not build it: test/decisions-index.test.ts passes, run by this reader on main 2cc6feba9; docs/decisions/coding-jobs.md states its status and docs/architecture/target-schema.md shows the job, the push card and the lander"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,8 +41,8 @@
     "size": "small",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-21 at agent speed: 25 index rows read from their pages, one diagram edit, one check. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 2
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
@@ -52,6 +53,10 @@
     {
       "pr": 2973,
       "note": "opened by NERV from coding/b-508-t01-43ce35b5"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

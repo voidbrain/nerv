@@ -1523,21 +1523,16 @@ export function admitCodingRoute(repoPath: string, prompt: string, route: Coding
 export async function freshDefaultRef(
   repoPath: string,
   defaultBranch: string,
-  timeoutMs?: number,
+  timeoutMs = 2 * 60_000,
   dataDir?: string,
 ): Promise<string> {
-  const bound = timeoutMs ? { timeout: timeoutMs } : {};
   return withOwnGitFolder(repoPath, { dataDir }, async (env) => {
     const cwd = resolve(repoPath);
-    const remotes = (await execFileAsync('git', ['remote'], { cwd, encoding: 'utf8', env, ...bound })).stdout;
+    const remotes = (await execFileAsync('git', ['remote'], { cwd, encoding: 'utf8', env, timeout: timeoutMs })).stdout;
     if (!remotes.split('\n').includes('origin')) return defaultBranch;
-    const args = ['fetch', '--quiet', 'origin', defaultBranch];
-    if (timeoutMs === undefined) await execFileAsync('git', args, { cwd, env });
-    else {
-      const r = await runRemoteGitAsync(args, { cwd, env, timeoutMs });
-      if (r.timedOut) throw new Error(`git fetch did not finish within ${timeoutMs / 1000} s; NERV stopped it.`);
-      if (r.status !== 0) throw new Error(`git fetch failed: ${r.spawnError ?? r.err.trim()}`);
-    }
+    const r = await runRemoteGitAsync(['fetch', '--quiet', 'origin', defaultBranch], { cwd, env, timeoutMs });
+    if (r.timedOut) throw new Error(`git fetch did not finish within ${timeoutMs / 1000} s; NERV stopped it.`);
+    if (r.status !== 0) throw new Error(`git fetch failed: ${r.spawnError ?? r.err.trim()}`);
     return `origin/${defaultBranch}`;
   });
 }

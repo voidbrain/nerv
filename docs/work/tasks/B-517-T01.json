@@ -37,14 +37,17 @@
     "Owner step, separate (NERV-02 is the owner's Windows print machine): once this ships and NERV-02 is updated, re-run the print of Smoke's GPS buzzer fin and back bumper. As an immediate workaround before the fix ships, re-save C:\\\\Users\\\\il_bire\\\\.nerv\\\\slicer-profiles.json without a BOM.",
     "2026-12-21, implemented by #2322 (merged): readJsonFile strips one leading UTF-8 BOM at every slicer JSON read; failing-first tests (reverting only src/slicer.ts fails exactly the new B-517 tests). Review: design-reviewer (fresh context) on #2322, verdict CHANGES only because CI was red from the pruned Bricks pin (B-518); code judged sound and unchanged after main was merged in, then all checks passed. Open: the owner's reprint of Smoke's GPS buzzer fin and back bumper on NERV-02 once it runs the fix.",
     "2026-12-22 (sweep #2391), kept implemented: missing: the owner's reprint of the two Smoke parts on NERV-02 once it runs #2322.",
-    "2026-12-26, read on main: the step stays open. Left: Print Smoke's GPS buzzer fin and back bumper again from NERV-02 once it runs the fix."
+    "2026-12-26, read on main: the step stays open. Left: Print Smoke's GPS buzzer fin and back bumper again from NERV-02 once it runs the fix.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: did the fin and the back bumper of Smoke print well when sliced on NERV-02 after 2026-12-26, or shall NERV print them once more?"
   ],
   "effort": {
     "size": "small",
     "estimate": "2 h agent",
     "basis": "One loader + two sibling read sites, a BOM-strip helper and fixture tests. Estimated 2026-12-21 at agent speed, not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 2
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "prs": [
     {
@@ -62,6 +65,11 @@
     {
       "pr": 2391,
       "note": "sweep 2026-12-22"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-517.md#notes"
 }

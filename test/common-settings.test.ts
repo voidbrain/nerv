@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request as httpsRequest } from 'node:https';
 import { createServer } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
@@ -23,6 +24,7 @@ import {
   type CommonTrust,
 } from '../src/common-settings.ts';
 import { SETTINGS_IN_FORCE_FILE, readConfig, writeSettingsInForce } from '../src/config.ts';
+import { NativeAuth, initializeNativeTLS } from '../src/native-auth.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 
@@ -388,3 +390,181 @@ test('F-110-T05: a malformed or foreign settings-in-force file stops config read
   writeFileSync(join(home, SETTINGS_IN_FORCE_FILE), JSON.stringify({ channelFreshSeconds: 5 }));
   assert.throws(() => readConfig(home), /Telegram freshness/);
 });
+
+test('F-110-T09: clearOverride restores the common value and later updates; unknown keys are refused', async (t) => {
+  const { A, B } = await three(t);
+  await A.link.pushSettings(A.common.issue({ timeZone: 'Europe/Paris' }, signer(A), trustOf(A.reg)));
+  B.common.setOverride('timeZone', 'Asia/Tokyo');
+  assert.equal(B.common.overlay().timeZone, 'Asia/Tokyo');
+  assert.equal(B.common.inForce(B.reg.bases()).timeZone?.from, 'base');
+  for (const bad of ['syncThreshold', 'updatePolicy.enabled', 'token', ''])
+    assert.throws(() => B.common.clearOverride(bad), refused(400, /not_allowed/));
+  assert.equal(B.common.clearOverride('timeZone'), true);
+  assert.equal(B.common.overlay().timeZone, 'Europe/Paris');
+  assert.deepEqual(B.common.inForce(B.reg.bases()).timeZone, {
+    value: 'Europe/Paris',
+    from: 'common',
+    issuer: 'NERV-01',
+    seq: 1,
+  });
+  assert.equal(B.common.clearOverride('timeZone'), false, 'clearing a setting with no override is a no-op');
+  await A.link.pushSettings(A.common.issue({ timeZone: 'Europe/Berlin' }, signer(A), trustOf(A.reg)));
+  assert.equal(B.common.overlay().timeZone, 'Europe/Berlin');
+});
+
+test(
+  'F-110-T09 join: DELETE /api/settings/common/overrides/:key clears one override, refuses unknown keys and read-only sign-ins, and answers with the value in force',
+  { timeout: 30000 },
+  async (t) => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-common-clear-'));
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome', base: { id: 'NERV-01', name: 'Test' } }),
+    );
+    const store = new Store(':memory:');
+    const reg = new Registry(store.db, root.publicKey);
+    const k = keys();
+    reg.add(rec({ kind: 'enrol', baseId: 'NERV-01', name: 'one', publicKey: k.publicKey, address: '127.0.0.1:9' }));
+    reg.add(rec({ kind: 'main', baseId: 'NERV-01', coordinatorEpoch: 1 }));
+    const common = new CommonSettings(new DatabaseSync(':memory:'), undefined, (o) => writeSettingsInForce(home, o));
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    runtime.useCommonSettings(
+      commonSettingsService({
+        store: common,
+        trust: async () => trustOf(reg),
+        signer: { baseId: 'NERV-01', ...k },
+        push: async () => 0,
+      }),
+    );
+    const token = 's'.repeat(32);
+    const server = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
+    const tls = initializeNativeTLS(home);
+    const auth = new NativeAuth(home);
+    const native = makeServer(runtime, token, {
+      tls,
+      native: { auth, fingerprint: tls.fingerprint, port: 4319, webPort: 4317 },
+    });
+    await Promise.all([
+      new Promise<void>((d) => server.listen(0, '127.0.0.1', d)),
+      new Promise<void>((d) => native.listen(0, '127.0.0.1', d)),
+    ]);
+    t.after(async () => {
+      await Promise.all([
+        new Promise((d) => {
+          server.close(d);
+          server.closeAllConnections();
+        }),
+        new Promise((d) => {
+          native.close(d);
+          native.closeAllConnections();
+        }),
+      ]);
+      auth.close();
+      await runtime.close();
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    });
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const nativePort = (native.address() as { port: number }).port;
+    const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+    const call = (method: string, path: string, body?: unknown, authHeader = true) =>
+      fetch(base + path, {
+        method,
+        headers: authHeader ? headers : { 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const readOnlyToken = auth.claim(auth.issue('Mac').ticket).token;
+    const callNative = (method: string, path: string, bearer: string) =>
+      new Promise<{ status: number; body: unknown }>((resolve, reject) => {
+        const req = httpsRequest(
+          {
+            hostname: '127.0.0.1',
+            port: nativePort,
+            path,
+            method,
+            ca: tls.cert,
+            headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
+          },
+          (res) => {
+            let data = '';
+            res.on('data', (c) => (data += c));
+            res.on('end', () => resolve({ status: res.statusCode!, body: JSON.parse(data) as unknown }));
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+    await runtime.ready();
+    const commonSchedule = { mode: 'apply', checkHour: 20, applyHour: 3, quietFrom: 8, quietUntil: 23 };
+    const ownSchedule = { mode: 'notify', checkHour: 21, applyHour: 4, quietFrom: 8, quietUntil: 23 };
+    assert.equal(
+      (
+        await call('PUT', '/api/settings/common', {
+          values: { timeZone: 'Europe/Paris', 'updatePolicy.schedule': commonSchedule },
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await call('PUT', '/api/settings/schedule', { timeZone: 'Asia/Tokyo', channelFreshSeconds: 180 })).status,
+      200,
+    );
+    runtime.overrideUpdateSchedule(ownSchedule as never);
+    assert.equal(runtime.scheduleSettings().timeZone, 'Asia/Tokyo');
+    // Unauthenticated and read-only sign-ins are refused and leave the override in place.
+    assert.equal((await call('DELETE', '/api/settings/common/overrides/timeZone', undefined, false)).status, 401);
+    assert.equal((await callNative('DELETE', '/api/settings/common/overrides/timeZone', readOnlyToken)).status, 403);
+    assert.equal(runtime.scheduleSettings().timeZone, 'Asia/Tokyo');
+    // Unknown keys and queries are refused.
+    for (const bad of ['syncThreshold', 'updatePolicy.enabled', '']) {
+      const res = await call('DELETE', '/api/settings/common/overrides/' + bad);
+      assert.equal(res.status, 400);
+      assert.equal(((await res.json()) as { code: string }).code, 'not_allowed');
+    }
+    assert.equal((await call('DELETE', '/api/settings/common/overrides/timeZone?x=1')).status, 400);
+    // Clearing timeZone restores the common value and returns it as the value in force.
+    const clearedZone = await call('DELETE', '/api/settings/common/overrides/timeZone');
+    assert.equal(clearedZone.status, 200);
+    assert.deepEqual(await clearedZone.json(), {
+      ok: true,
+      key: 'timeZone',
+      cleared: true,
+      value: 'Europe/Paris',
+      from: 'common',
+      issuer: 'NERV-01',
+      seq: 1,
+    });
+    assert.equal(runtime.scheduleSettings().timeZone, 'Europe/Paris');
+    assert.equal(readConfig(home).timeZone, 'Europe/Paris');
+    // Clearing a key with no common value restores the local config/default value.
+    const clearedFresh = await call('DELETE', '/api/settings/common/overrides/channelFreshSeconds');
+    assert.equal(clearedFresh.status, 200);
+    assert.deepEqual(await clearedFresh.json(), {
+      ok: true,
+      key: 'channelFreshSeconds',
+      cleared: true,
+      value: 90,
+      from: 'default',
+    });
+    assert.equal(runtime.scheduleSettings().channelFreshSeconds, 90);
+    // Clearing a dotted key (updatePolicy.schedule) restores the common schedule.
+    const clearedSched = await call('DELETE', '/api/settings/common/overrides/updatePolicy.schedule');
+    assert.equal(clearedSched.status, 200);
+    assert.deepEqual(await clearedSched.json(), {
+      ok: true,
+      key: 'updatePolicy.schedule',
+      cleared: true,
+      value: commonSchedule,
+      from: 'common',
+      issuer: 'NERV-01',
+      seq: 1,
+    });
+    assert.deepEqual(readConfig(home).updatePolicy?.schedule, commonSchedule);
+    // Clearing again is idempotent, and later common edits now apply here.
+    const repeat = await call('DELETE', '/api/settings/common/overrides/timeZone');
+    assert.equal(repeat.status, 200);
+    assert.equal(((await repeat.json()) as { cleared: boolean }).cleared, false);
+    assert.equal((await call('PUT', '/api/settings/common', { values: { timeZone: 'Europe/Madrid' } })).status, 200);
+    assert.equal(runtime.scheduleSettings().timeZone, 'Europe/Madrid');
+  },
+);

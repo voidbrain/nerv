@@ -4,11 +4,12 @@
   "parent": "B-369",
   "title": "A fourth browser job and a new group with room",
   "goal": "No browser job comes near its 20 minutes, and a new browser test has a group to go in",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "The browser groups run in four CI jobs instead of three, each once; by the times of eight whole CI runs of 2026-12-27 no job passes about 900 s",
     "A new group holds test/database-diagram.browser.mjs and test/file-upload.browser.mjs and has room for more; the check browser-extended keeps its name and passes only when all four jobs did",
-    "2026-12-27, implemented: browser-extended-4 runs A, D, E, O, W, X, Z and the new group AE; the other jobs keep seven, eight and eight groups. By each file's time in the eight runs of B-369-T08, the groups of the longest job take 880 s in the slowest run instead of 1,102; with 47 to 57 s of start-up that is about 930 s, and under 900 s in most runs. The two files of AE have no CI time yet: 20 and 35 s are assumed, from files like them. ci.yml is NERV's own file, not the template's. Main's only required check is validate, so the new job needs no setting. A full run needs one machine more at a time and about 50 s more machine time. Still to see: the jobs' times in CI"
+    "2026-12-27, implemented: browser-extended-4 runs A, D, E, O, W, X, Z and the new group AE; the other jobs keep seven, eight and eight groups. By each file's time in the eight runs of B-369-T08, the groups of the longest job take 880 s in the slowest run instead of 1,102; with 47 to 57 s of start-up that is about 930 s, and under 900 s in most runs. The two files of AE have no CI time yet: 20 and 35 s are assumed, from files like them. ci.yml is NERV's own file, not the template's. Main's only required check is validate, so the new job needs no setting. A full run needs one machine more at a time and about 50 s more machine time. Still to see: the jobs' times in CI",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: jobs that end within about 900 s. In six full CI runs of 2026-12-29 and 30 the browser jobs took up to 1,117 s of the 1,200 s allowed"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,7 +38,7 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 1
   },
   "category": "code",
@@ -45,6 +46,10 @@
     {
       "pr": 2920,
       "note": "built"
+    },
+    {
+      "pr": 3097,
+      "note": "read, planned again"
     }
   ],
   "areas": [

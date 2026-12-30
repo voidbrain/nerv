@@ -401,6 +401,7 @@
       "id": "browser-workshop-i",
       "files": [
         "test/terminals-hide.browser.mjs",
+        "test/agent-names.browser.mjs",
         "test/terminal-unguarded.browser.mjs",
         "test/terminals-over-page.browser.mjs",
         "test/adoption-effect.browser.mjs",
@@ -504,6 +505,7 @@
         "test/workshop-dep-status.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/terminal-close.browser.mjs",
+        "test/terminal-scroll.browser.mjs",
         "test/workshop-list-controls.browser.mjs",
         "test/skills-panel.browser.mjs",
         "test/open-database.browser.mjs"
@@ -513,7 +515,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 18
+      "minimumTests": 21
     },
     {
       "id": "browser-workshop-n",
@@ -841,13 +843,16 @@
         "test/terminals-rejoin.browser.mjs",
         "test/git-window.browser.mjs",
         "test/git-history.browser.mjs",
-        "test/one-header.browser.mjs"
+        "test/one-header.browser.mjs",
+        "test/model-route.browser.mjs",
+        "test/workshop-river-dock.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
-        "accessibility"
+        "accessibility",
+        "workshop-river"
       ],
-      "minimumTests": 7
+      "minimumTests": 13
     },
     {
       "id": "script-plans",

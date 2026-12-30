@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-636",
-  "kind": "bug",
-  "title": "A step without an estimate on another queue leaves a date without \"at least\"",
-  "priority": "P3",
-  "opened": "2026-12-27",
-  "reviewed": "2026-12-27"
-}

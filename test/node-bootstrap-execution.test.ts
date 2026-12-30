@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import { runNodeCommand, type CommandRequest } from '../src/node-inspection.ts';
 import { bootstrapPlan } from '../src/node-bootstrap.ts';
 import { bootstrapOperation, validateBootstrapPlan } from '../src/node-bootstrap-execution.ts';
@@ -256,3 +256,47 @@ test('F-005: an explicitly separate profile never replaces existing configuratio
     f.close();
   }
 });
+
+test(
+  'B-474-T01: a clone that does not end in time leaves nothing running on the new computer',
+  { skip: process.platform === 'win32' && 'a stand-in is a shell script', timeout: 60_000 },
+  async () => {
+    const f = await fixture();
+    const path = process.env.PATH;
+    try {
+      const [bin, started, outlived] = ['bin', 'started', 'outlived'].map((name) => join(f.home, name)) as [
+        string,
+        string,
+        string,
+      ];
+      mkdirSync(bin);
+      writeFileSync(
+        join(bin, 'git'),
+        `#!/bin/sh\n(sleep 3 && : > '${outlived}') </dev/null >/dev/null 2>&1 &\n: > '${started}'\nsleep 20\n`,
+      );
+      chmodSync(join(bin, 'git'), 0o755);
+      process.env.PATH = `${bin}${delimiter}${path ?? ''}`;
+      const home = `const os=require('node:os');os.homedir=()=>${JSON.stringify(f.home)};os.hostname=()=>'fixture-target';`;
+      const runner = (request: CommandRequest) =>
+        runNodeCommand({
+          program: process.execPath,
+          args: ['--input-type=commonjs', '-'],
+          // The real limit is four minutes.
+          input: home + request.input!.replaceAll('240000', '1500'),
+          timeoutMs: 40_000,
+          maxBytes: 32768,
+          mayWrite: request.mayWrite,
+        });
+      const receipt = await bootstrapOperation(f.plan, 'apply', { confirm: f.plan.digest }, runner, now);
+      assert.equal(receipt.state, 'uncertain');
+      assert.equal(receipt.reason, 'step-failed:clone');
+      assert.equal(existsSync(started), true, 'the clone ran');
+      await new Promise((done) => setTimeout(done, 4500));
+      assert.equal(existsSync(outlived), false, 'what git started has ended too');
+    } finally {
+      if (path === undefined) delete process.env.PATH;
+      else process.env.PATH = path;
+      f.close();
+    }
+  },
+);

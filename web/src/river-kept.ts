@@ -1,12 +1,10 @@
-// What the River keeps on this device: the cards and pool groups left open, and the wide plan.
+// What the River keeps on this device: the cards and pool groups left open.
 
 /**
  * F-238-T07 (compact-1440.png): the cards opened on this device, batches by their label ("Q-01·14"), landers and trains
  * by their River id; every other card is compact.
  */
 export const OPEN_CARDS_KEY = 'nerv.river.openCards';
-/** F-181-T26: the plan column widened on this device. */
-export const PLAN_WIDE_KEY = 'nerv.river.planWide';
 /** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
 export const OPEN_GROUPS_KEY = 'nerv.river.openGroups';
 
@@ -28,13 +26,5 @@ export function storedOpenCards(): string[] {
     return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return [];
-  }
-}
-
-export function storedFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === 'true';
-  } catch {
-    return false;
   }
 }

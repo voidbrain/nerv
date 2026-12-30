@@ -4,11 +4,12 @@
   "parent": "B-646",
   "title": "Failing test first: the owner's yes at the Mac stays in the tab's memory from page to page",
   "goal": "The owner confirms once per tab, and the protection stays as it is",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first in test/terminal-unguarded.browser.mjs: Workshop and back in one tab asks nothing. A reload still asks (same test).",
     "The key stays in memory only and goes at a sign-out (test/terminal-keys.test.ts). The service's checks do not change.",
-    "2026-12-29, implemented. Left: CI, and a review by someone who did not build it"
+    "2026-12-29, implemented. Left: CI, and a review by someone who did not build it",
+    "2026-12-30, closed by a reader who did not build it: test/terminal-keys.test.ts passes, run by this reader on main 2cc6feba9: the key stays in memory and goes at a sign-out; test/terminal-unguarded.browser.mjs was read against every line of the acceptance and is green in the merge train's CI (run 52652589620); this reader ran no browser test"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,7 +41,7 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-29",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -51,6 +52,10 @@
     {
       "pr": 3012,
       "note": "built"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ]
 }

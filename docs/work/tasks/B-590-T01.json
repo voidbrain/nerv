@@ -8,7 +8,9 @@
   "acceptance": [
     "Every file the impact rows name exists; the UI copy rule is the stricter one in both places; the other two lines match main."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "B-590-T02"
+  ],
   "resources": [
     ".harness.json",
     "AGENTS.md",

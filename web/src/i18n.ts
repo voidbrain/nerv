@@ -1,15 +1,18 @@
 import { CONNECTION_WORDS } from './connection-words.ts';
 import { FILE_WINDOW_WORDS } from './file-window-words.ts';
 import { HOLDS_UP_WORDS } from './holds-up-words.ts';
+import { MODEL_ROUTE_WORDS } from './model-route-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
 import { measuredWords } from './measured-words.ts';
+import { screenWords } from './terminal-screen-words.ts';
 
 export const messages = {
   it: {
     ...guardWords.it,
     ...measuredWords.it,
+    ...screenWords.it,
     ...TERMINAL_DROP_WORDS.it,
     next: 'Pagina successiva',
     loading: 'Caricamento pagina…',
@@ -241,6 +244,7 @@ export const messages = {
     stSaved: 'Impostazioni salvate.',
     stUnsaved: 'Modifiche non salvate',
     stEveryBase: 'Salva orario e riepilogo per tutte le basi',
+    stUseCommon: 'Togli il valore proprio',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
       'Mostra i passi e le aree finiti nel Workshop, nel Riepilogo e nei lotti in corso del Fiume dei lotti; è la stessa scelta del loro interruttore.',
@@ -482,11 +486,8 @@ export const messages = {
     tmNoConversation: 'NERV non sa quale conversazione aveva qui {agent}, quindi non può continuarla.',
     tmGone: '{agent} non trova più questa conversazione. Al suo posto non se n’è aperta un’altra.',
     tmFolderGone: 'La cartella {folder} non c’è più, quindi non è partito niente.',
-    tmLeave: 'Maiusc+Esc esce dal terminale',
     tmClose: 'Chiudi',
     tmAgain: 'Collega di nuovo',
-    tmWatch: 'Un’altra vista scrive qui e decide la dimensione.',
-    tmTake: 'Scrivi qui',
     tmLost: 'Il collegamento si è interrotto. Il terminale è ancora aperto.',
     tmJoining: 'Mi ricollego al terminale…',
     tmRejoining: 'NERV si sta ricollegando ai suoi terminali. Tra poco se ne possono aprire altri.',
@@ -532,8 +533,7 @@ export const messages = {
     ...OWN_WINDOW_WORDS.it,
     ...CONNECTION_WORDS.it,
     ...HOLDS_UP_WORDS.it,
-    fwHere: 'Apri un terminale qui',
-    fwPaste: 'Incolla il suo percorso nel terminale',
+    ...MODEL_ROUTE_WORDS.it,
     dbTitle: 'Database',
     dbOpen: 'Apri un database',
     dbOpenHint: 'Parte del nome, o un percorso',
@@ -1733,7 +1733,6 @@ export const messages = {
     rpDay: 'Giorno',
     rpPickDay: 'Scegli un giorno per vederne sessioni e notti.',
     rpLegend: 'Luna: una notte; volto: una tua sessione. Ognuna dice a parole se è confermata o pianificata.',
-    rpWiden: 'Allarga il piano',
     rpKept: 'confermata',
     rpPlannedSlot: 'pianificata',
     rpBack: 'Indietro',
@@ -1754,7 +1753,6 @@ export const messages = {
     rvAgentsOne: '1 agente',
     rvRunQueues: '{n} code in parallelo',
     rvRunQueuesOne: '1 coda',
-    rvRunLineOpen: 'Apri il pannello Esecuzione',
     rpAssignTo: 'Assegna a…',
     rpADay: 'Un giorno…',
     rpAssign: 'Assegna',
@@ -2298,6 +2296,7 @@ export const messages = {
   en: {
     ...guardWords.en,
     ...measuredWords.en,
+    ...screenWords.en,
     ...TERMINAL_DROP_WORDS.en,
     next: 'Next page',
     loading: 'Loading page…',
@@ -2529,6 +2528,7 @@ export const messages = {
     stSaved: 'Settings saved.',
     stUnsaved: 'Unsaved changes',
     stEveryBase: 'Save the schedule and brief for every base',
+    stUseCommon: 'Remove own value',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
       'Shows finished steps and areas in the Workshop, the Summary and the running batches of the Batch river; the same choice as their switch.',
@@ -2766,11 +2766,8 @@ export const messages = {
     tmNoConversation: 'NERV does not know which conversation {agent} had here, so it cannot continue it.',
     tmGone: '{agent} no longer finds this conversation. No other one was opened instead.',
     tmFolderGone: 'The folder {folder} is no longer there, so nothing was started.',
-    tmLeave: 'Shift+Esc leaves the terminal',
     tmClose: 'Close',
     tmAgain: 'Connect again',
-    tmWatch: 'Another view types here and sets the size.',
-    tmTake: 'Type here',
     tmLost: 'The connection broke. The terminal is still open.',
     tmJoining: 'Joining the terminal again…',
     tmRejoining: 'NERV is joining its terminals again. More can be opened in a moment.',
@@ -2814,8 +2811,7 @@ export const messages = {
     ...OWN_WINDOW_WORDS.en,
     ...CONNECTION_WORDS.en,
     ...HOLDS_UP_WORDS.en,
-    fwHere: 'Open a terminal here',
-    fwPaste: 'Paste its path in the terminal',
+    ...MODEL_ROUTE_WORDS.en,
     dbTitle: 'Database',
     dbOpen: 'Open a database',
     dbOpenHint: 'Part of its name, or a path',
@@ -4004,7 +4000,6 @@ export const messages = {
     rpDay: 'Day',
     rpPickDay: 'Pick a day to see its sessions and nights.',
     rpLegend: 'Moon: a night; face: your session. Each says kept or planned in words.',
-    rpWiden: 'Widen the plan',
     rpKept: 'kept',
     rpPlannedSlot: 'planned',
     rpBack: 'Back',
@@ -4025,7 +4020,6 @@ export const messages = {
     rvAgentsOne: '1 agent',
     rvRunQueues: '{n} queues in parallel',
     rvRunQueuesOne: '1 queue',
-    rvRunLineOpen: 'Open the Run panel',
     rpAssignTo: 'Assign to…',
     rpADay: 'A day…',
     rpAssign: 'Assign',

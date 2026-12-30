@@ -14,18 +14,19 @@ import { makeServer } from '../src/server.ts';
 import { Runtime } from '../src/runtime.ts';
 import { readConfig } from '../src/config.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-
-// B-186: the open Misato popup overlays the following role controls, so axe cannot decide their background while
-// they are covered. Those undecided nodes are accepted by name; the closed-panel axe below measures their contrast.
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+// B-186: open popups overlay later rows; bx-topology-map's SVG text is measured by textContrast below.
+const MAP_CONTRAST = { 'bx-topology-map': 'measured by textContrast below', '.mr-cols': 'scrolls in its box; same' };
 const OCCLUDED = {
+  ...MAP_CONTRAST,
   '[data-role="casper"]': 'behind the open Misato popup; the closed-panel axe measures its contrast',
   '[data-role="consultant"]': 'behind the open Misato popup; the closed-panel axe measures its contrast',
   '[aria-label="Modello locale e via cloud"]':
     'behind the open pilot popup at phone width; the closed-panel axe there measures its contrast',
 };
 const AXE = axeRun('nerv-models-panel', OCCLUDED);
-const AXE_CLOSED = axeRun('nerv-models-panel');
+const AXE_CLOSED = axeRun('nerv-models-panel', MAP_CONTRAST);
+const MAP = textContrast('nerv-models-panel nerv-model-route');
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 
@@ -552,9 +553,7 @@ test(
         await until(`!document.querySelector('${codeBtn}')?.disabled`, 10000);
         assert.equal(await evaluate(`document.querySelector('${codeBtn}')?.getAttribute('aria-checked')`), 'false');
         assert.equal(readConfig(home).models.cloud?.categories?.code, 'deny');
-
         assert.deepEqual(await evaluate('window.__saves'), ['allow'], 'one press asks for one change');
-
         // Axe in all 4 Theme x Mode combinations (with combobox open too) + Italian + 320px phone width
         await evaluate(AXE_SOURCE);
         for (const theme of ['simple', 'eva']) {
@@ -569,9 +568,9 @@ test(
             );
             await new Promise((done) => setTimeout(done, 100));
             assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS, `axe ${theme} · ${mode} (closed)`);
+            assert.deepEqual(await evaluate(MAP), [], `map contrast ${theme} · ${mode}`);
           }
         }
-
         await choose(evaluate, SELECT.lang, 'it');
         await choose(evaluate, SELECT.theme, 'simple');
         assert.equal(await evaluate(`document.querySelector('nerv-models-panel h2').textContent.trim()`), 'Modelli');

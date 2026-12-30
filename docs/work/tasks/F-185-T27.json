@@ -10,7 +10,8 @@
     "2026-12-15 (Queue W2, branch queue/w2-1215, no PR yet: PR freeze), implemented: test/runner-suggest.test.ts committed failing first (f58c24398). solution.runner_suggest, a planner read tool (agency subject, returns {ok, runners | message}), returns the Workshop's Suggest runner proposal for 1 to 50 steps (suggestRunnersFromEvidence in src/step-runner.ts, now shared by the POST /api/live-index/runners/suggest route and the tool: the install's Gauntlet ledger and profiles, 0.9 threshold, 30 days) and writes nothing; its doc tells Misato to propose solution.runner_pr with those runners, the owner's card. Two nerv-planner cases (runner-suggest-it, runner-suggest-en; planner and injection packs and the test index rebuilt; Misato's system message stays within its limit). Not done here: the cases are not run against a model (a real model run), and the two-turn flow (read, then the card) is not checked on the live service",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
     "2026-12-22, kept implemented (closing sweep #2390): left: the two-turn flow on the real model: Misato reads the suggestion, then proposes the solution.runner_pr card; the two Gauntlet cases have not run.",
-    "2026-12-26, read on main: the step stays open. Left: A live run on the real model: ask Misato to propose a runner for a step and see that it reads the suggestion, then posts the solution.runner_pr card."
+    "2026-12-26, read on main: the step stays open. Left: A live run on the real model: ask Misato to propose a runner for a step and see that it reads the suggestion, then posts the solution.runner_pr card.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: may Misato be tried once on the local model of this Mac, asked which agent should do a step? Yes or no."
   ],
   "dependsOn": [
     "F-185-T03"
@@ -30,10 +31,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 1
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -48,9 +51,14 @@
     {
       "pr": 2390,
       "note": "closing sweep 2026-12-22: kept"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
   ],
   "areas": [
     "workshop-and-planning"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-185.md"
 }

@@ -13,12 +13,14 @@ import { gitCommandEnv } from './coding-job.ts';
 import { inClone, REPOSITORY } from './keeper-clones.ts';
 import { heldAt, runningService, SERVICES } from './keeper-service.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { remoteGitText } from './remote-git.ts';
 import { newestPassed, RUNS_READ } from './update-green.ts';
 import type { Before, Unit } from './updater-role.ts';
 
 const COORDINATOR = 'coordinator';
 /** What a page may take after a restart; the server itself ends a request after 15 seconds. */
 const PAGE_MS = 20_000;
+const GIT_MS = 60_000;
 
 export interface MainReader {
   /** The newest commit of a project's main that passed, and since when main has had newer code; null: not behind. */
@@ -58,7 +60,7 @@ export const mainReader =
   };
 
 const run = async (program: string, ...args: string[]) =>
-  (await promisify(execFile)(program, args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 60_000 })).stdout.trim();
+  (await promisify(execFile)(program, args, { encoding: 'utf8', env: gitCommandEnv(), timeout: GIT_MS })).stdout.trim();
 
 export interface CoordinatorTools {
   service: typeof runningService;
@@ -87,7 +89,8 @@ export function coordinatorUnit(main: MainReader, tools: CoordinatorTools = COOR
     async hold(to) {
       if ((await git('rev-parse', '--abbrev-ref', 'HEAD')) !== 'main') return 'Its folder is not on main.';
       if (await git('status', '--porcelain', '--untracked-files=no')) return 'Its folder has changes nobody committed.';
-      await git('fetch', '-q', 'origin', 'main');
+      const cwd = (await tools.service(COORDINATOR)).folder;
+      await remoteGitText(['fetch', '-q', 'origin', 'main'], { cwd, env: gitCommandEnv(), timeoutMs: GIT_MS });
       // Its documented update installs nothing.
       return (await git('diff', '--name-only', 'HEAD', to, '--', 'package-lock.json'))
         ? 'Its packages changed: they must be installed by hand.'

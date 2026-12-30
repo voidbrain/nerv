@@ -14,7 +14,7 @@ import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeAlone, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { back: 'Back', close: 'Close', session: 'Owner session' },
@@ -116,14 +116,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const backs = await evaluate(
               `[...${panel}.querySelectorAll('button')].filter((b) => b.getClientRects().length && b.innerText.includes(${JSON.stringify(w.back)})).map((b) => b.innerText.trim())`,
             );
-            assert.deepEqual(backs, ['← ' + w.back], `${at}: one visible Back button`);
-            const x = `${panel}.querySelector('.bx-gp-head bx-icon-button button')`;
-            assert.equal(await evaluate(`${x}.getAttribute('aria-label')`), w.close, `${at}: the X is Close`);
+            // F-261-T02 (deliberate change): in the dock the plan stays under the slot's panel, so Back is the phone's.
+            const phone = size.width < 900;
+            assert.deepEqual(backs, phone ? ['← ' + w.back] : [], `${at}: Back on the phone only`);
+            // F-261 (deliberate change): in the dock the bar over the panel has the one X, which names what it closes.
+            const bar = phone
+              ? `${panel}.querySelector('.bx-gp-head')`
+              : `${panel}.closest('[data-panel]').querySelector('.bx-dock-bar')`;
+            const x = `${bar}.querySelector('bx-icon-button button')`;
+            const says = await evaluate(`${x}.getAttribute('aria-label')`);
+            assert.equal(says, phone ? w.close : `${w.close} ${w.session}`, `${at}: the X is Close`);
             // Hovered or focused, no tooltip in the panel reads Back.
             // B-519: show the tooltip as a person does. Since Bricks 0.39.0 (F-033-T39) focus by script shows nothing,
             // so hover the X with the mouse, then focus it and send a Shift key-up as keyboard focus does.
             const tipIsBack = `[...${panel}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden && t.textContent.includes(${JSON.stringify(w.back)}))`;
-            const tipShown = `[...${panel}.querySelectorAll('.bx-gp-head [role="tooltip"]')].some((t) => !t.hidden)`;
+            const tipShown = `[...${bar}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden)`;
             const at2 = await evaluate(
               `(() => { const b = ${x}.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
             );
@@ -182,22 +189,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               return [...out];
             })()`);
             assert.deepEqual(covered, [], `${at}: a line is covered`);
-            // On a phone the plan is fixed over the page, so no box around it cuts it and nothing behind it shows. axe
-            // still cuts its text at each such box with a hidden overflow, and counts what lies behind: it skipped the
-            // lines outside and called one on the edge overlapped. So it measures the plan alone, as it is drawn.
-            if (size.width < 900)
-              await evaluate(`(() => {
-                const alone = document.createElement('style');
-                alone.id = 'plan-alone';
-                alone.textContent = ':has([data-testid="rv-plan"]) { overflow: visible !important } body :not(:has([data-testid="rv-plan"]), [data-testid="rv-plan"], [data-testid="rv-plan"] *) { visibility: hidden !important }';
-                document.head.append(alone);
-              })()`);
-            const axe = await evaluate(axeRun('[data-testid="rv-plan"]'));
-            await evaluate(`document.getElementById('plan-alone')?.remove()`);
+            const plain = '[data-testid="rv-plan"]';
+            const axe = await evaluate(phone ? axeAlone(plain) : axeRun(plain));
             assert.deepEqual(axe, { violations: [], undecided: [] }, `${at}: axe ${JSON.stringify(axe)}`);
-            // Back returns to the plan.
+            // Back, or in the dock the panel's Close, returns to the plan.
             await evaluate(
-              `[...${panel}.querySelectorAll('button')].find((b) => b.innerText.includes(${JSON.stringify(w.back)})).click()`,
+              phone
+                ? `[...${panel}.querySelectorAll('button')].find((b) => b.innerText.includes(${JSON.stringify(w.back)})).click()`
+                : `${x}.click()`,
             );
             await until(`!!${plan}.querySelector('bx-calendar') && !${panel}`, 5000);
             if (size.width < 900) await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);

@@ -1756,6 +1756,17 @@
       ]
     },
     {
+      "id": "route-decision",
+      "what": "What the router decided for one model call: route, model and a reason code per hop",
+      "truth": "Written once, in src/route-decision.ts",
+      "module": "src/route-decision.ts",
+      "repeats": [],
+      "file": "src/route-decision.ts",
+      "names": [
+        "RouteDecision"
+      ]
+    },
+    {
       "id": "model-view",
       "what": "what the page and the base say to each other about a dropped model",
       "truth": "Written once, in src/model-view.ts",

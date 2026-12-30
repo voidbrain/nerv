@@ -10,7 +10,8 @@
     "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): the work itself landed in #1579 (merged 2026-12-13): test/test-chrome-keychain.test.ts committed failing first (9755f7096), then every headless Chrome launch (test/fixtures/browser.mjs, test/angular.browser.mjs, test/browser-click.browser.mjs, test/diyfpv-read.browser.mjs, tools/render-icons.mjs) passes --use-mock-keychain and --password-store=basic (a8a6ae314); src/ starts no headless Chrome (src/browser-cdp-driver.ts attaches to an existing profile). This branch only records it. Left: the on-screen check that no keychain dialog appears on a browser run with a temporary HOME.",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
     "2026-12-22 (sweep #2391), kept implemented: missing: someone watching the screen during a browser run with a temporary HOME, to see that no keychain dialog appears.",
-    "2026-12-26, read on main: the step stays open. Left: Watch the Mac's screen during one browser test run with a temporary HOME and confirm that no keychain dialog appears."
+    "2026-12-26, read on main: the step stays open. Left: Watch the Mac's screen during one browser test run with a temporary HOME and confirm that no keychain dialog appears.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: while browser tests run on this Mac, do you still see a keychain window: yes or no?"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,8 +31,10 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 0.5
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "prs": [
@@ -46,9 +49,14 @@
     {
       "pr": 2391,
       "note": "sweep 2026-12-22"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ],
   "areas": [
     "ci-and-tests"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-366.md#notes"
 }

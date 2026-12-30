@@ -10,7 +10,8 @@
     "Owner confirms on the live dashboard",
     "2026-12-14 (Queue N5), implemented on branch feat/f-170-t25-provider-whatif: the Angular Pilots panel (/full, where the cards moved in F-130-T29) shows one neutral 16 x 16 pixel silhouette (web/public/pilots/silhouette.svg) through 🧱 Bricks bx-avatar (md, pixelated, decorative since the call name is beside it) before the call name on every card, the generic pilot's too. Test on the image reference: test/pilots-panel.browser.mjs F-109-T04 (every shown card loads /pilots/silhouette.svg at the same 30 x 30 px, alt empty; axe clean), passed in Chrome 2026-12-14. Left: the owner confirms on the live dashboard",
     "2026-12-18 (closing sweep #1920), kept implemented: #1726 (train #1737) merged on green CI; left: the owner confirms the silhouette on the live dashboard.",
-    "2026-12-26, read on main: the step stays open. Left: Look at the Pilots panel on the live /full and confirm the silhouette on the cards."
+    "2026-12-26, read on main: the step stays open. Left: Look at the Pilots panel on the live /full and confirm the silhouette on the cards.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on /full, do the pilots' cards show a silhouette that you like: yes or no?"
   ],
   "dependsOn": [
     "F-109-T03"
@@ -40,10 +41,12 @@
     "size": "small",
     "estimate": "0.5 h",
     "basis": "Estimated 2026-11-18. Not a measurement.",
-    "reviewed": "2026-11-18",
-    "agentHours": 0.5,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "areas": [
@@ -57,6 +60,11 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-109.md#notes"
 }
