@@ -175,7 +175,7 @@ describe('a review job for each pull request', () => {
     );
   });
 
-  it('leaves alone a fork, a train, a draft of a person, a bot's, a red, running or conflicting one', async () => {
+  it('leaves alone a fork, a train, a draft of a person, one of a bot, a red, running or conflicting one', async () => {
     const w = world([
       job(1, { fork: true }),
       job(2, { branch: 'train/3-4', draft: false }),
@@ -338,7 +338,7 @@ describe('when readers may run', () => {
     const w = world([job(1)], { held: () => 'the limit is nearly used up' });
     await w.look();
     assert.deepEqual([w.tasks.length, w.row(1)!.note], [0, 'the limit is nearly used up']);
-    const day = world([job(1), job(2), job(3)], { dayTokens: 3500, runTokens: 1500 });
+    const day = world([job(1), job(2), job(3)], { dayTokens: 3400, runTokens: 1500 });
     await day.look();
     assert.equal(day.tasks.length, 2);
     assert.equal(day.notices.filter((n) => /start tomorrow/.test(n)).length, 1);

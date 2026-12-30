@@ -46,12 +46,21 @@ describe('asked again before each start', () => {
 
 describe("the day's tokens", () => {
   it('no start could pass the limit: what runs holds its whole share', async () => {
-    const w = world(jobs(8), { dayTokens: 3000, runTokens: 1400 });
+    let asked = 0;
+    const w = world(jobs(8), {
+      dayTokens: 3000,
+      runTokens: 1400,
+      read: async () => {
+        asked++;
+        await new Promise((r) => setTimeout(r, 20));
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+    });
     await w.jobs.tick();
     assert.equal(w.reviews.tokensSince(day), 2800, 'two run');
     await w.jobs.idle();
     // 1000 used by each: after two, 2000 and a share of 1400 would pass 3000.
-    assert.deepEqual([w.tasks.length, w.reviews.tokensSince(day)], [2, 2000]);
+    assert.deepEqual([asked, w.reviews.tokensSince(day)], [2, 2000]);
     assert.match(w.row(3)!.note!, /tokens of today's reviews are used up/);
   });
 

@@ -53,15 +53,15 @@ export function startReviews(store: Store): () => void {
         : subscriptionHeld(allowanceReadings(home), now.getTime())
           ? "the Claude subscription's limit is nearly used up"
           : null,
-    here: () => {
-      if (readConfig(home).autoReview === false) return false;
+    barred: async () => {
+      if (readConfig(home).autoReview === false) return 'reviews are switched off (config autoReview)';
       try {
         store.assertActiveCoordinator();
       } catch (e) {
-        if (e instanceof CoordinatorAuthorityError) return false; // only the active main reviews
+        if (e instanceof CoordinatorAuthorityError) return 'another base is the active one'; // only the main one reviews
         throw e;
       }
-      return githubLimit.spare();
+      return (await githubLimit.spare()) ? null : "GitHub's hourly limit is nearly used up";
     },
     notify: (message, level) => store.addBrief(message, new Date(), undefined, { level }),
     language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
