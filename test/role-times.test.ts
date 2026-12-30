@@ -234,12 +234,14 @@ test('F-192-T04: the reviewer is seen by a verdict NERV recorded; one that hangs
     reviews.ask({ repo: 'alpha', pr, head: MAIN, base: 'main', class: 'design', builders: ['x'] }, when).id;
   const begin = (id: number, when: Date) => reviews.begins(id, { reader: `r${id}`, model: 'm', why: 'w' }, when);
   assert.deepEqual(last(), NONE);
+  reviews.looks(at(11, 55));
+  reviews.looked(null, at(11, 55));
   const first = ask(1, at(9));
   begin(first, at(9, 1));
   reviews.says(first, `r${first}`, { verdict: 'APPROVE', findings: [], tokens: 1 }, at(9, 5));
   assert.equal(last().result, 'unproven', 'its verdict is not on the pull request');
   reviews.mark(first, 'posted', at(9, 6));
-  assert.deepEqual([last().result, last().at], ['done', at(9, 5).toISOString()]);
+  assert.deepEqual([last().result, last().at], ['done', at(11, 55).toISOString()], 'as old as its last look');
   const waits = ask(2, at(10, 30));
   assert.deepEqual([last().result, last().since], ['late', at(11, 30).toISOString()]);
   begin(waits, at(10, 45));
@@ -249,6 +251,49 @@ test('F-192-T04: the reviewer is seen by a verdict NERV recorded; one that hangs
     begin(waits, at(11, i));
   }
   assert.equal(last().result, 'failed');
+});
+
+test('F-192-T04: a reviewer that did not look for ten days is late with its reason, and it is told once', () => {
+  const { db } = base();
+  const reviews = new PrReviews(db);
+  const stall = () => roleStalls(read(db)).filter((s) => s.key === 'role:reviewer');
+  const early = new Date(NOW.getTime() - 240 * HOUR);
+  reviews.looks(early);
+  reviews.looked(null, early);
+  const { id } = reviews.ask(
+    { repo: 'alpha', pr: 1, head: MAIN, base: 'main', class: 'design', builders: ['x'] },
+    early,
+  );
+  reviews.begins(id, { reader: 'r', model: 'm', why: 'w' }, early);
+  reviews.says(id, 'r', { verdict: 'APPROVE', findings: [], tokens: 1 }, early);
+  reviews.mark(id, 'posted', early);
+  for (const hour of [9, 11]) {
+    reviews.looks(at(hour));
+    reviews.looked('reviews are switched off (config autoReview)', at(hour));
+  }
+  const last = read(db).roles['reviewer']!;
+  assert.deepEqual([last.result, last.at], ['late', early.toISOString()]);
+  assert.equal(roleState(role('reviewer'), last, NOW), 'late');
+  assert.deepEqual(stall()[0]!.what, ['reviewer', 'late', 'reviews are switched off (config autoReview)']);
+  const line = (language: 'en' | 'it') =>
+    stallLine({ ...stall()[0]!, since: stall()[0]!.since! }, language, { now: NOW, timeZone: 'UTC' });
+  assert.match(line('en'), /^Reviewer: did not start in its time, since .*: reviews are switched off/);
+  assert.match(line('it'), /^Revisore: non è partito in tempo, da .*: le revisioni sono spente/);
+  // One that never made a whole look is late too, once its time has passed.
+  const never = base();
+  new PrReviews(never.db).looks(at(10));
+  assert.equal(read(never.db).roles['reviewer']!.result, 'late');
+});
+
+test('F-256-T15: every role with a time turns late when that passes, whatever its record says', () => {
+  const { db } = base();
+  const reviews = new PrReviews(db);
+  reviews.looks(at(10));
+  reviews.looked(null, at(10));
+  assert.deepEqual([role('reviewer').seen!.within, read(db).roles['reviewer']!.result], [1, 'late']);
+  for (const r of ROLES.filter((x) => x.seen?.within && !x.step && x.by?.length))
+    for (const result of ['done', 'found'] as const)
+      assert.equal(roleState(r, { ...NONE, at: at(0).toISOString(), result }, NOW), 'late', r.id);
 });
 
 test('F-256-T19: the keeper of the machine counts by what each reading kept; the projects do not see its rows', () => {
