@@ -5,7 +5,7 @@
  * which runs it. Nothing runs here. What cannot be read says why. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -27,6 +27,9 @@ const OWN = 'docs/rules-enforced.json';
 const SHARED = 'tools/rules-enforced.json';
 /** The procedure pages the harness's check reads when a project names none. */
 const PAGES = ['docs/BACKLOG-RULES.md', 'docs/backlog/*.md', 'docs/agents/*.md'];
+
+/** The first line of a page a tool writes, as the harness's check reads it. */
+const WRITTEN_BY = /^<!--\s*(?:generated|written) by `?([\w./-]+\.m?[jt]s)\b/i;
 
 type Read = Pick<Extract<ProjectRules, { commit: string }>, 'commit' | 'counts' | 'rules' | 'procedures'>;
 
@@ -76,14 +79,18 @@ async function readProject(git: (...args: string[]) => Promise<string>, commit: 
       await writeFile(join(root, path), await show(path));
     }
     ({ list } = enforced(root, stamp, agents));
-    const rulePages = new Set(list.map((r) => r.file));
-    if (shared['procedures'])
-      procedures = count(
-        procedureAnswers(
-          root,
-          pages.filter((p) => !rulePages.has(p)),
-        ).list.map((l) => behindOf(l.entry)),
-      );
+    if (shared['procedures']) {
+      // As the check: the rule pages have answers of their own; the notes of one release and a page its tool writes hold
+      // no lasting instruction.
+      const lasting: string[] = [];
+      for (const p of pages) {
+        if (p === agents || p.startsWith('docs/apply/') || /^docs\/agents\/areas([^/]*|\/.*)\.md$/.test(p)) continue;
+        const tool = WRITTEN_BY.exec(await readFile(join(root, p), 'utf8'))?.[1];
+        if (tool && paths.includes(tool) && (await show(tool)).includes(p)) continue;
+        lasting.push(p);
+      }
+      procedures = count(procedureAnswers(root, lasting).list.map((l) => behindOf(l.entry)));
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

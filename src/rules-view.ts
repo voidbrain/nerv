@@ -43,7 +43,7 @@ export type RulesMapView =
 /** The live index reads every project several times an hour: an older reading says nothing about now. */
 const OLD_MS = 2 * 3_600_000;
 
-export type RuleProblem = 'unread' | 'old' | 'open' | 'ci-red' | 'ci-unknown';
+export type RuleProblem = 'unread' | 'old' | 'open' | 'uncounted' | 'ci-red' | 'ci-unknown';
 
 /** What keeps a project from being green, the first the gravest; empty when it is. */
 export function notGreen(p: ProjectRules, now: Date): RuleProblem[] {
@@ -52,6 +52,7 @@ export function notGreen(p: ProjectRules, now: Date): RuleProblem[] {
   const ci = p.ci?.state ?? 'unknown';
   return [
     ...(openRules(p) ? (['open'] as const) : []),
+    ...(p.procedures ? [] : (['uncounted'] as const)),
     ...(ci === 'fine' ? [] : ci === 'overdue' ? (['ci-red'] as const) : (['ci-unknown'] as const)),
     ...(old ? (['old'] as const) : []),
   ];

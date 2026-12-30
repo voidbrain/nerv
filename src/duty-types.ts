@@ -24,6 +24,7 @@ export const FINDING_KINDS = [
   'late-reviews',
   'coverage',
   'steps-not-closed',
+  'real-hours',
   'idle-prs',
   'security-alerts',
   'folders-left',

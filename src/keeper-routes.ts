@@ -67,6 +67,10 @@ export const ROUTES: Record<FindingKind, Route> = {
   'late-reviews': { brief: 'Do the review that is late, as its page says, and commit its dated result.' },
   coverage: { brief: 'Measure the coverage as the coverage guide says and commit the new table.' },
   'job-friction': { brief: 'Remove the cause named, in the script or brief that makes jobs repeat it.' },
+  'real-hours': {
+    brief:
+      'Write the real hours of the named closed steps, as their jobs recorded them, or why nobody knows them. Never guess one.',
+  },
   'steps-not-closed': {
     byItself: 72,
     brief:

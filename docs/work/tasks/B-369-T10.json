@@ -4,10 +4,11 @@
   "parent": "B-369",
   "title": "The queue's MCP test starts the CLI three times, not five, to stay under the Windows limit",
   "goal": "A slow Windows runner does not fail a run for the starts of one test",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Seen 2026-12-28 in CI on #2953: test/mcp-queue-join.test.ts passed its 60 s limit on Windows (76.2 s for the file); the same head passed on the next run",
-    "2026-12-28: two reads of the queue by a new CLI process are gone: the open MCP session shows the open step, and the last read the finished one. On this Mac, four runs in pairs: 2.7 to 5.2 s before, 1.4 to 2.5 s after, about half each time. What it checks is the same. Left: nothing measured on Windows yet beyond CI's next runs; if it passes the limit again, it gets a limit of its own"
+    "2026-12-28: two reads of the queue by a new CLI process are gone: the open MCP session shows the open step, and the last read the finished one. On this Mac, four runs in pairs: 2.7 to 5.2 s before, 1.4 to 2.5 s after, about half each time. What it checks is the same. Left: nothing measured on Windows yet beyond CI's next runs; if it passes the limit again, it gets a limit of its own",
+    "2026-12-29, closed (derived closing, F-034-T02): #2959 merged 2026-12-28, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +37,10 @@
     {
       "pr": 2959,
       "note": "built"
+    },
+    {
+      "pr": 3033,
+      "note": "derived closing 2026-12-29"
     }
   ],
   "areas": [
