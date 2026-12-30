@@ -34,7 +34,12 @@
     "estimateAgentHours": 0.25
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

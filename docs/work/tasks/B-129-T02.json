@@ -35,7 +35,12 @@
     "ownerHours": 0
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "reworded"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ],

@@ -32,7 +32,12 @@
     "estimateAgentHours": 0.25
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]

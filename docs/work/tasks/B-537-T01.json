@@ -43,6 +43,10 @@
     {
       "pr": 2396,
       "note": "draft: failing test and fix"
+    },
+    {
+      "pr": 3127,
+      "note": "closed"
     }
   ],
   "areas": [
