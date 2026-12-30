@@ -11,7 +11,8 @@
     "Tests updated for the removed surfaces; Italian and English; axe clean",
     "Owner 2026-12-05 in chat: \"order? dont become a view in steps?\" (owner yes): the Order tab is retired; the List view (F-164-T58) is the order, moved in place. Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
     "2026-12-08 (queue 2): drag in Graph, Matrix, Tree and List needs the Bricks graph (bx-work-graph handleTemplate), which NERV adopts in F-164-T48; this step waits on it. Question for the owner before it is built: this step says NERV stops editing the solution order, while F-185-T02 (2026-12-08) writes queues and Parked into that same order file through the reorder draft; keep NERV's reorder job for queues and Parked only, or move them elsewhere?",
-    "Owner 2026-12-08 in chat, choice A (\"a\"): queues and parked live in the Coordinator's docs/solution-positions.json beside now and areas, written by the same batched reorder PR behind the Orange card; the old docs/solution-order.json retires and NERV stops writing it (coordinator:F-040-T03 moves them; coordinator:F-040-T02 superseded)"
+    "Owner 2026-12-08 in chat, choice A (\"a\"): queues and parked live in the Coordinator's docs/solution-positions.json beside now and areas, written by the same batched reorder PR behind the Orange card; the old docs/solution-order.json retires and NERV stops writing it (coordinator:F-040-T03 moves them; coordinator:F-040-T02 superseded)",
+    "2026-12-30, two plans disagree. This step removes the Order tab (owner, 2026-12-05 and choice A of 2026-12-08); F-279-T01, planned on 2026-12-30, rebuilds the same tab to show the areas. The old list itself goes with F-279-T02 and coordinator:F-025-T04, not here. Question for the owner before either is built: does the Order tab go, or does it stay and show the areas?"
   ],
   "dependsOn": [
     "F-164-T41",
@@ -74,6 +75,11 @@
       "step": "F-164-T44",
       "kind": "distinct",
       "why": "T44 is the drag gesture on each view; this step retires the Order tab and the Arrange switch once drag and the move buttons replace them"
+    },
+    {
+      "step": "F-279-T01",
+      "kind": "contradicts",
+      "why": "this step removes the Order tab, F-279-T01 rebuilds it to show the areas: the owner says which"
     }
   ]
 }

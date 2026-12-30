@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T45",
+  "title": "The planner finds the open steps that a newer or finished step has overtaken",
+  "goal": "No old plan stays in the order after a newer one has replaced it",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"the 79 items pinned are all the 'clean the shit' steps? did they superseed some of the already planned? do we check this? who?\", and the same day: \"must check if closed / superated / superseed, not only the pinned ones.\" Nobody did: check:overlap reads only a step that is new or reworded, and nothing looks again when a step closes",
+    "Proposed, and decided when this step is built: the planner does it (src/planner.ts, src/planner-round.ts, src/keeper-roles.ts), not a new role. It already reads every plan each hour and says what comes next, and a plan that is overtaken is a wrong next step",
+    "It covers every open step of every project, not only the pins. A script finds the candidates each round, with no model: for each step closed or added since the last round, the nearest open steps of all projects (the comparison of tools/overlap.mjs, not a second one); each open step whose named files or merged pull requests say it may be built; and each pin of the coordinator's docs/solution-positions.json with nothing open. A pair already judged is not read again until one of the two changes",
+    "A model reads only those, both steps in full and what main holds, and answers one of: still right, done, overtaken, partly overtaken, in doubt, each with its evidence. An answer without evidence counts as in doubt, and what is in doubt stays open",
+    "The outcome is recorded: `relates` on the steps and a dated line, in one pull request of records for each repository; what is not covered moves into the newer step before the older one closes. A step built and waiting for its check is never closed this way, nor is a question to the owner answered; one asked twice is joined. A pin with nothing open is proposed for removal through the coordinator's own way of changing the order",
+    "The owner sees results, not candidates: how many steps closed as overtaken, by which, and the hours that left the plan, on the planner's line; in doubt only when he must choose between two plans. A round that could not read something says so",
+    "Failing tests first, with invented steps: an overtaken one, one that only sounds alike, one half covered, one across two projects, an owner question, a built one, a dead pin, and a pair already judged"
+  ],
+  "dependsOn": [
+    "F-256-T17"
+  ],
+  "resources": [
+    "src/planner.ts",
+    "src/planner-round.ts",
+    "src/keeper-roles.ts",
+    "tools/overlap.mjs",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2026-12-30: the comparison and the hourly round exist; new are the memory of judged pairs, the reading and the records it writes in each repository. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3.5
+  },
+  "prs": [],
+  "relates": [
+    {
+      "step": "F-256-T29",
+      "kind": "distinct",
+      "why": "T29 makes the queues follow the planner's order; this step takes out of that order what a newer plan has replaced"
+    }
+  ]
+}

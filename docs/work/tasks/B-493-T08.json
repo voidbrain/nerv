@@ -52,5 +52,12 @@
   ],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-493-T01",
+      "kind": "supersedes",
+      "why": "its last condition is the evidence this step records"
+    }
   ]
 }

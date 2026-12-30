@@ -6,7 +6,9 @@
   "goal": "Workshop list rows, tree rows and other views on the Bricks card and row",
   "status": "planned",
   "acceptance": [
-    "The List, tree rows, search, agenda, arranger and Now lane use the bx-step-card row; Your turn and the Gantt, timeline and calendar blocks use the same card sizes; the Prioritise checkbox moves to the card selection (selectedIds, selectionToggle)"
+    "The List, tree rows, search, agenda, arranger and Now lane use the bx-step-card row; Your turn and the Gantt, timeline and calendar blocks use the same card sizes; the Prioritise checkbox moves to the card selection (selectedIds, selectionToggle)",
+    "2026-12-30, taken over from F-178-T13 and F-178-T14: the List, Your turn, the Tree rows, the Now lane, the arranger and the Runway draw each step as the bx-step-card row, with the project icon and name, ID, kind, title with the search marks, area colour and name, hours, state and the why words; session controls stay beside the row. The Runway counts here only while its own Bricks card (F-164-T31) does not draw them",
+    "A browser test for each place, committed failing first; Italian and English; axe; NERV's own step markup and its CSS for these places go. F-201-T02 waits for this step"
   ],
   "dependsOn": [
     "F-235-T04"
@@ -26,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "4.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. 2026-12-30: half an hour added for the Runway, which F-178-T14 held. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 4.5
   },
   "category": "code",
   "prs": [
@@ -40,5 +42,17 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-178-T13",
+      "kind": "supersedes",
+      "why": "the List and Your turn rows on the Bricks card"
+    },
+    {
+      "step": "F-178-T14",
+      "kind": "supersedes",
+      "why": "the Tree rows, the Now lane, the arranger and the Runway on the Bricks row"
+    }
   ]
 }
