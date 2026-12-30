@@ -46,13 +46,14 @@ export async function handleStatusRoutes(c: RouteContext): Promise<boolean> {
     });
   } else if (req.method === 'GET' && path === '/api/doctor') {
     const language = await pageLanguage(store, options.language);
+    const refresh = c.url.searchParams.get('refresh') === '1';
     reply(200, {
       name: 'NERV Agency',
       mode: 'local-core',
       build,
       revisionSkew: checkRevisionSkew(build),
       ...(options.base ? { base: options.base } : {}),
-      ...(await store.doctor()),
+      ...(await store.doctor(refresh ? { refresh: true } : undefined)),
       update: await statusUpdate(),
       remoteWorkers: 'not implemented',
       language,
