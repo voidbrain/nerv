@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { localClock } from './brief.ts';
 import { localInstant } from './dates.ts';
+import { processGone, SELF } from './process-gone.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /** F-256-T03: the owner's general schedule: its store, its time rules and the decision to start a run. */
@@ -229,8 +230,10 @@ const view = (r: Stored): ScheduleRow => ({
   created: r.created,
 });
 
-/** Beside a pending run: this process of NERV works on it. Another mark is of one that is gone. */
-const BEGUN = `begun by ${randomUUID()}`;
+/** Beside a pending run: the process of NERV that works on it, and when that process started. */
+const BEGUN = `begun by ${SELF.join(' ')}`;
+/** Nobody can tell whether a round goes on: after this long that is said. */
+const UNKNOWN_MS = 3_600_000;
 /** Beside a run that a stop cut off, until its role has heard of it. */
 const CUT = 'cut off';
 /** Why a run that a stop of NERV cut off has failed. */
@@ -238,8 +241,12 @@ export const CUT_OFF = 'NERV stopped while it worked';
 
 export class Schedules {
   private readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) {
+  private readonly gone: typeof processGone;
+  /** The rounds of which it was said that nobody can tell. */
+  private readonly unknown = new Set<string>();
+  constructor(db: DatabaseSync, gone = processGone) {
     this.db = db;
+    this.gone = gone;
     db.exec(`CREATE TABLE IF NOT EXISTS schedules(id TEXT PRIMARY KEY,name TEXT NOT NULL,job TEXT NOT NULL,when_ TEXT NOT NULL,time_zone TEXT NOT NULL,state TEXT NOT NULL,next_at TEXT,created TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS schedule_runs(schedule_id TEXT NOT NULL REFERENCES schedules(id),slot TEXT NOT NULL,state TEXT NOT NULL,reason TEXT,late INTEGER NOT NULL,created TEXT NOT NULL,PRIMARY KEY(schedule_id,slot));`);
   }
@@ -349,18 +356,34 @@ export class Schedules {
   }
 
   /**
-   * A run that an earlier process began was cut off by its stop: it may have done part of its work, so it has failed and
-   * is never repeated. Before anything is started, so that it holds no later turn.
+   * A run whose process has ended was cut off: it may have done part of its work, so it has failed and is never repeated.
+   * Before anything is started, so that it holds no later turn. One that another process works on is left alone: the
+   * scheduler and the roles are two processes, and during an update there are two NERVs.
    */
   private cutOff(): void {
-    this.db
+    const others = this.db
       .prepare(
-        "UPDATE schedule_runs SET state='failed',reason=? WHERE state='pending' AND reason LIKE 'begun%' AND reason<>?",
+        `SELECT r.schedule_id AS id,r.slot,r.reason,r.created,s.name FROM schedule_runs r JOIN schedules s ON s.id=r.schedule_id
+         WHERE r.state='pending' AND r.reason LIKE 'begun by %' AND r.reason<>?`,
       )
-      .run(CUT, BEGUN);
+      .all(BEGUN) as { id: string; slot: string; reason: string; created: string; name: string }[];
+    for (const { id, slot, reason, created, name } of others) {
+      const [pid = NaN, started = NaN] = reason.slice('begun by '.length).split(' ').map(Number);
+      const gone = this.gone([pid, started]);
+      if (gone)
+        this.db
+          .prepare(
+            "UPDATE schedule_runs SET state='failed',reason=? WHERE schedule_id=? AND slot=? AND state='pending'",
+          )
+          .run(CUT, id, slot);
+      const key = `${id} ${slot}`;
+      if (gone !== null || this.unknown.has(key) || Date.now() - Date.parse(created) < UNKNOWN_MS) continue;
+      this.unknown.add(key);
+      console.error(`${name}: whether its round of ${slot} still goes on cannot be read, so its next turns wait.`);
+    }
   }
 
-  /** The runs of one of NERV's own schedules that are to be done now, marked as begun, and those cut off since it last asked. */
+  /** The runs of one of NERV's own schedules that this process is to do now, marked as begun, and those cut off since it last asked. */
   begin(id: string): { due: ScheduleRun[]; cut: ScheduleRun[] } {
     return transaction(this.db, () => {
       this.cutOff();
@@ -369,7 +392,7 @@ export class Schedules {
       mark.run(BEGUN, id, 'pending', null);
       mark.run(CUT_OFF, id, 'failed', CUT);
       return {
-        due: own.filter((r) => r.state === 'pending'),
+        due: own.filter((r) => r.state === 'pending' && (r.reason === null || r.reason === BEGUN)),
         cut: own.filter((r) => r.state === 'failed' && r.reason === CUT),
       };
     });
