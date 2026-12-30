@@ -48,13 +48,13 @@ export interface ReviewTask {
 
 const run = promisify(execFile);
 
-/** The PR's files at its head in `folder/files` and its diff in `folder/change.diff`; no Git folder, link or hook goes along. */
+/** The PR's files at its head, for the reader; it answers with the names of those that changed. They stand in `folder/files` and its diff in `folder/change.diff`; no Git folder, link or hook goes along. */
 export async function layOut(
   repoPath: string,
   task: Pick<ReviewTask, 'head' | 'from'>,
   folder: string,
   signal?: AbortSignal,
-) {
+): Promise<string[]> {
   const env = { ...(await repositoryGitEnvAsync(repoPath, undefined, signal)), GIT_LFS_SKIP_SMUDGE: '1' };
   const git = async (args: string[], more: NodeJS.ProcessEnv = {}) =>
     (
@@ -100,6 +100,9 @@ export async function layOut(
   // A link in the change is written as a file that names its target, so nothing leads out of the folder.
   await git(['-c', 'core.symlinks=false', 'checkout-index', '--all', '--quiet', `--prefix=${files}/`], index);
   rmSync(index.GIT_INDEX_FILE, { force: true });
+  return (await git(['diff', '--name-only', '--no-renames', '-z', task.from, task.head, '--']))
+    .split('\0')
+    .filter(Boolean);
 }
 
 const SCHEMA = {
@@ -173,9 +176,20 @@ export function readerArgs(folder: string, model: string): string[] {
   ];
 }
 
-const question = (t: ReviewTask) =>
+/** F-256-T20: what a person sees changes with these files. */
+const DRAWN = /\.(html|s?css|svg)$|^(web|projects)\/.*\.ts$|\.component\.ts$/;
+const UNSEEN = /(^|\/)(tests?|docs)\/|\.(spec|test)\.ts$/;
+
+const SEEN =
+  ' It also changes what a person sees, and you have no pictures, so read for the look as well: a part of Bricks (the ' +
+  'shared interface library) that is used without its theme or its styles, a part built by hand that Bricks or the ' +
+  "project has, a colour, size or space that is not a token, words that are cut off or are missing in one of the page's " +
+  'languages, things that touch or jump on a phone or on a computer, light or dark. The style guide is ' +
+  'files/docs/STYLE-GUIDE.md when the project has one.';
+
+export const question = (t: ReviewTask, changed: readonly string[]) =>
   `Pull request ${t.pr} of ${t.repo}, commit ${t.head}. Its title, as its author wrote it: ${JSON.stringify(t.title.slice(0, 300))}. ` +
-  `${LOOK[t.class]} Answer with this commit as head, your verdict and your findings.`;
+  `${LOOK[t.class]}${changed.some((f) => DRAWN.test(f) && !UNSEEN.test(f)) ? SEEN : ''} Answer with this commit as head, your verdict and your findings.`;
 
 /** The answer, read strictly: another commit, an unknown word or a missing part is no verdict. */
 export function readAnswer(answer: unknown, head: string): Omit<ReviewVerdict, 'tokens'> | null {
@@ -204,6 +218,7 @@ export interface ReaderOptions {
 export async function askReader(
   folder: string,
   task: ReviewTask,
+  changed: readonly string[],
   o: ReaderOptions,
 ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }> {
   const env = o.env ?? process.env;
@@ -237,7 +252,7 @@ export async function askReader(
       if ((out += part).length > OUTPUT_BYTES) end('the reader wrote too much');
     });
     child.stdin.on('error', () => undefined); // it ended: `close` says so
-    child.stdin.end(question(task));
+    child.stdin.end(question(task, changed));
     const over = (reason: string | null) => {
       clearTimeout(limit);
       o.signal.removeEventListener('abort', stop);
@@ -270,8 +285,8 @@ export async function review(
 ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }> {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-review-')));
   try {
-    await layOut(repoPath, task, folder, o.signal);
-    return await askReader(folder, task, o);
+    const changed = await layOut(repoPath, task, folder, o.signal);
+    return await askReader(folder, task, changed, o);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
