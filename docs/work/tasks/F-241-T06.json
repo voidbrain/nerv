@@ -4,7 +4,7 @@
   "parent": "F-241",
   "title": "The lander refuses a PR whose review class needs a review without a current APPROVE",
   "goal": "The lander refuses a PR whose review class needs a review without a current APPROVE",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner decision F-241-T04 (yes): tools/merge-when-green.mjs leaves out of a train a PR whose review class (F-241-T01) needs a review and has no current APPROVE (F-241-T05), and names it with the reason; classes none and quick land as today; tests for refused and landed PRs",
     "2026-12-30, Built on branch feat/review-gate. NERV's lander asks src/review-gate.ts before it starts and again just before each landing: a design or security change with no approval of its newest commit stays out, with one reason (no review yet, waiting, late, running, stuck, failed, changes requested, approval of another commit). None and quick land as today. An approval stays when only main was merged in and the change is the same. What cannot be read does not land.",
@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 3
+    "estimate": "0 h left",
+    "basis": "No actual: built over several pull requests without its own measure.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
