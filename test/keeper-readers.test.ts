@@ -104,6 +104,22 @@ test('F-256-T12: open rules of the project and of the harness are one finding un
     'tools/rules-enforced.json': '{"open":0,"openProcedures":88}',
   });
   assert.match(found((await cloneReadings(c.root, 'alpha'))['rules-open'])[0]!.what, /89 instructions/);
+  // A check of the harness that does not run in this project yet is open too, and says where its step stands.
+  c.write('alpha', {
+    ...project,
+    'docs/rules-enforced.json': '{"open":0,"notRunning":{"0badc0de":"F-001-T02"}}',
+    'tools/rules-enforced.json': '{"open":0}',
+  });
+  const [waits] = found((await cloneReadings(c.root, 'alpha'))['rules-open']);
+  assert.match(
+    waits?.what ?? '',
+    /^1 check that does not run here yet; notRunning in docs\/rules-enforced\.json names its step\.$/,
+  );
+  c.write('alpha', { 'docs/rules-enforced.json': '{"open":2,"notRunning":{"0badc0de":"F-001-T02"}}' });
+  const [both] = found((await cloneReadings(c.root, 'alpha'))['rules-open']);
+  assert.match(both!.what, /^2 rules with no check and nobody who judges\. 1 check that/);
+  c.write('alpha', { 'docs/rules-enforced.json': '{"open":0,"notRunning":3}' });
+  assert.ok(unread((await cloneReadings(c.root, 'alpha'))['rules-open']));
   c.write('alpha', { 'tools/rules-enforced.json': '{"open":0,"openProcedures":"few"}' });
   assert.ok(unread((await cloneReadings(c.root, 'alpha'))['rules-open']));
   c.write('alpha', project);
