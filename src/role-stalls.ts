@@ -1,7 +1,7 @@
 /**
  * F-256-T15: a role that is late, stuck or not proven is told to the owner by the stall watch (src/stall-watch.ts), with
  * its since. That watch has its own timer, and is neither the scheduler nor the keepers: they cannot tell that they
- * stopped. NERV itself down stays unseen here (F-256-T13). Plain TypeScript.
+ * stopped. NERV itself down stays unseen here (F-256-T30). Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { RepairLimits } from './config-switches.ts';

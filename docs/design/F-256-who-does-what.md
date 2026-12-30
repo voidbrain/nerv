@@ -19,7 +19,7 @@ A step higher needs the reason why the one below it cannot do it.
 Owner, the same day: "considering all the procedures, checks, logic, code, scope, do we have all the scopes roles / pilots needed?" and "approve all, implement all, enforce all".
 
 - **A role is filled only when something carries it out and a check, a schedule, a record or a keeper sees it done.** A role that is only written down is a wish. It stays open, with the step that will fill it, and is never green. When that step closes and still nothing carries the role out, the check refuses it.
-- **A role can be open in part.** The project keepers look, and do not give the outcomes yet; the reviews of a project are kept in time, and not yet one for each pull request. Calling these filled would hide the half that is missing.
+- **A role can be open in part.** The project keepers look and give the outcomes, and nobody outside NERV sees yet that NERV itself is down (F-256-T30); each pull request that needs a review gets one, and security and interface have no reader of their own yet (F-256-T20). Calling these filled would hide the half that is missing.
 - **The one who does is not the one who judges.** A pilot never reviews its own work, the keeper never confirms its own answer, the estimator never checks its own proposal.
 - **The harness holds what all projects share, and a project only its own.** The same rule in two places drifts apart.
 - **Scheduler and dispatcher are plain code and decide nothing.** What decides needs somebody who answers for it.
