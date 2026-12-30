@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxCard, BxDisclosure, BxToggle } from '@voidbrain/bricks/components';
+import { BxButton, BxCard, BxDisclosure, BxToggle } from '@voidbrain/bricks/components';
 import {
   deviceLine,
   pairingRefusal,
@@ -51,7 +51,7 @@ const ANSWER_MS = 20_000;
  */
 @Component({
   selector: 'nerv-settings-panel',
-  imports: [BxDisclosure, BxToggle, BxCard],
+  imports: [BxButton, BxDisclosure, BxToggle, BxCard],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().stTitle" headingId="dash-settings" id="settings">
       <div class="cols">
@@ -100,8 +100,17 @@ const ANSWER_MS = 20_000;
             </span>
           </div>
           <p class="meta" data-testid="st-sync">{{ w().sync(SYNC_THRESHOLD) }}</p>
-          @if (sources()) {
-            <p class="meta" data-testid="st-sources">{{ sources() }}</p>
+          @if (sources().length) {
+            <div class="meta actions" data-testid="st-sources">
+              @for (s of sources(); track s.key) {
+                <span class="actions" [attr.data-source]="s.key">
+                  {{ s.text }}
+                  @if (s.overridden) {
+                    <bx-button class="nerv-act" type="button" size="sm" [attr.data-clear-override]="s.key" [disabled]="off()" [ariaLabel]="t().stUseCommon + ': ' + s.label" (pressed)="clearOverride(s)">{{ t().stUseCommon }}</bx-button>
+                  }
+                </span>
+              }
+            </div>
           }
           @if (isMain()) {
             <label><input type="checkbox" data-testid="st-every-base" [checked]="everyBase()" [disabled]="off()" (change)="everyBase.set($any($event.target).checked)" /> {{ t().stEveryBase }}</label>
@@ -506,6 +515,21 @@ export class SettingsPanel {
     } catch (e) {
       const partly = saved.length ? this.w().partly(saved.join(', ')) + ' ' : '';
       this.saveNote.set({ tone: 'danger', text: partly + (e as Error).message });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async clearOverride(item: ReturnType<typeof settingSources>[number]): Promise<void> {
+    if (this.off()) return;
+    this.busy.set(true);
+    this.saveNote.set(null);
+    try {
+      await this.ask('settings/common/overrides/' + encodeURIComponent(item.key), { method: 'DELETE' });
+      await Promise.all([this.readSaved(), this.loadCommon()]);
+      this.saveNote.set({ tone: 'ok', text: this.w().cleared(item.label) });
+    } catch (e) {
+      this.saveNote.set({ tone: 'danger', text: (e as Error).message });
     } finally {
       this.busy.set(false);
     }

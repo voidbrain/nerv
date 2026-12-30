@@ -75,8 +75,8 @@ describe('F-170-T04 a baseline', () => {
   it("copies the forecast: each open step's landing and hours, and whether the goal holds it", () => {
     const f = {
       items: [
-        { id: 'alpha:A', end: new Date(2030, 0, 8, 12).getTime(), lane: 'agent' },
-        { id: 'beta:B', end: new Date(2030, 0, 9, 19, 15).getTime(), lane: 'owner' },
+        { id: 'alpha:A', workEnd: new Date(2030, 0, 8, 12).getTime(), lane: 'agent' },
+        { id: 'beta:B', workEnd: new Date(2030, 0, 9, 19, 15).getTime(), lane: 'owner' },
       ],
     } as unknown as Forecast;
     const nodes = [

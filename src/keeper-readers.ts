@@ -4,8 +4,8 @@
  * and at night the count of the coding jobs. What fails is a reading that says so. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
-import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finishedFolders } from './finished-folders.ts';
 import type { GitFolder } from './git-panel.ts';
@@ -19,17 +19,20 @@ import {
   type ProjectReadings,
   type Reading,
 } from './keeper.ts';
-import { filesOf, inClone, mainOf, REPOSITORY } from './keeper-clones.ts';
+import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
+import { updaterHas } from './at-work.ts';
 import { serviceReading } from './keeper-service.ts';
+import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
-import { HOURS_LINES, hoursReading } from './step-actuals.ts';
+import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
+import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
+import { LandingRounds } from './landing-rounds.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
-const CLONES = join(homedir(), '.coordinator-index', 'clones');
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
 const VERSION = /^\d+\.\d+\.\d+$/;
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
@@ -112,8 +115,14 @@ async function realHours(clones: string, project: string, main: string): Promise
       throw e;
     },
   );
-  return hoursReading(lines, new Date());
+  const own = await inClone(clones, project, 'ls-tree', '--name-only', main, '--', REAL_HOURS);
+  const said = own ? (JSON.parse(await inClone(clones, project, 'show', `${main}:${REAL_HOURS}`)) as object) : {};
+  return hoursReading(lines, new Date(), 'through' in said ? String(said.through) : '');
 }
+
+/** What is found while somebody has it in hand. */
+const inHand = (r: Reading, has: boolean): Reading =>
+  has && 'found' in r && r.found.length ? { found: [], held: r.found.map((f) => f.subject) } : r;
 
 const cloneUnread = (unread: string): ProjectReadings => ({
   'finding-outcomes': { unread },
@@ -172,13 +181,15 @@ export interface KeeperSources {
   folders: () => readonly GitFolder[];
   /** The projects NERV works on, whatever the live index names. */
   known: () => string[];
+  /** F-192-T06: NERV's own database, where the lander's rounds are. */
+  db?: () => DatabaseSync;
   clones?: string;
   gh?: GhRun;
   now?: () => Date;
 }
 
 export function keeperReaders(sources: KeeperSources): KeeperReaders {
-  const { clones = CLONES, gh = ghLater, now = () => new Date() } = sources;
+  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date() } = sources;
   const failed = (why: string) => ({ state: 'failed' as const, reason: why });
   let health: LiveIndexHealthView = failed('It was not asked yet.');
   let gaps: LiveIndexGapsView = health;
@@ -205,19 +216,37 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
       return {
         ...(p ? healthReadings(p, now()) : indexUnread(silent)),
         ...(old ? cloneUnread(old) : await cloneReadings(clones, project)),
+        'approvals-open': old
+          ? { unread: old }
+          : await approvalReading(clones, project, health.state === 'ready' ? health.projects.map((x) => x.repo) : []),
         'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
         ...(looksAt(project).some((d) => d.id === 'service-behind')
-          ? { 'service-behind': old ? { unread: old } : await serviceReading(clones, project) }
+          ? {
+              'service-behind': old
+                ? { unread: old }
+                : inHand(
+                    await serviceReading(clones, project),
+                    !!sources.db && updaterHas(sources.db(), project, now()),
+                  ),
+            }
           : {}),
         'idle-prs': await gh([
           'api',
           `repos/voidbrain/${project}/pulls?state=open&sort=updated&direction=asc&per_page=100`,
           '--jq',
-          '[.[] | {number, updated_at}]',
+          PR_FIELDS,
         ]).then(
-          (out) => idlePrReading(JSON.parse(out), now()),
+          (out) => {
+            const list: unknown = JSON.parse(out);
+            const idle = idlePrReading(list, now());
+            if (!sources.db || 'unread' in idle) return idle;
+            return prReading(idle, openPrs(list, project), sources.db(), project, now());
+          },
           (e: unknown): Reading => ({ unread: `GitHub did not answer: ${reason(e)}` }),
         ),
+        landing: sources.db
+          ? landerReading(new LandingRounds(sources.db()).view(now()), project, now())
+          : { unread: 'The rounds of the lander cannot be read here.' },
         'folders-left': await folderReading(sources.folders(), project),
         ...(night ? { 'job-friction': await friction() } : {}),
       };

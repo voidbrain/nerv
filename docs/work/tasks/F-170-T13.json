@@ -77,6 +77,13 @@
     {
       "pr": 1798,
       "note": "Queue R3: skipped, waits on a Bricks release with F-029-T05"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
+  ],
+  "externalMet": [
+    "bricks:F-029-T05"
   ]
 }

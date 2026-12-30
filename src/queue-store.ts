@@ -23,7 +23,7 @@ import {
 } from './queues.ts';
 import { freeSkip, realSkip, RELEASED_NOTE, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
-import { measuredSpeed, stepHours } from './forecast.ts';
+import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
@@ -479,7 +479,7 @@ export class QueueStore {
     if (!runnable.length) throw new Error(`night ${queueName(queue)} has no open agent step among its drafts.`);
     const first = nightAfter(n, now.getTime());
     const placed = packNights(
-      runnable.map((id) => ({ id, hours: stepHours(node.get(id)!) })),
+      runnable.map((id) => ({ id, hours: plannedHours(node.get(id)!) })),
       n,
       first,
     );
@@ -1098,8 +1098,7 @@ export class QueueStore {
     notes.push(...first.skipped);
     // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
     // named and wait for the next batch, out of this one's Workshop-order picks.
-    const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
-    const hoursOf = (id: string) => (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio;
+    const hoursOf = (id: string) => (node.has(id) ? stepAgentHours(node.get(id)!) : 1);
     // F-185-T17: up to the queue's budget, measured from its past batches' reports.
     const budget = this.budget(queue).hours;
     const kept: string[] = [];
@@ -1156,7 +1155,7 @@ export class QueueStore {
     const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
-    // F-185-T23: capped by calibrated agent hours (the ratio of actual to estimated hours the forecast measures).
+    // F-185-T23: capped by the steps' planned agent hours.
     const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0);
     const fresh =
       lead.length && carried >= budget
@@ -1165,7 +1164,6 @@ export class QueueStore {
             taken,
             size: size - lead.length,
             hours: budget - carried,
-            ratio,
             unreleased: new Set(unreleased.keys()),
             tier: batchTier(lead.map((s) => node.get(s)?.tier)),
           });
@@ -1470,7 +1468,7 @@ export class QueueStore {
   jobPr(jobId: string, pr: number): void {
     this.db
       .prepare(
-        'UPDATE queue_steps SET pr = ? WHERE pr IS NULL AND (queue, batch, step) IN ' +
+        "UPDATE queue_steps SET pr = ? WHERE (pr IS NULL OR step LIKE '%:K-%') AND (queue, batch, step) IN " +
           '(SELECT queue, batch, step FROM queue_jobs WHERE job_id = ?)',
       )
       .run(pr, jobId);

@@ -254,15 +254,20 @@ CREATE TABLE kaji_outbox(id TEXT PRIMARY KEY, sortie_id TEXT NOT NULL, base TEXT
 CREATE TABLE kaji_outbox_approvals(id TEXT PRIMARY KEY, approval TEXT NOT NULL);
 CREATE TABLE kaji_outbox_pilots(id TEXT PRIMARY KEY, pilot TEXT NOT NULL);
 CREATE TABLE kaji_seen(base_id TEXT PRIMARY KEY, last_seen TEXT NOT NULL);
-CREATE TABLE keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL,PRIMARY KEY(project,kind,subject));
-CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(project,kind));
+CREATE TABLE keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL, held INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(project,kind,subject));
+CREATE TABLE keeper_proofs(project TEXT NOT NULL,kind TEXT NOT NULL,at TEXT NOT NULL,read TEXT NOT NULL,PRIMARY KEY(project,kind));
+CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL, main TEXT,PRIMARY KEY(project,kind));
 CREATE TABLE landing_notices(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
   level TEXT NOT NULL, message TEXT);
+CREATE TABLE landing_repairs(repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, asked TEXT NOT NULL, job INTEGER NOT NULL, owner TEXT, why TEXT NOT NULL, PRIMARY KEY(repo, pr));
+CREATE TABLE landing_rounds(repo TEXT PRIMARY KEY, started TEXT NOT NULL, ended TEXT, error TEXT, prs TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE landing_runs(repo TEXT PRIMARY KEY, pid INTEGER, born TEXT, prs TEXT NOT NULL, started TEXT NOT NULL, due TEXT NOT NULL, ended TEXT);
+CREATE TABLE landing_told(id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT NOT NULL);
 CREATE TABLE landings(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL,
   mode TEXT NOT NULL CHECK(mode IN ('one','train')), state TEXT NOT NULL, exit_code INTEGER, reason TEXT,
-  requested TEXT NOT NULL, updated TEXT NOT NULL, asked_by TEXT NOT NULL DEFAULT 'queue', gave_up INTEGER NOT NULL DEFAULT 0);
+  requested TEXT NOT NULL, updated TEXT NOT NULL, asked_by TEXT NOT NULL DEFAULT 'queue', gave_up INTEGER NOT NULL DEFAULT 0, merged_as TEXT, proof TEXT);
 CREATE TABLE lanes(id TEXT PRIMARY KEY, refs TEXT NOT NULL, runner TEXT NOT NULL,
       model TEXT NOT NULL, cap_usd REAL NOT NULL, until TEXT NOT NULL, expires TEXT, state TEXT NOT NULL,
       stop_reason TEXT, failures INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, card INTEGER NOT NULL DEFAULT 0,
@@ -286,6 +291,7 @@ CREATE TABLE lists (
   updated TEXT NOT NULL
 );
 CREATE TABLE live_index_cache(route TEXT NOT NULL, key TEXT NOT NULL, answer TEXT NOT NULL, snapshot TEXT, commit_sha TEXT, read_at TEXT NOT NULL, PRIMARY KEY(route, key));
+CREATE TABLE machine_samples(base TEXT NOT NULL,at TEXT NOT NULL,load REAL NOT NULL,cores INTEGER NOT NULL,free REAL,programs TEXT NOT NULL,PRIMARY KEY(base,at));
 CREATE TABLE milestones(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '');
 CREATE TABLE model_usage(id TEXT PRIMARY KEY, operation TEXT NOT NULL, started TEXT NOT NULL, record TEXT NOT NULL);
 CREATE TABLE notice_digests(day TEXT PRIMARY KEY, at TEXT NOT NULL);
@@ -324,6 +330,18 @@ CREATE TABLE pr_review_classes(
   subject TEXT PRIMARY KEY,
   class TEXT NOT NULL CHECK(class IN ('none','quick','design','security')),
   set_at TEXT NOT NULL);
+CREATE TABLE pr_review_looks(
+  id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT, tried TEXT NOT NULL, why TEXT, since TEXT, budget TEXT);
+CREATE TABLE pr_review_runs(
+  id INTEGER PRIMARY KEY, reader TEXT NOT NULL, review INTEGER NOT NULL, began TEXT NOT NULL, ended TEXT, tokens INTEGER NOT NULL);
+CREATE TABLE pr_reviews(
+  id INTEGER PRIMARY KEY, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, base TEXT NOT NULL,
+  class TEXT NOT NULL CHECK(class IN ('quick','design','security')), builders TEXT NOT NULL,
+  reader TEXT, model TEXT, why TEXT,
+  state TEXT NOT NULL CHECK(state IN ('waiting','running','approved','changes','failed','gone')),
+  tries INTEGER NOT NULL DEFAULT 0, asked TEXT NOT NULL, started TEXT, ended TEXT, note TEXT,
+  tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT,
+  UNIQUE(repo, pr, head, base));
 CREATE TABLE printed_parts(
   id TEXT PRIMARY KEY,
   file TEXT NOT NULL,
@@ -447,6 +465,8 @@ CREATE TABLE saved_photos(
    caption TEXT NOT NULL DEFAULT '',
    created TEXT NOT NULL
  );
+CREATE TABLE schedule_runs(schedule_id TEXT NOT NULL REFERENCES schedules(id),slot TEXT NOT NULL,state TEXT NOT NULL,reason TEXT,late INTEGER NOT NULL,created TEXT NOT NULL,PRIMARY KEY(schedule_id,slot));
+CREATE TABLE schedules(id TEXT PRIMARY KEY,name TEXT NOT NULL,job TEXT NOT NULL,when_ TEXT NOT NULL,time_zone TEXT NOT NULL,state TEXT NOT NULL,next_at TEXT,created TEXT NOT NULL);
 CREATE TABLE session_limit_targets (
   intent_id TEXT PRIMARY KEY REFERENCES resume_intents(id),
   agent TEXT NOT NULL,
@@ -525,6 +545,7 @@ CREATE TABLE threads(
   subject TEXT NOT NULL UNIQUE,
   labels TEXT NOT NULL DEFAULT '{}',
   created TEXT NOT NULL);
+CREATE TABLE updater_runs(id INTEGER PRIMARY KEY,unit TEXT NOT NULL,"from" TEXT NOT NULL,"to" TEXT NOT NULL,state TEXT NOT NULL,at TEXT NOT NULL,arrived TEXT,ended TEXT,why TEXT);
 CREATE TABLE watch_cursors(trigger_id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,sequence INTEGER NOT NULL);
 CREATE TABLE watch_notices(id TEXT PRIMARY KEY,sortie_id TEXT NOT NULL REFERENCES sorties(id),message TEXT NOT NULL,delivery_id TEXT UNIQUE REFERENCES deliveries(id));
 CREATE TABLE watch_runs(trigger_id TEXT NOT NULL,slot TEXT NOT NULL,sortie_id TEXT NOT NULL UNIQUE REFERENCES sorties(id),request TEXT NOT NULL,max_steps INTEGER NOT NULL,definition TEXT NOT NULL,state TEXT NOT NULL,created TEXT NOT NULL,started TEXT,finished TEXT,PRIMARY KEY(trigger_id,slot));

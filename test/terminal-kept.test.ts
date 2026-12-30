@@ -92,3 +92,10 @@ test('trimming to the limit keeps the newest bytes and their size', () => {
     ],
   );
 });
+
+test('B-647: ten thousand full lines, all that a page can hold, come back', () => {
+  const kept = new KeptOutput();
+  const lines = Array.from({ length: 10_000 }, (_, i) => `line ${i + 1} `.padEnd(120, '.'));
+  for (const line of lines) kept.add(buf(`${line}\r\n`), { cols: 120, rows: 30 });
+  assert.equal(kept.runs()[0]!.data.toString(), lines.map((line) => `${line}\r\n`).join(''));
+});

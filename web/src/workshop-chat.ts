@@ -65,6 +65,10 @@ import { showOlder } from './older-scroll.ts';
       gap: 8px;
       margin-block-end: 8px;
     }
+    /* Clear of the scroll bar of a window or page that ends at the right edge. */
+    bx-chat-popover {
+      margin-inline-end: 12px;
+    }
     /* On a phone the open chat lies over its round button, the only one that closes it. */
     @media (min-width: 480px) {
       .wc-close {
@@ -72,7 +76,7 @@ import { showOlder } from './older-scroll.ts';
       }
       /* Beside an open step panel, as wide as that is (--wg-sheet-room), while the window has room for both. */
       bx-chat-popover {
-        margin-inline-end: clamp(0px, var(--wg-sheet-room, 0px), 100vw - 26rem);
+        margin-inline-end: clamp(12px, var(--wg-sheet-room, 0px), 100vw - 26rem);
       }
     }
     .wc-start {

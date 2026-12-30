@@ -1,5 +1,5 @@
 // @ts-check
-// F-238-T15: with six or eight queues, or the plan widened, the River scrolls sideways. The head of the steps in no
+// F-238-T15: with six or eight queues, or the plan widened (since F-261-T01 by its dock's handle), the River scrolls sideways. The head of the steps in no
 // batch, with its Group by and its Flow or List switch, stays in the width in view from one end to the other, and the
 // side where more lies shows it (🧱 Bricks:F-033-T69). In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
@@ -47,7 +47,8 @@ for (const [language, queues] of /** @type {const} */ ([
           const { evaluate, until, page } = b;
           await fixture.open(b);
           await evaluate(AXE_SOURCE);
-          const wide = `document.querySelector('[data-testid="rv-plan-wide"] button')`;
+          const key = (/** @type {string} */ k) =>
+            `document.querySelector('bx-dock .bx-dock-width').dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true }))`;
           for (const width of [1440, 1920]) {
             await page('Emulation.setDeviceMetricsOverride', {
               width,
@@ -57,9 +58,9 @@ for (const [language, queues] of /** @type {const} */ ([
             });
             for (const plan of ['open', 'widened']) {
               const when = `${queues} queues at ${width} px, the plan ${plan}`;
-              const isWide = `!!document.querySelector('.rv-plan-wide')`;
+              const isWide = `document.querySelector('[data-testid="rv-plan"]').getBoundingClientRect().width > 400`;
               if ((await evaluate(isWide)) !== (plan === 'widened')) {
-                await evaluate(`${wide}.click()`);
+                await evaluate(key(plan === 'widened' ? 'End' : 'Home'));
                 await until(`${isWide} === ${plan === 'widened'}`, 5000);
               }
               await until(`${RIVER}.querySelectorAll('.bx-rv-head').length === ${queues}`, 15000);

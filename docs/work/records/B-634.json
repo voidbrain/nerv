@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-634",
-  "kind": "bug",
-  "title": "The needed and waits tags cover the hours of a step's card",
-  "priority": "P3",
-  "opened": "2026-12-27",
-  "reviewed": "2026-12-27"
-}

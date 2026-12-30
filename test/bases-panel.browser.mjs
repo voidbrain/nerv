@@ -163,15 +163,10 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       await evaluate(`${panel}.style.cssText = 'display:block;width:300px'`);
       await evaluate(`[...${panel}.querySelectorAll('[role="tab"]')][0].click()`);
       await until(`!!${map}`, 5000);
-      assert.deepEqual(
-        JSON.parse(
-          await evaluate(
-            `(() => { const m = ${panel}.getBoundingClientRect(); return JSON.stringify([...${map}.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < m.left - 1 || r.right > m.right + 1; }).map((b) => b.textContent.trim())); })()`,
-          ),
-        ),
-        [],
-        'the map fits 300 px',
-      );
+      const outside = `[...${map}.querySelectorAll('button')].filter((b) => { const m = ${panel}.getBoundingClientRect(), r = b.getBoundingClientRect(); return r.left < m.left - 1 || r.right > m.right + 1; }).map((b) => b.textContent.trim())`;
+      // The map draws itself again for the narrower column, a moment after it.
+      await until(`!${outside}.length`, 5000).catch(() => {});
+      assert.deepEqual(await evaluate(outside), [], 'the map fits 300 px');
       assert.equal(
         await evaluate(
           `(() => { const words = [...${map}.querySelectorAll('.bx-tm-label, .bx-tm-state')].map((w) => w.getBoundingClientRect()); return words.some((a, i) => words.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); })()`,

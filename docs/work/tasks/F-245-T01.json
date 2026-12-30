@@ -48,9 +48,16 @@
     {
       "pr": 2208,
       "note": "hold recorded"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "one-version"
+  ],
+  "externalMet": [
+    "project-harness:F-157-T01"
   ]
 }

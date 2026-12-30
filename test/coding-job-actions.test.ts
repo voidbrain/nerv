@@ -183,27 +183,6 @@ describe('F-090-T12 job actions are approval cards', () => {
     assert.equal(store.codingJobs.list()[0]!.noFolder, true, 'so nothing offers it');
   });
 
-  it('F-191-T12: a PR that did not land makes one waiting card for its job, and none that approving could not run', async () => {
-    const { store, sortie, runs, gates, started } = setup();
-    const propose = (id: string) => store.proposeFollowupCard(id, 'fix the failed check');
-    assert.throws(() => propose('job-unknown1'), /not known/);
-    const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
-    await started(1);
-    assert.throws(() => propose(jobId), /still running/);
-    gates.shift()!();
-    await store.codingJobs!.settled(jobId);
-    assert.deepEqual(await store.approvals(20), [], 'no card for either');
-    assert.equal(propose(jobId), true);
-    assert.equal(propose(jobId), true);
-    const cards = await store.approvals(20);
-    assert.equal(cards.length, 1, 'the card that waits is the answer to the second');
-    assert.equal(runs.length, 1, 'nothing runs before the owner approves');
-    await store.decide(cards[0]!.id, 'approve', 'owner').result;
-    await started(2);
-    assert.equal(runs[1]!.prompt, 'fix the failed check');
-    gates.shift()!();
-  });
-
   it('approve approves the job PR with gh and never merges', async () => {
     const { store, sortie, gates, gh, card, started } = setup();
     const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);

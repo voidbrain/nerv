@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { formatDate } from './dates.ts';
-import { activeDrain, drainFor, liveRunningJobs } from './eva-jobs.ts';
+import { activeDrain, drainFor, drainWaitsFor } from './eva-jobs.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { drainUntil } from './update-drain.ts';
 
@@ -42,7 +42,7 @@ export function drainNotices(
       sent++;
     }
     if (!drain || db.prepare('SELECT 1 FROM drain_notices WHERE drain=?').get(key)) return sent;
-    const jobs = liveRunningJobs(db);
+    const jobs = drainWaitsFor(db);
     if (!jobs.length) return sent;
     const until = drainUntil(
       Date.parse(drain.started),

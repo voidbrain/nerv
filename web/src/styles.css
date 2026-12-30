@@ -240,6 +240,10 @@ nerv-away-panel {
     --bx-toolbar-separator: transparent;
   }
 }
+/* The dock beside the River is as tall as the River's own row. */
+nerv-plan-column bx-dock {
+  --bx-dock-height: 100%;
+}
 /* How loud a fold's heading is. */
 :is(nerv-areas-panel, nerv-queues-panel, nerv-runway-panel, nerv-agenda-card .paste, nerv-timeline .tl-info) {
   --bx-disclosure-fg: var(--muted);

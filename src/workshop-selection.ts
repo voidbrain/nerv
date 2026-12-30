@@ -4,6 +4,7 @@
  * finish; a bulk action moves every selected step to one queue, parks or unparks them all in one positions draft, so
  * they reach the coordinator as one batched PR behind the Orange card. No framework.
  */
+import { landsHigh, type ForecastItem } from './forecast.ts';
 import { isOwnersStep } from './live-index.ts';
 import type { Positions } from './workshop-positions.ts';
 
@@ -57,13 +58,13 @@ export function selectionTotals(
     ownerKind?: string | null;
   }[],
   picked: readonly string[],
-  forecastEnds: readonly { id: string; endHigh: number }[],
+  items: readonly Pick<ForecastItem, 'id' | 'workEndHigh' | 'wait'>[],
 ): SelectionTotals {
   const ids = new Set(picked);
   const open = nodes.filter((n) => ids.has(n.id) && n.state !== 'done');
   const round = (h: number) => Math.round(h * 10) / 10;
   const owner = open.filter((n) => isOwnersStep(n));
-  const ends = forecastEnds.filter((f) => ids.has(f.id)).map((f) => f.endHigh);
+  const ends = items.filter((i) => ids.has(i.id)).map(landsHigh);
   return {
     steps: open.length,
     agentHours: round(open.filter((n) => !owner.includes(n)).reduce((t, n) => t + (n.remainingHours ?? 0), 0)),
@@ -95,4 +96,19 @@ export function positionsAfterBulk(positions: Positions, picked: readonly string
     queues: queues.filter((q) => q.length),
     parked: [...parked, ...picked],
   };
+}
+
+/** F-164-T13: the selection's bar: its steps, agent and owner hours, and the day it ends, or why no day is said. */
+export function selectionText(
+  s: ReturnType<typeof selectionTotals>,
+  t: Record<'wgPicked' | 'wgHours' | 'wgRecapOwner' | 'wgPickFinish', string>,
+  day: (at: number) => string,
+  noDate: string,
+): string {
+  return [
+    t.wgPicked.replace('{n}', String(s.steps)),
+    ...(s.agentHours ? [`${s.agentHours} ${t.wgHours}`] : []),
+    ...(s.ownerHours ? [t.wgRecapOwner.replace('{h}', String(s.ownerHours))] : []),
+    ...(s.finish === null ? [] : [noDate || t.wgPickFinish.replace('{d}', day(s.finish))]),
+  ].join(' · ');
 }

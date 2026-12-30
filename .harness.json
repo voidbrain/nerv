@@ -1484,11 +1484,6 @@
         "reason": "The check of a pair's evidence; it is used when a pair qualifies, and none has yet"
       },
       {
-        "file": "tools/gauntlet.mjs",
-        "name": "withGauntletSettings",
-        "reason": "Gives a test its own ledger instead of the live one"
-      },
-      {
         "file": "tools/post-review.mjs",
         "name": "parseComment",
         "reason": "The other half of the review comment's form: a test writes one and reads it back"

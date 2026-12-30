@@ -21,8 +21,10 @@ const OCCLUDED = {
   '.sections':
     'the open Misato popup overlays the rows below it (further down at phone width); the closed-panel axe measures their contrast',
 };
-const AXE = axeRun('nerv-models-panel', OCCLUDED);
-const AXE_CLOSED = axeRun('nerv-models-panel');
+// The map of the routes below them: test/models-panel.browser.mjs measures its contrast, open and closed.
+const MAP = { 'bx-topology-map': 'measured there by textContrast', '.mr-cols': 'scrolls in its box; same' };
+const AXE = axeRun('nerv-models-panel', { ...OCCLUDED, ...MAP });
+const AXE_CLOSED = axeRun('nerv-models-panel', MAP);
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 const MISATO = 'nerv-models-panel [data-role="misato"]';

@@ -9,21 +9,16 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { pinClock } from './fixtures/clock.mjs';
-import { riverMock, stackAll } from './fixtures/river-mock.mjs';
+import { BANDS, riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
 const NO_FINDINGS = { violations: [], undecided: [] };
-/** What each queue's bands say, with the words of their labels. */
-const BANDS = `Object.fromEntries([...document.querySelectorAll('[data-testid="wg-river"] bx-batch-band')].map((b) => [
-  b.dataset.batchId,
-  [b.textContent, ...[...b.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label'))].join(' | '),
-]))`;
-
 for (const [language, words] of /** @type {const} */ ([
   [
     'en',
@@ -74,6 +69,7 @@ for (const [language, words] of /** @type {const} */ ([
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
+        ...measuredSteps(),
         step('alpha:F-001-T01', 1),
         step('beta:F-010-T01', 2),
         step('alpha:F-001-T02', 3),
@@ -583,7 +579,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
             const found = `document.querySelector('[data-testid="rv-found"]').textContent`;
             await until(`${found}.includes('F-001-T${step}')`, 5000);
             assert.doesNotMatch(await evaluate(found), words.about);
-            const panel = `document.querySelector('[data-testid="rv-panel"]').textContent.replace(/\\s+/g, ' ')`;
+            const panel = `document.querySelector('[data-panel="batch"]').textContent.replace(/\\s+/g, ' ')`; // F-261: the dock's bar names its queue, once
             await until(`${panel}.includes('Q-0${queues[0]}')`, 5000);
             assert.doesNotMatch(await evaluate(panel), words.next);
             await evaluate(AXE_SOURCE);

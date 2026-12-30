@@ -56,6 +56,10 @@
     {
       "pr": 2016,
       "note": "skip recorded; waits on bricks:F-062-T01"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
@@ -67,5 +71,8 @@
       "kind": "overlaps",
       "why": "F-178-T11 makes NERV's Bricks interim list only go down; this step points the template's check at Bricks' role map once it ships, which T11 can then build on"
     }
+  ],
+  "externalMet": [
+    "bricks:F-062-T01"
   ]
 }

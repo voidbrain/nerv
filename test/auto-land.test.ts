@@ -7,7 +7,9 @@ import { delimiter, join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath, readConfig } from '../src/config.ts';
+import { validateSwitches } from '../src/config-switches.ts';
 import type { Lander } from '../src/lander.ts';
+import { LandingRounds } from '../src/landing-rounds.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 
@@ -24,15 +26,20 @@ const pr = (number: number, extra: Record<string, unknown> = {}) => ({
   headRefName: `coding/job-${number}`,
   reviewDecision: '',
   statusCheckRollup: [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }],
-  comments: [
-    {
-      author: { login: 'voidbrain' },
-      authorAssociation: 'OWNER',
-      body: `Review verdict: APPROVE\nhead ${String(extra.headRefOid ?? sha(number))}\n\nInvented.`,
-    },
-  ],
+  comments: [],
   ...extra,
 });
+
+/** NERV's own review of each PR approved its newest commit (B-472: a comment would not do). */
+function approve(store: Store, prs: readonly { number: number; headRefOid: string; baseRefName: string }[]): void {
+  const reviews = store.prThreads.reviews;
+  for (const { number, headRefOid: head, baseRefName: base } of prs) {
+    const key = { repo: 'alpha', pr: number, head, base };
+    const row = reviews.ask({ ...key, class: 'design', builders: ['x'] }, new Date());
+    reviews.begins(row.id, { reader: 'r', model: 'm', why: 'w' }, new Date());
+    reviews.says(row.id, 'r', { verdict: 'APPROVE', findings: [], tokens: 1 }, new Date());
+  }
+}
 
 /** A coding.push_pr card as the Ledger keeps it: decided by `source` (null: still waiting), with what the push did. */
 function push(
@@ -72,7 +79,13 @@ function push(
 describe('F-191-T11 automatic landing', { skip: process.platform === 'win32' }, () => {
   let home: string;
   let saved: NodeJS.ProcessEnv;
-  const list = (prs: unknown[]) => writeFileSync(join(home, 'prs.json'), JSON.stringify(prs));
+  let listed: ReturnType<typeof pr>[] = [];
+  /** `whole`: GitHub answers the role's own list too; without it only the pushes the owner approved are looked at. */
+  const list = (prs: typeof listed, whole = false) => {
+    listed = prs;
+    writeFileSync(join(home, 'whole.json'), String(whole));
+    writeFileSync(join(home, 'prs.json'), JSON.stringify(prs));
+  };
   const config = (extra: Record<string, unknown> = {}) =>
     writeFileSync(
       join(home, 'config.json'),
@@ -94,10 +107,11 @@ describe('F-191-T11 automatic landing', { skip: process.platform === 'win32' }, 
       join(home, 'bin', 'gh'),
       `#!/usr/bin/env node
 const a = process.argv.slice(2);
-if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8'));
-else if (a[0] === 'pr' && a[1] === 'view') process.stdout.write(JSON.stringify(JSON.parse(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8')).find((p) => p.number === Number(a[2]))));
-else if (a[0] === 'api' && a[1] === 'user') process.stdout.write('voidbrain\\n');
-else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
+const prs = JSON.parse(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8'));
+if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(JSON.stringify(prs));
+else if (/pulls\\?/.test(a[1]) && require('node:fs').readFileSync(${JSON.stringify(join(home, 'whole.json'))}, 'utf8') !== 'true') process.exit(1);
+else if (a[0] === 'pr' && a[1] === 'view') process.stdout.write(JSON.stringify(prs.find((p) => p.number === Number(a[2]))));
+else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).href)}).then((gh) => process.stdout.write(gh.ghAnswer(prs, a)));
 `,
     );
     chmodSync(join(home, 'bin', 'gh'), 0o755);
@@ -118,6 +132,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
   async function pass(
     seed: (store: Store) => void,
     rows: unknown[] = [],
+    unread: readonly number[] = [],
   ): Promise<{ pr: number; head: string; mode: string }[]> {
     const store = new Store(databasePath(home), undefined, { home });
     const asked: { pr: number; head: string; mode: string }[] = [];
@@ -128,6 +143,10 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     } as unknown as Lander;
     try {
       seed(store);
+      approve(
+        store,
+        listed.filter((p) => !unread.includes(p.number)),
+      );
       await store.autoLand();
       return asked;
     } finally {
@@ -148,7 +167,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     ]);
   });
 
-  it('leaves every other PR to Land: no card, a waiting card, a failed push, a head pushed after the approval', async () => {
+  it('when the list cannot be read, leaves every other PR to Land: no card, a waiting card, a failed push, a head pushed after the approval', async () => {
     list([pr(1), pr(2), pr(3), pr(4, { headRefOid: 'a'.repeat(40) })]);
     const asked = await pass((s) => {
       push(s, 2, { source: null });
@@ -158,13 +177,19 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     assert.deepEqual(asked, []);
   });
 
+  // F-192-T06 (owner, 2026-12-30): green and reviewed is enough, with no card of his for the push.
+  it('asks for a PR of ours that a review approved with no card for its push, never for one without it', async () => {
+    list([pr(1), pr(2), pr(3, { author: { login: 'someone' } })], true);
+    assert.deepEqual(await pass(() => undefined, [], [2]), [{ pr: 1, head: sha(1), mode: 'one' }]);
+  });
+
   it('leaves an approved PR that is a draft, not green or not reviewed', async () => {
     list([
       pr(1, { isDraft: true }),
       pr(2, { statusCheckRollup: [{ name: 'check', status: 'IN_PROGRESS', conclusion: '' }] }),
-      pr(3, { comments: [] }),
+      pr(3),
     ]);
-    const asked = await pass((s) => [1, 2, 3].forEach((n) => push(s, n)));
+    const asked = await pass((s) => [1, 2, 3].forEach((n) => push(s, n)), [], [3]);
     assert.deepEqual(asked, []);
   });
 
@@ -218,7 +243,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     assert.deepEqual(asked, []);
   });
 
-  it('leaves a PR whose GitHub review asks for changes, though a comment approves its head', async () => {
+  it("leaves a PR whose GitHub review asks for changes, though NERV's own approves its head", async () => {
     list([pr(1, { reviewDecision: 'CHANGES_REQUESTED' })]);
     assert.deepEqual(await pass((s) => push(s, 1)), []);
   });
@@ -242,19 +267,27 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     try {
       push(store, 1);
       assert.equal(await refusal(), null);
-      assert.match((await refusal('d'.repeat(40)))!, /approval no longer holds/);
+      assert.equal(await refusal('d'.repeat(40)), 'it has a new commit');
       list([pr(1, { baseRefName: 'feature/x' })]);
       assert.equal(await refusal(), 'it goes to feature/x, not to main');
       list([pr(1, { reviewDecision: 'CHANGES_REQUESTED' })]);
       assert.equal(await refusal(), 'changes requested');
-      list([pr(1)]);
+      list([pr(1), pr(2, { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' })]);
       push(store, 2, { source: 'api' });
-      assert.match((await refusal(sha(2), 2))!, /approval no longer holds/);
+      assert.equal(await refusal(sha(2), 2), 'it conflicts with main');
       config({ autoLand: false });
       assert.equal(await refusal(), 'automatic landing is off');
     } finally {
       store.close();
     }
+  });
+
+  it('each switch of config.json is true or false', () => {
+    for (const key of ['autoLand', 'autoReview', 'autoRepair'] as const) {
+      assert.equal(validateSwitches({ [key]: false })[key], false);
+      assert.throws(() => validateSwitches({ [key]: 'no' }), new RegExp(`Invalid ${key}`));
+    }
+    assert.deepEqual(validateSwitches({}), {});
   });
 
   it('is on by default, and config.json autoLand false turns it off', async () => {
@@ -266,6 +299,45 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     assert.deepEqual(await pass((s) => push(s, 1)), []);
   });
 
+  // F-192-T06 (owner, 2026-12-30): a derived closing lands with no card and no review; the round is written down.
+  it('off: a queue at its open-PR limit starts none either, and the lander itself knows the switch', async () => {
+    list([pr(1)]);
+    config({ autoLand: false });
+    const store = new Store(databasePath(home), undefined, { home });
+    try {
+      approve(store, listed);
+      const said = await store.queueLandGreen('alpha');
+      assert.deepEqual([said.started, said.off], [[], true]);
+      store.lander!.request({ repo: 'alpha', pr: 1, head: sha(1) }, 'one', 'queue');
+      await store.lander!.settled('alpha');
+      assert.deepEqual(
+        store.lander!.rows().map((r) => [r.state, r.reason]),
+        [['not-ready', 'automatic landing is off']],
+      );
+    } finally {
+      store.close();
+    }
+  });
+
+  it('asks for a derived closing that changes the backlog only, and writes the round of every project', async () => {
+    const closing = { headRefName: 'bot/close-steps-2026-12-30', files: ['docs/work/tasks/F-001-T01.json'] };
+    list([pr(5, closing), pr(6, { ...closing, files: ['docs/work/tasks/F-001-T02.json', 'src/a.ts'] })], true);
+    assert.deepEqual(await pass(() => undefined, [], [5, 6]), [{ pr: 5, head: sha(5), mode: 'one' }]);
+    const db = new DatabaseSync(databasePath(home));
+    try {
+      const [round] = new LandingRounds(db).view();
+      assert.deepEqual([round?.repo, round?.state, round?.why], ['alpha', 'done', null]);
+      assert.deepEqual(
+        round?.prs.map((p) => p.pr),
+        [5, 6],
+      );
+    } finally {
+      db.close();
+    }
+    config({ autoLand: false });
+    assert.deepEqual(await pass(() => undefined), []);
+  });
+
   it(
     'the service lands them on its own: the join from the Ledger to the landings table',
     { timeout: 60_000 },
@@ -274,6 +346,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
       const store = new Store(databasePath(home), undefined, { home });
       push(store, 1);
       push(store, 2);
+      approve(store, listed);
       store.close();
       const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
       const db = new DatabaseSync(databasePath(home));

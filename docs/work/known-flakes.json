@@ -12,7 +12,8 @@
       "checks": [
         "windows-1",
         "windows-2",
-        "windows-3"
+        "windows-3",
+        "windows-4"
       ],
       "file": "test/worker-link.test.ts",
       "test": "F-014: restart during unfinished work preserves uncertainty and resource lock until explicit owner reconciliation"
@@ -22,7 +23,8 @@
       "checks": [
         "windows-1",
         "windows-2",
-        "windows-3"
+        "windows-3",
+        "windows-4"
       ],
       "file": "test/worker-link.test.ts",
       "test": "F-014 review: deferred owner approval retains the worker resource"
@@ -32,7 +34,8 @@
       "checks": [
         "windows-1",
         "windows-2",
-        "windows-3"
+        "windows-3",
+        "windows-4"
       ],
       "file": "test/worker-link.test.ts",
       "test": "F-014 review: approval after disconnect cannot execute with an invalidated worker lease"
@@ -42,7 +45,8 @@
       "checks": [
         "windows-1",
         "windows-2",
-        "windows-3"
+        "windows-3",
+        "windows-4"
       ],
       "file": "test/worker-link-heartbeat.test.ts",
       "test": "B-066-T02: worker-link heartbeats survive slow registry IPC without dropping live sessions"

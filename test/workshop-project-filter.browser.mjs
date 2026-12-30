@@ -15,6 +15,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
@@ -56,6 +57,7 @@ for (const [language, words] of /** @type {const} */ ([
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
+          ...measuredSteps(),
           ...Array.from({ length: 6 }, (_, i) => alpha(i + 1)),
           ...Array.from({ length: 6 }, (_, i) => beta(i + 1)),
           // Alpha steps wait on a beta step: a dependency line across the two projects.
@@ -218,7 +220,7 @@ for (const [language, words] of /** @type {const} */ ([
       });
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
-        nodes: [step('beta', 'F-009-T01', 1), step('alpha', 'F-001-T01', 2)],
+        nodes: [...measuredSteps(), step('beta', 'F-009-T01', 1), step('alpha', 'F-001-T01', 2)],
         edges: [],
         repos: [
           { id: 'alpha', emoji: '🌱', label: 'Alpha' },

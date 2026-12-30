@@ -417,6 +417,7 @@ const LINK_WORDS = {
     changesTab: 'Changes',
     modified: 'Modified',
     datesLabel: 'Open src/dates.ts, line 48, column 11, in Changes',
+    datesTailLabel: 'Open src/dates.ts, line 85, column 3, in Changes',
     fileLabel: 'Open src/unchanged.ts, line 5, column 2, in the file viewer',
     githubLabel: 'Open src/unchanged.ts, line 5, column 2, on GitHub',
   },
@@ -424,6 +425,7 @@ const LINK_WORDS = {
     changesTab: 'Modifiche',
     modified: 'Modificato',
     datesLabel: 'Apri src/dates.ts, riga 48, colonna 11, in Modifiche',
+    datesTailLabel: 'Apri src/dates.ts, riga 85, colonna 3, in Modifiche',
     fileLabel: 'Apri src/unchanged.ts, riga 5, colonna 2, nel visualizzatore file',
     githubLabel: 'Apri src/unchanged.ts, riga 5, colonna 2, su GitHub',
   },
@@ -439,12 +441,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       execFileSync('git', ['-C', cwd, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
         encoding: 'utf8',
       }).trim();
+    const linesOf = (/** @type {number} */ count, /** @type {Record<number, string>} */ special = {}) =>
+      Array.from({ length: count }, (_, i) => special[i + 1] ?? `export const line${i + 1} = ${i + 1};`).join('\n') +
+      '\n';
+    const dates = (/** @type {number} */ a, /** @type {number} */ b) =>
+      linesOf(100, { 48: `export const week = ${a};`, 85: `export const weekTail = ${b};` });
+    const unchanged = linesOf(100, { 5: 'export const unchangedValue = 42;', 75: 'export const tail = 75;' });
     const repoPath = join(root, 'bricks');
     mkdirSync(join(repoPath, 'src/a'), { recursive: true });
     mkdirSync(join(repoPath, 'src/b'), { recursive: true });
-    writeFileSync(join(repoPath, 'src/dates.ts'), 'export const week = 0;\n');
+    writeFileSync(join(repoPath, 'src/dates.ts'), dates(0, 0));
     writeFileSync(join(repoPath, 'src/calendar.spec.ts'), 'export const check = 0;\n');
-    writeFileSync(join(repoPath, 'src/unchanged.ts'), 'export const unchangedValue = 42;\n');
+    writeFileSync(join(repoPath, 'src/unchanged.ts'), unchanged);
     writeFileSync(join(repoPath, 'src/a/dup.ts'), 'export const a = 1;\n');
     writeFileSync(join(repoPath, 'src/b/dup.ts'), 'export const b = 2;\n');
     git(repoPath, 'init', '-q', '-b', 'main');
@@ -453,10 +461,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const repos = [{ id: 'bricks', localPath: repoPath, defaultBranch: 'main' }];
 
     const summary =
-      'Type error (dates.ts:48:11), failing test (calendar.spec.ts:21:5), ambiguous (dup.ts:4:1), bad (../outside.ts:1:1, https://example.invalid/dates.ts:9:1)';
+      'Type error (dates.ts:48:11, dates.ts:85:3), failing test (calendar.spec.ts:21:5), ambiguous (dup.ts:4:1), bad (../outside.ts:1:1, https://example.invalid/dates.ts:9:1)';
     const buildOut = '\x1b[96msrc/dates.ts\x1b[0m:\x1b[93m48\x1b[0m:\x1b[93m11\x1b[0m - error TS2322: Bad type.';
     const testOut = '  ❯ src/unchanged.ts:5:2\n  ❯ link.ts:1:1';
-    const rawOut = `${buildOut}\n${testOut}\ndup.ts:4:1\n`;
+    const rawOut = `${buildOut}\n${testOut}\nsrc/unchanged.ts:75:4\ndup.ts:4:1\n`;
 
     const store = new Store(join(root, 'nerv.db'), undefined, { home: root });
     const jobs = new CodingJobs({
@@ -469,7 +477,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ...call('Bash', { command: 'npm test' }, testOut, true),
         ])
           onMessage?.(m);
-        writeFileSync(join(worktree, 'src/dates.ts'), 'export const week = 48;\n');
+        writeFileSync(join(worktree, 'src/dates.ts'), dates(48, 85));
         writeFileSync(join(worktree, 'src/calendar.spec.ts'), 'export const check = 21;\n');
         symlinkSync('src/dates.ts', join(worktree, 'link.ts'));
         throw new CodingAgentError(summary, { tokens: 12_000, costUsd: 0.12 });
@@ -542,24 +550,33 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
-        const login = await (
-          await fetch(origin + '/api/session/codes', {
-            method: 'POST',
-            headers: { authorization: 'Bearer ' + token },
-          })
-        ).json();
+        const key = async (/** @type {string} */ k, /** @type {number} */ code, text = '') => {
+          const base = { key: k, code: k, windowsVirtualKeyCode: code };
+          await page('Input.dispatchKeyEvent', { type: 'keyDown', ...base, ...(text && { text }) });
+          await page('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+        };
+        const lineShown = (/** @type {string} */ host, /** @type {number} */ line) => `(() => {
+          const v = document.querySelector(${JSON.stringify(host)}), b = (v?.querySelector('.monaco-editor') ?? v)?.getBoundingClientRect();
+          const r = b?.height > 0 && [...v.querySelectorAll('.margin .line-numbers')].find((e) => e.textContent.trim() === '${line}')?.getBoundingClientRect();
+          return !!r && r.height > 0 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+        })()`;
+        const cameLinks = '[data-testid="jg-came"] [data-testid="place-link"]';
+        const outLinks = '[data-testid="cj-output"] [data-testid="place-link"]';
+        const viewerCode = '[data-testid="fp-viewer"] [data-testid="fv-code"]';
+        const changesCode = 'nerv-job-changes bx-code-view';
+        const readLinks = (/** @type {string} */ sel) =>
+          evaluate(
+            `[...document.querySelectorAll(${JSON.stringify(sel)})].map((a) => ({ text: a.textContent, kind: a.dataset.kind, label: a.getAttribute('aria-label') }))`,
+          );
+        const headers = { authorization: 'Bearer ' + token };
+        const login = await (await fetch(origin + '/api/session/codes', { method: 'POST', headers })).json();
         await page('Page.navigate', { url: `${origin}/coding/jobs/${failed}#code=${login.code}` });
-        await until(
-          `document.querySelectorAll('[data-testid="jg-came"] [data-testid="place-link"]').length === 2`,
-          30000,
-        );
+        await until(`document.querySelectorAll('${cameLinks}').length === 3`, 30000);
 
         // 1. Red summary on top: diff files are links with accessible names; ambiguous/bad paths stay plain text.
-        const topLinks = await evaluate(
-          `[...document.querySelectorAll('[data-testid="jg-came"] [data-testid="place-link"]')].map((a) => ({ text: a.textContent, kind: a.dataset.kind, label: a.getAttribute('aria-label') }))`,
-        );
-        assert.deepEqual(topLinks, [
+        assert.deepEqual(await readLinks(cameLinks), [
           { text: 'dates.ts:48:11', kind: 'changes', label: `dates.ts:48:11: ${LW.datesLabel}` },
+          { text: 'dates.ts:85:3', kind: 'changes', label: `dates.ts:85:3: ${LW.datesTailLabel}` },
           {
             text: 'calendar.spec.ts:21:5',
             kind: 'changes',
@@ -572,10 +589,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // 2. Actions tab: problem rows open automatically; verify links (changes + read-only viewer), symlink plain.
         await until(`document.querySelectorAll('bx-timeline [data-testid="place-link"]').length === 2`, 10000);
-        const actionLinks = await evaluate(
-          `[...document.querySelectorAll('bx-timeline [data-testid="place-link"]')].map((a) => ({ text: a.textContent, kind: a.dataset.kind, label: a.getAttribute('aria-label') }))`,
-        );
-        assert.deepEqual(actionLinks, [
+        assert.deepEqual(await readLinks('bx-timeline [data-testid="place-link"]'), [
           { text: 'src/dates.ts:48:11', kind: 'changes', label: `src/dates.ts:48:11: ${LW.datesLabel}` },
           { text: 'src/unchanged.ts:5:2', kind: 'file', label: `src/unchanged.ts:5:2: ${LW.fileLabel}` },
         ]);
@@ -584,68 +598,53 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('nerv-job-page')), NO_FINDINGS, `axe clean with links (${language})`);
 
-        // 3. Raw output tab: verify links and open the non-diff file in the read-only viewer (F-174-T13).
+        // 3. Raw output tab: verify links and open the non-diff file at its line in the read-only viewer (F-174-T13).
         await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[3].click()`);
-        await until(
-          // Two of the commands' output, two of the summary that NERV writes at its end.
-          `document.querySelectorAll('[data-testid="cj-output"] [data-testid="place-link"]').length === 4`,
-          10000,
-        );
-        await evaluate(
-          `document.querySelector('[data-testid="cj-output"] [data-testid="place-link"][data-kind="file"]').click()`,
-        );
-        await until(
-          `(document.querySelector('[data-testid="fp-viewer"] [data-testid="fv-code"]')?.innerText ?? '').includes('unchangedValue')`,
-          30000,
-        );
-        await page('Input.dispatchKeyEvent', {
-          type: 'keyDown',
-          key: 'Escape',
-          code: 'Escape',
-          windowsVirtualKeyCode: 27,
-        });
-        await page('Input.dispatchKeyEvent', {
-          type: 'keyUp',
-          key: 'Escape',
-          code: 'Escape',
-          windowsVirtualKeyCode: 27,
-        });
-        await until(`!document.querySelector('[data-testid="fp-viewer"]')`, 10000);
+        // Three of the commands' output, three of the summary that NERV writes at its end.
+        await until(`document.querySelectorAll('${outLinks}').length === 6`, 10000);
+        const viewFile = async (/** @type {[number, number, number, string]} */ [i, at, off, word]) => {
+          await evaluate(`document.querySelectorAll('${outLinks}[data-kind="file"]')[${i}].click()`);
+          await until(lineShown(viewerCode, at), 30000);
+          assert.ok((await evaluate(`document.querySelector('${viewerCode}')?.innerText ?? ''`)).includes(word));
+          assert.equal(await evaluate(lineShown(viewerCode, off)), false);
+          await key('Escape', 27);
+          await until(`!document.querySelector('[data-testid="fp-viewer"]')`, 10000);
+        };
+        await viewFile([1, 75, 1, 'tail']);
+        await viewFile([0, 5, 75, 'unchangedValue']);
 
-        // 4. Keyboard Enter on dates.ts:48:11 in the red summary opens Changes tab on its Modified side.
-        await evaluate(`document.querySelector('[data-testid="jg-came"] [data-testid="place-link"]').focus()`);
-        await page('Input.dispatchKeyEvent', {
-          type: 'keyDown',
-          key: 'Enter',
-          code: 'Enter',
-          windowsVirtualKeyCode: 13,
-          text: '\r',
-        });
-        await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-        await until(
-          `document.querySelector('nerv-job-page [role=tab][aria-selected=true]')?.textContent?.trim() === ${JSON.stringify(LW.changesTab)}`,
-          10000,
+        // 4. Keyboard Enter on dates.ts:48:11 opens Changes on Modified at line 48; another click goes to line 85;
+        //    reopening the file from the Changes list passes null and starts at line 1.
+        await evaluate(`document.querySelector('${cameLinks}').focus()`);
+        await key('Enter', 13, '\r');
+        const selTab = (/** @type {string} */ host) =>
+          `document.querySelector('${host} [role=tab][aria-selected=true]')?.textContent?.trim()`;
+        await until(`${selTab('nerv-job-page')} === ${JSON.stringify(LW.changesTab)}`, 10000);
+        await until(lineShown(changesCode, 48), 30000);
+        assert.ok((await evaluate(`document.querySelector('${changesCode}')?.innerText ?? ''`)).includes('week'));
+        assert.equal(await evaluate(lineShown(changesCode, 1)), false);
+        assert.equal(await evaluate(selTab('nerv-file-view')), LW.modified);
+        await evaluate(`document.querySelectorAll('${cameLinks}')[1].click()`);
+        await until(lineShown(changesCode, 85), 10000);
+        assert.ok((await evaluate(`document.querySelector('${changesCode}')?.innerText ?? ''`)).includes('weekTail'));
+        assert.equal(await evaluate(lineShown(changesCode, 48)), false);
+        assert.equal(await evaluate(selTab('nerv-file-view')), LW.modified);
+        await evaluate(`document.querySelector('nerv-job-changes button.file.on').click()`);
+        await until(`!document.querySelector('${changesCode}')`, 10000);
+        await evaluate(
+          `[...document.querySelectorAll('nerv-job-changes button.file')].find((b) => b.querySelector('.path')?.textContent?.trim() === 'src/dates.ts').click()`,
         );
-        await until(
-          `(document.querySelector('nerv-job-changes bx-code-view')?.innerText ?? '').includes('week')`,
-          30000,
-        );
-        assert.equal(
-          await evaluate(
-            `document.querySelector('nerv-file-view [role=tab][aria-selected=true]')?.textContent?.trim()`,
-          ),
-          LW.modified,
-        );
+        await until(`!!document.querySelector('${changesCode} .view-line')`, 10000);
+        await evaluate(`[...document.querySelectorAll('nerv-file-view [role=tab]')].at(-1).click()`);
+        await until(lineShown(changesCode, 1), 10000);
+        assert.equal(await evaluate(lineShown(changesCode, 85)), false);
 
         // 5. With viewer off and commit pushed: non-diff file links to GitHub at the job's commit.
         viewerOn = false;
         git(repoPath, 'update-ref', `refs/remotes/origin/coding/${failed}`, head);
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: `${origin}/coding/jobs/${failed}` });
-        await until(
-          `document.querySelectorAll('[data-testid="jg-came"] [data-testid="place-link"]').length === 2`,
-          20000,
-        );
+        await until(`document.querySelectorAll('${cameLinks}').length === 3`, 20000);
         await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[3].click()`);
         await until(`!!document.querySelector('[data-testid="cj-output"] [data-kind="github"]')`, 10000);
         const ghLink = await evaluate(`(() => {

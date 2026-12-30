@@ -56,6 +56,13 @@
     {
       "pr": 1670,
       "note": "recorded (split from F-170-T15)"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
+  ],
+  "externalMet": [
+    "bricks:F-029-T14"
   ]
 }

@@ -44,9 +44,16 @@
     {
       "pr": 802,
       "note": "prerequisite"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "grover-alerts"
+  ],
+  "externalMet": [
+    "grover:F-005-T01"
   ]
 }
