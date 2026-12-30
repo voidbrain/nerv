@@ -10,6 +10,7 @@ import { roleLine, roleStalls } from '../src/role-stalls.ts';
 import { readCommits, readRoleTimes, roleState } from '../src/role-times.ts';
 import { OWN_CHECKS, Schedules } from '../src/schedules.ts';
 import type { WeekRun } from '../src/week-run.ts';
+import { anotherProcess } from './fixtures/another-process.ts';
 
 const ROLE = ROLES.find((r) => r.id === 'estimator')!;
 const DAY = 86_400_000;
@@ -175,6 +176,7 @@ test('F-258-T10: a run that NERV’s stop cut off is not done again: what it lef
   await first.tick(START);
   void first.tick(after(5));
   // NERV starts again.
+  anotherProcess(first.db);
   const cut = { ...week(after(5)), todo: ['lamp'] };
   const again = estimator(
     async (now) => week(now),
@@ -189,10 +191,23 @@ test('F-258-T10: a run that NERV’s stop cut off is not done again: what it lef
   assert.match(weekText(again.told[0]!, 'en'), /#41/, 'the number of its pull request is not lost');
   await again.tick(after(12));
   assert.equal(again.runs(), 1, 'the next week is a new one');
+  // It was off until the next week: what the cut run left is told, and the new one is done.
+  const long = estimator(hangs);
+  await long.tick(START);
+  void long.tick(after(5));
+  anotherProcess(long.db);
+  const back = estimator(
+    async (now) => week(now),
+    () => cut,
+    long.db,
+  );
+  await back.tick(after(12));
+  assert.deepEqual([back.runs(), back.told.length], [1, 2]);
   // It left nothing.
   const second = estimator(hangs);
   await second.tick(START);
   void second.tick(after(5));
+  anotherProcess(second.db);
   const none = estimator(
     async (now) => week(now),
     () => null,

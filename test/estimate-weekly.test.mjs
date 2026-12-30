@@ -125,13 +125,24 @@ const does = (what) => fs.existsSync(open + '.' + what);
 const off = (when) => does('off-' + when) && fs.writeFileSync(${JSON.stringify(join(root, 'config.json'))}, '{"autoEstimate":false}');
 if (a[0] === 'api') {
   if (a[1].includes('.harness-claims.json') && does('claims')) process.stdout.write(fs.readFileSync(open + '.claims', 'utf8'));
+  else if (/\\/commits\\/[0-9a-f]{40}$/.test(a[1]))
+    process.stdout.write(require('node:child_process').execFileSync('git', ['log', '-1', '--format=%B', a[1].split('/').pop()], { cwd: ${JSON.stringify(github)} }));
   else { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); }
 } else if (a[1] === 'list') {
+  if (a.includes('--head') && does('unread')) { process.stderr.write('no answer'); process.exit(1); }
+  if (a.includes('--head') && does('add')) fs.readFileSync(open + '.add', 'utf8') && require('node:child_process').execFileSync('sh', [open + '.add']);
   const head = a.includes('--head') && a[a.indexOf('--head') + 1];
   const none = { title: '', body: '', files: [], changedFiles: 0, isCrossRepository: false };
   const list = JSON.parse(fs.readFileSync(open, 'utf8')).map((p) => ({ ...none, ...p }));
+  if (head && does('full'))
+    for (let n = 0; n < Number(a[a.indexOf('--limit') + 1]); n++) list.push({ ...none, number: 900 + n, headRefName: head, isCrossRepository: true });
   if (a.includes('--repo')) off('read');
   process.stdout.write(JSON.stringify(list.filter((p) => !head || p.headRefName === head)));
+}
+else if (does('opens')) {
+  // GitHub opened it, and its answer did not come back.
+  fs.writeFileSync(open, JSON.stringify([{ number: 41, headRefName: a[a.indexOf('--head') + 1] }]));
+  process.stderr.write('timed out'); process.exit(1);
 }
 else if (does('down')) { process.stderr.write('no network'); process.exit(1); }
 else { if (does('keep-report')) fs.copyFileSync(${JSON.stringify(report)}, ${JSON.stringify(`${report}.during`)}); fs.writeFileSync(${JSON.stringify(asked)}, JSON.stringify(a)); console.log('https://github.com/team/relay/pull/41'); }
@@ -391,17 +402,77 @@ test('F-258-T10: a claim that ran out holds no step', (t) => {
   assert.equal(w.run().projects[0].pr, 41);
 });
 
+/** A branch as the weekly run pushes it, on GitHub only. */
+const left = (
+  /** @type {ReturnType<typeof world>} */ w,
+  /** @type {string} */ name,
+  title = 'docs: new hours for 1 open steps, from the real hours of closed ones',
+) =>
+  w.git(
+    w.github,
+    'update-ref',
+    `refs/heads/${name}`,
+    w.git(w.github, 'commit-tree', 'main^{tree}', '-p', 'main', '-m', title).trim(),
+  );
+const OLD = 'estimate/new-hours-2020-03-03';
+
+test('F-258-T10: a branch goes only when GitHub says that it has no pull request', (t) => {
+  for (const how of ['unread', 'full']) {
+    const w = world(t, { hours: 0.5 });
+    left(w, OLD);
+    writeFileSync(`${w.open}.${how}`, '');
+    const [relay] = w.run().projects;
+    assert.deepEqual([relay.doubt, w.branches().sort()], ['failed', [OLD, 'main']], how);
+  }
+});
+
+test('F-258-T10: a commit that somebody adds while it is looked at is not lost', (t) => {
+  const w = world(t, { hours: 0.5 });
+  left(w, OLD);
+  writeFileSync(`${w.open}.add`, `git --git-dir='${w.github}' update-ref refs/heads/${OLD} main\n`);
+  const [relay] = w.run().projects;
+  assert.deepEqual([relay.doubt, w.branches().sort()], ['failed', [OLD, 'main']]);
+});
+
+test('F-258-T10: a pull request that GitHub opened without an answer keeps its branch, and its number is said', (t) => {
+  const w = world(t);
+  writeFileSync(`${w.open}.opens`, '');
+  const [relay] = w.run().projects;
+  assert.deepEqual([relay.doubt, relay.pr], ['failed', 41]);
+  assert.equal(w.branches().length, 2);
+  // Nobody can tell whether it was opened.
+  const none = world(t);
+  writeFileSync(`${none.open}.down`, '');
+  writeFileSync(`${none.open}.unread`, '');
+  assert.deepEqual([none.run().projects[0].pr, none.branches().length], [null, 2]);
+});
+
+test('F-258-T10: the number is in the report as soon as the pull request is open', (t) => {
+  const w = world(t);
+  // The second push, after it was opened, finds the report.
+  const hook = join(w.github, 'hooks/post-receive');
+  writeFileSync(hook, `#!/bin/sh\ncp '${w.report}' '${w.report}.pushed'\n`);
+  chmodSync(hook, 0o755);
+  const said = w.run();
+  const during = JSON.parse(readFileSync(`${w.report}.pushed`, 'utf8'));
+  assert.deepEqual([during.projects[0].pr, during.projects.length, during.todo], [41, 1, ['relay']]);
+  assert.deepEqual([said.projects.length, said.todo], [1, []]);
+});
+
 test('F-258-T10: what a run that was cut off left is cleared at the next start, and nothing else', (t) => {
   const w = world(t, { hours: 0.5 });
-  const branch = (/** @type {string} */ name) => w.git(w.github, 'branch', name, 'main');
-  for (const day of ['03-03', '03-04']) branch(`estimate/new-hours-2030-${day}`);
-  branch('estimate/new-hours-by-ada');
-  writeFileSync(w.open, '[{"number":40,"headRefName":"estimate/new-hours-2030-03-04"}]');
+  const today = `estimate/new-hours-${new Date().toISOString().slice(0, 10)}`;
+  for (const name of ['2020-03-03', '2020-03-04', 'by-ada']) left(w, `estimate/new-hours-${name}`);
+  left(w, today);
+  // Somebody went on with this one: its last commit is his.
+  left(w, 'estimate/new-hours-2020-03-05', 'Another word');
+  writeFileSync(w.open, '[{"number":40,"headRefName":"estimate/new-hours-2020-03-04"}]');
   for (const name of ['nerv-new-hours-old', 'nerv-new-hours-now', 'other-old']) mkdirSync(join(w.temp, name));
   const old = new Date(Date.now() - 2 * 3_600_000);
   for (const name of ['nerv-new-hours-old', 'other-old']) utimesSync(join(w.temp, name), old, old);
   w.run();
-  assert.deepEqual(w.branches().sort(), ['estimate/new-hours-2030-03-04', 'estimate/new-hours-by-ada', 'main']);
+  const kept = ['estimate/new-hours-2020-03-04', 'estimate/new-hours-2020-03-05', 'estimate/new-hours-by-ada'];
+  assert.deepEqual(w.branches().sort(), [...kept, today, 'main'].sort());
   assert.deepEqual(readdirSync(w.temp).sort(), ['nerv-new-hours-now', 'other-old']);
 });
 

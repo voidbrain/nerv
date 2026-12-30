@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { Schedules, validateSchedule, type RunContext } from '../src/schedules.ts';
+import { anotherProcess } from './fixtures/another-process.ts';
 
 const tz = 'Europe/Rome';
 const ctx: RunContext = {
@@ -234,16 +235,17 @@ test('F-256-T03: a run that a stop of NERV cut off has failed, is not begun agai
   const second = new Schedules(db);
   assert.equal(second.begin('nerv:round').due.length, 1);
   assert.equal(second.begin('nerv:round').due.length, 1, 'the one at work may try again');
-  // It restarts again, in the middle.
+  // The scheduler is another part of the same NERV: it holds the next turn for the one at work.
+  assert.equal(new Schedules(db).tick(at('2027-06-03T06:00:00Z'), ctx)[0]!.outcome, 'skipped');
+  // It restarts again, in the middle. The scheduler comes first, and the next turn is not lost.
+  anotherProcess(db);
   const third = new Schedules(db);
+  assert.equal(third.tick(at('2027-06-04T06:00:00Z'), ctx)[0]!.outcome, 'started');
   const { due, cut } = third.begin('nerv:round');
-  assert.deepEqual([due.length, cut.length], [0, 1]);
+  assert.deepEqual([due.map((r) => r.slot), cut.length], [['2027-06-04T06:00:00.000Z'], 1]);
   assert.deepEqual([third.runs()[0]!.state, third.begin('nerv:round').cut.length], ['failed', 0]);
-  assert.deepEqual(third.tick(at('2027-06-02T06:01:00Z'), ctx), []);
-  assert.equal(third.tick(at('2027-06-03T06:00:00Z'), ctx)[0]!.outcome, 'started');
-  assert.equal(third.begin('nerv:round').due.length, 1);
-  third.finishRun('nerv:round', third.runs()[1]!.slot, 'done');
-  assert.deepEqual([third.runs()[1]!.state, third.runs()[1]!.reason], ['done', null]);
+  third.finishRun('nerv:round', due[0]!.slot, 'done');
+  assert.deepEqual([third.runs().at(-1)!.state, third.runs().at(-1)!.reason], ['done', null]);
 });
 
 test('F-256-T03: resuming a schedule that is not paused loses no missed run', () => {

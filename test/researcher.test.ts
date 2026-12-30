@@ -12,6 +12,7 @@ import { OWN_SCHEDULE } from '../src/research-state.ts';
 import { Schedules } from '../src/schedules.ts';
 import { ticks } from '../src/watch-rounds.ts';
 import { validateWatch } from '../src/watch.ts';
+import { anotherProcess } from './fixtures/another-process.ts';
 
 const ROLE = ROLES.find((r) => r.id === 'researcher')!;
 const DAY = 86_400_000;
@@ -421,13 +422,15 @@ for (const [how, asked, want] of [
     assert.equal(r.state(after(1)).shown, 'off');
   });
 
-test('a round that NERV’s stop cut off is not paid again: it has failed, and the next day is a new one', async () => {
+test('a round that NERV’s stop cut off is not paid again: it has failed, and the next day is a new one', async (t) => {
   const first = researcher(() => new Promise(() => {}));
+  t.after(() => void (first.settings.on = false)); // its round ends
   first.settings.on = true;
   await first.day(START);
   void first.day(after(1));
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(first.rounds.length, 1);
+  anotherProcess(first.db);
   const again = researcher(undefined, first.db);
   again.settings.on = true;
   const soon = new Date(after(1).getTime() + 60_000);
@@ -437,5 +440,4 @@ test('a round that NERV’s stop cut off is not paid again: it has failed, and t
   assert.deepEqual([shown, why], ['failed', 'NERV stopped while it worked']);
   await again.day(after(2));
   assert.equal(again.rounds.length, 1);
-  first.settings.on = false; // its round ends
 });
