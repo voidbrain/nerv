@@ -9,6 +9,8 @@ import { batchTier, type StepTier } from './step-tier.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
 export const BATCH_SIZE = 10;
+/** F-240-T03: the built steps a queue closes, at most, after each batch of its own work. */
+export const CLOSE_AFTER_BATCH = 3;
 
 /**
  * Why a batch step does not start now: it waits on an open step in another queue, on a parked one, or (B-449-T01) on

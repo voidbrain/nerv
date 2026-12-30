@@ -6,7 +6,7 @@ import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import { agentCanStart, pasteTexts, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 import { failedRead } from './live-index-cache.ts';
-import { freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
+import { CLOSE_AFTER_BATCH, freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
 import { readTaskTexts, undoableSteps, type TaskText } from './queue-undoable.ts';
 import { nextActionOf } from './step-recap.ts';
 import { decisionOptions, problemOf } from './owner-brief.ts';
@@ -491,9 +491,6 @@ export async function readOpenPrSteps(nodes: readonly WorkGraphNode[]): Promise<
 const QUEUE_NEXT_DEADLINE_MS = 10_000;
 /** B-441-T09: the freeze running for each queue of a store, which a second `next` joins instead of starting another. */
 const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
-
-/** F-240-T03: the built steps a queue closes, at most, after each batch of its own work. */
-const CLOSE_AFTER_BATCH = 3;
 
 /**
  * F-185-T14: the queue's next batch, frozen from `work_graph` once its batch is closed (`QueueStore.next`); refused

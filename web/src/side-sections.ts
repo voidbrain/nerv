@@ -74,3 +74,13 @@ export const summaryFolds = (): Record<SummarySection, boolean> => ({
   roles: sectionOpen('summaryRoles'),
   areas: sectionOpen('summaryAreas'),
 });
+
+/** Whether the whole side column is hidden on this device. */
+export const SIDE_KEY = 'nerv.workshop.sideHidden';
+export function readSideHidden(): boolean {
+  try {
+    return localStorage.getItem(SIDE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
