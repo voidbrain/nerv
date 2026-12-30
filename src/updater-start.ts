@@ -1,4 +1,5 @@
 /** F-256-T18: starts the updater with the parts of the running service, and says how NERV's own updates ended (B-108). */
+import { inLanguage } from './notice-italian.ts';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { approvalsInTheWay, runsInTheWay } from './approval-pages.ts';
@@ -89,6 +90,7 @@ export function startUpdaterRole(from: {
     ).catch((error) => console.error(`Updater result: ${error instanceof Error ? error.message : String(error)}`));
   }, 30_000);
   report.unref();
+  const spoken = () => (readConfig(home).language === 'it' ? 'it' : 'en');
   const main = mainReader(join(homedir(), '.coordinator-index', 'clones'));
   const pages = ownPages(`http://127.0.0.1:${port}`, () => readToken(home));
   const { commit } = buildInfo();
@@ -110,7 +112,7 @@ export function startUpdaterRole(from: {
     look: (before) => lookAfter(pages, before),
     policy: () => readConfig(home).updatePolicy ?? defaultAutoUpdatePolicy(),
     timeZone: () => runtime.scheduleSettings().timeZone,
-    notify: (message, level) => void runtime.notice(message, { level }).catch(() => {}),
+    notify: (message, level) => void runtime.notice(inLanguage(message, spoken()), { level }).catch(() => {}),
   });
   runtime.updater = updater;
   const timer = rounds('Updater', async () => (await runtime.watchesHere()) && updater.tick(), ROUND_MS);

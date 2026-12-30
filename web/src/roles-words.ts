@@ -43,6 +43,9 @@ export interface RolesWords {
   openStep: string;
   never: string;
   seen: string;
+  /** Its time limit; {n} is the hours. */
+  limit: string;
+  limitOne: string;
   notSeen: string;
   duties: string;
   duty: string;
@@ -120,6 +123,8 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     openStep: 'Open the step',
     never: 'Never:',
     seen: 'How it is seen:',
+    limit: 'Late after {n} hours without it.',
+    limitOne: 'Late after one hour without it.',
     notSeen: 'Nothing sees it yet: nobody does it.',
     duties: 'Duties',
     duty: 'Duty',
@@ -214,6 +219,8 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     openStep: 'Apri il passo',
     never: 'Mai:',
     seen: 'Come si vede:',
+    limit: 'In ritardo dopo {n} ore senza.',
+    limitOne: 'In ritardo dopo un’ora senza.',
     notSeen: 'Ancora niente lo vede: nessuno lo fa.',
     duties: 'Compiti',
     duty: 'Compito',

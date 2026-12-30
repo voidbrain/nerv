@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { IncomingMessage } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import { landGreenPrs, partitionPrs } from '../src/queue-land.ts';
+import { landGreenPrs, partitionPrs, sameChange } from '../src/queue-land.ts';
 import { PrReviews, REVIEW_LATE_MS, REVIEW_LIMIT_MS, REVIEW_TRIES } from '../src/pr-reviews.ts';
 import type { MayLand } from '../src/may-land.ts';
 import { answerMergeCheck, ownerApprovals, ReviewGate, type MergeCheckApi } from '../src/review-gate.ts';
@@ -279,6 +279,17 @@ describe('F-241-T06 what may land', () => {
     } finally {
       store.close();
     }
+  });
+});
+
+describe('F-241-T05 the same change after a merge of the base', () => {
+  it('hides no line behind a character that ends a line for some and not for Git', () => {
+    const diff = (words: string) =>
+      `diff --git a/x.ts b/x.ts\nindex 1..2 100644\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n+// note${words}\n`;
+    for (const end of ['\u2028', '\u2029', '\r'])
+      for (const hidden of ['index = all();', '@@ all();', 'diff --git x'])
+        assert.equal(sameChange(diff(end), diff(end + hidden)), false, JSON.stringify(end + hidden));
+    assert.equal(sameChange(diff(''), diff('').replace('1..2', '3..4').replace('-1 +1', '-9 +9')), true);
   });
 });
 

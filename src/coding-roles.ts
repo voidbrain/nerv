@@ -24,6 +24,10 @@ export const CODING_ROLES: readonly ProjectRole[] = [
         en: 'NERV finds the commit each job left, and the files it changes; ready work with no pilot is told to the owner after an hour',
         it: 'NERV trova il commit lasciato da ogni lavoro, e i file che cambia; se c’è lavoro pronto e nessun pilota, il proprietario è avvisato dopo un’ora',
       },
+      noLimit: {
+        en: 'They work only when a step is ready: ready work that nobody takes is told after an hour',
+        it: 'Lavorano solo quando un passo è pronto: il lavoro pronto che nessuno prende è detto dopo un’ora',
+      },
     },
   },
   {
@@ -51,9 +55,10 @@ export const CODING_ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'pr-reviews' },
       how: {
-        en: 'NERV records who read which commit, on which model, and the verdict; without it a change to behaviour or security does not land. The keeper reads when each review of a project was done',
-        it: 'NERV registra chi ha letto quale commit, con quale modello, e il giudizio; senza, una modifica al comportamento o alla sicurezza non entra. Il custode legge quando è stata fatta ogni revisione di un progetto',
+        en: 'Every five minutes it looks at each project. NERV records who read which commit, on which model, and the verdict; without it nothing but records of the backlog lands. The keeper reads when each review of a project was done',
+        it: 'Ogni cinque minuti guarda ogni progetto. NERV registra chi ha letto quale commit, con quale modello, e il giudizio; senza, entrano solo le schede del backlog. Il custode legge quando è stata fatta ogni revisione di un progetto',
       },
+      within: 1,
     },
     judges: [
       'the independent reviewer of the pull request',
@@ -85,6 +90,10 @@ export const CODING_ROLES: readonly ProjectRole[] = [
       how: {
         en: 'NERV writes a receipt with the result of each run',
         it: 'NERV scrive una ricevuta con il risultato di ogni esecuzione',
+      },
+      noLimit: {
+        en: 'They run only what is asked: one with no end after an hour is told as stuck',
+        it: 'Eseguono solo quello che è chiesto: chi non finisce dopo un’ora è detto bloccato',
       },
     },
   },

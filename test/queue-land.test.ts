@@ -411,7 +411,7 @@ else ${ghProgram(join(home, 'prs.json'))}
       mkdirSync(join(home, 'xdg', 'merge-when-green'), { recursive: true });
       writeFileSync(
         join(home, 'config.json'),
-        // F-192-T06: the lander role would take #1 first; here only the queue at its limit asks
+        // F-192-T06: off for the lander role's first pass, which would take #1; on again before the queue asks
         JSON.stringify({ autoLand: false, codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
       );
       approvedByNerv(databasePath(home), 1, sha(1));
@@ -421,6 +421,8 @@ else ${ghProgram(join(home, 'prs.json'))}
         await runtime.ready();
         const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
           .landGreen!;
+        const config = join(home, 'config.json');
+        writeFileSync(config, readFileSync(config, 'utf8').replace('"autoLand":false,', ''));
         const lock = join(home, 'xdg', 'merge-when-green', 'voidbrain@alpha.lock');
         writeFileSync(lock, JSON.stringify({ pid: child.pid, prs: [5] }));
         const held = await land('alpha');

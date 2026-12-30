@@ -20,7 +20,8 @@ const MECHANICAL = ['package-lock.json', '*/package-lock.json'];
 export const isRecord = (file: string): boolean =>
   /^docs\/(?:work|archive)\//.test(file) && !file.split('/').includes('..');
 
-const RANK: Record<ReviewClass, number> = { none: 0, quick: 1, design: 2, security: 3 };
+/** An approval counts for its own class and those below. */
+export const RANK: Record<ReviewClass, number> = { none: 0, quick: 1, design: 2, security: 3 };
 
 /** The same glob syntax as tools/verification.mjs `matches`: `*` stays in a folder, `**` crosses folders. */
 export function globMatches(file: string, glob: string): boolean {

@@ -41,6 +41,11 @@ function roleProblems(roles: readonly ProjectRole[], facts: RoleFacts | undefine
     if (r.by?.some((b) => !DOERS.includes(b))) say('nobody known carries it out');
     if (r.by?.length && !r.seen) say('nothing sees that it is done');
     if (!r.by?.length && r.seen) say('seen done, and nobody carries it out');
+    // Owner, 2026-12-30: "can fake / think has run?" A role that stopped would show as done for ever.
+    const limit = !!r.seen?.within && r.seen.within > 0;
+    if (r.seen && !limit && !(r.seen.noLimit?.en && r.seen.noLimit.it))
+      say('it has no time limit and does not say why');
+    if (limit && r.seen?.noLimit) say('it has a time limit and says why it has none');
     const evidence = r.seen?.evidence;
     if (evidence && 'duty' in evidence && !FINDING_KINDS.includes(evidence.duty))
       say(`no duty looks for ${String(evidence.duty)}`);

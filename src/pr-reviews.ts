@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS pr_reviews(
 /** Every run of a reader with its tokens: its whole share while it runs, and what it used once that is known. */
 const RUNS = `
 CREATE TABLE IF NOT EXISTS pr_review_runs(
-  reader TEXT PRIMARY KEY, review INTEGER NOT NULL, began TEXT NOT NULL, ended TEXT, tokens INTEGER NOT NULL)`;
+  id INTEGER PRIMARY KEY, reader TEXT NOT NULL, review INTEGER NOT NULL, began TEXT NOT NULL, ended TEXT, tokens INTEGER NOT NULL)`;
 /** The last look at the pull requests: when one was whole, when one was tried, and why that one was not whole. */
 const LOOKS = `
 CREATE TABLE IF NOT EXISTS pr_review_looks(
@@ -97,7 +97,7 @@ export interface ReviewVerdict {
   tokens: number;
 }
 
-/** A look at the pull requests; `at`: the last whole one. `why`: the last try was not whole, `since` when. */
+/** A look at the pull requests; `at`: the last whole one. `why`: the last try was not whole, `since`: since when none is. */
 export interface ReviewLook {
   at: string | null;
   tried: string;
@@ -202,7 +202,9 @@ export class PrReviews {
       .run(now.toISOString(), tokens, reader);
     if (Number(changes) === 1)
       this.db
-        .prepare('UPDATE pr_reviews SET tokens=tokens+(SELECT tokens FROM pr_review_runs WHERE reader=?) WHERE id=?')
+        .prepare(
+          'UPDATE pr_reviews SET tokens=tokens+(SELECT tokens FROM pr_review_runs WHERE reader=? ORDER BY id DESC LIMIT 1) WHERE id=?',
+        )
         .run(reader, id);
   }
 
@@ -251,8 +253,10 @@ export class PrReviews {
   /** A look begins; it is whole only once `looked` says so. */
   looks(now: Date): void {
     this.db
-      .prepare('INSERT INTO pr_review_looks(id,tried) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET tried=excluded.tried')
-      .run(now.toISOString());
+      .prepare(
+        'INSERT INTO pr_review_looks(id,tried,since) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET tried=excluded.tried',
+      )
+      .run(now.toISOString(), now.toISOString());
   }
 
   /** The look ended: whole, or why it was not. */

@@ -4,8 +4,8 @@
  * built it, and whether an approval still holds after only its base branch was merged in. Plain TypeScript.
  */
 import { DEFAULT_OPUS } from './cloud-models.ts';
-import { prReviewClass, reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
-import { sameChange } from './queue-land.ts';
+import { prReviewClass, RANK, reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
+import { onlyBaseMerged, sameChange } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import type { ReviewRow } from './pr-reviews.ts';
 
@@ -216,19 +216,10 @@ export class ReviewReads {
 }
 
 const ended = (r: ReviewRow) => Date.parse(r.ended ?? '') || 0;
-const RANK: Record<ReviewClass, number> = { none: 0, quick: 0, design: 1, security: 2 };
 
-/** Every commit after `head`, by its title, merges the base branch; a title proves nothing, so the change is compared too. */
-export function onlyBaseMergedAfter(pr: Pick<ReviewPr, 'commits' | 'head' | 'base'>, head: string): boolean {
-  const from = pr.commits.findIndex((c) => c.oid === head);
-  if (from < 0 || from === pr.commits.length - 1 || pr.commits.at(-1)?.oid !== pr.head) return false;
-  const titles = [
-    `Merge branch '${pr.base}'`,
-    `Merge branch 'origin/${pr.base}'`,
-    `Merge remote-tracking branch 'origin/${pr.base}'`,
-  ];
-  return pr.commits.slice(from + 1).every((c) => titles.some((t) => c.headline.startsWith(t)));
-}
+/** The same for a PR as it is read here. */
+export const onlyBaseMergedAfter = (pr: Pick<ReviewPr, 'commits' | 'head' | 'base'>, head: string): boolean =>
+  onlyBaseMerged(pr.commits, head, pr.head, pr.base);
 
 /**
  * The models that built a PR: those of NERV's own runs of its branch, and the ones its commits and its text name. A PR
