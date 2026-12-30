@@ -4,13 +4,14 @@
   "parent": "B-640",
   "title": "Failing test first: a job's package request may name a newer version of a dependency, which the owner approves on the package card",
   "goal": "A step that needs a newer version of a package goes on after the owner's yes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: a request for a newer version of a package that package.json already names makes the owner's package card, with the old and the new version, also when another repository already uses the new version or it is on the package allowlist. A same or older version is refused before any card.",
     "The old version is the one the repository's default branch has on GitHub. A job branch that says otherwise is refused, and so is an approval whose old version no longer holds.",
     "Every check of the install stays: only the named package changes in package.json, in the same list, and in the lockfile; its entry comes from the registry with an integrity and passes the gate; no install script runs.",
     "The job rules tell a job that it may ask for a newer version; docs/decisions/package-requests.md says how it is decided.",
-    "2026-12-28, implemented in src/package-upgrade.ts and the install. Tests run a real npm against a registry on loopback. Limits: the new version is saved exact, also where package.json had a range; an upgrade that moves or removes another locked package, or one in optional or peer dependencies, is refused and stays for a session outside the queue"
+    "2026-12-28, implemented in src/package-upgrade.ts and the install. Tests run a real npm against a registry on loopback. Limits: the new version is saved exact, also where package.json had a range; an upgrade that moves or removes another locked package, or one in optional or peer dependencies, is refused and stays for a session outside the queue",
+    "2026-12-30, closed by a reader who did not build it: test/package-card.test.ts (6), test/package-install.test.ts and test/package-request.test.ts pass, run by this reader on main 2cc6feba9, with a real npm against a registry on this Mac"
   ],
   "dependsOn": [
     "B-640-T01"
@@ -45,8 +46,8 @@
     "size": "small",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 2
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -56,6 +57,10 @@
     {
       "pr": 2943,
       "note": "recorded"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ]
 }

@@ -124,10 +124,10 @@ export interface ReminderBackend {
   watchPr?: (url: string, reviewClass?: ReviewClass) => void;
   /** B-438-T02: keeps a PR NERV opened but could not name in its step's record, and tells the owner. */
   prNotNamed?: (naming: PrNaming, error: string) => void;
+  publicText?: (args: Record<string, unknown>) => void; // F-256-T13: throws when others should not read it
   /** B-511-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
   jobPrOpened?: (branch: string, prUrl: string) => void;
-  /** B-436-T03: NERV is stopping: what a late push came to can no longer be written. */
-  stopping?: () => boolean;
+  stopping?: () => boolean; // B-436-T03: NERV is stopping: what a late push came to can no longer be written.
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -1865,14 +1865,14 @@ function executeRaw(
       // B-412-T04: a card made before F-191-T19 names no commit; nothing is pushed.
       if (args.head === undefined)
         throw new Error('This card predates commit binding; open a new PR card from the job view.');
+      backend.publicText?.(args);
       const request = {
         ...texts(args, 'worktreePath', 'branch', 'baseBranch', 'title', 'head'),
         ...pushFlags(args),
       };
       return openPr('coding.push_pr', request, backend.codingPrOpener, context.line, ({ pushed, files }) => {
         if (request.existingPrUrl !== undefined || backend.stopping?.()) return pushed; // F-191-T09: no new PR to watch
-        // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
-        // review class is set now, from the files the pushed head changes, and stored with the thread.
+        // F-173-T03: a PR whose URL cannot be read still counts as opened. F-241-T01: its review class is set now.
         try {
           backend.watchPr?.(pushed.prUrl, prReviewClass(files));
         } catch (e) {

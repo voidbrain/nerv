@@ -11,6 +11,7 @@ import {
 import { forecast, type ForecastSettings, type Speed } from '../../src/forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { Language } from './language.ts';
+import { noDateText } from './measured-words.ts';
 import { PositionsDraft } from './positions-draft.ts';
 
 /**
@@ -54,7 +55,7 @@ import { PositionsDraft } from './positions-draft.ts';
     </span>
     <div class="ff-result">
       <p class="ff-meta" role="status" data-testid="ff-status">{{ status() }}</p>
-      @if (gains(); as g) {
+      @if (!noDate() && gains(); as g) {
         <bx-data-table data-testid="ff-gains" [label]="t().ffGains" [columns]="columns()" [rows]="g" />
       }
       @for (url of positions.prUrls(); track url) {
@@ -129,6 +130,9 @@ export class FastestOrderPanel {
     pinned: string[];
   } | null>(null);
   private readonly failure = signal('');
+  /** F-258-T10: why the days gained are not said. */
+  protected readonly noDate = computed(() => noDateText(this.before(), this.lang.lang() === 'it' ? 'it' : 'en'));
+  private readonly before = computed(() => forecast([], this.settings(), this.speed(), this.now));
 
   protected readonly areas = computed(() =>
     [
@@ -174,7 +178,9 @@ export class FastestOrderPanel {
     if (state === 'error') return this.positions.message();
     const p = this.proposed();
     if (!p || !this.positions.draft()) return t.ffHint;
-    const draft = t.ffDraft.replace('{days}', String(p.goalDays));
+    const draft = this.noDate()
+      ? t.ffDraftNoDate.replace('{why}', this.noDate())
+      : t.ffDraft.replace('{days}', String(p.goalDays));
     return p.pinned.length
       ? `${draft} ${t.ffPins.replace('{steps}', p.pinned.map((id) => id.slice(id.indexOf(':') + 1)).join(', '))}`
       : draft;

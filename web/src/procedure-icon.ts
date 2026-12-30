@@ -20,3 +20,12 @@ export function procedureColumn(kind: string, name: string, own: boolean, hint: 
     hint,
   };
 }
+
+/** F-166-T38: a harness opt-in's column: its name, and what it does on hover. */
+export const optInColumn = (id: string, label: string, hint: string): TableColumn => ({
+  id: `o:${id}`,
+  label,
+  sortable: true,
+  align: 'center',
+  hint,
+});

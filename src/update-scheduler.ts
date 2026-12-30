@@ -1,3 +1,4 @@
+import { inLanguage } from './notice-italian.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { FailureTracker } from './failure-tracker.ts';
@@ -49,6 +50,8 @@ export interface UpdateSchedulerDeps {
   newestGreen(installed: string): Promise<NewestGreen>;
   /** B-526: where the schedule outlives a restart; absent, it lives in memory. */
   saved?: SavedUpdateScheduleStore;
+  /** F-256-T18: counts the nights without an update; the words for the owner on the third (src/update-postponed.ts). */
+  nights?(night: { outcome: string; reasons: readonly string[]; now: Date }): string | null;
   /** B-161-T03: the repeat-failure tracker: a check failing two days in a row tells the owner once. */
   failures?: FailureTracker;
 }
@@ -249,7 +252,7 @@ export function resultText(
 ): string {
   const it = language === 'it';
   const rev = rev7(s.revision);
-  const reasons = evaluation.reasons.join(' ');
+  const reasons = inLanguage(evaluation.reasons.join(' '), language);
   const recovery = evaluation.recovery.join(' ');
   const receipt = evaluation.receipt;
   const restarted = receipt?.steps.includes('restart') || receipt?.steps.includes('start');
@@ -394,12 +397,13 @@ export class AutoUpdateScheduler {
 
   private async step(now: Date): Promise<UpdateSchedulerTick> {
     const policy = this.deps.readPolicy();
-    if (!policy.enabled) {
+    const { timeZone, language, target } = this.deps.settings();
+    // F-256-T18: a policy that allows only apps and services says nothing about NERV.
+    if (!policy.enabled || policy.targets.every((t) => t.includes(':'))) {
       if (this.scheduled) this.keep(undefined);
       return { action: 'disabled' };
     }
     const schedule = policy.schedule ?? DEFAULT_UPDATE_SCHEDULE;
-    const { timeZone, language, target } = this.deps.settings();
     const local = localParts(now, timeZone);
     if (schedule.mode === 'notify' && this.scheduled) {
       // Switched to notify only after an announcement: the announced apply is cancelled, and the owner told.
@@ -492,6 +496,8 @@ export class AutoUpdateScheduler {
         level: resultLevel(evaluation),
         ...(evaluation.outcome === 'started' ? { beforeStop: true } : {}),
       });
+      const nights = this.deps.nights?.({ outcome: evaluation.outcome, reasons: evaluation.reasons, now });
+      if (nights) await this.deps.notify(nights, { level: 'important' });
       return { action: 'evaluated', evaluation, ...(nextApplyAt ? { nextApplyAt } : {}) };
     }
     if (local.hour >= schedule.checkHour && this.lastCheckDay !== local.day) {

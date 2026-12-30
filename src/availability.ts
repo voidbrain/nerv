@@ -111,3 +111,11 @@ export function withDayToggled(
   else holidays[day] = want;
   return { holidays };
 }
+
+/** F-170-T30: a session's start and end (HH:MM) from its start and its minutes. */
+export function sessionTime(start: string, minutes: number): { start: string; end: string } {
+  const [h, m] = start.split(':').map(Number);
+  const end = (h! * 60 + m! + minutes) % 1440;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { start, end: `${pad(Math.floor(end / 60))}:${pad(end % 60)}` };
+}

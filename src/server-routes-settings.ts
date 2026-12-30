@@ -1,3 +1,6 @@
+import { readConfig } from './config.ts';
+import type { UsageStore } from './model-usage.ts';
+import { buildRoutingGraph, readRoutedUsage } from './routing-graph.ts';
 import { notHere } from './subscription-config.ts';
 import { CommonSettingsRefused } from './common-settings.ts';
 import { readGauntletResults } from './gauntlet-results.ts';
@@ -65,6 +68,28 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
     const b = await body(req);
     try {
       reply(200, { ok: true, ...(await store.setCommonSettings(b.values)) });
+    } catch (e) {
+      if (!(e instanceof CommonSettingsRefused)) throw e;
+      reply(e.status, { error: e.message, code: e.code });
+    }
+  } else if (req.method === 'DELETE' && path.startsWith('/api/settings/common/overrides/')) {
+    if (!store.clearCommonOverride) {
+      reply(503, { error: 'Common settings unavailable.' });
+      return true;
+    }
+    if (url.search) {
+      reply(400, { error: 'Clearing an override takes no query parameters.' });
+      return true;
+    }
+    let key: string;
+    try {
+      key = decodeURIComponent(path.slice('/api/settings/common/overrides/'.length));
+    } catch {
+      reply(400, { error: 'Invalid setting key.', code: 'not_allowed' });
+      return true;
+    }
+    try {
+      reply(200, { ok: true, ...(await store.clearCommonOverride(key)) });
     } catch (e) {
       if (!(e instanceof CommonSettingsRefused)) throw e;
       reply(e.status, { error: e.message, code: e.code });
@@ -153,6 +178,27 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
     // F-202-T01: the Gauntlet page: packs, evaluated models and the results matrix from the committed ledger.
     if (url.search) throw new Error('Gauntlet results take no query parameters.');
     reply(200, readGauntletResults().toJSON());
+  } else if (req.method === 'GET' && path === '/api/models/routing') {
+    if (url.search) throw new Error('Model routing takes no query parameters.');
+    const home = (store as { home?: string }).home;
+    const config = home ? readConfig(home) : undefined;
+    const pilots = config?.pilots ?? (store.pilotRoster ? await store.pilotRoster() : []);
+    const usage = (store as { usage?: UsageStore }).usage;
+    const pageOf = store.modelUsage
+      ? (before?: number, limit?: number) => store.modelUsage!(before, limit)
+      : usage
+        ? (before?: number, limit?: number) => Promise.resolve(usage.page(before, limit))
+        : undefined;
+    const records = pageOf ? await readRoutedUsage(pageOf) : [];
+    reply(
+      200,
+      buildRoutingGraph({
+        models: config?.models ?? {},
+        pilots,
+        ...(config?.personas ? { misatoName: config.personas.names.misato } : {}),
+        records,
+      }),
+    );
   } else if (req.method === 'GET' && path === '/api/models/catalogue') {
     if (!store.modelCatalogue) {
       reply(503, { error: 'Model catalogue unavailable.' });

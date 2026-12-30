@@ -539,19 +539,18 @@ export function runRowSummary(row: RunRow, w: RunRowWords, when: (at: number) =>
 }
 
 /**
- * F-181-T32 (owner 2026-12-13): the Run summary that stays over a batch panel: the queues in parallel, then each
- * later run, in one line ("Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Q-03"). B-435-T02: a
+ * F-181-T32 (owner 2026-12-13): the Run summary, the line of the River's folded Run panel: the queues in parallel, then
+ * each later run ("2 queues in parallel · Start 1 agent at tomorrow 01:00 · Q-03"). B-435-T02: a
  * stopped queue (by number) is not counted.
  */
 export function runLine(
   rows: readonly RunRow[],
-  w: RunRowWords & { title: string; queues: string; queuesOne: string },
+  w: RunRowWords & { queues: string; queuesOne: string },
   when: (at: number) => string,
   stopped: ReadonlySet<number> = new Set(),
 ): string {
   const n = rows[0]?.agents.filter((a) => !stopped.has(a.queue)).length ?? 0;
   return [
-    w.title,
     n === 1 ? w.queuesOne : w.queues.replace('{n}', String(n)),
     ...rows.filter((r) => r.start !== 'now').map((r) => runRowSummary(r, w, when)),
   ].join(' · ');

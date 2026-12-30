@@ -50,6 +50,7 @@ export function prLandings(
   repo: string,
   list: unknown,
   classOf: (repo: string, pr: number) => ReviewClass | undefined = () => undefined,
+  recorded: (repo: string, pr: number) => boolean = () => true,
 ): PrLanding[] {
   const rows = (Array.isArray(list) ? list : []).filter(
     (r): r is Record<string, unknown> => !!r && typeof r === 'object' && typeof r.number === 'number',
@@ -72,7 +73,9 @@ export function prLandings(
     const rollup = (Array.isArray(r.statusCheckRollup) ? r.statusCheckRollup : []) as Record<string, unknown>[];
     const runs = failedChecks(pr, r).filter((c) => c.url);
     const back = prSentBack(r);
-    const reviewed = prReviewed(r, classOf(repo, pr.pr));
+    const said = prReviewed(r, classOf(repo, pr.pr));
+    // B-472: every agent posts as the same GitHub user, so an approval in a comment that NERV did not record is none.
+    const reviewed = said === 'approved' && !recorded(repo, pr.pr) ? 'needed' : said;
     const passed = rollup.filter((c) => !!c && typeof c === 'object' && outcome(c) === 'passed').length;
     return [
       {

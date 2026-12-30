@@ -23,7 +23,7 @@ interface ShownJob {
 export class JobPlaces {
   readonly places = signal<Readonly<Record<string, FailureLinkTarget>>>({});
   readonly pick = signal<JobChangesPick | null>(null);
-  readonly viewed = signal<{ place: string; path: string; heading: string } | null>(null);
+  readonly viewed = signal<{ place: string; path: string; line: number; heading: string } | null>(null);
   private readonly job: ShownJob;
   private readonly opener = inject(TerminalOpener);
   private readonly session = inject(Session);
@@ -68,18 +68,24 @@ export class JobPlaces {
   show({ place, target }: FailurePlaceOpen): void {
     if (target.kind === 'changes') {
       this.job.showChanges();
-      this.pick.set({ index: target.fileIndex, path: target.path, view: 'modified', seq: ++this.seq });
+      this.pick.set({
+        index: target.fileIndex,
+        path: target.path,
+        view: 'modified',
+        line: place.line,
+        seq: ++this.seq,
+      });
       return;
     }
     if (this.opener.mounted()) {
-      this.opener.file.set({ place: target.place, path: target.path });
+      this.opener.file.set({ place: target.place, path: target.path, line: place.line });
       return;
     }
     const t = this.t();
     const at = (place.column !== undefined ? t.fpLineCol : t.fpLine)
       .replace('{line}', String(place.line))
       .replace('{col}', String(place.column ?? ''));
-    this.viewed.set({ place: target.place, path: target.path, heading: `${target.path} · ${at}` });
+    this.viewed.set({ place: target.place, path: target.path, line: place.line, heading: `${target.path} · ${at}` });
   }
 
   private async resolve(jobId: string, paths: readonly string[], key: string): Promise<void> {
@@ -103,7 +109,7 @@ export class JobPlaces {
     @if (links().viewed(); as file) {
       <bx-dialog [open]="true" [heading]="file.heading" data-testid="fp-viewer" (closed)="links().viewed.set(null)">
         <div class="viewer-frame">
-          <nerv-file-window [place]="file.place" [path]="file.path" />
+          <nerv-file-window [place]="file.place" [path]="file.path" [line]="file.line" />
         </div>
       </bx-dialog>
     }

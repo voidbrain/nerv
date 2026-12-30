@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T37",
+  "title": "The check of the roles' timers sees every kind, and a look that hangs is said",
+  "goal": "A role that hangs or throws is noticed by code",
+  "status": "planned",
+  "acceptance": [
+    "Found by a fresh reader of the joined roles, 2026-12-30: test/role-timers.test.ts does not see a setTimeout that calls a local function, nor setImmediate; rounds() of src/watch-rounds.ts skips without a word while the look before it is still busy",
+    "The check refuses both in the files of the roles",
+    "A look that takes longer than its limit is written in the log once, with its name, until it ends",
+    "Failing tests first: a planted source for each kind, and a look that never ends"
+  ],
+  "dependsOn": [
+    "F-256-T15"
+  ],
+  "resources": [
+    "src/watch-rounds.ts",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "prs": [
+    {
+      "pr": 3114,
+      "note": "step planned"
+    }
+  ]
+}

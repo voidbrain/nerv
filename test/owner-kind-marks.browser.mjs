@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { buildAgenda } from '../src/agenda.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -69,6 +70,7 @@ for (const [language, words] of /** @type {const} */ ([
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
+        ...measuredSteps(),
         node(1, 1),
         node(2, 2, { ...owner('procedure'), dependsOn: ['alpha:F-001-T01'] }),
         node(3, 3, { ...owner('decision'), dependsOn: ['alpha:F-001-T01'] }),

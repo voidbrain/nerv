@@ -12,7 +12,8 @@
     "2026-12-06, implemented: Now, Waiting and Blocked are grids of cards about 300 px wide (auto-fill), most urgent first row by row; 3 per row at 1440 px with the side column open, 4 hidden, 1 at 390 px with no sideways scroll; the hours stay on a card's first line (B-233). test/workshop-turn-cards.browser.mjs committed failing first (axe; in the CI browser suite); test/workshop-turn.browser.mjs unchanged and passing",
     "2026-12-06, kept implemented (batch closing sweep): the owner judges the card size and the cards per row (taste)",
     "2026-12-26, read on main: the step stays open. Left: Look at Your turn on the live Workshop and judge the card size and the cards per row.",
-    "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: 3 cards per row at 1440 px with the side column, 4 without, 1 at 390 px, as accepted. Left, the owner: is this card size right, and are 3 or 4 cards per row right? Pictures: docs/evaluations/2026-12-27-look-checks/README.md"
+    "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: 3 cards per row at 1440 px with the side column, 4 without, 1 at 390 px, as accepted. Left, the owner: is this card size right, and are 3 or 4 cards per row right? Pictures: docs/evaluations/2026-12-27-look-checks/README.md",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: are the cards of Your turn the right size, 3 or 4 in a row? Yes or no."
   ],
   "dependsOn": [
     "F-164-T76"
@@ -39,13 +40,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-06",
-    "agentHours": 1,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
-    "ownerHours": 0
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "areas": [
@@ -59,6 +61,11 @@
     {
       "pr": 2923,
       "note": "joined"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
-  ]
+  ],
+  "ownerLink": "docs/evaluations/2026-12-27-look-checks/README.md"
 }

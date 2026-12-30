@@ -61,13 +61,11 @@ const setup = (folder = dir) => {
       tool,
     });
   const service = { lander: start() };
-  const verdict = { author: { login: 'voidbrain' }, authorAssociation: 'OWNER' };
-  const body = `Review verdict: APPROVE\nhead ${HEAD}\n\nInvented.`;
   /** One pass of the queue, 10 minutes apart in life; the stub lander ends with `code`. */
   const pass = async (code: number, line = 'invented') => {
     writeFileSync(tool, `console.log(${JSON.stringify(line)}); process.exit(${code});`);
-    const list = async () => [{ ...pr, comments: [{ ...verdict, body }] }];
-    const { started } = await landGreenPrs('alpha', { lander: service.lander, list });
+    const mayLand = async () => ({ verdict: 'APPROVE', head: HEAD }) as const;
+    const { started } = await landGreenPrs('alpha', { lander: service.lander, list: async () => [pr], mayLand });
     await service.lander.settled('alpha');
     return started;
   };

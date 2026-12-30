@@ -61,14 +61,17 @@ import {
   type StuckReason,
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
+import type { Switches } from './config-switches.ts';
+import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
-import type { QueueStatus } from './queue-status.ts';
+import { waitFor, waitForNothing, type QueueStatus } from './queue-status.ts';
+import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
 import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
-import { busyText, jobWaitText, prWaitText } from './job-rules.ts';
+import { busyText, jobWaitText, prWaitText, type JobWait } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
@@ -84,6 +87,7 @@ import {
 import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 import { VerifyJobs } from './verify-job.ts';
+import { rounds } from './watch-rounds.ts';
 export { verifyWiring } from './verify-job.ts';
 export type { StartStepReply } from './queue-start.ts';
 export type { QueueStatus } from './queue-status.ts';
@@ -138,6 +142,8 @@ export interface QueueSupervisorDeps {
   prLimit?: number;
   /** F-239-T02: how many coding jobs may run in one repository at once (absent: 1). */
   jobsPerRepo?(): number;
+  /** F-256-T13: the limits of a day of the keepers' repairs (config.json). */
+  limits?(): Switches;
   /** F-260-T01: the check jobs that wait on GitHub in these repositories; rejects when unknown (absent: not asked). */
   waitingChecks?(repos: readonly string[]): Promise<Waiting>;
   /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
@@ -161,6 +167,8 @@ export interface QueueSupervisorDeps {
   creditBackAt?(): string | null;
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
   freeGB?(): number;
+  /** F-256-T19: the load of this machine while it is too high (src/machine-keeper.ts): no new job starts; null: it is not. */
+  overload?(now: Date): { load: number; cores: number } | null;
   /** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, open or not (absent: none known). */
   branchPrs?(repo: string, branch: string): Promise<readonly number[]>;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
@@ -201,8 +209,6 @@ const LATE_SWEEP_STEPS = 3;
 /** B-482 review of #2169: the owner hears the late sweep's verdicts in one digest at most this often. */
 export const LATE_DIGEST_EVERY_MS = 4 * 60 * 60_000;
 
-/** B-440-T01: below this much free space (GB) the queues start nothing new. */
-export const DISK_MIN_FREE_GB = 20;
 /** B-440-T01: the nightly sweep runs from this hour, in the owner's time zone. */
 const NIGHT_SWEEP_HOUR = 3;
 /** F-185-T37: the first wait before a closed batch's freeze that found nothing or failed is asked again; it doubles. */
@@ -343,6 +349,7 @@ const WORDS = {
       `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first', later: 'says in its own words that it is not to start yet, with no day and no step it waits on', model: 'needs a run with a real model a job cannot make', through: 'opens only through another record or step that is still open and not in its dependsOn' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
+    load: (load: string, cores: number) => `waits for this machine: its load is ${load} on ${cores} cores`,
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `The disk is nearly full: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB. The queues start no new job until space is back; the worktree sweep runs now.`,
@@ -471,6 +478,7 @@ const WORDS = {
       `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks', later: 'dice con le sue parole di non partire ancora, senza un giorno né un passo da cui dipende', model: 'richiede una corsa con un modello reale che un job non può fare', through: 'si apre solo attraverso un altro record o passo ancora aperto e non in dependsOn' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
+    load: (load: string, cores: number) => `aspetta questa macchina: il carico è ${load} su ${cores} core`,
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `Il disco è quasi pieno: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB. Le code non avviano nuovi job finché lo spazio non torna; la pulizia dei worktree parte ora.`,
@@ -478,6 +486,31 @@ const WORDS = {
       `La pulizia dei worktree è finita e il disco è ancora basso: ${gb} GB liberi, ancora sotto i ${DISK_MIN_FREE_GB} GB. Libera spazio a mano; le code restano in pausa fino ad allora.`,
   },
 } as const;
+
+/** Nothing starts while GitHub does not say what is taken: a list it cut ends once fewer are open, a refusal by itself. */
+const takenWait = (w: (typeof WORDS)['en' | 'it'], repo: string, e: unknown): { why: string; cause: QueueCause } =>
+  e instanceof TakenUnread && e.cut
+    ? { why: w.takenCut(repo, e.cut), cause: 'pr-limit' }
+    : { why: w.takenUnread(repo, e), cause: e instanceof TakenUnread ? 'github-unread' : 'other' };
+
+/** F-256-T18: a queue stuck on a run: whether NERV or its agent broke, or the owner settles what the run met. */
+const STUCK_CAUSE: Record<RunFailure['cause'], QueueCause> = {
+  'runner-missing': 'run-failed',
+  'bad-config': 'run-failed',
+  'not-resumed': 'run-failed',
+  crash: 'run-failed',
+  'signed-out': 'run-stopped',
+  quota: 'run-stopped',
+  'rate-limit': 'run-stopped',
+  timeout: 'run-stopped',
+  'test-first': 'run-stopped',
+  'fix-missing': 'run-stopped',
+  'use-limit': 'run-stopped',
+  'day-credit': 'credit',
+  'git-settings': 'git-settings',
+};
+/** The waits of a closed batch that say nothing of why no other follows it. */
+const CLOSED: ReadonlySet<QueueCause> = new Set(['no-work', 'run-over', 'declined', 'start-failed']);
 
 export class QueueSupervisor {
   private readonly deps: QueueSupervisorDeps;
@@ -514,10 +547,6 @@ export class QueueSupervisor {
   >();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
-  /** B-440-T01: whether the disk was low in the last pass (one notice per spell). */
-  private diskLow = false;
-  /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
-  private diskSaid = false;
   /** F-260-T01: this pass's read, whether the queues hold for GitHub, and whether the log already said it is unread. */
   private busyRead: Promise<Waiting | null> | undefined;
   private busy = false;
@@ -526,12 +555,8 @@ export class QueueSupervisor {
   private readonly landAsked = new Map<string, number>();
   /** B-544: what the next pass takes back first: the marks of the notices the inbox did not take. */
   private readonly unsaid: (() => void)[] = [];
-  /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
-  private diskStill: number | null = null;
-  private diskStillSaid = false;
   private readonly sweeps: Sweeps;
-  /** B-441-T14, review of #2024: counts low spells, so a sweep that ends in a later spell says nothing for it. */
-  private diskSpell = 0;
+  private readonly disk: DiskHold;
   /** B-482 review of #2169: when the owner last got the late sweep's digest (this service run). */
   private lateDigest?: number;
   /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
@@ -547,6 +572,7 @@ export class QueueSupervisor {
       db: deps.db,
       repos: () => deps.repos(),
       jobsPerRepo: () => deps.jobsPerRepo?.() ?? 1,
+      limits: () => deps.limits?.() ?? {},
     });
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
@@ -559,6 +585,11 @@ export class QueueSupervisor {
       repos: () => deps.repos(),
       sweep: deps.sweep,
       now: () => deps.now?.() ?? new Date(),
+    });
+    this.disk = new DiskHold(deps, this.sweeps, {
+      card: (gb) => this.words.diskCard(gb),
+      still: (gb) => this.words.diskStill(gb),
+      say: (message, level, undo) => this.say(message, level, undo),
     });
   }
 
@@ -585,10 +616,7 @@ export class QueueSupervisor {
   /** Ticks every `everyMs` (60 s in the service). */
   start(everyMs = 60_000): void {
     this.stop();
-    this.timer = setInterval(
-      () => void this.tick().catch(() => console.error('Queue supervisor tick failed.')),
-      everyMs,
-    );
+    this.timer = rounds('Queue supervisor tick', () => this.tick(), everyMs);
     this.timer.unref?.();
   }
 
@@ -689,7 +717,8 @@ export class QueueSupervisor {
     this.busyRead = undefined;
     this.nightlySweep(now);
     await this.closeOldCards(now);
-    const lowGB = this.checkDisk(now);
+    const lowGB = this.disk.check(now);
+    const over = this.deps.overload?.(now) ?? null;
     this.saySweeps(now);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
@@ -716,13 +745,18 @@ export class QueueSupervisor {
       const running = this.store.grants.running(queue);
       if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
       // F-164-T93: a stopped queue's job that no Stop has reached yet (the nervous side marks it once it stops it).
-      if (st.control === 'stopped' && running && !running.stopped)
+      // F-256-T13: a repair is stopped too when the owner pauses its queue, or switches the repairs off.
+      if (
+        running &&
+        !running.stopped &&
+        (st.control === 'stopped' || this.beside.unwanted(running.step, st.control === 'paused'))
+      )
         await this.deps
           .stopJob?.(queue)
           .catch(() => console.error(`${queueName(queue)} stop failed; the next pass retries.`));
       const b = this.store.current(queue);
       if (!b) {
-        st.wait = this.words.noBatch;
+        waitFor(st, this.words.noBatch, 'no-work');
         continue;
       }
       st.batch = b.batch;
@@ -744,7 +778,7 @@ export class QueueSupervisor {
         const [paused, stopped] = st.drains
           ? [this.words.pausedAbove, this.words.stoppedAbove]
           : [this.words.paused, this.words.stopped];
-        st.wait = st.control === 'stopped' ? stopped : running ? this.words.pausing : paused;
+        waitFor(st, st.control === 'stopped' ? stopped : running ? this.words.pausing : paused, 'paused');
         // B-622: it completes the steps already finished, so it holds only work still to do; the pass that follows
         // closes a batch with none left.
         if (!running && (await this.settleOld(queue, b, graph, now, true)) === 'settled') this.again = true;
@@ -752,7 +786,7 @@ export class QueueSupervisor {
       }
       if (st.drains) {
         // Draining: the running job finishes; nothing new starts until the count rises again.
-        st.wait = running ? this.words.drains : this.words.above;
+        waitFor(st, running ? this.words.drains : this.words.above, 'above');
         continue;
       }
       let outside = this.store.agent(queue, b.batch);
@@ -767,25 +801,28 @@ export class QueueSupervisor {
       )
         outside = this.store.end(queue, now);
       if (outside && !outside.ended && !running) {
-        st.wait = this.words.outside(outside.runner);
+        waitFor(st, this.words.outside(outside.runner), 'outside-agent');
         continue;
       }
       // B-440-T01: a low disk starts nothing new (a running job finishes).
       if (lowGB !== null) {
-        st.wait = this.words.disk(lowGB.toFixed(1)) + this.sweeps.why(this.deps.language());
-        st.causes = ['disk'];
+        waitFor(st, this.words.disk(lowGB.toFixed(1)) + this.sweeps.why(this.deps.language()), 'disk');
+        continue;
+      }
+      // F-256-T19: nor does a machine whose load has been over its cores for ten minutes.
+      if (over && !running) {
+        waitFor(st, this.words.load(over.load.toFixed(1), over.cores), 'load');
         continue;
       }
       const old = running ? null : await this.settleOld(queue, b, graph, now);
       if (old === 'settled') {
         // The pass that follows at once closes the batch and freezes the next, which needs an approval of its own.
         this.again = true;
-        st.wait = this.words.done(b.batch);
+        waitFor(st, this.words.done(b.batch), 'no-work');
         continue;
       }
       if (old) {
-        st.wait = this.words.oldBatchHeld(b.batch, old.why);
-        st.causes = [old.cause];
+        waitFor(st, this.words.oldBatchHeld(b.batch, old.why), old.cause);
         st.approval = old.approval ?? null;
         continue;
       }
@@ -802,9 +839,8 @@ export class QueueSupervisor {
       if (note) st.tierNote = note;
       // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
       const closed = !st.job && !b.steps.some((s) => s.state === 'open') && !this.store.night(queue);
-      if (closed && !st.causes.length && !health.stuck && this.jobsLeft(queue, now) === 0) {
-        st.wait = this.words.jobsUsed;
-        st.causes = ['approval-limit'];
+      if (closed && st.causes.every((c) => CLOSED.has(c)) && !health.stuck && this.jobsLeft(queue, now) === 0) {
+        waitFor(st, this.words.jobsUsed, 'approval-limit');
         st.standing = this.store.grants.standing(queue)?.id ?? null;
         st.agent = this.queueTerms(queue, settings, now).runner;
       }
@@ -906,10 +942,7 @@ export class QueueSupervisor {
         try {
           taken = await this.deps.taken(repo);
         } catch (e) {
-          return {
-            why: e instanceof TakenUnread && e.cut ? w.takenCut(repo, e.cut) : w.takenUnread(repo, e),
-            cause: 'other',
-          };
+          return takenWait(w, repo, e);
         }
         for (const n of steps.filter((x) => x.id.startsWith(`${repo}:`))) {
           const on = held(withTaken(n, taken));
@@ -1155,7 +1188,6 @@ export class QueueSupervisor {
       }
       const hold = this.holds.get(st.queue) ?? { since: now.toISOString(), said: false };
       this.holds.set(st.queue, hold);
-      st.causes = on.causes;
       st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
       if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
         hold.said = true;
@@ -1172,61 +1204,8 @@ export class QueueSupervisor {
         .keptStuck(st.queue)
         .flatMap((r) => (r.kind === 'release' ? [this.words.releaseWait(r.step, r.on)] : []));
       if (!waits.length) continue;
-      st.wait = waits.join('; ');
-      st.causes = ['release'];
+      waitFor(st, waits.join('; '), 'release');
     }
-  }
-
-  /**
-   * B-440-T01: the free space when it is under the minimum, else null. The first pass of a low spell sweeps every
-   * repository and says it once in the inbox; a pass with space back ends the spell. Review of #1932: the notice is
-   * held while NERV is quiet, as the stuck card, and said at the first pass after if the disk is still low.
-   */
-  private checkDisk(now: Date): number | null {
-    const free = this.deps.freeGB?.();
-    if (free === undefined || free >= DISK_MIN_FREE_GB) {
-      this.diskLow = false;
-      this.diskSaid = false;
-      return null;
-    }
-    if (!this.diskLow) {
-      this.diskLow = true;
-      this.diskStill = null;
-      this.diskStillSaid = false;
-      const spell = ++this.diskSpell;
-      // B-441-T14: once the sweeps end, one line in the queue log with what they freed; the notice says if still low.
-      // Review of #2024: a sweep still running from an earlier spell is waited for, and only this spell's line is said.
-      void this.sweeps
-        .all()
-        .then(() => {
-          if (spell !== this.diskSpell) return;
-          const after = this.deps.freeGB?.();
-          if (after === undefined) return;
-          const freed = Math.max(0, after - free);
-          console.log(
-            `Worktree sweep on low disk: freed ${freed.toFixed(1)} GB, ${after.toFixed(1)} GB free` +
-              (after < DISK_MIN_FREE_GB ? `, still under ${DISK_MIN_FREE_GB} GB.` : '.'),
-          );
-          if (after < DISK_MIN_FREE_GB && this.diskLow) this.diskStill = after;
-        })
-        .catch((error: unknown) => {
-          // Review of #2024: a failing free-space read after the sweep is logged; unhandled, it would end the service.
-          console.error(`Worktree sweep on low disk: ${error instanceof Error ? error.message : String(error)}`);
-        });
-    }
-    if (this.deps.notify && !this.deps.quiet?.(now)) {
-      const still = this.diskStill !== null && !this.diskStillSaid;
-      if (!this.diskSaid || still) {
-        this.diskSaid = true;
-        // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said, with the space free now.
-        if (still) {
-          this.diskStillSaid = true;
-          const why = this.sweeps.sentences(this.deps.language());
-          this.say(this.words.diskStill(free.toFixed(1)) + why, 'important', () => (this.diskStillSaid = false));
-        } else this.say(this.words.diskCard(free.toFixed(1)), 'info', () => (this.diskSaid = false));
-      }
-    }
-    return free;
   }
 
   /** B-559-T02: what the sweeps have for the owner, once while it lasts; held while NERV is quiet. Info: NERV tries again. */
@@ -1366,13 +1345,8 @@ export class QueueSupervisor {
     if (use.state === 'free' || grants.goesOn(st.queue, provider, use, now)) return false;
     const { state: _, ...hold } = use;
     const { percent, until, read } = hold;
-    st.wait = this.words.window(
-      limitName(provider, use, this.deps.language()),
-      Math.floor(percent),
-      this.at(until, now),
-      this.at(read, now),
-    );
-    st.causes = ['window'];
+    const name = limitName(provider, use, this.deps.language());
+    waitFor(st, this.words.window(name, Math.floor(percent), this.at(until, now), this.at(read, now)), 'window');
     st.window = { provider, ...hold };
     ctx.health.until = until;
     return true;
@@ -1423,8 +1397,7 @@ export class QueueSupervisor {
 
   /** B-545: the queue waits for the owner's card. */
   private waitCard(st: QueueStatus, wait: string, approval: string | null): void {
-    st.wait = wait;
-    st.causes = ['card'];
+    waitFor(st, wait, 'card');
     st.approval = approval;
   }
 
@@ -1450,18 +1423,18 @@ export class QueueSupervisor {
     // the owner approved with the card that offers another agent.
     const terms = this.queueTerms(queue, ctx.settings, ctx.now);
     if ((terms.runner === 'opencode-local' || g?.switchTo) && !st.job) {
-      if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+      if (terms.until !== null && terms.until <= ctx.now.toISOString())
+        return waitFor(st, this.words.runEnded, 'run-over');
       // The switch's card says that the step limit does not count its steps.
       if (terms.runner === 'opencode-local' && this.jobsLeft(queue, ctx.now) === 0) {
-        st.causes = ['approval-limit'];
         st.agent = terms.runner;
-        return void (st.wait = this.words.jobsUsed);
+        return waitFor(st, this.words.jobsUsed, 'approval-limit');
       }
     }
     const propose = () => {
-      if (!open) return void (st.wait = this.words.done(b.batch));
+      if (!open) return waitFor(st, this.words.done(b.batch), 'no-work');
       const busy = this.askLater.get(queue);
-      if (busy && ctx.now.getTime() < busy.until) return void (st.wait = busy.wait);
+      if (busy && ctx.now.getTime() < busy.until) return waitFor(st, busy.wait, 'nerv-busy');
       return this.deps.coverBatch ? this.underGrant(queue, b, ctx) : this.propose(queue, b, ctx);
     };
     if (!g) return propose();
@@ -1475,7 +1448,7 @@ export class QueueSupervisor {
         await this.deps.cancelCard?.(g.approval!).catch(() => console.error('An old switch offer was not declined.'));
         return propose();
       }
-      st.wait = decided;
+      waitFor(st, decided, g.approval ? 'declined' : 'start-failed');
       if (!ctx.resaved) return;
       this.store.grants.refuse(queue, b.batch, decided, ctx.now);
       return propose();
@@ -1498,19 +1471,21 @@ export class QueueSupervisor {
         if ((limit.cause === 'quota' || limit.cause === 'rate-limit') && limit.resetAt) {
           if (Date.parse(limit.resetAt) <= ctx.now.getTime()) return propose();
           ctx.health.until = limit.resetAt;
-          return void (st.wait = this.words.resets(this.at(limit.resetAt, ctx.now)));
+          return waitFor(st, this.words.resets(this.at(limit.resetAt, ctx.now)), 'limit');
         }
       }
-      return void (st.wait = g.reason);
+      // One that never had a card was refused as NERV could not make it.
+      const cause = !open ? 'no-work' : ctx.health.stuck ? STUCK_CAUSE[ctx.health.stuck.cause] : null;
+      const why = g.reason ?? this.words.noCard('the card was not made');
+      return waitFor(st, why, cause ?? (g.approval ? 'declined' : 'start-failed'));
     }
     if (g.state === 'interrupted') {
       if (this.uncertain(queue)) {
-        st.causes = ['update-uncertain'];
-        return void (st.wait = this.words.reconcile);
+        return waitFor(st, this.words.reconcile, 'update-uncertain');
       }
       return propose();
     }
-    if (g.state === 'ended') return void (st.wait = this.words.done(b.batch));
+    if (g.state === 'ended') return waitFor(st, this.words.done(b.batch), 'no-work');
     return this.advance(queue, b, g, ctx);
   }
 
@@ -1657,22 +1632,21 @@ export class QueueSupervisor {
     const used = s?.state === 'ended' && this.stepsDone(s);
     const latest = s?.id ?? null;
     if (!this.store.grants.standingLive(s, ctx.now)) {
-      if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+      if (terms.until !== null && terms.until <= ctx.now.toISOString())
+        return waitFor(st, this.words.runEnded, 'run-over');
       // B-441-T07: the queue health names the used-up step limit, not 'other'.
-      st.causes = [used ? 'approval-limit' : 'needs-save'];
       st.standing = latest;
       st.agent = terms.runner;
-      return void (st.wait = used ? this.words.jobsUsed : this.words.needsSave);
+      return used
+        ? waitFor(st, this.words.jobsUsed, 'approval-limit')
+        : waitFor(st, this.words.needsSave, 'needs-save');
     }
     const nodes = await ctx.graph();
-    if (!nodes) {
-      st.causes = ['index'];
-      return void (st.wait = this.words.index);
-    }
+    if (!nodes) return waitFor(st, this.words.index, 'index');
     const card = this.card(queue, b, nodes, ctx.settings, ctx.now, undefined, s);
-    if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
+    if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return waitFor(st, this.words.tooLarge, 'card-size');
     if (!this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now))
-      return void (st.wait = this.words.card);
+      return waitFor(st, this.words.card, 'card');
     try {
       await this.deps.coverBatch!({ grant: s.id, request: cardRequest(card, this.deps.language()), card });
     } catch (e) {
@@ -1681,12 +1655,12 @@ export class QueueSupervisor {
       if (isBusy(e)) {
         this.store.grants.retry(queue, b.batch, e.message, ctx.now);
         st.grant = this.store.grants.get(queue, b.batch)?.state ?? null;
-        return void (st.wait = this.triedAgain(queue, e, ctx.now));
+        return waitFor(st, this.triedAgain(queue, e, ctx.now), 'nerv-busy');
       }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';
-      return void (st.wait = reason);
+      return waitFor(st, reason, 'start-failed');
     }
     this.askLater.delete(queue);
     const g = this.store.grants.get(queue, b.batch);
@@ -1814,13 +1788,10 @@ export class QueueSupervisor {
   ): Promise<void> {
     const { st } = ctx;
     const nodes = await ctx.graph();
-    if (!nodes) {
-      st.causes = ['index'];
-      return void (st.wait = this.words.index);
-    }
+    if (!nodes) return waitFor(st, this.words.index, 'index');
     const card = this.card(queue, b, nodes, ctx.settings, ctx.now, ctx.switchTo?.runner);
     // The ledger refuses card arguments over 8 KB: say so before claiming, rather than refuse the same card each save.
-    if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
+    if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return waitFor(st, this.words.tooLarge, 'card-size');
     // F-268-T04: a Save made since this pass read the settings wins: no card for what the queue was before it.
     const claimed = transaction(this.deps.db, () => {
       const saved = this.deps.settings();
@@ -1831,7 +1802,7 @@ export class QueueSupervisor {
     });
     if (!claimed) return void (this.again = true);
     const { grant } = claimed;
-    if (!grant) return void (st.wait = this.words.card);
+    if (!grant) return waitFor(st, this.words.card, 'card');
     st.grant = 'proposed';
     const waits = async (id: string) => {
       if (this.store.grants.setApproval(queue, b.batch, grant.round, id)) return this.waitCard(st, this.words.card, id);
@@ -1857,12 +1828,12 @@ export class QueueSupervisor {
       if (isBusy(e) && !ctx.switchTo) {
         this.store.grants.retry(queue, b.batch, e.message, ctx.now);
         st.grant = 'interrupted';
-        return void (st.wait = this.triedAgain(queue, e, ctx.now));
+        return waitFor(st, this.triedAgain(queue, e, ctx.now), 'nerv-busy');
       }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';
-      st.wait = reason;
+      waitFor(st, reason, 'start-failed');
     }
   }
 
@@ -1896,7 +1867,7 @@ export class QueueSupervisor {
     if (!open.length) {
       this.store.grants.end(queue, b.batch, this.words.done(b.batch));
       st.grant = 'ended';
-      return void (st.wait = this.words.done(b.batch));
+      return waitFor(st, this.words.done(b.batch), 'no-work');
     }
     const every = this.store.grants.jobs(queue, b.batch);
     const jobs = every.filter((j) => j.round === g.round);
@@ -1980,18 +1951,18 @@ export class QueueSupervisor {
           continue;
         }
         ctx.health.until = last.resetAt;
-        return void (st.wait = this.words.selfResume(this.at(last.resetAt, ctx.now)));
+        return waitFor(st, this.words.selfResume(this.at(last.resetAt, ctx.now)), 'limit');
       }
       // F-268-T05: the day's API credit refused the job or cut it short: the step waits for the credit, on no card.
       const creditBack = last.cause === 'day-credit' ? (this.deps.creditBackAt?.() ?? null) : null;
       if (creditBack) {
         ctx.health.until = creditBack;
-        return void (st.wait = this.words.dayCredit(this.at(creditBack, ctx.now)));
+        return waitFor(st, this.words.dayCredit(this.at(creditBack, ctx.now)), 'credit');
       }
       const reading = this.agyReadingDue(last, ctx.now);
       if (reading) {
         ctx.health.until = reading.until;
-        return void (st.wait = reading.unknown ? this.words.usageUnknown : this.words.usageReading);
+        return waitFor(st, reading.unknown ? this.words.usageUnknown : this.words.usageReading, 'usage-unread');
       }
       const failure = this.failure(last);
       const runs = mine.filter((j) => !j.stopped && j.cause !== 'day-credit' && j.cause !== 'git-settings').length;
@@ -2016,48 +1987,50 @@ export class QueueSupervisor {
           ctx.now.getTime(),
           this.deps.localModel() !== undefined,
         )[0];
-        if (!other) return void (st.wait = this.words.resets(this.at(action.until, ctx.now)));
+        if (!other) return waitFor(st, this.words.resets(this.at(action.until, ctx.now)), 'limit');
         const over = this.queueTerms(queue, ctx.settings, ctx.now).until; // F-268-T11: then no card is asked
-        if (over !== null && over <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+        if (over !== null && over <= ctx.now.toISOString()) return waitFor(st, this.words.runEnded, 'run-over');
         this.store.grants.stuck(queue, b.batch, this.words.resets(this.at(action.until, ctx.now)), ctx.now);
         st.grant = 'refused';
         const why = this.words.switchOffer(queueName(queue), last.runner, other, this.at(action.until, ctx.now));
         return this.propose(queue, b, { ...ctx, switchTo: { runner: other, why } });
       }
-      const why = failure[this.deps.language()];
+      const { reason, fix } = failure[this.deps.language()];
+      const why = `${reason} ${fix}`;
       ctx.health.stuck = failure;
-      st.wait = `${why.reason} ${why.fix}`;
+      waitFor(st, why, STUCK_CAUSE[failure.cause]);
       // One message, marked on the job row so a restart does not send it again; the grant is refused, so saving the
       // queue count asks for a new start card.
       if (this.store.grants.markNotified(last.jobId, ctx.now)) {
         const w = this.words;
         this.sayOfJob(
-          w.stuck(queueName(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
+          w.stuck(queueName(queue), s.step, why) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
           'important',
           () => this.store.grants.get(queue, b.batch)?.state === 'refused',
         );
       }
-      this.store.grants.stuck(queue, b.batch, st.wait, ctx.now);
+      this.store.grants.stuck(queue, b.batch, why, ctx.now);
       st.grant = 'refused';
       return;
     }
     if (left) return this.advance(queue, this.store.current(queue)!, g, ctx);
     const nodes = await ctx.graph();
-    if (!nodes) {
-      st.causes = ['index'];
-      return void (st.wait = this.words.index);
-    }
+    if (!nodes) return waitFor(st, this.words.index, 'index');
     // B-445-T01: each open batch step's mark as the graph is now (each pass that reads it), for its skip to be marked from.
     this.store.seeOpen(nodes);
     const repos = this.deps.repos();
     const waits: string[] = [];
+    const causes = new Set<QueueCause>();
     const candidates: string[] = [];
     for (const s of open) {
       const entry = g.steps.find((e) => e.step === s.step);
       if (!entry || tried.has(s.step)) continue;
-      if (!runnerAgent(entry.runner)) waits.push(this.words.noAdapter(s.step, entry.runner));
-      else if (!repos.includes(entry.repo)) waits.push(this.words.notRepo(s.step, entry.repo));
-      else candidates.push(s.step);
+      if (runnerAgent(entry.runner) && repos.includes(entry.repo)) candidates.push(s.step);
+      else {
+        causes.add('not-set-up');
+        const agent = runnerAgent(entry.runner);
+        waits.push(agent ? this.words.notRepo(s.step, entry.repo) : this.words.noAdapter(s.step, entry.runner));
+      }
     }
     let running = this.beside.running(nodes);
     const batches = new Map(this.store.batches());
@@ -2098,7 +2071,7 @@ export class QueueSupervisor {
     // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
     // there gives way to the next. Unread is unknown ownership: nothing starts. B-516-T06: a step that a cut file list
     // leaves uncertain, or (B-638) that main has as finished, gives way too; its reason shows when nothing else can start.
-    let uncertain: string | null = null;
+    let uncertain: { why: string; cause: QueueCause } | null = null;
     if (this.deps.taken) {
       const taken = new Map<string, TakenSteps>();
       const asked = new Set<string>();
@@ -2112,12 +2085,11 @@ export class QueueSupervisor {
           unsure = await unsureStart(live, step, taken.get(repo)!, this.words.takenFilesCut, this.deps.language());
         } catch (e) {
           st.waiting = next.waiting;
-          st.causes = ['other'];
-          return void (st.wait =
-            e instanceof TakenUnread && e.cut ? this.words.takenCut(repo, e.cut) : this.words.takenUnread(repo, e));
+          const { why, cause } = takenWait(this.words, repo, e);
+          return waitFor(st, why, cause);
         }
         if (unsure) {
-          uncertain ??= unsure;
+          uncertain ??= { why: unsure, cause: unreadPr(step, taken.get(repo)!) ? 'in-pr' : 'not-ready' };
           batches.set(
             queue,
             batches.get(queue)!.filter((c) => c !== step),
@@ -2133,12 +2105,24 @@ export class QueueSupervisor {
     }
     if (busyGithub && !next.step) {
       st.waiting = waiting;
-      st.causes = ['github-busy'];
       this.sayBusy(busyGithub, ctx.now);
-      return void (st.wait = busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()));
+      return waitFor(st, busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()), 'github-busy');
+    }
+    // F-256-T13: a repair over the limit of the day would hold the batch until tomorrow: the queue lets it go.
+    const letGo: Partial<Record<JobWait['cause'], string>> = {
+      'repair-day': NEXT_DAY,
+      'repair-off': REPAIRS_OFF,
+      'repair-held': REPAIR_HELD,
+    };
+    for (const s of next.skipped) {
+      const note = s.wait && letGo[s.wait.cause];
+      if (note) this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
     }
     st.waiting = next.waiting;
-    if (uncertain && !next.step) waits.push(uncertain);
+    if (uncertain && !next.step) {
+      waits.push(uncertain.why);
+      causes.add(uncertain.cause);
+    }
     if (next.step) {
       const entry = g.steps.find((e) => e.step === next.step)!;
       // F-164-T93: a Pause or Stop stored while this pass read the graph: nothing starts (queue.startStep checks too).
@@ -2158,7 +2142,7 @@ export class QueueSupervisor {
       }
       if (reply.state === 'running') {
         st.job = { step: next.step, jobId: reply.jobId, runner: entry.runner };
-        st.wait = null;
+        waitForNothing(st);
       } else if (reply.state === 'held') {
         // B-516-T05: another queue took the place in the same moment, or (F-239-T02) the files say no: the queue takes
         // its next step, if one can start.
@@ -2167,9 +2151,9 @@ export class QueueSupervisor {
           const others = running.get(entry.repo) ?? [];
           if (this.beside.tell(next.step, entry.repo, wait, others, ctx.now)) return this.advance(queue, b, g, ctx);
         }
-        st.wait = wait ? jobWaitText(wait, this.deps.language()) : busyText(entry.repo, this.deps.language());
-        st.causes = [wait?.cause ?? 'repo-held'];
-      } else st.wait = this.words.failed(reply.reason);
+        const why = wait ? jobWaitText(wait, this.deps.language()) : busyText(entry.repo, this.deps.language());
+        waitFor(st, why, wait?.cause ?? 'repo-held');
+      } else waitFor(st, this.words.failed(reply.reason), 'start-failed');
       return;
     }
     // B-449-T01: the open steps that wait on a prerequisite awaiting verification, in no batch.
@@ -2182,12 +2166,12 @@ export class QueueSupervisor {
         ? null
         : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
     if (held) {
-      st.held = st.wait = heldText(held.on, this.deps.language());
+      st.held = heldText(held.on, this.deps.language());
+      waitFor(st, st.held, ...held.causes);
       this.heldOn.set(queue, held);
       return;
     }
     const w = this.words;
-    const causes = new Set<QueueCause>(waits.length ? ['other'] : []);
     for (const q of next.waiting) {
       const label =
         q.queue === 'parked' ? w.parked : q.queue === 'verification' ? w.verification : w.queue(queueName(q.queue));
@@ -2254,7 +2238,7 @@ export class QueueSupervisor {
     }
     if (open.some((s) => tried.has(s.step) && !asks.has(s.step))) {
       waits.push(w.tried);
-      causes.add('other');
+      causes.add('run-stopped');
     }
     // B-602-T02: a queue that starts nothing always says why.
     if (!waits.length) {
@@ -2267,8 +2251,8 @@ export class QueueSupervisor {
         causes.add('not-ready');
       }
     }
-    st.wait = waits.join('; ') || null;
-    st.causes = [...causes];
+    const [first, ...others] = causes;
+    if (first) waitFor(st, waits.join('; '), first, ...others);
   }
 
   /**

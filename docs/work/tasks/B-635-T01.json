@@ -4,10 +4,11 @@
   "parent": "B-635",
   "title": "Your turn: a card's date field stands with its own card",
   "goal": "Your turn: a card's date field stands with its own card",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "In Your turn the space between a card and its own date field is smaller than the space to the next card, at 1440, 1600 and 390 px; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/F-164-T83-1440-side-column.png",
-    "2026-12-28, implemented: the date field stands in the row of the session's words and Keep where there is room, and rows of cards are 14 px apart. test/look-flaws.browser.mjs, failing first, English and Italian"
+    "2026-12-28, implemented: the date field stands in the row of the session's words and Keep where there is room, and rows of cards are 14 px apart. test/look-flaws.browser.mjs, failing first, English and Italian",
+    "2026-12-30, closed by a reader who did not build it: test/look-flaws.browser.mjs was read against every line of the acceptance and is green in the merge train's CI (run 52652589620); this reader ran no browser test"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Built 2026-12-28 at agent speed.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -39,6 +40,10 @@
     {
       "pr": 2931,
       "note": "joined in the thirteenth group"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

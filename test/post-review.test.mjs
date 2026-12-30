@@ -38,7 +38,8 @@ test('a comment without the verdict line or the marker is not a verdict', () => 
   assert.equal(parseComment(buildComment({ verdict: 'APPROVE', head, kind: 'quick' }).replace(MARKER, '')), null);
 });
 
-// The join with the lander (src/queue-land.ts): a posted APPROVE lands the PR at its head, a posted CHANGES names it.
+// The join with the lander (src/queue-land.ts): a posted CHANGES names the PR and holds it back; a
+// posted APPROVE is for people and lands nothing (B-472: every agent posts as the same GitHub user).
 test('the lander reads the verdict the tool posts', () => {
   const pr = (number, body) => ({
     number,
@@ -59,8 +60,9 @@ test('the lander reads the verdict the tool posts', () => {
     pr(2, buildComment({ verdict: 'CHANGES', head, kind: 'quick', findings: '- fix it' })),
   ];
   assert.deepEqual(partitionPrs('alpha', list, 'nerv-bot'), {
-    green: [{ pr: 1, head, base: 'main' }],
+    green: [],
     failing: [{ pr: 2, why: 'changes requested' }],
+    unread: [{ pr: 1, why: 'its review was not read' }],
   });
 });
 

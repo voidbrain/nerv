@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T34",
+  "title": "A good update is not taken back for a queue that stood still before it",
+  "goal": "NERV stays on a version that works",
+  "status": "implemented",
+  "acceptance": [
+    "Found by a fresh reader of the joined roles, 2026-12-30: the look after an update counts every queue that stands still for no known reason, also one that already did before the update, so a good version goes back. First of the four steps F-256-T34 to T37",
+    "Only a queue that became idle without an explanation since the look before the update counts",
+    "Failing test first: one queue stopped by a failed run before the update, nothing moving after it, and the update stays; one that became idle with the update still takes it back",
+    "2026-12-30, built, test first: test/updater-queues.test.ts"
+  ],
+  "dependsOn": [
+    "F-256-T18"
+  ],
+  "resources": [
+    "src/updater-units.ts",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Built on 2026-12-30; left: a second reader and its pull request, which sets it to implemented. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
+  },
+  "prs": [
+    {
+      "pr": 3114,
+      "note": "built"
+    }
+  ]
+}

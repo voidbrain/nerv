@@ -123,8 +123,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.ok(done, 'T21 in the panel');
         assert.doesNotMatch(done, new RegExp(`\\b${w.next}\\b`));
-        assert.match(await text(`document.querySelector('[data-testid="rv-panel"]')`), /Q-01·2/);
-        assert.match(await text(`document.querySelector('[data-testid="rv-run-line"]')`), new RegExp(w.queues));
+        assert.match(await text(`document.querySelector('[data-panel="batch"]')`), /Q-01·2/);
+        assert.match(await text(`document.querySelector('[data-panel="run"] .bx-dock-bar')`), new RegExp(w.queues));
 
         await evaluate(AXE_SOURCE);
         assert.deepEqual(

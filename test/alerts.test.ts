@@ -75,6 +75,7 @@ test('night classes follow each producer table in 🚦 Coordinator SOLUTION.md; 
   assert.equal(g('probe:ec-1:above', 'warn', 'ec'), true);
   assert.equal(g('feed:pot-1', 'bad'), true);
   assert.equal(g('timer:pump-1'), true);
+  assert.equal(g('stuck:pump-1', 'bad'), true);
   assert.equal(g('probe:t-1:above', 'warn', 'air_temperature'), false);
   assert.equal(g('probe:t-2:below', 'warn', 'water_temperature'), false);
   assert.equal(g('probe:tank:below', 'warn', 'water_level'), false);
@@ -230,6 +231,26 @@ test('F-122-T06: announceClear false records the clear in the inbox only, withou
     const clear = l.deliveries().find((d) => d.kind === 'alert_inbox')!;
     assert.match(clear.message, /^FPVBuddy cleared after 2 min: /);
     assert.deepEqual(l.store.deliveryState(clear.id), {}, 'no channel queued');
+  } finally {
+    l.store.close();
+  }
+});
+
+test('F-122-T08: one stuck: episode is delivered once and its clear once, with Grover text and room', () => {
+  const l = ledger();
+  try {
+    const message = 'Pump pump-1 did not switch off and may still be on.';
+    const stuck = JSON.stringify([{ key: 'stuck:pump-1', roomId: 'tent-a', level: 'bad', message, since: T0 }]);
+    l.read('grover', stuck, 0);
+    l.read('grover', stuck, 1);
+    l.read('grover', '[]', 2);
+    l.read('grover', '[]', 3);
+    l.read('grover', '[]', 4);
+    assert.deepEqual(l.messages(), [
+      'Grover · tent-a: Pump pump-1 did not switch off and may still be on.',
+      'Grover · tent-a cleared after 3 min: Pump pump-1 did not switch off and may still be on.',
+    ]);
+    assert.equal(l.deliveries().filter((d) => d.kind === 'alert').length, 2);
   } finally {
     l.store.close();
   }

@@ -180,7 +180,7 @@ const tokensIn = (u: Record<string, unknown>): number | null => {
   const parts = [count(u.input_tokens), count(u.cache_read_input_tokens), count(u.cache_creation_input_tokens)];
   return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
 };
-const claudeDelta = (u: Record<string, unknown>): AgentUsage => ({
+export const claudeDelta = (u: Record<string, unknown>): AgentUsage => ({
   inputTokens: count(u.input_tokens) === null ? null : tokensIn(u),
   outputTokens: count(u.output_tokens),
   cacheReadTokens: count(u.cache_read_input_tokens),

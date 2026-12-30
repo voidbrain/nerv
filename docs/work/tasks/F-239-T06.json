@@ -8,6 +8,7 @@
   "acceptance": [
     "Owner decision, passed on by the coordinator 2026-12-23: \"Five heavy jobs at once\" is a rule for NERV's coding jobs. It counts all coding jobs together: queues, lanes, Misato's and the owner's own press (F-216-T11). The limits per repository (F-239-T02) stay beside it",
     "A failing test first, across the starts: with five jobs running in five repositories a sixth, from a queue and from the owner's press, does not fail and does not run; it waits with a named cause and its place in line, and starts by itself when one ends",
+    "2026-12-30: the reviews of pull requests take from the same five places (src/places.ts); one that waits only for a place gets the next one",
     "The jobs list, the job's page and the queue say that it waits, and for what, in English and Italian; Stop takes it out of the line; a restart of NERV keeps the line; an update that drains NERV starts nothing from it"
   ],
   "dependsOn": [

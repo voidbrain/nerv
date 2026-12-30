@@ -189,6 +189,17 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       {
+        name: 'review',
+        args: 'list | show REPO#N | again REPO#N',
+        about:
+          "NERV's own reviews of pull requests: how each stands, what one found, and another try of one that failed",
+        usage: [
+          'review list | review show REPO#N | review again REPO#N',
+          'show prints every finding, the security ones too, which are never on GitHub: keep them there.',
+          'again starts only a review that failed; one with a verdict is final for its commit.',
+        ],
+      },
+      {
         name: 'mcp-queue',
         args: '--queue N [--step REPO:ID] [--home PATH]',
         about: "A queue's batch and progress over MCP on stdio, for an agent's own MCP client to start",
@@ -337,6 +348,10 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       { name: 'doctor', about: 'Check this installation' },
+      {
+        name: 'landing',
+        about: 'What lands by itself in each project, why the rest waits, and what is stuck',
+      },
       { name: 'services', about: 'Public status of GitHub, Anthropic, OpenAI, Tailscale and npm' },
       {
         name: 'update-policy',
@@ -346,12 +361,13 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'backup',
-        args: 'keygen|status|decrypt|restore',
+        args: 'keygen|status|decrypt|restore|drill',
         about: 'Encrypted backups',
         usage: [
           'backup keygen --out PATH (a place off this machine, for example a USB stick)',
           'backup status | backup decrypt COPY --key PATH --out PATH',
           'backup restore COPY --key PATH --target DIR',
+          'backup drill [--all] (puts the newest backups back into an empty temporary folder and compares them)',
         ],
       },
     ],

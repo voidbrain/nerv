@@ -3,7 +3,7 @@
  * longer; nothing is saved. Plain TypeScript, no I/O.
  */
 import { formatDate, type DateLanguage } from './dates.ts';
-import { areaForecast, isoDay, type Forecast } from './forecast.ts';
+import { areaForecast, isoDay, landsAt, landsHigh, type Forecast } from './forecast.ts';
 import { chainIds, longer, unlisted } from './holds-up.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
@@ -85,8 +85,9 @@ export function lateStep(
     chainByArea.set(itemArea(i), [...(chainByArea.get(itemArea(i)) ?? []), i]);
     const before = was.get(i.id);
     if (!before) continue;
-    const days = Math.max(daysBetween(before.end, i.end), daysBetween(before.endHigh, i.endHigh));
-    if (days > 0) steps.set(i.id, { end: i.end, endHigh: i.endHigh, atLeast: i.atLeast, days });
+    const [end, endHigh] = [landsAt(i), landsHigh(i)];
+    const days = Math.max(daysBetween(landsAt(before), end), daysBetween(landsHigh(before), endHigh));
+    if (days > 0) steps.set(i.id, { end, endHigh, atLeast: i.atLeast, days });
   }
   // An area the list does not name goes by its id, whether it waits for the step or for its turn.
   const known = new Set(areas.map((a) => a.ref));
@@ -99,7 +100,7 @@ export function lateStep(
     const days = Math.max(daysBetween(b.end, a.end), daysBetween(b.endHigh, a.endHigh));
     if (days <= 0) return [];
     const waits = (chainByArea.get(b.ref) ?? []).some(
-      (i) => daysBetween(b.end!, i.end) > 0 || daysBetween(b.endHigh!, i.endHigh) > 0,
+      (i) => daysBetween(b.end!, landsAt(i)) > 0 || daysBetween(b.endHigh!, landsHigh(i)) > 0,
     );
     const { ref, title, end, endHigh, atLeast } = a;
     return [{ ref, title, end, endHigh, atLeast, days, waits }];

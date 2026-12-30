@@ -22,6 +22,8 @@ import {
 import { QueueStore } from '../src/queue-store.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { Lander } from '../src/lander.ts';
+import { approvedByNerv, approvedIn, mayLandIn } from './fixtures/comment-approvals.ts';
+import { ghProgram } from './fixtures/gh-prs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor, type QueueSupervisorDeps, type StartStepReply } from '../src/queue-supervisor.ts';
 
@@ -69,6 +71,8 @@ const LIST = [
   pr(9, { comments: [verdict('APPROVE', 'a'.repeat(40))] }),
 ];
 
+const partition = (list: ReturnType<typeof pr>[]) => partitionPrs('alpha', list, null, approvedIn(list));
+
 describe('B-441-T12 which open PRs a lander takes', () => {
   // Review of #2023 (security, public repository): anyone can comment, so only a verdict by the gh user NERV runs as, or
   // by an OWNER, MEMBER or COLLABORATOR of the repository, counts.
@@ -88,24 +92,8 @@ describe('B-441-T12 which open PRs a lander takes', () => {
     );
   });
 
-  it("the owner's APPROVE at the current head lands: by association, or as the gh user NERV runs as", () => {
-    assert.deepEqual(
-      partitionPrs('alpha', [
-        pr(1, approved(1)),
-        pr(2, { comments: [verdict('APPROVE', sha(2), 'helper', 'COLLABORATOR')] }),
-      ]).green.map((g) => g.pr),
-      [1, 2],
-    );
-    const self = { comments: [verdict('APPROVE', sha(3), 'nerv-bot', 'NONE')] };
-    assert.deepEqual(
-      partitionPrs('alpha', [pr(3, self)], 'nerv-bot').green.map((g) => g.pr),
-      [3],
-    );
-    assert.deepEqual(partitionPrs('alpha', [pr(3, self)], null).green, [], 'no gh user known: association only');
-  });
-
   it('only an APPROVE verdict on the current head counts as reviewed: an unreviewed green PR and a stale-head APPROVE never land', () => {
-    const p = partitionPrs('alpha', [pr(8), pr(9, { comments: [verdict('APPROVE', 'a'.repeat(40))] })]);
+    const p = partition([pr(8), pr(9, { comments: [verdict('APPROVE', 'a'.repeat(40))] })]);
     assert.deepEqual(p.green, []);
     assert.deepEqual(
       partitionPrs('alpha', [pr(1, { reviewDecision: 'APPROVED' })]).green,
@@ -113,9 +101,7 @@ describe('B-441-T12 which open PRs a lander takes', () => {
       'GitHub decision alone is not the rule',
     );
     assert.deepEqual(
-      partitionPrs('alpha', [pr(2, { comments: [verdict('CHANGES', sha(2)), verdict('APPROVE', sha(2))] })]).green.map(
-        (g) => g.pr,
-      ),
+      partition([pr(2, { comments: [verdict('CHANGES', sha(2)), verdict('APPROVE', sha(2))] })]).green.map((g) => g.pr),
       [2],
       'the latest verdict decides',
     );
@@ -129,7 +115,7 @@ describe('B-441-T12 which open PRs a lander takes', () => {
       authorAssociation: 'OWNER',
       body: `Recap of the thread, invented.\n> Review verdict: APPROVE\n> head ${sha(1)}`,
     };
-    assert.deepEqual(partitionPrs('alpha', [pr(1, { comments: [quote] })]).green, [], 'a quoted APPROVE');
+    assert.deepEqual(partition([pr(1, { comments: [quote] })]).green, [], 'a quoted APPROVE');
     assert.deepEqual(
       partitionPrs('alpha', [pr(2, { comments: [verdict('CHANGES', sha(2)), quote] })]).failing,
       [{ pr: 2, why: 'changes requested' }],
@@ -140,11 +126,11 @@ describe('B-441-T12 which open PRs a lander takes', () => {
       authorAssociation: 'OWNER',
       body: `Review verdict: APPROVE\nEarlier the reviewer read head ${sha(3)} only.`,
     };
-    assert.deepEqual(partitionPrs('alpha', [pr(3, { comments: [inline] })]).green, [], 'a head inside a sentence');
+    assert.deepEqual(partition([pr(3, { comments: [inline] })]).green, [], 'a head inside a sentence');
   });
 
   it('green, reviewed, non-draft PRs land; failing, conflicting and sent-back ones are named; drafts and pending stay quiet', () => {
-    const p = partitionPrs('alpha', LIST);
+    const p = partition(LIST);
     assert.deepEqual(
       p.green.map((g) => [g.pr, g.head]),
       [
@@ -162,7 +148,7 @@ describe('B-441-T12 which open PRs a lander takes', () => {
   });
 
   it('one line names what started and what fails', () => {
-    const r: LandGreenResult = { started: [1, 2], running: false, failing: partitionPrs('alpha', LIST).failing };
+    const r: LandGreenResult = { started: [1, 2], running: false, failing: partition(LIST).failing };
     const line = landGreenText(1, 'alpha', 12, 10, r);
     assert.match(line, /\(green, approved on their head\)/);
     assert.ok(!line.includes('\n'));
@@ -203,10 +189,10 @@ describe('B-441-T12 the lander starts once', () => {
 
   it('requests the green PRs as one train; a second call while that lander holds the repository starts nothing', async () => {
     const l = lander();
-    const first = await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST });
+    const first = await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST, mayLand: mayLandIn(LIST) });
     assert.deepEqual(first.started, [1, 2]);
     assert.equal(first.running, false);
-    const second = await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST });
+    const second = await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST, mayLand: mayLandIn(LIST) });
     assert.deepEqual(second.started, []);
     assert.equal(second.running, true);
     assert.deepEqual(l.requests, [1, 2], 'no second lander, no second request');
@@ -232,7 +218,7 @@ describe('B-441-T12 the lander starts once', () => {
       },
       { repo: 'alpha', pr: 2, state: 'failed', head: sha(2), exit_code: 3, reason: 'check failed: test' },
     );
-    const r = await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST });
+    const r = await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST, mayLand: mayLandIn(LIST) });
     assert.deepEqual(r.started, [2]);
     assert.deepEqual(l.requests, [2]);
     assert.match(
@@ -246,6 +232,7 @@ describe('B-441-T12 the lander starts once', () => {
     const r = await landGreenPrs('alpha', {
       lander: l.lander,
       list: async () => LIST,
+      mayLand: mayLandIn(LIST),
       outside: () => ({ pid: 4242, prs: [7, 8] }),
     });
     assert.deepEqual(r.started, []);
@@ -306,8 +293,8 @@ describe('B-441-T12 the lander starts once', () => {
 
   it('another repository is not held by it', async () => {
     const l = lander();
-    await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST });
-    const other = await landGreenPrs('beta', { lander: l.lander, list: async () => LIST });
+    await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST, mayLand: mayLandIn(LIST) });
+    const other = await landGreenPrs('beta', { lander: l.lander, list: async () => LIST, mayLand: mayLandIn(LIST) });
     assert.deepEqual(other.started, [1, 2]);
   });
 });
@@ -359,7 +346,7 @@ describe('B-441-T12 the queue supervisor over the open-PR limit', () => {
       log: (line) => logs.push(line),
       landGreen: async (repo) => {
         asked.push(repo);
-        return { started: [1, 2], running: false, failing: partitionPrs('alpha', LIST).failing };
+        return { started: [1, 2], running: false, failing: partition(LIST).failing };
       },
       now: () => clock,
     };
@@ -412,8 +399,7 @@ describe('B-441-T12 the join: Runtime → queue.landGreen → Store', { skip: pr
         `#!/usr/bin/env node
 const a = process.argv.slice(2);
 if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8'));
-else if (a[0] === 'api' && a[1] === 'user') process.stdout.write('voidbrain\\n');
-else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
+else ${ghProgram(join(home, 'prs.json'))}
 `,
       );
       chmodSync(join(bin, 'gh'), 0o755);
@@ -425,14 +411,18 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
       mkdirSync(join(home, 'xdg', 'merge-when-green'), { recursive: true });
       writeFileSync(
         join(home, 'config.json'),
-        JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
+        // F-192-T06: off for the lander role's first pass, which would take #1; on again before the queue asks
+        JSON.stringify({ autoLand: false, codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
       );
+      approvedByNerv(databasePath(home), 1, sha(1));
       const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
       const child = fakeLander();
       try {
         await runtime.ready();
         const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
           .landGreen!;
+        const config = join(home, 'config.json');
+        writeFileSync(config, readFileSync(config, 'utf8').replace('"autoLand":false,', ''));
         const lock = join(home, 'xdg', 'merge-when-green', 'voidbrain@alpha.lock');
         writeFileSync(lock, JSON.stringify({ pid: child.pid, prs: [5] }));
         const held = await land('alpha');
@@ -468,7 +458,7 @@ describe('B-540 a slow PR list', { skip: process.platform === 'win32' }, () => {
       `#!/usr/bin/env node
 const a = process.argv.slice(2);
 if (a[0] === 'pr' && a[1] === 'list') setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify([pr(8)]))}), 5500);
-else process.stdout.write('voidbrain\\n');
+else ${ghProgram(join(home, 'prs.json'))}
 `,
     );
     chmodSync(join(bin, 'gh'), 0o755);
@@ -480,12 +470,14 @@ else process.stdout.write('voidbrain\\n');
       join(home, 'config.json'),
       JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: home, defaultBranch: 'main' }] }),
     );
+    writeFileSync(join(home, 'prs.json'), JSON.stringify([pr(8)]));
     const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
     try {
       await runtime.ready();
       const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
         .landGreen!;
-      assert.deepEqual(await land('alpha'), { started: [], running: false, failing: [] });
+      const r = await land('alpha');
+      assert.deepEqual([r.started, r.running, r.failing, r.unread?.map((u) => u.pr)], [[], false, [], [8]]);
     } finally {
       await runtime.close();
       process.env.PATH = saved.PATH;
@@ -610,7 +602,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
       );
       chmodSync(join(home, 'gh'), 0o755);
       process.env.PATH = home + delimiter + saved;
-      const p = partitionPrs('alpha', await readOpenPrList('alpha'));
+      const p = partition((await readOpenPrList('alpha')) as typeof LIST);
       assert.deepEqual(
         p.green.map((g) => g.pr),
         [1],
@@ -698,7 +690,11 @@ process.exit(spawnSync(process.execPath, [tool, ...process.argv.slice(2)], { std
         every: 1,
       });
       try {
-        const r = await landGreenPrs('alpha', { lander, list: readOpenPrList, viewer: async () => 'voidbrain' });
+        const r = await landGreenPrs('alpha', {
+          lander,
+          list: readOpenPrList,
+          mayLand: async (repo, n) => mayLandIn((await readOpenPrList(repo)) as { number: number }[])(repo, n),
+        });
         assert.deepEqual(r.started, [1, 4]);
         await lander.settled('alpha');
         const after = JSON.parse(readFileSync(state, 'utf8')) as Record<string, { state: string }>;
@@ -754,7 +750,11 @@ process.exit(spawnSync(process.execPath, [tool, ...process.argv.slice(2)], { std
         every: 1,
       });
       try {
-        const r = await landGreenPrs('alpha', { lander, list: readOpenPrList, viewer: async () => 'voidbrain' });
+        const r = await landGreenPrs('alpha', {
+          lander,
+          list: readOpenPrList,
+          mayLand: async (repo, n) => mayLandIn((await readOpenPrList(repo)) as { number: number }[])(repo, n),
+        });
         assert.deepEqual(r.started, [1]);
         await lander.settled('alpha');
         const after = JSON.parse((await import('node:fs')).readFileSync(state, 'utf8')) as Record<

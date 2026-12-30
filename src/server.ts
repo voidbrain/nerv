@@ -26,6 +26,7 @@ import { LastGoodReads } from './live-index-cache.ts';
 import { handleAreaRoutes } from './server-routes.ts';
 import { pageLanguage } from './server-routes-status.ts';
 import { isOwnMachine, PR_WAIT_PATH, waitForPrEvent } from './pr-wait.ts';
+import { answerMergeCheck, MERGE_CHECK_PATH } from './review-gate.ts';
 import type { RouteContext, ServerOptions } from './server-route-context.ts';
 
 export async function body(req: IncomingMessage, limit = 8192): Promise<Record<string, unknown>> {
@@ -256,7 +257,8 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       (path === '/api/session/exchange' ||
         path === '/api/device/pair' ||
         path === '/api/push/opened' ||
-        path === PR_WAIT_PATH) &&
+        path === PR_WAIT_PATH ||
+        path === MERGE_CHECK_PATH) &&
       (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json'
     ) {
       options.onAttack?.(`${req.method} ${path} as ${(req.headers['content-type'] ?? 'no type').slice(0, 40)}`);
@@ -375,6 +377,12 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       } catch {
         reply(400, { error: 'Invalid request.' });
       }
+      return;
+    }
+    // F-241-T06: a lander outside NERV (Harness `landing.mergeCheck`) asks here just before it merges.
+    if (!options.native && req.method === 'POST' && path === MERGE_CHECK_PATH) {
+      const answer = await answerMergeCheck(store, req, () => body(req));
+      reply(answer.status, answer.value);
       return;
     }
     const supplied = Buffer.from(req.headers.authorization ?? '');

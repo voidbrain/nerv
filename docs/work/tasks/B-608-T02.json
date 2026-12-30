@@ -11,7 +11,8 @@
     "A session that was cut off or ended by a signal is never tried again. Before, words such as \"try again\" or \"quota\" in what it had written counted as a usage limit that still held, so it could run a second time over half-done work.",
     "Found on the way and fixed: after Ctrl-C on `nerv headless-resume` the sessions still waiting were marked failed without having started. They now keep their attempt. Test first.",
     "Not checked: the real Claude Code.",
-    "2026-12-26, read on main: the step stays open. Left: A live run: nerv resume-intent tick --claude-code on a real Claude Code session, stopped once with Ctrl-C, ends it and does not run it again."
+    "2026-12-26, read on main: the step stays open. Left: A live run: nerv resume-intent tick --claude-code on a real Claude Code session, stopped once with Ctrl-C, ends it and does not run it again.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the live run that B-608-T01, planned again, carries; nothing is left to do here"
   ],
   "dependsOn": [
     "B-608-T01"
@@ -46,7 +47,7 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -56,6 +57,10 @@
   "prs": [
     {
       "pr": 2630
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ]
 }

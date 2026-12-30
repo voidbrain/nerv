@@ -13,6 +13,7 @@ import { makeServer } from '../src/server.ts';
 import { coarseWhen } from '../src/dates.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const FAN = 70;
@@ -55,6 +56,7 @@ const step = (id, area, dependsOn = [], hours = 2) => ({
 const [PICK, NEXT] = ['alpha:F-001-T01', 'alpha:F-001-T02'];
 const CHAIN = [PICK, NEXT, 'alpha:F-002-T01', 'beta:F-001-T01'];
 const nodes = [
+  ...measuredSteps(),
   step(PICK, 'core'),
   step(NEXT, 'core', [PICK]),
   step('alpha:F-002-T01', 'reports', [NEXT]),
