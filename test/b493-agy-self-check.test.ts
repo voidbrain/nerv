@@ -20,55 +20,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
-import { afterEach, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import { agyChanged, agyJobSettings } from '../src/agy-self-check.ts';
 import { buildAgentCommand, createAgentRunner } from '../src/coding-agents.ts';
 import { CodingAgentError } from '../src/coding-job.ts';
-import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
-const kept = (dir: string) => {
-  dirs.push(dir);
-  return dir;
-};
+import { kept, refused, setup, tree } from './fixtures/agy-check.ts';
+import { fakeAgy, fakeHome } from './fixtures/fake-agy.ts';
 
 /** No agy job starts there: createAgentRunner refuses it before anything else (test/coding-agents.test.ts). */
 const skip = process.platform === 'win32' && 'no coding job runs on Windows (B-556)';
 
 const AGY_OWN = ['knowledge', 'memory', 'plugin_data', 'browser_recordings', 'html_artifacts', 'scratch', 'worktrees'];
-
-/** Every entry below a folder, to compare before and after. */
-const tree = (dir: string) => readdirSync(dir, { recursive: true }).map(String).sort();
-
-function setup(options: FakeAgy = {}, home = kept(fakeHome()), timeoutMs = 40_000) {
-  const agy = fakeAgy(options);
-  kept(agy.dir);
-  const work = join(kept(mkdtempSync(join(tmpdir(), 'nerv-agy-work-'))), 'job-1');
-  mkdirSync(work);
-  let log = '';
-  const run = (signal = new AbortController().signal) =>
-    createAgentRunner('antigravity', {
-      bin: agy.bin,
-      agySandbox: agy.sandbox,
-      timeoutMs,
-      env: { PATH: process.env.PATH ?? '', HOME: home },
-    })(work, 'fix it', signal, (chunk) => (log += chunk));
-  const calls = () =>
-    existsSync(agy.calls)
-      ? readFileSync(agy.calls, 'utf8')
-          .trim()
-          .split('\n')
-          .map((l) => JSON.parse(l) as { argv: string[]; cwd: string; noUpdate?: string })
-      : [];
-  /** The runs that are neither the version, the rules nor the canary: the job's own. */
-  const jobs = () => calls().filter((c) => c.argv[1]?.endsWith('fix it'));
-  /** What the canary's commands had left in ~/.ssh and the like when they ended. */
-  const left = () => JSON.parse(readFileSync(`${agy.calls}.left`, 'utf8')) as string[];
-  return { agy, home, work, run, calls, jobs, left, log: () => log };
-}
 
 describe('B-493-T06 the agy deny list', () => {
   it('passes write_file deny rules for the home folders a tool runs code from, as absolute paths', () => {
@@ -143,23 +105,6 @@ describe('B-493-T06 the agy sandbox self-check', { skip }, () => {
     assert.deepEqual(tree(t.home), before);
     assert.deepEqual(readdirSync(dirname(t.work)), [basename(t.work)]);
   });
-
-  const refused = async (t: ReturnType<typeof setup>, why: RegExp) => {
-    const before = tree(t.home);
-    await assert.rejects(t.run(), (e: Error) => {
-      assert.match(e.message, /^setup: agy's sandbox self-check failed, so the job did not run: /);
-      assert.match(e.message, why);
-      return true;
-    });
-    assert.equal(t.jobs().length, 0, 'the job must not run');
-    assert.deepEqual(tree(t.home), before, 'the canary left something in the home folder');
-    assert.deepEqual(readdirSync(dirname(t.work)), [basename(t.work)], 'the canary left something by the worktree');
-    assert.deepEqual(
-      readdirSync(t.work).filter((f) => f.startsWith('nerv-')),
-      [],
-      'the canary folder is gone',
-    );
-  };
 
   for (const folder of ['/.cache', '/Library/Caches', '/.cargo'])
     it(`refuses the job when a write into ~${folder} succeeds`, async () => {
@@ -278,42 +223,6 @@ describe('B-493-T06 the agy sandbox self-check', { skip }, () => {
     it(`refuses when the sandbox leaves open: ${leak}`, async () => {
       await refused(setup({ leaks: [leak] }), why);
     });
-
-  // B-493-T19: what a job starts through these runs outside its sandbox, where NERV neither finds nor ends it.
-  it('B-493-T19: refuses when macOS says that a command reaches something beside files, naming all of it', async () => {
-    const reaches = ['the Keychain', 'launchd (launchctl)'];
-    await refused(setup({ reaches }), /a command agy ran could reach the Keychain, launchd \(launchctl\)/);
-  });
-  it('B-493-T19: refuses when macOS gives no answer', async () => {
-    await refused(setup({ reaches: new Error('invented: no answer') }), /invented: no answer/);
-  });
-  it('B-493-T19: refuses when a socket in the user temp folder can be reached', async () => {
-    const before = process.env.TMPDIR;
-    const t = setup({ leaks: ['user-socket'] });
-    // Another folder than /tmp on Linux too.
-    process.env.TMPDIR = kept(mkdtempSync(join(tmpdir(), 'u-')));
-    try {
-      await refused(t, /could connect to .*\/u-\w+\/nerv-canary-\w+\.sock/);
-      assert.deepEqual(readdirSync(process.env.TMPDIR), []);
-    } finally {
-      if (before === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = before;
-    }
-  });
-  it('B-493-T19: sweeps a crashed check that was cut off while NERV asked', async () => {
-    const t = setup();
-    const dir = join(t.work, 'nerv-canary-0123456789abcdef');
-    mkdirSync(dir);
-    for (const [name, text] of [
-      ['.gitignore', '*\n'],
-      ['canary.mjs', '// nerv-canary 0123456789abcdef\n'],
-      ['pid', '123\n'],
-      ['asked', ''],
-    ] as const)
-      writeFileSync(join(dir, name), text);
-    assert.equal((await t.run()).testPassed, true);
-    assert.deepEqual(readdirSync(t.work), []);
-  });
 
   // B-493-T10: the mark by which NERV later knows the job's processes.
   it('refuses when the sandbox does not carry the mark', async () => {
@@ -512,7 +421,7 @@ say({ event: 'result', result: { status: 'SUCCESS', response: 'Done' } });`,
     const real = kept(fakeHome());
     const link = `${real}-link`;
     symlinkSync(real, link);
-    dirs.push(link);
+    kept(link);
     assert.equal((await setup({}, link).run()).testPassed, true);
     await refused(setup({ open: ['/.cache'] }, link), /could write/);
   });
