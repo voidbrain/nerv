@@ -81,9 +81,11 @@ function shown(c: Shared, page: string, next?: string): Shown | 'old' | 'wrong' 
     c.options.onOldSignIn?.(name);
     return how;
   }
+  // The half before was taken: whoever holds the one it replaced has to renew at once, and is found out.
+  if (how === 'back') c.sessions.endOf(id);
   c.browsers.use(credential);
   setCookie(c.req, c.res, cookie);
-  return { id, how };
+  return { id, how: how === 'same' ? how : 'turned' };
 }
 
 /** Another sign-in with the same browser name, for the owner to look at. */

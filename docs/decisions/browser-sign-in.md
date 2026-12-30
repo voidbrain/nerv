@@ -44,7 +44,7 @@ Handing the session from tab to tab was planned first and is not built: it needs
 - **An answer that never came** signs nobody out. The page keeps the next half before it asks for it, and asks the same again, however late. After such a gap the half is replaced once more.
 - The count only goes up, so no request can bring an earlier half back into use.
 - Where NERV cannot write the new half to its file, the one before goes on counting.
-- **A crash signs nobody out.** A browser writes what a page keeps to disk a little later, so one that crashes just after a renewal starts again with the half of before. That one stays good until the new one is used, or until the page says that it keeps the new one, two minutes after the renewal. The rule above holds here too: whoever renews second ends the sign-in.
+- **A crash signs nobody out.** A browser writes what a page keeps to disk a little later, so one that crashes just after a renewal starts again with the half of before. That one stays good until the new one is used, or until the page says that it keeps the new one, two minutes after the renewal. Taking it ends the other sessions of this sign-in, so each tab renews at once. The rule above holds here too: whoever renews second ends the sign-in.
 - **It can still sign the owner out by mistake** when several tabs renewed in the moments before a crash, or when a browser profile is put back from a backup. He then signs in once more with `nerv open`; the message names the crash.
 
 ## Rules

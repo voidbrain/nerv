@@ -228,9 +228,9 @@ export class DeviceBook {
    * from now on, also when this very request came before and its answer was lost. `same`: another tab replaced it a
    * moment ago, or `next` is missing. `old`: it was replaced longer ago. `wrong`: `next` is not one count further.
    * The part just before the one that counts is still good while that one was never shown and the browser did not say
-   * that it keeps it: a browser that crashed may have lost it. Its `next` then takes the place of the lost one.
+   * that it keeps it: a browser that crashed may have lost it. Its `next` then takes the place of the lost one: `back`.
    */
-  turn(credential: string, part: string, next?: string): 'turned' | 'same' | 'old' | 'wrong' | undefined {
+  turn(credential: string, part: string, next?: string): 'turned' | 'back' | 'same' | 'old' | 'wrong' | undefined {
     const book = this.current();
     const d = this.has(credential) ? book.get(sha256(credential)) : undefined;
     if (!d?.turn) return undefined;
@@ -253,7 +253,7 @@ export class DeviceBook {
     d.turn = { ...turn, now: sha256(next), count, past: [...past, [hash, now] as [string, number]].slice(-MAX_PAST) };
     d.turn.kept = false;
     d.lastUse = now;
-    if (this.save()) return 'turned';
+    if (this.save()) return hash === turn.now ? 'turned' : 'back';
     // Not written: after a restart only the one before would count.
     Object.assign(d, before);
     return 'same';
