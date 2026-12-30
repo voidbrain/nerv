@@ -27,9 +27,12 @@
     "F-258-T11"
   ],
   "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
+    "src/estimator.ts",
+    "src/week-run.ts",
+    "tools/estimate-make.mjs",
+    "tools/estimate-proposal.mjs",
+    "test/estimate-proposal.test.mjs",
+    "test/estimator.test.ts"
   ],
   "category": "code",
   "effort": {

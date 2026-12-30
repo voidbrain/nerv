@@ -28,8 +28,11 @@
     "F-256-T17"
   ],
   "resources": [
-    "src/**",
-    "test/**"
+    "src/queues.ts",
+    "src/planner.ts",
+    "src/runtime-tools.ts",
+    "src/runtime.ts",
+    "test/queue-planner-order.test.ts"
   ],
   "category": "code",
   "effort": {

@@ -30,7 +30,7 @@
   "resources": [
     "src/repair-push.ts",
     "src/keeper-repair.ts",
-    "test/**"
+    "test/repair-stops.test.ts"
   ],
   "category": "code",
   "effort": {

@@ -31,9 +31,21 @@
     "F-256-T19"
   ],
   "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
+    "src/machine-keeper.ts",
+    "src/machine-sources.ts",
+    "src/kaji-link.ts",
+    "src/cli.ts",
+    "src/runtime.ts",
+    "src/role-times.ts",
+    "src/keeper-roles.ts",
+    "src/keeper-italian.ts",
+    "web/src/machines-looks.ts",
+    "web/src/roles-map.ts",
+    "web/src/roles-words.ts",
+    "test/machine-keeper.test.ts",
+    "test/kaji-usage.test.ts",
+    "test/health-panel.browser.mjs",
+    "test/workshop-summary-rules.browser.mjs"
   ],
   "category": "code",
   "effort": {

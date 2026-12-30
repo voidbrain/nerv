@@ -15,9 +15,10 @@
     "B-147-T01"
   ],
   "resources": [
-    "web/src/**",
-    "src/**",
-    "test/**",
+    "src/sortie-flow.ts",
+    "web/src/sortie-flow.ts",
+    "test/sortie-flow.test.ts",
+    "test/sortie-flow.browser.mjs",
     "docs/work/records/B-147.md",
     "generated:backlog-views"
   ],

@@ -31,7 +31,8 @@
     "src/keeper-repair.ts",
     "src/keeper-round.ts",
     "src/queue-store.ts",
-    "test/**"
+    "test/repair-own-pr.test.ts",
+    "test/fixtures/released-tables.sql"
   ],
   "category": "code",
   "effort": {
