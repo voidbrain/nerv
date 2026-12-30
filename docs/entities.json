@@ -1333,6 +1333,17 @@
       ]
     },
     {
+      "id": "health-row",
+      "what": "One line of Health: its label, tone, words and hint",
+      "truth": "Written once, in src/health-view.ts",
+      "module": "src/health-view.ts",
+      "repeats": [],
+      "file": "src/health-view.ts",
+      "names": [
+        "HealthRow"
+      ]
+    },
+    {
       "id": "health-samples",
       "what": "Local-only bounded store for process health samples (memory, CPU, event-loop delay, poll counts)",
       "truth": "Written once, in src/health-samples.ts",

@@ -282,3 +282,43 @@ test('F-130-T33: Health says how old each credential is, which was refused, and 
     ['scheduler', 'brain', 'local', 'database'],
   );
 });
+
+test('B-516-T14: Health shows the gh NERV uses, warns when another is newer, and omits missing gh', () => {
+  const row = (d: object, language: 'en' | 'it') => healthRows(d, null, language).find((r) => r.key === 'gh');
+  assert.equal(row(doctor, 'en'), undefined, 'absent gh adds no row');
+  assert.equal(row({ ...doctor, gh: { used: null, newer: null } }, 'en'), undefined, 'missing gh stays as today');
+
+  const ok = { ...doctor, gh: { used: { version: '2.103.3', folder: '/opt/homebrew/bin' }, newer: null } };
+  assert.deepEqual(row(ok, 'en'), {
+    key: 'gh',
+    label: 'GitHub CLI (gh)',
+    tone: 'ok',
+    text: '2.103.3 · /opt/homebrew/bin',
+  });
+  assert.deepEqual(row(ok, 'it'), {
+    key: 'gh',
+    label: 'GitHub CLI (gh)',
+    tone: 'ok',
+    text: '2.103.3 · /opt/homebrew/bin',
+  });
+
+  const newer = {
+    ...doctor,
+    gh: {
+      used: { version: '2.82.1', folder: '/opt/homebrew/bin' },
+      newer: { version: '2.103.3', folder: '/Users/alice/.local/bin' },
+    },
+  };
+  const en = row(newer, 'en')!;
+  assert.equal(en.tone, 'warn');
+  assert.equal(en.text, '2.82.1 · /opt/homebrew/bin · newer 2.103.3 in /Users/alice/.local/bin');
+  assert.ok(en.hint);
+  assert.doesNotMatch(en.text + ' ' + en.hint, /\b[BF]-\d{3}\b/);
+
+  const it = row(newer, 'it')!;
+  assert.equal(it.tone, 'warn');
+  assert.equal(it.text, '2.82.1 · /opt/homebrew/bin · più recente 2.103.3 in /Users/alice/.local/bin');
+  assert.ok(it.hint);
+  assert.notEqual(it.hint, en.hint);
+  assert.doesNotMatch(it.text + ' ' + it.hint, /\b[BF]-\d{3}\b/);
+});

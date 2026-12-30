@@ -4,7 +4,7 @@
   "parent": "F-122",
   "title": "Name Grover's alert for an output that will not switch off",
   "goal": "An alert that a pump, light or fan may still be on reaches the owner at once, at night too, because the table says so and not only because NERV does not know its key",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Grover raises stuck:<actuatorId> (level bad) when an output does not switch off and may still be on; it clears once the agent no longer lists the output (grover:B-047, Grover#228). Today NERV already treats it as serious, but only through its rule for an unknown key, so no alert is lost before this step",
     "Check: the night-class test in test/alerts.test.ts names stuck:<actuatorId> as serious by the grover table in Coordinator SOLUTION.md (coordinator:F-006-T04), beside timer:; an unknown key stays serious; one episode is delivered once and its clear once, with Grover's own text and tent; if Grover's docs/contracts/grover-alerts.json has gained such an alert, the copied fixture is refreshed at a named Grover commit"
@@ -30,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 0.25
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
