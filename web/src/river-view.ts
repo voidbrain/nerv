@@ -341,7 +341,7 @@ interface ServedBatch extends ServedLane {
       @if (trainPanel(); as tp) {
         <bx-train-panel
           data-testid="rv-train-panel"
-          [train]="tp.train"
+          [docked]="wide()" [train]="tp.train"
           [project]="tp.project"
           [batches]="tp.batches"
           [labels]="trainLabels()"
@@ -372,7 +372,7 @@ interface ServedBatch extends ServedLane {
           }
           <nerv-group-panel
             data-testid="rv-panel"
-            [group]="g"
+            [docked]="wide()" [group]="g"
             [repos]="repos()"
             [nodes]="nodes()"
             [working]="working()"

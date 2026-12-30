@@ -69,6 +69,31 @@ const mock = (/** @type {'en' | 'it'} */ language) =>
     ],
   });
 
+/**
+ * What an opened panel of the dock draws twice: the dock's bar has its title, frame and Close, so its body has no
+ * heading or label that says the bar's words again, no other Close, no region of its own and no framed part round it all.
+ */
+const TWICE = (/** @type {string} */ id) => `(() => {
+  const panel = ${panel(id)}, body = panel.querySelector('.bx-dock-body');
+  const words = (e) => e.textContent.replace(/\\s+/g, ' ').trim().toLowerCase();
+  const seen = (e) => e.checkVisibility();
+  const bar = ['.bx-dock-heading', '.bx-dock-summary'].map((c) => words(panel.querySelector(c))).filter(Boolean);
+  const said = new Set([...bar, ...bar.map((w) => w.replace(/^[^\\p{L}\\p{N}]+/u, ''))]);
+  const close = /^(close|chiudi)\\b|^×$/i;
+  const wide = body.querySelector('.bx-dock-content').clientWidth * 0.85;
+  const high = body.querySelector('.bx-dock-content').clientHeight * 0.8;
+  return {
+    titles: [...body.querySelectorAll('h1, h2, h3, h4, p, strong, button')].filter((e) => seen(e) && said.has(words(e))).map(words),
+    closes: [...panel.querySelectorAll('button')].filter((e) => seen(e) && close.test(e.getAttribute('aria-label') ?? words(e))).length,
+    regions: body.querySelectorAll(':is(section, [role="region"])[aria-labelledby*="-panel-"]').length,
+    frames: [...body.querySelectorAll('*')].filter((e) => {
+      const r = e.getBoundingClientRect(), c = getComputedStyle(e);
+      return r.width > wide && r.height > high && ['Top', 'Right', 'Bottom', 'Left'].every((s) => parseFloat(c['border' + s + 'Width']) > 0);
+    }).map((e) => e.className),
+  };
+})()`;
+const ONCE = { titles: [], closes: 1, regions: 0, frames: [] };
+
 for (const language of /** @type {const} */ (['en', 'it'])) {
   const w = WORDS[language];
   test(`the River's right column is one dock of the plan's panels (${language})`, { timeout: 180000 }, async () => {
@@ -182,6 +207,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const train = `${RIVER}.querySelector('[data-testid="rv-board"] [data-train-id="alpha#78"] button')`;
         const slot = `${RIVER}.querySelector('[data-testid="rv-plan-planned"] [data-testid="rv-slot"] button')`;
 
+        /** @type {Record<string, object>} */
+        const drawn = {};
         for (const [id, opener, shows] of /** @type {const} */ ([
           ['step', card, 'wg-detail'],
           ['batch', band, 'rv-panel'],
@@ -198,11 +225,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${panel(id)}.contains(document.activeElement)`), true, `${id}: takes the focus`);
           if (id !== 'slot')
             assert.equal(await evaluate(`${panel(id)}.querySelector('.bx-dock-heading').textContent`), w.opened[id]);
+          drawn[id] = await evaluate(TWICE(id));
           await press(shut(id));
           await until(`!${panel(id)}`, 5000);
           await same(`${id} closed`);
           assert.equal(await evaluate(`document.activeElement === ${opener}`), true, `${id}: the focus is back`);
         }
+        assert.deepEqual(
+          drawn,
+          { step: ONCE, batch: ONCE, train: ONCE, slot: ONCE },
+          'one title, one frame, one Close',
+        );
 
         // A batch, then one of its steps from its panel: both stay, as drawn; Escape closes the step, then the batch.
         await press(band);

@@ -342,20 +342,22 @@ Done since 2026-12-21: cards of two lines, band heads whole, the owner's face on
 
 The mock suite's fixture with two repositories, dark theme: built on the left, the approved drawing on the right.
 
-![1440 px, English, as the River opens](river-v2/side-by-side-2026-12-29-dock-en-dark-1440.png)
+![1440 px, English, as the River opens](river-v2/side-by-side-2026-12-30-dock-en-dark-1440.png)
 
-![1440 px, English, a batch and one of its steps open](river-v2/side-by-side-2026-12-29-dock-open-en-dark-1440.png)
+![1440 px, English, a batch and one of its steps open](river-v2/side-by-side-2026-12-30-dock-open-en-dark-1440.png)
 
-![1440 px, Italian, a batch and one of its steps open](river-v2/side-by-side-2026-12-29-dock-open-it-dark-1440.png)
+![1440 px, Italian, a batch and one of its steps open](river-v2/side-by-side-2026-12-30-dock-open-it-dark-1440.png)
 
-![390 px: the plan, a batch and a step, English and Italian](river-v2/built-2026-12-29-dock-390.png)
+![1440 px: a landing, a slot and a batch open in the column, English and Italian](river-v2/built-2026-12-30-dock-panels-1440.png)
+
+![390 px: the plan, a batch and a step, English and Italian](river-v2/built-2026-12-30-dock-390.png)
 
 Differences left, drawing → built:
 
 - The step's panel holds the whole step details, not the drawing's five lines; the batch's lists its steps, not Done, Now, Next and Lands via.
-- A batch's and a landing's panel has a second frame, title and Close inside the dock's: 🧱 Bricks' `bx-group-panel` and `bx-train-panel` cannot leave them out yet.
-- The calendar's Week | Month, Nights and Me stay a row inside its panel; Bricks' calendar has no such control for the dock's bar.
-- The end of a panel's scroll can scroll what is around it: Bricks' dock does not contain it yet.
+- The calendar's Week | Month, Nights and Me stay a row inside its panel; Bricks' calendar has no such control for the dock's bar (🧱 Bricks:F-107-T02).
+
+2026-12-30: a batch's, a landing's and a slot's panel has one title, one frame and one Close, the dock's (🧱 Bricks:F-107-T01); the step's says its ID in the bar alone, with Copy ID in its head.
 
 <a id="first-screen-decision"></a>
 

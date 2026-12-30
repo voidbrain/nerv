@@ -413,15 +413,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const stackedId = await evaluate(`${stacked}.querySelector('button').innerText.match(/F-\\d+-T\\d+/)[0]`);
           await evaluate(`${stacked}.querySelector('button').click()`);
           await until(
-            `document.querySelector('[data-testid="wg-detail-head"]')?.innerText.includes(${JSON.stringify(stackedId)})`,
+            `document.querySelector('[data-panel="step"] .bx-dock-bar')?.innerText.includes(${JSON.stringify(stackedId)})`,
             10000,
           );
 
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
-          // F-181-T10: the batch opens in the one group panel (🧱 Bricks bx-group-panel), its kind in words.
-          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), words.batch);
+          // F-181-T10: the batch opens in the one group panel (🧱 Bricks bx-group-panel), its kind in words. F-261
+          // (deliberate change): the dock's bar says it, once.
+          assert.match(await evaluate(`document.querySelector('[data-panel="batch"]').innerText`), words.batch);
           assert.match(
             await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`),
             new RegExp(`${words.since} ${today}`),
@@ -470,14 +471,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             return {
               inside: p.getBoundingClientRect().bottom <= innerHeight + 1,
               scrolls: list.scrollHeight > list.clientHeight + 1 && list.scrollTop > 0,
+              contained: getComputedStyle(list).overscrollBehaviorY === 'contain',
               headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
-              // F-261-T02 (deliberate change): the dock's panel scrolls, under its bar (Bricks' dock does not contain the overscroll yet). F-181-T23: it shares the river's row, so it never ends below the river.
+              // F-261-T02 (deliberate change): the dock's panel scrolls, under its bar. F-181-T23: it shares the river's row, so it never ends below the river.
               riverFits:
                 p.getBoundingClientRect().bottom <=
                 ${river}.querySelector('bx-river').getBoundingClientRect().bottom + 1,
             };
           })()`);
-          assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, riverFits: true });
+          assert.deepEqual(fit, { inside: true, scrolls: true, contained: true, headStill: true, riverFits: true });
           // Back to the top of the view and the browser fixture's window.
           await evaluate(`document.querySelector('[data-testid="rv-panel"]').closest('.wg-view').scrollTop = 0`);
           await page('Emulation.setDeviceMetricsOverride', {
@@ -555,7 +557,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('[data-testid="rv-found"]').textContent.trim()`),
             words.found,
           );
-          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), /Q-01·2/);
+          assert.match(await evaluate(`document.querySelector('[data-panel="batch"]').innerText`), /Q-01·2/);
           await search('F-001-T99');
           await until(`/T99/.test(document.querySelector('[data-testid="rv-found"]').textContent)`, 5000);
           assert.equal(
@@ -564,7 +566,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // F-181-T25 (owner 2026-12-11, "close batch panel once i click out"): Escape and a click outside the batch
           // panel close it and give the focus back to the batch that opened it; another batch's click switches it.
-          const panelText = `document.querySelector('[data-testid="rv-panel"]')?.innerText ?? ''`;
+          const panelText = `document.querySelector('[data-panel="batch"]')?.innerText ?? ''`;
           const band = (b) => `${river}.querySelector('[data-batch-id="${b}"] button')`;
           await evaluate(`${band('q1-b2')}.focus()`);
           await evaluate(
@@ -643,9 +645,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // F-181-T13: with no batch open, the right column is the plan: the calendar in its day-cell look with the
           // Nights and Me toggles (both on), the picked day's slots under it and Planned, each slot kept or planned in
           // words; a slot opens the group panel there and Back returns.
-          await evaluate(
-            `document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`,
-          );
+          await evaluate(`document.querySelector('[data-panel="batch"] .bx-dock-bar > bx-icon-button button').click()`);
           const plan = `document.querySelector('[data-testid="rv-plan"]')`;
           await until(`!!${plan}?.querySelector('bx-calendar .bx-cal-grid.bx-calendar-planner')`, 5000);
           // F-181-T26: the toggles are Bricks switches (bx-toggle), no native toggle buttons.
@@ -721,8 +721,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...${plan}.querySelectorAll('[data-testid="rv-plan-day"] [data-testid="rv-slot"] button')].find((b) => b.innerText.includes(${JSON.stringify(words.nightWord)})).click()`,
           );
           await until(`!!${plan}.querySelector('[data-testid="group-panel"]')`, 5000);
-          assert.match(await evaluate(`${plan}.querySelector('[data-testid="group-panel"]').innerText`), words.night);
-          // F-261-T02: the plan stays under the slot's panel, so there is no Back; its Close shuts it.
+          assert.match(await evaluate(`${plan}.querySelector('[data-panel="slot"]').innerText`), words.night);
+          // F-261 (deliberate change): its kind is in the dock's bar, once. T02: the plan stays under the slot's panel, so there is no Back; its Close shuts it.
           await evaluate(`${plan}.querySelector('[data-panel="slot"] .bx-dock-bar > bx-icon-button button').click()`);
           await until(
             `!!${plan}.querySelector('bx-calendar') && !${plan}.querySelector('[data-testid="group-panel"]')`,

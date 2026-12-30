@@ -119,13 +119,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             // F-261-T02 (deliberate change): in the dock the plan stays under the slot's panel, so Back is the phone's.
             const phone = size.width < 900;
             assert.deepEqual(backs, phone ? ['← ' + w.back] : [], `${at}: Back on the phone only`);
-            const x = `${panel}.querySelector('.bx-gp-head bx-icon-button button')`;
-            assert.equal(await evaluate(`${x}.getAttribute('aria-label')`), w.close, `${at}: the X is Close`);
+            // F-261 (deliberate change): in the dock the bar over the panel has the one X, which names what it closes.
+            const bar = phone
+              ? `${panel}.querySelector('.bx-gp-head')`
+              : `${panel}.closest('[data-panel]').querySelector('.bx-dock-bar')`;
+            const x = `${bar}.querySelector('bx-icon-button button')`;
+            const says = await evaluate(`${x}.getAttribute('aria-label')`);
+            assert.equal(says, phone ? w.close : `${w.close} ${w.session}`, `${at}: the X is Close`);
             // Hovered or focused, no tooltip in the panel reads Back.
             // B-519: show the tooltip as a person does. Since Bricks 0.39.0 (F-033-T39) focus by script shows nothing,
             // so hover the X with the mouse, then focus it and send a Shift key-up as keyboard focus does.
             const tipIsBack = `[...${panel}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden && t.textContent.includes(${JSON.stringify(w.back)}))`;
-            const tipShown = `[...${panel}.querySelectorAll('.bx-gp-head [role="tooltip"]')].some((t) => !t.hidden)`;
+            const tipShown = `[...${bar}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden)`;
             const at2 = await evaluate(
               `(() => { const b = ${x}.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
             );

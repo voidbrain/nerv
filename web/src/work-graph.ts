@@ -1410,22 +1410,22 @@ function readRiverLines(): boolean {
                 <span class="wg-detail-id-wrap">
                   <button
                     type="button"
-                    class="wg-detail-id"
+                    [class]="riverStep() ? 'wg-btn' : 'wg-detail-id'"
                     data-testid="wg-copy-id"
                     [attr.title]="t().wgCopyId"
                     [attr.aria-label]="t().wgCopyId + ' ' + sel.id"
                     (click)="copyId(sel.id)"
                   >
-                    @if (r && r.mark !== r.name) {
+                    @if (!riverStep() && r && r.mark !== r.name) {
                       <span aria-hidden="true">{{ r.mark }}</span>
                     }
-                    <strong>{{ sel.id }}</strong>
+                    <!-- The dock's bar has the ID. --> @if (riverStep()) { {{ t().wgCopyId }} } @else { <strong>{{ sel.id }}</strong> }
                   </button>
                   <span class="wg-copied" role="status" aria-live="polite" data-testid="wg-copied">{{
                     copiedId() === sel.id ? t().wgCopied : ''
                   }}</span>
                 </span>
-                <nerv-step-tier [tier]="sel.tier" /> · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
+                <nerv-step-tier [tier]="sel.tier" /> @if (!riverStep() || sel.tier) { · } <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
                 @if (working().get(sel.id); as w) {
                   · <span class="wg-working" data-testid="wg-working-full">{{ workingFull(w) }}</span>
                 }

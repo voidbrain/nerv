@@ -246,6 +246,7 @@ export interface OpenedPanel {
     }
     <ng-template #slotGroup let-g>
       <nerv-group-panel
+        [docked]="docked()"
         [group]="g"
         [repos]="repos()"
         [working]="working()"
