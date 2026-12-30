@@ -244,7 +244,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           }
         };
         const title = (/** @type {string} */ id) => evaluate(`${win(id)}?.getAttribute('aria-label')`);
-        const code = (/** @type {string} */ id) => `(${win(id)}?.querySelector('.view-lines')?.textContent ?? '')`;
+        // Code, or Markdown as a page (B-647).
+        const code = (/** @type {string} */ id) =>
+          `(${win(id)}?.querySelector('.view-lines, [data-testid="fp-page"]')?.textContent ?? '')`;
         await evaluate(`${launch('[data-testid="tm-files"]')}.click()`);
         await open(one, 'relay', 'src');
         await until(`!!${row(one, 'list.ts')}`, 10000);
@@ -315,6 +317,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const measured = {
           '.bx-wl-title': 'measured below',
           'bx-file-tree': 'measured below',
+          'bx-document-view, [data-testid="fv-how"]': 'measured below',
           'bx-code-view': 'its colours in test/dashboard-theme.test.ts',
           'nerv-terminal-window': 'measured in test/terminals.browser.mjs',
           '[data-testid="tm-badge"]': 'measured in test/terminal-status.browser.mjs',
@@ -322,7 +325,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), { violations: [], undecided: [] });
         assert.deepEqual(
-          await evaluate(textContrast('nerv-terminals-panel :is(.bx-wl-title, .bx-wl-bar, bx-file-tree)')),
+          await evaluate(
+            textContrast(
+              'nerv-terminals-panel :is(.bx-wl-title, .bx-wl-bar, bx-file-tree, bx-document-view, [data-testid="fv-how"])',
+            ),
+          ),
           [],
         );
         await saved((all) => all.filter((w) => w.show === 'files').length === 8);

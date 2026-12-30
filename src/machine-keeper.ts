@@ -11,6 +11,7 @@ import { KeeperStore, type Found, type KeeperScope, type Reading } from './keepe
 import { HourlyLook, KeeperProofs } from './keeper-proofs.ts';
 import type { MachineView } from './looks-view.ts';
 import { drillDue, drillTrouble, goodBackup, OFF_HOST, type DataFolder, type Drill } from './restore-drill.ts';
+import { whyFailed } from './why-failed.ts';
 
 export const MACHINE_KINDS = ['machine-load', 'machine-disk', 'machine-backups', 'machine-restore'] as const;
 export type MachineKind = (typeof MACHINE_KINDS)[number];
@@ -69,7 +70,6 @@ const days = (ms: number) => {
   const n = Math.floor(ms / (24 * HOUR));
   return n ? `${n} ${n === 1 ? 'day' : 'days'}` : `${Math.floor(ms / HOUR)} hours`;
 };
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
 
 /** The notes of `list`, oldest first, from the first to the last one of the newest ten minutes or more over the cores. */
 function overFor(list: readonly MachineSample[]): MachineSample[] {
@@ -271,7 +271,7 @@ export class MachineKeeper {
       const programs = own.load > own.cores ? await this.sources.programs().catch(() => []) : [];
       this.write(here, { ...own, at: now.toISOString(), programs });
     } catch (e) {
-      said.set(here, `Not read: ${reason(e)}`);
+      said.set(here, `Not read: ${whyFailed(e)}`);
     }
     for (const { id, heard } of await this.sources.others()) {
       const s = heardSample(heard, now);
@@ -340,7 +340,7 @@ export class MachineKeeper {
         'machine-restore': restoreReading(folders, copies, drills, every, now),
       };
     } catch (e) {
-      const unread = `Not read: ${reason(e)}`;
+      const unread = `Not read: ${whyFailed(e)}`;
       return { 'machine-backups': { unread }, 'machine-restore': { unread } };
     }
   }

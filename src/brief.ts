@@ -1,4 +1,5 @@
 import { dateTimeFormat } from './dates.ts';
+import { keptOf, keptWords } from './kept-asks.ts';
 import { runMessage, type InstrumentalityRun } from './instrumentality-runs.ts';
 import { normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 import type { StoreApi } from './runtime.ts';
@@ -16,8 +17,9 @@ export interface BriefInput {
   base?: string;
   approvals: { tool: string; expires: string; sortie?: string }[];
   reminders: { title: string; due: string; kind?: ReminderKind | string; end?: string | null }[];
-  sorties: { title: string; status: string; closed: string | null; id?: string }[];
-  expired?: { tool: string; sortie: string; title: string }[];
+  /** `kept`: its title stays on this computer. */
+  sorties: { title: string; kept?: true; status: string; closed: string | null; id?: string }[];
+  expired?: { tool: string; sortie: string; title: string; kept?: true }[];
   health: string[];
   instrumentality?: InstrumentalityRun;
   /** Every sortie closed since the last brief, counted by the scheduler (the sortie list above only names failures). */
@@ -76,7 +78,8 @@ export function composeBrief(b: BriefInput): string {
   const w = words[b.language];
   const minutes = localClock(b.now, b.timeZone).minutes;
   const greeting = minutes < 360 ? undefined : w.greetings[minutes < 720 ? 0 : minutes < 1080 ? 1 : 2];
-  const title = greeting ? `${greeting}. ${w.title}` : w.title;
+  const title = (of: { title: string; kept?: true }) => (of.kept ? keptWords(b.language).title : of.title);
+  const heading = greeting ? `${greeting}. ${w.title}` : w.title;
   const locale = b.language === 'it' ? 'it-IT' : 'en-GB';
   const at = (iso: string) =>
     dateTimeFormat(locale, {
@@ -120,7 +123,7 @@ export function composeBrief(b: BriefInput): string {
     nFailed = b.closed?.failed ?? failed.length;
   const off = (k: Source) => b.unavailable?.includes(k) ?? false;
   const lines = [
-    `☀️ ${title}${b.base ? ` · ${b.base}` : ''}`,
+    `☀️ ${heading}${b.base ? ` · ${b.base}` : ''}`,
     '',
     ...(b.instrumentality ? [runMessage(b.instrumentality, b.language), ''] : []),
     ...(off('approvals')
@@ -137,7 +140,7 @@ export function composeBrief(b: BriefInput): string {
         ? [
             '',
             `${w.expired}: ${b.expired.length}`,
-            ...b.expired.slice(0, 5).map((e) => `• ⌛ ${sortieRef(e.sortie)}${e.tool} · ${e.title}`),
+            ...b.expired.slice(0, 5).map((e) => `• ⌛ ${sortieRef(e.sortie)}${e.tool} · ${title(e)}`),
           ]
         : []),
     '',
@@ -153,7 +156,7 @@ export function composeBrief(b: BriefInput): string {
       : [
           `${w.since}: ${nDone} ${w.done}, ${nFailed} ${w.failed}`,
           ...(failed.length
-            ? failed.slice(0, 5).map((s) => `• ✗ ${sortieRef(s.id)}${s.title}`)
+            ? failed.slice(0, 5).map((s) => `• ✗ ${sortieRef(s.id)}${title(s)}`)
             : nDone || nFailed
               ? []
               : [w.quiet]),
@@ -201,7 +204,7 @@ export function briefDue(now: Date, timeZone: string, at: string, lastSent: stri
 export async function gatherBrief(
   store: Pick<
     StoreApi,
-    'approvals' | 'list' | 'sorties' | 'health' | 'expiredApprovals' | 'closedSince' | 'timingSummary'
+    'approvals' | 'list' | 'sorties' | 'health' | 'expiredApprovals' | 'closedSince' | 'timingSummary' | 'keptHere'
   >,
   since: Date,
 ): Promise<
@@ -243,11 +246,15 @@ export async function gatherBrief(
     : unavailable.includes('sorties')
       ? []
       : await read('sorties', () => store.sorties(50));
+  // F-142-T04: the brief goes to Telegram and to a standby.
+  const named = [...(expired ?? []).map((e) => e.sortieId), ...(closed?.failures ?? recent ?? []).map((s) => s.id)];
+  const kept = new Set(await keptOf((ids) => store.keptHere(ids), named));
+  const titled = (id: string, title: string) => (kept.has(id) ? { title: '', kept: true as const } : { title });
   const p = (health as { processes?: { nervous?: number; brainAlive?: boolean } } | undefined)?.processes;
   const degraded = (health as { degraded?: unknown } | undefined)?.degraded;
   return {
     approvals: (cards ?? []).map((a) => ({ tool: a.card.tool, expires: a.card.expires, sortie: a.card.sortieId })),
-    expired: (expired ?? []).map((e) => ({ tool: e.tool, sortie: e.sortieId, title: e.title })),
+    expired: (expired ?? []).map((e) => ({ tool: e.tool, sortie: e.sortieId, ...titled(e.sortieId, e.title) })),
     reminders: (reminders ?? [])
       .filter((r) => !r.delivered && !r.cancelled)
       .map((r) => ({
@@ -257,10 +264,10 @@ export async function gatherBrief(
         ...(r.end ? { end: r.end } : {}),
       })),
     sorties: closed
-      ? closed.failures.map((f) => ({ title: f.title, status: 'failed', closed: f.closed, id: f.id }))
+      ? closed.failures.map((f) => ({ ...titled(f.id, f.title), status: 'failed', closed: f.closed, id: f.id }))
       : (recent ?? [])
           .filter((s) => s.closed && Date.parse(s.closed) > since.getTime())
-          .map((s) => ({ title: s.title, status: s.status, closed: s.closed, id: s.id })),
+          .map((s) => ({ ...titled(s.id, s.title), status: s.status, closed: s.closed, id: s.id })),
     ...(closed ? { closed: { done: closed.done, failed: closed.failed } } : {}),
     ...((health as { instrumentality?: InstrumentalityRun } | undefined)?.instrumentality
       ? { instrumentality: (health as { instrumentality: InstrumentalityRun }).instrumentality }

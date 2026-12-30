@@ -17,6 +17,9 @@ export const fileWindowOf = (id: string): string => {
   const i = FILES_IDS.indexOf(id);
   return fixedId(i ? 20 + i : 2);
 };
+/** The Files window whose files the file window `id` shows. */
+export const treeOfWindow = (id: string): string =>
+  FILES_IDS.find((tree) => fileWindowOf(tree) === id) ?? FILES_IDS[0]!;
 /** The `folder` of a Files window in which none was opened. */
 export const NO_FOLDER = 'files';
 /** The `folder` of a Git window while the owner has not picked a project. */

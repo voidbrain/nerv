@@ -268,6 +268,14 @@ describe('the reader is never the builder', () => {
     assert.equal(w.tasks[0]!.model, 'claude-opus-5-5');
   });
 
+  it('a run of NERV with no recorded model counts as the usual one’s, whatever its commits name', async () => {
+    for (const ran of [null, '', 'default']) {
+      const w = world([job(1, { commits: by('Claude Sonnet 5.5') })], { ranOn: () => ['claude-sonnet-5-5', ran] });
+      await w.look();
+      assert.equal(w.tasks[0]!.model, 'claude-opus-5-5', String(ran));
+    }
+  });
+
   it('no strong model left: it waits, turns late, and the owner is told once', async () => {
     const w = world([job(1, { commits: [...by('Claude Opus 5.6'), ...by('Claude Opus 5.5')].map((c) => c) })]);
     await w.look();

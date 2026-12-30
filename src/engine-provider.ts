@@ -16,6 +16,7 @@ import {
   type Reply,
   type RouteName,
 } from './model.ts';
+import { keepPictureHere } from './picture-guard.ts';
 
 /**
  * Engine/provider contract (F-005-T20 / T08c): decouples inference engines and endpoints
@@ -46,6 +47,8 @@ export interface EngineModel {
   family?: string;
   families?: string[];
   capabilities?: string[];
+  /** Ollama passes this model's calls on to another computer. */
+  elsewhere?: true;
 }
 
 export interface EngineProbeResult {
@@ -119,6 +122,14 @@ export function validateEngineUrl(rawUrl: string, locality: EngineLocality, allo
   }
   return url.href.replace(/\/$/, '');
 }
+
+/** The time limit came: a route that never answered timed out; one still writing gave a reply too long for the limit. */
+const cutOffError = (label: string, answering: boolean, timeoutMs: number) =>
+  new ModelError(
+    answering
+      ? `${label} reply too long: still being written at the ${Math.round(timeoutMs / 1000)} s limit; ask for a shorter answer.`
+      : `${label} timed out.`,
+  );
 
 /** What one OpenAI-compatible reply carried, whether it came whole or as a stream of server-sent events. */
 interface OpenAIReplyParts {
@@ -208,6 +219,7 @@ export async function completeOpenAICompatible(
 ): Promise<Reply> {
   const route = options.route ?? 'local';
   const label = options.routeLabel ?? 'Local route (S²)';
+  keepPictureHere(ask, label);
   const messages = [
     ...(ask.system ? [{ role: 'system', content: ask.system }] : []),
     { role: 'user', content: ask.prompt },
@@ -220,12 +232,7 @@ export async function completeOpenAICompatible(
   const timer = setTimeout(() => limit.abort(), options.timeoutMs);
   options.signal?.addEventListener('abort', () => limit.abort(), { once: true });
   let answering = false;
-  const cutOff = () =>
-    new ModelError(
-      answering
-        ? `${label} reply too long: still being written at the ${Math.round(options.timeoutMs / 1000)} s limit; ask for a shorter answer.`
-        : `${label} timed out.`,
-    );
+  const cutOff = () => cutOffError(label, answering, options.timeoutMs);
   let parts: OpenAIReplyParts;
   try {
     let response: Response;
@@ -318,10 +325,11 @@ export async function completeOllamaNative(
 ): Promise<Reply> {
   const route = options.route ?? 'local';
   const label = options.routeLabel ?? 'Local route (S²)';
+  keepPictureHere(ask, label, endpoint);
   const root = endpoint.baseUrl.replace(/\/+$/, '').replace(/\/v1$/i, '');
   const messages = [
     ...(ask.system ? [{ role: 'system', content: ask.system }] : []),
-    { role: 'user', content: ask.prompt },
+    { role: 'user', content: ask.prompt, ...(ask.picture ? { images: [ask.picture] } : {}) },
   ];
   const params: Record<string, number> = {
     ...(endpoint.numCtx !== undefined ? { num_ctx: endpoint.numCtx } : {}),
@@ -332,12 +340,7 @@ export async function completeOllamaNative(
   const timer = setTimeout(() => limit.abort(), options.timeoutMs);
   options.signal?.addEventListener('abort', () => limit.abort(), { once: true });
   let answering = false;
-  const cutOff = () =>
-    new ModelError(
-      answering
-        ? `${label} reply too long: still being written at the ${Math.round(options.timeoutMs / 1000)} s limit; ask for a shorter answer.`
-        : `${label} timed out.`,
-    );
+  const cutOff = () => cutOffError(label, answering, options.timeoutMs);
   let model: unknown;
   let text: string | null = null;
   let doneReason: unknown;
@@ -449,6 +452,7 @@ export async function completeAnthropicCompatible(
   options: EngineCompleteOptions,
 ): Promise<Reply> {
   const label = options.routeLabel ?? 'Cloud route (Umbilical)';
+  keepPictureHere(ask, label);
   const { default: SDK } = await import('@anthropic-ai/sdk');
   const client = new SDK({
     apiKey: key,
@@ -510,6 +514,16 @@ export async function completeAnthropicCompatible(
   };
 }
 
+/** What Ollama's list of installed models says of one; nothing in it is trusted before it is checked. */
+interface OllamaTag {
+  name?: unknown;
+  digest?: unknown;
+  size?: unknown;
+  capabilities?: unknown;
+  remote_host?: unknown;
+  details?: { parameter_size?: unknown; family?: unknown; families?: unknown };
+}
+
 function ollamaRootUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '').replace(/\/v1$/i, '');
 }
@@ -548,26 +562,11 @@ export const ollamaProvider: EngineProvider = {
           error: `Ollama answered HTTP ${response.status}.`,
         };
       }
-      const body = (await response.json()) as {
-        models?: {
-          name?: unknown;
-          digest?: unknown;
-          size?: unknown;
-          capabilities?: unknown;
-          details?: { parameter_size?: unknown; family?: unknown; families?: unknown };
-        }[];
-      };
+      const body = (await response.json()) as { models?: OllamaTag[] };
       const models: EngineModel[] = (body.models ?? [])
         .filter(
-          (
-            m,
-          ): m is {
-            name: string;
-            digest?: unknown;
-            size?: unknown;
-            capabilities?: unknown;
-            details?: { parameter_size?: unknown; family?: unknown; families?: unknown };
-          } => typeof m.name === 'string' && m.name.length > 0 && m.name.length <= 200,
+          (m): m is OllamaTag & { name: string } =>
+            typeof m.name === 'string' && m.name.length > 0 && m.name.length <= 200,
         )
         .map((m) => {
           const families = Array.isArray(m.details?.families)
@@ -586,6 +585,7 @@ export const ollamaProvider: EngineProvider = {
             ...(typeof m.details?.family === 'string' && m.details.family ? { family: m.details.family } : {}),
             ...(families.length ? { families } : {}),
             ...(capabilities.length ? { capabilities } : {}),
+            ...(m.remote_host ? { elsewhere: true as const } : {}),
           };
         });
       return { id: instance.id, provider: 'ollama', locality: instance.locality, url: root, reachable: true, models };

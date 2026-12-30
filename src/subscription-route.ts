@@ -13,7 +13,7 @@ import type { UsageObservation } from './model-usage.ts';
 import { misatoModel, subscriptionState } from './subscription-config.ts';
 import type { ThinkingRegistry, ThinkingStart } from './thinking.ts';
 import { readAllowances, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
-import { sessionLimits, windowUse } from './window-hold.ts';
+import { sessionLimits, shortWindowUse } from './window-hold.ts';
 
 /**
  * F-154-T08: one step of Misato by the owner's own Claude subscription: when it may be asked, and what the owner reads when it
@@ -84,11 +84,11 @@ export function subscriptionWhy(
 }
 
 /**
- * The queues' own rule (`windowUse`): nothing new from 90% of the window that holds them. A week that is used up counts too,
- * so no question goes into paid extra use. A window with no reading does not hold: the program says its own limit.
+ * Nothing new from 90% of the five hours, as for the queues (`shortWindowUse`). The week holds the queues at 90% too, but the
+ * owner's questions only when it is used up, so none goes into paid extra use. A window with no reading does not hold: the program says its own limit.
  */
 export function subscriptionHeld(readings: readonly AllowanceSnapshot[], now: number): { until: number } | undefined {
-  const use = windowUse('claude', readings, now);
+  const use = shortWindowUse('claude', readings, now);
   if (use.state === 'held') return { until: Date.parse(use.until) };
   const week = sessionLimits(readings, now).find((l) => l.provider === 'claude' && l.window === 'week');
   return week?.percent != null && week.percent >= 100 ? { until: Date.parse(week.resetsAt!) } : undefined;

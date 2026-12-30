@@ -129,6 +129,8 @@ import { ADD_ONLY_FILES, DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { laneCardArgs, Lanes, stepSnapshot, type LaneStart } from './lanes.ts';
 import { LaneJobs, type LaneInput } from './lane-jobs.ts';
 import type { GhRun } from './released-prerequisites.ts';
+import { draftCovers } from './draft-push.ts';
+import { ghAsync } from './flaky-rerun.ts';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { GmailClient } from './gmail.ts';
@@ -377,6 +379,7 @@ export class Store {
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
   codingPrOpener?: CodingJobPrOpener;
+  draftGh: GhRun = ghAsync; // B-651-T05: tests replace gh here
   sweepGh?: (args: string[]) => Promise<string>; // tests replace gh here
   openSweepPr = (repo: string, now?: Date) => openSweepPr(this, repo, now); // F-185-T39
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
@@ -571,9 +574,17 @@ export class Store {
     if (this.prProposed(proposal)) return undefined;
     // B-447-T01: a standing approval never covers guard or harness files, or files that cannot be checked: the owner's
     // card says why. Read before the transaction, and only when a grant might cover the push (B-447-T07: else no git).
-    if (!this.pushCover(proposal)) return this.writePrCard(proposal);
-    return standingPushRefusal(proposal.args, undefined, signal).then((refusal) =>
-      this.prProposed(proposal) /* meanwhile, by another call */ ? undefined : this.writePrCard(proposal, { refusal }),
+    // B-651-T05: but a draft with files that the harness only lists; the approved push itself then says draft.
+    const cover = this.pushCover(proposal);
+    if (!cover) return this.writePrCard(proposal);
+    const { args } = proposal;
+    let draft = false;
+    const asDraft = async (guarded: string[], files: string[]) =>
+      (draft = await draftCovers(this.draftGh, cover.repo, args, guarded, files));
+    return standingPushRefusal(args, undefined, signal, asDraft).then((refusal) =>
+      this.prProposed(proposal) /* meanwhile, by another call */
+        ? undefined
+        : this.writePrCard(draft ? { ...proposal, args: { ...args, draft: true } } : proposal, { refusal }),
     );
   }
   /** Whether the branch has its card (the job's line is then written). Throws on a standby base: nothing is left behind. */
@@ -634,8 +645,9 @@ export class Store {
   }
   /** F-268-T04: the queue grant that covers a job's push; a stopped queue's asks, a paused one's opens its PR. */
   private pushCover({ jobId, args }: CodingPrProposal) {
-    const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath(repo));
-    return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
+    let of = '';
+    const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath((of = repo)));
+    return s && this.queues().control(s.queue) !== 'stopped' ? { id: s.id, repo: of } : null;
   }
   /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
@@ -1507,6 +1519,7 @@ export class Store {
       watch: this.watch,
       decideCore: (id, decision, source, options) => this.sortiesController.decideCore(id, decision, source, options),
       verifyWatchOutboxAuthority: (sortieId) => this.watchController.verifyWatchOutboxAuthority(sortieId),
+      queueNotice: (id, sortieId, message) => this.watchController.queueNotice(id, sortieId, message),
     }));
   }
   queueRemote(
@@ -1674,6 +1687,9 @@ export class Store {
   }
   agencyStatus(target?: string, live?: AgencySnapshot) {
     return this.sortiesController.agencyStatus(target, live);
+  }
+  keptHere(ids: string[], to?: 'telegram') {
+    return this.sortiesController.keptHere(ids, to);
   }
   pendingApprovalIds(ids: string[]) {
     return this.sortiesController.pendingApprovalIds(ids);
@@ -2110,14 +2126,12 @@ export class Store {
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, in this database. */
   workshopViews(): WorkshopViewStore {
-    this.workshopViewStore ??= new WorkshopViewStore(this.db);
-    return this.workshopViewStore;
+    return (this.workshopViewStore ??= new WorkshopViewStore(this.db));
   }
   private sshHostStore?: SshHostStore;
   /** F-174-T24: the saved SSH hosts, in this database. */
   sshHosts(): SshHostStore {
-    this.sshHostStore ??= new SshHostStore(this.db);
-    return this.sshHostStore;
+    return (this.sshHostStore ??= new SshHostStore(this.db));
   }
   private outsideAgentStore?: OutsideAgents;
   /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
@@ -2127,8 +2141,7 @@ export class Store {
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
   queues(): QueueStore {
-    this.queueStore ??= new QueueStore(this.db, () => this.baseId());
-    return this.queueStore;
+    return (this.queueStore ??= new QueueStore(this.db, () => this.baseId()));
   }
   /** F-268-T03: this base's id; null where none is configured (a test's bare store). */
   private baseId(): string | null {
@@ -2480,55 +2493,46 @@ export class Store {
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, in this database. */
   indexCache(): LiveIndexCache {
-    this.indexCacheStore ??= new LiveIndexCache(this.db);
-    return this.indexCacheStore;
+    return (this.indexCacheStore ??= new LiveIndexCache(this.db));
   }
   /** F-164: the Workshop's order draft, in this database. */
   orderDrafts(): OrderDraftStore {
-    this.orderDraftStore ??= new OrderDraftStore(this.db);
-    return this.orderDraftStore;
+    return (this.orderDraftStore ??= new OrderDraftStore(this.db));
   }
   private positionsDraftStore?: PositionsDraftStore;
   /** F-164-T26: the Workshop's positions draft, in this database. */
   positionsDrafts(): PositionsDraftStore {
-    this.positionsDraftStore ??= new PositionsDraftStore(this.db);
-    return this.positionsDraftStore;
+    return (this.positionsDraftStore ??= new PositionsDraftStore(this.db));
   }
   private stepNoteStore?: StepNoteStore;
   /** F-169-T02: the owner's notes on steps, in this database. */
   stepNotes(): StepNoteStore {
-    this.stepNoteStore ??= new StepNoteStore(this.db);
-    return this.stepNoteStore;
+    return (this.stepNoteStore ??= new StepNoteStore(this.db));
   }
   private gapDecisionStore?: GapDecisionStore;
   /** F-166-T17: the owner's decisions on Gap review proposals, in this database. */
   gapDecisions(): GapDecisionStore {
-    this.gapDecisionStore ??= new GapDecisionStore(this.db);
-    return this.gapDecisionStore;
+    return (this.gapDecisionStore ??= new GapDecisionStore(this.db));
   }
   private findingDecisionStore?: FindingDecisionStore;
   /** F-166-T18: the owner's decisions on review findings, in this database. */
   findingDecisions(): FindingDecisionStore {
-    this.findingDecisionStore ??= new FindingDecisionStore(this.db);
-    return this.findingDecisionStore;
+    return (this.findingDecisionStore ??= new FindingDecisionStore(this.db));
   }
   private forecastSettingsStore?: ForecastSettingsStore;
   /** F-170-T10: the forecast settings the owner saved, in this database. */
   forecastSettings(): ForecastSettingsStore {
-    this.forecastSettingsStore ??= new ForecastSettingsStore(this.db);
-    return this.forecastSettingsStore;
+    return (this.forecastSettingsStore ??= new ForecastSettingsStore(this.db));
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, in this database. */
   baselines(): BaselineStore {
-    this.baselineStore ??= new BaselineStore(this.db);
-    return this.baselineStore;
+    return (this.baselineStore ??= new BaselineStore(this.db));
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, in this database. */
   reviewMarks(): ReviewMarkStore {
-    this.reviewMarkStore ??= new ReviewMarkStore(this.db);
-    return this.reviewMarkStore;
+    return (this.reviewMarkStore ??= new ReviewMarkStore(this.db));
   }
   close() {
     this.landerValue?.stop();

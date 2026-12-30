@@ -47,6 +47,27 @@ export interface FileShown {
 }
 export type FileRead = { name: string } & (FileShown | { missing: 'binary' | 'large' | 'database'; size?: number });
 
+/** B-647-T06: one way to read a path that a program printed in a terminal, and where the first that is there stands. */
+export interface LinkTarget {
+  target: string;
+  line?: number;
+}
+export type FileLinked = { place: string; path: string } & ({ kind: 'folder' } | { kind: 'file'; line?: number });
+/** B-647-T06: a picture's type and its bytes in base64, or why there is none. */
+export type FilePicture = { name: string } & (
+  { type: string; data: string } | { missing: 'binary' | 'large'; size?: number }
+);
+/** B-647-T06: a name or an address to show: a character that turns the direction of the text is written out. */
+export const shownName = (name: string): string =>
+  name.replace(
+    /\p{Bidi_Control}/gu,
+    (c) => `\u2039U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}\u203A`,
+  );
+/** B-647-T06: files that are shown as a page; by name, since the text of any file could be one. */
+export const isMarkdown = (path: string): boolean => /\.(?:md|markdown)$/i.test(path);
+export const isHtml = (path: string): boolean => /\.html?$/i.test(path);
+export const isPicture = (path: string): boolean => /\.(?:png|jpe?g|gif|webp)$/i.test(path);
+
 /** F-174-T15: what the ledger keeps of a save: the project, the path in it and the new length in bytes; never the text. */
 export interface FileSaved {
   label: string;

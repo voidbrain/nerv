@@ -4,13 +4,14 @@ import { plainHttpsOrigin } from './pairing-address.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
 import { attachRpcSocket } from './socket.ts';
 import { handleGitRoute } from './git-routes.ts';
 import { attachTerminalSocket, handleTerminalRoute, isTerminalUpgrade } from './terminal-routes.ts';
+import { browserBook, handleSignIn, MAX_SESSIONS } from './browser-sign-in.ts';
 import { servesHost } from './host-check.ts';
 import { buildInfo } from './build.ts';
 import { createUpdateHandlers } from './server-update.ts';
@@ -20,7 +21,8 @@ import { LastLines } from './last-lines.ts';
 import { RpcFault } from './rpc.ts';
 import { handleConnectionRoute } from './database-connections.ts';
 import { handleDatabaseRoute } from './database.ts';
-import { handleFilesRoute } from './files.ts';
+import { FilePages } from './file-page.ts';
+import { handleFilesRoute } from './files-route.ts';
 import { workUsageStore } from './usage-allowance.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { handleAreaRoutes } from './server-routes.ts';
@@ -46,7 +48,6 @@ export async function body(req: IncomingMessage, limit = 8192): Promise<Record<s
 export const LOGIN_CODE_TTL_MS = 60_000;
 /** A dashboard session lasts 12 hours at most; a restart of the service ends it sooner. */
 export const SESSION_TTL_MS = 12 * 60 * 60_000;
-const MAX_SESSIONS = 20;
 export function makeServer(store: StoreApi, token: string | (() => string), options: ServerOptions = {}) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
   // Read now, when the service starts: the dashboard shows the code running, not what the checkout holds later.
@@ -116,6 +117,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
   // F-118: a phone pairs once with a short code and keeps a device credential (90 days unused, revocable, ended by a
   // rotated admin token). It may do what a dashboard session may (see DeviceBook, PairingCodes).
   const devices = new DeviceBook(currentToken, options.deviceFile, { now: options.clock });
+  const browsers = browserBook(currentToken, options.browserFile, options.clock);
   const pairing = new PairingCodes({ now: options.clock, token: currentToken });
   // F-174-T68: a device that lapsed, or ended with a new admin token, leaves no layout. The native listener has no list.
   if (!options.native)
@@ -124,6 +126,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       .catch((e: unknown) =>
         console.error(`Terminal layouts not cleared: ${e instanceof Error ? e.message : String(e)}`),
       );
+  const filePages = new FilePages();
   const listener: RequestListener = async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
@@ -177,6 +180,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       }
       return;
     }
+    if (!options.native && filePages.serve(req, res, url)) return;
     if (!path.startsWith('/api/') && path !== '/api') {
       if (!options.webRoot || !['GET', 'HEAD'].includes(req.method ?? '')) {
         reply(404, { error: 'Unknown operation.' });
@@ -255,6 +259,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       !options.native &&
       req.method === 'POST' &&
       (path === '/api/session/exchange' ||
+        path === '/api/session/resume' ||
         path === '/api/device/pair' ||
         path === '/api/push/opened' ||
         path === PR_WAIT_PATH ||
@@ -265,25 +270,23 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       reply(415, { error: 'Send JSON (Content-Type: application/json).' });
       return;
     }
-    // The browser half of `open`: a valid code is swapped once for the token; the web page keeps it in memory only.
-    if (!options.native && req.method === 'POST' && path === '/api/session/exchange') {
-      try {
-        const value = await body(req);
-        dropExpired();
-        const code = value.code;
-        if (Object.keys(value).length !== 1 || typeof code !== 'string' || !loginCodes.has(code)) {
-          reply(401, { error: 'Login code invalid, used or expired: run open again.' });
-          return;
-        }
-        loginCodes.delete(code);
-        const session = randomBytes(32).toString('hex');
-        sessions.add(session, Date.now() + sessionTtl, MAX_SESSIONS);
-        reply(200, { token: session, expiresInMs: sessionTtl });
-      } catch {
-        reply(400, { error: 'Invalid request.' });
-      }
+    if (
+      await handleSignIn({
+        options,
+        req,
+        res,
+        path,
+        reply,
+        body,
+        sessions,
+        browsers,
+        pairing,
+        loginCodes,
+        dropExpired,
+        sessionTtl,
+      })
+    )
       return;
-    }
     // F-118: the phone half of `open --phone`: a typed pairing code is swapped once for a device credential.
     if (!options.native && req.method === 'POST' && path === '/api/device/pair') {
       try {
@@ -465,6 +468,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       bearer,
       sessions,
       devices,
+      browsers,
       pairing,
       loginCodes,
       ownSignIn,
@@ -503,7 +507,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
         const who = () => (terminalsOn() ? ownSignIn() : undefined);
         const { terminals, fileSaves } = options;
-        await handleFilesRoute(options.files(), req, path, who, body, reply, terminals?.remote, fileSaves);
+        await handleFilesRoute(options.files(), req, path, who, body, reply, terminals?.remote, fileSaves, filePages);
       } else if (!options.native && options.connections && path === '/api/databases/connections') {
         const may = () => ownSignIn() !== undefined && terminalsOn();
         await handleConnectionRoute(options.connections(), req, may, body, reply);

@@ -64,12 +64,12 @@ describe('F-272-T05 the weekly notice', () => {
     assert.deepEqual([said('2030-01-11T23:59:59.700Z'), said('2030-01-12T00:00:00.200Z')], [1, 0]);
   });
 
-  it('says what happens at 90% today: only a session stops there and asks', () => {
+  // F-272-T11: the queues stop at 90% of the week too.
+  it('says what happens at 90%: no queue starts a job, a running one finishes, Go on anyway lifts it', () => {
     const [en] = new WeekNotices(db).due([reading([week(82, reset)])], NOW, 'en', 'UTC');
-    assert.match(
-      en!.message,
-      /At 90% a coding session finishes its step, saves and asks you how to go on; the queues keep/,
-    );
+    assert.match(en!.message, /At 90% no queue starts a new job on it until it renews; a running job finishes\./);
+    assert.match(en!.message, /go on anyway/);
+    assert.doesNotMatch(en!.message, /queues keep running/);
   });
 
   it('tells each subscription on its own', () => {

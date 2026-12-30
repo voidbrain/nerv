@@ -80,7 +80,7 @@ F-138), `push_last_result`, `coding_model_leases`, `coding_job_prs`, `coordinato
 | `recordings/` | Desktop input recordings (F-092) | Until removed | A: 30 days |
 | `photos/` | See `saved_photos` | Until removed | With the row |
 | `prints/`, `prints-out/`, `prints-cache/` | Print files of the owner's parts | Until removed | A: `prints-out` and `prints-cache` after 30 days |
-| `telegram-state.json`, `sessions.json`, `devices.json` | Chat and device ids | Current only | Keep |
+| `telegram-state.json`, `sessions.json`, `devices.json`, `browsers.json` | Chat and device ids | Current only | Keep |
 | `base-dashboards.json` | The other bases' dashboard addresses | Until the base is revoked | Keep |
 
 ## For the owner (F-137-T02)

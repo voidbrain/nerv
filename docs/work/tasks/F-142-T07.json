@@ -3,13 +3,13 @@
   "id": "F-142-T07",
   "parent": "F-142",
   "title": "Qualify the local vision model on the Gauntlet vision pack",
-  "goal": "gemma4:12b (or another local model) is qualified for image turns with evidence",
+  "goal": "The local models that read pictures (inkling-2-mini, gemma4:12b) are qualified for picture turns with evidence",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
     "Waits on a gauntlet-protocol vision-understanding pack (Italian and English) that is not yet recorded there: gauntlet-protocol work, opened in that repository",
-    "Run the released pack and NERV's cases against gemma4:12b on Ollama; record the result in docs/agents/model-profiles.json; an unqualified model keeps the refusal reply",
+    "Run the released pack and NERV's cases against inkling-2-mini:26b-a5b-nvfp4 and gemma4:12b on Ollama, with the time of each answer; record the result in docs/agents/model-profiles.json; a model that fails is no longer chosen for pictures (src/picture-route.ts), and with none left the reply is the refusal",
     "The vision pack is gauntlet-protocol's F- record \"image-understanding pack (vision-v1)\" (gauntlet-protocol, opened 2026-11-26)."
   ],
   "dependsOn": [

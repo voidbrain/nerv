@@ -8,6 +8,7 @@
 import { readConfig } from './config.ts';
 import { builtinTools, toolDocs } from './executors.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
+import { isKept, keepWith } from './kept-here.ts';
 import { formatToolDoc, MAX_STEPS, parsePlan, requestLanguage, type ToolDoc } from './misato.ts';
 import { ModelBudget } from './model-budget.ts';
 import {
@@ -234,7 +235,13 @@ class PieceTurns {
     });
     // Checked at every turn: what the piece builds on may have read text from outside since. Every such source is
     // recorded once, also when the piece is already untrusted: the gate follows each one (B-585).
-    for (const from of new Set([plan, ...this.upstream(chunkId).map((u) => store.orchestration.pieceSortie(runId, u))]))
+    const before = [plan, ...this.upstream(chunkId).map((u) => store.orchestration.pieceSortie(runId, u))];
+    keepWith(
+      store.ledger,
+      sortieId,
+      before.filter((id) => typeof id === 'string'),
+    );
+    for (const from of new Set(before))
       if (from && store.sortie(from) && store.ledger.trust(from) === 'tainted')
         store.ledger.intakeOnce(sortieId, `piece:${from}`.slice(0, 100), 'tainted');
     return { pilot, sortieId };
@@ -272,6 +279,8 @@ class PieceTurns {
     const { runId } = this;
     const { chunkId, signal } = input;
     signal.throwIfAborted();
+    // F-142-T04: a pilot's model may be anywhere, so a piece that knows a picture is not given to one.
+    if (isKept(store.db, call.sortieId)) throw new Error('This plan knows a picture, which stays on this computer.');
     if (!store.orchestration.countModelCall(runId))
       throw stop('plan_call_limit_reached', 'The plan used all its model calls.');
     const { id, name, model: on, stage, route, provider } = call.pilot;

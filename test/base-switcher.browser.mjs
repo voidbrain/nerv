@@ -134,7 +134,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
-          await evaluate('sessionStorage.clear()');
+          await evaluate(`(sessionStorage.clear(), localStorage.removeItem('nerv.browser'))`);
           await page('Page.navigate', { url: origin + '/coding' });
           await until(`!!document.querySelector('nerv-sign-in')`, 30000);
           await page('Page.navigate', { url: `${origin}/dashboard/#code=${login.code}` });

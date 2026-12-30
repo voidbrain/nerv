@@ -21,6 +21,7 @@ import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { RepairRead } from './repair-evidence.ts';
 import { prReviewClass } from './review-class.ts';
 import type { GhRun } from './released-prerequisites.ts';
+import { whyFailed } from './why-failed.ts';
 
 export interface EvidenceAsk {
   /** The project that is repaired. */
@@ -48,7 +49,6 @@ export const ghLogs: GhRun = async (args) =>
     })
   ).stdout;
 
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
 const at = (repo: string) => ['--repo', `${OWNER}/${repo}`];
 class Unread extends Error {}
 
@@ -198,6 +198,6 @@ export async function evidenceOf(db: DatabaseSync, gh: GhRun, ask: EvidenceAsk, 
     if (ask.kind === 'security-alerts') return await packages(gh, ask.repo);
     return { unread: `nothing is read for ${ask.kind}` };
   } catch (e) {
-    return { unread: e instanceof Unread ? e.message : `GitHub did not answer: ${reason(e)}` };
+    return { unread: e instanceof Unread ? e.message : `GitHub did not answer: ${whyFailed(e)}` };
   }
 }

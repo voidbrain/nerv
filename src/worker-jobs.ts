@@ -2,6 +2,7 @@ import { OFFER_NAME } from './mcp.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { argsHash } from './ledger.ts';
+import { forBase } from './picture-blanks.ts';
 import type { PeerApproval } from './peer-approval.ts';
 export const WORKER_LEASE_MS = 300_000;
 export const WORKER_RESULT_BYTES = 24 * 1024;
@@ -266,7 +267,13 @@ export class WorkerJobs {
       hasApproval: Boolean(r.has_approval),
     }));
   }
-  finish(lease: WorkerLease, result: unknown): void {
+  /** The result as that base gets it: F-142-T04, without its words when the request here knows a picture. */
+  finish(lease: WorkerLease, done: unknown): unknown {
+    const card = this.db
+      .prepare("SELECT approval_id AS id FROM worker_approvals WHERE json_extract(lease,'$.id')=? ORDER BY rowid DESC")
+      .get(lease.id) as { id: string } | undefined;
+    const request = (done as { sortieId?: string } | undefined)?.sortieId ?? card?.id;
+    const result = forBase(this.db, request, done);
     const encoded = JSON.stringify(result);
     if (!encoded || Buffer.byteLength(encoded) > WORKER_RESULT_BYTES)
       throw new Error('Worker result exceeds its bound.');
@@ -278,6 +285,7 @@ export class WorkerJobs {
         .prepare("UPDATE worker_jobs SET state='completed',result=? WHERE id=? AND fence=?")
         .run(encoded, lease.id, lease.fence);
     });
+    return result;
   }
   pending(before = Number.MAX_SAFE_INTEGER): { id: string; owner: string; fence: number; expires: number }[] {
     if (!Number.isSafeInteger(before) || before < 1) throw new Error('Invalid worker receipt cursor.');
