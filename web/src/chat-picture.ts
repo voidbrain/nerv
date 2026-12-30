@@ -132,9 +132,10 @@ export class ChatPicture {
     const at = event.target instanceof Element ? event.target : null;
     if (!event.dataTransfer?.types.includes('Files') || at?.closest('bx-file-drop')) return false;
     if (here) return true;
-    // Some browsers do not say what is dragged until it is dropped.
+    // Some browsers do not say what is dragged until it is dropped, and a picture without its extension has no type. A
+    // place that takes files itself has taken the event by now.
     const items = [...event.dataTransfer.items];
-    const picture = !items.length || items.some((i) => i.type.startsWith('image/'));
+    const picture = !items.length || items.some((i) => i.kind === 'file' && (!i.type || i.type.startsWith('image/')));
     return picture && !event.defaultPrevented && !at?.closest(CHATS);
   }
 
