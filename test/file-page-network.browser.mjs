@@ -17,8 +17,16 @@ import { Terminals } from '../src/terminals.ts';
 import { wholeChrome } from '../tools/test-chrome.mjs';
 import { browser } from './fixtures/browser.mjs';
 
-const HINTS = /** @type {const} */ (['prerender', 'preconnect', 'preconnect-cors', 'preconnect-in-a-frame', 'press']);
-/** @typedef {(typeof HINTS)[number]} Hint */
+/**
+ * Elements of a drawing or a formula whose text a browser that looks ahead takes for the end of them, so that it finds a
+ * hint where the page has none: in a comment, or in an attribute.
+ */
+const AHEAD = ['svg style', 'svg title', 'svg textarea', 'svg xmp', 'svg noembed', 'math style'];
+const HINTS = [
+  ...['prerender', 'preconnect', 'preconnect-cors', 'preconnect-in-a-frame', 'press'],
+  ...AHEAD.flatMap((x) => [`comment in ${x}`, `attribute in ${x}`]),
+];
+/** @typedef {string} Hint */
 
 /** @param {import('node:net').Server | import('node:http').Server} server */
 const listen = async (server) => {
@@ -49,10 +57,17 @@ async function places() {
   servers.push(quiet);
   const html = `<!doctype html><style>@import "${far}/a.css";@font-face{font-family:x;src:url(${far}/x.woff)}h1{font-family:x;background:url(${far}/b.png)}</style>
 <img src="${far}/c.png"><video poster="${far}/d.png" src="${far}/e.mp4" autoplay></video><svg><image href="${far}/f.png"/></svg>
+${['style', 'xmp', 'noembed', 'noframes'].map((x) => `<${x}><link rel=preconnect href=${far}></${x}><svg><foreignObject><${x}><link rel=preconnect href=${far}></${x}></foreignObject></svg>`).join('\n')}
 <title>Map</title><h1>Map</h1>
 <link rel="prerender" href="${at.prerender}/"><link rel="preconnect" href="${at.preconnect}">
 <link rel="preconnect" href="${at['preconnect-cors']}" crossorigin>
 <iframe srcdoc="&lt;link rel=preconnect href=${at['preconnect-in-a-frame']}&gt;"></iframe>
+${AHEAD.map((x) => {
+  const [around, name] = x.split(' ');
+  const hint = (/** @type {string} */ to) => `</${name}><link rel=preconnect href=${to}>`;
+  return `<${around}><${name}><!--${hint(at[`comment in ${x}`])}--></${name}></${around}>
+<${around}><${name}><g title="${hint(at[`attribute in ${x}`])}"></g></${name}></${around}>`;
+}).join('\n')}
 <a href="${at.press}/" style="position:fixed;inset:0">Go</a>`;
   return { count, held: () => held, html, close: () => servers.forEach((s) => s.close()) };
 }

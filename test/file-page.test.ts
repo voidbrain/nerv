@@ -143,6 +143,27 @@ test('what one reading of a page hides and the next one finds does not go out ei
   }
 });
 
+test('no comment goes out, wherever it stands', async (t) => {
+  const served = await base(t);
+  const hidden = `</style><link rel=preconnect href=${OUT}>`;
+  const forms = ['svg style', 'svg title', 'svg textarea', 'svg xmp', 'svg noembed', 'math style'].map((x) => {
+    const [around, name] = x.split(' ');
+    return `<${around}><${name}><!--${hidden}-->a</${name}></${around}>`;
+  });
+  for (const file of [
+    `<!--${hidden}--><p>a<!--b--></p><!--c-->`,
+    '<template><!--b-->a</template><?xml b?>a<!b>',
+    '<style><!-- h1{color:red} --></style>a',
+    '<xmp><!-- b --></xmp><noembed><!-- b --></noembed><noframes><!<!----</noframes>a',
+    ...forms,
+  ]) {
+    const page = await served(file);
+    assert.ok(page.includes('a'), file);
+    assert.ok(!page.includes('<!--') && !page.includes('preconnect'), `${file}: ${page}`);
+  }
+  assert.match(await served('<style><!-- h1{color:red} --></style>'), /h1\{color:red\}/, 'the style itself stays');
+});
+
 test('a page made to be slow or deep is answered, without its links', async (t) => {
   const served = await base(t);
   for (const file of ['<div>'.repeat(50_000), '<b><p>'.repeat(40_000), '<a><table>'.repeat(25_000)]) {
