@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { DRAFT_PR_CAP, nextInQueue, prWait, prWaitText } from '../src/queues.ts';
+import { prWaitText } from '../src/queue-page-words.ts';
+import { DRAFT_PR_CAP, nextInQueue, prWait } from '../src/queues.ts';
 import { QueueStore, batchPrWait, queueBatchText } from '../src/queue-store.ts';
 import { countOpenPrs } from '../src/open-prs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';

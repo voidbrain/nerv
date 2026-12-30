@@ -151,8 +151,11 @@ export function maintenance(root, args) {
   const current = warnings.find((warning) => warning.startsWith(`${newest.path}: `));
   if (current) throw Error(`${current}: review it, then record review`);
   const age = (Date.now() - Date.parse(last.reviewed)) / 86400000;
+  // the clock alone turns no pull request and no push red (due.mjs, byChange): the session start and the daily run fail
+  const late = age > cfg.reviewDays ? [`stale: no review in the last ${cfg.reviewDays} days`] : [];
+  if (/^(?:pull_request|push|merge_group)/.test(process.env.GITHUB_EVENT_NAME ?? '')) warnings.push(...late.splice(0));
   const why = [
-    ...(age > cfg.reviewDays ? [`stale: no review in the last ${cfg.reviewDays} days`] : []),
+    ...late,
     ...(reviewedPolicy === policy ? [] : ['policy changed']),
     ...(changed.length ? [`inputs changed: ${changed.join(', ')}`] : []),
   ];

@@ -14,10 +14,26 @@
     "F-110-T07"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/sync-threshold.ts",
+    "src/agenda.ts",
+    "src/executors.ts",
+    "src/home-view.ts",
+    "src/ledger.ts",
+    "src/nervous-process.ts",
+    "src/rpc-schemas-owner.ts",
+    "src/rpc.ts",
+    "src/server-routes-settings.ts",
+    "src/store.ts",
+    "docs/architecture/runtime.md",
+    "test/sync-threshold.test.ts",
+    "test/mcp.test.ts",
+    "test/misato-system-room.test.ts",
     "docs/work/records/F-110.md",
-    "generated:backlog-views"
+    "generated:backlog-views",
+    "web/src/settings-panel.ts",
+    "src/runtime.ts",
+    "src/runtime-api.ts",
+    "src/config.ts"
   ],
   "capabilities": [
     "bounded-edit",

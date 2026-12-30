@@ -28,7 +28,7 @@ export const startOf = (w) => {
 // The simple commands of a command line: split on ; | & && || ( ) $( ` and newlines outside quotes; a heredoc's body
 // is text, not commands (B-179 review: a commit message or PR body naming `gh pr merge` is not a merge).
 // parts() keeps the empty ones, what ended each (`end`), so a reader can follow && chains and subshells, and the
-// commands substituted inside its double quotes (`subs`).
+// commands substituted inside its double quotes (`subs`). Comments are left out.
 const HEREDOC = /^<<-?\s*(['"]?)([\w.-]+)\1/;
 /** Where the closing line of the heredoc opened at `from` ends; -1 when it has none. */
 function bodyEnd(line, from, end) {
@@ -71,7 +71,8 @@ export function parts(line, plain = false) {
   let cur = '',
     quote = null,
     subs = [],
-    heredocs = [];
+    heredocs = [],
+    ticked = false;
   const cut = (end) => {
     out.push({ text: cur.trim(), end, subs });
     cur = '';
@@ -92,8 +93,12 @@ export function parts(line, plain = false) {
         if (c === quote) quote = null;
       }
     } else if (c === '\\') cur += c + (line[++i] ?? '');
-    else if (c === '"' || c === "'") cur += quote = c;
-    else if (line.startsWith('<<', i) && line[i + 2] !== '<') {
+    else if (c === '#' && /^$|[\s;|&(]/.test(line[i - 1] ?? '') && !/\\\s$/.test(cur)) {
+      // a comment: nothing of it runs, up to the end of the line
+      const to = line.indexOf('\n', i);
+      i = (to < 0 ? line.length : to) - 1;
+    } else if (c === '"' || c === "'") cur += quote = c;
+    else if (line.startsWith('<<', i) && line[i + 2] !== '<' && line[i - 1] !== '<') {
       const m = line.slice(i).match(HEREDOC);
       if (m) {
         heredocs.push(m[2]);
@@ -114,13 +119,39 @@ export function parts(line, plain = false) {
       cut(line.slice(i, i + 2));
       i++;
     } else if (c === '&' && (line[i - 1] === '>' || line[i + 1] === '>')) cur += c;
-    else if (';|&\n()`'.includes(c)) cut(c);
+    // `…` is $(…): it ends what is before it in the same way, and closes as one
+    else if (c === '`') {
+      cut(ticked ? ')' : '$(');
+      ticked = !ticked;
+    } else if (';|&\n()'.includes(c)) cut(c);
     else cur += c;
   }
   cut('');
   return out;
 }
-export const wordsOf = (part) => part.match(/"[^"]*"|'[^']*'|\S+/g)?.map((x) => x.replace(/^["']|["']$/g, '')) ?? [];
+/** A command without its redirections (`2>&1`, `> file`, `&>>file`, `<<< "text"`): they are no arguments of it. */
+function withoutRedirections(part) {
+  let out = '';
+  for (let i = 0; i < part.length; i++) {
+    const c = part[i];
+    if (c === '\\') out += c + (part[++i] ?? '');
+    else if (c === '"' || c === "'") {
+      const to = part.indexOf(c, i + 1);
+      const end = to < 0 ? part.length : to;
+      out += part.slice(i, end + 1);
+      i = end;
+    } else if (c === '<' || c === '>') {
+      const [all] = /^[<>]+[&|]?\s*(?:"[^"]*"|'[^']*'|\\.|[^\s<>"'\\])*/.exec(part.slice(i));
+      out = `${out.replace(/(^|\s)\d+$|&$/, '$1')} `;
+      i += all.length - 1;
+    } else out += c;
+  }
+  return out;
+}
+/** The words of one command; `all`: its redirections too. */
+export const wordsOf = (part, all = false) =>
+  (all ? part : withoutRedirections(part)).match(/"[^"]*"|'[^']*'|\S+/g)?.map((x) => x.replace(/^["']|["']$/g, '')) ??
+  [];
 // the commands w hands over as one text: after -c (also -lc) of a shell or a program that starts one, or after eval
 const SHELL = /(^|\/)((ba|z|da|k|c|tc|fi)?sh|su|npx|script|flock)$|^\$\{?SHELL\}?$/;
 export const handedOver = (w) =>
@@ -139,3 +170,26 @@ export const words = (command, depth = 0) =>
     const handed = handedOver(w).flatMap((x) => words(x, depth + 1).map((v) => [...approval(w), ...v]));
     return [w, ...handed, ...subs.flatMap((x) => words(x, depth + 1))];
   });
+
+/** F-173-T43: whether `git stash` with these words saves without a name, or takes or removes the newest entry, which is
+ * whoever's came last: all worktrees of a repository share one stash. Reading it, and a named entry, are fine. `goes`: a `$(…)`
+ * follows, so its last word is what that prints. */
+export function blindStash(words, goes = false) {
+  const rest = goes && words.length ? [...words, '$(…)'] : words;
+  if (rest.some((x) => /^(-h|--help)$/.test(x))) return false;
+  const verb = /^-/.test(rest[0] ?? '-') ? 'push' : rest[0];
+  const args = rest.filter((x, i) => !(i === 0 && x === verb) && !x.startsWith('-'));
+  if (verb === 'push' || verb === 'save') {
+    const at = rest.findIndex((x) => /^-[a-z]*m|^--message/.test(x));
+    const name =
+      at < 0
+        ? verb === 'save'
+          ? args.join(' ')
+          : ''
+        : rest[at].replace(/^-[a-z]*?m|^--message=?/, '') || rest[at + 1];
+    return !name?.trim();
+  }
+  if (verb === 'clear') return true;
+  const entry = (verb === 'branch' ? args[1] : args[0])?.replace(/[~^].*$/, '');
+  return /^(pop|apply|drop|branch)$/.test(verb) && (!entry || /^(?:0+|(?:refs\/)?stash(?:@\{0+\})?)$/.test(entry));
+}

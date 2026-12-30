@@ -147,7 +147,8 @@ import { ownerFaceWord, ownerKindWord, ownerMark } from '../../src/owner-kind.ts
 import { cardWords, tierLevel, withTier, type ServedTiers } from './step-tier-words.ts';
 import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
-import { prWaitText, type PrWait } from '../../src/queues.ts';
+import { prWaitText } from '../../src/queue-page-words.ts';
+import type { PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthTone, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 import { limitName, SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
 import { expectedMerge, laneName, pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
@@ -1870,7 +1871,7 @@ export class RiverView {
   }
   /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
   private prWaitWords(w: PrWait): string {
-    return prWaitText(w, repoMark(this.repos(), w.repo).name, this.t());
+    return prWaitText(w, repoMark(this.repos(), w.repo).name, this.t(), this.language());
   }
   /** B-505-T01: a repository's measured landing hours (F-170-T24/T31), for the trains' expected merge and the times. */
   private repoHours(repo: string): number | null {

@@ -1,7 +1,10 @@
 {
   "version": 1,
   "open": 0,
-  "note": "F-278-T03, 2026-12-29: 18 of the 19 open rules got an answer with a check and a test that shows the refusal: test/rules-source.test.mjs, test/rules-boundaries.test.mjs, test/ledger-args-cap.test.ts, test/pilots.test.ts, test/bricks-pin.test.mjs and check:conventions. The last one waits for the owner (F-278-T05).",
+  "note": "F-278-T03, 2026-12-29: 18 of the 19 open rules got an answer with a check and a test that shows the refusal: test/rules-source.test.mjs, test/rules-boundaries.test.mjs, test/ledger-args-cap.test.ts, test/pilots.test.ts, test/bricks-pin.test.mjs and check:conventions. The last one waits for the owner (F-278-T05). notRunning: the harness answers these with a check that does not run in NERV yet; NERV counts each as open, and test/page-check-settings.test.mjs keeps the list true.",
+  "notRunning": {
+    "1e2fe08b": "F-191-T28"
+  },
   "rules": {
     "65266802": {
       "rule": "`npm test` covers restart, duplicates, cancellation, and HTTP authentication.",
@@ -669,6 +672,21 @@
     "562499f2": {
       "by": "judgement",
       "who": "the pull request reviewer"
+    },
+    "27922ecf": {
+      "rule": "- NERV's routes stand in `web/src/app.ts`, which `check:rules` does not read: `t",
+      "by": "check",
+      "check": "test/page-check-settings.test.mjs"
+    },
+    "88380c10": {
+      "rule": "The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules`",
+      "by": "check",
+      "check": "test/page-check-settings.test.mjs"
+    },
+    "2161e7b4": {
+      "rule": "- One axe pass per main route in the browser suite, with `tools/axe-routes.mjs`",
+      "by": "check",
+      "check": "test/page-check-settings.test.mjs"
     }
   }
 }

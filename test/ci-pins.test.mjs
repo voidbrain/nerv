@@ -107,8 +107,8 @@ test('validate gathers the test shards itself and no tests job is left (B-486-T0
   const validate = jobOf('validate');
   assert.match(
     validate,
-    /^ {4}needs: \[plan, checks, tests-shard\]$/m,
-    'validate needs the plan, checks and the shards',
+    /^ {4}needs: \[plan, checks, switches, tests-shard\]$/m,
+    'validate needs the plan, checks, the switches and the shards',
   );
   assert.match(validate, /^ {4}if: always\(\)$/m, 'validate runs after a failed or cancelled shard');
   assert.match(validate, /needs\.tests-shard\.result/, 'a shard result decides validate');

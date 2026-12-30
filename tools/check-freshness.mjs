@@ -1,6 +1,5 @@
 // Is the backlog behind the default branch, are merged branches left over, does this branch change harness files or files
-// the impact map names, do declared evaluation dependencies have pending cases, is the last audit too old, and is the harness template newer? Prints what to do first (AGENTS: session start). Ordinary reminders are warnings; required maintenance and invalid/enforced audit evidence fail.
-// --github formats reminders for GitHub Actions.
+// the impact map names, do declared evaluation dependencies have pending cases, is the last audit too old, and is the harness template newer? Prints what to do first (AGENTS: session start). What is due fails (due.mjs), and so do required maintenance and invalid/enforced audit evidence; the rest are warnings. --github formats reminders for GitHub Actions.
 import {
   existsSync,
   mkdtempSync,
@@ -16,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join, posix, sep } from 'node:path';
 import { architectureProblems, architectureTouched, couplingsTouched, describe, plan } from './impact-map.mjs';
+import { byChange, due, elsewhere, unnamed, unsettled } from './due.mjs';
 
 const github = process.argv.includes('--github');
 // Quiet by default: findings, then one line for the maintenance evidence; --verbose prints its full JSON.
@@ -62,8 +62,7 @@ const branch =
 const tip = git('rev-parse', '--verify', '--quiet', `origin/${branch}`) ? `origin/${branch}` : branch;
 if (tip === branch) warn(`No origin/${branch}: comparing with the local ${branch}, which may be behind GitHub.`);
 
-// B-207: a checkout behind origin with no commits of its own has old records, audits and reviews: what is due is read
-// from origin's files instead, written to a temporary folder. A branch with commits of its own is judged as it stands.
+// B-207: a checkout behind origin with no commits of its own has old records: what is due is read from origin's files.
 const here = new URL('..', import.meta.url);
 const lag =
   tip !== branch && git('merge-base', '--is-ancestor', 'HEAD', tip) !== null
@@ -208,10 +207,10 @@ else if (live) {
     if (evidenceOnly(hash, '|work/')) continue;
     merged.push(pr);
     const naming = steps.filter((t) => (t.prs ?? []).some((p) => String(p.pr) === pr));
-    const open = naming.filter((t) => ['planned', 'ready'].includes(t.status)).map((t) => t.id);
+    const open = unsettled(naming, pr);
     if (open.length)
       warn(
-        `Merged #${pr} names open step ${open.join(', ')}: mark ${open.length > 1 ? 'each' : 'it'} implemented, or record why it stays open.`,
+        `Merged #${pr} names open step ${open.join(', ')}: mark ${open.length > 1 ? 'each' : 'it'} implemented, or say why it stays open in its history ({ date, text, pr: ${pr} }).`,
       );
     else if (!naming.length && !history.some((e) => String(e?.train) === pr) && !names(recordText, pr))
       warn(`Merged #${pr} is named by no step or record: name it in the step it implements.`);
@@ -310,7 +309,7 @@ const merged =
     .filter((b) => b && b !== `origin/${branch}` && !/^origin\/HEAD\b/.test(b)) ?? [];
 if (merged.length)
   warn(
-    `Merged branches are still on the remote (${merged.join(', ')}): delete them (git push origin --delete <branch>) and their local branches and worktrees.`,
+    `Merged branches are still on the remote (${merged.join(', ')}): delete only those you made (git push origin --delete <branch>) with their local branches and worktrees; ask about the others.`,
   );
 // B-163: worktrees (never the primary one) with nothing uncommitted whose branch is merged into the default branch,
 // not on its first-parent line (a fresh worktree from main is), or whose upstream is gone from origin. Removing a
@@ -331,7 +330,7 @@ const leftTrees = (git('worktree', 'list', '--porcelain') ?? '')
   });
 if (leftTrees.length)
   warn(
-    `Worktrees of merged or deleted branches, with nothing uncommitted: ${leftTrees.map((w) => `${w.worktree} (${w.branch.replace(/^refs\/heads\//, '')})`).join(', ')}: remove them (git worktree remove <path>, then git branch -d <branch>; ignored files such as node_modules go with the worktree).`,
+    `Worktrees of merged or deleted branches, with nothing uncommitted: ${leftTrees.map((w) => `${w.worktree} (${w.branch.replace(/^refs\/heads\//, '')})`).join(', ')}: remove only those you made, ask about the others (git worktree remove <path>, then git branch -d <branch>; ignored files such as node_modules go with the worktree).`,
   );
 
 // 3. what this branch changes, against the default branch (committed or not): harness files and the impact map
@@ -389,8 +388,7 @@ for (const { section: s, files } of architectureTouched(stamp.architecture, chan
 }
 
 // 3c. evaluation dependencies (.harness.json "evaluations"): each names a project-owned command that exits 0 when every
-// case of the dependency's pinned test content has a covering run, and 1 listing the pending cases otherwise. Reported
-// only; a failing or slow command is reported, never fatal. The project decides whether CI also fails on it.
+// case has a covering run, and 1 listing the pending cases. A failing or slow command is reported, never fatal.
 if (stamp.evaluations !== undefined && !Array.isArray(stamp.evaluations))
   warn('"evaluations" in .harness.json must be an array of { name, pending, timeoutMs? }; ignored.');
 for (const e of Array.isArray(stamp.evaluations) ? stamp.evaluations : []) {
@@ -425,9 +423,10 @@ for (const e of Array.isArray(stamp.evaluations) ? stamp.evaluations : []) {
     .map((l) => l.trim())
     .filter(Boolean);
   if (r.status === 1 && cases.length) {
-    const shown = cases.slice(0, 10).join(', ') + (cases.length > 10 ? `, and ${cases.length - 10} more` : '');
+    const some = (l) => l.slice(0, 10).join(', ') + (l.length > 10 ? `, and ${l.length - 10} more` : '');
+    const left = unnamed(fileURLToPath(records), cases);
     warn(
-      `Evaluation ${name}: ${cases.length} pending case(s) with no covering run: ${shown}. Keep an open backlog record naming them until a run covers them; running real models needs the owner's approval (BACKLOG-RULES, "Evaluation dependencies").`,
+      `Evaluation ${name}: ${cases.length} pending case(s) with no covering run: ${some(cases)}. Keep an open backlog record naming them until a run covers them; running real models needs the owner's approval (BACKLOG-RULES, "Evaluation dependencies").${left.length ? ` No open record or step names ${some(left)}.` : ''}`,
     );
   } else
     warn(
@@ -581,7 +580,7 @@ if (existsSync(auditHelper)) {
     days = last ? Math.floor((Date.now() - Date.parse(last)) / 86400000) : Infinity;
     if (status.due.length) {
       const due = `Audit areas due (${status.days}-day interval): ${status.due.join(', ')}. Last complete full report: ${status.lastFull?.report ?? 'unknown'}; scoped/blocked reviews refresh no unrelated area.`;
-      if (stamp.audit?.enforce) {
+      if (stamp.audit?.enforce && !byChange()) {
         // B-146: an enforced due audit fails the check, so it names itself as the error.
         const text = `${due} audit.enforce is on, so this check fails until a full audit covers them: write docs/audits/<date>.md with npm run new -- audit (docs/agents/audit.md), then npm run check:audits.`;
         console.error(github ? `::error title=Audit due::${text}` : `✗ ${text}`);
@@ -641,12 +640,12 @@ if (stamp.reviews !== undefined) {
           warn(`Review "${name}" (${path}) has an invalid date (${dateStr}); ignored.`);
           return;
         }
-        const age = Math.floor((today - parsed) / 86400000);
-        if (age < 0) {
+        const age = Math.floor((today - parsed) / 86400000); // -1: past midnight here, not yet in UTC
+        if (age < -1) {
           warn(`Review "${name}" (${path}) has a future date (${dateStr}); ignored.`);
           return;
         }
-        candidates.push({ date: dateStr, path, age });
+        candidates.push({ date: dateStr, path, age: Math.max(age, 0) });
       };
       if (existsSync(subDir)) {
         for (const entry of readdirSync(subDir, { withFileTypes: true })) {
@@ -684,7 +683,7 @@ if (stamp.reviews !== undefined) {
             ? `${latest.age} days old (limit ${cfg.days}, reviews.${name}.days`
             : `${landed} changes old (limit ${most}, reviews.${name}.changes`;
         const text = `Review "${name}" (${latest?.path ?? 'none'}) is ${status} in .harness.json): follow ${docHint} and write ${relDir}/${name}/<date>.md.`;
-        if (stamp.audit?.enforce) {
+        if (stamp.audit?.enforce && !byChange()) {
           console.error(github ? `::error title=Review due::${text}` : `✗ ${text}`);
           errors.push(text);
           process.exitCode = 1;
@@ -756,8 +755,8 @@ if (existsSync(new URL('../docs/ui-baseline.json', import.meta.url))) {
   }
 }
 
-// F-164-T01: the verification planner is on in every project, or the project says why not; on, a workflow runs it.
 {
+  // F-164-T01: the verification planner is on in every project, or the project says why not; on, a workflow runs it.
   const { enabled, reason } = stamp.verification ?? {};
   const flows = new URL('../.github/workflows/', import.meta.url);
   const planned = () =>
@@ -955,7 +954,7 @@ if (!notes.length && !infos.length && !errors.length)
       : `Fresh: backlog reconciled against current ${branch}; last audit ${last} (${days} day(s) ago).`,
   );
 for (const n of notes) console.log(github ? `::warning title=Backlog freshness::${n}` : `! ${n}`);
-// B-146: the enforced audit error counts as a finding, so the summary never says Fresh beside it.
+if (due(notes, process.env, { linked: elsewhere(git, branch) }).length) process.exitCode = 1;
 if ((notes.length || errors.length) && !verbose)
   console.log(
     `Freshness: ${notes.length + errors.length} finding(s) above; act on each (--verbose also prints the maintenance JSON).`,
@@ -964,7 +963,8 @@ if ((notes.length || errors.length) && !verbose)
 // 5. the harness template this project was applied from (tools/check-harness.mjs; skipped without a local template)
 const harness = fileURLToPath(new URL('./check-harness.mjs', import.meta.url));
 if (existsSync(harness))
-  execFileSync(process.execPath, [harness, ...(github ? ['--github'] : [])], { stdio: 'inherit' });
+  if (spawnSync(process.execPath, [harness, ...(github ? ['--github'] : [])], { stdio: 'inherit' }).status)
+    if (!byChange()) process.exitCode = 1; // a safety release waits
 
 // 3.0: ordinary freshness findings remain warnings; required maintenance evidence is a gate.
 if (stamp.maintenance?.enabled || Number(String(stamp.version ?? '0').split('.')[0]) >= 3) {

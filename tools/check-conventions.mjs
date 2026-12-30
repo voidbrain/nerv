@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { frameworkImports, looseTypes, shapes } from './convention-imports.mjs';
+import { libraryStyles } from './library-styles.mjs';
 import { literalColours } from './literal-colours.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -204,6 +205,7 @@ const coloured = inSources(/\.(s?css|ts|html)$/).map((f) => [
   text[f] ?? readFileSync(f, 'utf8'),
 ]);
 problems.push(...literalColours(coloured, conventions));
+problems.push(...libraryStyles(root, coloured, SOURCE_DIRS));
 
 // B-182: a package's API is used outside the repository. What its declared entries export (the files package.json's
 // exports and types name in a package that is not private, a .js path read as its .ts source, and

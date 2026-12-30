@@ -227,7 +227,8 @@ import type { ForecastSettings } from './forecast.ts';
 import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows, type QueueControlAction } from './queue-runs.ts';
-import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
+import { branchPrs, type OpenPrCounts } from './open-prs.ts';
+import { countMoving, movingCounts } from './still-drafts.ts';
 import { WaitingChecks } from './github-busy.ts';
 import { readTaken } from './step-taken.ts';
 import type { LandGreenResult } from './queue-land.ts';
@@ -1543,6 +1544,7 @@ export class Runtime implements StoreApi {
         note: (sortieId, kind, payload) => this.chatController.note(sortieId, kind, payload),
         loop: (sortieId, request, steps, earlier, options) => this.loop(sortieId, request, steps, earlier, options),
         routes: () => this.routes(),
+        alone: () => this.chatController.alone(),
       });
     }
     return this._instrumentalityController;
@@ -2252,7 +2254,8 @@ export class Runtime implements StoreApi {
    * river's read never waits on gh); null while nothing waits or before the first count.
    */
   queuePrWait(b: QueueBatch): PrWait | null {
-    const counts = (this.openPrCounts ??= new OpenPrCounts());
+    this.orderDrafts();
+    const counts = (this.openPrCounts ??= movingCounts(this.healthDb!));
     const limit = this.home ? readConfig(this.home).queueOpenPrLimit : undefined;
     return batchPrWait(b, (repo) => counts.get(repo) ?? { open: 0 }, limit);
   }
@@ -2346,7 +2349,7 @@ export class Runtime implements StoreApi {
         this.nervous.call('queue.openSweepPr', { repo }, 2 * PR_WORKER_MS) as Promise<SweepPrResult>,
       // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
-      openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
+      openPrs: this.testOpenPrs ?? ((repo) => countMoving(db, repo, 5_000)),
       // B-516-T01, F-260-T01: a test that fakes the count runs no gh.
       ...(this.testOpenPrs
         ? {}

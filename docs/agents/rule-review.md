@@ -1,10 +1,10 @@
 # Rule review
 
-Read before you measure friction or consolidate rules; the agent-behaviour checks have their own page, [behaviour checks](behaviour-checks.md). Moved from [maintenance](maintenance.md) unchanged (F-076).
+Read before you measure friction or consolidate rules; the agent-behaviour checks have their own page, [behaviour checks](behaviour-checks.md).
 
 ## What stands behind a rule
 
-`check:rules` fails when a list item of AGENTS.md or of `docs/agents/areas/*.md` has no answer (F-173). No setting switches this on or off.
+`check:rules` fails when a list item of AGENTS.md or of `docs/agents/areas/*.md` has no answer. No setting switches this on or off.
 
 - **A new or reworded rule** gets its answer in `docs/rules-enforced.json` in the same PR; `node tools/check-rules.mjs --write` adds the entries to fill in, `--list` every rule with its answer. The harness's own rules are answered in `tools/rules-enforced.json`, a copied file; a project's entry for the same rule goes first. A harness rule in the project's own words (its library's name) keeps the harness's answer: the same entry with `"like": "<the harness's id>"`.
   - `{ "by": "check", "check": "check:names", "proof": "test/names.test.mjs" }`: what refuses a breach, and the test that breaks the rule and sees the refusal. CI must run both.
@@ -18,12 +18,14 @@ Read before you measure friction or consolidate rules; the agent-behaviour check
 
 ## What stands behind an instruction
 
-`check:rules` fails too when a paragraph, list item or table row of a procedure page (`docs/BACKLOG-RULES.md`, `docs/backlog/`, `docs/agents/`) has no answer (F-173-T23). The harness answers its own pages in `tools/rules-enforced.json`; a project answers what it adds or rewords under `"procedures"` in `docs/rules-enforced.json`; `--write` adds the entries to fill in.
+`check:rules` fails too when a paragraph, list item or table row of a procedure page (`docs/BACKLOG-RULES.md`, `docs/backlog/`, `docs/agents/`) has no answer. The harness answers its own pages in `tools/rules-enforced.json`; a project answers what it adds or rewords under `"procedures"` in `docs/rules-enforced.json`; `--write` adds the entries to fill in.
 
-- `{ "by": "check", "check": "tools/check-names.mjs" }`: the tool that refuses a breach. A project never turns a harness check into something weaker.
+- `{ "by": "check", "check": "tools/check-names.mjs" }`: the tool that refuses a breach. For a part, add `"rest"` ("whether …") and `"who"` judges it. A project never weakens a harness check.
 - `{ "by": "judgement", "who": "the reviewer of the pull request" }`: a named role decides.
 - `{ "by": "text", "why": "it explains a word" }`: not an instruction.
-- An instruction that nobody checks and nobody judges is removed. `{ "by": "open", "why": "…" }` is counted by `openProcedures`, which only goes down.
+- An instruction that nobody checks or judges is removed. `{ "by": "open", "why": "…" }` is counted by `openProcedures`, which only goes down.
+
+`tools/check-instructions.mjs` holds most of these checks; `--write` counts once what breaks a new one, or lowers (`docs/instruction-counts.json`).
 
 Generated pages and the upgrade notes of a release are not read.
 
@@ -38,7 +40,7 @@ node tools/friction.mjs report
 
 The numbers above are examples, not a baseline. Omitted counters are unknown, never zero. Define a conflict as a file requiring manual resolution; count an unnecessary prompt only after reviewing why existing authorization sufficed; count a repeated context load only when unchanged material was reread unnecessarily. Distinguish deliberate rule refreshes from waste. Use consistent start/end boundaries and note unusual task scope in the owning backlog evidence, not in the numeric log.
 
-`.harness/friction.jsonl` is append-only local data, ignored by default. It lives in the primary checkout, so samples recorded in any worktree are shared and survive its removal; a running `start` session stays in its own worktree. A project below its repository's top level, a submodule and a worktree of a bare repository keep the log under their own root. It contains operation, timestamp, observed duration and optional counts only; no prompt/source text, identity or credentials. Report sample counts, missing values and medians separately for adoption/reconciliation. Do not compare incomparable scopes, turn estimates into observations, infer token usage from reads, or claim a productivity gain from one sample. Share aggregates deliberately, never upload automatically. A summary is diagnostic evidence, not a CI gate or completion score. What the log measures is the time an adoption or reconciliation takes (in practice NERV's): it is not evidence for slips or for a rule's cost, and the maintenance tool no longer turns its numbers into rule-change suggestions (F-112-T01, owner decision F-112-T03).
+`.harness/friction.jsonl` is append-only local data, ignored by default. It lives in the primary checkout, so samples recorded in any worktree are shared and survive its removal; a running `start` session stays in its own worktree. A project below its repository's top level, a submodule and a worktree of a bare repository keep the log under their own root. It contains operation, timestamp, observed duration and optional counts only; no prompt/source text, identity or credentials. Report sample counts, missing values and medians separately for adoption/reconciliation. Do not compare incomparable scopes, turn estimates into observations, infer token usage from reads, or claim a productivity gain from one sample. Share aggregates deliberately, never upload automatically. A summary is diagnostic evidence, not a CI gate or completion score. What the log measures is the time an adoption or reconciliation takes: it is not evidence for slips or for a rule's cost, and the maintenance tool no longer turns its numbers into rule-change suggestions.
 
 ## Periodic rule consolidation
 

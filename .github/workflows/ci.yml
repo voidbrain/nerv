@@ -89,7 +89,7 @@ jobs:
   # B-486-T03: validate gathers the test shards itself (no tests job between them and it: that job waited for a runner
   # of its own), so it merges the LCOV files and checks the coverage table.
   validate:
-    needs: [plan, checks, tests-shard]
+    needs: [plan, checks, switches, tests-shard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -98,11 +98,14 @@ jobs:
         env:
           PLAN: ${{ needs.plan.result }}
           CHECKS: ${{ needs.checks.result }}
+          SWITCHES: ${{ needs.switches.result }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           SHARDS: ${{ needs.tests-shard.result }}
           NODE_WORK: ${{ needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true' }}
         run: |
           test "$PLAN" = success
           test "$CHECKS" = success
+          test "$SWITCHES" = success || test "$SWITCHES:$PULL_REQUEST" = skipped:false
           test "$SHARDS" = success || { test "$SHARDS" = skipped && test "$NODE_WORK" = false; }
       - if: needs.plan.outputs.full == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -283,13 +286,10 @@ jobs:
         run: npm run check:bricks-pin
       - run: npm run check:integrations
       - run: npm run check:rules
-      - run: npm run check:switches
-        env:
-          GH_TOKEN: ${{ github.token }}
       - run: npm run check:private
       - run: npm run check:unused
       - run: npm run check:source-sizes
-      - name: Rule load budgets (warnings only)
+      - name: Rule load budgets
         run: npm run check:rule-load
       - run: npm run check:maintenance
       - run: npm run check:audits
@@ -297,6 +297,22 @@ jobs:
       - run: npm run check:freshness
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness
+
+  # Harness 18.3.0: a job of its own, because it reads this repository's settings on GitHub and not the code. validate
+  # needs it, so a switch that is off still stops the merge. Never `continue-on-error`: check:rules refuses it.
+  switches:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The switches outside this repository that its rules rest on are on
+        env:
+          GH_TOKEN: ${{ github.token }} # reads this repository's branch protection
+        run: npm run check:switches
 
   # B-403-T03: the browser groups run on five runners in parallel; the browser-extended job only gathers them, so the
   # required check keeps its name. Each part uploads its evidence under its own name.

@@ -29,7 +29,9 @@
   "resources": [
     "src/updater-role.ts",
     "src/updater-units.ts",
-    "test/**"
+    "src/notice-italian.ts",
+    "test/updater-queues.test.ts",
+    "test/updater-role.test.ts"
   ],
   "category": "code",
   "effort": {

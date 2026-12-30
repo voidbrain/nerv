@@ -137,6 +137,29 @@ describe('the rules map', () => {
     assert.deepEqual(notGreen(p, NOW), ['open']);
   });
 
+  it('counts as open what the harness answers with a check that does not run here yet, on a rule and on a procedure', async () => {
+    const line = '- Wipe each lamp on Monday.';
+    const checked = { by: 'check', check: 'check:lamps', proof: 'harness' };
+    const pages = {
+      ...files(
+        { ...answers, notRunning: { [id(CHECKED)]: 'F-001-T02', [instructionId(line)]: 'F-001-T03' } },
+        {
+          ...shared,
+          procedures: { [instructionId(line)]: checked },
+        },
+      ),
+      'docs/agents/plan.md': `${line}\n`,
+    };
+    fixture.commit('alpha', pages);
+    const [p] = await read(health('alpha'));
+    assert.ok(p && 'rules' in p);
+    assert.deepEqual([p.counts.check, p.counts.open], [1, 1]);
+    assert.deepEqual([p.procedures?.check, p.procedures?.open], [0, 1]);
+    const rule = p.rules.find((x) => x.rule === CHECKED);
+    assert.deepEqual([rule?.by, rule?.behind], ['open', 'F-001-T02']);
+    assert.deepEqual(notGreen(p, NOW), ['open']);
+  });
+
   it('counts the instructions that stand on the procedure pages, as the check does, and an open one is not green', async () => {
     const [WIPE, DIM, COUNT] = ['- Wipe each lamp on Monday.', '- Dim the hall at night.', '- Count the lamps first.'];
     const pages = { 'docs/agents/lamps.md': `# Lamps\n\n${WIPE}\n${DIM}\n`, 'docs/backlog/hall.md': `${COUNT}\n` };

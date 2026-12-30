@@ -93,14 +93,24 @@ async function copiedFiles(clones: string, project: string, main: string): Promi
 async function openRules(clones: string, project: string, main: string): Promise<Reading> {
   let rules = 0;
   let instructions = 0;
+  let waiting = 0;
   for (const file of ['docs/rules-enforced.json', 'tools/rules-enforced.json']) {
     // A harness before 18.0.0 has no number for the instructions of its procedure pages.
-    const { open, openProcedures = 0 } = JSON.parse(await inClone(clones, project, 'show', `${main}:${file}`)) as {
+    const {
+      open,
+      openProcedures = 0,
+      notRunning = {},
+    } = JSON.parse(await inClone(clones, project, 'show', `${main}:${file}`)) as {
       open?: unknown;
       openProcedures?: unknown;
+      /** Checks of the harness that do not run in this project yet, each with its step (src/rules-map.ts). */
+      notRunning?: unknown;
     };
     if (![open, openProcedures].every((n) => Number.isSafeInteger(n) && (n as number) >= 0))
       return { unread: `${file} does not say how many rules are open.` };
+    if (!notRunning || typeof notRunning !== 'object')
+      return { unread: `${file} does not say which checks do not run.` };
+    waiting += Object.keys(notRunning).length;
     rules += open as number;
     instructions += openProcedures as number;
   }
@@ -108,8 +118,15 @@ async function openRules(clones: string, project: string, main: string): Promise
     ...(rules ? [`${rules} ${rules === 1 ? 'rule' : 'rules'}`] : []),
     ...(instructions ? [`${instructions} ${instructions === 1 ? 'instruction' : 'instructions'}`] : []),
   ];
-  if (!counts.length) return { found: [] };
-  const what = `${counts.join(' and ')} with no check and nobody who judges.`;
+  if (!counts.length && !waiting) return { found: [] };
+  const what = [
+    ...(counts.length ? [`${counts.join(' and ')} with no check and nobody who judges.`] : []),
+    ...(waiting
+      ? [
+          `${waiting} ${waiting === 1 ? 'check that does' : 'checks that do'} not run here yet; notRunning in docs/rules-enforced.json names ${waiting === 1 ? 'its step' : 'their steps'}.`,
+        ]
+      : []),
+  ].join(' ');
   return { found: [{ subject: 'rules', what, clears: 'Each has a check, a person who judges, or is gone.' }] };
 }
 

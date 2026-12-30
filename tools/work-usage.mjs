@@ -6,6 +6,8 @@ import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+const PRIVATE =
+  /[\\/]\.(claude|codex|gemini|aws|ssh|gnupg)[\\/]|\.jsonl$|credential|(^|[\\/])auth\.json$|[\\/]\.netrc$/i;
 const phases = ['planning', 'coding', 'tests', 'review', 'documentation', 'backlog', 'harness', 'unallocated'];
 const metrics = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens'];
 const id = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$/.test(v);
@@ -43,9 +45,8 @@ function directory(path) {
   return p;
 }
 function store(path, cwd) {
-  // Resolve existing ancestors before creating anything; reject links and stores inside the checkout.
-  // The checkout is the nearest ancestor of cwd holding .git (a directory or a worktree marker file);
-  // a working folder in no checkout (home, /) may enclose the store (B-051).
+  // Resolve existing ancestors before creating anything; reject links and stores inside the checkout: the nearest
+  // ancestor of cwd holding .git (a folder or a worktree's file). A folder in no checkout may enclose the store (B-051).
   const p = resolve(path);
   let root = null;
   for (let a = realpathSync(cwd); ; a = dirname(a)) {
@@ -380,8 +381,7 @@ const sumKnown = (values) =>
     if (!Number.isSafeInteger(n + v)) throw Error('Measured sum exceeds safe integer');
     return n + v;
   }, 0);
-// F-080: a closed job's working segments are its span minus its own recorded pauses. Wall time counts as worked
-// while any job is working, so a pause on one job never removes time a parallel job spent working.
+// F-080: a job's working time is its span minus its own pauses; wall time counts while any job works.
 function workingSegments(job, rows) {
   const finished = Date.parse(job.finished),
     pauses = rows
@@ -846,8 +846,7 @@ function recordAllowance(allowances, jobs, job, snapshot) {
     return { imported: false, event: key, provider: snapshot.provider, buckets: snapshot.buckets.length, statusLine };
   }
 }
-// B-021: a child stopped by a signal has signalCode set and exitCode null; both mean it has exited. SIGKILL cannot be
-// caught, so after it the exit itself is awaited (bounded, so a stuck kernel never hangs the caller).
+// B-021: a signal sets signalCode, not exitCode; both mean it has exited. After SIGKILL the exit is awaited, bounded.
 const exited = (child) => child.exitCode !== null || child.signalCode !== null;
 async function stopChild(child, graceMs) {
   if (!child || exited(child)) return;
@@ -1021,6 +1020,7 @@ export function main(args = process.argv.slice(2), cwd = process.cwd(), stdin = 
       snapshot = claudeAllowance(value, opts.source ?? 'claude-statusline');
     } else {
       if (!['normalized', 'codex-rate-limits'].includes(opts.format)) throw Error('Unsupported allowance format');
+      if (PRIVATE.test(resolve(opts.file))) throw Error('Refused: a transcript or a credential store');
       const value = read(resolve(opts.file));
       snapshot = opts.format === 'normalized' ? normalizedAllowance(value) : codexAllowance(value);
     }

@@ -1,5 +1,5 @@
 // Is this project behind the harness template it was applied from? Compares .harness.json with the template's release
-// tags and says, per file, what to reconcile. Never fails, except with --strict, which exits 1 when the template is
+// tags and says, per file, what to reconcile. Fails in a session while a safety release waits, and with --strict, which exits 1 when the template is
 // missing or a copied file differs from the latest tag (the evidence an exempt reconcile cites); inside the template
 // itself, copies that match their own unreleased source pass (B-020). Run by check-freshness at session start; --github prints
 // GitHub warnings. The template is a local clone (HARNESS_HOME, else template.path in .harness.json; the Angular CI
@@ -18,6 +18,7 @@ const strict = process.argv.includes('--strict');
 // tag; every early exit (no stamp, invalid stamp, unknown version, no template or tags) leaves it false.
 let copiesMatch = false;
 let copyDiffers = false;
+let safetyWaits = false; // F-173-T26: a release with a safety or privacy fix is taken at once, so a session fails
 const root = fileURLToPath(new URL('..', import.meta.url));
 const notes = [];
 const warn = (text) => notes.push(text);
@@ -28,7 +29,7 @@ const done = (ok) => {
   for (const n of notes) console.log(github ? `::warning title=Harness template::${n}` : `! ${n}`);
   if (strict && !copiesMatch)
     console.error('Strict: copied files do not all match the template tag (or the template is missing).');
-  process.exit(strict && !copiesMatch ? 1 : 0);
+  process.exit((strict && !copiesMatch) || (safetyWaits && !process.env.GITHUB_ACTIONS) ? 1 : 0);
 };
 
 const stampFile = join(root, '.harness.json');
@@ -351,6 +352,7 @@ if (behind) {
     .split('\n')
     .filter((f) => f.endsWith('.md')).length;
   const safety = /Safety or privacy fix/.test((at(latest, 'CHANGELOG.md') ?? '').split(`\n## ${base},`)[0]);
+  safetyWaits = safety;
   const when = safety
     ? 'A release since v' + base + ' marks a safety or privacy fix: reconcile the harness now.'
     : open

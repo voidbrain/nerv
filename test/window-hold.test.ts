@@ -112,6 +112,22 @@ describe('F-268-T07 the rule', () => {
       assert.deepEqual(windowUse('claude', [old], NOW), { state: 'unread' });
     });
 
+    // Seen 2026-12-30: the account's readings name the week alone, and every review waited for a use that "cannot be read".
+    it('F-192-T21: a reading that names the week alone is read: free under 90%, held from it', () => {
+      assert.deepEqual(windowUse('claude', [reading([week(24, renews)])], NOW), { state: 'free', week: true });
+      assert.deepEqual(windowUse('claude', [reading([week(90, renews)])], NOW), held(90));
+      const old = reading([week(24, renews)], iso(NOW - 25 * HOUR));
+      assert.deepEqual(windowUse('claude', [old], NOW), { state: 'unread' });
+    });
+
+    it('F-192-T21: a week beside a window that says no share, or of another length, does not speak for it', () => {
+      const five = { bucket: 'five_hour', windowMinutes: 300, resetsAt: until };
+      const silent = { ...reading([week(24, renews)]), unknown: [five] };
+      assert.deepEqual(windowUse('claude', [silent], NOW), { state: 'unread' });
+      const other = { bucket: 'other', usedPercent: 95, windowMinutes: null, resetsAt: until };
+      assert.deepEqual(windowUse('claude', [reading([week(24, renews), other])], NOW), { state: 'unread' });
+    });
+
     it('names the week, in English and Italian', () => {
       assert.equal(limitName('claude', { week: true }, 'en'), 'Claude’s weekly limit');
       assert.equal(limitName('codex', { week: true }, 'it'), 'limite settimanale di Codex');

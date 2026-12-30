@@ -29,8 +29,14 @@
     "F-256-T93"
   ],
   "resources": [
-    "src/**",
-    "test/**"
+    "src/open-ideas.ts",
+    "src/planner.ts",
+    "src/planner-round.ts",
+    "src/keeper-roles.ts",
+    "web/src/planner-words.ts",
+    "web/src/planner-panel.ts",
+    "test/planner.test.ts",
+    "test/planner-panel.browser.mjs"
   ],
   "category": "code",
   "effort": {

@@ -28,9 +28,13 @@
     "F-256-T15"
   ],
   "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
+    "src/silent-look.ts",
+    "src/service.ts",
+    "src/cli.ts",
+    "src/keeper-roles.ts",
+    "src/role-times.ts",
+    "src/duty-types.ts",
+    "test/silent-look.test.ts"
   ],
   "category": "code",
   "effort": {
