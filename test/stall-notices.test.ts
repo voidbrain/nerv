@@ -301,8 +301,8 @@ describe('stallLine and stallMessage (F-191-T01)', () => {
       what: ['audit'],
       since: '2026-12-01',
     };
-    assert.equal(stallLine(review, 'en', o), 'Harness: audit overdue since 1 Dec.');
-    assert.equal(stallLine(review, 'it', o), 'Harness: audit in ritardo dal 1 dic.');
+    assert.equal(stallLine(review, 'en', o), 'Harness: health check late since 1 Dec.');
+    assert.equal(stallLine(review, 'it', o), 'Harness: controllo generale in ritardo dal 1 dic.');
   });
   it('one message for every notice raised together', () => {
     assert.equal(stallMessage(['A.', 'B.'], 'en'), 'Nothing is moving:\n• A.\n• B.');

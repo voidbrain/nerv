@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-279",
+  "kind": "feature",
+  "title": "The Order tab shows and reorders the areas; the old list of records is retired",
+  "priority": "P2",
+  "opened": "2026-12-30",
+  "reviewed": "2026-12-30"
+}
