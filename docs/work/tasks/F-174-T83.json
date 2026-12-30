@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "The Files window shows NERV's installed folder, read-only, in a place of its own",
   "goal": "The owner reads NERV's installed files in the Files window, and nothing there can be changed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Moved word for word from F-174-T13 on 2026-12-27: \"Open question to the owner, 2026-12-24: this step said ~/.nerv-app is shown read-only, docs/decisions/coding-remote-hosts.md that the denied folders never are. Until the answer it is not shown. Proposal: its own read-only place, never reached through \"Open folder\"\"",
     "The answer and its date are written in docs/decisions/coding-remote-hosts.md. A yes adds a step that builds it, with a failing test first and a security review; a no leaves the folder not shown, as src/files.ts does now",
@@ -27,6 +27,10 @@
       "pr": 3115,
       "train": 3133,
       "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Built on branch coding/f-174-t83-eeb23e7c (about 0.3 h left, the review). src/files.ts: INSTALL_PLACE 'nerv-app' (FileRoots.install, set in src/cli.ts) lists and reads ~/.nerv-app read-only, through no link, with keys, .git, .env and hidden names left out. Only listFolder and readShownFile take it, so locate (terminals, Open folder, agents), shownFile, filesOfProject, pictures, saves and uploads refuse it. Tests: test/files-install.test.ts, committed failing first. Left: the security review in a fresh context, before this is merged and switched on."
     }
   ],
   "validation": [

@@ -878,11 +878,13 @@ try {
           const installs = [installFolder(homedir()), runningCheckout()];
           const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
           const folders = () => terminalFolders({ home: homedir(), repos: repos(), installs });
-          // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
+          // F-174-T13: the projects the terminals know; the install folder is shown read-only in a place of its own (F-174-T83).
           const fileRoots = () => ({
             home: homedir(),
             projects: folders().filter((f) => f.id !== 'home' && !f.id.startsWith('install/')),
             denied: [home, installFolder(homedir())],
+            // F-174-T83: read-only, in a place of its own.
+            install: installFolder(homedir()),
           });
           const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
           runtime.startKeepers(gitPlaces, undefined, () => kaji?.peerUsage() ?? {});
