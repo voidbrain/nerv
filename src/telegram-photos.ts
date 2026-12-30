@@ -3,6 +3,7 @@ import type { DocumentStore } from './documents.ts';
 import { requestLanguage } from './misato.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { MAX_PHOTO_BYTES, type PhotoOwnerKind, type PhotoStore } from './photos.ts';
+import { jpegTurn } from './picture-limits.ts';
 import { pictureWords } from './picture-words.ts';
 import type { StoreApi } from './runtime-api.ts';
 import type { TelegramApi } from './telegram.ts';
@@ -41,6 +42,8 @@ export async function readPhoto(
     if ((file.file_size ?? 0) > MAX_PHOTO_BYTES) return { said: words.size };
     if (!s.pictures) return { said: 'The agent loop is not available.' };
     const bytes = await api.downloadFile(file.file_id, MAX_PHOTO_BYTES, signal).catch(() => undefined);
+    // Its turn would go with its hidden data. Telegram turns a photo itself, and the page does before it sends one.
+    if (bytes && jpegTurn(bytes) !== 1) return { said: words.turned };
     const kept = bytes && s.pictures.keep(bytes);
     if (!kept) return { said: words.fetch };
     return 'id' in kept ? kept : { said: words[kept.refused] };

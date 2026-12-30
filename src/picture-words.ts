@@ -13,6 +13,7 @@ const WORDS = {
     type: 'Posso leggere solo immagini PNG, JPEG o WebP.',
     size: 'L’immagine è troppo grande. Ritaglia la parte che ti interessa e mandami quella.',
     fetch: 'Non sono riuscita a prendere l’immagine da Telegram. Mandamela di nuovo.',
+    turned: 'La foto è salvata girata di lato e così la leggerei male. Mandamela come foto, non come file.',
     gone: 'Questa immagine non c’è più: tengo quelle della chat solo per qualche giorno. Mandamela di nuovo.',
   },
   en: {
@@ -24,11 +25,12 @@ const WORDS = {
     type: 'I can only read PNG, JPEG or WebP pictures.',
     size: 'The picture is too large. Crop the part that matters and send me that.',
     fetch: 'I could not get the picture from Telegram. Send it to me again.',
+    turned: 'The photo is saved lying on its side, and I would misread it. Send it to me as a photo, not as a file.',
     gone: 'That picture is gone: I keep the ones from the chat only for a few days. Send it to me again.',
   },
 } as const satisfies Record<Lang, Record<string, string>>;
 
-export type PictureRefusal = Exclude<keyof (typeof WORDS)['en'], 'ask' | 'fetch'>;
+export type PictureRefusal = Exclude<keyof (typeof WORDS)['en'], 'ask' | 'fetch' | 'turned'>;
 /** Everything said about a picture, in one language. */
 export const pictureWords = (language: Lang): Readonly<Record<keyof (typeof WORDS)['en'], string>> => WORDS[language];
 
