@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { reviewStand } from '../src/pr-reviews.ts';
 import { readInParts } from '../src/review-parts.ts';
-import { NoVerdict } from '../src/review-run.ts';
+import { NoVerdict, type ReviewTask } from '../src/review-run.ts';
 import { budgetNotice, reviewLine } from '../src/review-words.ts';
 import { job, sha, T0, world } from './fixtures/review-world.ts';
 
@@ -176,6 +176,67 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
       assert.ok(n > 2, `${how}: it was read again`);
       assert.deepEqual([w.row(1)!.state, w.row(1)!.findings], ['changes', [wrong]], how);
     }
+  });
+
+  it('a change that was not read whole is read whole again at its next commit, never only the difference', async () => {
+    for (const how of ['error', 'share']) {
+      const second: ReviewTask[] = [];
+      const pr = job(1, { files: how === 'error' ? many : ['src/a.ts', 'src/b.ts'] });
+      const w = world([pr], {
+        read: async (_p, task) => {
+          if (task.head === sha('b')) return second.push(task) && yes;
+          if (task.only?.includes(pr.files[0]!) && (how === 'error' || task.only.length === 1))
+            return { ...yes, verdict: 'CHANGES', findings: [wrong] };
+          if (how === 'error') throw new Error('its commits could not be fetched');
+          throw new NoVerdict('it needs more than its share', 600, [], true, true);
+        },
+      });
+      await w.look();
+      assert.equal(w.row(1)!.state, 'changes');
+      pr.head = sha('b');
+      await w.look();
+      assert.equal(w.row(1)!.state, 'approved');
+      assert.ok(
+        second.every((t) => !t.since),
+        `${how}: none was told that it was read before`,
+      );
+      if (how === 'error') assert.deepEqual(second.flatMap((t) => t.only ?? []).sort(), [...many].sort());
+    }
+  });
+
+  it('how the parts meet is read after a no too, so the next commit needs only the difference', async () => {
+    const w = world([job(1, { files: many })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        return task.only?.includes(many[0]!) ? { ...yes, verdict: 'CHANGES', findings: [wrong] } : yes;
+      },
+    });
+    await w.look();
+    assert.equal(w.tasks.filter((t) => t.joins).length, 1);
+    assert.equal(w.row(1)!.state, 'changes');
+  });
+
+  it('what a reading used before an error of another kind counts, and the stricter of two same findings stays', async () => {
+    let n = 0;
+    const w = world([job(1, { files: ['src/a.ts', 'src/b.ts'] })], {
+      read: async () => {
+        if (++n === 1) throw new NoVerdict('it needs more than its share', 600, [], false, true);
+        throw new Error('its commits could not be fetched');
+      },
+    });
+    await w.look();
+    assert.equal(w.row(1)!.tokens, 600);
+    let k = 0;
+    const v = await readInParts(
+      async () => ({ ...yes, findings: [{ ...wrong, blocking: ++k === 2 }] }),
+      5000,
+      '/invented',
+      { repo: 'alpha', pr: 1, title: '', class: 'design', head: sha('a'), from: sha('0'), model: 'x' },
+      ['a/1', 'b/2'],
+      [['a/1'], ['b/2']],
+      { signal: new AbortController().signal, limitMs: 1000 },
+    );
+    assert.deepEqual([v.verdict, v.findings], ['CHANGES', [wrong]]);
   });
 
   it('a no whose findings are all small is kept as a no too', async () => {
