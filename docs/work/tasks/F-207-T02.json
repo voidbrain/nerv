@@ -34,7 +34,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],

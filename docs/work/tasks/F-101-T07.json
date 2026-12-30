@@ -64,6 +64,10 @@
     {
       "pr": 802,
       "note": "prerequisites"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "externalMet": [
