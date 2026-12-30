@@ -4,7 +4,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -168,6 +177,44 @@ test('F-258-T10: a live index without the hours before is left to a person', (t)
   w.ix.exec('ALTER TABLE step_hours DROP COLUMN hours_before');
   nothing(w, 'index');
 });
+test('F-258-T10: it says whether the live index was the new one, also when nothing would change', (t) => {
+  const w = world(t, { hours: 0.5 });
+  assert.equal(w.run().index, true);
+  w.ix.exec('ALTER TABLE step_hours DROP COLUMN hours_before');
+  assert.equal(w.run().index, false);
+});
+test('F-258-T10: a live index or a clone that cannot be read ends the run with an error, not with a result', (t) => {
+  const w = world(t);
+  const fails = () => {
+    const ran = w.node('estimate-weekly.mjs', '--save', w.saved, '--open', 'relay');
+    assert.notEqual(ran.status, 0);
+    assert.equal(ran.stdout, '');
+    assert.notEqual(ran.stderr.trim(), '');
+    assert.ok(!existsSync(w.asked));
+    assert.deepEqual(w.branches(), ['main']);
+  };
+  const index = join(w.clone, '../../index.sqlite');
+  renameSync(index, `${index}.away`);
+  fails();
+  assert.ok(!existsSync(index), 'and none was made in its place');
+  renameSync(`${index}.away`, index);
+  rmSync(join(w.clone, 'objects'), { recursive: true });
+  fails();
+});
+test('F-258-T10: a project without a clone is named as not read, never left out', (t) => {
+  const w = world(t);
+  const lamp = w.run('relay,lamp').projects.find((/** @type {any} */ p) => p.project === 'lamp');
+  assert.deepEqual([lamp?.doubt, lamp?.pr], ['failed', null]);
+  assert.match(lamp.why, /clone/);
+});
+test('F-258-T10: GitHub that cannot be read is no result in order', (t) => {
+  const w = world(t);
+  rmSync(w.open);
+  const [relay] = w.run().projects;
+  assert.deepEqual([relay.doubt, relay.pr], ['failed', null]);
+  assert.deepEqual(w.branches(), ['main']);
+});
+
 test('F-258-T10: last week’s pull request is still open: no second one', (t) => {
   const w = world(t);
   writeFileSync(w.open, '[{"number":40,"headRefName":"estimate/new-hours-2030-03-03"}]');
