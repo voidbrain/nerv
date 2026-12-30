@@ -140,7 +140,7 @@ const compare = (repo: string, base: string, head: string) =>
 
 export class ReviewReads {
   private readonly gh: GhRun;
-  private readonly classes = new Map<string, { class: ReviewClass; files: string[] }>();
+  private readonly classes = new Map<string, { class: ReviewClass; files: string[]; whole: boolean }>();
   private readonly globs = new Map<string, { at: number; verification: unknown }>();
   private readonly same = new Map<string, boolean>();
   constructor(gh: GhRun) {
@@ -161,7 +161,13 @@ export class ReviewReads {
     return (await this.changed(pr, Date.now())).files;
   }
 
-  private async changed(pr: ReviewPr, now: number): Promise<{ class: ReviewClass; files: string[] }> {
+  /** The same, or null when GitHub does not list them all (it stops at 3,000). */
+  async wholeFilesOf(pr: ReviewPr): Promise<readonly string[] | null> {
+    const { files, whole } = await this.changed(pr, Date.now());
+    return whole ? files : null;
+  }
+
+  private async changed(pr: ReviewPr, now: number): Promise<{ class: ReviewClass; files: string[]; whole: boolean }> {
     const key = `${pr.repo} ${pr.pr} ${pr.head} ${pr.base}`;
     const kept = this.classes.get(key);
     if (kept) return kept;
@@ -182,10 +188,11 @@ export class ReviewReads {
       throw new Error(`#${pr.pr} got a new commit while it was read`);
     const own = reviewGlobs(verification);
     const names = files.flat();
-    const whole = files.length === pr.changedFiles && !ALWAYS_READ.includes(pr.repo);
-    const listed = !whole ? 'security' : own ? reviewClass(names, own) : prReviewClass(names);
+    const whole = files.length === pr.changedFiles;
+    const listed =
+      !whole || ALWAYS_READ.includes(pr.repo) ? 'security' : own ? reviewClass(names, own) : prReviewClass(names);
     const found = many && RANK[listed] < RANK.design ? 'design' : listed;
-    const read = { class: found, files: names };
+    const read = { class: found, files: names, whole };
     this.classes.set(key, read);
     return read;
   }

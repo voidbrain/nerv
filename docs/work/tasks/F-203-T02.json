@@ -2,15 +2,20 @@
   "version": 1,
   "id": "F-203-T02",
   "parent": "F-203",
-  "title": "Split web/src/summary-panel.ts by tab",
-  "goal": "Split web/src/summary-panel.ts by tab",
+  "title": "Split web/src/summary-panel.ts: the charts have a component of their own",
+  "goal": "The Summary is no longer one file",
   "status": "planned",
   "acceptance": [
-    "summary-panel.ts becomes one component per tab plus a thin shell, each file under 600 lines where a seam allows; logic stays in src/; the same tests, unchanged, pass before and after; run between queue batches"
+    "summary-panel.ts becomes one component per tab plus a thin shell, each file under 600 lines where a seam allows; logic stays in src/; the same tests, unchanged, pass before and after; run between queue batches",
+    "2026-12-30: Rules and Roles are components of their own already (web/src/rules-map.ts, web/src/roles-map.ts). Here the charts with the open pull requests; the projects are F-203-T08, the areas and the shell F-203-T09",
+    "Test: test/workshop-summary.browser.mjs and test/workshop-summary-layout.browser.mjs, unchanged; docs/source-sizes.json goes down",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-203-T08, F-203-T09"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "web/src/summary-panel.ts",
+    "web/src/summary-charts.ts",
+    "docs/source-sizes.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -23,11 +28,13 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "large",
-    "estimate": "5 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 5
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5,
+    "baselineAgentHours": 5,
+    "estimateAgentHours": 1.5
   },
   "category": "code",
   "prs": [

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-235-T10",
+  "parent": "F-235",
+  "title": "The Tree rows are Bricks rows, with their groups that move and drag",
+  "goal": "The Tree is drawn by Bricks and moves as before",
+  "status": "planned",
+  "acceptance": [
+    "The tree rows use the bx-step-card row; the row and the drag are closed in Bricks (bricks:F-017-T22, bricks:F-017-T35)",
+    "A browser test committed failing first, in Italian and English, axe: test/workshop-tree-rows.browser.mjs; test/workshop-tree-move.browser.mjs passes in behaviour"
+  ],
+  "dependsOn": [
+    "F-235-T02"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/work-graph-tree.ts",
+    "test/workshop-tree-rows.browser.mjs",
+    "test/workshop-tree-move.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-235-T05 (4.5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-178-T14",
+      "kind": "supersedes",
+      "why": "the Tree rows, the Now lane, the arranger and the Runway on the Bricks row"
+    }
+  ]
+}

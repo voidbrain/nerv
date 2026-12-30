@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-193-T19",
+  "parent": "F-193",
+  "title": "The rights of a pilot are enforced before each call",
+  "goal": "A pilot can only narrow what a job may do",
+  "status": "planned",
+  "acceptance": [
+    "A pilot only narrows a job: a test for each right that a pilot without it is refused, also when its settings ask for more than a job may do",
+    "A program that cannot keep a right is not offered for that pilot",
+    "It also says whether a pilot may use the web (F-258-T06: 61 of 61 searches were refused)",
+    "Failing tests first, one for each right, in test/coding-pilot-rights.test.ts"
+  ],
+  "dependsOn": [
+    "F-193-T15"
+  ],
+  "resources": [
+    "src/coding-pilots.ts",
+    "src/job-tools.ts",
+    "src/job-commands.ts",
+    "src/coding-agents.ts",
+    "test/coding-pilot-rights.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-193-T15 (5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

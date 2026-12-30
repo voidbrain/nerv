@@ -74,6 +74,11 @@ export const ROUTES: Record<FindingKind, Route> = {
     brief:
       'Read what is wrong with the pull request below, its branch, and what main has since. When its work is still wanted, bring it onto your own branch, repaired. When main has it or something took its place, it is declined or nothing, and the proof is the commit or file of main that shows it. Never push to it or close it.',
   },
+  'branches-left': {
+    each: true,
+    brief:
+      "Compare the branch with main and with its open step. When its work is still wanted, bring it onto your own branch with its tests, naming its author. When main has it in another form or nobody wants it any more, write that in the step with the branch's name and the commit or file of main that shows it. Never push to the branch or delete it.",
+  },
   landing: {
     byItself: 6,
     repo: 'nerv',

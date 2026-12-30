@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-235-T08",
+  "parent": "F-235",
+  "title": "A card that the filters leave out keeps its faint mark on the Bricks graph",
+  "goal": "The owner still sees what is outside his filters",
+  "status": "planned",
+  "acceptance": [
+    "The faint mark of a card outside the filters (gap 5 of docs/design/graph-bricks-mapping.md) comes with bricks:F-017-T33, planned there on 2026-12-30",
+    "Test: test/workshop-dim.browser.mjs passes in behaviour"
+  ],
+  "dependsOn": [
+    "F-235-T02",
+    "bricks:F-017-T33"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-dim.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Split 2026-12-30 from F-235-T02 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

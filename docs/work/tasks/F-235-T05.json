@@ -2,21 +2,23 @@
   "version": 1,
   "id": "F-235-T05",
   "parent": "F-235",
-  "title": "Workshop list rows, tree rows and other views on the Bricks card and row",
-  "goal": "Workshop list rows, tree rows and other views on the Bricks card and row",
+  "title": "The List and Your turn draw each step as the bx-step-card row",
+  "goal": "A step looks the same in the List, in Your turn and in the search",
   "status": "planned",
   "acceptance": [
-    "The List, tree rows, search, agenda, arranger and Now lane use the bx-step-card row; Your turn and the Gantt, timeline and calendar blocks use the same card sizes; the Prioritise checkbox moves to the card selection (selectedIds, selectionToggle)",
-    "2026-12-30, taken over from F-178-T13 and F-178-T14: the List, Your turn, the Tree rows, the Now lane, the arranger and the Runway draw each step as the bx-step-card row, with the project icon and name, ID, kind, title with the search marks, area colour and name, hours, state and the why words; session controls stay beside the row. The Runway counts here only while its own Bricks card (F-164-T31) does not draw them",
+    "The List and the search use the bx-step-card row; Your turn uses the same card size",
+    "2026-12-30, taken over from F-178-T13 and F-178-T14: the List, Your turn, the Tree rows, the Now lane, the arranger and the Runway draw each step as the bx-step-card row, with the project icon and name, ID, kind, title with the search marks, area colour and name, hours, state and the why words; session controls stay beside the row., each in its part",
     "A browser test for each place, committed failing first; Italian and English; axe; NERV's own step markup and its CSS for these places go. F-201-T02 waits for this step",
-    "2026-12-30 (B-650-T01): the Now lane is a bx-step-card already, with no ID (owner 2026-12-30)",
-    "2026-12-30, from F-178-T14 (B-650-T01): left of the side column are the Tree rows, and Arrange and the Runway as cards; none of them shows a step's ID"
+    "Here the List, Your turn and the search; the Tree rows are F-235-T10, the arranger, the agenda and the Runway F-235-T11. Test: test/workshop-list-layout.browser.mjs and test/workshop-turn-cards.browser.mjs",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-235-T10, F-235-T11, F-235-T12"
   ],
   "dependsOn": [
-    "F-235-T04"
+    "F-235-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/work-graph.ts",
+    "test/workshop-list-layout.browser.mjs",
+    "test/workshop-turn-cards.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
@@ -39,10 +41,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4.5 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. 2026-12-30: half an hour added for the Runway, which F-178-T14 held. Not a measurement.",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4.5 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 4.5
+    "agentHours": 2,
+    "baselineAgentHours": 4.5,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [
@@ -63,11 +67,6 @@
       "step": "F-178-T13",
       "kind": "supersedes",
       "why": "the List and Your turn rows on the Bricks card"
-    },
-    {
-      "step": "F-178-T14",
-      "kind": "supersedes",
-      "why": "the Tree rows, the Now lane, the arranger and the Runway on the Bricks row"
     }
   ]
 }

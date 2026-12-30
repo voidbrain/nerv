@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-256-T87",
+  "parent": "F-256",
+  "title": "A chat message sent by an agent is signed as the agent's or refused",
+  "goal": "Nobody writes in the owner's name",
+  "status": "planned",
+  "acceptance": [
+    "Left: a chat message sent by an agent is signed as the agent's or refused, never as the owner's; failing test first",
+    "Test: test/chat-signed.test.ts: a message from a terminal of an agent without its name is refused, one with it is shown as the agent's, one of the owner stays his"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/actor.ts",
+    "src/runtime-chat.ts",
+    "src/cli.ts",
+    "test/chat-signed.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

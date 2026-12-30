@@ -45,6 +45,34 @@ test('F-239-T02: never beside a job of the same record or area, each a cause of 
   assert.equal(jobWait('alpha', change, [change], rules)?.cause, 'same-record', 'two runs would share a worktree');
 });
 
+test('F-239-T08: steps of one record or area run together when both name their files and share none', () => {
+  const over = (files: string[]) => ({ areas: ['ui'], named: true, files });
+  const mine = job('F-001-T02', over(['src/a.ts', 'web/lamp/**', 'docs/work/records/F-001.md']));
+  const beside = (files: string[], more: Partial<JobFacts> = {}) =>
+    jobWait('alpha', mine, [job('F-001-T01', { ...over(files), ...more })], rules);
+  assert.equal(beside(['src/b.ts', 'docs/work/records/F-001.md']), null, 'a note in the record is no shared file');
+  assert.deepEqual(say(beside(['src/b.ts', 'src/a.ts'])), [
+    'waits for alpha:F-001-T01, which changes src/a.ts too',
+    'aspetta alpha:F-001-T01, che cambia anche src/a.ts',
+  ]);
+  assert.equal(beside(['web/lamp/on.ts'])?.cause, 'file-overlap', 'a file of a folder it names');
+  assert.equal(beside(['web/**'])?.cause, 'file-overlap', 'a folder around it');
+  assert.equal(beside(['web/lamps.ts']), null);
+  assert.equal(beside(['src/b.ts'], { named: false })?.cause, 'same-record', 'one that names no file: as before');
+  assert.equal(beside([], { files: 'many' })?.cause, 'same-record');
+  const { files: _files, ...unread } = job('F-001-T01', over([]));
+  assert.deepEqual(jobWait('alpha', mine, [unread], rules), { cause: 'repo-held', repo: 'alpha', unread: true });
+  assert.equal(
+    jobWait('alpha', { ...mine, named: false }, [unread], rules)?.cause,
+    'same-record',
+    'the reason that is known comes first',
+  );
+  assert.equal(
+    jobWait('alpha', { ...mine, step: 'F-001-T01' }, [job('F-001-T01', over([]))], rules)?.cause,
+    'same-record',
+  );
+});
+
 test('F-239-T02: never beside a job that changes a file it is expected to change; an add-only file does not count', () => {
   const mine = job('F-002-T01', { files: ['web/src/i18n.ts', 'docs/work/records/F-001.md', 'src/a.ts'] });
   const other = (files: string[]) => [job('F-001-T01', { files })];

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-256-T76",
+  "parent": "F-256",
+  "title": "Nothing is stopped for the owner, and no approval ends, in silence",
+  "goal": "He reads who did it, why, and how it ended",
+  "status": "planned",
+  "acceptance": [
+    "Something stopped, removed or changed for him without an order says who did it and why, and can be undone where that is possible",
+    "An approval ends in done, failed with the reason, or withdrawn; never in silence",
+    "Failing tests first, committed first: test/unordered-change.test.ts, a thing stopped without an order names who and why and offers the way back; test/approval-ends.test.ts, each approval of a list ends in one of the three"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/unordered-change.ts",
+    "src/unrun-approval.ts",
+    "src/action-failure.ts",
+    "test/unordered-change.test.ts",
+    "test/approval-ends.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T54 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

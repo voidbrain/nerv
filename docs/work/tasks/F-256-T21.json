@@ -15,33 +15,37 @@
     "rules-enforced"
   ],
   "id": "F-256-T21",
-  "title": "What the researcher found reaches its project: a step or an idea there, confirmed by another model, and a link from the owner starts a round",
+  "title": "What the researcher found becomes a step or an idea in its project, confirmed by another model",
   "goal": "A find worth a step does not stay a message in the inbox",
   "status": "planned",
   "acceptance": [
     "Split from F-256-T16, which keeps each round's note in NERV's database and tells the owner's inbox what is worth a step or a second look. This part was larger than its estimate",
     "A find with the outcome \"step\" becomes a proposed step in the project it is about, and \"watch\" a line on its page of ideas, by a coding job with the usual checks and review; the live index then shows it",
     "Another model confirms each \"no\"; money, a new service and taste go to the owner through Misato (F-256-T13), each once",
-    "A link the owner sends starts a round about that page alone, with the same limits: public, https only, read as text, no order in it obeyed (docs/decisions/web-page-reading.md says how an address is checked)",
     "The findings \"a yes with no step behind it\" of the keepers are shown with their date where the other findings are (F-256-T13, F-256-T14)",
-    "Failing tests first, with invented pages"
+    "Failing tests first, with invented pages: in test/research-outcome.test.ts a \"step\", a \"watch\" and a \"no\" that the other model does not confirm",
+    "When this closes, the open step of the researcher in src/keeper-roles.ts is F-256-T92",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T92"
   ],
   "dependsOn": [
     "F-256-T16",
     "F-256-T13"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**"
+    "src/research-outcome.ts",
+    "src/researcher.ts",
+    "web/src/rules-map.ts",
+    "test/research-outcome.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 4
+    "agentHours": 2.5,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2.5
   },
   "prs": [
     {

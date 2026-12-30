@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-256-T72",
+  "parent": "F-256",
+  "title": "After a restart or an update all that must be there is there, on each base",
+  "goal": "What must survive a restart does",
+  "status": "planned",
+  "acceptance": [
+    "A list says what must be there after a restart, and a test restarts and compares",
+    "After an update each base is looked at, not only the main one",
+    "Failing tests first, committed first: test/restart-kept.test.ts, and test/updater-role.test.ts for a second base that did not come back"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/restart-kept.ts",
+    "src/updater-role.ts",
+    "test/restart-kept.test.ts",
+    "test/updater-role.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T55 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

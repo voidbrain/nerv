@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-199-T06",
+  "parent": "F-199",
+  "title": "The figures count every agent, and name each one that cannot be read",
+  "goal": "No figure looks whole when a part is missing",
+  "status": "planned",
+  "acceptance": [
+    "Every agent counts: Claude's jobs, sessions in a terminal and their helper agents, Codex, Gemini and OpenCode; one whose use can't be read is named as missing beside the figure. Owner 2026-12-29: \"are you using data from every agent?\"",
+    "Owner 2026-12-29: \"they all report time and tokens\". Counted that day from the logs of this Mac, 14 to 29 December, each message once: 25,275 million tokens, of which helper agents 18,115 (72%), sessions in a terminal 5,840 (23%), coding jobs 1,320 (5%); 24,390 were read again from the cache. The Summary shows these three apart, never the coding jobs alone",
+    "A helper agent that stays on for hours is named: on 23 December the median helper ran 193 minutes and used 25 million tokens, on 28 December under a minute and 0.13 million",
+    "Gemini in a terminal: its counts are not in a form NERV reads yet; it is named as missing until they are",
+    "Failing test first, in test/usage-sources.test.ts, on invented logs: the three kinds stand apart, a helper of three hours is named, Gemini is named as missing"
+  ],
+  "dependsOn": [
+    "F-199-T04"
+  ],
+  "resources": [
+    "src/usage-sources.ts",
+    "test/usage-sources.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-199-T02 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

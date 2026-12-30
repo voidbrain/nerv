@@ -2,6 +2,23 @@
 
 The list showed 108 steps and 34.5 hours of yours. Read one by one, they are **38 questions** (27 of them need one answer together) and **7 sittings**. 25 steps leave your list: 15 wait for something, 5 you had already answered, 5 go to an agent first.
 
+## What is left, evening of 30 December
+
+43 steps, by where you do them. Minutes are for you, from each step's own title; a step without a measure says so. None is urgent, and nothing of the clean-up waits for them except the first line.
+
+| Where | What, with its minutes | Together |
+|---|---|---|
+| **First** | Save queue 1 in the River: its jobs are used up (1). The backup key on your external disk, and one copy restored (15, F-062-T07) | 16 min |
+| **Answers in chat** | The iPhone app after seven days (5, F-130-T57). GitHub refuses a merge that NERV's review has not passed (5, F-192-T09). 33 invented test questions, one night (2, F-120-T23). The Telegram group (5, F-255-T02). Which servers may show their own pages (5, F-234-T05). OpenBando's maintenance (5, openbando:B-066-T01). The folder of the AOS 5 soft parts (5, blueprints:F-001-T09) | 32 min |
+| **Pages to read, then ok or no** | Language servers for coding, four questions (F-174-T88). The pictures given to models (gauntlet-protocol:F-091-T02). The files of the CNC folder, one yes or no each (30, blueprints:F-008-T02) | 30 min and two pages without a measure |
+| **At the Mac, looking** | The River beside its drawings (40, F-181-T58), with its right column (15, F-261-T03) and its scrolling, also on the iPhone (10, bricks:B-096-T03). The Coding page (30, F-174-T06). The dashboard (10, F-130-T52). Apps: open, stop, update (15, F-265-T08). The new Mac app (45, B-543-T02). One morning with the calendar (15, F-170-T05). The Chronicle's voice (15, F-151-T08). OpenBando's demo flight (15, openbando:B-017-T01). Grover's colours (5, grover:F-017-T03) | 3 h 35 |
+| **At the Mac, in Terminal** | Two read tools for Misato (10, F-159-T08). Tests may take pictures (5, F-172-T08). An own user for NERV's jobs (15, B-099-T03). Blueprints in Apps (5, blueprints:F-028-T02). iCloud for FPVBuddy (10, fpvbuddy:F-016-T05). Hobo's numbers (20, hobo:F-037-T02) and its public address (10, hobo:F-008-T05). One restore drill (30, F-136-T03; may be the same sitting as the backup key) | 1 h 45 |
+| **In a quiet room** | Speak to NERV (30, F-007-T05) | 30 min |
+| **On the phone** | FPVBuddy (15, fpvbuddy:F-008-T08). Grover (15 and a wait, grover:F-019-T03) | 30 min |
+| **At the printer and the bench** | The next print (15, F-121-T03), with pause and resume of a real print (no measure, F-087-T17). FPVBuddy's spares (15, fpvbuddy:F-010-T09). The queue buttons of the Mosaico (15, F-011-T19) | 45 min and more |
+| **Accounts and keys** | OpenBando's AI key and proxy (15, openbando:F-061-T01). Hobo's route key (15, hobo:F-021-T01). Gmail (30, F-086-T04). The two tokens of the live index see the new repository (15, coordinator:F-070-T02). The bot's own app on GitHub (30, not urgent, coordinator:F-059-T02) | 1 h 45 |
+| **By itself, over a day** | The queues tell every idle spell (B-441-T05): you only say if you had to ask | none |
+
 ## Your answers, 30 December
 
 You answered 37 of the 38 questions the same day. Only 38 is open. [Three of your yeses](#a-security-choice) were asked once more by name, because the page did not say that they loosen a protection: "ok". Nothing of what follows is built yet, except where it says so.

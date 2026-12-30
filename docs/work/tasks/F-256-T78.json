@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-256-T78",
+  "parent": "F-256",
+  "title": "A look has seven days, and one that waits for the owner is not given to a queue",
+  "goal": "A repair without its look does not grow old unseen",
+  "status": "planned",
+  "acceptance": [
+    "From then on such a look has seven days; older is a finding of the project keeper",
+    "A built step whose look waits for the owner is not given to a queue. Seen on 2026-12-30: queue 2 took the check of a step that waits for an answer of the owner, and could only stand",
+    "Failing tests first, in test/late-looks.test.ts and test/queue-verify-run.test.ts: a look of eight days is a finding, one of six is not; a built step that waits for an answer of the owner is left out of the batch"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/late-looks.ts",
+    "src/keeper-duties.ts",
+    "src/queue-store.ts",
+    "test/late-looks.test.ts",
+    "test/queue-verify-run.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-256-T56 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
