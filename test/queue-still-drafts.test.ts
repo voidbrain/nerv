@@ -123,3 +123,37 @@ test('a round that runs now keeps what the last one said', () => {
   rounds.begin('alpha', ago(1));
   assert.equal(stillDrafts(db, 'alpha', NOW).get(1), 'project-keeper');
 });
+
+test('words of the lander stay old when its next rounds never end, or NERV was stopped in them', () => {
+  for (const cut of [false, true]) {
+    const { db, rounds } = world({ 1: RED }, ago(600));
+    for (const at of [ago(300), ago(200), ago(20), ago(5)]) {
+      rounds.begin('alpha', at);
+      if (cut) rounds.interrupted(at);
+    }
+    assert.equal(stillDrafts(db, 'alpha', NOW).size, 0, cut ? 'cut by a stop' : 'without an end');
+  }
+});
+
+test('a table of before, which does not hold when the words were written, takes no draft out', () => {
+  const { db } = world({ 1: RED });
+  db.exec('ALTER TABLE landing_rounds DROP COLUMN said');
+  assert.equal(stillDrafts(db, 'alpha', NOW).size, 0);
+  const rounds = new LandingRounds(db);
+  assert.equal(stillDrafts(db, 'alpha', NOW).size, 0, 'the column is there, and nobody said when');
+  rounds.begin('alpha', ago(4));
+  rounds.end('alpha', { prs: [{ pr: 1, lands: false, why: RED }] }, ago(4));
+  assert.equal(stillDrafts(db, 'alpha', NOW).size, 1);
+});
+
+test('thirty drafts in all hold the queues, however few of them move; a long list is cut', () => {
+  const words = Object.fromEntries(upTo(40).map((n) => [n, RED]));
+  const still = stillDrafts(world(words).db, 'alpha', NOW);
+  assert.equal(prWait('alpha', countOpenPrs('alpha', list(upTo(29)), still)), null);
+  const wait = prWait('alpha', countOpenPrs('alpha', list(upTo(30)), still))!;
+  assert.match(prWaitText(wait, 'en'), /has 30 draft PRs \(cap 30\): fix or close some$/);
+  const moving = Array.from({ length: 10 }, (_, i) => 100 + i);
+  const long = prWait('alpha', countOpenPrs('alpha', list([...upTo(12), ...moving]), still))!;
+  assert.match(prWaitText(long, 'en'), /not counted: #1 needs .*#5 needs the project keeper and 7 more$/);
+  assert.match(prWaitText(long, 'it'), / e altre 7$/);
+});
