@@ -411,7 +411,11 @@ else ${ghProgram(join(home, 'prs.json'))}
       mkdirSync(join(home, 'xdg', 'merge-when-green'), { recursive: true });
       writeFileSync(
         join(home, 'config.json'),
-        JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
+        JSON.stringify({
+          timeZone: 'UTC',
+          autoLand: false, // F-192-T06: the lander role would take #1 first; here only the queue at its limit asks
+          codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }],
+        }),
       );
       approvedByNerv(databasePath(home), 1, sha(1));
       const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
