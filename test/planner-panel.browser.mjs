@@ -23,7 +23,11 @@ const PLAN = {
     { ...line, step: 'alpha:B-001-T01', title: 'The lamp stays dark', hours: 1, why: 'bug' },
     { ...line, step: 'alpha:F-002-T02', title: 'Hang the second lamp', hours: 2, why: 'record', n: 1, of: 3 },
   ],
-  look: [{ ...line, step: 'alpha:F-001-T01', title: 'Buy the cable', hours: 1, why: 'waits-for-owner', n: 5 }],
+  look: [
+    { ...line, step: 'alpha:F-001-T01', title: 'Buy the cable', hours: 1, why: 'waits-for-owner', n: 5 },
+    { ...line, step: 'alpha:F-077-T01', title: '', why: 'wait-over' },
+  ],
+  unread: ['beta', 'usage'],
   more: { record: 7 },
 };
 const WORDS = /** @type {const} */ ({
@@ -32,12 +36,16 @@ const WORDS = /** @type {const} */ ({
     '5 waiting for it, and it is yours to do',
     'claude 60% left · codex not measured',
     'These proposals are old',
+    'Made without what could not be read: beta, the use of the subscriptions.',
+    'A step without a title in the live index',
   ],
   it: [
     'A metà: 1 passi su 3 sono finiti (altri 7 come questo)',
     '5 in attesa di questo, e tocca a te',
     'claude 60% rimasto · codex non misurato',
     'Queste proposte sono vecchie',
+    'Fatte senza quello che non si è potuto leggere: beta, l’uso degli abbonamenti.',
+    'Un passo senza titolo nel live index',
   ],
 });
 
@@ -76,11 +84,11 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await evaluate(`document.querySelector('[data-testid="li-tab-order"]').click()`);
         };
         const text = () => evaluate(`document.querySelector('[data-testid="li-planner"]').innerText`);
-        const [record, owner, room, old] = WORDS[language];
+        const [record, owner, room, old, unread, unlisted] = WORDS[language];
         await open();
         await until(`!!document.querySelector('[data-testid="pl-look"]')`, 30000);
         const shown = await text();
-        for (const w of [record, owner, room, 'CI on main is red.', 'F-002-T02'])
+        for (const w of [record, owner, room, unread, unlisted, 'The lamp stays dark', 'F-002-T02', 'F-077-T01'])
           assert.ok(shown.includes(w), `${w} in ${shown}`);
         assert.ok(!shown.includes(old));
         await evaluate(AXE_SOURCE);
