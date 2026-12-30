@@ -61,9 +61,21 @@ test(
       const script = (/run: \|\n((?: {10}.*\n)+)/.exec(job(name))?.[1] ?? '').replace(/^ {10}/gm, '');
       return spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, ...env } }).status;
     };
-    const reused = { PLAN: 'success', CHECKS: 'success', SHARDS: 'skipped', NODE_WORK: 'false' };
+    // The switches on GitHub are read on a pull request only; there they are never passed over (harness 18.3.0).
+    const push = { SWITCHES: 'skipped', PULL_REQUEST: 'false' };
+    const reused = { PLAN: 'success', CHECKS: 'success', SHARDS: 'skipped', NODE_WORK: 'false', ...push };
     assert.equal(gate('validate', reused), 0);
     assert.notEqual(gate('validate', { ...reused, CHECKS: 'failure' }), 0);
+    assert.equal(gate('validate', { ...reused, SWITCHES: 'success', PULL_REQUEST: 'true' }), 0);
+    for (const [SWITCHES, PULL_REQUEST] of [
+      ['skipped', 'true'],
+      ['skipped', ''],
+      ['failure', 'false'],
+      ['failure', 'true'],
+      ['cancelled', 'true'],
+      ['', 'false'],
+    ])
+      assert.notEqual(gate('validate', { ...reused, SWITCHES, PULL_REQUEST }), 0, `${SWITCHES} ${PULL_REQUEST}`);
     // The parts are read from the job itself, so a new one is never left out of this test.
     const names = [...job('browser-extended').matchAll(/^ {10}(PART_\d+): /gm)].map((m) => m[1] ?? '');
     assert.ok(names.length >= 5);

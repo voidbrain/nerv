@@ -7,9 +7,9 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { bornAt, processGone, SELF } from '../src/process-gone.ts';
 
 const HOUR = 3_600_000;
-/** The answer once the system has given it. */
+/** The answer once the system has given it: a cold PowerShell on a busy Windows has 60 s (POWERSHELL_MS), so this waits longer. */
 async function answer(known: readonly [number, number], read = bornAt): Promise<boolean | null> {
-  for (let n = 0; n < 200; n++) {
+  for (let n = 0; n < 700; n++) {
     const said = processGone(known, read);
     if (said !== null) return said;
     await pause(100);
@@ -17,10 +17,11 @@ async function answer(known: readonly [number, number], read = bornAt): Promise<
   return null;
 }
 
-test('a process that works is not gone, one that ended is, and one with its number and another start is', async () => {
+test('a process that works is not gone, one that ended is, and one with its number and another start is', async (t) => {
   assert.equal(processGone(SELF), false);
   assert.equal(processGone([SELF[0], SELF[1] - HOUR]), true, 'NERV itself got the number of the one before');
   const other = spawn(process.execPath, ['-e', 'console.log(performance.timeOrigin); setInterval(() => {}, 1000)']);
+  t.after(() => other.kill('SIGKILL'));
   const over = once(other, 'exit');
   const [said] = (await once(other.stdout, 'data')) as [Buffer];
   const born = Number(String(said));
