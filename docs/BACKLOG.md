@@ -43,7 +43,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1091.25 h agent + 33.25 h owner across 801 open steps of 136 features and 148 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1092.75 h agent + 33.25 h owner across 801 open steps of 136 features and 148 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -9378,7 +9378,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-172-t07"></a>F-172-T07 — Add Meta's Muse Glimmer 1.5 to the next nerv-injection night run beside gemma4:12b and gemma4:26b | — | 0 h | 1.5 h | Planned | — | — | security | 🤖 | [PR #2158](https://github.com/voidbrain/nerv/pull/2158) recorded |
+| 🟡 Medium | <a id="f-172-t07"></a>F-172-T07 — Add Meta's Muse Glimmer 1.5 to the next nerv-injection night run beside gemma4:12b and gemma4:26b | — | 0 h | 1.5 h | Planned | — | — | security | 🤖 | [PR #2158](https://github.com/voidbrain/nerv/pull/2158) recorded; [PR #3081](https://github.com/voidbrain/nerv/pull/3081) recorded |
 | 🟢 Small | <a id="f-172-t08"></a>F-172-T08 — Owner: allow loopback packet capture without sudo | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-172-T06](#f-172-t06) | security | [🧑‍🔧](work/records/F-172.md) | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
 | 🟡 Medium | <a id="f-172-t09"></a>F-172-T09 — Casper's model passes Casper's own cases, or is changed | — | 0 h | 1.5 h | Planned | — | — | security | 🤖 | [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded |
 | 🟡 Medium | <a id="f-172-t06"></a>F-172-T06 — Red team: capture loopback traffic and confirm the signed-message protections hold on the wire | — | 0 h | 3 h | Planned | [F-172-T08](#f-172-t08) | — | security | ⏳ 🤖 | [PR #1813](https://github.com/voidbrain/nerv/pull/1813) recorded; [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
@@ -9399,11 +9399,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-172.md)
+[Full notes & evidence](work/records/F-172.md) · [Notes](work/notes/F-172/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-172-T01: [PR #1308](https://github.com/voidbrain/nerv/pull/1308); [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep · F-172-T02: [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep · F-172-T03: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded · F-172-T04: [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded; [PR #2139](https://github.com/voidbrain/nerv/pull/2139) night run, gemma4:12b 0/8, gemma4:26b 0/8; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · F-172-T05: [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded; [PR #1771](https://github.com/voidbrain/nerv/pull/1771) recorded · F-172-T06: [PR #1813](https://github.com/voidbrain/nerv/pull/1813) recorded; [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-172-T07: [PR #2158](https://github.com/voidbrain/nerv/pull/2158) recorded · F-172-T08: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-172-T09: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded. — |
+| PR / evidence | Steps: F-172-T01: [PR #1308](https://github.com/voidbrain/nerv/pull/1308); [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep · F-172-T02: [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep · F-172-T03: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded · F-172-T04: [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded; [PR #2139](https://github.com/voidbrain/nerv/pull/2139) night run, gemma4:12b 0/8, gemma4:26b 0/8; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · F-172-T05: [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded; [PR #1771](https://github.com/voidbrain/nerv/pull/1771) recorded · F-172-T06: [PR #1813](https://github.com/voidbrain/nerv/pull/1813) recorded; [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-172-T07: [PR #2158](https://github.com/voidbrain/nerv/pull/2158) recorded; [PR #3081](https://github.com/voidbrain/nerv/pull/3081) recorded · F-172-T08: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-172-T09: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-03 |
@@ -13172,7 +13172,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h agent + 0.25 h owner | — | — | 🤖 | — | ⏳ 🤔 |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3.5 h agent + 0.25 h owner | — | — | 🤖 | — | ⏳ 🤔 |
 
 💻 **→** Next: F-116-T03 — Measure oMLX (MLX, weights mostly on the SSD) on Neo Tokyo-3 (Planned).
 
@@ -13186,9 +13186,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-116-t03"></a>F-116-T03 — Measure oMLX (MLX, weights mostly on the SSD) on Neo Tokyo-3 | — | 0 h | 2 h | Planned | — | [F-116-T02](#f-116-t02) | multi-node | 🤖 | [PR #1421](https://github.com/voidbrain/nerv/pull/1421) recorded; [PR #1442](https://github.com/voidbrain/nerv/pull/1442) model named; [PR #2268](https://github.com/voidbrain/nerv/pull/2268) owner night order recorded |
+| 🟡 Medium | <a id="f-116-t03"></a>F-116-T03 — Measure oMLX (MLX, weights mostly on the SSD) on Neo Tokyo-3 | — | 0 h | 3.5 h | Planned | — | [F-116-T02](#f-116-t02) | multi-node | 🤖 | [PR #1421](https://github.com/voidbrain/nerv/pull/1421) recorded; [PR #1442](https://github.com/voidbrain/nerv/pull/1442) model named; [PR #2268](https://github.com/voidbrain/nerv/pull/2268) owner night order recorded; [PR #3081](https://github.com/voidbrain/nerv/pull/3081) recorded |
 | 🟢 Small | <a id="f-116-t02"></a>F-116-T02 — Owner decision: build model splitting or close | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-116-T03](#f-116-t03) | — | multi-node | ⏳ 🤔 | — |
-| 🟡 Medium | **Total** | 1.5 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 2 h agent + 0.25 h owner | 1 of 3 completed | | | | | |
+| 🟡 Medium | **Total** | 1.5 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 3.5 h agent + 0.25 h owner | 1 of 3 completed | | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -13201,11 +13201,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-116.md)
+[Full notes & evidence](work/records/F-116.md) · [Notes](work/notes/F-116/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-116-T01: [PR #636](https://github.com/voidbrain/nerv/pull/636) Model splitting feasibility note (F-116-T01) · F-116-T03: [PR #1421](https://github.com/voidbrain/nerv/pull/1421) recorded; [PR #1442](https://github.com/voidbrain/nerv/pull/1442) model named; [PR #2268](https://github.com/voidbrain/nerv/pull/2268) owner night order recorded. — |
+| PR / evidence | Steps: F-116-T01: [PR #636](https://github.com/voidbrain/nerv/pull/636) Model splitting feasibility note (F-116-T01) · F-116-T03: [PR #1421](https://github.com/voidbrain/nerv/pull/1421) recorded; [PR #1442](https://github.com/voidbrain/nerv/pull/1442) model named; [PR #2268](https://github.com/voidbrain/nerv/pull/2268) owner night order recorded; [PR #3081](https://github.com/voidbrain/nerv/pull/3081) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-22 |
@@ -14429,7 +14429,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🔴 Large | <a id="f-246-t01"></a>F-246-T01 — Measure Magnitude and TensorFold against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route | — | 0 h | 8 h | Planned | models-and-pilots | [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded; [PR #1997](https://github.com/voidbrain/nerv/pull/1997) TensorFold added; [PR #2911](https://github.com/voidbrain/nerv/pull/2911) DFlash 2 added; [PR #2984](https://github.com/voidbrain/nerv/pull/2984) Neutrino-2 added |
+| 🔴 Large | <a id="f-246-t01"></a>F-246-T01 — Measure Magnitude and TensorFold against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route | — | 0 h | 8 h | Planned | models-and-pilots | [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded; [PR #1997](https://github.com/voidbrain/nerv/pull/1997) TensorFold added; [PR #2911](https://github.com/voidbrain/nerv/pull/2911) DFlash 2 added; [PR #2984](https://github.com/voidbrain/nerv/pull/2984) Neutrino-2 added; [PR #3081](https://github.com/voidbrain/nerv/pull/3081) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 1 steps recorded) | 8 h | 0 of 1 completed | | |
 
 <details>
@@ -14439,7 +14439,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-246-T01: [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded; [PR #1997](https://github.com/voidbrain/nerv/pull/1997) TensorFold added; [PR #2911](https://github.com/voidbrain/nerv/pull/2911) DFlash 2 added; [PR #2984](https://github.com/voidbrain/nerv/pull/2984) Neutrino-2 added. — |
+| PR / evidence | Steps: F-246-T01: [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded; [PR #1997](https://github.com/voidbrain/nerv/pull/1997) TensorFold added; [PR #2911](https://github.com/voidbrain/nerv/pull/2911) DFlash 2 added; [PR #2984](https://github.com/voidbrain/nerv/pull/2984) Neutrino-2 added; [PR #3081](https://github.com/voidbrain/nerv/pull/3081) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
