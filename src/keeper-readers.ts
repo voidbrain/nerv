@@ -4,7 +4,7 @@
  * and at night the count of the coding jobs. What fails is a reading that says so. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finishedFolders } from './finished-folders.ts';
 import type { GitFolder } from './git-panel.ts';
