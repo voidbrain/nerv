@@ -8,6 +8,7 @@ import { roleState, readRoleTimes } from '../src/role-times.ts';
 import { roleLine, roleStalls } from '../src/role-stalls.ts';
 import type { Note } from '../src/research-round.ts';
 import { noteText, RESEARCH_OFF, Researcher, ResearchStore } from '../src/researcher.ts';
+import { OWN_SCHEDULE } from '../src/research-state.ts';
 import { Schedules } from '../src/schedules.ts';
 import { ticks } from '../src/watch-rounds.ts';
 import { validateWatch } from '../src/watch.ts';
@@ -41,23 +42,31 @@ const note = (project: string, more: Partial<Note> = {}): Note => ({
   ...more,
 });
 
-function researcher(round: (project: string) => Promise<Note> = async (p) => note(p)) {
+function researcher(round: (project: string, signal?: AbortSignal) => Promise<Note> = async (p) => note(p)) {
   const db = new DatabaseSync(':memory:');
   const schedules = new Schedules(db);
   const settings = { ...RESEARCH_OFF, timeZone: 'UTC' };
   const rounds: [project: string, since: string, seen: string[]][] = [];
   const told: Note[] = [];
+  const world = { broken: '' };
   const r = new Researcher(
     db,
     {
-      projects: async () => ['alpha', 'beta'],
+      projects: async () => {
+        if (world.broken === 'projects') throw new Error('the live index does not name the projects');
+        return ['alpha', 'beta'];
+      },
       round: (p, o) => {
         rounds.push([p, o.since, [...o.seen]]);
-        return round(p);
+        return round(p, o.signal);
       },
     },
     () => settings,
-    async (n) => void told.push(n),
+    async (n) => {
+      if (world.broken === 'tell') throw new Error('no inbox');
+      told.push(n);
+    },
+    5,
   );
   const context = {
     mainBase: true,
@@ -66,7 +75,7 @@ function researcher(round: (project: string) => Promise<Note> = async (p) => not
     apiDaySpentUsd: 0,
     apiDayUsd: 0,
   } as const;
-  return {
+  return Object.assign(world, {
     db,
     settings,
     rounds,
@@ -79,7 +88,7 @@ function researcher(round: (project: string) => Promise<Note> = async (p) => not
       const last = readRoleTimes(db, { now, ...FACTS }).roles['researcher']!;
       return { shown: last.result, state: roleState(ROLE, last, now), since: last.since, why: last.why };
     },
-  };
+  });
 }
 
 test('it is off until the owner turns it on, and off is said', async () => {
@@ -130,6 +139,93 @@ test('a failed round is shown with its reason and since when, holds up nobody, a
   broken = false;
   await r.day(after(4));
   assert.equal(r.state(after(4)).shown, 'done');
+});
+
+test('what fails before or after the round leaves its reason too', async () => {
+  const r = researcher();
+  r.settings.on = true;
+  r.broken = 'projects';
+  await r.day(START);
+  await r.day(after(1));
+  assert.equal(r.state(after(1)).why, 'the live index does not name the projects');
+  assert.equal(r.state(after(1)).shown, 'failed');
+  const s = researcher();
+  s.settings.on = true;
+  s.broken = 'tell';
+  await s.day(START);
+  await s.day(after(1));
+  assert.deepEqual([s.state(after(1)).shown, s.state(after(1)).why], ['failed', 'no inbox']);
+});
+
+test('the pause of the owner holds; the switch undoes only its own', async () => {
+  const r = researcher();
+  r.settings.on = true;
+  await r.day(START);
+  const schedules = new Schedules(r.db);
+  const state = () => schedules.list().find((s) => s.id === OWN_SCHEDULE)?.state;
+  schedules.pause(OWN_SCHEDULE);
+  await r.day(new Date(START.getTime() + 300_000));
+  assert.equal(state(), 'paused');
+  r.settings.on = false;
+  await r.day(after(1));
+  r.settings.on = true;
+  await r.day(after(2));
+  assert.equal(state(), 'paused', 'his pause outlives the switch');
+  assert.equal(r.state(after(2)).state, 'off');
+  assert.deepEqual(r.rounds, []);
+  schedules.resume(OWN_SCHEDULE, after(2));
+  r.settings.on = false;
+  await r.day(after(2));
+  assert.equal(state(), 'paused');
+  r.settings.on = true;
+  await r.day(after(2));
+  assert.equal(state(), 'on');
+});
+
+for (const how of ['switch', 'pause'] as const)
+  test(
+    `the ${how} ends a round at work: no message, no note, and the question is stopped`,
+    { timeout: 5_000 },
+    async () => {
+      let stopped = false;
+      const r = researcher(
+        (_p, signal) =>
+          new Promise((_, reject) => {
+            if (how === 'switch') r.settings.on = false;
+            else new Schedules(r.db).pause(OWN_SCHEDULE);
+            signal?.addEventListener('abort', () => {
+              stopped = true;
+              reject(new Error('stopped'));
+            });
+          }),
+      );
+      r.settings.on = true;
+      await r.day(START);
+      await r.day(after(1));
+      assert.ok(stopped);
+      assert.deepEqual(r.told, []);
+      assert.deepEqual(new ResearchStore(r.db).notes(), []);
+      assert.equal(new Schedules(r.db).runs()[0]!.state, 'interrupted');
+      assert.equal(r.state(after(1)).shown, 'off');
+    },
+  );
+
+test('a round that ends well after it was switched off is not told', async () => {
+  const r = researcher(async (p) => ((r.settings.on = false), note(p)));
+  r.settings.on = true;
+  await r.day(START);
+  await r.day(after(1));
+  assert.deepEqual([r.told.length, new Schedules(r.db).runs()[0]!.state], [0, 'interrupted']);
+});
+
+test('a round that could not open some pages is not done: the note says how many', async () => {
+  const r = researcher(async (p) => note(p, { refused: 2 }));
+  r.settings.on = true;
+  await r.day(START);
+  await r.day(after(1));
+  assert.equal(r.state(after(1)).shown, 'partly');
+  assert.match(noteText(note('alpha', { refused: 2 }), 'en'), /2 pages could not be read/);
+  assert.match(noteText(note('alpha', { refused: 2 }), 'it'), /2 pagine non si sono potute leggere/);
 });
 
 test('one that used more than the limit is a failure, and what it found is kept', async () => {

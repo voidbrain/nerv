@@ -135,7 +135,13 @@ test('F-256-T17: waits that are over, holders nobody works on, what stood still 
       ]),
       findings: [
         { project: 'alpha', kind: 'waits-on-done', subject: 'F-005-T01', what: 'It is over.', since: LONG_AGO },
-        { project: 'alpha', kind: 'approvals-open', subject: 'x', what: 'A yes with no step.', since: LONG_AGO },
+        {
+          project: 'alpha',
+          kind: 'approvals-open',
+          subject: 'x',
+          what: 'docs/x.md: agreed on 2030-02-01, and no step carries it out: A yes',
+          since: LONG_AGO,
+        },
       ] as never,
     },
   );
@@ -146,7 +152,7 @@ test('F-256-T17: waits that are over, holders nobody works on, what stood still 
       ['still', 'alpha:F-003-T01', undefined],
       ['waits-for-owner', 'alpha:F-001-T01', 2],
       ['waits-for-nobody', 'alpha:F-002-T01', 1],
-      ['approval', 'A yes with no step.', undefined],
+      ['approval', 'A yes (docs/x.md)', undefined],
     ],
   );
 });
@@ -173,7 +179,7 @@ test('F-256-T17: one plan an hour; without the live index the last one stands wi
     liveIndexGraph: async () => (
       reads++,
       (ready
-        ? { state: 'ready', graph: { nodes: [step('alpha:F-001-T01')], records: [] } }
+        ? { state: 'ready', unknown: [], graph: { nodes: [step('alpha:F-001-T01')], records: [] } }
         : { state: 'failed' }) as never
     ),
     codingJobList: async () => [],
@@ -185,4 +191,38 @@ test('F-256-T17: one plan an hour; without the live index the last one stands wi
   await planner.tick(new Date('2030-03-10T12:00:00Z'));
   const last = new PlanStore(db).last()!;
   assert.deepEqual([reads, last.at, last.next[0]!.step], [2, NOW.toISOString(), 'alpha:F-001-T01']);
+});
+
+test('F-256-T17: a plan made without a part of its facts says which, in the plan and in the last look', async () => {
+  const db = new DatabaseSync(':memory:');
+  const planner = plannerOf(db, {
+    liveIndexGraph: async () =>
+      ({
+        state: 'ready',
+        unknown: [{ repo: 'beta', reason: 'no clone' }],
+        graph: { nodes: [step('alpha:F-001-T01')], records: [] },
+      }) as never,
+    codingJobList: async () => [],
+  });
+  await planner.tick(NOW);
+  assert.deepEqual(new PlanStore(db).last()!.unread, ['beta']);
+  assert.match(String(new PlanStore(db).lastLook()!.why), /beta/);
+});
+
+test('F-256-T17: a finding is named by what it is about, with no English sentence and no number of a record', () => {
+  const what =
+    'docs/ideas/lamps.md: agreed on 2030-02-01, its condition met on 2030-03-01, and no step carries it out: A second lamp (F-009)';
+  const p = plan([], {
+    findings: [
+      { project: 'alpha', kind: 'approvals-open', subject: 'docs/ideas/lamps.md x', what, since: LONG_AGO },
+      { project: 'alpha', kind: 'waits-on-done', subject: 'F-077-T01', what: 'done: It is over.', since: LONG_AGO },
+    ] as never,
+  });
+  assert.deepEqual(
+    p.look.map((l) => [l.why, l.title, l.step]),
+    [
+      ['wait-over', '', 'alpha:F-077-T01'],
+      ['approval', 'A second lamp (docs/ideas/lamps.md)', null],
+    ],
+  );
 });

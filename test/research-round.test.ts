@@ -143,6 +143,29 @@ test('what a backlog or an earlier round knows is not brought back', async () =>
   assert.deepEqual([quiet.finds, quiet.tokens], [[], 0]);
 });
 
+test('a page that was refused is no empty page: with all of them refused nobody is asked, with some it is counted', async () => {
+  const items = [repo('maps/one', 'MIT'), repo('maps/two', 'MIT')];
+  const o = outside(items, () => []);
+  const refuse =
+    (is: (path: string) => boolean, why: string) =>
+    async (args: string[]): Promise<string> =>
+      is(args[3]!) ? Promise.reject(new Error(why)) : o.readers.gh(args);
+  const limit = 'gh: API rate limit exceeded (HTTP 403)';
+  await assert.rejects(
+    researchRound(base, { ...o.readers, gh: refuse((p) => p.endsWith('/readme'), limit) }),
+    /no page could be read.*rate limit/,
+  );
+  assert.equal(o.asked.length, 0, 'the model was not asked');
+  const some = await researchRound(base, { ...o.readers, gh: refuse((p) => p === 'repos/maps/one/readme', limit) });
+  assert.equal(some.refused, 1);
+  assert.ok(!some.looked.includes('maps/one'), 'it comes again with the next round');
+  const none = await researchRound(base, {
+    ...o.readers,
+    gh: refuse((p) => p.endsWith('/readme'), 'gh: Not Found (HTTP 404)'),
+  });
+  assert.deepEqual([none.refused ?? 0, none.looked.includes('maps/one')], [0, true], 'a project without that page');
+});
+
 test('the model reads the steps nearest to what was found, the own ones first, and not the whole backlog', async () => {
   const o = outside([repo('maps/new', 'MIT', 'Shows opening hours')], () => []);
   const many = Array.from({ length: 900 }, (_, i) => ({
@@ -199,4 +222,8 @@ test('the round knows what every clone holds, and stops when a backlog cannot be
   assert.equal(note.finds[0]!.key, 'maps/new');
   assert.ok(note.looked.some((k) => k.startsWith('Leaflet/')));
   assert.match(o.asked[0]!.system, /Write in Italian/);
+  c.commit('hobo', { 'package.json': 'not json' });
+  await assert.rejects(round(), /package\.json/);
+  c.commit('hobo', { 'x.md': 'a project without packages' });
+  await round();
 });

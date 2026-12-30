@@ -3,6 +3,7 @@
 // time has passed the stall watch names it. A role that is not here fails. Invented data and a fake clock.
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.ts';
 import { looksAt, ROLES, type FindingKind } from '../src/keeper-duties.ts';
 import type { ProjectReadings } from '../src/keeper.ts';
@@ -10,11 +11,16 @@ import { keeperReaders } from '../src/keeper-readers.ts';
 import { KeeperWatch } from '../src/keeper-watch.ts';
 import { MachineKeeper, type MachineSources } from '../src/machine-keeper.ts';
 import type { Drill } from '../src/restore-drill.ts';
+import { plannerOf } from '../src/planner-round.ts';
+import { researchRunner } from '../src/research-runner.ts';
+import { Researcher, RESEARCH_OFF } from '../src/researcher.ts';
 import { readRoleTimes, type RoleTimes } from '../src/role-times.ts';
 import { roleStalls } from '../src/role-stalls.ts';
+import { Schedules } from '../src/schedules.ts';
 import { defaultAutoUpdatePolicy } from '../src/update-policy.ts';
 import { Updater, type Unit, type UpdaterSources } from '../src/updater-role.ts';
 import { closing, pull, sha, world as landing } from './fixtures/landing-world.ts';
+import { rulesClones } from './fixtures/rules-clones.ts';
 import { job, sha as commit, T0, world as reviews } from './fixtures/review-world.ts';
 
 const HOUR = 3_600_000;
@@ -232,6 +238,96 @@ const machineKeeper: Rounds = () =>
     }
   });
 
+const planner: Rounds = () =>
+  eachRefused(async (refused, seen) => {
+    const db = new DatabaseSync(':memory:');
+    let now = START;
+    let refuse: string | null = null;
+    const node = { id: 'alpha:F-001-T01', stepId: 'F-001-T01', repo: 'alpha', kind: 'step', title: 'Hang the lamp' };
+    const sources = {
+      liveIndexGraph: async () =>
+        ({
+          state: 'ready',
+          unknown: [],
+          graph: {
+            nodes: [
+              { ...node, state: 'available', status: 'planned', agentReady: true, category: 'code', dependsOn: [] },
+            ],
+            records: [],
+          },
+        }) as never,
+      codingJobList: async () => [],
+      allowances: () => [],
+    };
+    const role = plannerOf(
+      db,
+      refusing(sources, (name) => name === refuse, seen),
+    );
+    for (let i = 0; i < 12 * 7; i++, now += 5 * MINUTE) {
+      if (i === 12) refuse = refused;
+      await role.tick(new Date(now)).catch(() => undefined);
+    }
+    return { times: readRoleTimes(db, { now: new Date(now), projects: [], commit: () => true }) };
+  });
+
+const researcher: Rounds = async () => {
+  const c = rulesClones();
+  c.commit('hobo', { 'package.json': JSON.stringify({ dependencies: { leaflet: '1.0.0' } }) });
+  c.commit('nerv', { 'docs/x.md': 'Invented.' });
+  try {
+    return await eachRefused(async (refused, seen) => {
+      const db = new DatabaseSync(':memory:');
+      let now = START;
+      let refuse: string | null = null;
+      const github: Record<string, unknown> = {
+        search: { items: [{ full_name: 'maps/free', pushed_at: '2030-03-01T00:00:00Z', license: { spdx_id: 'MIT' } }] },
+        readme: { content: Buffer.from('A planner').toString('base64') },
+        latest: { tag_name: 'v9', published_at: '2030-03-09T00:00:00Z', body: 'Faster' },
+        repository: { license: { spdx_id: 'MIT' } },
+      };
+      const sources = {
+        projects: async () => ['hobo', 'nerv'],
+        language: () => 'en' as const,
+        timeZone: () => 'UTC',
+        ask: async () => ({ text: '{"finds":[]}', tokens: 9 }),
+        gh: async (args: string[]) => {
+          const read = ['search', 'readme', 'latest'].find((k) => args[3]!.includes(k)) ?? 'repository';
+          seen.add(read);
+          if (read === refuse) throw new Error('invented: HTTP 502');
+          return JSON.stringify(github[read]);
+        },
+      };
+      const { gh, ...others } = sources;
+      const asked = refusing(others, (name) => name === refuse, seen);
+      const runner = researchRunner({
+        projects: () => asked.projects(),
+        language: () => asked.language(),
+        timeZone: () => asked.timeZone(),
+        ask: () => asked.ask(),
+        ...{ gh, clones: c.clones, now: () => new Date(now) },
+      });
+      const settings = () => ({ ...RESEARCH_OFF, on: true, everyDays: 1, timeZone: 'UTC' });
+      const role = new Researcher(db, runner, settings, async () => undefined);
+      const context = {
+        mainBase: true,
+        billing: 'subscription',
+        subscriptionShare: null,
+        apiDaySpentUsd: 0,
+        apiDayUsd: 0,
+      } as const;
+      const clock = new Schedules(db);
+      for (let i = 0; i < 4; i++, now += 24 * HOUR) {
+        if (i === 2) refuse = refused;
+        clock.tick(new Date(now), context);
+        await role.tick(new Date(now));
+      }
+      return { times: readRoleTimes(db, { now: new Date(now - 23 * HOUR), projects: [], commit: () => true }) };
+    });
+  } finally {
+    c.close();
+  }
+};
+
 /** Each role that is seen: how its reads are refused, or why it has none. */
 const READS: Record<string, Rounds | string> = {
   'harness': keepers,
@@ -249,6 +345,8 @@ const READS: Record<string, Rounds | string> = {
   lander,
   updater,
   'machine-keeper': machineKeeper,
+  planner,
+  researcher,
 };
 
 test('F-256-T15: every role that is seen says here how its reads are refused, or that it has none', () => {
