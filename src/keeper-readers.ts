@@ -36,10 +36,10 @@ import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { mainRuns, startAgain } from './main-runs.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
+import { whyFailed } from './why-failed.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
 const VERSION = /^\d+\.\d+\.\d+$/;
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
 
 /** What a project's .harness.json says: its harness's version, the template it comes from and the files copied. */
 async function harnessOf(clones: string, project: string, main: string) {
@@ -153,7 +153,7 @@ async function redMain(
     }
     return again ? { unread: again, over: true as const } : { found: [] };
   } catch (e) {
-    return { unread: `GitHub did not answer: ${reason(e)}` };
+    return { unread: `GitHub did not answer: ${whyFailed(e)}` };
   }
 }
 
@@ -173,7 +173,7 @@ const cloneUnread = (unread: string): ProjectReadings => ({
 export async function cloneReadings(clones: string, project: string): Promise<ProjectReadings> {
   const main = await mainOf(clones, project);
   if (!main) return cloneUnread("The live index's clone of this project cannot be read.");
-  const read = (of: Promise<Reading>) => of.catch((e: unknown): Reading => ({ unread: `Not read: ${reason(e)}` }));
+  const read = (of: Promise<Reading>) => of.catch((e: unknown): Reading => ({ unread: `Not read: ${whyFailed(e)}` }));
   return {
     'harness-version': await read(harnessVersion(clones, project, main)),
     'finding-outcomes': await outcomeReading(clones, project),
@@ -261,8 +261,8 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
   let gaps: LiveIndexGapsView = health;
   return {
     async projects() {
-      health = await sources.index.liveIndexHealth().catch((e: unknown) => failed(reason(e)));
-      gaps = await sources.index.liveIndexGaps().catch((e: unknown) => failed(reason(e)));
+      health = await sources.index.liveIndexHealth().catch((e: unknown) => failed(whyFailed(e)));
+      gaps = await sources.index.liveIndexGaps().catch((e: unknown) => failed(whyFailed(e)));
       const known = sources.known();
       if (health.state !== 'ready') return { projects: known, complete: false };
       // One that NERV works on and the index leaves out is looked at too, and says that it is not read.
@@ -313,7 +313,7 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
             if (!sources.db || 'unread' in idle) return idle;
             return prReading(idle, openPrs(list, project), sources.db(), project, now());
           },
-          (e: unknown): Reading => ({ unread: `GitHub did not answer: ${reason(e)}` }),
+          (e: unknown): Reading => ({ unread: `GitHub did not answer: ${whyFailed(e)}` }),
         ),
         landing: sources.db
           ? landerReading(new LandingRounds(sources.db()).view(now()), project, now())
