@@ -100,6 +100,20 @@ export interface Activity {
   evidence: string | null;
   /** The gap review's count of proposals. */
   gaps?: number;
+  /** B-648: how many finished steps wait to be closed (backlog-freshness). */
+  steps?: number;
+  /** B-648: the day the oldest of what waits began to wait. */
+  since?: string;
+  /** B-648: the closing pull request that waits to be merged. */
+  number?: number;
+  /** B-648: the scheduled runs that failed or are late, each with its last day and the jobs that failed. */
+  runs?: {
+    file: string;
+    days: number;
+    last: string | null;
+    failed: boolean;
+    jobs: { name: string; cancelled: boolean; step: string | null }[];
+  }[];
 }
 
 export interface ProjectHealth {
@@ -206,6 +220,34 @@ const dayOrNull = (v: unknown): string | null => {
   return v;
 };
 
+/** B-648: what an overdue activity says of itself; a part NERV cannot read is left out, and the line says less. */
+const readWaiting = (y: Record<string, unknown>): Partial<Activity> => {
+  const object = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const words = (v: unknown) => (typeof v === 'string' ? v.slice(0, 80) : '');
+  const items = (v: unknown) => (Array.isArray(v) ? v.map(object) : []);
+  const behind = object(y.behind);
+  const steps = Array.isArray(behind.steps) ? behind.steps.length : 0;
+  const since = [behind.since, y.since].find((d): d is string => typeof d === 'string' && DAY.test(d));
+  const runs = items(y.workflows)
+    .filter((w) => w.state === 'overdue' && words(w.path))
+    .map((w) => ({
+      file: words(w.path).split('/').at(-1)!,
+      days: Number(w.days) || 1,
+      last: typeof w.last === 'string' && DAY.test(w.last) ? w.last : null,
+      failed: typeof w.conclusion === 'string' && w.conclusion !== 'success',
+      jobs: items(object(w.failed).jobs)
+        .filter((j) => words(j.name))
+        .slice(0, 3)
+        .map((j) => ({ name: words(j.name), cancelled: j.conclusion === 'cancelled', step: words(j.step) || null })),
+    }));
+  return {
+    ...(steps ? { steps } : {}),
+    ...(since ? { since } : {}),
+    ...(Number.isInteger(y.number) ? { number: y.number as number } : {}),
+    ...(runs.length ? { runs } : {}),
+  };
+};
+
 const readActivity = (v: unknown): Activity => {
   const y = v as Record<string, unknown> | null;
   if (!y || typeof y.kind !== 'string' || !REPO.test(y.kind)) throw new Error('the index sent a malformed activity');
@@ -219,6 +261,7 @@ const readActivity = (v: unknown): Activity => {
     state,
     evidence: evidence === null ? null : evidence.slice(0, 300),
     ...(Number.isInteger(y.gaps) && (y.gaps as number) >= 0 ? { gaps: y.gaps as number } : {}),
+    ...(state === 'overdue' ? readWaiting(y) : {}),
   };
 };
 

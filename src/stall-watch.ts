@@ -24,7 +24,7 @@ import {
   movedLine,
   movedMessage,
   MOVES_AGAIN,
-  stallLine,
+  stallLines,
   stallMessage,
   STALL_NOTICES_SCHEMA,
   type StallInput,
@@ -197,6 +197,15 @@ export interface StallCheck {
   now?: Date;
 }
 
+const asStall = ({ key, kind, since, what, repo, night }: StallRow) => ({
+  key,
+  kind,
+  since,
+  what,
+  night,
+  ...(repo ? { repo } : {}),
+});
+
 /**
  * One check: scan, keep, and say every stall now due in one notice; the keys said. A failed notice is tried again.
  * B-441-T02: a said idle or queue stall that clears is told once in its own notice (not while held by quiet hours).
@@ -231,21 +240,9 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   const kept = due.filter((r) => !pushed.includes(r));
   const say = (rows: typeof due) =>
     stallMessage(
-      rows.map((r) =>
-        stallLine(
-          {
-            key: r.key,
-            kind: r.kind,
-            since: r.since,
-            what: r.what,
-            ...(r.repo ? { repo: r.repo } : {}),
-            night: r.night,
-          },
-          c.language,
-          { now, timeZone: c.timeZone },
-        ),
-      ),
+      stallLines(rows.map(asStall), c.language, { now, timeZone: c.timeZone }).map((l) => l.line),
       c.language,
+      rows.every((r) => r.kind === 'overdue'),
     );
   if (kept.length) {
     await c.record?.(say(kept));
@@ -291,24 +288,14 @@ export function stallsView(
   { now, timeZone }: { now: Date; timeZone: string },
 ): StallsView {
   return {
-    stalls: ledger
-      .open()
-      .filter((r) => r.raised !== null)
-      .map((r) => ({
-        key: r.key,
-        line: stallLine(
-          {
-            key: r.key,
-            kind: r.kind,
-            since: r.since,
-            what: r.what,
-            ...(r.repo ? { repo: r.repo } : {}),
-            night: r.night,
-          },
-          language,
-          { now, timeZone },
-        ),
-      })),
+    stalls: stallLines(
+      ledger
+        .open()
+        .filter((r) => r.raised !== null)
+        .map(asStall),
+      language,
+      { now, timeZone },
+    ),
   };
 }
 

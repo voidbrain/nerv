@@ -17,6 +17,7 @@ import { agentCanStart, inProgress, liveClaim, type WorkGraphNode } from './live
 import { awaitsVerification } from './queues.ts';
 import type { QueueHealth } from './queue-idle.ts';
 import type { UpdaterStatus } from './updater-status.ts';
+import { overdueDetail, overdueLines } from './overdue-words.ts';
 import { projectName } from './running-agents.ts';
 import { roleLine, roleStalls } from './role-stalls.ts';
 import type { RoleTimes } from './role-times.ts';
@@ -209,19 +210,19 @@ export function scanStalls(input: StallInput): StallScan {
   else
     for (const p of input.health) {
       const overdue = [
-        ...p.reviews.filter((r) => r.overdue).map((r) => ({ kind: r.kind, since: r.due })),
+        ...p.reviews.filter((r) => r.overdue).map((r) => ({ what: [r.kind], since: r.due })),
         // B-454-T03: CI overdue while a train or lander of that repository runs is not a stall.
         ...(p.activities ?? [])
           .filter((a) => a.state === 'overdue' && !(a.kind === 'ci' && input.landers.has(p.repo)))
-          .map((a) => ({ kind: a.kind, since: a.next })),
+          .map((a) => ({ what: [a.kind, ...overdueDetail(a)], since: a.since ?? a.runs?.[0]?.last ?? a.next })),
       ];
       for (const o of overdue)
         stalls.push({
-          key: `overdue:${p.repo}:${o.kind}`,
+          key: `overdue:${p.repo}:${o.what[0]}`,
           kind: 'overdue',
           repo: p.repo,
           ...(o.since ? { since: o.since } : {}),
-          what: [o.kind],
+          what: o.what,
         });
     }
   return { stalls, unread };
@@ -238,7 +239,7 @@ const list = (what: readonly string[], language: DateLanguage) =>
     ? what.join(', ')
     : `${what.slice(0, SHOWN).join(', ')} ${language === 'it' ? `e altri ${what.length - SHOWN}` : `and ${what.length - SHOWN} more`}`;
 
-/** One stall in a line, naming what waits and since when. */
+/** One stall in a line, naming what waits and since when; a late procedure's words are in src/overdue-words.ts. */
 export function stallLine(
   stall: Stall & { since: string },
   language: DateLanguage,
@@ -278,8 +279,28 @@ export function stallLine(
     case 'role':
       return roleLine(stall.what, when, language);
     case 'overdue':
-      return it ? `${project}: ${what} in ritardo dal ${when}.` : `${project}: ${what} overdue since ${when}.`;
+      return overdueLines([stall], language, { now, timeZone })[0]!.line;
   }
+}
+
+/** B-648: the stalls' lines in their order; the late procedures with one reason are one line, at the place of the first. */
+export function stallLines(
+  stalls: readonly (Stall & { since: string })[],
+  language: DateLanguage,
+  options: { now: Date; timeZone: string },
+): { key: string; line: string }[] {
+  const late = stalls.filter((s) => s.kind === 'overdue');
+  const other = (s: Stall & { since: string }) => ({ key: s.key, line: stallLine(s, language, options) });
+  const first = stalls.findIndex((s) => s.kind === 'overdue');
+  if (first < 0) return stalls.map(other);
+  return [
+    ...stalls.slice(0, first).map(other),
+    ...overdueLines(late, language, options),
+    ...stalls
+      .slice(first)
+      .filter((s) => s.kind !== 'overdue')
+      .map(other),
+  ];
 }
 
 /** F-191-T16: the stalls said, each in a line, as Your turn reads them (GET /api/stalls). */
@@ -322,7 +343,11 @@ export function movedMessage(lines: readonly string[], language: DateLanguage): 
   );
 }
 
-/** Every stall said in one check, in one message: one push. */
-export function stallMessage(lines: readonly string[], language: DateLanguage): string {
-  return [language === 'it' ? 'Niente si muove:' : 'Nothing is moving:', ...lines.map((l) => `• ${l}`)].join('\n');
+/** Every stall said in one check, in one message: one push. B-648: `late` when it holds late procedures only. */
+export function stallMessage(lines: readonly string[], language: DateLanguage, late = false): string {
+  const it = language === 'it';
+  return [
+    late ? (it ? 'In ritardo:' : 'Late:') : it ? 'Niente si muove:' : 'Nothing is moving:',
+    ...lines.map((l) => `• ${l}`),
+  ].join('\n');
 }
