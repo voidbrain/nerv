@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-192-T10",
+  "parent": "F-192",
+  "title": "Every open pull request has a role that takes it next: the drafts of finished jobs, and the harness",
+  "goal": "No finished work of ours lies open without anybody",
+  "status": "implemented",
+  "acceptance": [
+    "The owner, 2026-12-30: \"ten unread drafts, who handles them?\" Nobody did: the harness was read by no reviewer, a draft whose step's record did not fit waited for \"a person\", and a draft with a red check or a conflict was nobody's (nerv #3058, #3053, #3070, #2824, #3093, #3085, bricks #834, #787, coordinator #559)",
+    "The owner, 2026-12-30, asked whether NERV may merge harness changes by itself once a second model has approved them and all checks pass: \"yes.\" (docs/decisions/standing-decisions.md)",
+    "test/pr-next-role.test.ts reads every reason out of the code of the reviewer, the gate and the lander, and fails when one names no role (src/pr-roles.ts)",
+    "2026-12-30, implemented, failing tests first. The harness is read as a sensitive change and lands like the others, never without an approval of its newest commit, records and closings included. A draft of a finished job is read whatever its record says; one that is red, conflicts or whose record does not fit is a finding of the project's keeper at once, and its repair is told what does not fit; one that changed only records is made ready. What waits for its reader or its maker and had nobody for a day is a finding too. The answer to a lander repeats the commit that was judged (F-241-T06). Left: the drafts above seen taken on the installed NERV"
+  ],
+  "dependsOn": [
+    "F-192-T04",
+    "F-192-T05",
+    "F-192-T06"
+  ],
+  "resources": [
+    "src/pr-roles.ts",
+    "src/review-jobs.ts",
+    "src/review-gate.ts",
+    "src/landing-prs.ts",
+    "src/landing-duty.ts",
+    "src/keeper-prs.ts",
+    "src/keeper-evidence.ts",
+    "docs/decisions/standing-decisions.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Left on 2026-12-30: the check on the installed NERV. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

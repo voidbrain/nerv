@@ -17,9 +17,9 @@ import {
   type ReviewRow,
   type ReviewVerdict,
 } from './pr-reviews.ts';
-import { OWN_REVIEW } from './landing-prs.ts';
 import { REVIEWS_AT_ONCE } from './at-work.ts';
 import { waitsForOwner } from './owner-answer.ts';
+import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
@@ -37,9 +37,6 @@ const DAY_MS = 24 * 60 * 60_000;
 const OFF_EVERY_MS = 10_000;
 
 const OWNER = 'voidbrain';
-const JOB_BRANCH = /^coding\/([A-Za-z0-9._-]{1,80})$/;
-/** What src/job-pr.ts writes on a draft whose step's record does not fit: that one a person makes ready. */
-const MISFIT = "**The step's record does not fit this result**";
 
 export interface ReviewJobsDeps {
   reviews: PrReviews;
@@ -82,7 +79,7 @@ export function notYet(pr: ReviewPr, now: Date): string | null {
   // What a bot opened never lands by itself: the owner decides on it, and his approval is the one it needs.
   if (pr.author !== OWNER) return 'not ours';
   if (pr.branch.startsWith('train/')) return 'a train: each of its pull requests has its own review';
-  if (pr.draft && (!JOB_BRANCH.test(pr.branch) || pr.body.includes(MISFIT))) return 'a draft its author still works on';
+  if (pr.draft && !JOB_BRANCH.test(pr.branch)) return 'a draft its author still works on';
   if (pr.conflict) return 'it conflicts with its base';
   if (pr.checks === 'failed') return 'a check is red';
   if (pr.checks === 'pending') return 'its checks still run';
@@ -128,10 +125,6 @@ export class ReviewJobs {
       const unread: string[] = [];
       const prs: string[] = [];
       for (const { id } of this.deps.repos()) {
-        if (OWN_REVIEW.includes(id)) {
-          this.giveUp(id, () => false);
-          continue;
-        }
         try {
           prs.push(...(await this.look(id)));
         } catch (e) {
@@ -238,7 +231,13 @@ export class ReviewJobs {
   private async ask(pr: ReviewPr): Promise<void> {
     const { reviews } = this.deps;
     const kind = await this.reads.classOf(pr);
-    if (this.stopped || kind === 'none') return;
+    if (this.stopped) return;
+    if (kind === 'none') {
+      // Nobody reads records alone: the draft of a job that changed no more is ready as it is.
+      const ready = pr.draft && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT);
+      if (ready && !(await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr)))) await this.mark(pr, false);
+      return;
+    }
     const rows = reviews.of(pr.repo, pr.pr);
     if (await this.reads.approval(pr, kind, rows)) return; // only its base was merged in since
     if (this.stopped) return;
@@ -252,9 +251,15 @@ export class ReviewJobs {
     // stays as it is: a lander may hold it.
     const before = rows.some((r) => r.state === 'approved');
     if (row.state === 'waiting' && before && job && !pr.draft && kind !== 'quick') {
-      await this.deps.gh(['pr', 'ready', String(pr.pr), '--undo', '--repo', `voidbrain/${pr.repo}`]);
-      pr.draft = true;
+      await this.mark(pr, true);
     }
+  }
+
+  private async mark(pr: ReviewPr, draft: boolean): Promise<void> {
+    if (this.stopped) return;
+    const undo = draft ? ['--undo'] : [];
+    await this.deps.gh(['pr', 'ready', String(pr.pr), ...undo, '--repo', `voidbrain/${pr.repo}`]);
+    pr.draft = draft;
   }
 
   /** Each verdict is written on its PR, once; those GitHub did not take are returned, and written at the next look. */
@@ -275,7 +280,7 @@ export class ReviewJobs {
   }
 
   private async showOne(row: ReviewRow): Promise<void> {
-    const { reviews, gh } = this.deps;
+    const { reviews } = this.deps;
     if (!row.posted) {
       await this.deps.comment(row.repo, row.pr, await verdictComment(row));
       if (this.stopped) return;
@@ -287,16 +292,14 @@ export class ReviewJobs {
     const approved = row.state === 'approved';
     const newest = pr && (pr.head === row.head || (approved && (await this.reads.approval(pr, row.class, [row]))));
     // An approval of a model never stands in for the owner's answer: the PR stays a draft, and each look asks again.
-    const owner = newest && approved ? await waitsForOwner(gh, pr, await this.reads.filesOf(pr)) : null;
+    const owner = newest && approved ? await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr)) : null;
     if (this.stopped) return;
     reviews.notes(row.id, owner);
     const wanted = owner !== null || (!approved && row.class !== 'quick');
     // Ready on an approval of its newest commit, a draft again when changes are asked. A PR that is not a job's is its
-    // author's to mark.
-    if (newest && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT) && pr.draft !== wanted) {
-      await gh(['pr', 'ready', String(row.pr), ...(wanted ? ['--undo'] : []), '--repo', `voidbrain/${row.repo}`]);
-      pr.draft = wanted;
-    }
+    // author's to mark. One whose step's record does not fit stays a draft until the keeper's repair takes its place.
+    if (newest && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT) && pr.draft !== wanted)
+      await this.mark(pr, wanted);
     if (!this.stopped && !owner) reviews.mark(row.id, 'shown', this.now());
   }
 

@@ -259,7 +259,7 @@ describe('F-192-T06 what lands by itself', () => {
   });
 
   it('a review that could not be read leaves the round unread, and what the round said stands', async () => {
-    const w = world([pull(1), pull(2, { draft: true })]);
+    const w = world([pull(1), pull(2, { draft: true, branch: 'feat/x' })]);
     w.now.refuse = (call) => call.startsWith('gate');
     await w.round();
     const view = w.rounds.view()[0]!;

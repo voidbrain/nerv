@@ -10,10 +10,12 @@ import { promisify } from 'node:util';
 import { prNumber } from './at-work.ts';
 import { gitCommandEnv } from './coding-job-git-env.ts';
 import { redactOutput } from './coding-job-output.ts';
+import { IDLE_PR_MS } from './keeper.ts';
 import type { FindingKind } from './keeper-duties.ts';
 import { neutralText } from './neutral-words.ts';
 import { waitsForOwner } from './owner-answer.ts';
 import { PrReviews } from './pr-reviews.ts';
+import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { RepairRead } from './repair-evidence.ts';
 import { prReviewClass } from './review-class.ts';
 import type { GhRun } from './released-prerequisites.ts';
@@ -31,6 +33,7 @@ const LOG_MAX = 4_000;
 /** Failed runs that are read; one more is named. */
 const LOGS = 3;
 const REVIEW_MAX = 3_500;
+const MISFIT_MAX = 1_000;
 
 /** `gh` for a log: it is long, and GitHub takes its time. */
 export const ghLogs: GhRun = async (args) =>
@@ -105,20 +108,29 @@ interface Pr {
   title?: string;
   body?: string;
   isDraft?: boolean;
+  updatedAt?: string;
   isCrossRepository?: boolean;
   mergeable: string;
   files?: { path: string }[];
   statusCheckRollup: { name?: string; context?: string; conclusion?: string; state?: string; detailsUrl?: string }[];
 }
 
-async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string): Promise<RepairRead> {
+/** What NERV wrote on the pull request about the record of its step. */
+function misfits(body: string): string {
+  const [, after = ''] = body.split(`${MISFIT}\n\n`);
+  return redactOutput(after.split('\n\n')[0]!.slice(0, MISFIT_MAX));
+}
+
+async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string, now: Date): Promise<RepairRead> {
   const n = prNumber(subject);
   if (n === null) return { unread: `${subject} is no pull request` };
   const fields =
-    'state,headRefName,headRefOid,baseRefName,title,body,isDraft,isCrossRepository,mergeable,files,statusCheckRollup';
+    'state,headRefName,headRefOid,baseRefName,title,body,isDraft,updatedAt,isCrossRepository,mergeable,files,statusCheckRollup';
   const pr = JSON.parse(await gh(['pr', 'view', String(n), ...at(repo), '--json', fields])) as Pr;
   if (pr.state !== 'OPEN') return { unread: `${subject} is no longer open` };
-  if (pr.isDraft) return { held: 'it is a draft' };
+  // The draft of a session is its maker's while it moves; that of a finished job is nobody's.
+  if (pr.isDraft && !JOB_BRANCH.test(pr.headRefName) && !(now.getTime() - Date.parse(pr.updatedAt ?? '') > IDLE_PR_MS))
+    return { held: 'it is a draft' };
   if (pr.isCrossRepository) return { held: 'it is not ours' };
   const { title = '', body = '', baseRefName: base = 'main' } = pr;
   const asked = { repo, title, body, branch: pr.headRefName, head: pr.headRefOid, base };
@@ -127,6 +139,8 @@ async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string
   if (waits) return { held: waits };
   const parts = [`Pull request ${subject}, branch ${pr.headRefName}, commit ${pr.headRefOid}.`];
   if (pr.mergeable === 'CONFLICTING') parts.push(`It conflicts with ${base}.`);
+  const record = misfits(body);
+  if (record) parts.push(`The record of its step does not fit what it changes; correct the record:\n${record}`);
   const review = new PrReviews(db)
     .of(repo, n)
     .filter((r) => r.state === 'approved' || r.state === 'changes')
@@ -195,10 +209,10 @@ async function packages(gh: GhRun, repo: string): Promise<RepairRead> {
 }
 
 /** What NERV reads for a repair; `unread` when it could not, so that it is read again and no job starts. */
-export async function evidenceOf(db: DatabaseSync, gh: GhRun, ask: EvidenceAsk): Promise<RepairRead> {
+export async function evidenceOf(db: DatabaseSync, gh: GhRun, ask: EvidenceAsk, now = new Date()): Promise<RepairRead> {
   try {
     if (ask.kind === 'main-ci') return await redMain(gh, ask.repo);
-    if (ask.kind === 'idle-prs') return await openPr(db, gh, ask.repo, ask.subjects[0] ?? '');
+    if (ask.kind === 'idle-prs') return await openPr(db, gh, ask.repo, ask.subjects[0] ?? '', now);
     if (ask.kind === 'security-alerts') return await packages(gh, ask.repo);
     return { unread: `nothing is read for ${ask.kind}` };
   } catch (e) {

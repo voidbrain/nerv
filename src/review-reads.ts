@@ -3,6 +3,7 @@
  * each from the files it changes now (never the class stored when it was opened: a later commit may touch more), who
  * built it, and whether an approval still holds after only its base branch was merged in. Plain TypeScript.
  */
+import { ALWAYS_READ } from './landing-prs.ts';
 import { DEFAULT_OPUS } from './cloud-models.ts';
 import { prReviewClass, RANK, reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
 import { onlyBaseMerged, sameChange } from './same-change.ts';
@@ -149,7 +150,7 @@ export class ReviewReads {
   /**
    * The class of a PR from the files it changes at this commit, each at its old and its new name, by the list of risky
    * paths on its base branch: the PR's own copy of that list decides nothing. Files GitHub does not list whole are
-   * security.
+   * security, and so is every change of the harness.
    */
   async classOf(pr: ReviewPr, now = Date.now()): Promise<ReviewClass> {
     return (await this.changed(pr, now)).class;
@@ -181,7 +182,8 @@ export class ReviewReads {
       throw new Error(`#${pr.pr} got a new commit while it was read`);
     const own = reviewGlobs(verification);
     const names = files.flat();
-    const listed = files.length !== pr.changedFiles ? 'security' : own ? reviewClass(names, own) : prReviewClass(names);
+    const whole = files.length === pr.changedFiles && !ALWAYS_READ.includes(pr.repo);
+    const listed = !whole ? 'security' : own ? reviewClass(names, own) : prReviewClass(names);
     const found = many && RANK[listed] < RANK.design ? 'design' : listed;
     const read = { class: found, files: names };
     this.classes.set(key, read);

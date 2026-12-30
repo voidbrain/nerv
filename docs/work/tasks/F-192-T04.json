@@ -14,7 +14,8 @@
     "2026-12-30, \"autoReview\": false in config.json stops the reviews; what needs one then does not land",
     "2026-12-30, after a second review of the joined branch: whether NERV may review (the switch, the active base, GitHub's limit) is asked before each start, also when a reader ends. A run counts one whole share (5 million tokens) of the 25 million of a day from its start until it ends, and for good when it is cut, stopped or restarted; no run starts that could pass the limit. Cached input counts whole, as in NERV's usage record. The reader is told every file the diff leaves out and every package, address and checksum a lockfile changes; a yes that did not open them counts for nothing. No review of a bot's or a stranger's pull request. A CHANGES result still tells nobody: that is F-192-T05. Tests: test/review-starts.test.ts, test/review-unseen.test.ts.",
     "2026-12-30, after a third look: autoReview false also ends a reader at work, within ten seconds; nothing is recorded or written, its tokens count and no try is lost. The day's tokens are those of the last 24 hours. A look counts as whole only when every pull request was read and every verdict written. project-harness is not reviewed. Tests: test/review-starts.test.ts, test/role-reads.test.ts.",
-    "2026-12-30, after one more look: that the day's tokens are used up is told once in 24 hours, also across restarts. Test: test/review-starts.test.ts."
+    "2026-12-30, after one more look: that the day's tokens are used up is told once in 24 hours, also across restarts. Test: test/review-starts.test.ts.",
+    "2026-12-30: project-harness is reviewed too since F-192-T10, always as a sensitive change; a draft whose record does not fit is read as well."
   ],
   "dependsOn": [
     "F-192-T01"

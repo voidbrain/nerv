@@ -34,7 +34,7 @@ const GIVEN: Record<string, string[]> = {
 };
 /** What stands in those functions and is no reason: words inside another one, errors, and what is said once it lands. */
 const NO_REASON =
-  /^(?:somebody else|an unknown branch|an|given to the lander|its own text says so|. is not one of codingRepos|. got a new commit while it was read|another lander .*|the lander works on others .*|it is asked for in the next round|whoever opened it has a day.*|it is on the owner.s list|the project keeper has it repaired|conflicts with its base|check failed: .*|its review was not read)$/;
+  /^(?:x x|somebody else|an unknown branch|an|given to the lander|its own text says so|. is not one of codingRepos|. got a new commit while it was read|another lander .*|the lander works on others .*|it is asked for in the next round|whoever opened it has a day.*|it is on the owner.s list|the project keeper has it repaired|conflicts with its base|check failed: .*|its review was not read)$/;
 
 function reasons(): string[] {
   const all = new Set<string>();

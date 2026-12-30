@@ -2,11 +2,12 @@
  * F-192-T06: the lander role. For each project of the solution, a round every few minutes: the open pull requests are
  * read, those that may land are given to the project's one lander (src/lander.ts), and every other one gets its reason.
  * What lands by itself: everything of ours that src/review-gate.ts lets through, the derived closings among it (owner,
- * 2026-12-25 and 2026-12-30). What others or bots opened, and project-harness, never do. Plain TypeScript.
+ * 2026-12-25 and 2026-12-30), and the harness once a second model approved the newest commit. What others or bots
+ * opened, and a draft, never do. Plain TypeScript.
  */
 import type { ApprovedPush } from './auto-land.ts';
 import { jobOfBranch } from './lander.ts';
-import { OWN_REVIEW, type LandingPr, type LandingPrs } from './landing-prs.ts';
+import type { LandingPr, LandingPrs } from './landing-prs.ts';
 import { LANDS_NOW, type LandingRounds, type LandingWord } from './landing-rounds.ts';
 import type { MayLand } from './may-land.ts';
 import { landFailure, landGreenPrs, type LanderLike, type LandGreenResult } from './queue-land.ts';
@@ -99,8 +100,7 @@ export class LandingDuty {
       answers.set(n, said);
       return said;
     };
-    const ownReview = OWN_REVIEW.includes(repo);
-    if (!ownReview) for (const p of open ?? []) if (!p.why) await mayLand(p.number);
+    for (const p of open ?? []) if (!p.why) await mayLand(p.number);
     if (approved.length) {
       const listed = await this.deps.listed(repo);
       for (const row of Array.isArray(listed) ? (listed as Row[]) : []) rows.set(row.number as number, row);
@@ -109,13 +109,11 @@ export class LandingDuty {
     const pushed = (pr: number, head: string) => approved.some((p) => p.pr === pr && p.heads.includes(head));
     /** What this role answers for: the rest is only told why it waits. */
     const ours = (pr: number, head: string, to: unknown) =>
-      to === base &&
-      !ownReview &&
-      (pushed(pr, head) || (answers.get(pr)?.verdict === 'APPROVE' && answers.get(pr)?.head === head));
+      to === base && (pushed(pr, head) || (answers.get(pr)?.verdict === 'APPROVE' && answers.get(pr)?.head === head));
     const oursRow = (pr: number) => {
       const row = rows.get(pr);
       // A red one was not asked for its review: each of the owner's own is repaired.
-      const own = !ownReview && open?.some((p) => p.number === pr && p.mine);
+      const own = open?.some((p) => p.number === pr && p.mine);
       return !!row && row.baseRefName === base && (own || ours(pr, String(row.headRefOid), base));
     };
     const result = await landGreenPrs(repo, {
@@ -206,7 +204,8 @@ export class LandingDuty {
     if (result.reran?.some((r) => r.pr === p.number)) return waits('a check known to be unsteady runs once more');
     const held = back.get(p.number) ?? p.why;
     if (held) return waits(held);
-    if (OWN_REVIEW.includes(repo)) return waits(`${repo} has its own review`);
+    if (p.draft && said?.verdict === 'APPROVE' && said.head === p.head)
+      return waits('it is approved, and NERV makes it ready next');
     if (said?.verdict !== 'APPROVE') return waits(said?.why ?? 'it has no approval');
     if (said.head !== p.head) return waits('it has a new commit');
     const sentBack = result.failing.find((f) => f.pr === p.number);
@@ -222,8 +221,8 @@ export class LandingDuty {
   /** Just before it lands: why a pull request the role asked for may not land any more, or null; the lander asks the gate. */
   async refusal({ repo, base }: Project, pr: number, head: string, closing: boolean): Promise<string | null> {
     if (closing) return this.deps.prs.refusal(repo, pr, head, base);
-    if (OWN_REVIEW.includes(repo)) return `${repo} has its own review`;
     const now = await this.deps.prs.one(repo, pr, base);
-    return now.head === head ? now.why : 'it has a new commit';
+    if (now.head !== head) return 'it has a new commit';
+    return now.why ?? (now.draft ? 'it is a draft' : null);
   }
 }
