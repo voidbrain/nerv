@@ -50,7 +50,7 @@ for (const [language, words] of /** @type {const} */ ([
         unknown: 'Not known',
         unproven: 'Not proven',
         nobody: 'Nobody yet',
-        read: 'projects read: 1 of 3',
+        read: '1 of 3 projects',
         partly: 'Partly',
         stuck: 'Stuck',
         done: 'done',
@@ -93,7 +93,7 @@ for (const [language, words] of /** @type {const} */ ([
         unknown: 'Non noto',
         unproven: 'Non provato',
         nobody: 'Ancora nessuno',
-        read: 'progetti letti: 1 su 3',
+        read: 'letti 1 su 3',
         partly: 'In parte',
         stuck: 'Bloccato',
         done: 'fatto',
@@ -110,8 +110,8 @@ for (const [language, words] of /** @type {const} */ ([
         },
         when: { scheduler: 'Sempre', kaji: 'Ogni settimana', owner: 'A un evento' },
         held: {
-          dispatcher: 'Senza non si va avanti',
-          coordinator: 'Il ritardo è un rilievo',
+          dispatcher: 'Ferma il lavoro',
+          coordinator: 'Avvisa se tarda',
           misato: 'Non ancora',
           kaji: 'Da costruire',
         },
@@ -335,10 +335,8 @@ for (const [language, words] of /** @type {const} */ ([
           for (const [id, word] of Object.entries(of))
             assert.ok((await text(role(id))).includes(word), `${id}: ${word}`);
         assert.equal(await text(at('ro-all')), said.count);
-        assert.ok(
-          await evaluate(`((t) => t.scrollWidth <= t.clientWidth)(${at('ro-roles')}.querySelector('[role="region"]'))`),
-          'every column is seen at 1440 px',
-        );
+        const beyond = `((t) => t.scrollWidth - t.clientWidth)(${at('ro-roles')}.querySelector('[role="region"]'))`;
+        assert.equal(await evaluate(beyond), 0, 'every column is seen at 1440 px');
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, roles');
         await shot('desktop-light', 'roles');
