@@ -71,6 +71,7 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
+import { noDateText } from './measured-words.ts';
 import { NewCountNote } from './new-count-note.ts';
 import { WorkshopStatus } from './workshop-status.ts';
 import {
@@ -460,6 +461,9 @@ export const underDialog = (html: string): string =>
               >{{ t().wgShowDone }}</bx-toggle
             >
           </div>
+          @if (noDate(); as none) {
+            <p class="meta" data-testid="sm-no-date">{{ t().smAreaEnd }}: {{ none }}</p>
+          }
           <bx-data-table
             data-testid="li-summary-areas"
             [label]="t().smAreas"
@@ -1253,12 +1257,16 @@ export class SummaryPanel {
   });
   /** F-198-T05: the table's sort: the rows below are put in its order by value, not by the cells' words. */
   protected readonly areaSort = signal<TableSort | null>(null);
+  private readonly forecast = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
+  /** F-258-T10: why no area says when it starts or ends. */
+  protected readonly noDate = computed(() => noDateText(this.forecast(), this.language.lang()));
   /** F-198-T04: each macro-area's subtotal row, then its areas; F-198-T09: sorted by a value or a name, one list. */
   protected readonly areaRows = computed((): TableRow[] => {
     const v = this.areaView();
     if (v?.state !== 'ready') return [];
     const t = this.t();
-    const f = forecast(this.nodes(), this.settings(), this.speed(), this.now);
+    const f = this.forecast();
+    const dated = !this.noDate();
     // F-166-T39: the farther a day is, the less precisely it is said (src/dates.ts coarseWhen).
     const when = (low: number, high: number) => coarseWhen(low, high, this.now, this.language.lang());
     const macroOf = new Map<string, string>();
@@ -1267,8 +1275,8 @@ export class SummaryPanel {
     const colours = areaTokens(this.nodes());
     const readErrors = areaReadErrors(v);
     const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>, refs: readonly string[], readError?: string) => {
-      const from = a.start === null ? null : when(a.start, a.start);
-      const to = a.end === null || a.endHigh === null ? null : when(a.end, a.endHigh);
+      const from = !dated || a.start === null ? null : when(a.start, a.start);
+      const to = !dated || a.end === null || a.endHigh === null ? null : when(a.end, a.endHigh);
       const least = a.atLeast ? t.wgAtLeast + ' ' : '';
       // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
       const verify = a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : '';
@@ -1321,6 +1329,7 @@ export class SummaryPanel {
     const down = by?.direction === 'descending';
     const values: Record<string, (a: AreaForecast) => number | string | null> = {
       ...AREA_SORT_VALUES,
+      ...(dated ? {} : { start: () => null, end: () => null }),
       project: projectOf,
       area: (a) => a.title,
     };

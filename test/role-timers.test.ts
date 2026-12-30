@@ -7,7 +7,7 @@ import { later, rounds } from '../src/watch-rounds.ts';
 
 const SRC = new URL('../src/', import.meta.url);
 const ROLE =
-  /^(lander|landing|auto-land|may-land|owner-answer|pr-review|review|updater|update|keeper|machine|role|planner|research|live-helpers|queue-supervisor).*\.ts$/;
+  /^(lander|landing|auto-land|may-land|owner-answer|pr-review|review|updater|update|keeper|machine|role|planner|research|live-helpers|held-watch|queue-supervisor).*\.ts$/;
 /** Timers with a guard of their own. */
 const OWN: Record<string, string> = {
   'update-drain.ts': 'it catches a busy database itself',

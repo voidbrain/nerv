@@ -68,15 +68,14 @@ describe('F-192-T06 what lands by itself', () => {
   });
 
   it('a closing that changes the hours of many steps is not one; steps it closes have none left', async () => {
-    const steps = (more: string, to: number) =>
-      Array.from({ length: 6 }, (_, i) => ({
-        filename: `docs/work/tasks/F-001-T0${i}.json`,
-        status: 'modified',
-        patch: `@@ -4,9 +4,9 @@\n${more}-    "agentHours": 4\n+    "agentHours": ${to}`,
-      }));
+    const ids = Array.from({ length: 6 }, (_, i) => `F-001-T0${i}`);
+    const files = ids.map((id) => ({ filename: `docs/work/tasks/${id}.json` }));
+    const all = (status: string, agentHours: number) =>
+      Object.fromEntries(ids.map((id) => [id, { status, effort: { agentHours } }]));
+    const steps = all('implemented', 4);
     const w = world([
-      closing(1, { files: steps('', 1) }),
-      closing(2, { files: steps('-  "status": "implemented",\n+  "status": "closed",\n', 0) }),
+      closing(1, { files, steps, stepsAt: { [sha(1)]: all('implemented', 1) } }),
+      closing(2, { files, steps, stepsAt: { [sha(2)]: all('closed', 0) } }),
     ]);
     await w.round([2]);
     assert.deepEqual(w.landed(), [[2, 'merged', 'closing']]);

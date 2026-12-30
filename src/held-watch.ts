@@ -6,6 +6,7 @@ import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { availableParallelism, loadavg } from 'node:os';
 import { basename } from 'node:path';
+import { rounds } from './watch-rounds.ts';
 import { dispatchRpc, type RpcHandler } from './rpc.ts';
 
 const LOOK_MS = 250;
@@ -125,6 +126,6 @@ export function watchThisProcess(log: (line: string) => void): HeldWatch {
     Object.assign(childProcess, { [name]: timed });
   }
   syncBuiltinESMExports();
-  setInterval(() => watch.look(), LOOK_MS).unref();
+  rounds('The watch of the nervous process', () => watch.look(), LOOK_MS).unref();
   return watch;
 }

@@ -4,10 +4,11 @@
   "parent": "F-192",
   "title": "CHANGES go back to a fix job on the same branch, then re-review; two rounds, then an owner card",
   "goal": "CHANGES go back to a fix job on the same branch, then re-review; two rounds, then an owner card",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "A CHANGES verdict starts a fix job with the review text on the PR branch (no force-push, no main merge without conflict); after two CHANGES rounds NERV sends the owner one card instead; tested",
-    "2026-12-30, built, test first: a pull request that failed, conflicts or whose review asks for changes is a finding of its project's keeper, and its repair starts from the queues with no card (src/landing-rounds.ts, src/keeper-prs.ts, src/keeper-repair.ts): at once when a coding job made it, after a day when a person's session did. The job is told to read the comments and checks. Two tries, then the owner is told once. Differs from the plan: the repair opens a pull request of its own that takes the old one's place, never a push to the old branch, and the owner is asked once whether the old one may be closed. Tests: test/roles-together.test.ts, test/landing-duty.test.ts"
+    "2026-12-30, first version, not ready after a fresh reader: a pull request that failed, conflicts or whose review asks for changes is a finding of its project's keeper, and its repair starts from the queues with no card (src/landing-rounds.ts, src/keeper-prs.ts, src/keeper-repair.ts): at once when a coding job made it, after a day when a person's session did. Two tries, then the owner is told once. Differs from the plan: the repair opens a pull request of its own that takes the old one's place, never a push to the old branch, and the owner is asked once whether the old one may be closed. Tests: test/roles-together.test.ts, test/landing-duty.test.ts",
+    "2026-12-30, rebuilt, test first: NERV reads the review and the end of the failed log and hands them to the job as data; only our own pull requests that are open, no draft, from no fork and wait for nobody get a repair; one that somebody has in hand is neither gone nor repaired; two tries in 14 days, whatever the words, then the owner is asked once. Tests: test/keeper-holds.test.ts, test/keeper-evidence.test.ts, test/repair-stops.test.ts"
   ],
   "dependsOn": [
     "F-192-T04"
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h agent",
-    "basis": "Built on 2026-12-30. Not a measurement.",
+    "estimate": "0.5 h agent",
+    "basis": "Left on 2026-12-30: what a second reader finds and the first repair on the installed NERV. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [],

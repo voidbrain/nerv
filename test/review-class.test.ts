@@ -2,15 +2,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  hoursChanged,
-  isRecord,
-  prReviewClass,
-  reviewClass,
-  reviewGlobs,
-  type ListedFile,
-  type ReviewClass,
-} from '../src/review-class.ts';
+import { isRecord, prReviewClass, reviewClass, reviewGlobs, type ReviewClass } from '../src/review-class.ts';
+import { hoursChanged } from '../src/step-texts.ts';
 
 const verification = JSON.parse(readFileSync('.harness.json', 'utf8')).verification;
 const globs = reviewGlobs(verification)!;
@@ -72,12 +65,6 @@ describe('reviewClass (F-241-T01)', () => {
 });
 
 describe('the hours of a backlog are read before they land (F-258-T10)', () => {
-  const patch = (from: number, to: number, more = '') =>
-    `@@ -9,7 +9,7 @@\n${more}   "effort": {\n-    "agentHours": ${from}\n+    "agentHours": ${to}\n   },`;
-  const closes = '-  "status": "implemented",\n+  "status": "closed",\n';
-  const steps = (n: number, one: Partial<ListedFile>): ListedFile[] =>
-    Array.from({ length: n }, (_, i) => ({ filename: `docs/work/tasks/F-001-T${i}.json`, status: 'modified', ...one }));
-
   it('an estimate proposal and its review are no records, wherever a closing asks', () => {
     for (const file of ['docs/work/hours-reviews/0a1b.json', 'docs/work/hours-proposals/0a1b.json']) {
       assert.equal(isRecord(file), false);
@@ -85,16 +72,57 @@ describe('the hours of a backlog are read before they land (F-258-T10)', () => {
     }
   });
 
-  it('counts the steps whose hours change, and not a closing or a new step', () => {
-    assert.equal(hoursChanged(steps(6, { patch: patch(4, 1) })), 6);
-    assert.equal(hoursChanged(steps(6, { patch: patch(4, 0) })), 6, 'to nothing, with no closing');
-    assert.equal(hoursChanged(steps(6, { patch: patch(4, 0, closes) })), 0);
-    assert.equal(hoursChanged(steps(6, { patch: patch(4, 1, closes) })), 6, 'a closing leaves none');
-    assert.equal(hoursChanged(steps(6, { patch: '@@ -1 +1 @@\n-  "title": "a"\n+  "title": "b"' })), 0);
-    assert.equal(hoursChanged(steps(6, { patch: patch(2, 2) })), 0);
-    assert.equal(hoursChanged(steps(6, { status: 'added', patch: '@@ -0,0 +1 @@\n+  "agentHours": 2' })), 0);
-    assert.equal(hoursChanged(steps(6, { status: 'renamed', changes: 0 })), 0);
-    assert.equal(hoursChanged(steps(6, {})), 6, 'a change GitHub does not show may be one');
-    assert.equal(hoursChanged([{ filename: 'docs/work/records/F-001.md', patch: patch(4, 1) }]), 0);
+  const step = (effort: object, status = 'implemented') => JSON.stringify({ id: 'F-001-T01', status, effort });
+  const counted = (before: string | null, after: string | null) => hoursChanged([{ before, after }]) === 1;
+
+  it('any of the five fields that is not what it was counts, but not a step that closes with no hours left', () => {
+    const [open, zero] = [{ agentHours: 4 }, { agentHours: 0 }];
+    const rows: [name: string, before: string | null, after: string | null, counts: boolean][] = [
+      ['closes, 4 to 0', step(open), step(zero, 'closed'), false],
+      ['closes from planned', step({ agentHours: 40 }, 'planned'), step(zero, 'closed'), false],
+      [
+        'closes with its other fields as they were',
+        step({ ...open, baselineAgentHours: 2 }),
+        step({ ...zero, baselineAgentHours: 2 }, 'closed'),
+        false,
+      ],
+      [
+        'closes, first estimate',
+        step({ ...open, baselineAgentHours: 2 }),
+        step({ ...zero, baselineAgentHours: 40 }, 'closed'),
+        true,
+      ],
+      [
+        'closes, real hours',
+        step({ ...open, actualAgentHours: 0.2 }),
+        step({ ...zero, actualAgentHours: 9 }, 'closed'),
+        true,
+      ],
+      ['closes, hours left', step(open), step({ agentHours: 1 }, 'closed'), true],
+      ['closes, its hours are gone', step(open), step({}, 'closed'), true],
+      ['was closed before', step(open, 'closed'), step(zero, 'closed'), true],
+      ['to nothing, still open', step(open), step(zero), true],
+      ['opens again', step(zero, 'closed'), step(open, 'planned'), true],
+      ['another number form', step(open), step(open).replace('4', '4e2'), true],
+      ['the same in another number form', step(open), step(open).replace('4', '4.0'), false],
+      ['a value on a line of its own', step(open), step(open).replace('4', '\n40'), true],
+      [
+        'a status inside a note',
+        step(open),
+        JSON.stringify({ note: { status: 'closed' }, status: 'planned', effort: zero }),
+        true,
+      ],
+      ['only other words', step(open), step({ ...open, basis: 'b' }), false],
+      ['a new step', null, step(open), false],
+      ['one that goes with hours left', step(open), null, true],
+      ['one that goes with none', step(zero, 'closed'), null, false],
+      ['no JSON', step(open), '{', true],
+      ['no step', step(open), '[]', true],
+    ];
+    for (const field of ['agentHours', 'ownerHours', 'baselineAgentHours', 'estimateAgentHours', 'actualAgentHours']) {
+      rows.push([field, step({ [field]: 1 }), step({ [field]: 9 }), true]);
+      rows.push([`${field}, new`, step({}), step({ [field]: 9 }), true]);
+    }
+    for (const [name, before, after, counts] of rows) assert.equal(counted(before, after), counts, name);
   });
 });

@@ -4317,8 +4317,8 @@
     {
       "id": "finding-outcome",
       "what": "The one outcome of each finding of the project keepers, with its proof, and its repair",
-      "truth": "NERV SQLite keeper_outcomes and keeper_repairs (F-256-T13)",
-      "module": "src/keeper-repair.ts (KeeperRepairs)",
+      "truth": "NERV SQLite keeper_outcomes, keeper_repairs, keeper_tries, keeper_evidence and keeper_unread (F-256-T13)",
+      "module": "src/keeper-repair.ts (KeeperRepairs), src/keeper-round.ts (KeeperRound)",
       "repeats": [],
       "file": "src/keeper-repair.ts",
       "names": [

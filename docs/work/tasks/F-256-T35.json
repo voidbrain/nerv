@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T35",
+  "title": "After an update that leaves every queue without its sign-in, its set-up or GitHub, the owner is told once",
+  "goal": "The owner hears of one cause once, not once a queue or not at all",
+  "status": "planned",
+  "acceptance": [
+    "Found by a fresh reader of the joined roles, 2026-12-30: when every queue has the same of not set up, signed out, or GitHub not read after an update, nobody is told",
+    "One message names the cause and what the owner does about it; it is not said again while it lasts, and the version stays",
+    "Failing test first, with every queue on one cause, with one queue apart, and with the cause gone and back"
+  ],
+  "dependsOn": [
+    "F-256-T34"
+  ],
+  "resources": [
+    "src/updater-role.ts",
+    "src/updater-units.ts",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  }
+}

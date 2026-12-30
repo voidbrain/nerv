@@ -46,6 +46,7 @@ import {
   riverFind,
   riverPast,
   riverPlan,
+  riverCardLands,
   riverPool,
   riverTimes,
   knownWaitEnds,
@@ -80,7 +81,8 @@ import {
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { clockWhen, dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
-import { forecast, isoDay, type Forecast } from '../../src/forecast.ts';
+import { noDateText } from './measured-words.ts';
+import { forecast, isoDay, landsAt, type Forecast } from '../../src/forecast.ts';
 import { slotMoves, whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
 import { landingBoard, prQueues } from '../../src/landing-board.ts';
@@ -349,7 +351,7 @@ interface ServedBatch extends ServedLane {
       <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       <nerv-queue-menu [today]="today" (chosen)="queueAction($event)" />
       <nerv-queue-stop (stopped)="control($event.queue, 'stop')" />
-      <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
+      <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ foundLine() }}</p>
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
@@ -1644,6 +1646,10 @@ export class RiverView {
   protected readonly forecast = computed(() =>
     forecast(this.nodes(), this.settings(), this.forecastPlan().speed, this.now),
   );
+  /** The search's answer, and why no landing is said, on the one line over the River. */
+  protected readonly foundLine = computed(() => [this.found(), this.noDate()].filter(Boolean).join(' · '));
+  /** F-258-T10: why no landing is said; empty when there is one. */
+  protected readonly noDate = computed(() => noDateText(this.forecast(), this.language()));
   // B-434: the plan spans the drawn lanes and drops the stopped queues by number, not the last ones.
   private readonly plan = computed(() => this.planFor(this.lanes(), this.forecast()));
   /** The forecast's items by step, for the cards' and notes' times. */
@@ -2165,9 +2171,14 @@ export class RiverView {
           // is an owner check. F-181-T43: the finish is the batch's own time when its queue runs, else the forecast's.
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           const face = s.owner ? ownerFaceWord(s.ownerKind, t) : null;
-          const end = noEnd.has(b.queue)
-            ? undefined
-            : (times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end);
+          const end =
+            noEnd.has(b.queue) || this.noDate()
+              ? undefined
+              : riverCardLands(
+                  times.steps.get(s.id),
+                  this.forecastById().get(s.id),
+                  s.owner ? 0 : (this.repoHours(repoId) ?? 0),
+                );
           const name = refName(repos, s.id);
           // F-185-T19, B-435-T02: a carried step's card says from where and why it was skipped there.
           const carried = from(s.id);
@@ -2790,7 +2801,8 @@ export class RiverView {
         }),
       })),
       milestones: p.milestones.map((m) => {
-        const when = m.at === null ? noDay(m.noEnd!) : '~' + dayLabel(isoDay(m.at), lang);
+        const when =
+          m.at === null ? noDay(m.noEnd!) : this.noDate() ? t.rvNoDayYet : '~' + dayLabel(isoDay(m.at), lang);
         return {
           id: m.id,
           group: m.group,
@@ -2855,7 +2867,7 @@ export class RiverView {
       fc: Forecast,
       count: number,
     ): WhatIfSide => {
-      const ends = new Map(fc.items.map((i) => [i.id, i.end]));
+      const ends = new Map(fc.items.map((i) => [i.id, landsAt(i)]));
       // B-505-T03: a queue with no known end has no start to compare, nor has what waits on it.
       const unknown = this.noEndFor(count);
       const starts = new Map(bands.map((b) => [b.id, b.start ?? null]));
@@ -2874,7 +2886,8 @@ export class RiverView {
     const moves = whatIfMoves(
       side(this.plan(), baseBatches, this.poolPlan(), this.forecast(), this.lanes()),
       side(w.plan, this.batches(), w.pool, w.fc, this.drawnCount()),
-    );
+      // F-258-T10: no landing is said from too few measured steps, so none moves.
+    ).filter((m) => !this.noDate() || m.kind === 'added' || m.kind === 'batch');
     const shown = this.toPool(w.pool, this.drawnCount());
     const milestone = new Map(shown.milestones.map((m) => [m.id, m.label]));
     const at = (ms: number) => {

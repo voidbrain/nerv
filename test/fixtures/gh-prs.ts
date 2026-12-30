@@ -7,8 +7,6 @@ export interface FakeGhPr {
   number: number;
   headRefOid: string;
   files?: string[];
-  /** What GitHub shows of a file's change; a file without one here has a change it does not show. */
-  patches?: Record<string, string>;
   commits?: { oid: string; title: string }[];
   diffs?: Record<string, string>;
   /** The steps in its project's backlog, on main. */
@@ -66,7 +64,10 @@ export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): str
   if (rest !== undefined) return JSON.stringify(rest);
   if (args[1] === 'user') return 'voidbrain\n';
   if (args[1] === 'graphql' && all.includes('object(expression'))
-    return stepFiles(all, (ref, id) => prs.map((p) => (p.stepsAt?.[ref]?.[id] !== undefined ? p.stepsAt[ref][id] : p.steps?.[id])).find(Boolean));
+    return stepFiles(all, (ref, id) => {
+      const own = prs.map((p) => p.stepsAt?.[ref]?.[id]).find((step) => step !== undefined);
+      return own === undefined ? prs.map((p) => p.steps?.[id]).find(Boolean) : own;
+    });
   if (args[1] === 'graphql') {
     const pr = prs.find((p) => args.includes(`number=${p.number}`))!;
     const commits = pr.commits ?? [{ oid: pr.headRefOid, title: 'A change' }];
@@ -98,11 +99,6 @@ export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): str
   if (compared) return prs.map((p) => p.diffs?.[compared[1]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
   const pr = prs.find((p) => p.number === Number(/\/pulls\/(\d+)/.exec(all)?.[1]));
   if (!pr) throw new Error(`fake gh: unknown ${all}`);
-  if (all.includes('/files') && all.includes('.patch'))
-    return (pr.files ?? [])
-      .filter((f) => f.startsWith('docs/work/tasks/'))
-      .map((filename) => JSON.stringify({ filename, status: 'modified', patch: pr.patches?.[filename] ?? null }))
-      .join('\n');
   return all.includes('/files') ? (pr.files ?? ['src/a.ts']).map((f) => JSON.stringify([f])).join('\n') : pr.headRefOid;
 }
 

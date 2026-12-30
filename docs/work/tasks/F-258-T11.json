@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-258-T11",
+  "title": "A rise of hours that waits for the owner is told to them",
+  "goal": "Estimates follow the real hours upwards too, not only downwards",
+  "status": "planned",
+  "acceptance": [
+    "Found by a fresh reader, 2026-12-30: a rise that waits is left out and nobody hears of it, so only cuts would land. Before the first real write of hours (F-258-T10)",
+    "The kept review names each rise that was left out, with its hours before and after",
+    "The owner's card or notice names them once, with why, and stays until they answer",
+    "Failing tests first: a proposal with a cut and a rise, and the same rise in the next week"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-258-T13",
+  "title": "Start days follow the same rule as landing dates when too few steps are measured",
+  "goal": "No page shows a day that rests on too few measured steps",
+  "status": "planned",
+  "acceptance": [
+    "Found by a fresh reader, 2026-12-30: with fewer than five measured steps the Summary shows no date, but start days still show in web/src/work-graph.ts (about line 5102), web/src/river-view.ts (about lines 2137 and 2628), the plan column and the Timeline",
+    "Either these places hide the day as the Summary does and say why, or the words of F-258-T10 are corrected to say that only landing dates are hidden",
+    "If hidden: a failing test first for each place, with four and with five measured steps"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  }
+}

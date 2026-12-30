@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-258-T12",
+  "title": "The owner's yes to a rise of hours is an answer NERV holds",
+  "goal": "Only the owner lets hours rise past the limit",
+  "status": "planned",
+  "acceptance": [
+    "Found by a fresh reader, 2026-12-30: the yes is a word typed with the command, which anyone who runs it can type. Before the first real write of hours (F-258-T10)",
+    "The write takes the owner's answer from NERV, for these lines of this proposal, and refuses without it; the typed word goes",
+    "Failing tests first: no answer, an answer to another proposal, a refusal, and a yes"
+  ],
+  "dependsOn": [
+    "F-258-T11"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  }
+}

@@ -77,7 +77,7 @@ test('F-258-T10: a batch does not shrink because pull requests wait to land', ()
 test('F-258-T10: a date is the working time and then the wait to land, kept apart', () => {
   const speed = { hoursPerDay: 24, medianRatio: 1, highRatio: 1, samples: 5, landingHours: 3 };
   const f = forecast([node('A')], { queues: 1, hoursPerDay: 24 }, speed, now);
-  assert.equal(f.items[0]!.end, now + 2 * HOUR);
+  assert.equal(f.items[0]!.workEnd, now + 2 * HOUR);
   assert.equal(f.items[0]!.wait, 3 * HOUR);
   assert.equal(landsAt(f.items[0]!), now + 5 * HOUR);
   assert.equal(f.last, now + 5 * HOUR);

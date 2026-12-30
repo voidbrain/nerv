@@ -15,6 +15,7 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { parsePositionsRequest } from '../src/workshop-positions.ts';
 import { proposePositionsFromOrigin, showPositionsFromOrigin } from '../src/solution-order-job.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { makeFakeCoordinator, writeSolutionHome } from './fixtures/solution-order.ts';
 
@@ -64,6 +65,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
+          ...measuredSteps(),
           step('alpha:F-001-T01', 'core', 2),
           step('alpha:F-001-T02', 'core', 2),
           step('alpha:F-002-T01', 'docs', 4, { unlocks: ['alpha:F-002-T02'] }),

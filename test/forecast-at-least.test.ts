@@ -77,10 +77,10 @@ function moved(make: (draw: Draw) => { nodes: WorkGraphNode[]; settings: Forecas
     const real = [1, 2, 5, 12, 30].map((h) => itemsOf(known(nodes, h), settings, plan));
     for (const [id, i] of said) {
       out.dates++;
-      const later = real.some((r) => r.get(id)!.end > i.end || r.get(id)!.endHigh > i.endHigh);
+      const later = real.some((r) => r.get(id)!.workEnd > i.workEnd || r.get(id)!.workEndHigh > i.workEndHigh);
       if (!i.atLeast) out.sure++;
       if (!i.atLeast && later) out.late++;
-      if (i.atLeast && real.every((r) => r.get(id)!.end === i.end)) out.still++;
+      if (i.atLeast && real.every((r) => r.get(id)!.workEnd === i.workEnd)) out.still++;
     }
   }
   return out;
@@ -156,7 +156,7 @@ test('B-636: a step on another queue than the one without an estimate says "at l
   const said = itemsOf(nodes, settings);
   assert.deepEqual([said.get('Next')!.queue, said.get('Other')!.queue], [2, 3]);
   const really = itemsOf(known(nodes, 12), settings).get('Other')!;
-  assert.ok(really.end > said.get('Other')!.end, 'with 12 hours it lands later');
+  assert.ok(really.workEnd > said.get('Other')!.workEnd, 'with 12 hours it lands later');
   assert.deepEqual(
     [...said].map(([id, i]) => [id, i.atLeast]),
     [
