@@ -1870,7 +1870,7 @@ export class RiverView {
   }
   /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
   private prWaitWords(w: PrWait): string {
-    return prWaitText(w, repoMark(this.repos(), w.repo).name, this.t());
+    return prWaitText(w, repoMark(this.repos(), w.repo).name, this.t(), this.language());
   }
   /** B-505-T01: a repository's measured landing hours (F-170-T24/T31), for the trains' expected merge and the times. */
   private repoHours(repo: string): number | null {

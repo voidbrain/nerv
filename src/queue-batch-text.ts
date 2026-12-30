@@ -1,3 +1,4 @@
+import { stillText } from './job-rules.ts';
 import type { PrWait } from './queues.ts';
 import { queueName } from './queue-runs.ts';
 import type { QueueAgent, QueueBatch, QueueClosing } from './queue-store.ts';
@@ -20,7 +21,7 @@ export function queueBatchText(
         ]
       : wait.draftCap !== undefined
         ? [
-            `Waiting: ${wait.repo} has ${wait.drafts} draft PRs (cap ${wait.draftCap}): fix or close some; the queue takes no new step until fewer than ${wait.draftCap} are open.`,
+            `Waiting: ${wait.repo} has ${wait.drafts} draft PRs (cap ${wait.draftCap}): fix or close some; the queue takes no new step until fewer than ${wait.draftCap} are open${stillText(wait, 'en')}.`,
           ]
         : [
             `Waiting: merging catches up. ${wait.repo} has ${wait.open} ready PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
