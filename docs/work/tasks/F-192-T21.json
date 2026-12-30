@@ -9,7 +9,8 @@
     "The notice that a day passed its amount comes while reviews still run: what ended counts as used, what runs as what it really used so far. Today it waits until no reader is at work, and on a day without a pause it never comes. Test: test/review-starts.test.ts, committed failing first",
     "When the use of the subscription cannot be read, no new review starts for up to 30 minutes, then the owner is told in one line and the reviews go on slower, one at a time; today nothing limits the total in that state. Test: test/review-starts.test.ts, committed failing first",
     "What is left of the old stop goes: the translation in src/notice-italian.ts and row 62 of docs/design/telegram-notice-levels.md",
-    "From the independent reading of nerv #3138 on 2026-12-30, after the owner's order that the day's amount stops no review (F-192-T19)"
+    "From the independent reading of nerv #3138 on 2026-12-30, after the owner's order that the day's amount stops no review (F-192-T19)",
+    "2026-12-30, seen on the running NERV: an account whose readings name the week alone counted as unread, so every review waited. Repaired in windowUse (src/window-hold.ts); a week at 90% still holds. Test: test/window-hold.test.ts. Left to see: reviews start by themselves after the update"
   ],
   "dependsOn": [],
   "resources": [
