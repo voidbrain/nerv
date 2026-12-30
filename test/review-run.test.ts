@@ -18,7 +18,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { layOut, NoVerdict, readAnswer, readerArgs, review, type ReviewTask } from '../src/review-run.ts';
+import { layOut, NoVerdict, question, readAnswer, readerArgs, review, type ReviewTask } from '../src/review-run.ts';
 import { jobCommandVerdict } from '../src/job-commands.ts';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-review-test-')));
@@ -62,13 +62,25 @@ const folder = (name: string) => {
 describe('what the reader is given', { skip }, () => {
   it('the files at the commit and the diff: no link, no Git folder, and nothing an attribute could hide', async () => {
     const at = folder('laid');
-    await layOut(repo, task, at);
+    assert.deepEqual(await layOut(repo, task, at), ['a.txt', 'hidden.txt', 'link']);
     assert.deepEqual(readdirSync(at).sort(), ['change.diff', 'files']);
     assert.deepEqual(readdirSync(join(at, 'files')).sort(), ['.gitattributes', 'a.txt', 'hidden.txt', 'link']);
     assert.ok(!lstatSync(join(at, 'files', 'link')).isSymbolicLink());
     assert.equal(readFileSync(join(at, 'files', 'link'), 'utf8'), '/etc/hosts');
     assert.match(readFileSync(join(at, 'change.diff'), 'utf8'), /hidden\.txt/);
     assert.equal(git('status', '--porcelain'), '', 'the checkout is as it was');
+  });
+
+  // Hobo, 2026-12-29: parts taken from Bricks without their theme; every check was green and the page was wrong.
+  it('a change to what is drawn is also read for its look; no other is', () => {
+    for (const file of ['src/styles.scss', 'web/src/app/board.ts', 'src/index.html', 'projects/a/src/lib/part.ts'])
+      assert.match(question(task, ['README.md', file]), /theme.*Bricks.*style guide/s, file);
+    assert.match(
+      question({ ...task, class: 'security' }, ['web/src/app/sign-in.ts']),
+      /checks that can be passed by.*theme/s,
+    );
+    for (const file of ['src/store.ts', 'test/board.browser.mjs', 'web/src/app/board.spec.ts', 'docs/a.html'])
+      assert.doesNotMatch(question(task, [file]), /theme/, file);
   });
 
   it('three tools that read, and nothing of the owner’s settings', () => {
