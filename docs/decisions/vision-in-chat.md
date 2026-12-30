@@ -49,9 +49,10 @@ model needs no second load, and because it passed 4 of 6 cases of the Italian pa
   that waited for an answer or an approval is checked again; if a model has moved meanwhile it ends, and says why.
 - The judges on Claude, on another cloud and on the owner's other bases are not asked about such a request. If one of
   them could have said no, the owner decides on a card that says so.
-- **Another base gets the record without the words** (`src/picture-blanks.ts`): the standby in its first copy and in each
+- **Another base gets the record without the words** (`src/picture-blanks.ts`): the spare base, which holds a copy of NERV's
+  records and can take over (the "standby"), in its first copy and in each
   later change, and a base that asks for the request. It sees which request, when and how it ended, with "not shown here"
-  for each text. On a standby the request counts as ended: nothing of it is run, approved or taken up again.
+  for each text. On the spare base the request counts as ended: nothing of it is run, approved or taken up again.
 - **The models in use must be the ones in the settings.** `modelsHere` asks the part that talks to the models which
   settings it has loaded. After a change in `config.json` that is not loaded yet, a request is told of no picture.
 - An answer that knows a picture is read aloud only by a voice of this computer; else a line says why it is not.
@@ -59,28 +60,37 @@ model needs no second load, and because it passed 4 of 6 cases of the Italian pa
 
 ### One rule for the requests that follow
 
-Such a request has a mark in its own record, and only `src/kept-here.ts` reads it.
+A request that knows what a picture said has a note in its own record: "this stays on this computer". Below, a **marked**
+request is one with that note. It is written in the same moment as the request itself, and only `src/kept-here.ts` reads it.
 
 1. **It is passed on.** A request made from a marked one, or that reads one, is marked too, before anyone can read it:
    "Send again", a pilot proposed because of it, a piece of a plan, "why S-…", the list of waiting cards, a record read
-   by a tool. A planner that may see it goes on here; one on Claude gets "not shown here" for that entry.
+   by a tool. If the model that answers for Misato runs here, it reads the words and the request goes on here;
+   if it is Claude, it gets "not shown here" for that entry.
 2. **Whoever sends asks first.** Telegram, another base and a cloud model get the words only when the request is not
    marked. If the mark cannot be read, it counts as marked. In place of the words there is one fixed line:
 
 | Goes to | What it says |
 |---|---|
 | Telegram, a card | That a card waits on the dashboard, and for which tool. No buttons: it is decided where it can be read |
-| Telegram, an answer | That the answer is on the dashboard |
+| Telegram, an answer | "The answer to S-1A2B is about a picture: read it on the dashboard", in the owner's language |
 | Telegram, a decision taken there | Approved or rejected, without what the action gave back |
-| Another base that asked | "Read it on the main base", with no steps and no cards |
-| The daily brief and the line of an automatic check | That it is on the dashboard: both also go to Telegram and to a standby |
+| Another base that asked | The same, with "read it on the main base"; no steps and no cards |
+| The daily brief and the line of an automatic check | That it is on the dashboard: both also go to Telegram and to the spare base |
+| A stopped part of a plan | The number of its request, and why it stopped |
 
 A picture sent **on Telegram** is answered on Telegram, because it has that much already. As soon as the same request
-reads one from elsewhere, the fixed line goes there too. `test/kept-senders.test.ts` walks the code: a new way out, or a new place
+reads one from elsewhere, the fixed line goes there too. While another base is the main one, such an answer is sent by this
+base's own bot and does not pass through the main base.
+
+**The next questions are answered as usual.** An answer held back on Telegram, or for another base, is left out of what Misato
+remembers of that conversation, as it is for Claude. Asking about it again there needs its number.
+
+`test/kept-senders.test.ts` walks the code: a new way out, or a new place
 that opens a request, fails until it asks or is listed with the reason why it has no words of a request.
 
-The mark is careful: a question that lists the waiting cards while such a card waits is marked, even when its planner
-was not shown that card. So on Telegram its answer is then the fixed line.
+The mark is careful: a question that lists the waiting cards while such a card waits is marked, even when Claude
+answered it and was not shown that card. So on Telegram its answer is then the fixed line.
 
 ## Outside the promise
 
@@ -96,11 +106,14 @@ The promise is about what NERV does by itself with a picture from the chat. Thes
   this work, holds here too: a read tool with `allowTainted` also runs in a conversation that knows a picture, and gets
   what Misato asks it for. Without that setting it is refused.
 - **What the owner sends himself.** An answer he pastes, forwards or writes again is his own text: it goes where he sends
-  it, Claude too. The same holds for an action he approves on a card: a mail, a coding job, an action for another base.
+  it, Claude too. The same holds for an action he approves on a card: a mail, an action for another base.
+- **A coding job he approves.** Its title and its summary go to Telegram and to his phone, as for every coding job, and to the
+  model that writes the code. If a card for one comes from a picture, read its text before approving it.
 - **What he asked NERV to save.** A reminder, a fact, a list or a document made from such an answer is a record of its
-  own: it is copied to a standby, and told on Telegram and to his phone when it is due, like any other.
-- **His own screens at home.** The dashboard, the Mosaico and the home panel he paired show such a card as any other: its title,
-  what it would do, the reason and how to undo it. They are his devices and ask this computer directly.
+  own: it is copied to the spare base, and told on Telegram and to his phone when it is due, like any other.
+- **The dashboard, wherever he opens it.** It shows everything: the picture's answer, the cards and the records. That is so on
+  his phone too, also away from home, where the words travel to it over his own private connection. The Mosaico and the home
+  panel he paired show such a card as any other: its title, what it would do, the reason and how to undo it.
 - **What NERV counts and logs.** A record of use has the model, the tokens, the time and the cost. The log has the tool, the
   request's ID and the error. Neither is made from the question or the answer, but an error that a tool wrote itself is logged as it is.
 - **A change of models in the middle of an answer.** The models are checked before each step that can see such words, not during one.
