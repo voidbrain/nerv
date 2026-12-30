@@ -38,10 +38,12 @@ const known = new WeakMap<DatabaseSync, KeeperRepairs>();
 export function repairSteps(
   db: DatabaseSync,
   allowed: () => string[],
+  /** `autoRepair`; off, only what a queue holds goes on. */
+  on: () => boolean = () => true,
 ): { first(): WorkGraphNode[]; note(step: string): string | undefined } {
   const repairs = known.get(db) ?? new KeeperRepairs(db, new KeeperStore(db));
   known.set(db, repairs);
-  return { first: () => repairs.nodes(allowed()), note: (step) => repairs.note(step) };
+  return { first: () => repairs.nodes(allowed(), on()), note: (step) => repairs.note(step) };
 }
 
 /** The planner's newest proposals; null before its first round. */

@@ -347,7 +347,7 @@ export class KeeperRepairs {
    * The repairs as steps of the queues, before all other work: at most `REPAIRS_AT_ONCE`, one a project. One that is over
    * while a queue still holds it reads as done, so that the queue lets it go.
    */
-  nodes(repos: readonly string[]): WorkGraphNode[] {
+  nodes(repos: readonly string[], starts = true): WorkGraphNode[] {
     const out: WorkGraphNode[] = [];
     const taken = new Set<string>();
     const held = (r: Repair) => this.queued(r)?.state === 'open';
@@ -358,7 +358,7 @@ export class KeeperRepairs {
         (a, b) => Number(b.held) - Number(a.held) || KINDS.indexOf(a.r.kind) - KINDS.indexOf(b.r.kind) || a.r.n - b.r.n,
       );
     for (const { r, held } of live) {
-      if (!held && (taken.has(r.repo) || taken.size >= REPAIRS_AT_ONCE)) continue;
+      if (!held && (!starts || taken.has(r.repo) || taken.size >= REPAIRS_AT_ONCE)) continue;
       // What was skipped or done waits here for its answer to be judged.
       if (!held && this.queued(r)) continue;
       taken.add(r.repo);

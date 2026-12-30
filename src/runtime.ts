@@ -688,7 +688,8 @@ export class Runtime implements StoreApi {
     return this.healthDb!;
   }
   askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
-  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds); // F-256-T13: the queues take them before other steps
+  private repairs = () =>
+    repairSteps(this.laneDb(), this.codingRepoIds, () => !this.home || readConfig(this.home).autoRepair !== false);
   private codingRepoIds = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
   roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds()); // F-256-T15

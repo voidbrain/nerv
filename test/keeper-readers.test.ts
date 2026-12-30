@@ -11,7 +11,7 @@ import { outcomeReading } from '../src/keeper-outcomes.ts';
 import { cloneReadings, folderReading, keeperReaders } from '../src/keeper-readers.ts';
 import { finishedFolders } from '../src/finished-folders.ts';
 import { looksAt } from '../src/keeper-duties.ts';
-import { idlePrReading, type Reading } from '../src/keeper.ts';
+import { type Reading } from '../src/keeper.ts';
 import { gitProject, run } from './fixtures/git-project.ts';
 
 const found = (r: Reading | undefined) => (r && 'found' in r ? r.found : assert.fail(`not read: ${JSON.stringify(r)}`));

@@ -17,8 +17,6 @@ import { Ledger } from '../src/ledger.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { NO_PLACE, placesForJobs } from '../src/places.ts';
 import { repairSteps } from '../src/keeper-tasks.ts';
-import { KEEPERS_SCHEDULE } from '../src/duty-types.ts';
-import { Schedules } from '../src/schedules.ts';
 import { PrReviews } from '../src/pr-reviews.ts';
 import { BesideJobs } from '../src/queue-beside.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -362,20 +360,21 @@ test('a service that the updater looks after is no finding; one whose update fai
   assert.equal(updaterHas(w.db, 'oven'), false);
 });
 
-test('pausing the keepers’ schedule stops new repairs; one a queue holds goes on', () => {
+test('with repairs switched off none is offered; one a queue holds goes on', () => {
   const w = world();
-  w.found.keep('alpha', { 'main-ci': { found: [{ subject: 'ci', what: 'CI is red.', clears: 'x' }] } }, new Date());
-  w.found.keep('beta', { 'main-ci': { found: [{ subject: 'ci', what: 'CI is red.', clears: 'x' }] } }, new Date());
+  const red = { 'main-ci': { found: [{ subject: 'ci', what: 'CI is red.', clears: 'x' }] } };
+  for (const project of ['alpha', 'beta']) w.found.keep(project, red, new Date());
   w.repairs.settle(new Date());
-  const offered = () =>
-    repairSteps(w.db, () => ['alpha', 'beta'])
+  const offered = (on: boolean) =>
+    repairSteps(
+      w.db,
+      () => ['alpha', 'beta'],
+      () => on,
+    )
       .first()
       .map((n) => n.id);
-  const job = { kind: 'check', check: 'project-keepers' } as const;
-  const schedules = new Schedules(w.db);
-  schedules.keepOwn(KEEPERS_SCHEDULE, { name: 'x', job, when: { hourly: { minute: 5 } }, timeZone: 'UTC' }, new Date());
-  assert.deepEqual(offered(), ['alpha:K-001-T01', 'beta:K-002-T01']);
+  assert.deepEqual(offered(true), ['alpha:K-001-T01', 'beta:K-002-T01']);
+  assert.deepEqual(offered(false), []);
   w.queues.freeze(1, ['alpha:K-001-T01'], new Date());
-  schedules.pause(KEEPERS_SCHEDULE);
-  assert.deepEqual(offered(), ['alpha:K-001-T01']);
+  assert.deepEqual(offered(false), ['alpha:K-001-T01']);
 });
