@@ -1,6 +1,7 @@
 // B-441-T04: a queue whose every open step waits on another repository's work, a failing check or an owner decision
 // is paused by NERV with that reason, and resumes by itself when the cause clears; the owner's Pause or Stop stays.
-// Invented data.
+// F-185-T50 (requirement changed, owner 2026-12-30): the supervisor no longer pauses such a queue; it puts the steps
+// aside and the next batch starts (the last describe). Invented data.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
@@ -128,24 +129,26 @@ describe('B-441-T04 nervHold', () => {
   });
 });
 
-// Review of #1907: a held queue was never reported idle or stuck, and its hold had no notice and no time limit. Across
-// the join: queue store → supervisor pass → hold → notice, status and health, with quiet hours 23:00-08:00 (UTC here).
-describe('B-441-T04 a held queue tells the owner and turns stuck when the hold lasts', () => {
-  it('says the hold once after quiet hours, is stuck after 2 hours, and resumes when the cause clears', async () => {
-    const A1 = 'alpha:F-001-T01';
-    const B9 = 'beta:F-009-T01';
+// F-185-T50 (owner 2026-12-30: "it should never have stopped the whole queue"; it replaces the hold of B-441-T04 and
+// review of #1907). Across the join: queue store → supervisor pass → steps put aside → next freeze.
+describe('F-185-T50 a batch whose every step waits is put aside, and the queue goes on', () => {
+  const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+  const A1 = 'alpha:F-001-T01';
+  const B9 = 'beta:F-009-T01';
+  const A2 = 'alpha:F-002-T01';
+
+  it('puts the steps aside with their reason, is not paused, and the next batch takes them back once the wait is over', async () => {
     const db = new DatabaseSync(':memory:');
     const queues = new QueueStore(db);
-    let clock = new Date('2030-01-08T23:30:00Z');
-    let prereq = node(B9);
-    let count = 1;
+    const clock = new Date('2030-01-08T10:30:00Z');
+    let graph = [node(A1, { dependsOn: [B9] }), node(B9, { category: 'owner-check' })];
     const cards: { id: string; args: StartBatchCard }[] = [];
     const notes: string[] = [];
     const starts: string[] = [];
     const supervisor = new QueueSupervisor({
       db,
-      settings: () => ({ queues: count }),
-      nodes: async () => [node(A1, { dependsOn: [B9] }), prereq],
+      settings: () => ({ queues: 1 }),
+      nodes: async () => graph,
       repos: () => ['alpha'],
       queueRunner: () => DEFAULT_QUEUE_RUNNER,
       localModel: () => undefined,
@@ -161,7 +164,6 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
         return { state: 'running', jobId: 'job-1' };
       },
       notify: (message) => notes.push(message),
-      quiet: (at) => at.getUTCHours() >= 23 || at.getUTCHours() < 8,
       now: () => clock,
     });
     queues.freeze(1, [A1], clock);
@@ -172,44 +174,26 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
       'ap-1',
     );
     await supervisor.tick();
-    const status = () => supervisor.status()[0]!;
-    assert.match(status().held!, /beta:F-009-T01/);
-    assert.equal(status().state, 'paused');
-    // F-276-T08: the queue's history names who paused it; NERV's own hold is never the owner's pause.
-    const said = () => ({
-      ...db.prepare('SELECT state, reason_en, reason_it FROM queue_state_changes ORDER BY id DESC LIMIT 1').get(),
-    });
-    assert.deepEqual(said(), {
-      state: 'paused',
-      reason_en: 'paused by NERV: waits on beta:F-009-T01',
-      reason_it: 'in pausa da NERV: aspetta beta:F-009-T01',
-    });
-    assert.deepEqual(notes, [], 'quiet hours hold the notice');
-    clock = new Date('2030-01-09T01:00:00Z');
-    await supervisor.tick();
-    assert.equal(supervisor.health()[0]!.state, 'waiting', 'a hold under 2 hours is waiting, not stuck, not working');
-    assert.equal(supervisor.health()[0]!.noEnd, null, 'B-505-T02: a hold within its limit is no Stuck one');
-    clock = new Date('2030-01-09T08:05:00Z');
-    await supervisor.tick();
-    assert.equal(notes.length, 1, 'said at the first pass after quiet hours');
-    assert.match(notes[0]!, /^Q-01 .*beta:F-009-T01/);
-    assert.equal(status().state, 'stuck', 'a hold past 2 hours is stuck');
-    const h = supervisor.health()[0]!;
-    assert.equal(h.state, 'idle');
-    assert.deepEqual(h.causes, ['prerequisite']);
-    assert.match(h.wait!, /beta:F-009-T01/);
-    assert.equal(h.since, '2030-01-08T23:30:00.000Z', 'since the hold began');
-    assert.equal(h.noEnd, 'stuck', 'B-505-T02: nothing says when it ends');
-    await supervisor.tick();
-    assert.equal(notes.length, 1, 'once per hold spell');
-    prereq = node(B9, { state: 'done' });
-    await supervisor.tick();
-    assert.deepEqual(starts, [A1], 'the cause cleared: the queue starts its step');
-    assert.equal(supervisor.health()[0]!.state, 'working', 'working while its job runs');
-    assert.equal(status().held, null);
-    assert.equal(supervisor.health()[0]!.noEnd, null);
-    count = 0;
-    await supervisor.tick();
-    assert.equal(supervisor.health()[0]!.noEnd, 'drain', 'B-505-T02: above the count, its running job is its last');
+    const status = supervisor.status()[0]!;
+    assert.equal(status.held, null, 'not shown as paused');
+    assert.notEqual(status.state, 'paused');
+    assert.deepEqual(
+      queues.current(1)!.steps.map((s) => [s.step, s.state, s.note]),
+      [[A1, 'skipped', `put aside: waits on ${B9}`]],
+    );
+    assert.equal(queues.grants.get(1, 1)!.state, 'ended');
+    assert.deepEqual(starts, []);
+    // Nothing changed: the next freeze leaves the step aside and says so.
+    queues.sweep(1, 'skipped', 'invented');
+    queues.report(1, REPORT);
+    assert.equal(queues.next(1, graph, clock).frozen, false);
+    // The wait is over: the step comes back by itself in the next batch.
+    graph = [node(A1, { dependsOn: [B9] }), node(B9, { state: 'done' })];
+    const again = queues.next(1, graph, clock);
+    assert.ok(again.frozen && again.batch!.steps.some((s) => s.step === A1), again.note);
+  });
+
+  it('a batch with one step that can still run is not put aside', async () => {
+    assert.equal(nervHold([A1, A2], [node(A1, { dependsOn: [B9] }), node(B9), node(A2)]), null);
   });
 });

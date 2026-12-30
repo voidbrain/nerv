@@ -1345,10 +1345,10 @@ describe('B-449-T04 mixed waits, the refreeze loop and the seen marks', () => {
     node(C1),
   ];
 
-  // Decision: the hold wins. One step waits on another repository's planned work, which can still finish, so the batch
-  // is paused by NERV (read again each pass) rather than ended with that step skipped; B-449-T01 ends a batch only
-  // when every open step awaits verification.
-  it('a planned cross-repository wait and an awaiting-verification wait hold the batch whole, nothing skipped', async () => {
+  // F-185-T50 (requirement changed, owner 2026-12-30: "it should never have stopped the whole queue"; it replaces
+  // B-441-T04's hold): every open step waits on another repository's work or on a verification, so NERV puts them
+  // aside with their reason and ends the batch, for the next to freeze; the queue is not paused.
+  it('a planned cross-repository wait and an awaiting-verification wait are put aside, and the batch ends', async () => {
     const h = harness({ queues: 1, nodes: mixed() });
     h.queues.freeze(1, [A1, A2]);
     await h.supervisor.tick();
@@ -1356,13 +1356,30 @@ describe('B-449-T04 mixed waits, the refreeze loop and the seen marks', () => {
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
     const st = h.status(1);
-    assert.equal(st.held, st.wait);
-    assert.match(st.held!, /^paused by NERV: waits on /);
-    assert.equal(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.equal(st.held, null, 'a queue that waits is not shown as paused');
+    assert.notEqual(st.state, 'paused');
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'ended');
     assert.deepEqual(
-      h.queues.current(1)!.steps.map((s) => s.state),
-      ['open', 'open'],
+      h.queues.current(1)!.steps.map((s) => [s.step, s.state, s.note]),
+      [
+        [A1, 'skipped', 'put aside: waits on beta:F-002-T01 to be verified (merged in #5)'],
+        [A2, 'skipped', 'put aside: waits on gamma:F-003-T01'],
+      ],
     );
+  });
+
+  it('a step put aside for a wait comes back once the wait is over (a skip of the owner stays out: B-445-T01 above)', async () => {
+    const h = harness({ queues: 1, nodes: mixed() });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    assert.equal(h.queues.next(1, mixed()).frozen, false, 'nothing changed: the steps stay aside');
+    const over = mixed().map((n) => (n.id === C1 ? ({ ...n, status: 'done', state: 'done' } as WorkGraphNode) : n));
+    const r = h.queues.next(1, over);
+    assert.ok(r.frozen && r.batch!.steps.some((s) => s.step === A2), r.note);
   });
 
   it('a batch ended on an unverified prerequisite freezes nothing again while the graph is unchanged', async () => {
