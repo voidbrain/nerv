@@ -8,6 +8,7 @@ import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
+import { CommonSettingsRefused } from '../src/common-settings.ts';
 import { makeServer } from '../src/server.ts';
 import { SETTINGS_WORDS } from '../src/settings-view.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -46,6 +47,7 @@ const FIT = (/** @type {number} */ extra) => `(() => {
   return out;
 })()`;
 const SHOW_DONE = { en: 'Show done', it: 'Mostra fatti' };
+const USE_COMMON = { en: 'Remove own value', it: 'Togli il valore proprio' };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
@@ -57,6 +59,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       cpSync(resolve('dist/web/browser'), root, { recursive: true });
       const store = new Store(':memory:', undefined, { home });
       let schedule = { brief: '07:30', timeZone: 'Europe/Rome', channelFreshSeconds: 90 };
+      let common = {
+        main: false,
+        mainBase: 'NERV-01',
+        head: { epoch: 1, seq: 2 },
+        settings: /** @type {Record<string, unknown>} */ ({
+          'brief.at': { value: '07:30', from: 'common', issuer: 'NERV-01', seq: 2 },
+          timeZone: { value: 'Europe/Rome', from: 'base' },
+        }),
+      };
       let refuse = '';
       const w = SETTINGS_WORDS[language];
       Object.assign(store, {
@@ -64,6 +75,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         setScheduleSettings: (patch) => {
           if (refuse) throw new Error(refuse);
           return (schedule = { ...schedule, .../** @type {object} */ (patch) });
+        },
+        commonSettings: async () => common,
+        clearCommonOverride: async (key) => {
+          if (key !== 'timeZone') throw new CommonSettingsRefused(400, 'not_allowed', 'not allowed');
+          schedule = { ...schedule, timeZone: 'Europe/Berlin' };
+          common = {
+            ...common,
+            settings: {
+              ...common.settings,
+              timeZone: { value: 'Europe/Berlin', from: 'common', issuer: 'NERV-01', seq: 2 },
+            },
+          };
+          return { key: 'timeZone', cleared: true, value: 'Europe/Berlin', from: 'common', issuer: 'NERV-01', seq: 2 };
         },
         reloadModels: async () => ({ roles: {} }),
       });
@@ -257,6 +281,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(store.workshopViews().get().showDone, true);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-settings-panel')), { violations: [], undecided: [] }, 'axe');
+          // F-110-T09: a Bricks button stands next to the setting marked "this base" (never a "common" one) and restores the common value.
+          assert.equal(await evaluate(`!!${panel}.querySelector('[data-clear-override="brief.at"]')`), false);
+          assert.equal(
+            await evaluate(`${panel}.querySelector('bx-button[data-clear-override="timeZone"]')?.textContent.trim()`),
+            USE_COMMON[language],
+          );
+          await evaluate(`${panel}.querySelector('bx-button[data-clear-override="timeZone"] button').click()`);
+          await until(
+            `${field('timeZone')}.value === 'Europe/Berlin' && !${panel}.querySelector('[data-clear-override="timeZone"]')`,
+            10000,
+          );
+          await says(w.cleared(ZONE[language]));
           for (const width of [390, 320]) {
             await page('Emulation.setDeviceMetricsOverride', {
               width,

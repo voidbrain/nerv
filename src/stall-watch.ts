@@ -5,6 +5,7 @@
  * The readers: green PRs through gh, the Harness lander's lock (merge-when-green, F-141-T01: every lander, a
  * session's or NERV's, holds it), and the Land and Add to train cards waiting on the owner. Plain TypeScript.
  */
+import type { RoleTimes } from './role-times.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ import {
   movedLine,
   movedMessage,
   MOVES_AGAIN,
-  stallLine,
+  stallLines,
   stallMessage,
   STALL_NOTICES_SCHEMA,
   type StallInput,
@@ -196,6 +197,15 @@ export interface StallCheck {
   now?: Date;
 }
 
+const asStall = ({ key, kind, since, what, repo, night }: StallRow) => ({
+  key,
+  kind,
+  since,
+  what,
+  night,
+  ...(repo ? { repo } : {}),
+});
+
 /**
  * One check: scan, keep, and say every stall now due in one notice; the keys said. A failed notice is tried again.
  * B-441-T02: a said idle or queue stall that clears is told once in its own notice (not while held by quiet hours).
@@ -230,21 +240,9 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   const kept = due.filter((r) => !pushed.includes(r));
   const say = (rows: typeof due) =>
     stallMessage(
-      rows.map((r) =>
-        stallLine(
-          {
-            key: r.key,
-            kind: r.kind,
-            since: r.since,
-            what: r.what,
-            ...(r.repo ? { repo: r.repo } : {}),
-            night: r.night,
-          },
-          c.language,
-          { now, timeZone: c.timeZone },
-        ),
-      ),
+      stallLines(rows.map(asStall), c.language, { now, timeZone: c.timeZone }).map((l) => l.line),
       c.language,
+      rows.every((r) => r.kind === 'overdue'),
     );
   if (kept.length) {
     await c.record?.(say(kept));
@@ -290,24 +288,14 @@ export function stallsView(
   { now, timeZone }: { now: Date; timeZone: string },
 ): StallsView {
   return {
-    stalls: ledger
-      .open()
-      .filter((r) => r.raised !== null)
-      .map((r) => ({
-        key: r.key,
-        line: stallLine(
-          {
-            key: r.key,
-            kind: r.kind,
-            since: r.since,
-            what: r.what,
-            ...(r.repo ? { repo: r.repo } : {}),
-            night: r.night,
-          },
-          language,
-          { now, timeZone },
-        ),
-      })),
+    stalls: stallLines(
+      ledger
+        .open()
+        .filter((r) => r.raised !== null)
+        .map(asStall),
+      language,
+      { now, timeZone },
+    ),
   };
 }
 
@@ -388,6 +376,8 @@ export const landerLockDir = (): string =>
   join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'merge-when-green');
 
 export interface StallSources {
+  /** F-256-T15: the last run of each role. */
+  roles?: () => Promise<RoleTimes>;
   db: DatabaseSync;
   graph: () => Promise<LiveIndexGraphView>;
   jobs: () => Promise<CodingJobSummary[]>;
@@ -439,6 +429,7 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     // No landings table yet.
   }
   const health = await s.health().catch(() => null);
+  const roles = (await s.roles?.().catch(() => null)) ?? (s.roles ? null : undefined);
   return {
     now,
     timeZone,
@@ -453,5 +444,6 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     health: health?.state === 'ready' ? health.projects : null,
     queues: s.queueHealth?.() ?? [],
     updater: s.updater?.() ?? null,
+    ...(roles === undefined ? {} : { roles }),
   };
 }

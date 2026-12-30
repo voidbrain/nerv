@@ -290,7 +290,7 @@ test('B-416: the suite with coverage runs in its own job and the required valida
 // file runs exactly once.
 for (const [name, script, total] of /** @type {const} */ ([
   ['tests-shard', 'test:coverage', 4],
-  ['windows-shard', 'test:windows-ci', 3],
+  ['windows-shard', 'test:windows-ci', 4],
 ]))
   test(`B-444-T14: ${name} runs every test file once and keeps the two Gauntlet files on different shards`, () => {
     const start = workflow.indexOf(`\n  ${name}:\n`);

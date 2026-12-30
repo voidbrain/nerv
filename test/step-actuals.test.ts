@@ -124,7 +124,7 @@ test('F-258-T10: a quiet time is three hours in which nothing ran and nothing me
 
 test('F-258-T10: the middle ratio is by kind and size with its samples; too few give none', () => {
   const sample = (id: string, estimate: number, mergeHours: number) => ({
-    id,
+    kind: id.startsWith('B') ? 'bug' : 'feature',
     estimate,
     mergeHours,
     workingHours: 0.5,
@@ -153,6 +153,9 @@ test('F-258-T10: a project whose steps close without real hours is a finding unt
   assert.ok('found' in reading);
   assert.match(reading.found[0]!.what, /^3 of the 5 steps closed in the last 14 days/);
   assert.deepEqual(hoursReading(five([[], [], [measured], [measured], [said]]), now), { found: [] });
+  // The project's own file says why for the steps closed up to its day.
+  assert.deepEqual(hoursReading(five([[], [], [], [], []]), now, '2030-03-18'), { found: [] });
+  assert.ok('found' in hoursReading(five([[], [], [], [], []]), now, '2030-03-17'));
 });
 
 test('F-258-T10: few steps, old ones, open ones and the owner’s do not make the finding', () => {

@@ -39,7 +39,8 @@ fs.writeFileSync = (path, ...rest) => {
     fs.writeFileSync = real;
     syncBuiltinESMExports();
     real(signals.read, 'read');
-    for (let i = 0; i < 80 && !fs.existsSync(signals.saved); i++) sleep(25);
+    // By the clock: a busy Mac makes each wait longer, and B gives up after 3 s.
+    for (const until = Date.now() + 2000; Date.now() < until && !fs.existsSync(signals.saved);) sleep(25);
   }
   return real(path, ...rest);
 };

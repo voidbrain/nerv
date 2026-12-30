@@ -39,7 +39,6 @@ import { EVA_CLASS_SPECS, admitEvaJob, type EvaAdmissionRequest } from './eva-cl
 import { runToolsProcessInEva03 } from './eva-runner.ts';
 import { EvaPool, defaultEvaLimits } from './eva-pool.ts';
 import { EvaJobs, runEva03Durably } from './eva-jobs.ts';
-
 import { recordPromotion } from './milestones.ts';
 import { SeatPool } from './seat-pool.ts';
 import { parseFleetImport } from './fleet.ts';
@@ -78,7 +77,6 @@ import {
 } from './engine-lifecycle.ts';
 
 import { runtimeBom } from './bom.ts';
-
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { formatQueuedMessage } from './request-queue.ts';
@@ -86,7 +84,6 @@ import { requestLanguage } from './misato.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readPrices } from './model-usage.ts';
 import { DatabaseSync } from 'node:sqlite';
-
 import { OWNER_SOURCE, Store } from './store.ts';
 import { argsHash } from './ledger.ts';
 import { formatDevices, matchDevice, type DeviceInfo } from './device-book.ts';
@@ -136,15 +133,15 @@ import { effects, patternOf, defaultPolicy, type Effect } from './policy.ts';
 import { TelegramApi, diagnoseNoStart, startChats, telegramBase } from './telegram.ts';
 
 import { baseKey, fingerprint } from './kaji.ts';
-
 import { builtinToolDescriptors } from './executors.ts';
-
 import { cloudBudgetLine, monthStart, type CloudSpend } from './cloud-budget.ts';
 import { cloudCategoriesReport } from './cloud-privacy.ts';
 import { detectOllama, modelsReport, ollamaUrlOf, parseRoleSet, planModels, type ModelChange } from './model-setup.ts';
 import { writeModels } from './model-setup-store.ts';
 import { runPilotChoice } from './pilot-choice-cli.ts';
 import { agentCommand } from './cli-agent.ts';
+import { LandingRounds, landingText } from './landing-rounds.ts';
+import { reviewCommand } from './cli-review.ts';
 
 export interface CliCommandContext {
   readSecret: (prompt: string) => Promise<string>;
@@ -171,7 +168,11 @@ export async function tryRunCliCommand(
   home: string,
   ctx: CliCommandContext,
 ): Promise<boolean> {
-  if (command === 'engines') {
+  if (command === 'landing') {
+    const store = new Store(databasePath(home), readScrolls(home), { home });
+    console.log(landingText(new LandingRounds(store.db).view()));
+    store.close();
+  } else if (command === 'engines') {
     const action = (args[0] ?? 'status') as EngineLifecycleAction | 'reconcile';
     const specFlag = args.indexOf('--spec');
     const specPath = specFlag >= 0 ? args[specFlag + 1] : undefined;
@@ -420,10 +421,12 @@ export async function tryRunCliCommand(
     } finally {
       store.close();
     }
-  } else if (command === 'agent') {
+  } else if (command === 'agent' || command === 'review') {
     let store: Store | undefined;
+    const open = () => (store = new Store(databasePath(home)));
     try {
-      console.log(agentCommand(args, () => (store = new Store(databasePath(home))).outsideAgents()));
+      if (command === 'agent') console.log(agentCommand(args, () => open().outsideAgents()));
+      else console.log(reviewCommand(args, () => open().prThreads.reviews));
     } finally {
       store?.close();
     }
@@ -460,13 +463,12 @@ export async function tryRunCliCommand(
     const sub = args[0] ?? 'list';
     const store = new Store(databasePath(home), readScrolls(home), { home });
     try {
+      const lang = ctx.flag('--lang') === 'it' ? 'it' : 'en';
       if (sub === 'list') {
         console.log(JSON.stringify(store.batteries.list(), null, 2));
       } else if (sub === 'status') {
-        const lang = ctx.flag('--lang') === 'it' ? 'it' : 'en';
         console.log(formatBatteryStateLines(store.batteries.list(), lang));
       } else if (sub === 'due') {
-        const lang = ctx.flag('--lang') === 'it' ? 'it' : 'en';
         console.log(formatDueResistancePrompt(store.batteries.dueResistanceChecks(), lang));
       } else if (sub === 'resistance' && args[1] && args[2]) {
         console.log(JSON.stringify(store.batteries.recordResistance(args[1], args.slice(2).join(' ')), null, 2));
@@ -475,13 +477,11 @@ export async function tryRunCliCommand(
       } else if (sub === 'add' && args[1]) {
         const packNumber = Number(args[1]);
         const series = ctx.flag('--series');
-        const brand = ctx.flag('--brand') ?? 'Generic';
         const cellFlag = ctx.flag('--cells');
         const typeFlag = ctx.flag('--type');
         const cells = cellFlag ? Number(cellFlag) : Number(/(\d+)s/i.exec(typeFlag ?? '')?.[1] ?? 6);
         const batteryType = typeFlag ?? `LiPo ${cells}S`;
         const capacityMah = Number(ctx.flag('--mah') ?? 1300);
-        const purchaseDate = ctx.flag('--date') ?? new Date().toISOString().slice(0, 10);
         const resFlag = ctx.flag('--resistance');
         const initialResistanceMohm = resFlag
           ? resFlag
@@ -492,11 +492,11 @@ export async function tryRunCliCommand(
         const created = store.batteries.register({
           packNumber,
           ...(series ? { series, seriesColor: series } : {}),
-          brand,
+          brand: ctx.flag('--brand') ?? 'Generic',
           batteryType,
           cellCount: cells,
           capacityMah,
-          purchaseDate,
+          purchaseDate: ctx.flag('--date') ?? new Date().toISOString().slice(0, 10),
           ...(initialResistanceMohm ? { initialResistanceMohm } : { allowPendingResistance: true }),
         });
         console.log(JSON.stringify(created, null, 2));
@@ -1776,11 +1776,11 @@ export async function tryRunCliCommand(
       console.log(JSON.stringify(current, null, 2));
     } else if (mode === 'on' || mode === 'off') {
       const channel = ctx.flag('--channel') ?? current.channels[0] ?? 'main';
-      const target = ctx.flag('--target') ?? current.targets[0] ?? config.base.id;
+      const target = ctx.flag('--target') ?? current.targets.find((t) => !t.includes(':')) ?? config.base.id;
       const next = setUpdatePolicy(home, {
         enabled: mode === 'on',
         channels: mode === 'on' ? [channel] : current.channels,
-        targets: mode === 'on' ? [target] : current.targets,
+        targets: mode === 'on' ? [target, ...current.targets.filter((t) => t.includes(':'))] : current.targets,
         ...(mode === 'on' ? { acceptedAt: current.acceptedAt ?? new Date().toISOString() } : {}),
         ...(current.schedule ? { schedule: current.schedule } : {}),
       });

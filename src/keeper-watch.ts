@@ -6,7 +6,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { localClock } from './brief.ts';
 import { KeeperStore, type KeeperProject, type ProjectReadings } from './keeper.ts';
-import { looksAt } from './keeper-duties.ts';
+import { KEEPERS_SCHEDULE, looksAt } from './keeper-duties.ts';
 import { KEEPER_CHECK, Schedules } from './schedules.ts';
 
 export interface KeeperReaders {
@@ -16,7 +16,6 @@ export interface KeeperReaders {
   look(project: string, options: { night: boolean }): Promise<ProjectReadings>;
 }
 
-const OWN_SCHEDULE = 'nerv:project-keepers';
 const AT_MINUTE = 30;
 /** The nightly look is the first one after this local hour. */
 const NIGHT_FROM_MINUTES = 2 * 60;
@@ -44,7 +43,7 @@ export class KeeperWatch {
   /** Does the look that is due, or that of the projects whose main moved. Only the active main base calls it. */
   async tick(now = new Date()): Promise<void> {
     const own = this.schedules.keepOwn(
-      OWN_SCHEDULE,
+      KEEPERS_SCHEDULE,
       {
         name: 'Project keepers',
         job: { kind: 'check', check: KEEPER_CHECK },
@@ -53,7 +52,7 @@ export class KeeperWatch {
       },
       now,
     );
-    const due = this.schedules.runs().filter((r) => r.scheduleId === OWN_SCHEDULE && r.state === 'pending');
+    const due = this.schedules.runs().filter((r) => r.scheduleId === KEEPERS_SCHEDULE && r.state === 'pending');
     if (due.length) {
       const { projects: named, complete } = await this.readers.projects();
       if (complete) this.store.only(named);
@@ -92,7 +91,7 @@ export class KeeperWatch {
         duties.filter((d) => d.look === 'hourly' || night).map((d) => [d.id, { unread }]),
       ) as ProjectReadings;
     }
-    this.store.keep(project, readings, now);
+    this.store.keep(project, readings, now, main);
     if (main) this.mains.set(project, main);
   }
 

@@ -68,6 +68,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         // The face stands once on the chip.
         for (const [, , meta] of chips) assert.doesNotMatch(meta, /🧑|🤔/u);
+        // The dock's panel scrolls (F-261-T01): the hint under its steps is read whole, not cut at the panel's edge.
+        await evaluate(`document.querySelector('[data-panel="unplanned"] .bx-dock-body').scrollTop = 1e4`);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(
           await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),

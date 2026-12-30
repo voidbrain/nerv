@@ -5,7 +5,7 @@ import { readConfig } from './config.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { forgetOutboxArgs } from './store-kaji-outbox.ts';
 import { watchQuiet, watchQuietEnd, type ScheduleStart, type Watch, type WatchWork } from './watch.ts';
-import { KEEPER_CHECK, Schedules, type RunContext } from './schedules.ts';
+import { OWN_CHECKS, Schedules, type RunContext } from './schedules.ts';
 import { drainNotices } from './drain-notices.ts';
 
 /** A request or a check costs nothing, so no limit stops it. With no share known a code job only waits (F-256-T11). */
@@ -54,8 +54,8 @@ export class StoreWatch {
 
   /**
    * F-256-T03: what is due on the schedules starts as a read-only run beside the watches' own, one run at a time as
-   * they are. A run's end, from the watch's side, frees its schedule. Code jobs start in F-256-T11. F-256-T12: the
-   * keepers' look is written only, for the plain code that does it (src/keeper-watch.ts).
+   * they are. A run's end, from the watch's side, frees its schedule. Code jobs start in F-256-T11. F-256-T12: a
+   * check of NERV's own is written only, for the code that does it (src/keeper-watch.ts, src/researcher.ts).
    */
   private startSchedules(now: Date): void {
     const { schedules } = this;
@@ -67,7 +67,7 @@ export class StoreWatch {
         if (
           d.outcome === 'started' &&
           d.job.kind !== 'code' &&
-          !(d.job.kind === 'check' && d.job.check === KEEPER_CHECK)
+          !(d.job.kind === 'check' && OWN_CHECKS.includes(d.job.check))
         )
           starts.push({
             schedule: d.schedule,

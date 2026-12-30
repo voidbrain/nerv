@@ -50,9 +50,9 @@ describe('F-164-T13 selectionTotals', () => {
   ];
   it('splits agent and owner hours over the open picked steps, with the latest forecast end', () => {
     const ends = [
-      { id: a, endHigh: 2_000 },
-      { id: b, endHigh: 5_000 },
-      { id: e, endHigh: 9_000 },
+      { id: a, workEndHigh: 2_000 },
+      { id: b, workEndHigh: 5_000 },
+      { id: e, workEndHigh: 9_000 },
     ];
     assert.deepEqual(selectionTotals(nodes, [a, b, c, d], ends), {
       steps: 3,

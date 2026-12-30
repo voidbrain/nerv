@@ -1,8 +1,8 @@
 /**
  * F-191-T01 (owner 2026-12-09: "an alert 'no agent running / available, ... xx not executed / since'"): what stalls
- * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 1 h, B-454-T04), green PRs
- * with no lander (30 min), a queue set for a time, or the night queue, that did not start (1 h), and an overdue
- * procedure (at once). Each names what waits and since when; the ledger (src/stall-watch.ts) says each once and drops
+ * unseen, the pure parts. The stalls: ready agent steps with no agent running (said after 1 h, B-454-T04), green PRs
+ * with no lander (30 min), a queue set for a time, or the night queue, that did not start (1 h), an overdue
+ * procedure (at once), and a role that is late, stuck or not proven (90 min). Each names what waits and since when; the ledger (src/stall-watch.ts) says each once and drops
  * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
  * Plain TypeScript.
  */
@@ -17,10 +17,13 @@ import { agentCanStart, inProgress, liveClaim, type WorkGraphNode } from './live
 import { awaitsVerification } from './queues.ts';
 import type { QueueHealth } from './queue-idle.ts';
 import type { UpdaterStatus } from './updater-status.ts';
+import { overdueDetail, overdueLines } from './overdue-words.ts';
 import { projectName } from './running-agents.ts';
+import { roleLine, roleStalls } from './role-stalls.ts';
+import type { RoleTimes } from './role-times.ts';
 import type { ProjectHealth } from './workshop-health.ts';
 
-export type StallKind = 'idle' | 'no-lander' | 'queue' | 'overdue' | 'update';
+export type StallKind = 'idle' | 'no-lander' | 'queue' | 'overdue' | 'update' | 'role';
 
 /**
  * The stall ledger (src/stall-watch.ts). F-191-T18: a replicated coordinator table, so every Store makes it: a new
@@ -45,6 +48,8 @@ export interface Stall {
 }
 
 export interface StallInput {
+  /** F-256-T15: the last run of each role; null when it could not be read. */
+  roles?: RoleTimes | null;
   now: Date;
   timeZone: string;
   /** The work graph; null when it cannot be read. */
@@ -90,6 +95,8 @@ export const STALL_AFTER_MS: Record<StallKind, number> = {
   overdue: 0,
   // B-441-T10: an uncertain self-update is said at once; it already waited out the updater's silence.
   update: 0,
+  // F-256-T15: the keepers look once an hour, so the next look can still bring its proof.
+  role: 90 * MIN,
 };
 /** A queue agent that said it started this long ago and never ended is not taken as running. */
 const QUEUE_AGENT_STALE_MS = 12 * HOUR;
@@ -196,23 +203,26 @@ export function scanStalls(input: StallInput): StallScan {
       what: [...updater.reasons, ...updater.recovery],
     });
 
+  if (input.roles === null) unread.push('role:');
+  else stalls.push(...roleStalls(input.roles ?? { roles: {}, duties: {} }));
+
   if (input.health === null) unread.push('overdue:');
   else
     for (const p of input.health) {
       const overdue = [
-        ...p.reviews.filter((r) => r.overdue).map((r) => ({ kind: r.kind, since: r.due })),
+        ...p.reviews.filter((r) => r.overdue).map((r) => ({ what: [r.kind], since: r.due })),
         // B-454-T03: CI overdue while a train or lander of that repository runs is not a stall.
         ...(p.activities ?? [])
           .filter((a) => a.state === 'overdue' && !(a.kind === 'ci' && input.landers.has(p.repo)))
-          .map((a) => ({ kind: a.kind, since: a.next })),
+          .map((a) => ({ what: [a.kind, ...overdueDetail(a)], since: a.since ?? a.runs?.[0]?.last ?? a.next })),
       ];
       for (const o of overdue)
         stalls.push({
-          key: `overdue:${p.repo}:${o.kind}`,
+          key: `overdue:${p.repo}:${o.what[0]}`,
           kind: 'overdue',
           repo: p.repo,
           ...(o.since ? { since: o.since } : {}),
-          what: [o.kind],
+          what: o.what,
         });
     }
   return { stalls, unread };
@@ -229,7 +239,7 @@ const list = (what: readonly string[], language: DateLanguage) =>
     ? what.join(', ')
     : `${what.slice(0, SHOWN).join(', ')} ${language === 'it' ? `e altri ${what.length - SHOWN}` : `and ${what.length - SHOWN} more`}`;
 
-/** One stall in a line, naming what waits and since when. */
+/** One stall in a line, naming what waits and since when; a late procedure's words are in src/overdue-words.ts. */
 export function stallLine(
   stall: Stall & { since: string },
   language: DateLanguage,
@@ -247,9 +257,10 @@ export function stallLine(
       if (stall.key.startsWith('idle:queue:')) {
         const [wait, action] = stall.what;
         const q = stall.key.slice('idle:queue:'.length);
+        const does = action ? ` NERV ${action}.` : '';
         return it
-          ? `${queueName(Number(q))} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
-          : `${queueName(Number(q))} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
+          ? `${queueName(Number(q))} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}.${does}`
+          : `${queueName(Number(q))} starts nothing since ${when}: ${wait || 'no reason known'}.${does}`;
       }
       return it
         ? `Nessun agente al lavoro da ${when}: ${n} ${n === 1 ? 'passo pronto aspetta' : 'passi pronti aspettano'} (${what}).`
@@ -266,9 +277,31 @@ export function stallLine(
       return it
         ? `L'aggiornamento di NERV è incerto da ${when}. NERV non lo rilascia da solo; per ripristinare: ${stall.what.join(' · ')}`
         : `NERV's self-update is uncertain since ${when}. NERV does not release it; to recover: ${stall.what.join(' · ')}`;
+    case 'role':
+      return roleLine(stall.what, when, language);
     case 'overdue':
-      return it ? `${project}: ${what} in ritardo dal ${when}.` : `${project}: ${what} overdue since ${when}.`;
+      return overdueLines([stall], language, { now, timeZone })[0]!.line;
   }
+}
+
+/** B-648: the stalls' lines in their order; the late procedures with one reason are one line, at the place of the first. */
+export function stallLines(
+  stalls: readonly (Stall & { since: string })[],
+  language: DateLanguage,
+  options: { now: Date; timeZone: string },
+): { key: string; line: string }[] {
+  const late = stalls.filter((s) => s.kind === 'overdue');
+  const other = (s: Stall & { since: string }) => ({ key: s.key, line: stallLine(s, language, options) });
+  const first = stalls.findIndex((s) => s.kind === 'overdue');
+  if (first < 0) return stalls.map(other);
+  return [
+    ...stalls.slice(0, first).map(other),
+    ...overdueLines(late, language, options),
+    ...stalls
+      .slice(first)
+      .filter((s) => s.kind !== 'overdue')
+      .map(other),
+  ];
 }
 
 /** F-191-T16: the stalls said, each in a line, as Your turn reads them (GET /api/stalls). */
@@ -311,7 +344,11 @@ export function movedMessage(lines: readonly string[], language: DateLanguage): 
   );
 }
 
-/** Every stall said in one check, in one message: one push. */
-export function stallMessage(lines: readonly string[], language: DateLanguage): string {
-  return [language === 'it' ? 'Niente si muove:' : 'Nothing is moving:', ...lines.map((l) => `• ${l}`)].join('\n');
+/** Every stall said in one check, in one message: one push. B-648: `late` when it holds late procedures only. */
+export function stallMessage(lines: readonly string[], language: DateLanguage, late = false): string {
+  const it = language === 'it';
+  return [
+    late ? (it ? 'In ritardo:' : 'Late:') : it ? 'Niente si muove:' : 'Nothing is moving:',
+    ...lines.map((l) => `• ${l}`),
+  ].join('\n');
 }

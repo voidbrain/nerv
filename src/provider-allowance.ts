@@ -6,6 +6,7 @@
  * provider with no landed work or no weekly window reads "allowance unknown" and puts no cap. Plain TypeScript, no I/O.
  */
 import type { CodingJobSummary } from './coding-job-output.ts';
+import { doneHours } from './real-hours.ts';
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { UsageProvider } from './usage-allowance.ts';
 import { runRows, type RunSettings } from './queue-runs.ts';
@@ -34,13 +35,14 @@ export function nearlyUsed(agent: string, usage: readonly UsageProvider[], now: 
 
 /**
  * Agent hours landed in the last 7 days by provider: each agent step closed or implemented then counts its actual
- * hours (else its estimate) for the agent of the newest coding job on it; a step no NERV job ran counts for Claude (most
+ * hours (else its estimate by the measured `ratio`) for the agent of the newest coding job on it; a step no NERV job ran counts for Claude (most
  * steps land from sessions outside NERV, and an unnamed queue runs Claude).
  */
 export function landedByProvider(
   nodes: readonly WorkGraphNode[],
   jobs: readonly Pick<CodingJobSummary, 'repoId' | 'stepId' | 'agent' | 'billing' | 'started'>[],
   now: number,
+  ratio = 1,
 ): Record<string, number> {
   const newest = new Map<string, (typeof jobs)[number]>();
   for (const j of jobs) {
@@ -55,7 +57,7 @@ export function landedByProvider(
     if (!Number.isFinite(landed) || landed < now - WEEK || landed > now) continue;
     const job = newest.get(n.id);
     const provider = job ? providerOf(job.agent, job.billing) : DEFAULT_AGENT;
-    if (provider) out[provider] = Math.round(((out[provider] ?? 0) + (n.actualHours ?? n.agentHours ?? 0)) * 10) / 10;
+    if (provider) out[provider] = Math.round(((out[provider] ?? 0) + doneHours(n, ratio)) * 10) / 10;
   }
   return out;
 }

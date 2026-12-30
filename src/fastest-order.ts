@@ -5,7 +5,7 @@
  * for a goal only, never as the default order (🚦 Coordinator:B-020 keeps the area order with blockers pulled forward).
  * Plain TypeScript, no I/O.
  */
-import { isoDay, stepHours, type Forecast } from './forecast.ts';
+import { isoDay, landsHigh, stepHours, type Forecast } from './forecast.ts';
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { orderItemOf } from './workshop-order.ts';
 import type { Positions } from './workshop-positions.ts';
@@ -65,7 +65,7 @@ export function inGoal(n: WorkGraphNode, goal: FastestGoal): boolean {
 /** The days the goal's last open step lands sooner with the proposal (negative: later), one decimal. */
 export function goalDaysGained(nodes: readonly WorkGraphNode[], goal: FastestGoal, before: Forecast, after: Forecast) {
   const ids = new Set(nodes.filter((n) => inGoal(n, goal)).map((n) => n.id));
-  const end = (f: Forecast) => Math.max(0, ...f.items.filter((i) => ids.has(i.id)).map((i) => i.endHigh));
+  const end = (f: Forecast) => Math.max(0, ...f.items.filter((i) => ids.has(i.id)).map(landsHigh));
   return oneDecimal((end(before) - end(after)) / DAY);
 }
 
@@ -171,7 +171,7 @@ export function daysGained(before: Forecast, after: Forecast): AreaGain[] {
     const out = new Map<string, number>();
     for (const i of f.items) {
       const ref = `${i.id.slice(0, i.id.indexOf(':'))}:${i.area}`;
-      out.set(ref, Math.max(out.get(ref) ?? 0, i.endHigh));
+      out.set(ref, Math.max(out.get(ref) ?? 0, landsHigh(i)));
     }
     return out;
   };

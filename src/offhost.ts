@@ -40,6 +40,8 @@ export interface BackupConfig {
   /** F-062-T06: enrolled bases whose copies this base stores (it cannot read them). */
   accept?: string[];
   keep?: number;
+  /** F-136-T02: after how many days a restore of each backup is tried again (1 to 365, default 30). */
+  drillDays?: number;
 }
 
 export const COPY_KEEP = 7;
@@ -144,10 +146,10 @@ function baseIds(value: unknown, what: string): string[] | undefined {
  */
 export function validateBackup(value: unknown, home: string): BackupConfig {
   const usage =
-    'Invalid backup: {"publicKey": "<from backup keygen>", "copies": ["/absolute/folder"], "peers": ["NERV-02"], "accept": ["NERV-01"], "keep": 7}.';
+    'Invalid backup: {"publicKey": "<from backup keygen>", "copies": ["/absolute/folder"], "peers": ["NERV-02"], "accept": ["NERV-01"], "keep": 7, "drillDays": 30}.';
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(usage);
   const v = value as Record<string, unknown>;
-  if (Object.keys(v).some((k) => !['publicKey', 'copies', 'peers', 'accept', 'keep'].includes(k)))
+  if (Object.keys(v).some((k) => !['publicKey', 'copies', 'peers', 'accept', 'keep', 'drillDays'].includes(k)))
     throw new Error(usage);
   const raw = v.copies ?? [];
   if (!Array.isArray(raw) || raw.length > 4 || raw.some((c) => typeof c !== 'string' || !isAbsolute(c)))
@@ -161,19 +163,26 @@ export function validateBackup(value: unknown, home: string): BackupConfig {
   }
   const peers = baseIds(v.peers, 'peers'),
     accept = baseIds(v.accept, 'accept');
-  if (!copies.length && !peers && !accept) throw new Error(usage);
+  if (!copies.length && !peers && !accept && v.drillDays === undefined) throw new Error(usage);
   if (copies.length || peers) {
     if (typeof v.publicKey !== 'string') throw new Error(usage);
     publicKeyObject(v.publicKey);
   } else if (v.publicKey !== undefined) throw new Error(usage);
-  if (v.keep !== undefined && (!Number.isInteger(v.keep) || (v.keep as number) < 1 || (v.keep as number) > 365))
-    throw new Error('Invalid backup: keep is a whole number of copies from 1 to 365.');
+  for (const [name, of] of [
+    ['keep', 'copies'],
+    ['drillDays', 'days'],
+  ] as const) {
+    const n = v[name];
+    if (n !== undefined && (!Number.isInteger(n) || (n as number) < 1 || (n as number) > 365))
+      throw new Error(`Invalid backup: ${name} is a whole number of ${of} from 1 to 365.`);
+  }
   return {
     ...(typeof v.publicKey === 'string' ? { publicKey: v.publicKey } : {}),
     copies,
     ...(peers ? { peers } : {}),
     ...(accept ? { accept } : {}),
     ...(v.keep !== undefined ? { keep: v.keep as number } : {}),
+    ...(v.drillDays !== undefined ? { drillDays: v.drillDays as number } : {}),
   };
 }
 

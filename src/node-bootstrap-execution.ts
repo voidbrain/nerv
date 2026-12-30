@@ -1,5 +1,6 @@
 import { canonical, publicKeyFrom } from './kaji.ts';
 import { bootstrapPlan, type BootstrapPlan } from './node-bootstrap.ts';
+import { REMOTE_GIT_EXITS, REMOTE_GIT_PROGRAM } from './remote-git.ts';
 import { runNodeCommand, sshInspectionRequest, type CommandRunner } from './node-inspection.ts';
 export type BootstrapState = 'completed' | 'uncertain' | 'refused' | 'busy' | 'absent' | 'released';
 export interface BootstrapReceipt {
@@ -49,7 +50,9 @@ const owns=()=>{const value=resource();if(!value||value.digest!==digest||value.n
 const progress=value=>tx(()=>{owns();store(value);});
 const safeDir=dir=>{const relative=path.relative(os.homedir(),dir);if(!relative||relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))throw Error('unsafe-path');let current=os.homedir();for(const part of relative.split(path.sep)){current=path.join(current,part);if(fs.existsSync(current)&&fs.lstatSync(current).isSymbolicLink())throw Error('symlink-path');}};
 const preflight=()=>{safeDir(p.checkout);safeDir(p.home);if(fs.existsSync(p.checkout)||fs.existsSync(p.home)||!p.additionalProfile&&fs.existsSync(path.join(os.homedir(),'.nerv','config.json')))throw Error('existing-installation');for(const dir of [p.checkout,p.home])if(!fs.statSync(path.dirname(dir)).isDirectory())throw Error('parent-directory-missing');};
-const execute=(id,program,args,cwd,env,capture=false)=>{steps.push(id+':started');progress(result('uncertain','step-running'));if(id==='clone')fs.mkdirSync(p.checkout,{mode:0o700});if(id==='initialize')fs.mkdirSync(p.home,{mode:0o700});const out=cp.spawnSync(program,args,{cwd,env,stdio:capture?['ignore','pipe','ignore']:'ignore',encoding:'utf8',timeout:240000,maxBuffer:16384,windowsHide:true});if(out.status!==0||out.error)throw Error('step-failed:'+id);steps[steps.length-1]=id+':completed';progress(result('uncertain','between-steps'));return (out.stdout||'').trim();};
+const execute=(id,program,args,cwd,env,capture=false,more={})=>{steps.push(id+':started');progress(result('uncertain','step-running'));if(id==='clone')fs.mkdirSync(p.checkout,{mode:0o700});if(id==='initialize')fs.mkdirSync(p.home,{mode:0o700});const out=cp.spawnSync(program,args,{cwd,env,stdio:capture?['ignore','pipe','ignore']:'ignore',encoding:'utf8',timeout:240000,maxBuffer:16384,windowsHide:true,...more});if(out.status!==0||out.error)throw Error('step-failed:'+id);steps[steps.length-1]=id+':completed';progress(result('uncertain','between-steps'));return (out.stdout||'').trim();};
+// A clone or a fetch goes through the program of src/remote-git.ts, which ends all that git started at its limit.
+const remoteGit=(id,args,env)=>execute(id,process.execPath,['--input-type=module','-',JSON.stringify({limitMs:240000,watchStdin:false,win:process.platform==='win32',taskkill:'taskkill',...REMOTE_GIT_EXITS,args})],undefined,env,false,{input:REMOTE_GIT_PROGRAM,stdio:['pipe','ignore','ignore'],timeout:250000});
 const openJournal=write=>{
  const stat=fs.lstatSync(root),marker=path.join(root,'owner.json');if(!stat.isDirectory()||stat.isSymbolicLink()||!fs.existsSync(marker)||fs.lstatSync(marker).isSymbolicLink()||fs.statSync(marker).size>256)throw Error('unsafe-journal-root');const owner=JSON.parse(fs.readFileSync(marker,'utf8'));if(owner.version!==1||owner.kind!=='nerv-bootstrap-journal')throw Error('unrecognized-journal');
  const file=path.join(root,'journal.sqlite');if(!fs.existsSync(file)&&!write)return;
@@ -80,8 +83,8 @@ try{
  const accepted=tx(()=>{const cached=load();if(cached)return {cached};if(resource())return {busy:true};preflight();nonce=crypto.randomUUID();owned=true;db.prepare('INSERT INTO bootstrap_resource VALUES(1,?,?,?)').run(digest,process.pid,nonce);store(result('uncertain','accepted-before-effects'));return {accepted:true};});
  if(accepted.cached)return accepted.cached;if(accepted.busy)return result('busy','bootstrap-resource-held');
  const allowed=['PATH','HOME','USER','USERPROFILE','HOMEDRIVE','HOMEPATH','SYSTEMROOT','WINDIR','TEMP','TMP','LANG','LC_ALL'];const env=Object.fromEntries(allowed.filter(key=>process.env[key]!==undefined).map(key=>[key,process.env[key]]));const runtimeEnv={...env,NERV_HOME:p.home};
- execute('clone','git',['clone','--no-checkout','--','https://github.com/voidbrain/nerv.git',p.checkout],undefined,env);
- execute('fetch-pinned-commit','git',['-C',p.checkout,'fetch','--depth=1','origin',p.source.revision],undefined,env);
+ remoteGit('clone',['clone','--no-checkout','--','https://github.com/voidbrain/nerv.git',p.checkout],env);
+ remoteGit('fetch-pinned-commit',['-C',p.checkout,'fetch','--depth=1','origin',p.source.revision],env);
  execute('checkout-pinned-commit','git',['-C',p.checkout,'checkout','--detach',p.source.revision],undefined,env);
  if(execute('verify-source','git',['-C',p.checkout,'rev-parse','HEAD'],undefined,env,true)!==p.source.revision)throw Error('source-revision-differs');
  const declared=JSON.parse(fs.readFileSync(path.join(p.checkout,'shared','node-bootstrap.json'),'utf8'));if(declared.version!==1||(declared.initNoModelSetup!==true||declared.freshInit!==true))throw Error('source-protocol-differs');
@@ -103,7 +106,8 @@ export function bootstrapRequest(
 ) {
   if (!['apply', 'status', 'release'].includes(mode)) throw Error('Invalid bootstrap operation.');
   const input = JSON.stringify({ plan, mode, reason, confirmedStopped });
-  const script = `const input=${input};const receipt=(()=>{${TARGET_BOOTSTRAP}})();process.stdout.write(JSON.stringify(receipt));`;
+  const git = `const REMOTE_GIT_PROGRAM=${JSON.stringify(REMOTE_GIT_PROGRAM)},REMOTE_GIT_EXITS=${JSON.stringify(REMOTE_GIT_EXITS)};`;
+  const script = `const input=${input};${git}const receipt=(()=>{${TARGET_BOOTSTRAP}})();process.stdout.write(JSON.stringify(receipt));`;
   const request =
     plan.inspection.transport === 'local'
       ? { program: process.execPath, args: ['--input-type=commonjs', '-'], timeoutMs: 900000, maxBytes: 32768 }

@@ -87,7 +87,7 @@ const WHY: Partial<Record<string, WordKey>> = {
       @if (editing()) {
         <bx-code-view data-testid="fv-editor" [label]="t().feCode + ': ' + path()" [fileName]="x.name" [code]="start()" [editable]="!saving()" [selectionBar]="send" [labels]="barName()" (codeChange)="draft.set($event)" />
       } @else {
-        <bx-code-view data-testid="fv-code" [label]="path()" [fileName]="x.name" [code]="x.text" [selectionBar]="send" [labels]="barName()" />
+        <bx-code-view data-testid="fv-code" [label]="path()" [fileName]="x.name" [code]="x.text" [line]="line()" [selectionBar]="send" [labels]="barName()" />
       }
     }
   `,
@@ -141,6 +141,8 @@ export class FileWindow {
   protected readonly barName = computed(() => ({ selectedLines: SELECTION_WORDS[this.language.lang()].selected }));
   readonly place = input.required<string>();
   readonly path = input.required<string>();
+  /** F-216-T15: line to reveal and mark when opened from a failure place; null otherwise. */
+  readonly line = input<number | null>(null);
   /** The window it stands in, which asks here before it takes the file away. */
   readonly window = input('');
   /** F-174-T86: this file, to be opened in the Database window. */

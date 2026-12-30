@@ -14,6 +14,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const node = (repo, id, extra = {}) => ({
@@ -57,6 +58,7 @@ for (const [language, says] of /** @type {const} */ ([
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
+          ...measuredSteps(),
           node('alpha', 'F-001-T02', { placement: 3, areaRank: 0 }),
           node('alpha', 'F-001-T01', { state: 'done', remainingHours: 0, areaRank: 0 }),
           node('alpha', 'B-002-T01', { placement: 1, areas: ['speed'], area: 'speed', areaRank: 1 }),

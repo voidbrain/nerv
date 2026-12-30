@@ -3,6 +3,8 @@
 // with its counts, the CI of its main and how old the reading is; a line opens its rules with what stands behind each. A
 // project that cannot be read says so, and the page is all green only when every project is. Italian and English; axe
 // clean; phone width. Neutral invented data. NERV_SHOTS names a folder that keeps the pictures.
+// F-256-T15: the Roles section after it: a line per role of src/keeper-duties.ts with what it does, who does it, and when
+// it was last seen done or that it is open; an open one is never green, and times that cannot be read are said.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,12 +13,16 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { DUTIES, ROLES } from '../src/keeper-duties.ts';
 import { ruleId } from '../tools/check-rules.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { rulesClones } from './fixtures/rules-clones.ts';
 
+/** A year is named only when it is another one: the test says none. */
+const SINCE = `${new Date().getFullYear()}-12-28T12:00:00.000Z`;
 const AXE = axeRun('[data-testid="sm-sec-rules"]', {});
+const AXE_ROLES = axeRun('[data-testid="sm-sec-roles"]', {});
 const CHECKED = 'Every lamp has a **switch**, and `npm test` presses it.';
 const JUDGED = 'A lamp suits its room.';
 // A long answer is cut in its cell and whole in its tip, so the rule keeps the width.
@@ -39,6 +45,39 @@ for (const [language, words] of /** @type {const} */ ([
       ci: 'Green, ',
       age: '5 min ago',
       kinds: ['Open step', 'Check', 'A person decides'],
+      roles: {
+        filled: 'Filled',
+        open: 'Open',
+        part: 'Part open',
+        late: 'Late',
+        unknown: 'Not known',
+        unproven: 'Not proven',
+        trouble: 'failed · since 28 Dec',
+        nobody: 'Nobody yet',
+        read: '1 of 3 projects',
+        partly: 'Partly',
+        stuck: 'Stuck',
+        done: 'done',
+        found: 'found 2',
+        does: 'What it does:',
+        failed: 'When each role was last done could not be read.',
+        step: 'Open the step',
+        never: 'Never:',
+        why: 'Automatic landing is off',
+        limit: 'Late after 3 hours without it.',
+        reach: { lander: 'Each project', dispatcher: 'Each machine', kaji: 'All projects', reviewer: 'Each change' },
+        when: { scheduler: 'All the time', kaji: 'Every week', owner: 'At an event' },
+        held: {
+          dispatcher: 'Refused without it',
+          coordinator: 'Late is a finding',
+          misato: 'Late is a finding',
+          kaji: 'Not built',
+        },
+        day: 'Repairs in the last 24 hours, in every project: 12 of at most 12, 10.8 of at most 40 million tokens. The rest waits for the next day. The next may start on ',
+        places: 'At work now: 3 of 5 places. Coding jobs 2, of which repairs 1 (at most 3); reviews 1 (at most 2).',
+        count: 'Open: 4 · Part open: 6 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 6',
+        outside: 'With what belongs to no project:',
+      },
     },
   ],
   [
@@ -55,6 +94,46 @@ for (const [language, words] of /** @type {const} */ ([
       ci: 'Verde, ',
       age: '5 min fa',
       kinds: ['Passo aperto', 'Controllo', 'Decide una persona'],
+      roles: {
+        filled: 'Coperto',
+        open: 'Aperto',
+        part: 'Aperto in parte',
+        late: 'In ritardo',
+        unknown: 'Non noto',
+        unproven: 'Non provato',
+        trouble: 'non riuscito · dal giorno 28 dic',
+        nobody: 'Ancora nessuno',
+        read: 'letti 1 su 3',
+        partly: 'In parte',
+        stuck: 'Bloccato',
+        done: 'fatto',
+        found: 'trovati 2',
+        does: 'Che cosa fa:',
+        failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
+        step: 'Apri il passo',
+        never: 'Mai:',
+        why: 'L’integrazione automatica è spenta',
+        limit: 'In ritardo dopo 3 ore senza.',
+        reach: {
+          lander: 'Ogni progetto',
+          dispatcher: 'Ogni macchina',
+          kaji: 'Tutti i progetti',
+          reviewer: 'Ogni modifica',
+        },
+        when: { scheduler: 'Sempre', kaji: 'Ogni settimana', owner: 'A un evento' },
+        held: {
+          dispatcher: 'Ferma il lavoro',
+          coordinator: 'Avvisa se tarda',
+          misato: 'Avvisa se tarda',
+          kaji: 'Da costruire',
+        },
+        day: 'Riparazioni nelle ultime 24 ore, in ogni progetto: 12 su al massimo 12, 10,8 milioni di token su al massimo 40. Il resto aspetta il giorno dopo. La prossima può partire il ',
+        places:
+          'Al lavoro ora: 3 posti su 5. Job di codice 2, di cui riparazioni 1 (al massimo 3); revisioni 1 (al massimo 2).',
+        count:
+          'Aperto: 4 · Aperto in parte: 6 · Bloccato: 1 · Non provato: 1 · In parte: 1 · In ritardo: 1 · Non noto: 1 · Coperto: 6',
+        outside: 'Con quello che non è di nessun progetto:',
+      },
     },
   ],
 ])) {
@@ -81,9 +160,31 @@ for (const [language, words] of /** @type {const} */ ([
     fixture.commit('beta', files({ by: 'open', step: 'F-001-T01' }, 1));
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
-      nodes: [],
+      // The step that a role waits for, as the roles' table names it.
+      nodes: [
+        {
+          id: 'nerv:F-258-T09',
+          repo: 'nerv',
+          stepId: 'F-258-T09',
+          parent: 'F-258',
+          kind: 'step',
+          title: 'Plant what repeats',
+          status: 'planned',
+          state: 'available',
+          areas: [],
+          area: null,
+          placement: 1,
+          remainingHours: 2,
+          dependsOn: [],
+          source: { file: 'docs/work/tasks/F-258-T09.json', url: null },
+        },
+      ],
       edges: [],
-      repos: ['alpha', 'beta', 'gamma'].map((id) => ({ id, emoji: null, label: id[0]?.toUpperCase() + id.slice(1) })),
+      repos: ['alpha', 'beta', 'gamma', 'nerv'].map((id) => ({
+        id,
+        emoji: null,
+        label: id[0]?.toUpperCase() + id.slice(1),
+      })),
     });
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
@@ -108,6 +209,36 @@ for (const [language, words] of /** @type {const} */ ([
         })),
       }),
     });
+    const soon = new Date(Date.now() + 30 * 60_000).toISOString();
+    const ago = (/** @type {number} */ minutes, result = 'done', read = 3, unread = 0) => {
+      const at = new Date(Date.now() - minutes * 60_000 - 5000).toISOString();
+      return { at, result, read, unread, found: result === 'found' ? 2 : 0, next: null, since: at };
+    };
+    const roleTimes = {
+      places: {
+        limit: 5,
+        jobs: 2,
+        repairs: 1,
+        repairLimit: 3,
+        reviews: 1,
+        reviewLimit: 2,
+        day: { ran: 12, limit: 12, tokens: 10_800_000, tokenLimit: 40_000_000, full: true, next: soon },
+      },
+      roles: {
+        ...Object.fromEntries(ROLES.filter((r) => r.seen).map((r) => [r.id, ago(5)])),
+        harness: ago(5, 'partly', 1, 2),
+        project: ago(5, 'found'),
+        bricks: { ...ago(600), why: 'Automatic landing is off (config autoLand).' },
+        scheduler: { ...ago(5), next: soon },
+        // One that only wrote its start and its end, and one that hangs.
+        'coding-pilots': ago(5, 'unproven', 0),
+        'eva-machines': ago(90, 'stuck', 0),
+        researcher: { ...ago(5, 'failed', 0), since: SINCE, why: 'GitHub did not answer' },
+        owner: { at: null, result: null, read: 0, unread: 0, found: 0, next: null, since: null },
+      },
+      duties: Object.fromEntries(DUTIES.filter((d) => d.look).map((d) => [d.id, ago(5)])),
+    };
+    Object.assign(store, { roleTimes: async () => roleTimes });
     const token = 'm'.repeat(32);
     const server = makeServer(store, token, {
       webRoot: root,
@@ -125,12 +256,18 @@ for (const [language, words] of /** @type {const} */ ([
         const text = (/** @type {string} */ of) => evaluate(`${of}?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`);
         const size = (/** @type {number} */ width, /** @type {number} */ height, mobile = false) =>
           page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
-        const shot = async (/** @type {string} */ name) => {
+        const shot = async (/** @type {string} */ name, section = 'rules') => {
           if (!process.env.NERV_SHOTS) return;
-          await evaluate(`${at('sm-sec-rules')}.scrollIntoView({ block: 'start' })`);
+          await evaluate(`${at(`sm-sec-${section}`)}.scrollIntoView({ block: 'start' })`);
+          // A picture shows the colours at rest, not on their way from light to dark.
+          await until(`document.getAnimations().every((a) => a.playState !== 'running')`, 5000);
           const { data } = await page('Page.captureScreenshot', { format: 'png' });
-          writeFileSync(join(process.env.NERV_SHOTS, `rules-map-${language}-${name}.png`), Buffer.from(data, 'base64'));
+          const file = `${section}-map-${language}-${name}.png`;
+          writeFileSync(join(process.env.NERV_SHOTS, file), Buffer.from(data, 'base64'));
         };
+        const scheme = (/** @type {'light' | 'dark'} */ value) =>
+          page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+        await scheme('light');
         await size(1440, 1000);
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
@@ -191,7 +328,79 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await shot('phone');
 
-        // All green only once nothing is open; Refresh reads main again.
+        // F-256-T15: the roles, drawn from the table: what is open first, and never green.
+        await size(1440, 1000);
+        const role = (/** @type {string} */ id) => {
+          const name = ROLES.find((r) => r.id === id)?.name[language];
+          return `[...${at('ro-roles')}.querySelectorAll('tbody tr')].find((r) => r.querySelector('button')?.textContent.trim() === ${JSON.stringify(name)})`;
+        };
+        await until(`${at('ro-roles')}?.querySelectorAll('tbody tr').length === ${ROLES.length}`, 5000);
+        const said = words.roles;
+        assert.equal(await text(at('ro-places')), said.places);
+        assert.ok((await text(at('ro-day'))).startsWith(said.day), await text(at('ro-day')));
+        const drawn = await text(at('ro-roles'));
+        assert.doesNotMatch(drawn, /[A-Z]-\d{3}/, 'no record ID in the text');
+        for (const r of ROLES.filter((x) => !x.by)) {
+          const line = await text(role(r.id));
+          for (const part of [said.open, said.nobody, said.step])
+            assert.ok(line.includes(part), `${part} in "${line}"`);
+          assert.ok(!line.includes(said.filled), line);
+        }
+        for (const [id, ...parts] of [
+          ['project', said.filled, words.age, said.found],
+          ['dispatcher', said.filled, said.done],
+          ['harness', said.partly, said.read],
+          ['bricks', said.late, said.why],
+          ['owner', said.unknown],
+          ['coding-pilots', said.unproven],
+          ['eva-machines', said.stuck],
+          ['misato', said.part, said.step],
+          ['researcher', said.part, said.trouble],
+        ])
+          for (const part of parts) {
+            const line = await text(role(/** @type {string} */ (id)));
+            assert.ok(line.includes(/** @type {string} */ (part)), `${part} in "${line}"`);
+          }
+        for (const of of [said.reach, said.when, said.held])
+          for (const [id, word] of Object.entries(of))
+            assert.ok((await text(role(id))).includes(word), `${id}: ${word}`);
+        assert.equal(await text(at('ro-all')), said.count);
+        const beyond = `((t) => t.scrollWidth - t.clientWidth)(${at('ro-roles')}.querySelector('[role="region"]'))`;
+        assert.equal(await evaluate(beyond), 0, 'every column is seen at 1440 px');
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, roles');
+        await shot('desktop-light', 'roles');
+        await scheme('dark');
+        await shot('desktop-dark', 'roles');
+        await scheme('light');
+
+        // A role opens its duties, each with when it was last done.
+        await evaluate(`${role('project-keeper')}.querySelector('button').click()`);
+        const duties = DUTIES.filter((d) => d.role === 'project-keeper').length;
+        await until(`${at('ro-duties')}?.querySelectorAll(':scope tbody tr').length === ${duties}`, 5000);
+        assert.ok((await text(at('ro-never'))).startsWith(said.does));
+        for (const part of [said.never, said.outside, said.limit])
+          assert.ok((await text(at('ro-never'))).includes(part), part);
+        assert.ok((await text(at('ro-duties'))).includes(words.age));
+        assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, duties');
+        await evaluate(`${at('ro-never')}.scrollIntoView({ block: 'center' })`);
+        await shot('duties', 'roles');
+        await size(390, 844, true);
+        assert.ok(
+          await evaluate(
+            `${at('sm-sec-roles')}.getBoundingClientRect().right <= innerWidth && document.documentElement.scrollWidth <= innerWidth`,
+          ),
+          'no sideways scroll at 390 px',
+        );
+        await evaluate(`${role('project-keeper')}.querySelector('button').click()`);
+        await until(`!${at('ro-duties')}`, 5000);
+        await shot('phone-light', 'roles');
+        await scheme('dark');
+        await shot('phone-dark', 'roles');
+        await scheme('light');
+
+        // All green only once nothing is open; Refresh reads main again. Times that cannot be read are said.
+        Object.assign(store, { roleTimes: undefined });
         await size(1440, 1000);
         fixture.commit('alpha', files(checked));
         fixture.commit('beta', files(checked));
@@ -201,7 +410,17 @@ for (const [language, words] of /** @type {const} */ ([
           `${at('rm-all')}?.textContent.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(words.good)}`,
           15000,
         );
-        assert.deepEqual(errors, []);
+        await until(`!!${at('ro-failed')}`, 5000);
+        assert.ok((await text(at('ro-failed'))).includes(said.failed));
+        assert.ok((await text(role('project'))).includes(said.unknown));
+        // Its step opens in the Workshop.
+        await evaluate(`${role('kaji')}.querySelector('td:last-child button').click()`);
+        await until(`document.getElementById('wg-panel-title')?.textContent.includes('Plant what repeats')`, 5000);
+        // The one answer the page could not get is the one taken away above.
+        assert.deepEqual(
+          errors.filter((e) => !/404/.test(JSON.stringify(e))),
+          [],
+        );
       });
     } finally {
       await new Promise((done) => {

@@ -1,13 +1,18 @@
 import { CONNECTION_WORDS } from './connection-words.ts';
 import { FILE_WINDOW_WORDS } from './file-window-words.ts';
 import { HOLDS_UP_WORDS } from './holds-up-words.ts';
+import { MODEL_ROUTE_WORDS } from './model-route-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
+import { measuredWords } from './measured-words.ts';
+import { screenWords } from './terminal-screen-words.ts';
 
 export const messages = {
   it: {
     ...guardWords.it,
+    ...measuredWords.it,
+    ...screenWords.it,
     ...TERMINAL_DROP_WORDS.it,
     next: 'Pagina successiva',
     loading: 'Caricamento pagina…',
@@ -239,6 +244,7 @@ export const messages = {
     stSaved: 'Impostazioni salvate.',
     stUnsaved: 'Modifiche non salvate',
     stEveryBase: 'Salva orario e riepilogo per tutte le basi',
+    stUseCommon: 'Togli il valore proprio',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
       'Mostra i passi e le aree finiti nel Workshop, nel Riepilogo e nei lotti in corso del Fiume dei lotti; è la stessa scelta del loro interruttore.',
@@ -480,11 +486,8 @@ export const messages = {
     tmNoConversation: 'NERV non sa quale conversazione aveva qui {agent}, quindi non può continuarla.',
     tmGone: '{agent} non trova più questa conversazione. Al suo posto non se n’è aperta un’altra.',
     tmFolderGone: 'La cartella {folder} non c’è più, quindi non è partito niente.',
-    tmLeave: 'Maiusc+Esc esce dal terminale',
     tmClose: 'Chiudi',
     tmAgain: 'Collega di nuovo',
-    tmWatch: 'Un’altra vista scrive qui e decide la dimensione.',
-    tmTake: 'Scrivi qui',
     tmLost: 'Il collegamento si è interrotto. Il terminale è ancora aperto.',
     tmJoining: 'Mi ricollego al terminale…',
     tmRejoining: 'NERV si sta ricollegando ai suoi terminali. Tra poco se ne possono aprire altri.',
@@ -530,8 +533,7 @@ export const messages = {
     ...OWN_WINDOW_WORDS.it,
     ...CONNECTION_WORDS.it,
     ...HOLDS_UP_WORDS.it,
-    fwHere: 'Apri un terminale qui',
-    fwPaste: 'Incolla il suo percorso nel terminale',
+    ...MODEL_ROUTE_WORDS.it,
     dbTitle: 'Database',
     dbOpen: 'Apri un database',
     dbOpenHint: 'Parte del nome, o un percorso',
@@ -1020,7 +1022,7 @@ export const messages = {
     smGapCancel: 'Annulla',
     smGapsNotServed: 'Non letti:',
     smKinds:
-      'audit:Controllo generale|maintenance:Regole in ordine|token:Risparmia token|architecture:Rivedi l’architettura|skills:Trova skill|rule-review:Revisione delle regole|behaviour:Comportamento degli agenti|coverage:Copertura dei test|estimate-calibration:Taratura delle stime|work-usage:Misura dell’uso|backlog-freshness:Backlog aggiornato|ci:CI su main|flaky-tests:Test instabili|scheduled-workflows:Workflow programmati|security-alerts:Avvisi di sicurezza|dependency-currency:Aggiornamenti delle dipendenze|housekeeping:Branch rimasti|owner-queue:In attesa di te|order-age:Età dell’ordine|contract-versions:Versioni dei contratti|cross-project-audit:Controllo tra progetti|gap-review:Revisione delle lacune|snapshot-age:Freschezza dell’indice|suitable-models:Modelli adatti',
+      'audit:Controllo generale|maintenance:Regole in ordine|token:Risparmia token|architecture:Rivedi l’architettura|skills:Trova skill|rule-review:Revisione delle regole|behaviour:Comportamento degli agenti|coverage:Copertura dei test|estimate-calibration:Taratura delle stime|work-usage:Misura dell’uso|backlog-freshness:Passi finiti e chiusi|closing-pull-request:Pull request che chiude i passi|ci:CI su main|flaky-tests:Test instabili|scheduled-workflows:Esecuzioni programmate|security-alerts:Avvisi di sicurezza|dependency-currency:Aggiornamenti delle dipendenze|housekeeping:Branch rimasti|owner-queue:In attesa di te|order-age:Età dell’ordine|contract-versions:Versioni dei contratti|cross-project-audit:Controllo tra progetti|gap-review:Revisione delle lacune|snapshot-age:Freschezza dell’indice|suitable-models:Modelli adatti',
     smKindsHelp:
       'audit:Confronta documenti, test, accessibilità e privacy con ciò che è cambiato|maintenance:Se regole e controlli del progetto colgono ancora ciò che devono|token:Dove le sessioni degli agenti spendono più del necessario|architecture:Se struttura e decisioni passate vanno ancora bene|skills:Lavoro ripetuto che merita una skill condivisa|order-age:Da quanto l’ordine della soluzione non cambia|contract-versions:Se i progetti usano versioni compatibili dei contratti comuni|cross-project-audit:Regole e controlli che divergono tra i progetti|gap-review:Cosa manca a un progetto che gli altri hanno|snapshot-age:Da quanto l’indice ha letto i repository|suitable-models:Nuovi modelli locali e cloud adatti ai ruoli di NERV',
     smProjects: 'Progetti',
@@ -1334,14 +1336,12 @@ export const messages = {
     queuesMany: '{n} code',
     queuesWorking: '{n} al lavoro ora',
     queueRuns: 'esegue {step} ({runner})',
-    tlRatio: 'ore reali / stimate',
     // F-185-T17: each queue's batch budget and its basis, in the Timeline's info.
     tlBudget:
       'Lotto di {queue}: fino a {h} ore agente, la mediana delle ore fatte nei suoi ultimi lotti misurati ({list})',
     tlBudgetDefault:
       'Lotto di {queue}: fino a {h} ore agente, il valore predefinito finché un resoconto non registra le ore fatte',
     decimalMark: ',',
-    tlFewSamples: 'troppo pochi passi misurati',
     tlLast: 'Ultimo arrivo',
     tlReasonQueues: '{n} code: {d}, più code lo anticipano',
     tlReasonChain: '{n} code: lo stesso {d}, deciso dalla catena {chain} ({h} h)',
@@ -1733,7 +1733,6 @@ export const messages = {
     rpDay: 'Giorno',
     rpPickDay: 'Scegli un giorno per vederne sessioni e notti.',
     rpLegend: 'Luna: una notte; volto: una tua sessione. Ognuna dice a parole se è confermata o pianificata.',
-    rpWiden: 'Allarga il piano',
     rpKept: 'confermata',
     rpPlannedSlot: 'pianificata',
     rpBack: 'Indietro',
@@ -1754,7 +1753,6 @@ export const messages = {
     rvAgentsOne: '1 agente',
     rvRunQueues: '{n} code in parallelo',
     rvRunQueuesOne: '1 coda',
-    rvRunLineOpen: 'Apri il pannello Esecuzione',
     rpAssignTo: 'Assegna a…',
     rpADay: 'Un giorno…',
     rpAssign: 'Assegna',
@@ -2297,6 +2295,8 @@ export const messages = {
   },
   en: {
     ...guardWords.en,
+    ...measuredWords.en,
+    ...screenWords.en,
     ...TERMINAL_DROP_WORDS.en,
     next: 'Next page',
     loading: 'Loading page…',
@@ -2528,6 +2528,7 @@ export const messages = {
     stSaved: 'Settings saved.',
     stUnsaved: 'Unsaved changes',
     stEveryBase: 'Save the schedule and brief for every base',
+    stUseCommon: 'Remove own value',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
       'Shows finished steps and areas in the Workshop, the Summary and the running batches of the Batch river; the same choice as their switch.',
@@ -2765,11 +2766,8 @@ export const messages = {
     tmNoConversation: 'NERV does not know which conversation {agent} had here, so it cannot continue it.',
     tmGone: '{agent} no longer finds this conversation. No other one was opened instead.',
     tmFolderGone: 'The folder {folder} is no longer there, so nothing was started.',
-    tmLeave: 'Shift+Esc leaves the terminal',
     tmClose: 'Close',
     tmAgain: 'Connect again',
-    tmWatch: 'Another view types here and sets the size.',
-    tmTake: 'Type here',
     tmLost: 'The connection broke. The terminal is still open.',
     tmJoining: 'Joining the terminal again…',
     tmRejoining: 'NERV is joining its terminals again. More can be opened in a moment.',
@@ -2813,8 +2811,7 @@ export const messages = {
     ...OWN_WINDOW_WORDS.en,
     ...CONNECTION_WORDS.en,
     ...HOLDS_UP_WORDS.en,
-    fwHere: 'Open a terminal here',
-    fwPaste: 'Paste its path in the terminal',
+    ...MODEL_ROUTE_WORDS.en,
     dbTitle: 'Database',
     dbOpen: 'Open a database',
     dbOpenHint: 'Part of its name, or a path',
@@ -3300,7 +3297,7 @@ export const messages = {
     smGapCancel: 'Cancel',
     smGapsNotServed: 'Not read:',
     smKinds:
-      'audit:Health check|maintenance:Keep the rules working|token:Save tokens|architecture:Rethink the design|skills:Find skills|rule-review:Rule review|behaviour:Agent behaviour|coverage:Test coverage|estimate-calibration:Estimate calibration|work-usage:Usage measurement|backlog-freshness:Backlog up to date|ci:CI on main|flaky-tests:Flaky tests|scheduled-workflows:Scheduled workflows|security-alerts:Security alerts|dependency-currency:Dependency updates|housekeeping:Merged branches left|owner-queue:Waiting for you|order-age:Solution order age|contract-versions:Contract versions|cross-project-audit:Cross-project audit|gap-review:Gap review|snapshot-age:Index freshness|suitable-models:Suitable models',
+      'audit:Health check|maintenance:Keep the rules working|token:Save tokens|architecture:Rethink the design|skills:Find skills|rule-review:Rule review|behaviour:Agent behaviour|coverage:Test coverage|estimate-calibration:Estimate calibration|work-usage:Usage measurement|backlog-freshness:Finished steps closed|closing-pull-request:Pull request that closes steps|ci:CI on main|flaky-tests:Flaky tests|scheduled-workflows:Scheduled runs|security-alerts:Security alerts|dependency-currency:Dependency updates|housekeeping:Merged branches left|owner-queue:Waiting for you|order-age:Solution order age|contract-versions:Contract versions|cross-project-audit:Cross-project audit|gap-review:Gap review|snapshot-age:Index freshness|suitable-models:Suitable models',
     smKindsHelp:
       "audit:Checks docs, tests, accessibility and privacy against what changed|maintenance:Whether the project's rules and checks still catch what they should|token:Where agent sessions spend more than they need|architecture:Whether the structure and past decisions still fit|skills:Repeated work worth a shared skill|order-age:How long the solution order has gone unchanged|contract-versions:Whether the projects use compatible versions of shared contracts|cross-project-audit:Rules and checks that drift apart between projects|gap-review:What one project lacks that the others have|snapshot-age:How long since the index read the repositories|suitable-models:New local and cloud models that fit NERV's roles",
     smProjects: 'Projects',
@@ -3610,12 +3607,10 @@ export const messages = {
     queuesMany: '{n} queues',
     queuesWorking: '{n} running now',
     queueRuns: 'runs {step} ({runner})',
-    tlRatio: 'actual / estimated hours',
     tlBudget:
       '{queue} batch: up to {h} agent hours, the median of the hours done in its last measured batches ({list})',
     tlBudgetDefault: '{queue} batch: up to {h} agent hours, the default until a batch report records its hours done',
     decimalMark: '.',
-    tlFewSamples: 'too few measured steps',
     tlLast: 'Last landing',
     tlReasonQueues: '{n} queues: {d}, more queues bring it in',
     tlReasonChain: '{n} queues: the same {d}, set by the chain {chain} ({h} h)',
@@ -4005,7 +4000,6 @@ export const messages = {
     rpDay: 'Day',
     rpPickDay: 'Pick a day to see its sessions and nights.',
     rpLegend: 'Moon: a night; face: your session. Each says kept or planned in words.',
-    rpWiden: 'Widen the plan',
     rpKept: 'kept',
     rpPlannedSlot: 'planned',
     rpBack: 'Back',
@@ -4026,7 +4020,6 @@ export const messages = {
     rvAgentsOne: '1 agent',
     rvRunQueues: '{n} queues in parallel',
     rvRunQueuesOne: '1 queue',
-    rvRunLineOpen: 'Open the Run panel',
     rpAssignTo: 'Assign to…',
     rpADay: 'A day…',
     rpAssign: 'Assign',

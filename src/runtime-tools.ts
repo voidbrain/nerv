@@ -6,7 +6,7 @@ import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import { agentCanStart, pasteTexts, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 import { failedRead } from './live-index-cache.ts';
-import { freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
+import { CLOSE_AFTER_BATCH, freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
 import { readTaskTexts, undoableSteps, type TaskText } from './queue-undoable.ts';
 import { nextActionOf } from './step-recap.ts';
 import { decisionOptions, problemOf } from './owner-brief.ts';
@@ -492,9 +492,6 @@ const QUEUE_NEXT_DEADLINE_MS = 10_000;
 /** B-441-T09: the freeze running for each queue of a store, which a second `next` joins instead of starting another. */
 const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
 
-/** F-240-T03: the built steps a queue closes, at most, after each batch of its own work. */
-const CLOSE_AFTER_BATCH = 3;
-
 /**
  * F-185-T14: the queue's next batch, frozen from `work_graph` once its batch is closed (`QueueStore.next`); refused
  * with the reason, nothing frozen, when the work graph cannot be read. B-441-T09: one freeze per queue at a time
@@ -510,6 +507,8 @@ export async function readQueueNext(
     deadlineMs?: number;
     shipped?: ShippedReader;
     tasks?: (steps: readonly string[]) => Promise<ReadonlyMap<string, TaskText>>;
+    /** F-256-T13: the repairs of the project keepers, taken before the steps of the live index. */
+    first?: () => readonly WorkGraphNode[];
   },
   queues: QueueStore,
   queue: number,
@@ -533,7 +532,7 @@ export async function readQueueNext(
         throw new Error(
           `The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`,
         );
-      const nodes = view.graph.nodes;
+      const nodes = [...(options.first?.() ?? []), ...view.graph.nodes];
       const take = async (verify: boolean, most = Infinity): Promise<QueueNext> => {
         // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
         const ready = nodes

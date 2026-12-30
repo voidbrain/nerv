@@ -135,7 +135,7 @@ The owner answered the four questions on 2026-11-25; the sections above apply th
 
 ## Test plan for F-122-T02
 
-One test across the join, in `test/grover-alerts.test.ts`: a **fake Grover MCP server** (an HTTP server on `127.0.0.1` answering streamable HTTP JSON-RPC `initialize`, `tools/list` and `tools/call grover_alerts` from a scripted sequence of snapshots, the same pattern as F-123's `test/mcp-remote.test.ts`) → the real F-123 registry and HTTP client → the real poller and a real Store on a temporary SQLite file → **fakes** for push (the store's push fetch), Telegram (the Bot API stub of `test/telegram.test.ts`) and the inbox read back with `inboxPage`. Clock and poll ticks are driven by the test, not timers. Invented data only: room `tent-a`, probe `tank-water`, agent `agent-1`.
+One test across the join, in `test/alert-delivery.test.ts`: a **fake Grover MCP server** (an HTTP server on `127.0.0.1` answering streamable HTTP JSON-RPC `initialize`, `tools/list` and `tools/call grover_alerts` from a scripted sequence of snapshots, the same pattern as F-123's `test/mcp-remote.test.ts`) → the real F-123 registry and HTTP client → the real poller and a real Store on a temporary SQLite file → **fakes** for push (the store's push fetch), Telegram (the Bot API stub of `test/telegram.test.ts`) and the inbox read back with `inboxPage`. Clock and poll ticks are driven by the test, not timers. Invented data only: room `tent-a`, probe `tank-water`, agent `agent-1`.
 
 | # | Script | Expected |
 |---|---|---|
