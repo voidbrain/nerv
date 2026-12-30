@@ -30,6 +30,10 @@
     {
       "pr": 3078,
       "note": "repaired: green only when all is counted"
+    },
+    {
+      "pr": 3082,
+      "note": "joined with five others"
     }
   ],
   "id": "F-256-T14",
