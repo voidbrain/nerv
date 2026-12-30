@@ -33,16 +33,15 @@ export type PictureRefusal = Exclude<keyof (typeof WORDS)['en'], 'ask' | 'fetch'
 export const pictureWords = (language: Lang): Readonly<Record<keyof (typeof WORDS)['en'], string>> => WORDS[language];
 
 /** Width and height as the file's header says them, or null when it does not. */
-export function pictureSize(bytes: Buffer): { width: number; height: number } | null {
+export function pictureSize(bytes: Buffer): Size | null {
   try {
     const type = detectPhotoMime(bytes);
     if (type === 'image/png') return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
     if (type === 'image/webp') {
       const kind = bytes.toString('latin1', 12, 16);
       if (kind === 'VP8X') return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
-      if (kind === 'VP8 ') return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
-      const bits = bytes.readUInt32LE(21); // VP8L: two 14-bit sides, each less one
-      return kind === 'VP8L' ? { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 } : null;
+      if (kind === 'VP8 ') return vp8(bytes, 20);
+      return kind === 'VP8L' ? vp8l(bytes, 20) : null;
     }
     // JPEG: from one segment to the next, up to the one that starts the frame.
     for (let at = 2; type && bytes[at] === 0xff; at += 2 + bytes.readUInt16BE(at + 2)) {
@@ -57,10 +56,42 @@ export function pictureSize(bytes: Buffer): { width: number; height: number } | 
   return null;
 }
 
+type Size = { width: number; height: number };
+const vp8 = (bytes: Buffer, at: number): Size => ({
+  width: bytes.readUInt16LE(at + 6) & 0x3fff,
+  height: bytes.readUInt16LE(at + 8) & 0x3fff,
+});
+/** VP8L: two 14-bit sides, each less one. */
+const vp8l = (bytes: Buffer, at: number): Size => {
+  const bits = bytes.readUInt32LE(at + 1);
+  return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+};
+
+/** The size of each frame inside a WebP: what is drawn, whatever the file says of itself. None for another type. */
+function framesOf(bytes: Buffer): Size[] {
+  const frames: Size[] = [];
+  if (detectPhotoMime(bytes) !== 'image/webp') return frames;
+  for (let at = 12; at + 8 <= bytes.length;) {
+    const kind = bytes.toString('latin1', at, at + 4);
+    if (kind === 'VP8 ') frames.push(vp8(bytes, at + 8));
+    if (kind === 'VP8L') frames.push(vp8l(bytes, at + 8));
+    const size = bytes.readUInt32LE(at + 4);
+    at += 8 + size + (size % 2);
+  }
+  return frames;
+}
+
 /** Why this file cannot be read as a picture; undefined when it can. */
 export function refusalOf(picture: Buffer): PictureRefusal | undefined {
   if (picture.length > MAX_PICTURE_BYTES) return 'size';
   const size = pictureSize(picture);
   if (!size?.width || !size.height) return 'type';
-  return size.width * size.height > MAX_PICTURE_PIXELS ? 'size' : undefined;
+  let frames: Size[];
+  try {
+    frames = framesOf(picture);
+  } catch {
+    return 'type'; // cut short
+  }
+  if ([size, ...frames].some((s) => s.width * s.height > MAX_PICTURE_PIXELS)) return 'size';
+  return frames.every((f) => f.width === size.width && f.height === size.height) ? undefined : 'type';
 }
