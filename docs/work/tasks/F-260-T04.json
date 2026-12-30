@@ -55,6 +55,11 @@
       "step": "F-256-T53",
       "kind": "distinct",
       "why": "T53 is the source and time of every number; this one shows GitHub"
+    },
+    {
+      "step": "F-165-T02",
+      "kind": "overlaps",
+      "why": "That step shows all outside services on /full and in the doctor; this one shows GitHub beside the landers. One reading for both, src/service-status.ts"
     }
   ]
 }
