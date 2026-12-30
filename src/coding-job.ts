@@ -1294,12 +1294,14 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
  * with `git ls-remote` (fetched when missing, no ref written), and the files are the trees' difference between that tip
  * and the approved head, renames split into both paths, read as src/verified-git.ts does. Any failure to read asks too, a
- * `signal` that stops it included. B-436-T13: no call here holds the event loop.
+ * `signal` that stops it included. B-436-T13: no call here holds the event loop. `draft`: whether these guarded files may
+ * go out as a draft (B-651-T05).
  */
 export async function standingPushRefusal(
   request: Pick<CodingJobPushRequest, 'worktreePath' | 'baseBranch' | 'head' | 'remote'>,
   timeoutMs = PUSH_TIMEOUT_MS,
   signal?: AbortSignal,
+  draft?: (guarded: string[]) => Promise<boolean>,
 ): Promise<string | null> {
   const prefix = 'Not covered by the standing approval:';
   try {
@@ -1334,7 +1336,7 @@ export async function standingPushRefusal(
     const files = await changedPaths(read, tip, request.head.trim());
     const harness = await rootFile(read, tip, '.harness.json');
     const hit = protectedPushFiles(files, harness);
-    if (!hit.length) return null;
+    if (!hit.length || (await draft?.(hit))) return null;
     const shown = hit.slice(0, 5).join(', ') + (hit.length > 5 ? ` and ${hit.length - 5} more` : '');
     return `${prefix} it changes guard or harness files (${shown}).`;
   } catch {
