@@ -1,8 +1,9 @@
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { Schedules, validateSchedule, type RunContext } from '../src/schedules.ts';
-import { anotherProcess } from './fixtures/another-process.ts';
+import { beginElsewhere, tickElsewhere } from './fixtures/round-elsewhere.ts';
+import { databaseFile } from './fixtures/database-file.ts';
 
 const tz = 'Europe/Rome';
 const ctx: RunContext = {
@@ -220,8 +221,9 @@ test('F-256-T03: after days or weeks off, the latest missed run still runs late,
   );
 });
 
-test('F-256-T03: a run that a stop of NERV cut off has failed, is not begun again, and never holds the next ones', () => {
-  const db = new DatabaseSync(':memory:');
+/** A schedule of NERV's own whose first run is due, in a file that two processes open. */
+function round(t: TestContext) {
+  const db = databaseFile(t);
   const s = new Schedules(db);
   const own = {
     name: 'Round',
@@ -231,21 +233,48 @@ test('F-256-T03: a run that a stop of NERV cut off has failed, is not begun agai
   } as const;
   s.keepOwn('nerv:round', own, at('2027-06-01T12:00:00Z'));
   s.tick(at('2027-06-02T06:00:00Z'), ctx);
-  // NERV restarts before anybody began it: it is still to do.
-  const second = new Schedules(db);
-  assert.equal(second.begin('nerv:round').due.length, 1);
-  assert.equal(second.begin('nerv:round').due.length, 1, 'the one at work may try again');
-  // The scheduler is another part of the same NERV: it holds the next turn for the one at work.
-  assert.equal(new Schedules(db).tick(at('2027-06-03T06:00:00Z'), ctx)[0]!.outcome, 'skipped');
-  // It restarts again, in the middle. The scheduler comes first, and the next turn is not lost.
-  anotherProcess(db);
-  const third = new Schedules(db);
-  assert.equal(third.tick(at('2027-06-04T06:00:00Z'), ctx)[0]!.outcome, 'started');
-  const { due, cut } = third.begin('nerv:round');
+  return { db, s };
+}
+
+test('F-256-T03: the scheduler of another process leaves a round at work alone, and it ends well', (t) => {
+  const { db, s } = round(t);
+  const { due } = s.begin('nerv:round');
+  assert.equal(due.length, 1);
+  assert.equal(s.begin('nerv:round').due.length, 1, 'the one at work may try again');
+  // As NERV is built: the scheduler looks from a process of its own, again and again. It holds the next turn.
+  const did = tickElsewhere(db, '2027-06-02T06:01:00Z', '2027-06-02T06:02:00Z', '2027-06-03T06:00:00Z');
+  assert.deepEqual(did, ['skipped']);
+  assert.equal(s.runs()[0]!.state, 'pending');
+  assert.equal(s.finishRun('nerv:round', due[0]!.slot, 'done'), true);
+  assert.deepEqual([s.runs()[0]!.state, s.runs()[0]!.reason], ['done', null]);
+});
+
+test('F-256-T03: a run whose process has ended has failed, is not begun again, and holds no later turn', async (t) => {
+  const { db, s } = round(t);
+  const other = await beginElsewhere(db, 'nerv:round');
+  t.after(() => other.ends());
+  assert.equal(other.begun, 1);
+  // Two NERVs, as during an update: neither takes the other's round, nor fails it.
+  assert.deepEqual(s.begin('nerv:round'), { due: [], cut: [] });
+  assert.equal(s.tick(at('2027-06-03T06:00:00Z'), ctx)[0]!.outcome, 'skipped');
+  assert.equal(s.runs()[0]!.state, 'pending');
+  await other.ends();
+  // The scheduler comes first, and the next turn is not lost.
+  assert.equal(s.tick(at('2027-06-04T06:00:00Z'), ctx)[0]!.outcome, 'started');
+  const { due, cut } = s.begin('nerv:round');
   assert.deepEqual([due.map((r) => r.slot), cut.length], [['2027-06-04T06:00:00.000Z'], 1]);
-  assert.deepEqual([third.runs()[0]!.state, third.begin('nerv:round').cut.length], ['failed', 0]);
-  third.finishRun('nerv:round', due[0]!.slot, 'done');
-  assert.deepEqual([third.runs().at(-1)!.state, third.runs().at(-1)!.reason], ['done', null]);
+  assert.deepEqual([s.runs()[0]!.state, s.begin('nerv:round').cut.length], ['failed', 0]);
+});
+
+test('F-256-T03: a round of which nobody can tell whether it goes on is left, and that is said once', (t) => {
+  const { db } = round(t);
+  const said = t.mock.method(console, 'error', () => {});
+  db.exec("UPDATE schedule_runs SET reason='begun by 1 2', created='2020-01-01T00:00:00.000Z'");
+  const s = new Schedules(db, () => null);
+  for (const day of ['03', '04', '05']) s.tick(at(`2027-06-${day}T06:00:00Z`), ctx);
+  assert.equal(s.runs()[0]!.state, 'pending');
+  assert.equal(said.mock.callCount(), 1);
+  assert.match(String(said.mock.calls[0]!.arguments[0]), /Round.*cannot be read/);
 });
 
 test('F-256-T03: resuming a schedule that is not paused loses no missed run', () => {

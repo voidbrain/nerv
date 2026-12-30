@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CodingJobHistory } from '../src/coding-job-history.ts';
@@ -125,8 +125,6 @@ const does = (what) => fs.existsSync(open + '.' + what);
 const off = (when) => does('off-' + when) && fs.writeFileSync(${JSON.stringify(join(root, 'config.json'))}, '{"autoEstimate":false}');
 if (a[0] === 'api') {
   if (a[1].includes('.harness-claims.json') && does('claims')) process.stdout.write(fs.readFileSync(open + '.claims', 'utf8'));
-  else if (/\\/commits\\/[0-9a-f]{40}$/.test(a[1]))
-    process.stdout.write(require('node:child_process').execFileSync('git', ['log', '-1', '--format=%B', a[1].split('/').pop()], { cwd: ${JSON.stringify(github)} }));
   else { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); }
 } else if (a[1] === 'list') {
   if (a.includes('--head') && does('unread')) { process.stderr.write('no answer'); process.exit(1); }
@@ -150,6 +148,7 @@ else { if (does('keep-report')) fs.copyFileSync(${JSON.stringify(report)}, ${JSO
   );
   chmodSync(join(bin, 'gh'), 0o755);
   const saved = join(root, 'proposal.json');
+  const pushed = join(root, 'estimates/pushed-branches.json');
   const sources = ['--clones', clones, '--db', nerv, '--index', index];
   const temp = join(root, 'temp');
   mkdirSync(temp);
@@ -170,6 +169,7 @@ else { if (does('keep-report')) fs.copyFileSync(${JSON.stringify(report)}, ${JSO
   const branches = () => git(github, 'branch', '--format=%(refname:short)').trim().split('\n');
   return {
     root,
+    pushed,
     temp,
     report,
     run,
@@ -402,18 +402,20 @@ test('F-258-T10: a claim that ran out holds no step', (t) => {
   assert.equal(w.run().projects[0].pr, 41);
 });
 
-/** A branch as the weekly run pushes it, on GitHub only. */
-const left = (
-  /** @type {ReturnType<typeof world>} */ w,
-  /** @type {string} */ name,
-  title = 'docs: new hours for 1 open steps, from the real hours of closed ones',
-) =>
-  w.git(
-    w.github,
-    'update-ref',
-    `refs/heads/${name}`,
-    w.git(w.github, 'commit-tree', 'main^{tree}', '-p', 'main', '-m', title).trim(),
-  );
+/** A branch on GitHub with one commit of its own. @param {ReturnType<typeof world>} w @param {string} name */
+const branchAt = (w, name) => {
+  const sha = w.git(w.github, 'commit-tree', 'main^{tree}', '-p', 'main', '-m', TITLE).trim();
+  w.git(w.github, 'update-ref', `refs/heads/${name}`, sha);
+  return sha;
+};
+const TITLE = 'docs: new hours for 1 open steps, from the real hours of closed ones';
+/** One that a run which was cut off pushed, and wrote down. @param {ReturnType<typeof world>} w @param {string} name */
+const left = (w, name) => {
+  const book = existsSync(w.pushed) ? JSON.parse(readFileSync(w.pushed, 'utf8')) : { relay: {} };
+  book.relay[name] = [branchAt(w, name)];
+  mkdirSync(dirname(w.pushed), { recursive: true });
+  writeFileSync(w.pushed, JSON.stringify(book));
+};
 const OLD = 'estimate/new-hours-2020-03-03';
 
 test('F-258-T10: a branch goes only when GitHub says that it has no pull request', (t) => {
@@ -445,6 +447,12 @@ test('F-258-T10: a pull request that GitHub opened without an answer keeps its b
   writeFileSync(`${none.open}.down`, '');
   writeFileSync(`${none.open}.unread`, '');
   assert.deepEqual([none.run().projects[0].pr, none.branches().length], [null, 2]);
+  // It is written down with its commit, so a later run can look again; an open one is not.
+  const at = none.git(none.github, 'rev-parse', none.branches()[0] ?? '').trim();
+  assert.deepEqual(Object.values(JSON.parse(readFileSync(none.pushed, 'utf8')).relay), [[at]]);
+  const fine = world(t);
+  fine.run();
+  assert.deepEqual(JSON.parse(readFileSync(fine.pushed, 'utf8')), {});
 });
 
 test('F-258-T10: the number is in the report as soon as the pull request is open', (t) => {
@@ -462,16 +470,22 @@ test('F-258-T10: the number is in the report as soon as the pull request is open
 test('F-258-T10: what a run that was cut off left is cleared at the next start, and nothing else', (t) => {
   const w = world(t, { hours: 0.5 });
   const today = `estimate/new-hours-${new Date().toISOString().slice(0, 10)}`;
-  for (const name of ['2020-03-03', '2020-03-04', 'by-ada']) left(w, `estimate/new-hours-${name}`);
+  for (const name of ['2020-03-03', '2020-03-04', '2020-03-05']) left(w, `estimate/new-hours-${name}`);
   left(w, today);
-  // Somebody went on with this one: its last commit is his.
-  left(w, 'estimate/new-hours-2020-03-05', 'Another word');
+  // Somebody went on with this one, and made that one, with the words of NERV.
+  w.git(
+    w.github,
+    'update-ref',
+    'refs/heads/estimate/new-hours-2020-03-05',
+    w.git(w.github, 'commit-tree', 'main^{tree}', '-p', 'estimate/new-hours-2020-03-05', '-m', TITLE).trim(),
+  );
+  branchAt(w, 'estimate/new-hours-2020-03-06');
   writeFileSync(w.open, '[{"number":40,"headRefName":"estimate/new-hours-2020-03-04"}]');
   for (const name of ['nerv-new-hours-old', 'nerv-new-hours-now', 'other-old']) mkdirSync(join(w.temp, name));
   const old = new Date(Date.now() - 2 * 3_600_000);
   for (const name of ['nerv-new-hours-old', 'other-old']) utimesSync(join(w.temp, name), old, old);
   w.run();
-  const kept = ['estimate/new-hours-2020-03-04', 'estimate/new-hours-2020-03-05', 'estimate/new-hours-by-ada'];
+  const kept = ['estimate/new-hours-2020-03-04', 'estimate/new-hours-2020-03-05', 'estimate/new-hours-2020-03-06'];
   assert.deepEqual(w.branches().sort(), [...kept, today, 'main'].sort());
   assert.deepEqual(readdirSync(w.temp).sort(), ['nerv-new-hours-now', 'other-old']);
 });

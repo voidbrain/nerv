@@ -10,7 +10,8 @@ import { roleLine, roleStalls } from '../src/role-stalls.ts';
 import { readCommits, readRoleTimes, roleState } from '../src/role-times.ts';
 import { OWN_CHECKS, Schedules } from '../src/schedules.ts';
 import type { WeekRun } from '../src/week-run.ts';
-import { anotherProcess } from './fixtures/another-process.ts';
+import { beginElsewhere } from './fixtures/round-elsewhere.ts';
+import { databaseFile } from './fixtures/database-file.ts';
 
 const ROLE = ROLES.find((r) => r.id === 'estimator')!;
 const DAY = 86_400_000;
@@ -170,19 +171,23 @@ test('F-258-T10: what the owner reads: the project, the hours and why nothing wa
   assert.doesNotMatch(weekText(w, 'en'), /F-258|B-0/);
 });
 
-test('F-258-T10: a run that NERV’s stop cut off is not done again: what it left is kept and told', async () => {
-  const hangs = () => new Promise<WeekRun>(() => {});
-  const first = estimator(hangs);
-  await first.tick(START);
-  void first.tick(after(5));
-  // NERV starts again.
-  anotherProcess(first.db);
-  const cut = { ...week(after(5)), todo: ['lamp'] };
-  const again = estimator(
-    async (now) => week(now),
-    () => cut,
-    first.db,
-  );
+test('F-258-T10: a run that NERV’s stop cut off is not done again: what it left is kept and told', async (t) => {
+  const left = { ...week(after(5)), todo: ['lamp'] };
+  /** An estimator whose first week was begun by a NERV that ended in the middle of it. */
+  const restarted = async (cut: WeekRun | null) => {
+    const e = estimator(
+      async (now) => week(now),
+      () => cut,
+      databaseFile(t),
+    );
+    await e.tick(START);
+    new Schedules(e.db).tick(after(5), CONTEXT);
+    const other = await beginElsewhere(e.db, 'nerv:estimator');
+    assert.equal(other.begun, 1);
+    await other.ends();
+    return e;
+  };
+  const again = await restarted(left);
   await again.tick(after(5.01));
   assert.equal(again.runs(), 0, 'its pull requests are not opened twice');
   assert.equal(again.times().result, 'partly');
@@ -192,27 +197,11 @@ test('F-258-T10: a run that NERV’s stop cut off is not done again: what it lef
   await again.tick(after(12));
   assert.equal(again.runs(), 1, 'the next week is a new one');
   // It was off until the next week: what the cut run left is told, and the new one is done.
-  const long = estimator(hangs);
-  await long.tick(START);
-  void long.tick(after(5));
-  anotherProcess(long.db);
-  const back = estimator(
-    async (now) => week(now),
-    () => cut,
-    long.db,
-  );
+  const back = await restarted(left);
   await back.tick(after(12));
   assert.deepEqual([back.runs(), back.told.length], [1, 2]);
   // It left nothing.
-  const second = estimator(hangs);
-  await second.tick(START);
-  void second.tick(after(5));
-  anotherProcess(second.db);
-  const none = estimator(
-    async (now) => week(now),
-    () => null,
-    second.db,
-  );
+  const none = await restarted(null);
   await none.tick(after(5.01));
   assert.deepEqual([none.times().result, none.times().why], ['failed', 'NERV stopped while it worked']);
 });
