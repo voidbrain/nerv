@@ -96,6 +96,7 @@ export function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } =
   const raw = (p: Pull) => ({
     number: p.number,
     title: 'Invented',
+    body: p.body ?? '',
     state: p.state,
     draft: p.draft,
     user: { login: p.by },
@@ -185,8 +186,14 @@ export function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } =
     ownerApproved: () => [],
   });
   /** NERV's own review of a commit, as `end` leaves it. */
-  const read = (n: number, end: 'APPROVE' | 'CHANGES' | 'broke' | 'running', head = sha(n), at = new Date()) => {
-    const asked = reviews.ask({ repo: 'alpha', pr: n, head, base: 'main', class: 'design', builders: ['one'] }, at);
+  const read = (
+    n: number,
+    end: 'APPROVE' | 'CHANGES' | 'broke' | 'running',
+    head = sha(n),
+    at = new Date(),
+    [repo, kind] = ['alpha', 'design'] as [string, 'design' | 'security'],
+  ) => {
+    const asked = reviews.ask({ repo, pr: n, head, base: 'main', class: kind, builders: ['one'] }, at);
     reviews.begins(asked.id, { reader: 'r', model: 'two', why: 'w' }, at);
     if (end === 'broke') reviews.broke(asked.id, 'r', 'it gave no verdict', 0, at);
     else if (end !== 'running') reviews.says(asked.id, 'r', { verdict: end, findings: [], tokens: 1 }, at);

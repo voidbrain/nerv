@@ -184,11 +184,27 @@ describe('a review job for each pull request', () => {
       job(5, { checks: 'PENDING' }),
       job(6, { mergeable: 'CONFLICTING' }),
       job(7, { checks: null }),
-      job(8, { body: "**The step's record does not fit this result**\n\n- x" }),
       job(9, { branch: 'dependabot/npm/a', draft: false, author: 'dependabot' }),
     ]);
     await w.look();
     assert.deepEqual(w.tasks, []);
+  });
+
+  it('a draft whose record does not fit is read all the same, and stays a draft when it is approved', async () => {
+    const w = world([job(1, { body: "**The step's record does not fit this result**\n\n- x" })]);
+    await w.look();
+    assert.deepEqual([w.row(1)!.state, w.comments.length, w.prs[0]!.draft], ['approved', 1, true]);
+  });
+
+  it('a job that changed only records needs no review: its draft is ready, unless it waits for the owner', async () => {
+    const files = ['docs/work/a.md'];
+    const w = world([
+      job(1, { files }),
+      job(2, { files, body: 'Waits for the owner: is it right?' }),
+      job(3, { files, body: "**The step's record does not fit this result**\n\n- x" }),
+    ]);
+    await w.look();
+    assert.deepEqual([w.tasks.length, w.prs.map((p) => p.draft)], [0, [false, true, true]]);
   });
 
   it('a PR of any agent is read too, and its draft state is its author’s', async () => {
