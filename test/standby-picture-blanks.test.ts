@@ -153,7 +153,8 @@ test('nor is it told them later, change by change, nor from the kept batches', (
 test('a request noted before NERV knows what it is about goes without its title until it ends', (t) => {
   const store = main(t);
   store.db.exec(
-    `INSERT INTO sorties(id,source,title,trust,status,created) VALUES('new','misato','Domanda su ${CODE}','trusted','open','${AT}')`,
+    `INSERT INTO sorties(id,source,title,trust,status,created) VALUES('new','misato','Domanda su ${CODE}','trusted','open','${AT}');
+     INSERT INTO events(sortie_id,kind,payload,created) VALUES('new','sortie.opened','{"source":"misato","title":"Domanda su ${CODE}"}','${AT}')`,
   );
   assert.ok(!JSON.stringify(captureReplicationBatch(store.db, source)).includes(CODE));
   store.db.exec("UPDATE sorties SET status='done' WHERE id='new'");

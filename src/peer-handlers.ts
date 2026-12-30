@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { recordForBase } from './picture-blanks.ts';
 import { decisionText } from './telegram.ts';
 
 export interface PeerRelayAoba {
@@ -61,7 +62,7 @@ export function createPeerHandlers<TChat extends object, TSortie, TEvent>(
       const sortie = await deps.sortie(sortieId);
       if (!sortie) return null;
       const events = await deps.events(sortieId, 0, 100);
-      return { sortie, events };
+      return recordForBase({ sortie, events });
     },
   };
 }
