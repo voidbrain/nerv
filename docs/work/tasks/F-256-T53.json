@@ -17,14 +17,15 @@
   "id": "F-256-T53",
   "title": "A reading carries its value, its source, its time and its computer, and \"not read\" is its own state",
   "goal": "What was not read is never shown as true",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Owner, many times since October, and on 2026-12-30: \"what about these and future slopes?\" In the whole history 67 faults showed a state that was not true and 28 a number that was old, counted wrongly or not measured; the owner saw 58 of them first",
     "Every number and state on a page comes with where it was read and when; older than its limit it says so, and \"not read\" is its own state, never 0, never green",
     "A reading says of which computer, project or base it is. Seen on 2026-12-30: the keeper of the machine was red with \"The free disk space was not read\" while the disk of the main Mac was read every five minutes; it was another base that gives none, and nothing said so",
     "Here is the one form of a reading and the readings of the keepers and the machines in it; the part that draws it is F-256-T67",
     "Failing tests first, committed first, in test/reading.test.ts: one older than its limit, one not read, two bases of which one gives no disk space",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T67, F-256-T68, F-256-T69, F-256-T70"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T67, F-256-T68, F-256-T69, F-256-T70",
+    "2026-12-30, one part on #3203: src/reading.ts is the one form of a reading, and the keeper of the machine reads the disk by it, with the name of the base. Left, 1 h: the readings of the keepers (src/keeper-readers.ts), the load, the backups and the restore drill (src/machine-sources.ts)"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,7 +38,7 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "1 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
     "reviewed": "2026-12-30",
     "agentHours": 1,
