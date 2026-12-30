@@ -2,8 +2,9 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { BxAlert, BxDisclosure } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import type { MachineView } from '../../src/machine-keeper.ts';
+import { ageCell } from './age-cell.ts';
 import { Language } from './language.ts';
-import { agoCell, lookCell } from './looks-cells.ts';
+import { lookCell } from './looks-cells.ts';
 import { LOOKS_WORDS } from './looks-words.ts';
 import { Session } from './session.ts';
 
@@ -94,7 +95,7 @@ export class MachinesLooks {
         base: l.base,
         look: this.w().kinds[l.kind] ?? l.kind,
         state: lookCell(l.state, this.language.lang()),
-        last: agoCell(l.at, this.now(), this.language.lang()),
+        last: ageCell(l.at, this.now(), this.language.lang(), this.w()),
         found:
           [...(l.why ? [l.why] : []), ...l.findings.map((f) => `${f.what} ${this.w().clears} ${f.clears}`)].join(' ') ||
           '–',
