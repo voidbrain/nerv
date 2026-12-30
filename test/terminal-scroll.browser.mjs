@@ -185,6 +185,12 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
       };
       requestAnimationFrame(frame);
     })`);
+    // The bar fades away soon after the wheel and cannot be taken then: as a hand does, go over it first.
+    await page('Input.dispatchMouseEvent', { type: 'mouseMoved', ...(await at('.scrollbar.vertical > .slider')) });
+    await until(
+      `getComputedStyle(document.querySelector('[data-testid="tm-screen"] .scrollbar.vertical')).opacity === '1'`,
+      5000,
+    );
     const thumb = await at('.scrollbar.vertical > .slider');
     const mouse = (/** @type {string} */ type, /** @type {number} */ y) =>
       page('Input.dispatchMouseEvent', { type, x: thumb.x, y, button: 'left', buttons: 1, clickCount: 1 });
