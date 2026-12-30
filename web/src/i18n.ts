@@ -4,10 +4,12 @@ import { HOLDS_UP_WORDS } from './holds-up-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
+import { screenWords } from './terminal-screen-words.ts';
 
 export const messages = {
   it: {
     ...guardWords.it,
+    ...screenWords.it,
     ...TERMINAL_DROP_WORDS.it,
     next: 'Pagina successiva',
     loading: 'Caricamento pagina…',
@@ -480,11 +482,8 @@ export const messages = {
     tmNoConversation: 'NERV non sa quale conversazione aveva qui {agent}, quindi non può continuarla.',
     tmGone: '{agent} non trova più questa conversazione. Al suo posto non se n’è aperta un’altra.',
     tmFolderGone: 'La cartella {folder} non c’è più, quindi non è partito niente.',
-    tmLeave: 'Maiusc+Esc esce dal terminale',
     tmClose: 'Chiudi',
     tmAgain: 'Collega di nuovo',
-    tmWatch: 'Un’altra vista scrive qui e decide la dimensione.',
-    tmTake: 'Scrivi qui',
     tmLost: 'Il collegamento si è interrotto. Il terminale è ancora aperto.',
     tmJoining: 'Mi ricollego al terminale…',
     tmRejoining: 'NERV si sta ricollegando ai suoi terminali. Tra poco se ne possono aprire altri.',
@@ -2297,6 +2296,7 @@ export const messages = {
   },
   en: {
     ...guardWords.en,
+    ...screenWords.en,
     ...TERMINAL_DROP_WORDS.en,
     next: 'Next page',
     loading: 'Loading page…',
@@ -2765,11 +2765,8 @@ export const messages = {
     tmNoConversation: 'NERV does not know which conversation {agent} had here, so it cannot continue it.',
     tmGone: '{agent} no longer finds this conversation. No other one was opened instead.',
     tmFolderGone: 'The folder {folder} is no longer there, so nothing was started.',
-    tmLeave: 'Shift+Esc leaves the terminal',
     tmClose: 'Close',
     tmAgain: 'Connect again',
-    tmWatch: 'Another view types here and sets the size.',
-    tmTake: 'Type here',
     tmLost: 'The connection broke. The terminal is still open.',
     tmJoining: 'Joining the terminal again…',
     tmRejoining: 'NERV is joining its terminals again. More can be opened in a moment.',

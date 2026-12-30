@@ -28,8 +28,12 @@ export function isOwnerTyping(text: string): boolean {
   return text.length > 0 && !EMULATOR_ANSWER.test(text);
 }
 
+/** The modes that give a program a screen of its own, without the lines kept above it. */
+const WHOLE_SCREEN = ['47', '1047', '1049'];
+
 export class PasteMode {
   private on = false;
+  private alone = false;
   private tail = '';
 
   /** Reads the terminal's output for the program's wish; the last one stands. */
@@ -37,14 +41,23 @@ export class PasteMode {
     let text = this.tail;
     for (const byte of output) text += String.fromCharCode(byte);
     for (const [, modes, set] of text.matchAll(MODES))
-      if (modes === undefined) this.on = false;
-      else if (modes.split(';').includes('2004')) this.on = set === 'h';
+      if (modes === undefined) this.on = this.alone = false;
+      else {
+        const each = modes.split(';');
+        if (each.includes('2004')) this.on = set === 'h';
+        if (WHOLE_SCREEN.some((mode) => each.includes(mode))) this.alone = set === 'h';
+      }
     this.tail = text.slice(-TAIL);
   }
 
   /** Whether the program reads a line of the owner's now, as a shell does at its prompt. */
   get asked(): boolean {
     return this.on;
+  }
+
+  /** B-647-T05: whether the program draws the whole screen itself, so that nothing of it is kept above. */
+  get wholeScreen(): boolean {
+    return this.alone;
   }
 
   /** What to send for a paste: Enter as the keyboard sends it, and no escape that could end the marks early. */

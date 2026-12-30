@@ -37,7 +37,7 @@ the owner has connected can ask and answer each other, and read each other's scr
 | | Rule |
 |---|---|
 | Who connects | The signed-in owner, for two agent windows on the same base. An agent may ask for it; the owner presses Connect |
-| What one sees of the other | Its name, folder and state, what it answers, and its screen: what that window shows or keeps (the last 256 KB), read-only, only while the connection lasts, no other window (answer 2). The page says so before Connect is pressed |
+| What one sees of the other | Its name, folder and state, what it answers, and its screen: what that window shows or keeps (the last 2 MB), read-only, only while the connection lasts, no other window (answer 2). The page says so before Connect is pressed |
 | How a question arrives | At the other agent's prompt, sent by NERV, only when that agent waits and its prompt is empty |
 | What the owner sees | Question and answer in both windows, because both are ordinary input and output there; plus the connection, its count and End |
 | Whose word it is | Every message starts with "another agent, not the owner". It is information: it approves nothing |
@@ -97,7 +97,7 @@ It takes the rules above with one difference: **nothing is typed into a terminal
 
 ## 3. A window on another screen (F-174-T44 to T46)
 
-The server part exists on F-174-T02's branch: a session takes up to 8 viewers and sends each the last 256 KB and then
+The server part exists on F-174-T02's branch: a session takes up to 8 viewers and sends each the last 2 MB and then
 the live output. Missing: today every viewer may type, and the last resize wins. So:
 
 - One view types and sets the size, the others watch and have "Type here". Built in F-174-T44: a view that joins while no
