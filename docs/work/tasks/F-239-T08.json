@@ -11,7 +11,8 @@
     "A step that names no file, or a running job with more changed files than NERV compares, waits as before: `same-record` or `same-area`. Files that are only added to block none. Two runs of one step never run together",
     "The limits stay: three jobs in one project and five in all. A queue whose step waits takes its next step",
     "Tests failing first, in their own commit: test/job-neighbours.test.ts (the rule) and test/jobs-per-repo.test.ts (real queues over a real Git repository)",
-    "Seen on the running NERV: two steps of one record work at the same time, or the queue names the file that both change"
+    "Seen on the running NERV: two steps of one record work at the same time, or the queue names the file that both change",
+    "2026-12-30: built, tests first; what is left is the look at the running NERV once #3178 is installed there"
   ],
   "dependsOn": [
     "F-239-T02"
@@ -36,13 +37,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0.25 h left: the look at the running NERV",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1
+    "agentHours": 0.25,
+    "baselineAgentHours": 1
   },
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 3178,
+      "note": "built"
+    }
   ]
 }
