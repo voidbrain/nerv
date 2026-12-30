@@ -306,6 +306,8 @@ process.on('message', (value: unknown) => {
         );
       case 'queue.goOn':
         return store.saveQueueGoOn(params.go as import('./window-hold.ts').GoOn, params.by as 'page' | 'phone');
+      case 'policy.setSyncThreshold':
+        return store.changeSyncThreshold(params.value);
       case 'queue.landGreen':
         // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
         return inFixedWords(store.queueLandGreen(params.repo as string));

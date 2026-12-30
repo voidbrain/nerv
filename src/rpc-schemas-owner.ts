@@ -1,4 +1,4 @@
-/** What the owner does by hand on the Coding page, for the ledger (src/owner-records.ts). */
+/** What the owner does by hand on the Coding page, for the ledger (src/owner-records.ts), and the owner's threshold setting. */
 export const ownerUseSchemas = {
   'database.used': {
     type: 'object',
@@ -27,6 +27,13 @@ export const ownerUseSchemas = {
       device: { type: 'string', minLength: 1, maxLength: 100 },
       ok: { type: 'boolean' },
     },
+    additionalProperties: false,
+  },
+  // F-110-T08: the Sync Ratio threshold; Store.changeSyncThreshold checks the value again.
+  'policy.setSyncThreshold': {
+    type: 'object',
+    required: ['value'],
+    properties: { value: { type: 'integer', minimum: 0, maximum: 100 } },
     additionalProperties: false,
   },
 } as const;
