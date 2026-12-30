@@ -7,7 +7,6 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30: \"river right col and basically all panels should be detachable / minimizable\", and then \"tanlking about the whole col.\". Today the column keeps its 320 px even with every panel folded; one panel folds and floats only by a click on its title, dragging, or the menu of its grip",
-    "First the River's whole right column, as one: minimised it is a narrow strip and the River takes its room; detached it lies over the River. Owner 2026-12-30: \"tanlking about the whole col.\"",
     "The River first: its right column minimises to a narrow strip, and the queues get the room; it detaches as one piece and comes back. Both are remembered. A failing browser test measures the queues' width before and after",
     "Read as: minimised to its title line, and detached to lie over the same page. A panel in a window of its own, for a second screen, is not part of this step: the Coding page has it for terminals",
     "First a list of the panels of each page (Summary, River, Coding, Misato, Agents, Printer, Settings and the rest) in the style guide's UI families table: each gets both buttons, or the reason why not (a dialog, a single form, an approval that must stay in sight)",
