@@ -83,6 +83,10 @@ export const REVIEW_TRIES = 3;
  */
 export const REVIEW_DAY_TOKENS = 25_000_000;
 export const REVIEW_RUN_TOKENS = 5_000_000;
+/** A review that used more than this is named, with its change, on its page and in the owner's notice (F-192-T20). */
+export const REVIEW_LARGE_TOKENS = 3_000_000;
+/** A change of more files than this is read in parts, each with its own share. */
+export const REVIEW_PART_FILES = 50;
 
 export type ReviewStand = 'approved' | 'changes' | 'failed' | 'running' | 'stuck' | 'waiting' | 'late';
 
@@ -235,9 +239,22 @@ export class PrReviews {
    * A run that ended with no verdict: it waits for another try, or has failed after `REVIEW_TRIES`, or at once when no
    * other try can mend it (`last`). `tokens` null: nobody knows what it used.
    */
-  broke(id: number, reader: string, why: string, tokens: number | null, now: Date, last = false): void {
+  broke(
+    id: number,
+    reader: string,
+    why: string,
+    tokens: number | null,
+    now: Date,
+    last = false,
+    found: readonly ReviewFinding[] = [],
+  ): void {
     transaction(this.db, () => {
       this.ends(id, reader, tokens, now);
+      // F-192-T20: what the parts that were read found is kept, never lost with the part that was not.
+      if (found.length)
+        this.db
+          .prepare("UPDATE pr_reviews SET findings=? WHERE id=? AND reader=? AND state='running'")
+          .run(JSON.stringify(found), id, reader);
       this.db
         .prepare(
           "UPDATE pr_reviews SET state=CASE WHEN ? OR tries>=? THEN 'failed' ELSE 'waiting' END, ended=?, note=? WHERE id=? AND reader=? AND state='running'",

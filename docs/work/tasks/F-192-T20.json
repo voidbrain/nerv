@@ -12,7 +12,8 @@
     "A change too large for one reading is split by files that belong together before it starts, each part with its own share and verdict; the change is approved when every part is, and one last short look reads how the parts meet. Test: test/review-starts.test.ts, committed failing first",
     "A reading that passes its share keeps what it found so far and goes on with the rest; it is never lost. Test: test/review-starts.test.ts, committed failing first",
     "The page of a review and the Summary name a review that used more than 3 million tokens, with its change",
-    "A security reading loses nothing: what was not read is named, never taken as read"
+    "A security reading loses nothing: what was not read is named, never taken as read",
+    "Built 2026-12-30 on job branch coding/f-192-t20-c0ec9c1d, tests in test/review-starts.test.ts: the second reading from the head of the first with its findings (whole again when the base moved), parts of at most 50 files by directory with a last look at the joins, a part over its share split in halves with the other parts' findings kept on the row, unread files named in the failure, and reviews over 3 million tokens named on `nerv review` and in the day's notice. Not built: the reader asking for the whole change again with a reason, which needs a field in the reader's answer; the hold of a day's tokens counts one share per review, not one per part; a review in parts still shows as stuck after 27 minutes. 1 h left."
   ],
   "dependsOn": [],
   "resources": [
@@ -42,10 +43,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "5 h agent",
+    "estimate": "1 h left",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 5
+    "agentHours": 1
   },
   "category": "code",
   "areas": [

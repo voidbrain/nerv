@@ -310,7 +310,8 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
         w.tasks.push(task);
         n++;
         if (n === 2) throw new NoVerdict('it needs more than its share', 600, [], true, true);
-        const findings = n === 1 ? [{ where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false }] : [];
+        const findings =
+          n === 1 ? [{ where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false }] : [];
         return { verdict: n === 1 ? 'CHANGES' : 'APPROVE', findings, tokens: 1000, usage: [] };
       },
     });
