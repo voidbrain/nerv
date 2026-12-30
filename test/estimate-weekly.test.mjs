@@ -1,7 +1,7 @@
 // @ts-check
 // F-258-T10: the weekly run over invented projects: it makes a proposal that code can check again, opens one pull
 // request with the numbers where nothing is in doubt, and writes nothing where a person has to look first.
-import { test } from 'node:test';
+import { test as run } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -23,6 +23,10 @@ import { fileURLToPath } from 'node:url';
 import { CodingJobHistory } from '../src/coding-job-history.ts';
 import { reviewClass } from '../src/review-class.ts';
 
+/** The run is made on the owner's Mac; the stand-in for the GitHub CLI is a script, which Windows does not start. */
+const posix = { skip: process.platform === 'win32' && 'the stand-in for the GitHub CLI is a script' };
+/** @param {string} name @param {(t: import('node:test').TestContext) => void} check */
+const test = (name, check) => void run(name, posix, check);
 const file = (/** @type {string} */ name) => fileURLToPath(new URL(`../tools/${name}`, import.meta.url));
 /** Hours of a step that were counted anew before. */
 const COUNTED =

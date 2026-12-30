@@ -11,6 +11,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CodingJobHistory } from '../src/coding-job-history.ts';
 
+/**
+ * A test that writes hours: that asks GitHub first, and its stand-in is a script, which Windows does not start.
+ * @param {string} name @param {(t: import('node:test').TestContext) => void} check
+ */
+const it = (name, check) =>
+  void test(name, { skip: process.platform === 'win32' && 'the stand-in for the GitHub CLI is a script' }, check);
+
 const tool = fileURLToPath(new URL('../tools/estimate-proposal.mjs', import.meta.url));
 
 /** @param {import('node:test').TestContext} t */
@@ -166,7 +173,7 @@ test('F-258-T10: --weekly makes one a week, not one a run', (t) => {
   assert.notEqual(JSON.parse(readFileSync(w.saved, 'utf8')).at, old.at);
 });
 
-test('F-258-T10: it is written only with the review of somebody else, for steps that did not move, and keeps the baseline', (t) => {
+it('F-258-T10: it is written only with the review of somebody else, for steps that did not move, and keeps the baseline', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
   assert.equal(w.write('relay').status, 2, 'nobody checked it');
@@ -204,7 +211,7 @@ test('F-258-T10: it is written only with the review of somebody else, for steps 
   assert.equal(w.read('lamp', 'B-001-T01').effort.agentHours, 7, 'somebody estimated it again since');
 });
 
-test('F-258-T10: more than a quarter of the hours changes only when the review names both figures of that project', (t) => {
+it('F-258-T10: more than a quarter of the hours changes only when the review names both figures of that project', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
   for (const largest of [undefined, {}, { lamp: [6, 3.75] }, { relay: [4, 2] }]) {
@@ -216,7 +223,7 @@ test('F-258-T10: more than a quarter of the hours changes only when the review n
   assert.equal(w.write('relay', '--review', w.review()).status, 0);
 });
 
-test('F-258-T10: more hours than before wait for the owner', (t) => {
+it('F-258-T10: more hours than before wait for the owner', (t) => {
   const w = world(t);
   w.db.exec("UPDATE coding_runs SET started = '2020-03-10T08:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
   const ran = w.run('--save', w.saved);
@@ -264,7 +271,7 @@ function risesBesideCuts(w) {
   w.publish('relay');
 }
 
-test('F-258-T10: the limit measures what is written: a rise that waits for the owner does not hide a cut', (t) => {
+it('F-258-T10: the limit measures what is written: a rise that waits for the owner does not hide a cut', (t) => {
   const w = world(t);
   risesBesideCuts(w);
   w.run('--save', w.saved);
@@ -282,7 +289,7 @@ test('F-258-T10: the limit measures what is written: a rise that waits for the o
   assert.deepEqual([kept.before, kept.after, kept.less, kept.more], [6, 3, 3, 0]);
 });
 
-test('F-258-T10: with the yes of the owner cuts and rises are both counted, never one against the other', (t) => {
+it('F-258-T10: with the yes of the owner cuts and rises are both counted, never one against the other', (t) => {
   const w = world(t);
   risesBesideCuts(w);
   w.run('--save', w.saved);
@@ -302,7 +309,7 @@ test('F-258-T10: with the yes of the owner cuts and rises are both counted, neve
   );
 });
 
-test('F-258-T10: a step that moved since the proposal is not in the figures', (t) => {
+it('F-258-T10: a step that moved since the proposal is not in the figures', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
   w.put('relay', 'B-002-T01', 'planned', 3);
@@ -311,7 +318,7 @@ test('F-258-T10: a step that moved since the proposal is not in the figures', (t
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 3);
 });
 
-test('F-258-T10: a step in work is not written, by a person either, and an unread GitHub writes nothing', (t) => {
+it('F-258-T10: a step in work is not written, by a person either, and an unread GitHub writes nothing', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
   rmSync(w.open);
