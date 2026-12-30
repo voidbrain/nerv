@@ -24,7 +24,7 @@ import {
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
-import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type NervHold, type StepBlock } from './queue-hold.ts';
+import { nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   queueName,
@@ -255,6 +255,7 @@ const WORDS = {
     parked: 'parked',
     verification: 'awaiting verification',
     verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
+    putAside: (on: string) => `put aside: waits on ${on}`,
     // B-516-T01: a batch step the queue will not start now, said on the River.
     inPrWait: (step: string, pr: number) =>
       `${step} is already in PR #${pr}: it does not start again until that PR merges or its fix lands`,
@@ -324,8 +325,6 @@ const WORDS = {
     lateClose:
       'Can close (PR merged, CI on main green on the first attempt; NERV closes them in one records-only PR per repository, which nobody has to approve; it does not merge it):',
     lateOwner: 'Steps only you can check (kept implemented):',
-    held: (letter: string, on: string) =>
-      `${letter} is paused by NERV: every open step waits on ${on}. It resumes by itself once that clears.`,
     log: 'Last lines of the log:',
     paused: 'paused: Resume takes its next ready step',
     pausing: 'pauses after this step',
@@ -391,6 +390,7 @@ const WORDS = {
     parked: 'parcheggiato',
     verification: 'in attesa di verifica',
     verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
+    putAside: (on: string) => `messo da parte: aspetta ${on}`,
     // B-516-T01: un passo del lotto che la coda non avvia ora, detto sulla River.
     inPrWait: (step: string, pr: number) =>
       `${step} è già nella PR #${pr}: non riparte finché quella PR non è unita o non arriva la sua correzione`,
@@ -459,8 +459,6 @@ const WORDS = {
     lateClose:
       'Si possono chiudere (PR unita, CI su main verde al primo tentativo; NERV le chiude con una PR di soli record per repository, senza chiederti l’approvazione; non la unisce):',
     lateOwner: 'Passi che solo tu puoi controllare (restano implementati):',
-    held: (letter: string, on: string) =>
-      `${letter} è in pausa da NERV: ogni passo aperto aspetta ${on}. Riprende da sola quando si sblocca.`,
     log: 'Ultime righe del log:',
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
@@ -542,10 +540,6 @@ export class QueueSupervisor {
   private passed = false;
   /** F-268: per queue whose start met a busy NERV: how many times in a row, and when it is tried again. */
   private readonly askLater = new Map<number, { times: number; until: number; wait: string }>();
-  /** B-441-T04, review of #1907: each held queue's spell: since when, and whether its notice went out. */
-  private holds = new Map<number, { since: string; said: boolean }>();
-  /** What each queue held in this pass waits on. */
-  private heldOn = new Map<number, NervHold>();
   private ticking?: Promise<void>;
   private again = false;
   /** A settings save since the last pass: a refused card may be proposed again. */
@@ -738,7 +732,6 @@ export class QueueSupervisor {
     this.takeBackUnsaid();
     this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
-    this.heldOn.clear();
     this.busyRead = undefined;
     this.nightlySweep(now);
     await this.closeOldCards(now);
@@ -873,12 +866,10 @@ export class QueueSupervisor {
     await this.lateSweep(now, graph);
     if (this.deps.openSweepPr) this.sweepPrs.ask(this.deps.openSweepPr, now, this.deps.log);
     this.verifyJobs.pass(this.deps);
-    this.trackHolds(out, now);
     this.nameReleaseWaits(out);
     for (const [st, h] of healths) {
       st.state = recordQueueState(this.deps.db, st, now, this.deps.log, {
-        paused: st.control !== null || (st.held !== null && !st.heldStuck),
-        heldOn: st.control === null ? this.heldOn.get(st.queue)?.on : null,
+        paused: st.control !== null,
         stuck: h.stuck,
         running: st.job !== null,
         waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,
@@ -894,8 +885,6 @@ export class QueueSupervisor {
     };
     this.idleSince = trackIdle(this.idleSince, out, count, now, this.passed ? undefined : start);
     this.passed = true;
-    // A hold past its limit is idle since the hold began, so health names it at once.
-    for (const st of out) if (st.heldStuck) this.idleSince.set(st.queue, this.holds.get(st.queue)!.since);
   }
 
   /**
@@ -1207,28 +1196,6 @@ export class QueueSupervisor {
         this.store.unsayLate(steps, now);
       },
     );
-  }
-
-  /**
-   * B-441-T04, review of #1907: a held queue's notice goes out once per hold spell, held while NERV is quiet and said
-   * at the first pass after if the queue is still held; a hold that lasts past QUEUE_HOLD_STUCK_MS is stuck, so the
-   * queue's health reports it idle with its cause. A queue no longer held ends its spell.
-   */
-  private trackHolds(out: QueueStatus[], now: Date): void {
-    for (const st of out) {
-      const on = this.heldOn.get(st.queue);
-      if (!st.held || !on) {
-        this.holds.delete(st.queue);
-        continue;
-      }
-      const hold = this.holds.get(st.queue) ?? { since: now.toISOString(), said: false };
-      this.holds.set(st.queue, hold);
-      st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
-      if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
-        hold.said = true;
-        this.say(this.words.held(queueName(st.queue), on.on.join(', ')), 'info', () => (hold.said = false));
-      }
-    }
   }
 
   /** B-441-T01: a queue with nothing to run whose last freeze left steps out for a release waits for that release. */
@@ -2190,19 +2157,23 @@ export class QueueSupervisor {
     // B-449-T01: the open steps that wait on a prerequisite awaiting verification, in no batch.
     const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
     const allUnverified = open.every((s) => unverified.has(s.step));
-    // B-441-T04: every open step waits on other work: NERV holds the queue, read again each pass until it clears; not
-    // when every one awaits verification (B-449-T01 below ends the batch instead, for the next to freeze).
-    const held =
-      waits.length || allUnverified || open.some((s) => tried.has(s.step))
-        ? null
-        : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
-    if (held) {
-      st.held = heldText(held.on, this.deps.language());
-      waitFor(st, st.held, ...held.causes);
-      this.heldOn.set(queue, held);
-      return;
-    }
     const w = this.words;
+    // F-185-T50 (replaces B-441-T04's hold): every open step waits on other work (another repository, a failing check,
+    // the owner): they are put aside with their reason and the batch ends, for the next to freeze; a skip is marked,
+    // so each step comes back by itself once its wait is over. Verification waits end the batch just below.
+    const queuedSteps = new Set([...batches.values()].flat());
+    if (!(waits.length || allUnverified || open.some((s) => tried.has(s.step)))) {
+      const aside = nervHold(candidates, nodes, queuedSteps);
+      if (aside) {
+        for (const s of open) {
+          const on = nervHold([s.step], nodes, queuedSteps)?.on.join(', ');
+          if (on) this.store.progress(queue, s.step, { state: 'skipped', note: w.putAside(on) }, ctx.now, nodes);
+        }
+        this.store.grants.end(queue, b.batch, w.done(b.batch));
+        st.grant = 'ended';
+        return;
+      }
+    }
     for (const q of next.waiting) {
       const label =
         q.queue === 'parked' ? w.parked : q.queue === 'verification' ? w.verification : w.queue(queueName(q.queue));

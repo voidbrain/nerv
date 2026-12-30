@@ -27,6 +27,12 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode =>
     lane: 'agent',
     agentHours: 1,
     ownerHours: 0,
+    stepId: id.slice(id.indexOf(':') + 1),
+    kind: 'step',
+    title: `Invented ${id}`,
+    remainingHours: 1,
+    runner: null,
+    placement: null,
     ...over,
   }) as WorkGraphNode;
 
@@ -141,7 +147,10 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
     const db = new DatabaseSync(':memory:');
     const queues = new QueueStore(db);
     const clock = new Date('2030-01-08T10:30:00Z');
-    let graph = [node(A1, { dependsOn: [B9] }), node(B9, { category: 'owner-check' })];
+    let graph = [
+      node(A1, { dependsOn: [B9], agentReady: true } as Partial<WorkGraphNode>),
+      node(B9, { category: 'owner-check' }),
+    ];
     const cards: { id: string; args: StartBatchCard }[] = [];
     const notes: string[] = [];
     const starts: string[] = [];
@@ -188,7 +197,10 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
     queues.report(1, REPORT);
     assert.equal(queues.next(1, graph, clock).frozen, false);
     // The wait is over: the step comes back by itself in the next batch.
-    graph = [node(A1, { dependsOn: [B9] }), node(B9, { state: 'done' })];
+    graph = [
+      node(A1, { dependsOn: [B9], agentReady: true } as Partial<WorkGraphNode>),
+      node(B9, { status: 'done', state: 'done' }),
+    ];
     const again = queues.next(1, graph, clock);
     assert.ok(again.frozen && again.batch!.steps.some((s) => s.step === A1), again.note);
   });
