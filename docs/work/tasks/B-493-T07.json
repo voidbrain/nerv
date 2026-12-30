@@ -66,6 +66,10 @@
     {
       "pr": 2383,
       "note": "now waits on B-493-T10 and B-493-T11"
+    },
+    {
+      "pr": 3130,
+      "note": "packages, shared rules and the queue's cause, brought from a local branch"
     }
   ],
   "areas": [

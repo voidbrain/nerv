@@ -36,7 +36,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3130,
+      "note": "packages, shared rules and the queue's cause, brought from a local branch"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
