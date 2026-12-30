@@ -35,6 +35,8 @@ export type QueueCause =
   | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
+  // F-256-T19: the load of the machine was over its cores for ten minutes.
+  | 'load'
   // F-268-T07: 90% of the subscription's window is used.
   | 'window'
   | 'index'
@@ -132,6 +134,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'approval-limit': 'starts again once you save the queue in the River: the same limit gives it that many new jobs',
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
+    load: 'starts once the load of this machine is under its cores again',
     window: 'goes on by itself when the limit renews',
     index: 'reads the live index again every minute',
     other: 'checks again every minute',
@@ -157,6 +160,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'approval-limit': 'riparte quando salvi la coda nel River: lo stesso limite le dà altrettanti job nuovi',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
+    load: 'avvia quando il carico di questa macchina torna sotto i suoi core',
     window: 'riparte da sola quando il limite si rinnova',
     index: "rilegge l'indice live ogni minuto",
     other: 'ricontrolla ogni minuto',

@@ -59,7 +59,19 @@ export interface Duty {
 /** What shows that a role is done: a keeper's look (at one project or all), NERV's own records, or a test in CI. */
 export type Evidence =
   | { duty: FindingKind; project?: string }
-  | { record: 'looks' | 'schedules' | 'coding-runs' | 'eva-jobs' | 'messages' | 'answers' | 'landings' | 'pr-reviews' }
+  | {
+      record:
+        | 'looks'
+        | 'schedules'
+        | 'machines'
+        | 'versions'
+        | 'coding-runs'
+        | 'eva-jobs'
+        | 'messages'
+        | 'answers'
+        | 'landings'
+        | 'pr-reviews';
+    }
   | { check: string };
 
 /** One for everything, or one for each project, machine (base), or job and pull request. */

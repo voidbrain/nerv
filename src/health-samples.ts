@@ -1,5 +1,5 @@
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
-import type { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import type { BaseLinkMetrics } from './link-load.ts';
 
 export interface HealthSample {
@@ -314,4 +314,26 @@ export function evaluateHealthWarnings(
     }
   }
   return [...warnings.values()];
+}
+
+/** What the Health page reads: the newest sixty samples of a database another process writes, and what they warn of. */
+export function healthSnapshot(
+  database: string,
+  links: BaseLinkMetrics[],
+  thresholds: HealthThresholds,
+): HealthMetricsSnapshot {
+  const newest = (): HealthSample[] => {
+    if (database === ':memory:') return [];
+    const db = new DatabaseSync(database);
+    try {
+      db.exec('PRAGMA busy_timeout = 5000');
+      return new HealthSampleStore(db).list(60);
+    } finally {
+      db.close();
+    }
+  };
+  const recentSamples = newest();
+  const latestSample = recentSamples[0] ?? null;
+  const warnings = evaluateHealthWarnings(latestSample, links, thresholds);
+  return { latestSample, recentSamples, links, thresholds, warnings };
 }

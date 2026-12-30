@@ -394,12 +394,13 @@ export class AutoUpdateScheduler {
 
   private async step(now: Date): Promise<UpdateSchedulerTick> {
     const policy = this.deps.readPolicy();
-    if (!policy.enabled) {
+    const { timeZone, language, target } = this.deps.settings();
+    // F-256-T18: a policy that allows only apps and services says nothing about NERV.
+    if (!policy.enabled || policy.targets.every((t) => t.includes(':'))) {
       if (this.scheduled) this.keep(undefined);
       return { action: 'disabled' };
     }
     const schedule = policy.schedule ?? DEFAULT_UPDATE_SCHEDULE;
-    const { timeZone, language, target } = this.deps.settings();
     const local = localParts(now, timeZone);
     if (schedule.mode === 'notify' && this.scheduled) {
       // Switched to notify only after an announcement: the announced apply is cancelled, and the owner told.

@@ -206,6 +206,7 @@ import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperWatch } from './keeper-watch.ts';
+import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
 import { rounds, watchesHere } from './watch-rounds.ts';
 import type { LandingZoneReader, LandingZoneView } from './landing-zone.ts';
@@ -249,12 +250,12 @@ import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import { featureHeard, type PeerVerdict, type RunItem, type VerdictAsk } from './kaji-link.ts';
-import type { BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
+import type { BaseHealth, HeardHealth, HeardUsage, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
   HealthSampleStore,
-  evaluateHealthWarnings,
+  healthSnapshot,
   validateHealthThresholds,
   type HealthMetricsSnapshot,
   type HealthThresholds,
@@ -683,7 +684,7 @@ export class Runtime implements StoreApi {
     })).start(everyMs);
   }
   /** The lanes' database, on the same connection as the order draft. */
-  private laneDb(): DatabaseSync {
+  laneDb(): DatabaseSync {
     this.orderDrafts();
     return this.healthDb!;
   }
@@ -1703,29 +1704,10 @@ export class Runtime implements StoreApi {
     this.linkMetricsProvider = provider;
   }
   healthMetrics(): HealthMetricsSnapshot {
-    const recentSamples = (() => {
-      if (this.database === ':memory:') return [];
-      const db = new DatabaseSync(this.database);
-      try {
-        db.exec('PRAGMA busy_timeout = 5000');
-        return new HealthSampleStore(db).list(60);
-      } finally {
-        db.close();
-      }
-    })();
-    const latestSample = recentSamples[0] ?? null;
-    const links = this.linkMetricsProvider ? this.linkMetricsProvider() : [];
     const thresholds = this.home
       ? (readConfig(this.home).health?.thresholds ?? this.memoryHealthThresholds)
       : this.memoryHealthThresholds;
-    const warnings = evaluateHealthWarnings(latestSample, links, thresholds);
-    return {
-      latestSample,
-      recentSamples,
-      links,
-      thresholds,
-      warnings,
-    };
+    return healthSnapshot(this.database, this.linkMetricsProvider?.() ?? [], thresholds);
   }
   setHealthThresholds(thresholds: unknown): HealthThresholds {
     if (this.home) return persistHealthThresholds(this.home, thresholds);
@@ -2396,6 +2378,7 @@ export class Runtime implements StoreApi {
       ...(home
         ? {
             freeGB: this.testFreeGB ?? (() => freeGB(home)),
+            overload: (now: Date) => this.machine?.keeper.overload(now) ?? null,
             sweep: async (repo: string) => {
               const found = config()?.codingRepos?.find((r) => r.id === repo);
               return found && (await sweepRepo(found.localPath, undefined, found.defaultBranch));
@@ -2450,12 +2433,27 @@ export class Runtime implements StoreApi {
   private stallAuthority?: (() => boolean) & { close(): void };
   private keeperTimer?: NodeJS.Timeout;
   /** F-256-T12: the project keepers' look, on the base that watches for stalls (startStallWatch). */
-  startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000) {
+  startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000, usage?: () => Record<string, HeardUsage>) {
     const readers = keeperReaders({ index: this, folders, known: this.codingRepoIds, db: () => this.laneDb() });
     const keepers = new KeeperWatch(this.laneDb(), readers, () => this.scheduleSettings().timeZone);
     this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && keepers.tick(), everyMs);
+    if (!this.home || !usage) return;
+    const sources = machineSources(
+      this.home,
+      readConfig(this.home).base.id,
+      () => this.bases(),
+      usage,
+      this.testFreeGB,
+    );
+    const timeZone = () => this.scheduleSettings().timeZone;
+    this.machine ??= startMachineKeeper(this.laneDb(), sources, timeZone, () => this.watchesHere(), everyMs);
   }
-  private watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
+  private machine?: ReturnType<typeof startMachineKeeper>;
+  /** F-256-T19: what the keeper of the machine last read of each base; null: it does not run here. */
+  machines = () => this.machine?.keeper.view() ?? null;
+  /** F-256-T18: what brings the apps and services to main; set by src/updater-start.ts. */
+  updater?: import('./updater-role.ts').Updater;
+  watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
   async checkStalls(now = new Date()): Promise<string[]> {
     // F-191-T17: only the active main checks and says stalls; a standby would read the same sources and say them twice.
@@ -2537,6 +2535,7 @@ export class Runtime implements StoreApi {
       this.stallTimer = undefined;
       if (this.keeperTimer) clearInterval(this.keeperTimer);
       this.keeperTimer = undefined;
+      clearInterval(this.machine?.timer);
       this.stallLedger = undefined;
       this.stallAuthority?.close();
       this.stallAuthority = undefined;

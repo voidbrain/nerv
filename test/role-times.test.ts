@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { KeeperStore } from '../src/keeper.ts';
 import { ROLES } from '../src/keeper-duties.ts';
+import { KeeperProofs } from '../src/keeper-proofs.ts';
 import { PrReviews, REVIEW_TRIES } from '../src/pr-reviews.ts';
 import { readRoleTimes, roleState, type LastDone } from '../src/role-times.ts';
 import { roleStalls } from '../src/role-stalls.ts';
@@ -248,4 +249,23 @@ test('F-192-T04: the reviewer is seen by a verdict NERV recorded; one that hangs
     begin(waits, at(11, i));
   }
   assert.equal(last().result, 'failed');
+});
+
+test('F-256-T19: the keeper of the machine counts by what each reading kept; the projects do not see its rows', () => {
+  const { db } = base();
+  const store = new KeeperStore<'machine-load'>(db, {
+    prefix: 'base:',
+    looksAt: () => [{ id: 'machine-load', look: 'hourly' }],
+  });
+  const proofs = new KeeperProofs(db);
+  const last = () => read(db).roles['machine-keeper']!;
+  store.keep('base:NERV-11', { 'machine-load': FINE }, at(11));
+  assert.equal(last().result, 'unproven', 'a reading that kept nothing');
+  proofs.keep('base:NERV-11', 'machine-load', at(11), {});
+  assert.deepEqual(last(), { ...NONE, at: at(11).toISOString(), since: at(11).toISOString(), read: 1, result: 'done' });
+  store.keep('base:NERV-12', { 'machine-load': { unread: 'Silent.' } }, at(11));
+  assert.deepEqual([last().result, last().unread], ['partly', 1]);
+  store.keep('base:NERV-12', { 'machine-load': { unread: 'Silent.' } }, at(2));
+  assert.equal(last().result, 'late');
+  assert.deepEqual(read(db, []).roles['project-keeper'], NONE);
 });

@@ -96,6 +96,8 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 20 | Update available, applied at 03:00 by default unless "wait"; notify only; cancelled | "🔄 Update abc1234 available…" | `update-scheduler.ts:368`, `update-scheduler.ts:351`, `update-scheduler.ts:289` | **important** | the owner can still say "wait" before it is applied |
 | 21 | Applying now; update started | "🔄 Applying update abc1234 now…" | `update-scheduler.ts:300`, `update-scheduler.ts:320` | debug | 18 or 19 follows |
 | 22 | NERV drains for an update; drain ended | "NERV is draining for an update…" | `drain-notices.ts:63`, `drain-notices.ts:47` | debug | a step on the way |
+| 22b | An app or service is behind main for a day and has no permission (F-256-T18), once while it lasts | "Hobo runs 4103fa115; 7ada5ec68 is on main…" | `updater-role.ts` | info | it still works |
+| 22c | After an update something does not work: it went back, waits to go back, or could not (F-256-T18) | "Coordinator is back at acb7dad18: …" | `updater-role.ts` | **important** | something may be down |
 
 ### Queues
 

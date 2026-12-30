@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T32",
+  "title": "Each registered app says how it is built, so that its update can run",
+  "goal": "The updater can bring the apps to main once the owner allows it",
+  "status": "planned",
+  "acceptance": [
+    "Left by F-256-T18: on 2026-12-30 none of the five registered Mac apps had `build` in its app.json, so none has an Update button and the updater says why",
+    "Each app's own repository adds `build` to its app.json (docs/decisions/app-contract.md) and is installed once",
+    "The owner registers each again with `nerv apps add ID`; its row then offers Update",
+    "One of them is updated from the Apps page and the updater's row says that it worked"
+  ],
+  "dependsOn": [
+    "F-256-T18"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": []
+}

@@ -64,6 +64,7 @@ import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
 import type { QueueStatus } from './queue-status.ts';
+import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
@@ -161,6 +162,8 @@ export interface QueueSupervisorDeps {
   creditBackAt?(): string | null;
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
   freeGB?(): number;
+  /** F-256-T19: the load of this machine while it is too high (src/machine-keeper.ts): no new job starts; null: it is not. */
+  overload?(now: Date): { load: number; cores: number } | null;
   /** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, open or not (absent: none known). */
   branchPrs?(repo: string, branch: string): Promise<readonly number[]>;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
@@ -201,8 +204,6 @@ const LATE_SWEEP_STEPS = 3;
 /** B-482 review of #2169: the owner hears the late sweep's verdicts in one digest at most this often. */
 export const LATE_DIGEST_EVERY_MS = 4 * 60 * 60_000;
 
-/** B-440-T01: below this much free space (GB) the queues start nothing new. */
-export const DISK_MIN_FREE_GB = 20;
 /** B-440-T01: the nightly sweep runs from this hour, in the owner's time zone. */
 const NIGHT_SWEEP_HOUR = 3;
 /** F-185-T37: the first wait before a closed batch's freeze that found nothing or failed is asked again; it doubles. */
@@ -343,6 +344,7 @@ const WORDS = {
       `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first', later: 'says in its own words that it is not to start yet, with no day and no step it waits on', model: 'needs a run with a real model a job cannot make', through: 'opens only through another record or step that is still open and not in its dependsOn' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
+    load: (load: string, cores: number) => `waits for this machine: its load is ${load} on ${cores} cores`,
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `The disk is nearly full: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB. The queues start no new job until space is back; the worktree sweep runs now.`,
@@ -471,6 +473,7 @@ const WORDS = {
       `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks', later: 'dice con le sue parole di non partire ancora, senza un giorno né un passo da cui dipende', model: 'richiede una corsa con un modello reale che un job non può fare', through: 'si apre solo attraverso un altro record o passo ancora aperto e non in dependsOn' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
+    load: (load: string, cores: number) => `aspetta questa macchina: il carico è ${load} su ${cores} core`,
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `Il disco è quasi pieno: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB. Le code non avviano nuovi job finché lo spazio non torna; la pulizia dei worktree parte ora.`,
@@ -514,10 +517,6 @@ export class QueueSupervisor {
   >();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
-  /** B-440-T01: whether the disk was low in the last pass (one notice per spell). */
-  private diskLow = false;
-  /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
-  private diskSaid = false;
   /** F-260-T01: this pass's read, whether the queues hold for GitHub, and whether the log already said it is unread. */
   private busyRead: Promise<Waiting | null> | undefined;
   private busy = false;
@@ -526,12 +525,8 @@ export class QueueSupervisor {
   private readonly landAsked = new Map<string, number>();
   /** B-544: what the next pass takes back first: the marks of the notices the inbox did not take. */
   private readonly unsaid: (() => void)[] = [];
-  /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
-  private diskStill: number | null = null;
-  private diskStillSaid = false;
   private readonly sweeps: Sweeps;
-  /** B-441-T14, review of #2024: counts low spells, so a sweep that ends in a later spell says nothing for it. */
-  private diskSpell = 0;
+  private readonly disk: DiskHold;
   /** B-482 review of #2169: when the owner last got the late sweep's digest (this service run). */
   private lateDigest?: number;
   /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
@@ -559,6 +554,11 @@ export class QueueSupervisor {
       repos: () => deps.repos(),
       sweep: deps.sweep,
       now: () => deps.now?.() ?? new Date(),
+    });
+    this.disk = new DiskHold(deps, this.sweeps, {
+      card: (gb) => this.words.diskCard(gb),
+      still: (gb) => this.words.diskStill(gb),
+      say: (message, level, undo) => this.say(message, level, undo),
     });
   }
 
@@ -689,7 +689,8 @@ export class QueueSupervisor {
     this.busyRead = undefined;
     this.nightlySweep(now);
     await this.closeOldCards(now);
-    const lowGB = this.checkDisk(now);
+    const lowGB = this.disk.check(now);
+    const over = this.deps.overload?.(now) ?? null;
     this.saySweeps(now);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
@@ -774,6 +775,12 @@ export class QueueSupervisor {
       if (lowGB !== null) {
         st.wait = this.words.disk(lowGB.toFixed(1)) + this.sweeps.why(this.deps.language());
         st.causes = ['disk'];
+        continue;
+      }
+      // F-256-T19: nor does a machine whose load has been over its cores for ten minutes.
+      if (over && !running) {
+        st.wait = this.words.load(over.load.toFixed(1), over.cores);
+        st.causes = ['load'];
         continue;
       }
       const old = running ? null : await this.settleOld(queue, b, graph, now);
@@ -1175,58 +1182,6 @@ export class QueueSupervisor {
       st.wait = waits.join('; ');
       st.causes = ['release'];
     }
-  }
-
-  /**
-   * B-440-T01: the free space when it is under the minimum, else null. The first pass of a low spell sweeps every
-   * repository and says it once in the inbox; a pass with space back ends the spell. Review of #1932: the notice is
-   * held while NERV is quiet, as the stuck card, and said at the first pass after if the disk is still low.
-   */
-  private checkDisk(now: Date): number | null {
-    const free = this.deps.freeGB?.();
-    if (free === undefined || free >= DISK_MIN_FREE_GB) {
-      this.diskLow = false;
-      this.diskSaid = false;
-      return null;
-    }
-    if (!this.diskLow) {
-      this.diskLow = true;
-      this.diskStill = null;
-      this.diskStillSaid = false;
-      const spell = ++this.diskSpell;
-      // B-441-T14: once the sweeps end, one line in the queue log with what they freed; the notice says if still low.
-      // Review of #2024: a sweep still running from an earlier spell is waited for, and only this spell's line is said.
-      void this.sweeps
-        .all()
-        .then(() => {
-          if (spell !== this.diskSpell) return;
-          const after = this.deps.freeGB?.();
-          if (after === undefined) return;
-          const freed = Math.max(0, after - free);
-          console.log(
-            `Worktree sweep on low disk: freed ${freed.toFixed(1)} GB, ${after.toFixed(1)} GB free` +
-              (after < DISK_MIN_FREE_GB ? `, still under ${DISK_MIN_FREE_GB} GB.` : '.'),
-          );
-          if (after < DISK_MIN_FREE_GB && this.diskLow) this.diskStill = after;
-        })
-        .catch((error: unknown) => {
-          // Review of #2024: a failing free-space read after the sweep is logged; unhandled, it would end the service.
-          console.error(`Worktree sweep on low disk: ${error instanceof Error ? error.message : String(error)}`);
-        });
-    }
-    if (this.deps.notify && !this.deps.quiet?.(now)) {
-      const still = this.diskStill !== null && !this.diskStillSaid;
-      if (!this.diskSaid || still) {
-        this.diskSaid = true;
-        // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said, with the space free now.
-        if (still) {
-          this.diskStillSaid = true;
-          const why = this.sweeps.sentences(this.deps.language());
-          this.say(this.words.diskStill(free.toFixed(1)) + why, 'important', () => (this.diskStillSaid = false));
-        } else this.say(this.words.diskCard(free.toFixed(1)), 'info', () => (this.diskSaid = false));
-      }
-    }
-    return free;
   }
 
   /** B-559-T02: what the sweeps have for the owner, once while it lasts; held while NERV is quiet. Info: NERV tries again. */

@@ -361,12 +361,13 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'backup',
-        args: 'keygen|status|decrypt|restore',
+        args: 'keygen|status|decrypt|restore|drill',
         about: 'Encrypted backups',
         usage: [
           'backup keygen --out PATH (a place off this machine, for example a USB stick)',
           'backup status | backup decrypt COPY --key PATH --out PATH',
           'backup restore COPY --key PATH --target DIR',
+          'backup drill [--all] (puts the newest backups back into an empty temporary folder and compares them)',
         ],
       },
     ],

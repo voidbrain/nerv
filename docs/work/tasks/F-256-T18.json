@@ -17,7 +17,7 @@
   "id": "F-256-T18",
   "title": "An updater brings apps and services to the version on main",
   "goal": "What runs on this Mac is what was built",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-29, on the list of roles without anybody: \"approve all, implement all, enforce all\"",
     "It uses the updates that exist (NERV's own, the apps', Coordinator's) and writes no second way",
