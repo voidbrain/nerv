@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The owner follows docs/acceptance/companion-live-checks.md, 'Update the installed app', once, after F-249-T02, B-543-T01 and B-543-T04 are all on main; a reminder set for two minutes later shows one banner, and banners still show the day after the daily digest",
-    "2026-12-23 (owner-step check): holds the Mac app session: this step, B-056-T02, B-057-T02, B-068-T02 and F-011-T07 in one sitting"
+    "2026-12-23 (owner-step check): holds the Mac app session: this step, B-056-T02, B-057-T02, B-068-T02 and F-011-T07 in one sitting",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-mac-app; its result is recorded here from that one answer. The steps themselves: docs/acceptance/owner-sessions-2026-12-23.md#mac-app"
   ],
   "dependsOn": [
     "B-543-T01",
@@ -49,10 +50,14 @@
     {
       "pr": 2516,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [
     "companion-and-phone"
   ],
-  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#mac-app"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-mac-app"
 }

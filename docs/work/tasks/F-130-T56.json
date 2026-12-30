@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-130-T56",
+  "parent": "F-130",
+  "title": "The Mosaico's reading says that something new waits, so that it can wake the iPhone's app",
+  "goal": "The Mosaico's reading says that something new waits, so that it can wake the iPhone's app",
+  "status": "planned",
+  "acceptance": [
+    "GET /api/panel carries one number that grows with each new important notice or approval, no text and no kind; the right to read is enough; an older Mosaico ignores it. Failing test first",
+    "A notice already opened or answered on another way does not raise it",
+    "The Mosaico's and the app's part is in nerv-mosaico, docs/PLAN.md, \"One NERV app\""
+  ],
+  "dependsOn": [
+    "F-130-T54"
+  ],
+  "resources": [
+    "docs/decisions/one-iphone-app.md",
+    "src/panel-server.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

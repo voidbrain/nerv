@@ -4,11 +4,12 @@
   "parent": "F-120",
   "title": "Owner decision: install arduino-cli for the four Arduino sketch cases, or leave them pending",
   "goal": "Owner decision: install arduino-cli for the four Arduino sketch cases, or leave them pending",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "F-120-T06 waits on it: its acceptance says the owner opts in to arduino-cli with arduino:avr 1.8.6 and esp32:esp32 3.0.7 on the Mac, not asked for on 2026-11-26; this record's Decision cue named it until 2026-12-10",
     "Options: (a) opt in: the agent installs arduino-cli and the two cores on the Mac (docs/evaluations/gauntlet.md, Domain packs) and runs F-120-T06; (b) not now: the four embedded Arduino and ESP32 cases stay pending and F-120-T06 keeps waiting",
-    "Reply in chat 'F-120-T20 a' or 'F-120-T20 b'"
+    "Reply in chat 'F-120-T20 a' or 'F-120-T20 b'",
+    "2026-12-30, closed: nothing is left to decide. arduino-cli and the two cores this step asks about (arduino:avr 1.8.6, esp32:esp32 3.0.7) have been on this Mac since 2026-11-25; nothing gets installed. F-120-T06 runs the four cases"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,13 +29,18 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-10. Not a measurement.",
-    "reviewed": "2026-12-10",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "ownerLink": "docs/evaluations/gauntlet.md#domain-packs-0100-and-0110-f-120-t03",
   "areas": [
     "gauntlet-coverage"

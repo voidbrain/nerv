@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-178-T26",
+  "parent": "F-178",
+  "title": "One side panel from Bricks for the task panel and the River",
+  "goal": "One side panel from Bricks for the task panel and the River",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"groups 1 and 2 ok\" (F-178-T23)",
+    "Merge 4 of docs/design/ui-families.md: the Bricks side-panel part draws both; if it is missing or too small, its own step in Bricks comes first. Focus, Escape and the phone's width stay as they are tested today",
+    "Browser tests in both languages at 1440 and 390 px, axe; docs/bricks-interims.json only gets shorter"
+  ],
+  "dependsOn": [
+    "F-178-T23"
+  ],
+  "resources": [
+    "docs/design/ui-families.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

@@ -4,9 +4,11 @@
   "parent": "B-516",
   "title": "Owner: review docs/design/B-516-T09/README.md",
   "goal": "Owner: review docs/design/B-516-T09/README.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/design/B-516-T09/README.md, written by B-516-T09 on branch coding/b-516-t09-a36084e6, and answers ok, changes or no in chat; the answer and its date go in B-516's Notes."
+    "The owner reads docs/design/B-516-T09/README.md, written by B-516-T09 on branch coding/b-516-t09-a36084e6, and answers ok, changes or no in chat; the answer and its date go in B-516's Notes.",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" and \"33 'lascia andare lo step'. what does this do? re-put in backlog?\" (question 33 of docs/acceptance/owner-list-2026-12-30.md). The drawing is approved. The words misled him, so they are now \"Put back in the queue…\" / \"Rimetti in coda…\": the step is done again from the start, the finished work stays on its branch, unused.",
+    "No test: it records the owner's answer and changes no code"
   ],
   "dependsOn": [
     "B-516-T09"
@@ -28,7 +30,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-26",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"
@@ -38,6 +40,10 @@
     {
       "pr": 2796,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "ownerLink": "docs/design/B-516-T09/README.md"

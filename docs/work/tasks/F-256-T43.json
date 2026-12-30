@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-256-T43",
+  "parent": "F-256",
+  "title": "A role opens the rules and procedure pages it covers, and each rule names its role",
+  "goal": "The owner sees who answers for each rule, and which rules nobody answers for",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"will i see roles table in summary or somewhere else? / will i see rules / procedures they cover?\" The table is the Roles section of the Workshop's Summary (F-256-T15); the rules and procedures are missing there",
+    "A role's line lists the rules and the procedure pages it covers, by name; each opens its own text. In the Rules section each rule's line names its role. A rule or a page that no role covers is counted and shown first, and the role is not shown as complete by leaving it out",
+    "The link is data in one place: docs/rules-enforced.json gives each rule and procedure the id of a role in src/keeper-roles.ts. Part is there already: `who` in words for those a person judges, which becomes the id; those with a check have none. A page takes the role of its instructions, and its own only where they differ",
+    "check:rules refuses a new rule or procedure without a role and an id that the table does not know, seen failing first; what is there today is given a role in the same change, so the check starts with nothing excused. The rule file and its check are the harness's: the change goes there first, then every project takes it",
+    "Bricks' parts only; Italian and English, 1440 and 390 px, keyboard, axe"
+  ],
+  "dependsOn": [
+    "F-256-T15"
+  ],
+  "resources": [
+    "docs/rules-enforced.json",
+    "src/keeper-duties.ts",
+    "tools/check-rules.mjs",
+    "web/src/rules-map.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

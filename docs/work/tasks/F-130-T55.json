@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-130-T55",
+  "parent": "F-130",
+  "title": "NERV's pages know that they are inside the iPhone app",
+  "goal": "NERV's pages know that they are inside the iPhone app",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: inside the app the page shows neither Add to Home Screen nor Notifications on this device, and says that alerts come on Telegram; a typed code signs it in and it stays signed in after a restart, as an installed web app does; a link to another site is left to the app",
+    "The mark by which the page knows it gives no right: a browser that fakes it gains nothing",
+    "The web app on other devices is unchanged, installation and web push included: its tests pass as they are; Italian and English, 390 px, axe"
+  ],
+  "dependsOn": [
+    "F-130-T54"
+  ],
+  "resources": [
+    "docs/decisions/one-iphone-app.md",
+    "web/src/session.ts",
+    "web/src/push-subscription.ts",
+    "web/src/pair-code.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

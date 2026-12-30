@@ -4,10 +4,11 @@
   "parent": "F-110",
   "title": "Owner: how is a change to the Sync Ratio threshold guarded?",
   "goal": "The guard on the gate threshold is the owner's choice before it becomes a setting",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Split 2026-12-09 from F-110-T04 (Queue A): the threshold (default 80 %) is the policy's syncThreshold in scrolls.json, the gate's file: startup stops when it is invalid or writable by others, and the ledger reads it once at start",
-    "🧑 Owner question first: how is a change guarded? (a) saved from the Settings panel directly, like the other settings; (b) raising it saves directly, lowering it needs an approval card; (c) every change needs an approval card. Agent's recommendation: (b), since only a lower value lets more actions run without the owner"
+    "🧑 Owner question first: how is a change guarded? (a) saved from the Settings panel directly, like the other settings; (b) raising it saves directly, lowering it needs an approval card; (c) every change needs an approval card. Agent's recommendation: (b), since only a lower value lets more actions run without the owner",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 11 of docs/acceptance/owner-list-2026-12-30.md: \"Should only lowering the agreement NERV needs before it acts alone ask for your card?\"; recommended: yes). Answer (b): raising saves at once, lowering needs a card."
   ],
   "dependsOn": [
     "F-110-T04"
@@ -34,9 +35,9 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-09. Not a measurement.",
-    "reviewed": "2026-12-09",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -47,6 +48,10 @@
     {
       "pr": 1295,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "ownerLink": "docs/work/records/F-110.md#notes"

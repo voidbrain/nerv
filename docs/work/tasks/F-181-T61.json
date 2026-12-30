@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "Decide: accept the River's first screen as it is, or make the heads above it smaller",
   "goal": "The owner says whether F-181-T56 closes with today's first screen or goes on with smaller heads",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The options and the measurements are in docs/design/river-v2.md, \"Decision: the first screen\". Answer in chat: \"first screen ok\", or \"smaller heads\"",
-    "The answer and its date go here; F-181-T56 then closes, or gets the heads as its work"
+    "The answer and its date go here; F-181-T56 then closes, or gets the heads as its work",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 2 of docs/acceptance/owner-list-2026-12-30.md: \"Is the River's first screen fine as it is?\"; recommended: yes). \"First screen ok\": option 1 of docs/design/river-v2.md. F-181-T56 closes with it."
   ],
   "dependsOn": [],
   "resources": [
@@ -36,9 +37,9 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-23: one answer. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -49,6 +50,10 @@
     {
       "pr": 2550,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "ownerLink": "docs/design/river-v2.md#first-screen-decision"

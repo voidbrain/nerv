@@ -4,9 +4,10 @@
   "parent": "F-263",
   "title": "Owner: NERV-02's own answers, API key or subscription",
   "goal": "The owner decides what NERV-02 uses while NERV-01 is off",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner's choice for NERV-02 (its own API key, a subscription login, or neither) is recorded in his words in docs/design/F-263.md and in F-263. The page lays out what each needs, costs, can do on Windows and exposes; recommended: the API key"
+    "The owner's choice for NERV-02 (its own API key, a subscription login, or neither) is recorded in his words in docs/design/F-263.md and in F-263. The page lays out what each needs, costs, can do on Windows and exposes; recommended: the API key",
+    "2026-12-30, answered by the owner in chat. First \"37 second computer for what?\"; then, to \"Are 24, 30 and 37 fine as I suggest?\", \"yes\" (question 37 of docs/acceptance/owner-list-2026-12-30.md: \"Shall we put the second computer aside for now?\"). Neither a key nor a subscription for NERV-02 for now."
   ],
   "dependsOn": [
     "F-263-T01"
@@ -29,13 +30,18 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Split from F-263-T02 on 2026-12-22. Not a measurement.",
-    "reviewed": "2026-12-22",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "areas": [
     "security"
   ],

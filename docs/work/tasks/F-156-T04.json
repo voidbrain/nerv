@@ -4,9 +4,10 @@
   "parent": "F-156",
   "title": "Owner decision: which categories may go to the cloud, and the monthly limit",
   "goal": "🧑 The owner picks allow or deny per category and the € limit",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Copy-paste: after T02 run `nerv models cloud categories` to see the list; reply with allow or deny for each category and the monthly limit, e.g. \"tool results deny, memory deny, Grover deny, limit 5\""
+    "Copy-paste: after T02 run `nerv models cloud categories` to see the list; reply with allow or deny for each category and the monthly limit, e.g. \"tool results deny, memory deny, Grover deny, limit 5\"",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 8 of docs/acceptance/owner-list-2026-12-30.md: \"Shall NERV's paid cloud answers stay off for now, and only your own question ever go to a cloud model?\"; recommended: yes). Every category is denied, no monthly limit. Nothing is to be typed: that is how it stands without a setting."
   ],
   "dependsOn": [
     "F-156-T02"
@@ -36,11 +37,11 @@
     "size": "small",
     "estimate": "0 h agent, 0.25 h owner",
     "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement.",
-    "reviewed": "2026-11-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -48,6 +49,10 @@
     {
       "pr": 914,
       "note": "plan"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [

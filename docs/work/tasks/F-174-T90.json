@@ -8,7 +8,8 @@
   "acceptance": [
     "The owner reads docs/decisions/web-terminals.md, written by F-174-T73 on branch coding/f-174-t73-2610d389, and answers ok, changes or no in chat; the answer and its date go in F-174's Notes.",
     "2026-12-28, three tries join this step (F-174 has no step number left), all in docs/acceptance/coding-owner-checks.md: a real Claude conversation in a guarded terminal (from F-174-T12); a terminal without the guard with a real yes at the Mac, `nerv --help`, `sudo -v` and `claude agents` in it (from F-174-T73); Own window in the installed app, where what comes is written down (from F-174-T45). Each may be answered alone; \"not installed\" is an answer too",
-    "What does not work gets a repair of its own. No step that is built waits for this one"
+    "What does not work gets a repair of its own. No step that is built waits for this one",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/coding-owner-checks.md"
   ],
   "dependsOn": [
     "F-174-T73"
@@ -49,9 +50,13 @@
     {
       "pr": 2967,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
-  "ownerLink": "docs/acceptance/coding-owner-checks.md",
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-browser",
   "areas": [
     "coding-agents"
   ]

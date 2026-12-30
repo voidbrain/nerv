@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-192-T11",
+  "parent": "F-192",
+  "title": "Misato for the daily work: security review of the design",
+  "goal": "Misato for the daily work: security review of the design",
+  "status": "planned",
+  "acceptance": [
+    "A reviewer in a fresh context, not its author, reads docs/decisions/misato-daily-work.md: what may go to the subscription and what never does, one card for many jobs, a file of a project that tries to give orders, what a terminal may write back, and the rescue without NERV; verdict on the PR",
+    "Each finding is answered in the page before the building steps start"
+  ],
+  "dependsOn": [
+    "F-192-T10"
+  ],
+  "resources": [
+    "docs/decisions/misato-daily-work.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
