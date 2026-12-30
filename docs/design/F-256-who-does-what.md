@@ -76,6 +76,8 @@ Owner, the same day: "its months we work on it. we know what possible problems a
 | A risky file, a real device, an outside service | Security reviewer | project-harness:F-173-T52, F-256-T20 |
 | The same thing built in several projects | Harness | project-harness:F-173-T53, F-173-T20 |
 
+What is going on now, and in which order it continues: [the handover of 30 December](F-256-handover-2026-12-30.md).
+
 **The clean-up is finished when all of this is seen in NERV, and not before:**
 
 - Covered: each kind of the whole history has a role, a check or a judge, and what ends it.
