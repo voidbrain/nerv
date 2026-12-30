@@ -259,7 +259,7 @@ export function partitionPrs(
     const closing = closings.has(number);
     if (!ready(state, closing)) continue;
     if (back || review?.verdict === 'CHANGES') failing.push({ pr: number, why: review?.why ?? 'changes requested' });
-    else if (review?.head === state.head && (closing || review.verdict === 'APPROVE'))
+    else if (review && review.head === state.head && (closing || review.verdict === 'APPROVE'))
       green.push({ pr: number, head: state.head, base: state.base });
     else unread.push({ pr: number, why: review ? (review.why ?? 'it has a new commit') : 'its review was not read' });
   }
