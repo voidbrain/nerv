@@ -139,6 +139,8 @@ test('F-258-T10: no doubt: one pull request with the numbers, named in the log, 
   assert.equal(step.effort.agentHours, 0.5);
   assert.match(step.effort.basis, /4 h before, checked by Ada\. New hours .*; 0\.6 h before, checked by the review/);
   assert.match(w.git(w.github, 'show', `${branch}:docs/archive/reconciliation-2026.md`), /#41\b/);
+  const files = w.git(w.github, 'ls-tree', '-r', '--name-only', String(branch));
+  assert.doesNotMatch(files, /hours-reviews/, 'nobody reviewed it yet, so no review is claimed');
   const ask = JSON.parse(readFileSync(w.asked, 'utf8'));
   const body = ask[ask.indexOf('--body') + 1];
   assert.match(body, /5\.6 h left, 5\.5 h with the new hours/);
@@ -206,6 +208,16 @@ test('F-258-T10: a project without a clone is named as not read, never left out'
   const lamp = w.run('relay,lamp').projects.find((/** @type {any} */ p) => p.project === 'lamp');
   assert.deepEqual([lamp?.doubt, lamp?.pr], ['failed', null]);
   assert.match(lamp.why, /clone/);
+});
+test('F-258-T10: a project the live index counts and has no clone of ends the run with its name, and nothing is opened', (t) => {
+  const w = world(t);
+  w.ix.exec("INSERT INTO step_hours VALUES('kettle','B-001-T01',NULL,NULL)");
+  const ran = w.node('estimate-weekly.mjs', '--save', w.saved, '--open', 'relay');
+  assert.notEqual(ran.status, 0);
+  assert.equal(ran.stdout, '');
+  assert.match(ran.stderr, /kettle/);
+  assert.ok(!existsSync(w.asked));
+  assert.deepEqual(w.branches(), ['main']);
 });
 test('F-258-T10: GitHub that cannot be read is no result in order', (t) => {
   const w = world(t);
