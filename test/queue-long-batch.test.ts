@@ -14,6 +14,7 @@ import type { WorkGraphNode } from '../src/live-index.ts';
 import { startQueueStep, QUEUE_PROMPT, type StartStepParams } from '../src/queue-start.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { RpcFault } from '../src/rpc.ts';
+import type { TakenSteps } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
 import { keeperWorld, NIGHT, one } from './fixtures/keeper-round.ts';
 
@@ -348,6 +349,53 @@ describe('F-185-T48 the repairs of three projects in one batch', () => {
     assert.equal(h.starts.at(-1)!.step, K[0]);
     assert.match(h.told.at(-1)!, /Update other to 9\.0\.0/);
     assert.notEqual(h.starts.at(-1)!.approval, h.starts[0]!.approval);
+  });
+});
+
+describe('F-185-T48 a step finished elsewhere in a batch with work left', () => {
+  const none: TakenSteps = { prs: [], claims: new Map() };
+  const onMain = (said: Record<string, string>) => ({
+    taken: async () => ({ ...none, onMain: async (s: string) => said[s] ?? null }),
+  });
+  const waits = node(S[1]!, { state: 'locked', dependsOn: ['alpha:F-009-T01'] });
+  const other = node('alpha:F-009-T01');
+
+  it('is marked done with its evidence, and the batch goes on', async () => {
+    const h = queue([S[0]!, R[0]!], {}, {}, [node(S[0]!, { status: 'implemented', remainingHours: 0 }), node(R[0]!)]);
+    await h.supervisor.tick();
+    assert.deepEqual(h.states(), ['done', 'open']);
+    assert.match(h.queues.current(1)!.steps[0]!.note!, /finished outside this queue: implemented/);
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [R[0]],
+    );
+  });
+
+  it('that the work graph no longer has is asked of main', async () => {
+    const h = queue(S, {}, onMain({ [S[0]!]: 'closed' }), [waits, other]);
+    await h.supervisor.tick();
+    assert.deepEqual(h.states(), ['done', 'open']);
+    assert.match(h.queues.current(1)!.steps[0]!.note!, /closed on main.*docs\/work\/tasks\/F-001-T01\.json/);
+    assert.doesNotMatch(h.status().wait!, /F-001-T01\b/);
+  });
+
+  it('stays a question when main does not say it is finished, or does not answer', async () => {
+    const lost: Partial<QueueSupervisorDeps> = { taken: async () => Promise.reject(new Error('no answer')) };
+    for (const deps of [onMain({}), onMain({ [S[0]!]: 'planned' }), lost]) {
+      const h = queue([S[0]!], {}, deps, [other]);
+      await h.supervisor.tick();
+      assert.deepEqual(h.states(), ['open']);
+      assert.match(h.status().wait!, /no open work for alpha:F-001-T01\. Mark/);
+    }
+  });
+
+  it('is left alone while an open pull request has it, and holds no other step', async () => {
+    const pr = { prs: [{ number: 9, state: 'open' }] as WorkGraphNode['prs'] };
+    const nodes = [node(S[0]!, { status: 'implemented', remainingHours: 0, ...pr }), node(R[0]!)];
+    const h = queue([S[0]!, R[0]!], {}, {}, nodes);
+    await h.supervisor.tick();
+    assert.deepEqual(h.states(), ['open', 'open']);
+    assert.equal(h.starts.length, 1);
   });
 });
 
