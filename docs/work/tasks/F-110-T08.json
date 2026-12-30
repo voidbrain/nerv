@@ -4,36 +4,26 @@
   "parent": "F-110",
   "title": "Sync Ratio threshold as a dashboard setting, guarded as the owner chose",
   "goal": "The owner changes MAGI's Sync Ratio threshold without editing scrolls.json, and a change cannot quietly relax the gate",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Split 2026-12-09 from F-110-T04 (Queue A): the threshold (default 80 %) is the policy's syncThreshold in scrolls.json, the gate's file: startup stops when it is invalid or writable by others, and the ledger reads it once at start",
     "Guarded as F-110-T07 decides",
-    "Then: a validated interface (0–100, whole number), saved to scrolls.json keeping its other rules and its file mode, used by the running gate without a restart; a regression test per path, including invalid input"
+    "Then: a validated interface (0–100, whole number), saved to scrolls.json keeping its other rules and its file mode, used by the running gate without a restart; a regression test per path, including invalid input",
+    "2026-12-31, back to planned after a reading: the title says a dashboard setting, and no page shows one. Built: PUT /api/settings/sync-threshold, saved to scrolls.json and used by the running gate with no restart; a lowering waits for the owner's card, which only the setting makes and only the page or the phone approves (failing tests first, test/sync-threshold.test.ts). Missing, about 1 h: the control in the Settings panel, from Bricks' own parts, with its English and Italian words; an answer that gives it the threshold in force, since no route reads it; what it says while a lowering waits for its card; and its browser test"
   ],
   "dependsOn": [
     "F-110-T07"
   ],
   "resources": [
-    "src/sync-threshold.ts",
-    "src/agenda.ts",
-    "src/executors.ts",
-    "src/home-view.ts",
-    "src/ledger.ts",
-    "src/nervous-process.ts",
-    "src/rpc-schemas-owner.ts",
-    "src/rpc.ts",
+    "web/src/settings-panel.ts",
+    "web/src/i18n.ts",
     "src/server-routes-settings.ts",
     "src/store.ts",
     "docs/architecture/runtime.md",
+    "test/settings-panel.browser.mjs",
     "test/sync-threshold.test.ts",
-    "test/mcp.test.ts",
-    "test/misato-system-room.test.ts",
     "docs/work/records/F-110.md",
-    "generated:backlog-views",
-    "web/src/settings-panel.ts",
-    "src/runtime.ts",
-    "src/runtime-api.ts",
-    "src/config.ts"
+    "generated:backlog-views"
   ],
   "capabilities": [
     "bounded-edit",
@@ -49,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h left",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0,
+    "estimate": "1 h left",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-31: the service side is built; 1 h left for the control in the Settings panel, the reading of the value in force and its browser test.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
