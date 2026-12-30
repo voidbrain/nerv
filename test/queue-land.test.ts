@@ -474,7 +474,13 @@ else ${ghProgram(join(home, 'prs.json'))}
       await runtime.ready();
       const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
         .landGreen!;
-      assert.deepEqual(await land('alpha'), { started: [], running: false, failing: [] });
+      const { unread, ...r } = await land('alpha');
+      assert.deepEqual(r, { started: [], running: false, failing: [] });
+      assert.deepEqual(
+        unread?.map((u) => u.pr),
+        [8],
+        'and why it did not land it: nobody has read it',
+      );
     } finally {
       await runtime.close();
       process.env.PATH = saved.PATH;
