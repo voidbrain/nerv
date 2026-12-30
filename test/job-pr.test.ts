@@ -58,6 +58,15 @@ describe('B-467-T06 the text of a job’s PR', () => {
     );
   });
 
+  it("a report that asks the owner something says so in the line NERV's landing reads", () => {
+    for (const report of [
+      'Drew it.\n\n**Questions for you**\n1. Is it right?',
+      'Done.\n\n## Question for the owner\nWhich?',
+    ])
+      assert.match(prBody({ ...facts, report }), /^Waits for the owner: \S/m);
+    assert.doesNotMatch(prBody({ ...facts, report: 'Tests pass. No questions for you.' }), /^Waits for the owner/m);
+  });
+
   it('hides secrets and the home folder, notifies nobody and is bounded', () => {
     const report = `@someone token=abcdef0123456789abcdef see ${homedir()}/x/a.ts ${'long '.repeat(5000)}`;
     const body = prBody({ ...facts, report });

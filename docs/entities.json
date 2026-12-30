@@ -4286,6 +4286,46 @@
       "names": [
         "Schedules"
       ]
+    },
+    {
+      "id": "pr-review",
+      "what": "NERV's own review of a pull request at one commit: who reads it, on which model, how it stands and what it found",
+      "truth": "NERV SQLite pr_reviews (F-192-T04)",
+      "module": "src/pr-reviews.ts (PrReviews)",
+      "repeats": [],
+      "proposal": "Keep: the one store; the comment on GitHub is a copy for people.",
+      "file": "src/pr-reviews.ts",
+      "names": [
+        "PrReviews",
+        "ReviewRow",
+        "ReviewVerdict",
+        "ReviewFinding"
+      ]
+    },
+    {
+      "id": "review-reads",
+      "what": "What GitHub says of a pull request that needs a review: its class, its commits, whether an approval still holds",
+      "truth": "GitHub, read at the PR's newest commit",
+      "module": "src/review-reads.ts (ReviewReads)",
+      "repeats": [],
+      "proposal": "Keep: the reviews and the gate read alike.",
+      "file": "src/review-reads.ts",
+      "names": [
+        "ReviewReads",
+        "ReviewPr"
+      ]
+    },
+    {
+      "id": "may-land",
+      "what": "Whether a pull request may land now, and why not",
+      "truth": "src/review-gate.ts, from NERV's recorded reviews, the owner's cards and GitHub (B-472, F-241-T06)",
+      "module": "src/review-gate.ts (ReviewGate)",
+      "repeats": [],
+      "proposal": "Keep: the one rule for every lander.",
+      "file": "src/review-gate.ts",
+      "names": [
+        "MayLand"
+      ]
     }
   ],
   "overlaps": [

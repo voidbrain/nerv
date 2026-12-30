@@ -191,6 +191,10 @@ export function prBody(p: {
   ].map((part) => `- ${part}: not reported by the job.`);
   const own = [
     p.actedBy,
+    // F-192-T04: src/owner-answer.ts reads this line, and nothing lands while it stands.
+    ...(/^\W*questions? for (you|the owner)\b/im.test(report)
+      ? ["Waits for the owner: his answer to the questions in the job's report."]
+      : []),
     ...(p.misfits.length
       ? [`**The step's record does not fit this result**\n\n${p.misfits.map((m) => `- ${m}`).join('\n')}`]
       : []),

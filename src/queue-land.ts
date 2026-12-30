@@ -1,11 +1,10 @@
 /**
  * B-441-T12: a queue held by its repository's open-PR limit (F-185-T11) is not left to wait on the owner: NERV's lander
  * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (in one run, --no-join), and the failing ones are
- * named in one message. Review of #2023: "reviewed" is the owner's rule, a PR comment (no repository has a GitHub review rule,
- * so reviewDecision is empty): the latest "Review verdict:" comment says APPROVE and its "head <sha>" is the PR's
- * current head. One sent back (CHANGES) is named, never landed; one never reviewed, or approved on an older head, waits.
- * The repositories are public, so anyone can comment: only a verdict by the gh user NERV runs as, or by an OWNER, MEMBER
- * or COLLABORATOR of the repository, counts. Plain TypeScript.
+ * named in one message. "Reviewed" is what src/review-gate.ts says (B-472): every agent posts as the same GitHub user, so
+ * a "Review verdict: APPROVE" comment lands nothing. One sent back is named, never landed; one with no approval waits, and
+ * the reason is said. The repositories are public, so anyone can comment: only a verdict by the gh user NERV runs as, or by
+ * an OWNER, MEMBER or COLLABORATOR of the repository, is read at all. Plain TypeScript.
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -16,8 +15,9 @@ import { gitCommandEnv } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
-import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
+import { PR_VIEW_FIELDS, parsePrState, type PrState } from './pr-state.ts';
 import type { ReviewClass } from './review-class.ts';
+import type { MayLand } from './review-gate.ts';
 
 export interface LandGreenResult {
   /** The PRs this call asked the lander to land. */
@@ -27,6 +27,8 @@ export interface LandGreenResult {
   /** Review of #2023: a merge-when-green outside NERV holds the repository's lock: nothing was requested. */
   outside?: { pid: number; prs: number[] };
   failing: { pr: number; why: string }[];
+  /** F-241-T06: green PRs that need a review and have no approval that counts, each with the reason. */
+  unread?: { pr: number; why: string }[];
   /** B-441-T13: PRs whose known-flaky failed check NERV re-ran, once (with the record that lists the flake). */
   reran?: { pr: number; record: string }[];
 }
@@ -37,18 +39,27 @@ interface PrComment {
   body?: unknown;
   author?: { login?: unknown } | null;
   authorAssociation?: unknown;
+  createdAt?: unknown;
+}
+
+/** The newest verdict in the comments, and when it was written (null when GitHub did not say). */
+export interface CommentVerdict {
+  verdict: 'APPROVE' | 'CHANGES';
+  head: string | null;
+  body: string;
+  at: string | null;
 }
 
 /**
  * The latest "Review verdict:" comment by a reviewer (`viewer`, the gh user NERV runs as, or an OWNER, MEMBER or
  * COLLABORATOR): APPROVE or CHANGES, the head it names and its text; null when there is none.
  */
-function latestVerdict(
+export function latestVerdict(
   comments: unknown,
   viewer: string | null,
   reviewers: ReadonlySet<string> = REVIEWERS,
-): { verdict: 'APPROVE' | 'CHANGES'; head: string | null; body: string } | null {
-  let found: { verdict: 'APPROVE' | 'CHANGES'; head: string | null; body: string } | null = null;
+): CommentVerdict | null {
+  let found: CommentVerdict | null = null;
   for (const c of Array.isArray(comments) ? (comments as PrComment[]) : []) {
     const login = c?.author?.login;
     const trusted =
@@ -64,6 +75,7 @@ function latestVerdict(
         verdict: v[1] as 'APPROVE' | 'CHANGES',
         head: /^[ \t]*head[ \t]+([0-9a-f]{40})[ \t\r]*$/m.exec(body)?.[1] ?? null,
         body,
+        at: typeof c.createdAt === 'string' ? c.createdAt : null,
       };
   }
   return found;
@@ -209,16 +221,26 @@ export function firstFinding(body: string): string | null {
   return `${said.slice(0, REASON - 1).replace(/\s+\S*$|[\uD800-\uDBFF]$/, '')}…`;
 }
 
-/** The open PRs the lander may take, and the ones named as failing; drafts, forks and PRs still checking stay quiet. */
+/**
+ * The open PRs the lander may take, the ones named as failing, and the green ones with no approval; drafts, forks and PRs
+ * still checking stay quiet. A comment can only hold a PR back: `said` is what src/review-gate.ts said of each green PR, and
+ * one it did not speak of does not land.
+ */
 export function partitionPrs(
   repo: string,
   list: unknown,
   viewer: string | null = null,
+  said: ReadonlyMap<number, MayLand> = new Map(),
   /** F-192-T06: the derived closings, which need no review; one behind its base lands too, the tool updates it. */
   closings: ReadonlySet<number> = new Set(),
-): { green: { pr: number; head: string; base: string }[]; failing: { pr: number; why: string }[] } {
+): {
+  green: { pr: number; head: string; base: string }[];
+  failing: { pr: number; why: string }[];
+  unread: { pr: number; why: string }[];
+} {
   const green: { pr: number; head: string; base: string }[] = [];
   const failing: { pr: number; why: string }[] = [];
+  const unread: { pr: number; why: string }[] = [];
   for (const raw of Array.isArray(list) ? (list as Record<string, unknown>[]) : []) {
     const number = raw?.number;
     if (typeof number !== 'number') continue;
@@ -229,16 +251,41 @@ export function partitionPrs(
       continue;
     }
     if (state.state !== 'open') continue;
-    const review = latestVerdict(raw.comments, viewer);
-    const closing = closings.has(number) && state.checks === 'passed' && ['green', 'behind'].includes(state.status);
-    const sentBack = review?.verdict === 'CHANGES' || raw.reviewDecision === 'CHANGES_REQUESTED';
+    const review = said.get(number);
+    const back =
+      latestVerdict(raw.comments, viewer)?.verdict === 'CHANGES' || raw.reviewDecision === 'CHANGES_REQUESTED';
     if (state.status === 'failed') failing.push({ pr: number, why: `check failed: ${state.failed.join(', ')}` });
     else if (state.status === 'conflict') failing.push({ pr: number, why: 'conflicts with its base' });
-    else if ((state.status === 'green' || closing) && sentBack) failing.push({ pr: number, why: 'changes requested' });
-    else if (closing || (state.status === 'green' && review?.verdict === 'APPROVE' && review.head === state.head))
+    const closing = closings.has(number);
+    if (!ready(state, closing)) continue;
+    if (back || review?.verdict === 'CHANGES') failing.push({ pr: number, why: review?.why ?? 'changes requested' });
+    else if (review?.head === state.head && (closing || review.verdict === 'APPROVE'))
       green.push({ pr: number, head: state.head, base: state.base });
+    else unread.push({ pr: number, why: review ? (review.why ?? 'it has a new commit') : 'its review was not read' });
   }
-  return { green, failing };
+  return { green, failing, unread };
+}
+
+/** Whether only its review can hold a PR back. */
+const ready = (pr: PrState, closing: boolean) =>
+  pr.status === 'green' || (closing && pr.checks === 'passed' && pr.status === 'behind');
+
+/** The PRs of a list that only their review can hold back. */
+function greenPrs(
+  repo: string,
+  list: unknown,
+  closings: ReadonlySet<number> = new Set(),
+): { pr: number; head: string; base: string }[] {
+  return (Array.isArray(list) ? (list as { number: number }[]) : []).flatMap((raw) => {
+    try {
+      const pr = parsePrState(repo, raw.number, raw);
+      return pr.state === 'open' && ready(pr, closings.has(raw.number))
+        ? [{ pr: raw.number, head: pr.head, base: pr.base }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /**
@@ -371,8 +418,10 @@ export async function landGreenPrs(
     list(repo: string): Promise<unknown>;
     /** Review of #2023: a lander outside NERV holding the repository's lock (absent: none is checked). */
     outside?(repo: string): { pid: number; prs: number[] } | null;
-    /** Review of #2023: the gh user NERV runs as, whose verdicts count (absent or null: by association only). */
+    /** Review of #2023: the gh user NERV runs as, whose verdicts are read (absent or null: by association only). */
     viewer?(): Promise<string | null>;
+    /** F-241-T06: whether a PR has the approval it needs (src/review-gate.ts); absent or failing: it does not land. */
+    mayLand?(repo: string, pr: number): Promise<MayLand>;
     /** B-441-T13: the known flakes by check, the checks that only report others, and the one re-run: the record of the
      * flake it re-ran (or true), null or false when it did not. */
     flakes?: readonly { record: string; check: string }[];
@@ -391,7 +440,18 @@ export async function landGreenPrs(
       repo,
       (list as { number: number }[]).map((p) => p?.number),
     );
-  const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null, deps.closings);
+  const said = new Map<number, MayLand>();
+  for (const { pr: number, ...at } of greenPrs(repo, list, deps.closings)) {
+    if (deps.only && !deps.only({ pr: number, ...at })) continue;
+    const no = { verdict: 'NONE', head: null, why: 'its review could not be read' } as const;
+    said.set(number, (await deps.mayLand?.(repo, number).catch(() => no)) ?? no);
+  }
+  const {
+    green,
+    failing: allFailing,
+    unread,
+  } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null, said, deps.closings);
+  const noted = unread.length ? { unread } : {};
   // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; one it does not re-run stays failing.
   const reran: { pr: number; record: string }[] = [];
   for (const f of maybeFlaky(repo, list, allFailing, deps.flakes ?? [], deps.aggregates ?? [])) {
@@ -403,9 +463,9 @@ export async function landGreenPrs(
     }
   }
   const failing = allFailing.filter((f) => !reran.some((r) => r.pr === f.pr));
-  if (held) return { started: [], running: true, failing, ...(reran.length ? { reran } : {}) };
+  if (held) return { started: [], running: true, failing, ...noted, ...(reran.length ? { reran } : {}) };
   const outside = deps.outside?.(repo);
-  if (outside) return { started: [], running: true, outside, failing, ...(reran.length ? { reran } : {}) };
+  if (outside) return { started: [], running: true, outside, failing, ...noted, ...(reran.length ? { reran } : {}) };
   const started: number[] = [];
   for (const g of green) {
     if (deps.only && !deps.only(g)) continue;
@@ -432,7 +492,7 @@ export async function landGreenPrs(
       // already waiting to land, or the repository left the allowlist: the next pass reads it again
     }
   }
-  return { started, running: false, failing, ...(reran.length ? { reran } : {}) };
+  return { started, running: false, failing, ...noted, ...(reran.length ? { reran } : {}) };
 }
 
 /** B-540: why the reads failed, in fixed words: gh's own text can hold the command and paths, so it is never passed on. */
@@ -466,7 +526,7 @@ export async function ghViewer(): Promise<string | null> {
 const LIST_COMMENTS = 100;
 const LAST_COMMENTS = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewDecision
-    comments(last: ${LIST_COMMENTS}) { nodes { author { login } authorAssociation body } } } } }`;
+    comments(last: ${LIST_COMMENTS}) { nodes { author { login } authorAssociation body createdAt } } } } }`;
 
 /**
  * The open PRs of voidbrain/`repo` with what a lander and the failing list need, off the service's event loop. Review
@@ -518,40 +578,6 @@ export async function readOpenPrList(repo: string): Promise<unknown> {
   return list;
 }
 
-/** B-441-T18: one PR's newest review verdict and its head (the last 100 comments), read just before the lander takes it. */
-export async function readPrVerdict(
-  repo: string,
-  pr: number,
-): Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null> {
-  const { stdout } = await run(
-    'gh',
-    [
-      'api',
-      'graphql',
-      '-f',
-      `query=${LAST_COMMENTS}`,
-      '-F',
-      'owner=voidbrain',
-      '-F',
-      `name=${repo}`,
-      '-F',
-      `number=${pr}`,
-    ],
-    ghOptions(),
-  );
-  const pull = (
-    JSON.parse(stdout) as {
-      data?: { repository?: { pullRequest?: { reviewDecision?: unknown; comments?: { nodes?: unknown } } } };
-    }
-  ).data?.repository?.pullRequest;
-  const nodes = pull?.comments?.nodes;
-  if (!Array.isArray(nodes)) throw new Error(`gh returned no comments for ${repo}#${pr}`);
-  // F-191-T24: GitHub's own review counts too, as in partitionPrs
-  if (pull?.reviewDecision === 'CHANGES_REQUESTED') return { verdict: 'CHANGES', head: null };
-  const found = latestVerdict(nodes, await ghViewer());
-  return found && { verdict: found.verdict, head: found.head };
-}
-
 const list = (n: number[]) => n.map((x) => `#${x}`).join(', ');
 
 /** The one line for the inbox and the queue log. */
@@ -568,5 +594,6 @@ export function landGreenText(queue: number, repo: string, open: number, limit: 
   const again = r.reran?.length
     ? ` NERV re-ran ${r.reran.map((x) => `${list([x.pr])} once (known flake ${x.record})`).join(', ')}.`
     : '';
-  return head + did + again + fail;
+  const wait = r.unread?.length ? ` Not reviewed: ${r.unread.map((f) => `#${f.pr} (${f.why})`).join(', ')}.` : '';
+  return head + did + again + fail + wait;
 }

@@ -327,6 +327,14 @@ CREATE TABLE pr_review_classes(
   subject TEXT PRIMARY KEY,
   class TEXT NOT NULL CHECK(class IN ('none','quick','design','security')),
   set_at TEXT NOT NULL);
+CREATE TABLE pr_reviews(
+  id INTEGER PRIMARY KEY, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, base TEXT NOT NULL,
+  class TEXT NOT NULL CHECK(class IN ('quick','design','security')), builders TEXT NOT NULL,
+  reader TEXT, model TEXT, why TEXT,
+  state TEXT NOT NULL CHECK(state IN ('waiting','running','approved','changes','failed','gone')),
+  tries INTEGER NOT NULL DEFAULT 0, asked TEXT NOT NULL, started TEXT, ended TEXT, note TEXT,
+  tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT,
+  UNIQUE(repo, pr, head, base));
 CREATE TABLE printed_parts(
   id TEXT PRIMARY KEY,
   file TEXT NOT NULL,

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { Lander, type LanderDeps } from '../src/lander.ts';
-import { landGreenPrs, readPrVerdict } from '../src/queue-land.ts';
+import { landGreenPrs } from '../src/queue-land.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'nerv-auto-land-tries-'));
 const path = process.env.PATH;
@@ -60,11 +60,10 @@ function setup(more: Partial<LanderDeps> = {}) {
   /** One pass of automatic landing over PR 7; the stub lander runs `script`. */
   const pass = async (script: string) => {
     writeFileSync(tool, script);
-    const body = `Review verdict: APPROVE\nhead ${now.head}\n\nInvented.`;
-    const comments = [{ author: { login: 'voidbrain' }, authorAssociation: 'OWNER', body }];
     const { started } = await landGreenPrs('alpha', {
       lander: service.lander,
-      list: async () => [{ ...pr(7, now.head), comments }],
+      list: async () => [pr(7, now.head)],
+      mayLand: async () => ({ verdict: 'APPROVE', head: now.head }),
       only: () => true,
     });
     await service.lander.settled('alpha');
@@ -259,34 +258,4 @@ if (prs.includes('7')) setTimeout(land, 2000); else land();
       if (state === 'not-ready') assert.equal(row.reason, 'the review verdict could not be read');
     }
   });
-
-  it(
-    "GitHub's own 'changes requested' counts as a CHANGES verdict",
-    { skip: process.platform === 'win32' },
-    async () => {
-      const gh = join(dir, 'bin', 'gh');
-      const answer = (reviewDecision: string) =>
-        writeFileSync(
-          gh,
-          `#!/usr/bin/env node
-const a = process.argv.slice(2);
-const body = 'Review verdict: APPROVE\\nhead ${sha(7)}\\n\\nInvented.';
-if (a[1] === 'user') process.stdout.write('voidbrain\\n');
-else {
-  const pr = { comments: { nodes: [{ author: { login: 'voidbrain' }, authorAssociation: 'OWNER', body }] } };
-  if (a.some((x) => x.includes('reviewDecision'))) pr.reviewDecision = '${reviewDecision}';
-  process.stdout.write(JSON.stringify({ data: { repository: { pullRequest: pr } } }));
-}
-`,
-        );
-      try {
-        answer('');
-        assert.deepEqual(await readPrVerdict('alpha', 7), { verdict: 'APPROVE', head: sha(7) });
-        answer('CHANGES_REQUESTED');
-        assert.equal((await readPrVerdict('alpha', 7))?.verdict, 'CHANGES');
-      } finally {
-        writeFileSync(gh, '');
-      }
-    },
-  );
 });

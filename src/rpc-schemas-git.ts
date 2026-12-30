@@ -2,6 +2,26 @@
 import { GIT_ACTIONS } from './git-view.ts';
 
 export const gitSchemas = {
+  // F-241-T06: which of these pull requests, each at the commit a lander would merge, may land.
+  'landing.mayMerge': {
+    type: 'object',
+    required: ['repo', 'prs'],
+    properties: {
+      repo: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' },
+      prs: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 50,
+        items: {
+          type: 'object',
+          required: ['pr', 'head'],
+          properties: { pr: { type: 'integer', minimum: 1 }, head: { type: 'string', pattern: '^[0-9a-f]{40}$' } },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  },
   // F-174-T16: what the Git window is about to do, and how it ended.
   'git.start': {
     type: 'object',

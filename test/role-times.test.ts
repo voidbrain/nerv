@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { KeeperStore } from '../src/keeper.ts';
 import { ROLES } from '../src/keeper-duties.ts';
+import { PrReviews, REVIEW_TRIES } from '../src/pr-reviews.ts';
 import { readRoleTimes, roleState, type LastDone } from '../src/role-times.ts';
 import { roleStalls } from '../src/role-stalls.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
@@ -222,4 +223,29 @@ test('F-256-T15: the route answers the times, and says so when it has none', asy
     await new Promise((done) => server.close(done));
     store.close();
   }
+});
+
+test('F-192-T04: the reviewer is seen by a verdict NERV recorded; one that hangs, waits too long or fails is not done', () => {
+  const { db } = base();
+  const reviews = new PrReviews(db);
+  const last = () => read(db).roles['reviewer']!;
+  const ask = (pr: number, when: Date) =>
+    reviews.ask({ repo: 'alpha', pr, head: MAIN, base: 'main', class: 'design', builders: ['x'] }, when).id;
+  const begin = (id: number, when: Date) => reviews.begins(id, { reader: `r${id}`, model: 'm', why: 'w' }, when);
+  assert.deepEqual(last(), NONE);
+  const first = ask(1, at(9));
+  begin(first, at(9, 1));
+  reviews.says(first, `r${first}`, { verdict: 'APPROVE', findings: [], tokens: 1 }, at(9, 5));
+  assert.equal(last().result, 'unproven', 'its verdict is not on the pull request');
+  reviews.mark(first, 'posted', at(9, 6));
+  assert.deepEqual([last().result, last().at], ['done', at(9, 5).toISOString()]);
+  const waits = ask(2, at(10, 30));
+  assert.deepEqual([last().result, last().since], ['late', at(11, 30).toISOString()]);
+  begin(waits, at(10, 45));
+  assert.deepEqual([last().result, last().since], ['stuck', at(10, 45).toISOString()]);
+  for (let i = 0; i < REVIEW_TRIES; i++) {
+    reviews.broke(waits, `r${waits}`, 'it gave no verdict', 0, at(11, i));
+    begin(waits, at(11, i));
+  }
+  assert.equal(last().result, 'failed');
 });

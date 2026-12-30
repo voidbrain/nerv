@@ -25,15 +25,20 @@ const pr = (number: number, extra: Record<string, unknown> = {}) => ({
   headRefName: `coding/job-${number}`,
   reviewDecision: '',
   statusCheckRollup: [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }],
-  comments: [
-    {
-      author: { login: 'voidbrain' },
-      authorAssociation: 'OWNER',
-      body: `Review verdict: APPROVE\nhead ${String(extra.headRefOid ?? sha(number))}\n\nInvented.`,
-    },
-  ],
+  comments: [],
   ...extra,
 });
+
+/** NERV's own review of each PR approved its newest commit (B-472: a comment would not do). */
+function approve(store: Store, prs: readonly { number: number; headRefOid: string; baseRefName: string }[]): void {
+  const reviews = store.prThreads.reviews;
+  for (const { number, headRefOid: head, baseRefName: base } of prs) {
+    const key = { repo: 'alpha', pr: number, head, base };
+    const row = reviews.ask({ ...key, class: 'design', builders: ['x'] }, new Date());
+    reviews.begins(row.id, { reader: 'r', model: 'm', why: 'w' }, new Date());
+    reviews.says(row.id, 'r', { verdict: 'APPROVE', findings: [], tokens: 1 }, new Date());
+  }
+}
 
 /** A coding.push_pr card as the Ledger keeps it: decided by `source` (null: still waiting), with what the push did. */
 function push(
@@ -73,7 +78,11 @@ function push(
 describe('F-191-T11 automatic landing', { skip: process.platform === 'win32' }, () => {
   let home: string;
   let saved: NodeJS.ProcessEnv;
-  const list = (prs: unknown[]) => writeFileSync(join(home, 'prs.json'), JSON.stringify(prs));
+  let listed: ReturnType<typeof pr>[] = [];
+  const list = (prs: typeof listed) => {
+    listed = prs;
+    writeFileSync(join(home, 'prs.json'), JSON.stringify(prs));
+  };
   const config = (extra: Record<string, unknown> = {}) =>
     writeFileSync(
       join(home, 'config.json'),
@@ -95,10 +104,10 @@ describe('F-191-T11 automatic landing', { skip: process.platform === 'win32' }, 
       join(home, 'bin', 'gh'),
       `#!/usr/bin/env node
 const a = process.argv.slice(2);
-if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8'));
-else if (a[0] === 'pr' && a[1] === 'view') process.stdout.write(JSON.stringify(JSON.parse(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8')).find((p) => p.number === Number(a[2]))));
-else if (a[0] === 'api' && a[1] === 'user') process.stdout.write('voidbrain\\n');
-else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
+const prs = JSON.parse(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8'));
+if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(JSON.stringify(prs));
+else if (a[0] === 'pr' && a[1] === 'view') process.stdout.write(JSON.stringify(prs.find((p) => p.number === Number(a[2]))));
+else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).href)}).then((gh) => process.stdout.write(gh.ghAnswer(prs, a)));
 `,
     );
     chmodSync(join(home, 'bin', 'gh'), 0o755);
@@ -119,6 +128,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
   async function pass(
     seed: (store: Store) => void,
     rows: unknown[] = [],
+    unread: readonly number[] = [],
   ): Promise<{ pr: number; head: string; mode: string }[]> {
     const store = new Store(databasePath(home), undefined, { home });
     const asked: { pr: number; head: string; mode: string }[] = [];
@@ -129,6 +139,10 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     } as unknown as Lander;
     try {
       seed(store);
+      approve(
+        store,
+        listed.filter((p) => !unread.includes(p.number)),
+      );
       await store.autoLand();
       return asked;
     } finally {
@@ -163,9 +177,9 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     list([
       pr(1, { isDraft: true }),
       pr(2, { statusCheckRollup: [{ name: 'check', status: 'IN_PROGRESS', conclusion: '' }] }),
-      pr(3, { comments: [] }),
+      pr(3),
     ]);
-    const asked = await pass((s) => [1, 2, 3].forEach((n) => push(s, n)));
+    const asked = await pass((s) => [1, 2, 3].forEach((n) => push(s, n)), [], [3]);
     assert.deepEqual(asked, []);
   });
 
@@ -219,7 +233,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     assert.deepEqual(asked, []);
   });
 
-  it('leaves a PR whose GitHub review asks for changes, though a comment approves its head', async () => {
+  it("leaves a PR whose GitHub review asks for changes, though NERV's own approves its head", async () => {
     list([pr(1, { reviewDecision: 'CHANGES_REQUESTED' })]);
     assert.deepEqual(await pass((s) => push(s, 1)), []);
   });
@@ -320,6 +334,7 @@ process.stdout.write(typeof answers[at] === 'string' ? answers[at] : JSON.string
       const store = new Store(databasePath(home), undefined, { home });
       push(store, 1);
       push(store, 2);
+      approve(store, listed);
       store.close();
       const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
       const db = new DatabaseSync(databasePath(home));

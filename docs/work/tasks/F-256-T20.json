@@ -31,7 +31,9 @@
     "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". Both readers see one change at a time, so two looks from time to time are added, each a duty with its date",
     "Security, outside a pull request: keys, sign-ins and the settings of GitHub, of each project and of none. It reads names, dates and rights, never a value, and changes nothing; details go to the owner and never on GitHub",
     "The look, across projects: the same pages of every project side by side, whether they still look like one family, held against Bricks; a difference is a finding of the project that has it, or of Bricks",
-    "Owner 2026-12-30: \"btw i would always enforce by default\". When: such a change opens (it does not land without the verdict), and the two looks outside a change once a month: none for 35 days is a finding with its date"
+    "Owner 2026-12-30: \"btw i would always enforce by default\". When: such a change opens (it does not land without the verdict), and the two looks outside a change once a month: none for 35 days is a finding with its date",
+    "2026-12-30, Built 2026-12-30: the class security of F-241 gives a security reading, its findings stay off GitHub and it does not land without its verdict. A change to what is drawn (page, style and part files) is also read for its look, from the code: a part of Bricks without its theme (the Hobo case), one built by hand, a value that is no token, words cut or missing.",
+    "2026-12-30, Left: pictures before and after (two widths, light and dark, two languages). They need the change built and opened, which runs code nobody has read yet: settle first where it runs. Left too: the monthly look outside a change, for both roles; and each role's own last run in the table of roles."
   ],
   "dependsOn": [
     "F-192-T04",

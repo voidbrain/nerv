@@ -106,14 +106,8 @@ import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { LandingService } from './landing-service.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
-import {
-  ghViewer,
-  landGreenPrs,
-  outsideLander,
-  readOpenPrList,
-  readPrVerdict,
-  type LandGreenResult,
-} from './queue-land.ts';
+import { reviewGateOf } from './review-gate.ts';
+import { landGreenPrs, type LandGreenResult } from './queue-land.ts';
 import {
   CODING_JOB_TIMEOUT_MS,
   CodingJobs,
@@ -916,7 +910,7 @@ export class Store {
       dataDir: home,
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
-      readVerdict: readPrVerdict,
+      readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
       // F-192-T06: one repair for each pull request, then it is the owner's
@@ -2389,15 +2383,15 @@ export class Store {
     fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url)),
   );
   private readonly flakeRerunner = new FlakeRerunner(this.knownFlakes);
+  /** F-241-T06: what says whether a pull request has the approval it needs, for every lander. */
+  readonly reviewGate = reviewGateOf(this);
   /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
     if (!lander) throw new Error("NERV's lander is not available on this base.");
     return landGreenPrs(repo, {
       lander,
-      list: readOpenPrList,
-      outside: outsideLander,
-      viewer: ghViewer,
+      ...this.reviewGate.landing,
       flakes: this.knownFlakes.flakes,
       aggregates: Object.keys(this.knownFlakes.aggregates),
       rerun: (target) => this.flakeRerunner.rerun(target),

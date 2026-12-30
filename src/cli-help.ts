@@ -189,6 +189,17 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       {
+        name: 'review',
+        args: 'list | show REPO#N | again REPO#N',
+        about:
+          "NERV's own reviews of pull requests: how each stands, what one found, and another try of one that failed",
+        usage: [
+          'review list | review show REPO#N | review again REPO#N',
+          'show prints every finding, the security ones too, which are never on GitHub: keep them there.',
+          'again starts only a review that failed; one with a verdict is final for its commit.',
+        ],
+      },
+      {
         name: 'mcp-queue',
         args: '--queue N [--step REPO:ID] [--home PATH]',
         about: "A queue's batch and progress over MCP on stdio, for an agent's own MCP client to start",
