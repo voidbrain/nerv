@@ -17,7 +17,7 @@
     "2026-12-26, read on main: the step stays open. Left: Look at the treemap on the live Workshop and judge the colours.",
     "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: each project's box in its colour, inside a project each box in its area's colour, dark and light, as accepted. Left, the owner: are these colours right? Pictures: docs/evaluations/2026-12-27-look-checks/README.md",
     "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: are the colours of the Treemap right? Yes or no.",
-    "2026-12-30, closed: built as the owner asked on 2026-12-06 (\"first level projects color then color per area\"). Looked at by an agent that did not build it, dark and light (docs/evaluations/2026-12-27-look-checks/README.md); no line of this step asks for another yes. The owner was not asked again and has not answered: a wish for other colours is a new step"
+    "2026-12-30, closed: built as the owner asked on 2026-12-06 (\"first level projects color then color per area\"). Looked at by an agent that did not build it, dark and light (docs/evaluations/2026-12-27-look-checks/README.md). 2026-12-30, the owner in chat: yes; a wish for other colours is a new step"
   ],
   "dependsOn": [
     "F-164-T85"

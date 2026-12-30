@@ -11,7 +11,7 @@
     "2026-12-18 (closing sweep #1920), kept implemented: #1736 (train #1789) merged on green CI; left: the owner's swipe on a real phone.",
     "2026-12-26, read on main: the step stays open. Left: The owner swipes a Land card on a real phone and sees the PR land.",
     "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: on the phone, swipe a Land card: does the pull request land? Yes or no.",
-    "2026-12-30, closed: proven in two halves: the card shows the swipe on a phone and its tap approves through the service (test/needs-land-swipe.browser.mjs, both languages; the last whole browser run on what is in main passed (CI run 52669470583)), and the drag itself is tested in 🧱 Bricks (bx-swipe-confirm, e2e/catalogue.spec.ts). Not tried with a finger on an iPhone"
+    "2026-12-30, closed: proven in two halves: the card shows the swipe on a phone and its tap approves through the service (test/needs-land-swipe.browser.mjs, both languages; the last whole browser run on what is in main passed (CI run 52669470583)), and the drag itself is tested in 🧱 Bricks (bx-swipe-confirm, e2e/catalogue.spec.ts). Not tried with a finger on an iPhone. 2026-12-30, the owner in chat: yes. They were told that it was tried in a simulated phone only"
   ],
   "dependsOn": [
     "F-191-T07",

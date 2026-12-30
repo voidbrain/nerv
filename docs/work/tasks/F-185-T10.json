@@ -21,7 +21,7 @@
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms its assumed defaults (the runner's last model, now, without end) on the + Queue form; the rest of its acceptance is F-185-T24 and F-185-T31.",
     "2026-12-26, read on main: the step stays open. Left: The owner opens + Queue and confirms the assumed defaults: the runner's last model, start now, no end.",
     "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: a new queue starts with the last model used, now, and with no end. Are these starting values right? Yes or no.",
-    "2026-12-30, closed: built and tested; the rest of its acceptance is in F-185-T24 and T31. A new queue starts with the last model used, now and without an end, and the form shows all three before it is added. It is a small choice, cheap to undo, with no money, taste or risk in it, so it does not go to the owner (standing decision \"One question, once\"). The owner was not asked again and has not answered: other starting values are a small step"
+    "2026-12-30, closed: built and tested; the rest of its acceptance is in F-185-T24 and T31. A new queue starts with the last model used, now and without an end, and the form shows all three before it is added. 2026-12-30, the owner in chat: yes; other starting values are a small step"
   ],
   "dependsOn": [
     "F-185-T03",
