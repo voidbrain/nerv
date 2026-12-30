@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-256-T84",
+  "parent": "F-256",
+  "title": "The order is one list, owned by NERV",
+  "goal": "No second list can say something else",
+  "status": "planned",
+  "acceptance": [
+    "The order is one list owned by NERV; today it is two files in Coordinator (docs/solution-positions.json and the older docs/solution-order.json). Moved without losing a place",
+    "A job here builds NERV's list, its way in and the test that no place is lost, on invented lists. Coordinator reads it from there: that change is made in its repository by a queue of that project",
+    "Failing test first, in test/order-list.test.ts: two old lists in, one list out, each place kept"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/order-list.ts",
+    "src/workshop-order.ts",
+    "src/workshop-positions.ts",
+    "test/order-list.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T46 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ],
+  "relates": [
+    {
+      "step": "F-279-T02",
+      "kind": "distinct",
+      "why": "that step takes the older list out of use; this one makes NERV the owner of the one that stays"
+    }
+  ]
+}

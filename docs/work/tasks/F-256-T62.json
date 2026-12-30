@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-256-T62",
+  "parent": "F-256",
+  "title": "A trouble goes to its role when it happens, once, with its count, and stops after a repair that did not help twice",
+  "goal": "NERV reacts when something breaks and not at the next round",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"so will also react to problems live?\" Yes: what NERV itself sees happen goes to its role when it happens and not at the next hourly round: a job that fails, a queue that stops, a check that turns red, an approved action that fails, a reading that does not answer. The role starts the loop at once (cause, repair, elsewhere, what keeps it away): a known cause with a known repair is done alone, an unknown one becomes a finding with a job, and only a decision goes to the owner. The hourly and nightly rounds stay, for what no event tells",
+    "The same trouble seen many times is one finding with its count, and a repair that did not help twice stops and says so: no flood and no endless trying. Each finding shows when it was seen, when it was taken and when it ended; the time between is the number of the role that repairs",
+    "The limit of two tries is there for the repairs of the keepers (src/keeper-tries.ts); it is used, not written again",
+    "Failing tests first, in test/live-troubles.test.ts, with invented events: a failed job reaches its role before the next round; the same trouble ten times is one finding with ten; a second repair without help stops and says so"
+  ],
+  "dependsOn": [
+    "F-256-T58"
+  ],
+  "resources": [
+    "src/live-troubles.ts",
+    "src/keeper.ts",
+    "src/keeper-tries.ts",
+    "test/live-troubles.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T51 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

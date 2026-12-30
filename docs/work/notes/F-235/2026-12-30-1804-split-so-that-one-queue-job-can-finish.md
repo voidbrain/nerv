@@ -1,0 +1,1 @@
+Split so that one queue job can finish each part; every line stands in one of them: F-235-T02 into T02, T07, T08; T03 into T03, T09; T05 into T05, T10 to T12; T06 into T06, T13. T04 is shorter, for its boxes are Bricks cards already. The parts land one by one, so for some days the Workshop draws in two ways

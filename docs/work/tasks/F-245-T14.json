@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "id": "F-245-T14",
+  "parent": "F-245",
+  "title": "The River, the queues and their forms are built from Bricks",
+  "goal": "The River builds nothing by hand",
+  "status": "planned",
+  "acceptance": [
+    "By the rules of F-245-T05: the buttons, forms and looks of the River from Bricks, the counts of these files at zero or the reason beside each, the browser tests of these pages passing, a picture before and after where a page looks different",
+    "Test: npm run check:conventions refuses a higher count, with docs/ui-baseline.json lowered in the same pull request"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/river-view.ts",
+    "web/src/queues-panel.ts",
+    "web/src/queue-form.ts",
+    "web/src/queue-menu.ts",
+    "web/src/queue-length.ts",
+    "web/src/queue-rows.ts",
+    "web/src/pr-buttons.ts",
+    "web/src/plan-column.ts",
+    "web/src/holds-up.ts",
+    "web/src/assign-menu.ts",
+    "web/src/step-note.ts",
+    "web/src/pause-all.ts",
+    "docs/ui-baseline.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "one-version"
+  ],
+  "relates": [
+    {
+      "step": "F-245-T15",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T16",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T17",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T18",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T19",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    }
+  ]
+}

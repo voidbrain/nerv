@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-235-T12",
+  "parent": "F-235",
+  "title": "The Gantt, timeline and calendar blocks have the card sizes of Bricks, and Prioritise uses the selection of the cards",
+  "goal": "One size and one way to pick, in every view",
+  "status": "planned",
+  "acceptance": [
+    "The Gantt, timeline and calendar blocks use the same card sizes; the Prioritise checkbox moves to the card selection (selectedIds, selectionToggle)",
+    "A browser test for each, committed failing first: test/workshop-timeline.browser.mjs and test/workshop-prioritise.browser.mjs"
+  ],
+  "dependsOn": [
+    "F-235-T02"
+  ],
+  "resources": [
+    "web/src/timeline-view.ts",
+    "web/src/plan-column.ts",
+    "web/src/work-graph.ts",
+    "test/workshop-timeline.browser.mjs",
+    "test/workshop-prioritise.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Split 2026-12-30 from F-235-T05 (4.5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

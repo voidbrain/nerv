@@ -24,33 +24,34 @@
     "rules-enforced"
   ],
   "id": "F-256-T47",
-  "title": "The look for an approval without a step also reads what the owner wrote in chat, and finds documents outside NERV",
+  "title": "The look for an approval without a step also reads what the owner wrote in chat",
   "goal": "An agent that forgets is caught by NERV and not by the owner",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30: \"you missed it many times in these days. order now, roles table, stale md docs out of nerv folders, etc. i dont need another rule but what about these and future slopes?\" Each had been said before, and each time the owner found it",
     "Owner 2026-12-30: \"you said it was researcher role. so read backlog or chat history?\" F-256-T16 built that look, but it reads only decision documents (src/unbuilt-approvals.ts). It is extended, no second one is made: once a day it also reads the owner's own messages to agents on this computer, with a local model, and looks for each order or decision in the backlog, the order of the plan and the decisions. One without a match becomes a finding with its date and words",
-    "The same look lists documents about NERV or a project that stand outside NERV and every repository: previews, agents' notes and plans, downloads. On 2026-12-30 there were 17 text documents beside the repositories. Each is moved in, linked or left out with a reason; private ones go to NERV's own folder, never to Git",
     "A finding goes first to the agent or role that can repair it. The owner sees one only when it is a day old and still open, or needs their decision",
     "It stays one duty in the Roles section, with its last run and result; a look that did not run or could not read is said and never green",
     "Nothing of the conversations leaves the computer or enters Git; the finding keeps the one sentence it is about",
-    "Failing tests first on invented messages: an order without a step, an order already in the plan, a question that is no order, a document outside, a look that cannot read",
-    "2026-12-30, \"still using out of nerv folders\": pictures and drawings count too. The stray ones about NERV were moved that day, into docs/design/<record>/ or, private, into ~/.nerv/private-notes. What saves or shows a new one outside is stopped by project-harness:F-173-T44; this look finds the rest"
+    "Failing tests first on invented messages: an order without a step, an order already in the plan, a question that is no order, a look that cannot read; in test/unbuilt-approvals.test.ts, with an invented reader in place of the local model, which a job cannot run",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T82"
   ],
   "dependsOn": [],
   "resources": [
-    "src/keeper-duties.ts",
     "src/unbuilt-approvals.ts",
+    "src/owner-orders.ts",
+    "src/keeper-duties.ts",
     "test/unbuilt-approvals.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "6 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 6,
-    "ownerHours": 0
+    "agentHours": 2.5,
+    "baselineAgentHours": 6,
+    "estimateAgentHours": 2.5
   },
   "prs": [
     {

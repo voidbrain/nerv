@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-192-T24",
+  "parent": "F-192",
+  "title": "A reading that passes its share keeps what it found, and a costly review is named",
+  "goal": "What was read is never lost, and what costs much is seen",
+  "status": "planned",
+  "acceptance": [
+    "A reading that passes its share keeps what it found so far and goes on with the rest; it is never lost. Test: test/review-starts.test.ts, committed failing first",
+    "The page of a review and the Summary name a review that used more than 3 million tokens, with its change",
+    "Failing test first for the name, in test/review-tokens.test.ts and test/review-tokens.browser.mjs"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/review-run.ts",
+    "src/pr-reviews.ts",
+    "src/review-words.ts",
+    "src/review-tokens.ts",
+    "test/review-starts.test.ts",
+    "test/review-tokens.test.ts",
+    "test/review-tokens.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-192-T20 (5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

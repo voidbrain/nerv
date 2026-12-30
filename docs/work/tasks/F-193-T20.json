@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-193-T20",
+  "parent": "F-193",
+  "title": "The same picker at a step's Start and in every other place, and the command line takes the pilot",
+  "goal": "No place has a list of its own",
+  "status": "planned",
+  "acceptance": [
+    "A place that still offers its own list of programs fails a check",
+    "A step's Start, the Git and terminal windows and the command line use the list of F-193-T15",
+    "Failing tests first: test/coding-pilot-places.test.ts, the check and the command; test/workshop-runner.browser.mjs, the Start"
+  ],
+  "dependsOn": [
+    "F-193-T16"
+  ],
+  "resources": [
+    "web/src/step-job.ts",
+    "web/src/job-form.ts",
+    "src/cli-commands.ts",
+    "test/coding-pilot-places.test.ts",
+    "test/workshop-runner.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.75 h agent",
+    "basis": "Split 2026-12-30 from F-193-T16 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.75
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

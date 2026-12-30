@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-185-T55",
+  "parent": "F-185",
+  "title": "The built steps that hold most others are confirmed first",
+  "goal": "A confirmation frees as much waiting work as it can",
+  "status": "planned",
+  "acceptance": [
+    "Built but unconfirmed steps that hold others are confirmed first, the one that holds most at the top. On 2026-12-30: 24 built steps held 45 waits; F-256-T13, T12, T15 and T17 alone 22 of them",
+    "There already: verifyPlan (src/queue-store.ts:900, F-240-T03) puts the built steps that most open steps wait on first. Left: a test of that order, and a look why the steps named here stood all the same: a step taken once to be verified is not taken again by it",
+    "Test, committed first, in test/queue-verify-run.test.ts: of three built steps the one that holds two others is taken first, then the one that holds one"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-store.ts",
+    "test/queue-verify-run.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

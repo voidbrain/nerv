@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-258-T20",
+  "parent": "F-258",
+  "title": "A proposed script or skill ripens by its tests and its use, and one that nobody uses is named",
+  "goal": "What is not used goes again",
+  "status": "planned",
+  "acceptance": [
+    "It enters the skills' trust stages as a seed and moves up only by its own tests and its use; one nobody uses for a month is proposed for removal",
+    "Failing tests first, in test/melon-stages.test.ts: a seed with passed tests and use moves up, one without stays, one unused for a month is proposed for removal"
+  ],
+  "dependsOn": [
+    "F-258-T09"
+  ],
+  "resources": [
+    "src/melon-stages.ts",
+    "src/skills.ts",
+    "test/melon-stages.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-258-T09 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

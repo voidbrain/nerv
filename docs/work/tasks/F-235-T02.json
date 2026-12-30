@@ -2,17 +2,21 @@
   "version": 1,
   "id": "F-235-T02",
   "parent": "F-235",
-  "title": "Workshop situation tree and lines on bx-work-graph",
-  "goal": "Workshop situation tree and lines on bx-work-graph",
+  "title": "The situation tree of the Workshop draws through bx-work-graph with the one step card",
+  "goal": "The tree is drawn by Bricks",
   "status": "planned",
   "acceptance": [
-    "The situation tree and the canvas lines draw through bx-work-graph with the one step card (bx-step-card, bricks:F-031); its browser suites pass in behaviour with hooks moved and named"
+    "The situation tree draws through bx-work-graph with the one step card (bx-step-card, bricks:F-031); its browser suites pass in behaviour with hooks moved and named",
+    "Test: test/work-graph.browser.mjs and test/workshop-tree.test.ts. The marks and their inputs are in docs/design/graph-bricks-mapping.md; the parts of Bricks it needs are closed there (bricks:F-017-T31, T32, T34)",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-235-T07, F-235-T08"
   ],
   "dependsOn": [
     "F-235-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/work-graph.ts",
+    "test/work-graph.browser.mjs",
+    "docs/design/graph-bricks-mapping.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -26,10 +30,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2.5
   },
   "category": "code",
   "prs": [

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-185-T57",
+  "parent": "F-185",
+  "title": "Each change of a queue keeps its cause, who ended it and how long it stood",
+  "goal": "The history of the queues can be believed",
+  "status": "planned",
+  "acceptance": [
+    "Read in the database on 2026-12-30: Rows of idle time have no reason, and notices are deleted once cleared",
+    "Each change of a queue keeps its cause, who ended it and how long it stood; nothing of it is deleted with the notice",
+    "There already: src/work-lanes.ts (QueueStateLog, table queue_state_changes, F-276-T02) keeps each change of state with its reason for 30 days. Left: who or what ended it, how long it stood, and a reason on every row; no second table",
+    "Failing test first, committed first, in test/work-lanes.test.ts: a wait that ended keeps its cause, who ended it and its length after its notice is gone"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/work-lanes.ts",
+    "test/work-lanes.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-185-T51 (5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-235-T13",
+  "parent": "F-235",
+  "title": "The replaced layout code, its unit tests and the interim line go, and the hooks move to bx-work-graph",
+  "goal": "The Workshop keeps its data and controls, and no dead code",
+  "status": "planned",
+  "acceptance": [
+    "web/src/work-graph.ts keeps only the Workshop data and controls; work-graph-layout.ts replaced parts, their unit tests and the F-178 interim line are removed with no dead code; each suite hook moves to bx-work-graph with a named reason; browser tests pass in behaviour; axe clean; npm run check:fast, npm test and npm run build pass",
+    "Test: test/work-graph-parts.browser.mjs and test/bricks-first.test.ts"
+  ],
+  "dependsOn": [
+    "F-235-T06",
+    "F-235-T04",
+    "F-235-T11",
+    "F-235-T12"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph-lines.ts",
+    "web/src/work-graph-place.ts",
+    "docs/work/records/F-178.md",
+    "test/work-graph-parts.browser.mjs",
+    "test/bricks-first.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-235-T06 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

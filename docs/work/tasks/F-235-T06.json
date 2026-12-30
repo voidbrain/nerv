@@ -2,18 +2,25 @@
   "version": 1,
   "id": "F-235-T06",
   "parent": "F-235",
-  "title": "Remove the Workshop stage and its tests, adopt the Bricks hooks",
-  "goal": "Remove the Workshop stage and its tests, adopt the Bricks hooks",
+  "title": "The Graph and the Kanban show only Bricks cards, and the local card markup is gone",
+  "goal": "No step is drawn by NERV itself",
   "status": "planned",
   "acceptance": [
-    "web/src/work-graph.ts keeps only the Workshop data and controls; work-graph-layout.ts replaced parts, their unit tests and the F-178 interim line are removed with no dead code; each suite hook moves to bx-work-graph with a named reason; browser tests pass in behaviour; axe clean; npm run check:fast, npm test and npm run build pass",
-    "2026-12-30, taken over from F-178-T16: the Graph and Kanban draw each step as bx-step-card size full, and the local wg-node markup and its CSS are gone; a browser test for both, in Italian and English, with axe"
+    "2026-12-30, taken over from F-178-T16: the Graph and Kanban draw each step as bx-step-card size full, and the local wg-node markup and its CSS are gone; a browser test for both, in Italian and English, with axe",
+    "Test: test/graph-cards.browser.mjs, and a check in test/work-graph-parts.test.ts that wg-node does not come back",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-235-T13"
   ],
   "dependsOn": [
-    "F-235-T05"
+    "F-235-T07",
+    "F-235-T08",
+    "F-235-T09",
+    "F-235-T05",
+    "F-235-T10"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/work-graph.ts",
+    "test/graph-cards.browser.mjs",
+    "test/work-graph-parts.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -36,10 +43,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [

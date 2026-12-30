@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-256-T75",
+  "parent": "F-256",
+  "title": "A date the owner was told that moves is told again, once, with the reason",
+  "goal": "No date moves in silence",
+  "status": "planned",
+  "acceptance": [
+    "A date he was told that moves is told again, once, with the reason",
+    "Failing test first, committed first, in test/told-dates.test.ts: a date told and moved gives one message with its reason, a second look none, a date never told none"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/told-dates.ts",
+    "test/told-dates.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.75 h agent",
+    "basis": "Split 2026-12-30 from F-256-T54 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.75
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
