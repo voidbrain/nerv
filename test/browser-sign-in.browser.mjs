@@ -189,3 +189,40 @@ test('F-130-T59: the browser closed and started again is still signed in', { tim
     { starts: 2 },
   ),
 );
+
+/** Pastes the admin token in the sign-in box of either page. */
+const paste = (/** @type {string} */ field) =>
+  `(() => { const i = document.querySelector('${field}'); i.value = '${TOKEN}';
+    i.closest('form').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); })()`;
+
+test(
+  'F-130-T59: the token pasted in the older dashboard: Sign out in another tab ends it there too',
+  { timeout: 120000 },
+  () =>
+    withNerv(async ({ page, evaluate, until, tab, origin }) => {
+      const older = await tab(`${origin}/dashboard/`);
+      await older.until(`!!document.querySelector('#live-token')`);
+      await older.evaluate(paste('#live-token'));
+      await older.until(`!!localStorage.getItem('nerv.browser') && !!sessionStorage.getItem('nerv.session')`);
+      assert.equal(await older.evaluate(`sessionStorage.getItem('nerv.session').includes('${TOKEN}')`), false);
+      await page('Page.navigate', { url: origin + '/full' });
+      await until(`!!document.querySelector('[data-testid="sb-sign-out"] button')`, 30000);
+      await evaluate(`document.querySelector('[data-testid="sb-sign-out"] button').click()`);
+      await until(BOX);
+      await older.until(`!!document.querySelector('#live-token')`, 3000);
+    }),
+);
+
+test('F-130-T59: the token pasted in a page: Revoke from elsewhere ends that tab', { timeout: 120000 }, () =>
+  withNerv(async ({ page, evaluate, until, origin }) => {
+    await page('Page.navigate', { url: origin + '/coding' });
+    await until(BOX, 30000);
+    await evaluate(paste('#signin-value'));
+    await until(`${SIGNED_IN} && !!localStorage.getItem('nerv.browser')`);
+    const ask = async (/** @type {string} */ path, method = 'GET') =>
+      (await fetch(`${origin}/api/${path}`, { method, headers: { authorization: 'Bearer ' + TOKEN } })).json();
+    await ask('devices/' + (await ask('devices')).browsers[0].id, 'DELETE');
+    await until(BOX, 20000);
+    assert.equal(await evaluate(SIGNED_IN), false);
+  }),
+);

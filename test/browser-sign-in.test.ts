@@ -2,120 +2,11 @@
 // HTTP with the real server: a stand-in browser keeps the cookie and the page's half as Chrome would. Then the page's
 // own side, web/src/session.ts. Invented tokens only.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import { formatDevices } from '../src/device-book.ts';
-import { makeServer } from '../src/server.ts';
-import { Store } from '../src/store.ts';
-import { Session, type SessionDeps } from '../web/src/session.ts';
-
-const DAY = 24 * 3600_000;
-const ADMIN = 'a'.repeat(32);
-const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/149.0 Safari/537.36';
-
-const running: (() => Promise<void>)[] = [];
-function folder(t: TestContext): string {
-  const dir = mkdtempSync(join(tmpdir(), 'nerv-browser-'));
-  t.after(async () => {
-    // Also when the test failed: a server left open would never let this file end.
-    await Promise.all(running.splice(0).map((stop) => stop()));
-    rmSync(dir, { recursive: true, force: true });
-  });
-  return dir;
-}
-
-interface Nerv {
-  url: string;
-  port: number;
-  attacks: string[];
-  stop(): Promise<void>;
-}
-async function nerv(dir: string, clock?: () => number, admin = ADMIN, port = 0): Promise<Nerv> {
-  const store = new Store(join(dir, 'nerv.sqlite'));
-  const attacks: string[] = [];
-  const server = makeServer(store, admin, {
-    sessionFile: join(dir, 'sessions.json'),
-    deviceFile: join(dir, 'devices.json'),
-    browserFile: join(dir, 'browsers.json'),
-    onAttack: (what) => void attacks.push(what),
-    clock,
-  });
-  await new Promise<void>((done) => server.listen(port, '127.0.0.1', done));
-  const at = (server.address() as { port: number }).port;
-  let stopped: Promise<void> | undefined;
-  const stop = () =>
-    (stopped ??= new Promise<void>((done) => {
-      server.close(() => {
-        store.close();
-        done();
-      });
-      server.closeAllConnections();
-    }));
-  running.push(stop);
-  return {
-    url: `http://127.0.0.1:${at}`,
-    port: at,
-    attacks,
-    stop,
-  };
-}
-
-type Answer = { status: number; value: Record<string, unknown>; cookie: string | null };
-/**
- * No connection is kept: the next NERV on the same port would get one of the last.
- * One browser: its cookie and the page's half. `ask` sends what a page of `origin` would.
- */
-class Browser {
-  cookie = '';
-  page = '';
-  readonly at: Nerv;
-  constructor(at: Nerv) {
-    this.at = at;
-  }
-  async ask(path: string, body: unknown, more: Record<string, string> = {}): Promise<Answer> {
-    const response = await fetch(this.at.url + '/api/session/' + path, {
-      method: 'POST',
-      headers: {
-        connection: 'close',
-        'content-type': 'application/json',
-        'user-agent': CHROME,
-        origin: this.at.url,
-        ...(this.cookie && { cookie: this.cookie }),
-        ...more,
-      },
-      body: JSON.stringify(body),
-    });
-    const cookie = response.headers.get('set-cookie');
-    const value = (await response.json()) as Record<string, unknown>;
-    if (cookie) this.cookie = cookie.split(';')[0]!;
-    if (typeof value.page === 'string') this.page = value.page;
-    return { status: response.status, value, cookie };
-  }
-  resume = (more?: Record<string, string>) => this.ask('resume', { page: this.page }, more);
-  /** `nerv open` in this browser: its 12-hour session. */
-  async open(): Promise<string> {
-    const { code } = (await (
-      await fetch(this.at.url + '/api/session/codes', {
-        method: 'POST',
-        headers: { connection: 'close', authorization: 'Bearer ' + ADMIN },
-      })
-    ).json()) as { code: string };
-    const answer = await this.ask('exchange', { code, page: this.page });
-    assert.equal(answer.status, 200);
-    return answer.value.token as string;
-  }
-}
-const api = async (at: Nerv, token: string, path = 'doctor', method = 'GET') => {
-  const r = await fetch(`${at.url}/api/${path}`, {
-    method,
-    headers: { connection: 'close', authorization: 'Bearer ' + token },
-  });
-  return { status: r.status, value: (await r.json()) as Record<string, unknown> };
-};
-type Listed = { id: string; name: string; current: boolean };
-const listed = async (at: Nerv, token = ADMIN) => (await api(at, token, 'devices')).value.browsers as Listed[];
+import { ADMIN, api, Browser, DAY, folder, HALF, listed, nerv, storage, tab } from './fixtures/browser-sign-in.ts';
 
 test('a login code signs the browser in: a hash is kept, the cookie is closed to scripts, a restart changes nothing', async (t) => {
   const dir = folder(t);
@@ -205,22 +96,24 @@ test('neither half is worth anything alone, and another site, port or kind of re
   const bare = await fetch(at.url + '/api/session/resume', {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie },
-    body: JSON.stringify({ page }),
+    body: JSON.stringify({ page, next: chrome.next() }),
   });
   assert.equal(bare.status, 403, 'no page asks');
   assert.ok(at.attacks.length >= 4);
   assert.ok(!at.attacks.join().includes(page));
 
-  chrome.page = '0'.repeat(32);
+  chrome.page = '0'.repeat(72);
   assert.equal(await from({}), 401, 'the cookie alone, as another app of this host is given it');
   chrome.page = page;
   chrome.cookie = '';
   assert.equal(await from({}), 401, 'the half of the page alone');
-  for (const wrong of ['', 'x', page + page]) assert.equal((await chrome.ask('resume', { page: wrong })).status, 401);
+  for (const wrong of ['', 'x', page + page])
+    assert.equal((await chrome.ask('resume', { page: wrong, next: chrome.next(page) })).status, 401);
   assert.equal(await from({}), 429, 'wrong ones count with the wrong pairing codes');
   chrome.cookie = cookie;
   assert.equal(await from({}), 200, 'and never hold up the right one');
-  assert.equal((await chrome.ask('resume', { page, more: 1 })).status, 400);
+  assert.equal((await chrome.ask('resume', { page: chrome.page, next: chrome.next(), more: 1 })).status, 400);
+  assert.equal((await chrome.ask('resume', { page: chrome.page })).status, 400, 'a renewal names its next part');
 });
 
 test('a session or a paired device cannot make one; the admin token pasted in a page can; a program gets none', async (t) => {
@@ -264,40 +157,6 @@ test('a full list gives the place of the browser unused the longest', async (t) 
 });
 
 // The page's side.
-
-function storage() {
-  const map = new Map<string, string>();
-  return {
-    map,
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-    removeItem: (k: string) => void map.delete(k),
-  };
-}
-type Say = (path: string, body: Record<string, unknown>, bearer: string) => [number, unknown] | Error;
-/** A tab of one browser: `shared` is what its tabs have in common. */
-function tab(shared: ReturnType<typeof storage>, say: Say, over: Partial<SessionDeps> = {}) {
-  const asked: string[] = [];
-  const own = storage();
-  const session = new Session({
-    fetch: async (input, init) => {
-      const path = String(input).replace('/api/', '');
-      asked.push(path);
-      const bearer = (init?.headers as Record<string, string>)['Authorization']?.slice(7) ?? '';
-      const said = say(path, init?.body ? JSON.parse(String(init.body)) : {}, bearer);
-      if (said instanceof Error) throw said;
-      return new Response(JSON.stringify(said[1]), { status: said[0] });
-    },
-    appStorage: () => shared,
-    tabStorage: () => own,
-    installed: false,
-    userAgent: CHROME,
-    pause: async () => {},
-    ...over,
-  });
-  return { session, asked, own };
-}
-const HALF = 'c'.repeat(32);
 
 test('a new tab waits for its session without a box, and asks nothing when the browser is not signed in', async () => {
   const shared = storage();
