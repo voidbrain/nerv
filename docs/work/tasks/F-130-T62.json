@@ -22,7 +22,8 @@
     "web/src/browser-sign-in-words.ts",
     "web/src/browser-sign-ins.ts",
     "test/browser-sign-in.test.ts",
-    "test/browser-sign-in.browser.mjs"
+    "test/browser-sign-in.browser.mjs",
+    "web/src/session.ts"
   ],
   "capabilities": [
     "bounded-edit"

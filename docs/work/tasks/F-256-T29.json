@@ -32,7 +32,10 @@
     "src/planner.ts",
     "src/runtime-tools.ts",
     "src/runtime.ts",
-    "test/queue-planner-order.test.ts"
+    "test/queue-planner-order.test.ts",
+    "src/queue-store.ts",
+    "src/batch-river.ts",
+    "test/queues.test.ts"
   ],
   "category": "code",
   "effort": {

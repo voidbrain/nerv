@@ -37,7 +37,9 @@
     "src/nervous-process.ts",
     "src/rpc.ts",
     "src/rpc-schemas-owner.ts",
-    "test/repair-stops.test.ts"
+    "test/repair-stops.test.ts",
+    "test/mcp.test.ts",
+    "test/misato-system-room.test.ts"
   ],
   "category": "code",
   "effort": {

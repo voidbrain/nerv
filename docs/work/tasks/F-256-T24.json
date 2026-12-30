@@ -32,14 +32,24 @@
   "dependsOn": [
     "F-256-T12"
   ],
-  "resources": ["src/solution-look.ts", "src/keeper-duties.ts", "src/keeper-roles.ts", "src/keeper-round.ts", "src/role-times.ts", "test/keeper-repair.test.ts", "test/keeper-duties.test.ts"],
+  "resources": [
+    "src/solution-look.ts",
+    "src/keeper-duties.ts",
+    "src/keeper-roles.ts",
+    "src/keeper-round.ts",
+    "src/role-times.ts",
+    "test/keeper-repair.test.ts",
+    "test/keeper-duties.test.ts",
+    "src/duty-types.ts"
+  ],
   "category": "code",
   "effort": {
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-30. Not a measurement. 2026-12-30, read against main: the look is built, about 1.5 h is left.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5, "estimateAgentHours": 3
+    "agentHours": 1.5,
+    "estimateAgentHours": 3
   },
   "prs": [
     {

@@ -38,7 +38,9 @@
     "src/rpc-schemas-owner.ts",
     "src/keeper-roles.ts",
     "test/finding-answers.test.ts",
-    "test/keeper-repair.test.ts"
+    "test/keeper-repair.test.ts",
+    "test/mcp.test.ts",
+    "test/misato-system-room.test.ts"
   ],
   "category": "code",
   "effort": {

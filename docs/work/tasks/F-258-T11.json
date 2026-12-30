@@ -6,7 +6,8 @@
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
-    "Material scope growth or effort increase goes to the owner before adoption"
+    "Material scope growth or effort increase goes to the owner before adoption",
+    "How the owner's yes or no to a rise is kept (a card, a table of its own) is decided at the start; the files of both are named"
   ],
   "capabilities": [
     "bounded-edit"
@@ -42,7 +43,10 @@
     "test/estimate-proposal.test.mjs",
     "test/estimate-weekly.test.mjs",
     "test/estimator.test.ts",
-    "test/hours-doubts.test.ts"
+    "test/hours-doubts.test.ts",
+    "src/executors.ts",
+    "src/home-view.ts",
+    "test/fixtures/released-tables.sql"
   ],
   "category": "code",
   "effort": {
