@@ -1,3 +1,4 @@
+// @ts-check
 // B-507-T01: docs/periodic-procedures.md named a page of the Coordinator that does not exist, and nothing refused it.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -9,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { check, hereIn, listOf, pagesOf, readElsewhere } from '../tools/other-repository-paths.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const here = (path) => path === 'docs/here.md';
+const here = (/** @type {string} */ path) => path === 'docs/here.md';
 
 test('every path of another repository that a page of NERV names is one that was found there', () => {
   const pages = pagesOf(root);

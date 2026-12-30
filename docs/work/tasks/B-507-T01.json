@@ -4,16 +4,20 @@
   "parent": "B-507",
   "title": "Correct the periodic procedures table's paths and the Improvements review row",
   "goal": "Correct the periodic procedures table's paths and the Improvements review row",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Every path in docs/periodic-procedures.md resolves (token review: rule-review.md, docs/reviews/token/; audit: docs/audits/)",
     "The Improvements from outside row names its real state, citing the owning Harness record when one exists, or is removed with the reason in this record",
     "2026-12-28, implemented (job branch coding/b-507-t01-262bf414): the token review names rule-review.md and docs/reviews/token/, the audit docs/audits/, and the Improvements row says approved 2026-12-07, not built, no page yet. Left: look in the Harness backlog for the record that owns the Improvements review and cite it in the row if there is one (NERV's records name none; the job could not read the Harness), and confirm docs/agents/solution-gaps.md exists in the Coordinator",
-    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: docs/periodic-procedures.md names docs/agents/solution-gaps.md in the Coordinator, which does not exist (the page is docs/agents/gap-review.md), and its Improvements row says that there is no page, while the Harness has one in docs/agents/maintenance.md"
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: docs/periodic-procedures.md names docs/agents/solution-gaps.md in the Coordinator, which does not exist (the page is docs/agents/gap-review.md). Corrected the same day: this line also said that the Harness has a page for the Improvements review; it has none",
+    "2026-12-30, implemented, failing test first: the row names docs/agents/gap-review.md, and docs/decisions/grover-alert-delivery.md, which named a test that was never there, names test/alert-delivery.test.ts. The Improvements row stays: approved, not built, and no Harness record owns it (looked for on 2026-12-30). test/other-repository-paths.test.mjs refuses a path in that page or in docs/decisions that is neither here nor in docs/other-repository-paths.json, the list of what was found in the other repositories; tools/other-repository-paths.mjs --read compares the list with their main branches where they are checked out. CI has no other repository, so there the list is trusted. Left: somebody who did not build it reads it"
   ],
   "dependsOn": [],
   "resources": [
-    "docs/periodic-procedures.md"
+    "docs/periodic-procedures.md",
+    "docs/decisions/grover-alert-delivery.md",
+    "tools/other-repository-paths.mjs",
+    "docs/other-repository-paths.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -36,10 +40,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-21 at agent speed: one table; 0.25 h left for the look in the Harness and the Coordinator. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
