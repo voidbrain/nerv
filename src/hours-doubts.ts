@@ -2,13 +2,13 @@
  * F-258-T10: what keeps the weekly new hours of a project from becoming a pull request by themselves. Any doubt keeps
  * them back whole, with its reason: a person then looks. Plain TypeScript, no I/O.
  */
-import { isRise, type HoursProposal } from './new-hours.ts';
+import { type HoursProposal } from './new-hours.ts';
 import { MIN_SAMPLES } from './step-actuals.ts';
 
 /** More of a project's hours left than this do not change by themselves in one week. */
 export const MOST_CHANGED = 0.25;
 
-export const HOURS_DOUBTS = ['index', 'samples', 'first', 'rise', 'much', 'open', 'off', 'refused', 'failed'] as const;
+export const HOURS_DOUBTS = ['index', 'samples', 'first', 'much', 'open', 'off', 'refused', 'failed'] as const;
 export type HoursDoubt = (typeof HOURS_DOUBTS)[number];
 
 /** What the branch of each weekly pull request begins with; its day follows. */
@@ -37,6 +37,6 @@ export function hoursDoubt(
   if (!all.index) return 'index';
   if (all.samples < MIN_SAMPLES) return 'samples';
   if (!project.counted) return 'first';
-  if (project.lines.some(isRise)) return 'rise';
+  // A rise is no doubt: it is left out of the pull request and told to the owner (F-258-T11), the cuts land.
   return changedPart(project) > MOST_CHANGED ? 'much' : null;
 }

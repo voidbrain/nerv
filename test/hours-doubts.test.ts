@@ -30,7 +30,8 @@ test('F-258-T10: no doubt, and each doubt by its name', () => {
   assert.equal(hoursDoubt(project(), { ...ALL, index: false }), 'index');
   assert.equal(hoursDoubt(project(), { ...ALL, samples: 4 }), 'samples');
   assert.equal(hoursDoubt(project({ counted: false }), ALL), 'first', 'the first write is a person’s');
-  assert.equal(hoursDoubt(project({ lines: [line(0.1, 1.05, 1)], before: 100 }), ALL), 'rise');
+  // F-258-T11: a rise is no doubt; it is left out and told to the owner, so the cuts beside it land.
+  assert.equal(hoursDoubt(project({ lines: [line(0.1, 1.05, 1)], before: 100 }), ALL), null);
   assert.equal(hoursDoubt(project({ lines: [line(1, 0.7)] }), ALL), 'much');
   assert.equal(hoursDoubt(project({ lines: [line(1, 0.75)] }), ALL), null, 'a quarter is still in order');
   assert.equal(hoursDoubt(project({ lines: [line(null, 0.05)], before: 0 }), ALL), 'much');
