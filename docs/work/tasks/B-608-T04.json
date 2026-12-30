@@ -16,7 +16,8 @@
     "From the work on Antigravity, 2026-12-24, for the two helpers that read start times: they are better read in UTC, and \"the table could not be read\" is not \"the process is gone\". How the two are joined is written in B-493-T15's record.",
     "Not checked: the real Claude Code, and Windows, where only the program itself is ended and nothing is looked for at the next start.",
     "2026-12-24, The first run of PR #2630 failed in test/headless.integration.ts (30 s limit) on Linux. Measured: 22 earlier runs without this change took 16.6 to 29.0 s there. On a Mac five stops took 0.8 to 1.9 s with this change and 0.9 to 2.0 s without; the five starts took 7 to 15 s on both and set the time. So it was the load of the new 37 s file beside it, not the stop: that file now runs alone after the others, and no limit was raised.",
-    "2026-12-26, read on main: the step stays open. Left: A live run: NERV's service is stopped while it resumes a real Claude Code session; nothing of it is left and the owner is told once."
+    "2026-12-26, read on main: the step stays open. Left: A live run: NERV's service is stopped while it resumes a real Claude Code session; nothing of it is left and the owner is told once.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the live run that B-608-T01, planned again, carries; nothing is left to do here"
   ],
   "dependsOn": [
     "B-608-T03"
@@ -58,7 +59,7 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -68,6 +69,10 @@
   "prs": [
     {
       "pr": 2630
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ]
 }

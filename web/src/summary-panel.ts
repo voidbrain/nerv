@@ -1854,15 +1854,21 @@ export class SummaryPanel {
       { id: 'open', label: t.smOpenSteps, sortable: true, align: 'end', hint: t.smOpenHint },
       { id: 'yours', label: t.smYours, sortable: true, align: 'end', hint: t.smYoursHint },
       { id: 'runway', label: t.smRunway, sortable: true, align: 'end', hint: t.smRunwayHint },
-      { id: 'harness', label: t.smHarness, sortable: true, hint: t.smHarnessHint },
-      { id: 'bricks', label: 'Bricks', sortable: true, hint: t.smBricksHint },
+      { id: 'harness', label: t.smHarness, sortable: true, align: 'center', hint: t.smHarnessHint },
+      { id: 'bricks', label: 'Bricks', sortable: true, align: 'center', hint: t.smBricksHint },
       ...(audited ? [] : [{ id: 'audit', label: t.smLastAudit, sortable: true, hint: t.smAuditHint }]),
       ...this.procedures().map((c) =>
         procedureColumn(c.kind, this.kindName(c.kind), !c.shared, this.procedureHint(c.kind)),
       ),
       // F-166-T38: a column per harness opt-in, its name and what it does on hover.
       ...(this.rows().some((r) => r.harnessOptIns)
-        ? optInColumns.map((k) => ({ id: `o:${k}`, label: this.optName(k), sortable: true, hint: this.optHelp(k) }))
+        ? optInColumns.map((k) => ({
+            id: `o:${k}`,
+            label: this.optName(k),
+            sortable: true,
+            align: 'center' as const,
+            hint: this.optHelp(k),
+          }))
         : []),
     ];
   });

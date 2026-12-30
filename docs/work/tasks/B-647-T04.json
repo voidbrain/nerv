@@ -23,7 +23,8 @@
     "Owner, 2026-12-29 in chat: \"in code page, adding new panel resizes already opened\". Until then a window without a free quarter put all of them into a grid, and the first Files window squeezed the others: both are gone",
     "A new window takes free room; without any it opens on top, each a little further. The owner arranges them with the presets, as before",
     "Failing tests first: test/windows-placement.test.ts, and test/new-window-place.browser.mjs, which opens four windows in Chrome, in English and Italian, and measures the others after each",
-    "2026-12-29, implemented. Left: CI, a review by someone who did not build it, and the owner's own try"
+    "2026-12-29, implemented. Left: CI, a review by someone who did not build it, and the owner's own try",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: when you open a new window on the Coding page, do the others stay as they are: yes or no? test/windows-placement.test.ts (7 tests) passes, run by this reader on main 2cc6feba9"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,13 +36,17 @@
     "size": "small",
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-29",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "prs": [
     {
       "pr": 3025,
       "note": "built"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ]
 }

@@ -11,7 +11,8 @@
     "2026-12-22 (sweep #2391), kept implemented: missing: every group under 120 s: H failed the 150 s guard on 12 CI jobs from 2026-12-20 to 21, until #2288 moved two files; since then E to K run 84 to 100 s, but C and I took 129 and 127 s in run 51001044033.",
     "2026-12-23, kept implemented: H failed the 150 s guard with 159.8 s in run 51251355594 (#2485) on GitHub runner 1000104068, where npm ci and the build were about 1.5 times slower too; in four other runs the same night it took 112, 112, 116 and 133 s. test/workshop-river-queue-menu.browser.mjs (14 s of tests) moves from H to N, in the same CI job: projected H about 98 s and N about 111 s. C (105 to 129 s), J (114 to 131 s) and K (120 to 129 s) are still over or near the 120 s target",
     "2026-12-26, read on main: the step stays open. Left: The target of every Workshop browser group under 120 s on CI is not met: 13 of 26 groups passed 120 s at least once.",
-    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. Left: not met. In the 18 full CI runs with the groups of B-369-T05 most groups stay under 120 s, but G took 131 s, I 124 and E 120."
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. Left: not met. In the 18 full CI runs with the groups of B-369-T05 most groups stay under 120 s, but G took 131 s, I 124 and E 120.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the goal, met by nobody yet, is carried by B-369-T08, which is planned again; nothing is left to do here"
   ],
   "dependsOn": [],
   "resources": [
@@ -41,8 +42,8 @@
     "size": "medium",
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 1.5
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -69,6 +70,10 @@
     {
       "pr": 2888,
       "note": "read, kept"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ],
   "areas": [

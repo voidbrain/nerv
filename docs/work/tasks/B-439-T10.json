@@ -4,12 +4,13 @@
   "parent": "B-439",
   "title": "NERV reads Codex's limits itself, and an account with one 30-day window reads right",
   "goal": "The Codex ring, the River and the queues' 90% stop work from a reading that is at most half an hour old",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-27 in chat: \"bar shows Codex no reading since 11 Nov\". Nobody ran tools/work-usage.mjs collect-codex. NERV runs it itself when codex is installed and signed in: at the start, every 30 minutes and once after each Codex job, one at a time; failing tests first, with a fake codex",
     "No model call; the collector's own time limit holds; no app server is left behind, also when it does not answer or NERV stops; nothing is said when codex is missing or signed out",
     "An account with one 30-day window and no weekly one reads right in the bar (one ring, M), in the River and in the queues' 90% stop, which holds on that window and names it (30-day limit) in both languages; beside a shorter window the month holds nothing, as before",
-    "The harness file is not changed"
+    "The harness file is not changed",
+    "2026-12-30, closed by a reader who did not build it: test/codex-usage.test.ts (9 tests) passes, run by this reader on main 2cc6feba9, with an account that has one 30-day window and no weekly one"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,7 +38,7 @@
     "size": "medium",
     "estimate": "0 remaining",
     "basis": "Built 2026-12-28 at agent speed; the look on the live service is left.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -45,6 +46,10 @@
     {
       "pr": 2927,
       "note": "built"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

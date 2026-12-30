@@ -583,7 +583,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
             const found = `document.querySelector('[data-testid="rv-found"]').textContent`;
             await until(`${found}.includes('F-001-T${step}')`, 5000);
             assert.doesNotMatch(await evaluate(found), words.about);
-            const panel = `document.querySelector('[data-testid="rv-panel"]').textContent.replace(/\\s+/g, ' ')`;
+            const panel = `document.querySelector('[data-panel="batch"]').textContent.replace(/\\s+/g, ' ')`; // F-261: the dock's bar names its queue, once
             await until(`${panel}.includes('Q-0${queues[0]}')`, 5000);
             assert.doesNotMatch(await evaluate(panel), words.next);
             await evaluate(AXE_SOURCE);

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-444-T16",
+  "parent": "B-444",
+  "title": "The Windows tests run in four parts, not three: one ran into its time limit",
+  "goal": "A pull request is not stopped by Windows only because the tests grew",
+  "status": "implemented",
+  "acceptance": [
+    "Found 2026-12-30 on #3093 (run 52657410607): windows-3 was stopped at 16 minutes with 269 files finished and two just started; nothing hung. The last full run on main took 15 to 16 and a half minutes in each part, so every larger change was near the limit.",
+    "Four parts, dealt by measured time as before; each test file still runs exactly once and the two Gauntlet files stay apart. Test: test/verification-policy.test.mjs and test/windows-ci-script.test.ts, which name the number of parts",
+    "To see after merge: each part of the first full run ends in under 13 minutes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".github/workflows/ci.yml",
+    "tools/test-shard.mjs",
+    "test/verification-policy.test.mjs",
+    "docs/work/known-flakes.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "areas": [
+    "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 3100,
+      "note": "built"
+    }
+  ]
+}

@@ -8,7 +8,8 @@
   "acceptance": [
     "The guard of F-174-T29 names the places of the shared services that Claude Code, Codex, OpenCode and agy had when they were read on 2026-12-23. When an installed program has another version, a check looks for the known names in it and starts nothing",
     "A name that is gone is said on the Coding page beside that agent's button, in English and Italian; the other terminals go on",
-    "Tests with stand-in programs, failing first; no real agent is started"
+    "Tests with stand-in programs, failing first; no real agent is started",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: a browser test of the note beside the agent's button (web/src/terminals-panel.ts); only its service side is tested (test/f174-t64-agent-names.test.ts, 7 pass)."
   ],
   "dependsOn": [
     "F-174-T12"
@@ -43,10 +44,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. What is left estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "evidence": [
@@ -57,12 +58,24 @@
     {
       "date": "2026-12-29",
       "text": "Review by Claude: tried against the agents installed on the owner's Mac, the check gave a false warning for Codex, whose command is a short start script in the ChatGPT app. The script is now followed to the program it starts, and a script that does not say where that is accuses nothing (failing tests first)."
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Added browser test test/agent-names.browser.mjs (registered in evals/suite.json beside test/terminals-hide.browser.mjs) checking the missing shared-service name note beside the agent button in English and Italian, and that the other agents have none and still open."
     }
   ],
   "prs": [
     {
       "pr": 3001,
       "note": "opened by NERV from coding/f-174-t64-bb64b70f"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
+    },
+    {
+      "pr": 3112,
+      "note": "built"
     }
   ],
   "areas": [

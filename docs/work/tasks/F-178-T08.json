@@ -4,13 +4,14 @@
   "parent": "F-178",
   "title": "One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame",
   "goal": "One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "From F-178-T06: the 20 panels share one Bricks shell (title line, count line, actions, body, folded state), so a panel looks and behaves the same on every page; a Bricks step first if no part fits (Bricks first)",
     "Browser tests; axe; en and it; the style guide names the shell",
     "From F-130-T24, superseded by this step on 2026-12-27: Simple and Eva look as before; the Workshop page keeps its full-height layout; `web/src/ui.ts` goes, with no dead code. Owner 2026-12-15 on the swap, after looking at it: \"slightly different. need to check\". Nothing of the swap lands before the owner has seen the before and after pictures of the panels, side by side (Simple and Eva, light and dark, 1440 and 390 px), and accepts what still differs",
     "2026-12-27, implemented, after the pictures: 256 pairs (27 panels, Simple and Eva, light and dark, 1440 and 390 px), 251 the same to the pixel, one a running clock in the sample data. The one difference, on the Workshop's Summary tab: the title line with the tabs stays while the content scrolls under it. Owner 2026-12-27, asked with those pictures whether to keep that or have it as before: \"yes, keep the title line and put the panels in\"",
-    "2026-12-28, repaired after CI on #2927: with a search on, the Workshop was wider than a phone (860 px of 390 in the test); its scrolling part had lost the panel's background, so axe could not judge a text cut at its edge; and Bricks' fill rule reached the cards inside the filled one, so the River's plan cards became scroll areas no key could reach. The rules are in web/src/styles.css; test/panels-phone.browser.mjs has a search and a goal at 390 px. Left for Bricks: its fill rule should reach only the card's own parts"
+    "2026-12-28, repaired after CI on #2927: with a search on, the Workshop was wider than a phone (860 px of 390 in the test); its scrolling part had lost the panel's background, so axe could not judge a text cut at its edge; and Bricks' fill rule reached the cards inside the filled one, so the River's plan cards became scroll areas no key could reach. The rules are in web/src/styles.css; test/panels-phone.browser.mjs has a search and a goal at 390 px. Left for Bricks: its fill rule should reach only the card's own parts",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: web/src/ui.ts is gone and the panels stand on the Bricks panel, named in docs/STYLE-GUIDE.md; test/panels-phone.browser.mjs covers them. The owner's yes to the title line is of 2026-12-27, quoted above. test/bricks-first.test.ts (6) passes, run by this reader. Browser tests were read, not run; they are green in CI run 52652589620 of the same tree."
   ],
   "dependsOn": [
     "F-178-T06"
@@ -61,10 +62,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -81,6 +82,10 @@
     {
       "pr": 2927,
       "note": "joined"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "areas": [

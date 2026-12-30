@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
@@ -16,11 +17,21 @@ import { QueueForm } from './queue-form.ts';
  */
 @Component({
   selector: 'nerv-run-block',
-  imports: [BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, QueueForm],
+  imports: [BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, NgTemplateOutlet, QueueForm],
   template: `
-    <!-- The approved mock: the Run panel, a Bricks card; its head says it is the Timeline's setting. -->
-    <bx-card data-testid="rv-run" [quiet]="true" [heading]="t().rvRun">
-      <span bx-card-meta class="rb-meta">{{ t().rvRunSame }}</span>
+    <!-- The approved mock: the Run panel says it is the Timeline's setting. In the dock its bar is the dock's. -->
+    @if (docked()) {
+      <div class="rb-docked" data-testid="rv-run">
+        <span class="rb-meta">{{ t().rvRunSame }}</span>
+        <ng-container [ngTemplateOutlet]="body" />
+      </div>
+    } @else {
+      <bx-card data-testid="rv-run" [quiet]="true" [heading]="t().rvRun">
+        <span bx-card-meta class="rb-meta">{{ t().rvRunSame }}</span>
+        <ng-container [ngTemplateOutlet]="body" />
+      </bx-card>
+    }
+    <ng-template #body>
       @for (row of rows(); track row.key) {
         <div class="rb-row">
           <bx-disclosure data-testid="rv-run-row" [summary]="row.summary" [attr.title]="row.summary" [open]="row.key === 0">
@@ -73,9 +84,13 @@ import { QueueForm } from './queue-form.ts';
         <p class="rb-plan" data-testid="rv-credit">{{ words }}</p>
       }
       <p class="rb-plan" data-testid="rv-run-plan">{{ count() }}</p>
-    </bx-card>
+    </ng-template>
   `,
   styles: `
+    .rb-docked {
+      display: grid;
+      gap: var(--bx-space-2);
+    }
     .rb-meta,
     .rb-plan,
     .rb-idle {
@@ -143,6 +158,8 @@ import { QueueForm } from './queue-form.ts';
   `,
 })
 export class RunBlock {
+  /** F-261-T01: drawn in a panel of the River's dock, whose bar has the title. */
+  readonly docked = input(false);
   /** The queues in parallel (the forecast settings, with their default). */
   readonly queues = input.required<number>();
   /** B-612: the highest queue the River draws: the queues set for later are numbered after it. */

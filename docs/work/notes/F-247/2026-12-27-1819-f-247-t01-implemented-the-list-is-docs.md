@@ -1,1 +1,0 @@
-F-247-T01 implemented: the list is docs/evaluations/2026-12-27-implemented-steps.md. 15 of the 98 implemented steps can be checked by an agent's screenshot; its first ten are F-247-T03's batch. Next: F-247-T02, the brief.

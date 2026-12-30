@@ -6,7 +6,6 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import {
   afterRenderEffect,
   Component,
-  afterNextRender,
   computed,
   DestroyRef,
   effect,
@@ -179,7 +178,7 @@ import {
   treePath,
 } from './work-graph-pages.ts';
 import { GraphPicks, HoldsUpPanel, LateNotes } from './holds-up.ts';
-import { WindowLine, onScrollFrame, placeNow, putBack, sheetRoom, type Place } from './work-graph-place.ts';
+import { WindowLine, focusDrawn, onScrollFrame, placeNow, putBack, sheetRoom, type Place } from './work-graph-place.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { controlRows } from '../../src/queue-rows.ts';
@@ -766,6 +765,8 @@ function readRiverLines(): boolean {
           [repos]="graph().repos"
           [jobs]="jobs()"
           [atLanding]="riverAtLanding()"
+          [step]="riverStep() ? { name: refLabel(selectedId()), body: stepBody } : null"
+          (stepClose)="closePanel()"
           (stepOpen)="openKeepingFocus($event)"
         />
       } @else if (mode() === 'backlog') {
@@ -1387,9 +1388,8 @@ function readRiverLines(): boolean {
       }
       </div>
 
-      @if (selectedNode(); as sel) {
-        <!-- The step details are Bricks' side sheet (the owner's choice A): beside the graph,
-             resizable by its leading edge, Escape closes it, full screen on a phone. -->
+      @if (!riverStep() && selectedNode(); as sel) {
+        <!-- The step details are Bricks' side sheet (the owner's choice A), full screen on a phone; beside the River its dock's panel. -->
         <bx-dialog
           class="wg-sheet"
           side
@@ -1398,6 +1398,11 @@ function readRiverLines(): boolean {
           [resizeLabel]="t().wgPanelResize"
           (closed)="closePanel()"
         >
+          <ng-container [ngTemplateOutlet]="stepBody" />
+        </bx-dialog>
+      }
+      <ng-template #stepBody>
+        @if (selectedNode(); as sel) {
           <div #panel class="wg-detail wg-panel" data-testid="wg-detail" tabindex="-1">
             <div class="wg-detail-head" data-testid="wg-detail-head">
               <div class="wg-detail-meta">
@@ -1405,22 +1410,22 @@ function readRiverLines(): boolean {
                 <span class="wg-detail-id-wrap">
                   <button
                     type="button"
-                    class="wg-detail-id"
+                    [class]="riverStep() ? 'wg-btn' : 'wg-detail-id'"
                     data-testid="wg-copy-id"
                     [attr.title]="t().wgCopyId"
                     [attr.aria-label]="t().wgCopyId + ' ' + sel.id"
                     (click)="copyId(sel.id)"
                   >
-                    @if (r && r.mark !== r.name) {
+                    @if (!riverStep() && r && r.mark !== r.name) {
                       <span aria-hidden="true">{{ r.mark }}</span>
                     }
-                    <strong>{{ sel.id }}</strong>
+                    <!-- The dock's bar has the ID. --> @if (riverStep()) { {{ t().wgCopyId }} } @else { <strong>{{ sel.id }}</strong> }
                   </button>
                   <span class="wg-copied" role="status" aria-live="polite" data-testid="wg-copied">{{
                     copiedId() === sel.id ? t().wgCopied : ''
                   }}</span>
                 </span>
-                <nerv-step-tier [tier]="sel.tier" /> · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
+                <nerv-step-tier [tier]="sel.tier" /> @if (!riverStep() || sel.tier) { · } <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
                 @if (working().get(sel.id); as w) {
                   · <span class="wg-working" data-testid="wg-working-full">{{ workingFull(w) }}</span>
                 }
@@ -1463,6 +1468,7 @@ function readRiverLines(): boolean {
                     {{ pinned(sel.id) ? t().wgUnpin : t().wgPinNow }}
                   </button>
                 }
+                @if (!riverStep()) {
                 <button
                   type="button"
                   class="wg-btn wg-panel-close"
@@ -1473,6 +1479,7 @@ function readRiverLines(): boolean {
                 >
                   <span aria-hidden="true">×</span>
                 </button>
+                }
               </span>
             </div>
             <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
@@ -1764,8 +1771,8 @@ function readRiverLines(): boolean {
               }
             </section>
           </div>
-        </bx-dialog>
-      }
+        }
+      </ng-template>
       <bx-menu
         data-testid="wg-card-menu"
         [items]="menuItems()"
@@ -3901,6 +3908,8 @@ export class WorkGraphView {
   /** B-213: each area ID in its own colour, by its first place in the solution area order. */
   private readonly areaColours = computed(() => areaTokens(this.graph().nodes));
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
+  private readonly river = viewChild(RiverView);
+  protected readonly riverStep = computed(() => !!this.selectedNode() && !!this.river()?.wide());
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
@@ -4276,24 +4285,26 @@ export class WorkGraphView {
         .some((el) => el instanceof Element && ['nerv-workshop-chat', 'nerv-queue-stop'].includes(el.localName));
     const onDocClick = (ev: MouseEvent) => {
       if (!this.selectedId() || this.ignoreOutsideClick) return;
-      // The whole Bricks sheet counts as the panel, its resize edge too.
+      // The whole Bricks sheet counts as the panel, its resize edge too; beside the River its column and cards do.
       const panel = this.panel()?.nativeElement.closest('dialog');
+      if (this.riverStep() && this.river()?.inColumn(ev)) return;
       if (panel && ev.composedPath().includes(panel)) return;
       if (keeps(ev)) return;
       this.closePanel();
     };
     const onDocKeydown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && this.selectedId() && !keeps(ev)) {
+      if (ev.key === 'Escape' && this.selectedId() && !keeps(ev) && !(this.riverStep() && ev.defaultPrevented)) {
         ev.preventDefault();
         this.closePanel();
       }
     };
     document.addEventListener('click', onDocClick);
     document.addEventListener('keydown', onDocKeydown);
-    effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
-    // Owner 2026-12-16 ("room"): the open sheet never covers the Workshop; the page (its top bar and graph) sits
-    // beside it, as wide as the sheet is now, its resize too (web/src/styles.css). Bricks keeps that width inside
-    // bx-dialog, so it is measured here.
+    effect(() =>
+      document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode() && !this.riverStep()),
+    );
+    // Owner 2026-12-16 ("room"): the open sheet never covers the Workshop; the page sits beside it (web/src/styles.css).
+    // Bricks keeps the sheet's width inside bx-dialog, so it is measured here.
     effect((cleanup) => sheetRoom(this.panel()?.nativeElement.closest('dialog'), cleanup));
     destroy.onDestroy(() => {
       document.removeEventListener('click', onDocClick);
@@ -4719,7 +4730,7 @@ export class WorkGraphView {
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
     void this.loadDoc(repo, file, `${repo}:${file.slice(file.lastIndexOf('/') + 1, -3)}`);
-    setTimeout(() => this.panel()?.nativeElement.focus());
+    setTimeout(() => !this.riverStep() && this.panel()?.nativeElement.focus());
     return true;
   }
 
@@ -4825,19 +4836,8 @@ export class WorkGraphView {
     }, 1800);
   }
 
-  /**
-   * The step's card gets the focus once it is drawn, unless something else has it: after a move to another lane, which
-   * draws it anew, and after the chip that ends the chain, which goes with it.
-   */
   protected refocus(id: string): void {
-    const card = `.wg-node[data-node-id="${CSS.escape(id)}"]`;
-    afterNextRender(
-      () => {
-        if (document.activeElement && document.activeElement !== document.body) return;
-        this.host.nativeElement.querySelector<HTMLElement>(card)?.focus();
-      },
-      { injector: this.injector },
-    );
+    focusDrawn(this.host.nativeElement, `.wg-node[data-node-id="${CSS.escape(id)}"]`, this.injector);
   }
 
   protected closePanel(): void {
@@ -4848,7 +4848,7 @@ export class WorkGraphView {
     }
     this.selectedId.set('');
     this.history.set(EMPTY_HISTORY);
-    this.opener?.focus();
+    this.opener?.focus({ preventScroll: this.mode() === 'river' });
     this.opener = null;
   }
 
