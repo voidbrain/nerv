@@ -220,15 +220,20 @@ export class KeeperStore<K extends string = FindingKind> {
     this.scope = scope;
     if (scope.prefix !== null && !/^[a-z]+:$/.test(scope.prefix)) throw new Error('Invalid keeper scope.');
     this.own = scope.prefix === null ? "project NOT LIKE '%:%'" : `project LIKE '${scope.prefix}%'`;
-    db.exec(`CREATE TABLE IF NOT EXISTS keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(project,kind));
+    db.exec(`CREATE TABLE IF NOT EXISTS keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,main TEXT,PRIMARY KEY(project,kind));
    CREATE TABLE IF NOT EXISTS keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL,PRIMARY KEY(project,kind,subject));`);
+    const columns = db.prepare('PRAGMA table_info(keeper_readings)').all() as { name: string }[];
+    if (!columns.some((c) => c.name === 'main')) db.exec('ALTER TABLE keeper_readings ADD COLUMN main TEXT');
   }
 
-  /** Keeps what a look read. `fresh` are the findings not known before, `cleared` those that are gone: each told once. */
+  /**
+   * Keeps what a look read, with the commit of main it read: what shows that it looked (F-256-T15). `fresh` are the findings not known before, `cleared` those that are gone: each told once.
+   */
   keep(
     project: string,
     readings: Partial<Record<K, Reading>>,
     now: Date,
+    main: string | null = null,
   ): { fresh: KeeperFinding<K>[]; cleared: KeeperFinding<K>[] } {
     return transaction(this.db, () => {
       const fresh: KeeperFinding<K>[] = [];
@@ -240,11 +245,11 @@ export class KeeperStore<K extends string = FindingKind> {
         const unread = 'unread' in reading ? reading.unread : null;
         this.db
           .prepare(
-            'INSERT INTO keeper_readings VALUES(?,?,?,?,?) ON CONFLICT(project,kind) DO UPDATE SET ' +
+            'INSERT INTO keeper_readings(project,kind,unread,since,at,main) VALUES(?,?,?,?,?,?) ON CONFLICT(project,kind) DO UPDATE SET ' +
               'since=CASE WHEN (unread IS NULL)=(excluded.unread IS NULL) THEN since ELSE excluded.since END,' +
-              'unread=excluded.unread,at=excluded.at',
+              'unread=excluded.unread,at=excluded.at,main=excluded.main',
           )
-          .run(project, kind, unread, at, at);
+          .run(project, kind, unread, at, at, main);
         // What cannot be read now may still be wrong: its findings stay.
         if ('unread' in reading) continue;
         const before = known.filter((f) => f.kind === kind);
