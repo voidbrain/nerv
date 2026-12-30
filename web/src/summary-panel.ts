@@ -101,6 +101,8 @@ import { ownerLegend, ownerMarks } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { procedureColumn } from './procedure-icon.ts';
+import { RolesMap } from './roles-map.ts';
+import { rolesTitle } from './roles-words.ts';
 import { RulesMap } from './rules-map.ts';
 import { rulesTitle } from './rules-words.ts';
 import { setSectionOpen, SUMMARY_SECTIONS, summaryFolds, type SummarySection } from './side-sections.ts';
@@ -140,6 +142,7 @@ export const underDialog = (html: string): string =>
     BxStackedBarChart,
     BxSunburstChart,
     BxToggle,
+    RolesMap,
     RulesMap,
     SummaryToCheck,
   ],
@@ -406,6 +409,8 @@ export const underDialog = (html: string): string =>
       </bx-disclosure>
       <nerv-rules-map id="sm-sec-rules" class="sm-sec" data-testid="sm-sec-rules" [view]="view()" [repos]="repos()"
         [open]="folds().rules" (openChange)="fold('rules', $event)" />
+      <nerv-roles-map id="sm-sec-roles" class="sm-sec" data-testid="sm-sec-roles" [view]="view()"
+        [open]="folds().roles" (openChange)="fold('roles', $event)" (openStep)="openStep.emit($event)" />
       @if (areaRows().length) {
         <bx-disclosure
           id="sm-sec-areas"
@@ -1560,12 +1565,20 @@ export class SummaryPanel {
     ...(this.activeCharts() ? (['charts'] as const) : []),
     'projects',
     'rules',
+    'roles',
     ...(this.areaRows().length ? (['areas'] as const) : []),
   ]);
   protected readonly folds = signal(summaryFolds());
   protected sectionName(s: SummarySection): string {
     const t = this.t();
-    return { charts: t.smCharts, projects: t.smProjects, rules: rulesTitle(this.language.lang()), areas: t.smAreas }[s];
+    const lang = this.language.lang();
+    return {
+      charts: t.smCharts,
+      projects: t.smProjects,
+      rules: rulesTitle(lang),
+      roles: rolesTitle(lang),
+      areas: t.smAreas,
+    }[s];
   }
   protected fold(s: SummarySection, open: boolean): void {
     this.folds.update((f) => ({ ...f, [s]: open }));
