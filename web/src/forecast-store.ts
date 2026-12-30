@@ -289,6 +289,16 @@ export class ForecastStore {
   }
 
   /**
+   * F-258-T10: every step read is what the forecast's speed is measured on, whatever the filters leave; `unread`: why
+   * the finished ones are not among them, unless an earlier read has them.
+   */
+  measure(nodes: readonly WorkGraphNode[], unread?: 'reading' | 'failed'): void {
+    const done = (of: readonly WorkGraphNode[]) => of.some((n) => n.state === 'done');
+    if (unread && !done(nodes) && done(this.measured()?.nodes ?? [])) return;
+    this.measured.set({ nodes, ...(unread && !done(nodes) ? { unread } : {}) });
+  }
+
+  /**
    * F-170-T34: the one forecast plan every view reads (src/forecast-plan.ts): the speed and the saved settings with each
    * provider's allowance, measured on every node of the graph. Read inside a computed, it follows every source.
    */

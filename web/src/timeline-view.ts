@@ -55,7 +55,7 @@ import { basisLines, basisText, ForecastStore, perDayText, queuesText, reasonTex
 import { Language } from './language.ts';
 import { NewCountNote } from './new-count-note.ts';
 import { noDateText, ratioText } from './measured-words.ts';
-import { calendarMarks } from '../../src/availability.ts';
+import { calendarMarks, sessionTime } from '../../src/availability.ts';
 import { calendarLandings, landingBars, LANDINGS } from '../../src/calendar-landings.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import { pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
@@ -82,14 +82,6 @@ const PR_WAIT_EVERY_MS = 30_000;
  * per day are editable as a what-if: the new last landing shows beside the current one and nothing changes until
  * Save. Settings are kept on this device.
  */
-/** F-170-T30: a session's start and end (HH:MM) from its start and its minutes. */
-function sessionTime(start: string, minutes: number): { start: string; end: string } {
-  const [h, m] = start.split(':').map(Number);
-  const end = (h! * 60 + m! + minutes) % 1440;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return { start, end: `${pad(Math.floor(end / 60))}:${pad(end % 60)}` };
-}
-
 @Component({
   selector: 'nerv-timeline',
   imports: [

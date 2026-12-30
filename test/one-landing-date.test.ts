@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { backlogRows } from '../src/backlog-records.ts';
-import { riverCardLands, riverPool } from '../src/batch-river.ts';
+import { riverCardLands } from '../src/batch-landing.ts';
+import { riverPool } from '../src/batch-river.ts';
 import { daysGained, goalDaysGained } from '../src/fastest-order.ts';
 import { baselineItems, planVersusActual } from '../src/forecast-baseline.ts';
 import {
@@ -126,7 +127,7 @@ test('F-258-T10: a step has one landing date everywhere: its work, then the wait
       picked: selectionTotals(nodes, ['alpha:F-001-T01'], f.items).finish,
       milestone: pool.milestones[0]!.at,
       card: riverCardLands(undefined, f.items[0], 0),
-      running: riverCardLands({ start: now, end: now + 2 * HOUR }, f.items[0], 20),
+      running: riverCardLands({ end: now + 2 * HOUR }, f.items[0], 20),
     },
     {
       last: lands,

@@ -97,6 +97,7 @@ import {
   openStepsOfAreas,
   positionsAfterBulk,
   selectionAfterPick,
+  selectionText,
   selectionTotals,
   type BulkAction,
 } from '../../src/workshop-selection.ts';
@@ -3503,17 +3504,11 @@ export class WorkGraphView {
   }
   /** F-164-T13: the bar's count, agent and owner hours, and the forecast finish of the selection (weekends counted). */
   protected readonly pickTotalsText = computed(() => {
-    const t = this.t();
-    if (!this.picked().length) return t.wgPicked.replace('{n}', '0');
-    const s = selectionTotals(this.graph().nodes, this.picked(), this.allForecast().items);
-    const parts = [t.wgPicked.replace('{n}', '' + s.steps)];
-    if (s.agentHours) parts.push(`${s.agentHours} ${t.wgHours}`);
-    if (s.ownerHours) parts.push(t.wgRecapOwner.replace('{h}', '' + s.ownerHours));
-    const none = noDateText(this.allForecast(), this.language.lang());
-    if (s.finish !== null && none) parts.push(none);
-    else if (s.finish !== null)
-      parts.push(t.wgPickFinish.replace('{d}', this.day(new Date(s.finish).toISOString()).short));
-    return parts.join(' · ');
+    if (!this.picked().length) return this.t().wgPicked.replace('{n}', '0');
+    const fc = this.allForecast();
+    const totals = selectionTotals(this.graph().nodes, this.picked(), fc.items);
+    const day = (ms: number) => this.day(new Date(ms).toISOString()).short;
+    return selectionText(totals, this.t(), day, noDateText(fc, this.language.lang()));
   });
   /** F-164-T13: the bulk actions menu and the reason a change the repositories cannot take yet is refused. */
   protected readonly bulkOpen = signal(false);
