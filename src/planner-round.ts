@@ -1,11 +1,13 @@
 /** F-256-T17: the planner's round, once an hour after the keepers: the facts of the running NERV, one plan. */
 import type { DatabaseSync } from 'node:sqlite';
 import { allowanceReadings } from './agy-usage.ts';
+import { KeeperRepairs } from './keeper-repair.ts';
 import { KeeperStore } from './keeper.ts';
 import { Lanes } from './lanes.ts';
 import { runningStepIds, type LiveIndexGraphView } from './live-index.ts';
 import { planNext, PlanStore, type Plan } from './planner.ts';
 import { QueueStore } from './queue-store.ts';
+import { SolutionLook } from './solution-look.ts';
 import { usageView, type UsageProvider } from './usage-allowance.ts';
 
 const EVERY_MS = 3_600_000;
@@ -51,6 +53,8 @@ export function plannerOf(
     const jobs = await part('the jobs at work', () => nerv.codingJobList());
     return part('what NERV keeps of the queues and the findings', () => {
       const queues = new QueueStore(db);
+      const keepers = new KeeperStore(db);
+      const repairs = new KeeperRepairs(db, keepers);
       const worked = db.prepare('SELECT step,max(coalesce(ended,started)) AS at FROM queue_jobs GROUP BY step').all();
       const plan = planNext(
         {
@@ -58,7 +62,10 @@ export function plannerOf(
           records,
           taken: new Set([...runningStepIds(jobs), ...queues.heldSteps(nodes, now).taken, ...new Lanes(db).held()]),
           worked: new Map((worked as { step: string; at: string }[]).map((w) => [w.step, w.at])),
-          findings: new KeeperStore(db).view(now).flatMap((p) => p.findings),
+          findings: keepers.view(now).flatMap((p) => p.findings),
+          outcomes: repairs.outcomes(),
+          repairs: repairs.repairs(),
+          unowned: new SolutionLook(db).found(),
           usage,
         },
         now,

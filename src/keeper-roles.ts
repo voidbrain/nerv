@@ -192,8 +192,8 @@ export const ROLES: readonly ProjectRole[] = [
     },
     held: { told: 'stall', test: 'test/role-times.test.ts' },
     outside: {
-      en: 'Nobody looks yet: a repository out of the list, or a setting of no project, is not seen',
-      it: 'Ancora nessuno guarda: un repository fuori elenco, o un’impostazione di nessun progetto, non si vede',
+      en: 'Once a day it names the repositories and settings of no project, and Misato asks about them once',
+      it: 'Una volta al giorno nomina i repository e le impostazioni di nessun progetto, e Misato ne chiede una volta',
     },
     does: {
       en: 'Looks at its project and gives each finding one outcome with its date: fixed, a step, declined, or nothing to do',
@@ -204,12 +204,13 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'looks' },
       how: {
-        en: 'Each look is written down; the outcomes are still to build',
-        it: 'Ogni sguardo è scritto; gli esiti sono ancora da costruire',
+        en: 'Each look is written down with the commit it read, and each finding has an outcome with its proof',
+        it: 'Ogni sguardo è scritto con il commit che ha letto, e ogni rilievo ha un esito con la prova',
       },
       within: LOOKS,
     },
-    step: 'F-256-T13',
+    // Still missing: NERV itself down is seen from outside it.
+    step: 'F-256-T30',
   },
   {
     id: 'kaji',
@@ -241,10 +242,11 @@ export const ROLES: readonly ProjectRole[] = [
     when: {
       rhythm: 'event',
       say: {
-        en: 'When the owner writes, and at the time of a brief',
-        it: 'Quando il proprietario scrive, e all’ora di un riassunto',
+        en: 'When the owner writes, at the time of a brief, and once a day with the findings',
+        it: 'Quando il proprietario scrive, all’ora di un riassunto, e una volta al giorno con i rilievi',
       },
     },
+    held: { told: 'stall', test: 'test/role-times.test.ts' },
     outside: {
       en: 'She answers the owner about anything, with or without a project',
       it: 'Risponde al proprietario su tutto, con o senza un progetto',
@@ -261,15 +263,16 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'messages' },
       how: {
-        en: 'Each message to the owner is kept; bringing the findings is still to build',
-        it: 'Ogni messaggio al proprietario è conservato; portare i rilievi è ancora da costruire',
+        en: 'Each message to the owner is kept; a question of a finding not brought within a day is late',
+        it: 'Ogni messaggio al proprietario è conservato; la domanda di un rilievo non portata entro un giorno è in ritardo',
       },
       noLimit: {
         en: 'She speaks when the owner writes; an answer that does not come he sees himself',
         it: 'Parla quando il proprietario scrive; una risposta che non arriva la vede lui',
       },
     },
-    step: 'F-256-T13',
+    // Still missing: what the owner answers becomes the finding's outcome.
+    step: 'F-256-T27',
   },
   {
     id: 'owner',
@@ -395,8 +398,8 @@ export const ROLES: readonly ProjectRole[] = [
     },
     held: { told: 'stall', test: 'test/role-times.test.ts' },
     outside: {
-      en: 'Names a yes without a step; repositories and ideas without a project are still to come',
-      it: 'Nomina un sì senza un passo; i repository e le idee senza progetto devono ancora arrivare',
+      en: 'Names a yes without a step and a repository of no project; ideas without a project are still to come',
+      it: 'Nomina un sì senza un passo e un repository di nessun progetto; le idee senza progetto devono ancora arrivare',
     },
     does: { en: 'Proposes which step comes next, and says why', it: 'Propone il prossimo passo, e dice perché' },
     never: { en: 'Changes the order of the areas', it: 'Cambia l’ordine delle aree' },

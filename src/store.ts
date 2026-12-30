@@ -1,3 +1,4 @@
+import { clash } from './at-work.ts';
 import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLevel } from './notice-levels.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
@@ -404,6 +405,7 @@ export class Store {
       allowlist: () => readConfig(home).codingRepos ?? [],
       dataDir: home,
       jobsPerRepo: () => this.jobsPerRepo(),
+      limits: () => readConfig(home),
       gitSettings: (repo) => this.gitSettings?.waits(repo) ?? false,
       addOnlyFiles: () => readConfig(home).codingAddOnlyFiles ?? ADD_ONLY_FILES,
       ...(this.codingGh ? { neighbourGh: this.codingGh } : {}),
@@ -631,30 +633,6 @@ export class Store {
   private pushCover({ jobId, args }: CodingPrProposal) {
     const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath(repo));
     return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
-  }
-  /**
-   * F-191-T12: the owner's card (coding.followup_job, owner: true) asking the coding job whose PR did not land to fix it.
-   * One card waits per job. False when the gate gives none, and it throws for a job that cannot be asked now; nothing
-   * runs before the owner approves it.
-   */
-  proposeFollowupCard(jobId: string, prompt: string): boolean {
-    this.assertActiveCoordinator();
-    if (!this.codingJobs) return false;
-    this.codingJobs.changeable(jobId);
-    const waiting = this.db
-      .prepare(
-        `SELECT 1 FROM approvals p JOIN actions a ON a.id = p.action_id
-         WHERE p.decision IS NULL AND p.expires > ? AND a.tool = 'coding.followup_job' AND json_extract(a.args, '$.jobId') = ?`,
-      )
-      .get(new Date().toISOString(), jobId);
-    if (waiting) return true;
-    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `NERV asks: follow up coding job ${jobId}`, 'trusted');
-    const result = this.runAction(sortieId, {
-      tool: 'coding.followup_job',
-      stage: 'production',
-      args: { jobId, prompt },
-    });
-    return result.outcome === 'approval' && !!result.approvalId;
   }
   /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
@@ -906,6 +884,7 @@ export class Store {
     this.landerValue = new Lander({
       db: this.db,
       updateWaits: () => activeDrain(this.db) !== undefined,
+      taken: (repo, pr) => !!clash(this.db, { who: 'lander', repo, pr }),
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       dataDir: home,
@@ -915,8 +894,7 @@ export class Store {
       automatic: () => readConfig(home).autoLand !== false,
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
-      // F-192-T06: one repair for each pull request, then it is the owner's
-      proposeFollowup: (jobId, _prompt, target) => this.landing.sendBack(target, jobId),
+      handBack: (jobId, target) => this.landing.sendBack(target, jobId),
     });
     return this.landerValue;
   }

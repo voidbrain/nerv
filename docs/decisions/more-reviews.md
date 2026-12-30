@@ -62,6 +62,6 @@ Read from each project's procedure index (`docs/agents/procedures.md`, identical
 
 ## Owner decision (2026-12-07, F-180-T02)
 
-- **1. Improvements from outside:** **Yes.** Build in Harness (`docs/agents/improvements-review.md`) and Coordinator `project_health`.
+- **1. Improvements from outside:** **Yes.** Build in Harness (`docs/agents/improvements-review.md`) and Coordinator `project_health`. No step carried it until 2026-12-29; F-256-T16 builds it in NERV instead, as the researcher, for every project at once.
 - **2. Suitable models:** **Yes.** Build in NERV (`docs/agents/models-review.md`, `F-180-T03`) and wire into Summary.
 - **Periodic procedures list:** Keep the full shared + project-only table above in permanent documentation (`docs/periodic-procedures.md`, linked from `docs/agents/procedures.md` / Summary), not only inside the task record.

@@ -1,6 +1,7 @@
 /** F-192-T04: the review jobs joined to NERV: its database, the owner's projects, his Claude subscription, his inbox. */
 import { spawn } from 'node:child_process';
 import { allowanceReadings } from './agy-usage.ts';
+import { reviewRoom } from './at-work.ts';
 import { beginUsage, finishUsage } from './coding-usage.ts';
 import { readConfig } from './config.ts';
 import { CoordinatorAuthorityError } from './coordinator-authority.ts';
@@ -47,6 +48,7 @@ export function startReviews(store: Store): () => void {
         }[]
       ).map((r) => r.model),
     read: review,
+    room: (repo, pr, now) => reviewRoom(store.db, repo, pr, now),
     held: (now) =>
       activeDrain(store.db)
         ? 'NERV waits for an update'

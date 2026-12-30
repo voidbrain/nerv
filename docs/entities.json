@@ -4315,6 +4315,44 @@
       ]
     },
     {
+      "id": "finding-outcome",
+      "what": "The one outcome of each finding of the project keepers, with its proof, and its repair",
+      "truth": "NERV SQLite keeper_outcomes and keeper_repairs (F-256-T13)",
+      "module": "src/keeper-repair.ts (KeeperRepairs)",
+      "repeats": [],
+      "file": "src/keeper-repair.ts",
+      "names": [
+        "OutcomeRow",
+        "Repair",
+        "KeeperRepairs"
+      ]
+    },
+    {
+      "id": "at-work",
+      "what": "Who has a pull request or a project now: a repair, the lander, a reader or an update; and the places for model work",
+      "truth": "Read from eva_jobs, pr_reviews, landing_rounds, updater_runs and keeper_repairs; kept nowhere",
+      "module": "src/at-work.ts",
+      "repeats": [],
+      "file": "src/at-work.ts",
+      "names": [
+        "AtWork",
+        "PlacesView",
+        "Worker"
+      ]
+    },
+    {
+      "id": "solution-unowned",
+      "what": "Repositories and settings that belong to no project, by name",
+      "truth": "NERV SQLite solution_unowned (F-256-T13)",
+      "module": "src/solution-look.ts (SolutionLook)",
+      "repeats": [],
+      "file": "src/solution-look.ts",
+      "names": [
+        "Unowned",
+        "SolutionLook"
+      ]
+    },
+    {
       "id": "next-plan",
       "what": "What GET /api/live-index/plan answers: which steps come next and what stands still, each with its reason. A common word that other files use for other things, so not held here: Plan",
       "truth": "NERV SQLite plans (F-256-T17)",

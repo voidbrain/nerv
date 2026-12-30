@@ -201,10 +201,7 @@ export function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } =
       repairs.push(`rerun #${t.pr}`);
       return repairs.filter((r) => r === `rerun #${t.pr}`).length === 1 ? 'B-001' : null;
     },
-    repair: (job) => {
-      if (now.repairs) repairs.push(job);
-      return now.repairs;
-    },
+    repairs: () => now.repairs,
     tell: (m) => said.push(m),
   });
   /** One round and the lander run it starts; the stub tool merges nothing, `merges` is what GitHub then says. */

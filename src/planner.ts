@@ -1,16 +1,19 @@
 /**
- * F-256-T17: what comes next and why, by plain code: first what is broken, then what is half done, then
+ * F-256-T17: what comes next and why, by plain code: first what repairs something broken, then what is half done, then
  * new work, and beside it what stands still. The order of the areas is the owner's: it is followed, never changed; only
  * inside an area do small steps go first when little of the subscriptions is left. Codes, no words: the page says them
  * (web/src/planner-words.ts). Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { KeeperFinding } from './keeper.ts';
+import type { OutcomeRow, Repair } from './keeper-repair.ts';
 import { agentCanStart, inProgress, isOwnersStep, type WorkGraphNode, type WorkGraphRecord } from './live-index.ts';
+import type { Unowned } from './solution-look.ts';
 import type { UsageProvider } from './usage-allowance.ts';
 
-export type NextWhy = 'bug' | 'begun' | 'record' | 'new';
-export type LookWhy = 'wait-over' | 'waits-for-owner' | 'waits-for-nobody' | 'still' | 'approval';
+export type NextWhy = 'repair' | 'bug' | 'begun' | 'record' | 'new';
+export type LookWhy =
+  'stopped' | 'wait-over' | 'waits-for-owner' | 'waits-for-nobody' | 'still' | 'approval' | 'repository';
 
 export interface PlanLine<Why> {
   /** The step (repo:ID). */
@@ -53,6 +56,9 @@ export interface PlanFacts {
   /** When a job last worked on a step. */
   worked: ReadonlyMap<string, string>;
   findings: readonly KeeperFinding[];
+  outcomes: readonly OutcomeRow[];
+  repairs: readonly Repair[];
+  unowned: readonly Unowned[];
   usage: readonly UsageProvider[];
 }
 
@@ -114,6 +120,14 @@ export function planNext(f: PlanFacts, now: Date): Plan {
     ...more,
   });
 
+  const next: PlanLine<NextWhy>[] = f.repairs
+    .filter((r) => r.state === 'open')
+    .flatMap((r) => {
+      const about = f.outcomes.find((o) => o.repair === r.n && !o.cleared);
+      return about
+        ? [{ step: null, project: r.repo, title: about.what, hours: null, why: 'repair' as const, since: about.at }]
+        : [];
+    });
   const free = steps.filter((n) => !finished(n) && agentCanStart(n) && !busy(n)).sort(byPlace);
   const why = (n: WorkGraphNode): PlanLine<NextWhy> => {
     if (n.stepId.startsWith('B-')) return line(n, 'bug');
@@ -122,9 +136,11 @@ export function planNext(f: PlanFacts, now: Date): Plan {
     const r = records.get(`${n.repo}:${n.parent}`);
     return r?.stepsDone ? line(n, 'record', { n: r.stepsDone, of: r.steps }) : line(n, 'new', { area: n.area });
   };
-  const next = free.map(why);
+  next.push(...free.map(why));
 
-  const look: PlanLine<LookWhy>[] = [];
+  const look: PlanLine<LookWhy>[] = f.outcomes
+    .filter((o) => o.outcome === 'stopped' && !o.cleared)
+    .map((o) => ({ step: null, project: o.project, title: o.what, hours: null, why: 'stopped', since: o.at }));
   for (const x of f.findings) {
     if (x.kind === 'waits-on-done') {
       const id = x.subject.includes(':') ? x.subject : `${x.project}:${x.subject}`;
@@ -148,6 +164,9 @@ export function planNext(f: PlanFacts, now: Date): Plan {
       look.push(line(n, 'still', { since }));
   }
   look.push(...holders(steps, byId, busy));
+  for (const u of f.unowned)
+    if (u.kind === 'repository')
+      look.push({ step: null, project: null, title: u.name, hours: null, why: 'repository', since: u.since });
 
   const more: Plan['more'] = {};
   const first = <W extends NextWhy | LookWhy>(lines: PlanLine<W>[], order: readonly W[]) =>
@@ -159,8 +178,16 @@ export function planNext(f: PlanFacts, now: Date): Plan {
   return {
     at: now.toISOString(),
     room,
-    next: first(next, ['bug', 'begun', 'record', 'new']),
-    look: first(look, ['wait-over', 'still', 'waits-for-owner', 'waits-for-nobody', 'approval']),
+    next: first(next, ['repair', 'bug', 'begun', 'record', 'new']),
+    look: first(look, [
+      'stopped',
+      'wait-over',
+      'still',
+      'waits-for-owner',
+      'waits-for-nobody',
+      'approval',
+      'repository',
+    ]),
     more,
   };
 }

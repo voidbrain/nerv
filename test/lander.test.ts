@@ -544,38 +544,25 @@ describe('words', () => {
   });
 });
 
-describe('F-191-T12: a PR not landed proposes its coding job follow-up card', () => {
+describe('F-192-T05: a PR not landed goes to the project keeper, with no card', () => {
   it(
-    'a failed check of a coding job PR proposes the card with a fixed prompt; a PR no job owns proposes none',
+    'a failed check of a coding job PR is handed back; a PR no job owns is not',
     { skip, timeout: 60_000 },
     async () => {
-      const proposed: { job: string; prompt: string }[] = [];
+      const back: [string, number, string][] = [];
       const { lander, notices } = setup(['11', '12', '13'], undefined, {
-        proposeFollowup: (job: string, prompt: string) => {
-          proposed.push({ job, prompt });
-          return true;
-        },
+        handBack: (job, target) => !!back.push([job, target.pr, target.why]),
       });
       for (const n of ['11', '12', '13']) lander.request({ repo: 'alpha', pr: Number(n), head: heads[n]! }, 'train');
       await lander.settled('alpha');
-      assert.equal(proposed.length, 1, JSON.stringify(proposed));
-      assert.equal(proposed[0]!.job, 'job-1');
-      assert.equal(
-        proposed[0]!.prompt,
-        `Pull request alpha#11 did not land: check failed: lint (${LOG}). ` +
-          'Fix the failed check or rerun it (its log link is in the reason), and for a conflict merge the base into the ' +
-          "branch: never rebase or force-push, keep both sides' changes, run the checks.",
-      );
-      assert.ok(
-        notices.some((n) => n.startsWith('Landing alpha#11 (coding job job-1)') && /follow-up card/.test(n)),
-        notices.join('\n'),
-      );
-      assert.ok(!notices.some((n) => n.startsWith('Landing alpha#12') && /follow-up card/.test(n)));
+      assert.deepEqual(back, [['job-1', 11, `check failed: lint (${LOG})`]]);
+      const said = (n: number) => notices.filter((x) => x.startsWith(`Landing alpha#${n} `) && /repair starts/.test(x));
+      assert.deepEqual([said(11).length, said(12).length], [1, 0], notices.join('\n'));
     },
   );
 
-  it('a card that cannot be proposed leaves the notice as it was', { skip, timeout: 60_000 }, async () => {
-    const { lander, notices } = setup(['11'], undefined, { proposeFollowup: () => false });
+  it('one that nobody took leaves the notice as it was', { skip, timeout: 60_000 }, async () => {
+    const { lander, notices } = setup(['11'], undefined, { handBack: () => false });
     lander.request({ repo: 'alpha', pr: 11, head: A }, 'one');
     await lander.settled('alpha');
     assert.deepEqual(notices, [`Landing alpha#11 (coding job job-1) did not land: check failed: lint (${LOG}).`]);

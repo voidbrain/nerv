@@ -1,16 +1,23 @@
 /**
- * F-256-T12, F-256-T16, F-256-T17: what the running NERV does by the hour or the day for its projects: the project
- * keepers' look, the researcher and the planner. Plain TypeScript.
+ * F-256-T12, F-256-T13, F-256-T16, F-256-T17: what the running NERV does with the project keepers: their watches, one after a look
+ * for what comes of each finding, the planner, and their repairs as the coding queues read them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import type { Switches } from './config-switches.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
+import { KeeperRepairs } from './keeper-repair.ts';
+import { keeperRoundOf } from './keeper-round.ts';
 import { KeeperWatch } from './keeper-watch.ts';
+import { KeeperStore } from './keeper.ts';
+import type { WorkGraphNode } from './live-index.ts';
 import { PlanStore, type Plan } from './planner.ts';
 import { plannerOf } from './planner-round.ts';
+import { repairDay } from './repair-day.ts';
 import { researcherOf } from './research-runner.ts';
 
-type Nerv = Parameters<typeof researcherOf>[1] &
+type Nerv = Parameters<typeof keeperRoundOf>[1] &
+  Parameters<typeof researcherOf>[1] &
   Parameters<typeof plannerOf>[1] &
   Parameters<typeof keeperReaders>[0]['index'];
 
@@ -24,7 +31,26 @@ export function keeperTasks(
 ): { tick(): Promise<void> }[] {
   const readers = keeperReaders({ index: nerv, folders, known: allowed, db: () => db });
   const watch = new KeeperWatch(db, readers, () => nerv.scheduleSettings().timeZone);
-  return [watch, researcherOf(db, nerv), plannerOf(db, nerv)];
+  const round = keeperRoundOf(db, nerv);
+  return [{ tick: () => watch.tick().finally(() => round.tick()) }, researcherOf(db, nerv), plannerOf(db, nerv)];
+}
+
+const known = new WeakMap<DatabaseSync, KeeperRepairs>();
+/** The repairs, for the queues: before the live index's steps, and what the job of one is told. */
+export function repairSteps(
+  db: DatabaseSync,
+  allowed: () => string[],
+  /** config.json: with `autoRepair` off, or no room left in the day, only what a queue holds goes on. */
+  settings: () => Switches = () => ({}),
+): { first(): WorkGraphNode[]; note(step: string): string | undefined } {
+  const repairs = known.get(db) ?? new KeeperRepairs(db, new KeeperStore(db));
+  known.set(db, repairs);
+  const room = () => {
+    const { autoRepair = true, ...limits } = settings();
+    const day = repairDay(db, limits);
+    return autoRepair && !day.full ? day.limit - day.ran : 0;
+  };
+  return { first: () => repairs.nodes(allowed(), room()), note: (step) => repairs.note(step) };
 }
 
 /** The planner's newest proposals; null before its first round. */

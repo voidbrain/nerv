@@ -87,7 +87,7 @@ test('F-256-T15: a role somebody has names the hours it may stay unseen, or says
   );
 });
 
-// Filled since: the planner and the researcher.
+// F-256-T16 filled the researcher.
 test('F-256-T15: the roles of the page and the eight new ones are in the table, and those nobody fills are open', () => {
   const open = ['estimator'];
   const reviewers = ['security-reviewer', 'interface-reviewer'];
@@ -191,12 +191,13 @@ test('F-256-T15: every role is enforced: one nothing holds needs an open step th
   const of = (id: string) => enforcement(ROLES.find((r) => r.id === id)!);
   for (const id of ['harness', 'project', 'bricks', 'dispatcher', 'eva-machines', 'owner', 'reviewer'])
     assert.equal(of(id), 'refused');
-  for (const id of ['coordinator', 'coding-pilots', 'scheduler', 'project-keeper', 'lander'])
+  for (const id of ['coordinator', 'coding-pilots', 'scheduler', 'project-keeper', 'lander', 'misato'])
     assert.equal(of(id), 'late');
-  // Honest exceptions, each with its open step: nobody is told when one of them stops.
-  const none = ROLES.filter((r) => enforcement(r) === 'no').map((r) => r.id);
-  assert.deepEqual(none, ['misato']);
-  for (const id of none) assert.match(said(role(id, { step: undefined })), new RegExp(`${id}: nothing enforces it`));
+  assert.deepEqual(
+    ROLES.filter((r) => enforcement(r) === 'no').map((r) => r.id),
+    [],
+  );
+  assert.match(said(role('misato', { held: undefined, step: undefined })), /misato: nothing enforces it/);
   assert.match(said(role('dispatcher', { held: undefined })), /dispatcher: nothing enforces it/);
   assert.equal(of('kaji'), 'open', 'not built is not enforced');
   assert.match(said(role('kaji', { held: ROLES[0]!.held })), /kaji: held, and nobody carries it out/);

@@ -6,9 +6,8 @@
  */
 import type { ApprovedPush } from './auto-land.ts';
 import { jobOfBranch } from './lander.ts';
-import { followupPrompt } from './lander-words.ts';
 import { OWN_REVIEW, type LandingPr, type LandingPrs } from './landing-prs.ts';
-import type { LandingRounds, LandingWord } from './landing-rounds.ts';
+import { LANDS_NOW, type LandingRounds, type LandingWord } from './landing-rounds.ts';
 import type { MayLand } from './may-land.ts';
 import { landFailure, landGreenPrs, type LanderLike, type LandGreenResult } from './queue-land.ts';
 
@@ -28,13 +27,13 @@ export interface LandingDutyDeps {
   flakes: readonly { record: string; check: string }[];
   aggregates: readonly string[];
   rerun(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
-  /** Proposes the repair of a pull request to the coding job that made it; false when it did not. */
-  repair(job: string, prompt: string): boolean;
+  /** Whether the project keeper repairs (config.json, `autoRepair`); when not, what does not land is the owner's. */
+  repairs(): boolean;
   tell(message: string): void;
 }
 
 const WHERE = {
-  job: 'its one repair is asked for',
+  keeper: 'the project keeper has it repaired',
   maker: 'whoever opened it has a day to repair it',
   owner: 'it is on the owner’s list',
 };
@@ -69,6 +68,7 @@ export class LandingDuty {
           repo,
           open.map((p) => p.number),
         );
+        for (const p of open) if (p.mine && !p.why) this.rounds.fixed(repo, p.number, p.head);
         await this.rounds.prove(repo, (sha) => this.deps.prs.holds(repo, sha, base));
       }
       this.rounds.end(repo, { error, prs: open && prs });
@@ -134,7 +134,7 @@ export class LandingDuty {
     return { prs: (open ?? []).map((p) => this.word(repo, p, result, back, answers.get(p.number))), unread };
   }
 
-  /** Each of ours that failed goes to a repair once, then to the owner. */
+  /** Each of ours that failed goes back for its repair. */
   private sendBack(
     repo: string,
     base: string,
@@ -145,7 +145,7 @@ export class LandingDuty {
     const said = new Map<number, string>();
     const busy = this.deps.lander.rows().filter((r) => r.repo === repo && ['waiting', 'running'].includes(r.state));
     for (const f of result.failing) {
-      // Changes a review asks for are F-192-T05's.
+      // The keeper reads the changes a review asks for from the review itself (src/keeper-prs.ts).
       if (!ours(f.pr) || f.why === 'changes requested' || busy.some((r) => r.pr === f.pr)) continue;
       const row = rows.get(f.pr)!;
       const why = f.why === 'conflicts with its base' ? `it conflicts with ${base}` : f.why;
@@ -156,20 +156,17 @@ export class LandingDuty {
     return said;
   }
 
-  /** The one repair of a pull request that did not land, or the owner's list; `tellRed` tells him, once. */
-  back(target: { repo: string; pr: number; head: string; why: string }, job: string | null): 'job' | 'maker' | 'owner' {
+  /**
+   * A pull request that did not land goes to the project keeper, one nobody's coding job made only after a day. With the
+   * repairs switched off it is on the owner's list instead, and `tellRed` tells him, once.
+   */
+  back(target: { repo: string; pr: number; head: string; why: string }, job: string | null): keyof typeof WHERE {
     const { repo, pr, head, why } = target;
-    const ask = () => {
-      try {
-        return !!job && this.deps.repair(job, followupPrompt({ repo, pr, reason: why }));
-      } catch {
-        return false;
-      }
-    };
-    const { to } = this.rounds.sendBack(repo, pr, head, why, ask);
+    const { to } = this.rounds.sendBack(repo, pr, head, why, !!job);
+    if (to === 'maker' || this.deps.repairs()) return to;
     // The lander has already said that it gave one up.
-    if (to === 'owner' && !why.startsWith('did not land')) this.red.set(`${repo}#${pr}`, { repo, pr, why });
-    return to;
+    if (!why.startsWith('did not land')) this.red.set(`${repo}#${pr}`, { repo, pr, why });
+    return 'owner';
   }
 
   /** At the end of a pass: those that came on the owner's list, in one notice a day with a line each. */
@@ -204,7 +201,7 @@ export class LandingDuty {
       return {
         pr: p.number,
         lands: true,
-        why: own.state === 'running' ? 'a lander lands it now' : 'given to the lander',
+        why: own.state === 'running' ? LANDS_NOW : 'given to the lander',
       };
     if (result.reran?.some((r) => r.pr === p.number)) return waits('a check known to be unsteady runs once more');
     const held = back.get(p.number) ?? p.why;

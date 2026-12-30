@@ -38,15 +38,6 @@ export function landingNotice(row: { repo: string; pr: number; reason: string },
   return `Landing ${row.repo}#${row.pr} (${whose}) did not land: ${row.reason}.`;
 }
 
-/** F-191-T12: the fixed prompt of the follow-up card: fix or rerun the check, or merge the base; never rebase. */
-export function followupPrompt(row: { repo: string; pr: number; reason: string }): string {
-  return (
-    `Pull request ${row.repo}#${row.pr} did not land: ${row.reason}. ` +
-    'Fix the failed check or rerun it (its log link is in the reason), and for a conflict merge the base into the branch: ' +
-    "never rebase or force-push, keep both sides' changes, run the checks."
-  );
-}
-
 /** The run's own line: what landed, or that nothing did, and the exit in words. */
 export function runNotice(repo: string, code: number | null, landed: number[], back: number[]): string {
   const words = `exit ${code ?? 'signal'}: ${exitWords(code)}`;

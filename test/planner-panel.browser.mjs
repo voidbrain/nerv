@@ -20,7 +20,7 @@ const PLAN = {
     { provider: 'codex', left: null, full: false, until: null },
   ],
   next: [
-    { ...line, step: 'alpha:B-001-T01', title: 'The lamp stays dark', hours: 1, why: 'bug' },
+    { ...line, title: 'CI on main is red.', why: 'repair', since: '2030-03-01T10:00:00Z' },
     { ...line, step: 'alpha:F-002-T02', title: 'Hang the second lamp', hours: 2, why: 'record', n: 1, of: 3 },
   ],
   look: [

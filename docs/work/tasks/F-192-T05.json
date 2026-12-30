@@ -4,9 +4,10 @@
   "parent": "F-192",
   "title": "CHANGES go back to a fix job on the same branch, then re-review; two rounds, then an owner card",
   "goal": "CHANGES go back to a fix job on the same branch, then re-review; two rounds, then an owner card",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A CHANGES verdict starts a fix job with the review text on the PR branch (no force-push, no main merge without conflict); after two CHANGES rounds NERV sends the owner one card instead; tested"
+    "A CHANGES verdict starts a fix job with the review text on the PR branch (no force-push, no main merge without conflict); after two CHANGES rounds NERV sends the owner one card instead; tested",
+    "2026-12-30, built, test first: a pull request that failed, conflicts or whose review asks for changes is a finding of its project's keeper, and its repair starts from the queues with no card (src/landing-rounds.ts, src/keeper-prs.ts, src/keeper-repair.ts): at once when a coding job made it, after a day when a person's session did. The job is told to read the comments and checks. Two tries, then the owner is told once. Differs from the plan: the repair opens a pull request of its own that takes the old one's place, never a push to the old branch, and the owner is asked once whether the old one may be closed. Tests: test/roles-together.test.ts, test/landing-duty.test.ts"
   ],
   "dependsOn": [
     "F-192-T04"
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 3
+    "estimate": "0 h agent",
+    "basis": "Built on 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

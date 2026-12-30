@@ -21,6 +21,7 @@ import {
 } from './keeper.ts';
 import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
+import { updaterHas } from './at-work.ts';
 import { serviceReading } from './keeper-service.ts';
 import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
@@ -28,7 +29,8 @@ import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
-import { landingFindings, LandingRounds, type LandingProject } from './landing-rounds.ts';
+import { landerReading, prReading } from './keeper-prs.ts';
+import { LandingRounds } from './landing-rounds.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
@@ -170,19 +172,6 @@ const friction = () =>
     ),
   );
 
-/** F-192-T06: an idle pull request with the lander's reason, and what the lander role itself has to say. */
-export function withLanding(idle: Reading, landing: readonly LandingProject[] | undefined, project: string): Reading {
-  const said = landing?.find((p) => p.repo === project);
-  if ('unread' in idle || !said) return idle;
-  const why = (subject: string) => said.prs.find((w) => `#${w.pr}` === subject)?.why;
-  return {
-    found: [
-      ...idle.found.map((f) => (why(f.subject) ? { ...f, what: `${f.what} It waits: ${why(f.subject)}.` } : f)),
-      ...landingFindings(said),
-    ],
-  };
-}
-
 export interface KeeperSources {
   index: { liveIndexHealth(): Promise<LiveIndexHealthView>; liveIndexGaps(): Promise<LiveIndexGapsView> };
   folders: () => readonly GitFolder[];
@@ -228,22 +217,32 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
           : await approvalReading(clones, project, health.state === 'ready' ? health.projects.map((x) => x.repo) : []),
         'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
         ...(looksAt(project).some((d) => d.id === 'service-behind')
-          ? { 'service-behind': old ? { unread: old } : await serviceReading(clones, project) }
+          ? {
+              'service-behind': old
+                ? { unread: old }
+                : sources.db && updaterHas(sources.db(), project, now())
+                  ? { found: [] }
+                  : await serviceReading(clones, project),
+            }
           : {}),
         'idle-prs': await gh([
           'api',
           `repos/voidbrain/${project}/pulls?state=open&sort=updated&direction=asc&per_page=100`,
           '--jq',
-          '[.[] | {number, updated_at}]',
+          '[.[] | {number, updated_at, ref: .head.ref}]',
         ]).then(
-          (out) =>
-            withLanding(
-              idlePrReading(JSON.parse(out), now()),
-              sources.db && new LandingRounds(sources.db()).view(),
-              project,
-            ),
+          (out) => {
+            const list = JSON.parse(out) as { number: number; ref?: string }[];
+            const idle = idlePrReading(list, now());
+            if (!sources.db || 'unread' in idle) return idle;
+            const branches = new Map(list.map((p) => [p.number, p.ref ?? '']));
+            return prReading(idle, branches, sources.db(), project, now());
+          },
           (e: unknown): Reading => ({ unread: `GitHub did not answer: ${reason(e)}` }),
         ),
+        landing: sources.db
+          ? landerReading(new LandingRounds(sources.db()).view(now()), project, now())
+          : { unread: 'The rounds of the lander cannot be read here.' },
         'folders-left': await folderReading(sources.folders(), project),
         ...(night ? { 'job-friction': await friction() } : {}),
       };
