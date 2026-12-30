@@ -4,14 +4,15 @@
   "parent": "F-185",
   "title": "A step that waits is put aside and comes back by itself, and the queue goes on",
   "goal": "One step that waits never stops a whole queue",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30: \"it should never have stopped the whole queue. will nerv prevent?\"",
     "One step that waits never holds the queue: when every open step of a batch waits for the owner, for another repository or for a failing check, NERV puts them aside with their reason and the next batch starts. Today only a wait for a confirmation does so; for the others nervHold() in src/queue-hold.ts holds the queue. Seen on 2026-12-30: queue 2 stood on F-136-T02, which waits through F-136-T01 for the owner's F-062-T07",
     "A step put aside for a wait comes back by itself once that wait is over, without a hand; one the owner skipped does not",
     "A queue that has nothing else to start says so and names each wait; it is not shown as paused",
     "Failing tests first, committed first, in test/queue-hold.test.ts and test/queue-supervisor.test.ts: a batch with one owner's step beside a next batch that can start; the return after the wait",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-185-T52, F-185-T53, F-185-T54, F-185-T55, F-185-T56"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-185-T52, F-185-T53, F-185-T54, F-185-T55, F-185-T56",
+    "2026-12-30, built (tests committed failing first, test/queue-hold.test.ts and test/queue-supervisor.test.ts): QueueSupervisor puts a batch whose every step waits aside with a marked skip and ends it; the next batch freezes and each step comes back once its wait is over (the skip mark). Left, for whoever takes it next: remove the hold plumbing outside the supervisor that nothing sets now (QueueStatus held and heldStuck in queue-status and queue-idle, heldText and heldOn in queue-health, heldText and QUEUE_HOLD_STUCK_MS beside nervHold) with its tests (the supervisor's own is removed), and say each wait on a queue with nothing else to start (F-185-T52)."
   ],
   "resources": [
     "src/queue-hold.ts",
@@ -33,12 +34,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
+    "estimate": "0.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it; built 2026-12-30, the removal of the unused hold plumbing remains. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "agentHours": 0.5,
     "baselineAgentHours": 6,
-    "estimateAgentHours": 2.5
+    "estimateAgentHours": 0.5
   },
   "category": "code",
   "areas": [
@@ -48,6 +49,10 @@
     {
       "pr": 3144,
       "note": "recorded"
+    },
+    {
+      "pr": 3196,
+      "note": "opened by NERV from coding/f-185-t50-6f9a5a2d"
     }
   ],
   "relates": [
