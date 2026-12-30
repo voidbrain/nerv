@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 7 | 25 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 8 | 26 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -23339,6 +23339,78 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-27 |
 | Verification | Pending |
 | Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
+### B-460
+
+**A design change that moves who does the work leaves closed steps relying on the old actor silently undone**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2978 merged and main green: the architecture review procedure asks for the closed steps that name the old actor; F-185-T04 is the worked example in docs/reviews/README.md. No test: the fault was in the words of a page, which no test reads.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-18: F-185-T05 (closed) planned the batch closing as 'the agent does it after its steps' (docs/design/F-185-T05.md), when one agent session ran a whole batch. F-185-T04 then made the supervisor run one coding job per step, so no job is the batch's agent and nothing wrote the sweep and report: every queue waited for a session at every batch end (F-185-T37 restores it). Nothing in the architecture review or the closing of F-185-T04 re-checked the closed steps whose acceptance named the actor it removed. |
+| **Reproduce** | Change who performs a duty (agent per batch to job per step, a session to a service, a person to a tool) and close the step: steps closed earlier that assumed the old actor stay closed while their duty stops happening. |
+| **Check** | The architecture review procedure (docs/agents/architecture-review.md, a harness file: project or template decided with the owner first) gains a check: a change that moves a duty between actors lists the closed steps and design notes naming the old actor, and each is re-verified or gets a step; F-185-T04's case as the worked example. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2978 merged and main green: the architecture review procedure asks for the closed steps that name the old actor; F-185-T04 is the worked example in docs/reviews/README.md. No test: the fault was in the words of a page, which no test reads. 2026-12-20: 2026-12-20: the 🦺 Harness 14.9.0 reconcile (#2208) copied docs/agents/architecture-review.md with Harness:F-158-T01's moved-duty row (the template, not a NERV override); F-185-T04's case as the worked example still to add. 2026-12-18: opened; first step B-460-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### F-244
+
+**Retire the remove/ holding area: its prototypes and artwork move into docs/archive/design-inputs**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2976 merged and main green: remove/ is gone and its files stand in docs/archive/design-inputs/retired-prototypes.
+
+| | |
+|---|---|
+| **Issue** | remove/ (README, manifest.json and 21 files under remove/docs/NERV: 7 HTML dashboard prototypes, 3 generated JPGs, 10 pasted TIFFs, a .DS_Store; about 58 MB) is the quarantine area made on 2026-11-08 (f2427ab43, 47f6468d2) for superseded UI prototypes and reference artwork from the original docs/NERV. Its README says no deletion is approved automatically and to recheck links before any deletion. Every file is still linked: docs/audits/2026-11-08-retirement-recheck.md links all 21, docs/audits/2026-11-26-full.md one, docs/verification.md two, the frozen docs/archive/backlog-2026.md two (dashboard1.html); docs/README.md, docs/ARCHITECTURE.md, docs/archive/design-inputs/README.md, docs/agents/impact-map.md and .harness.json name the folder or manifest. Its HTML prototypes carried 11 open CodeQL alerts on 2026-11-23 (docs/archive/backlog-2026.md). Owner decision 2026-12-18 in chat ('ok record all'): delete only where nothing links there, otherwise move the linked files into docs/archive/design-inputs. Nothing qualifies for deletion, so the files move. |
+| **Reproduce** | git ls-tree -r --name-only origin/main remove/; git grep -c 'remove/docs/NERV' origin/main -- ':!remove' |
+| **Check** | remove/ no longer exists; its 21 files, README and manifest sit under docs/archive/design-inputs/retired-prototypes/ with unchanged bytes (manifest sha256 match) and the manifest's to paths updated; live links (docs/README.md, docs/ARCHITECTURE.md, docs/verification.md, docs/archive/design-inputs/README.md, docs/agents/impact-map.md, .harness.json documentation paths, as a project-only setting) point to the new place; dated evidence (the two audits) and the frozen docs/archive/backlog-2026.md keep their old links, and the design-inputs README maps old to new paths through the manifest; the .DS_Store is deleted only with the owner's OK (deleting what an agent did not create asks first), else it moves too; check:fast and the link checks pass |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2976 merged and main green: remove/ is gone and its files stand in docs/archive/design-inputs/retired-prototypes. 2026-12-18: opened from the owner's decision in chat ('ok record all'), records only; one step F-244-T01. NERV-only: no 🦺 Harness change.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
