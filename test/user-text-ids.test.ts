@@ -64,13 +64,24 @@ test('B-102: no string shown to the owner or a model names a backlog ID', () => 
 /**
  * B-650: the test above reads the words written in the code. A template also draws data, and a reference in it
  * (`{{ n.id }}`, `{{ n.home }}`) is as bare to the owner. A value that is a reference, drawn as it is in a text or in an
- * attribute a person reads, fails here: a step is named by its project, its area and its title (`stepName` in
- * src/workshop-areas.ts, `refLabel` and `refName` in src/workshop-cards.ts take the slug off a reference).
+ * attribute a person reads, fails here: a step is named by its project, its area and its title (`namedStep` in
+ * src/workshop-areas.ts, `titleLabel` in src/workshop-cards.ts; `refLabel` there takes the slug off a reference).
  */
 const REFERENCE = new Set(['id', 'ref', 'stepId', 'step', 'recordId', 'home', 'repo', 'area']);
 const READ_ALOUD = new Set(['aria-label', 'title', 'alt', 'placeholder', 'label', 'heading', 'summary', 'text']);
 /** Where a reference stands on its own, and why. A new line here needs a reason the style guide gives. */
-const ALLOWED: Readonly<Record<string, string>> = {};
+const ALLOWED: Readonly<Record<string, string>> = {
+  'web/src/work-graph.ts: sel.id': "the step's own panel shows its ID, with a copy button",
+  'web/src/holds-up.ts: .id': "the chip of the one chain drawn, put on from the step's panel",
+  'web/src/mock-compare.ts: s.step': "inside the step's panel: which step the picture is of",
+  'web/src/work-graph.ts: p.id': "inside the step's panel: a proposal's own number, before its title",
+  'web/src/work-graph.ts: n.stepId': "a Your turn card: after the project's icon and name, the title under it",
+  'web/src/work-graph.ts: node.stepId': "a card of the Steps tab: after the project's icon, the title under it",
+  'web/src/sorties-panel.ts: s.id': 'the number of a sortie, no step',
+  // B-650-T02 gives these two the project's name and takes them off the list.
+  'web/src/work-graph.ts: node.id': 'a Tree row: the reference before the title',
+  'web/src/live-index-search.ts: h.ref': "a found record: after the project's icon and name, the title under it",
+};
 /** The bare references an expression shows: what it reads itself, never what a function makes a name of. */
 function bare(ast: AST): string[] {
   if (ast instanceof ASTWithSource) return bare(ast.ast);

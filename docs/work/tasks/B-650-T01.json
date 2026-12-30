@@ -4,13 +4,23 @@
   "parent": "B-650",
   "title": "Pinned and Done name each step by project, area and title; a check refuses a bare reference in a template",
   "goal": "Pinned and Done name each step by project, area and title; a check refuses a bare reference in a template",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Pinned, Done, Arrange, Agent runway and a generated queue's notes name each step by its project's icon and name, its area's name and its title; no reference stands in the side column. A template that draws a bare step reference fails a test."
+    "Pinned, Done, Arrange, Agent runway and a generated queue's notes name each step by its project's icon and name, its area's name and its title; no reference stands in the side column. A template that draws a bare step reference fails a test.",
+    "test/user-text-ids.test.ts (every template of web/src) and test/workshop-side-names.browser.mjs (the whole side column, English and Italian, 1440 and 390 px, Simple and Eva, dark and light), both failing first",
+    "2026-12-30, implemented: the Summary's list of steps the longest chain does not count, which the new check found, names them the same way. The pins stay in their order, ungrouped: no Bricks or NERV part groups a list by project and area without changing the order. Left: CI"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "web/src/areas-panel.ts",
+    "web/src/positions-arranger.ts",
+    "web/src/queues-panel.ts",
+    "web/src/runway-panel.ts",
+    "web/src/summary-panel.ts",
+    "src/workshop-areas.ts",
+    "src/workshop-cards.ts",
+    "test/user-text-ids.test.ts",
+    "docs/STYLE-GUIDE.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -24,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 h agent",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

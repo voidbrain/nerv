@@ -1,7 +1,7 @@
-import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import { refLabel, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import type { WorkshopArea } from '../../src/workshop-areas.ts';
+import { namedStep, type WorkshopArea } from '../../src/workshop-areas.ts';
 import { laneOf, NOW_DIVIDER, positionsAfterLane } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
 import { BxDialog, BxDisclosure, BxDraftBar, BxSortableList, type SortableItem } from '@voidbrain/bricks/components';
@@ -57,7 +57,7 @@ import { PositionsDraft } from './positions-draft.ts';
             />
             @if (pendingMove(); as m) {
               <div class="confirm" role="group" [attr.aria-label]="t().wgMoveYes" data-testid="wg-move-confirm">
-                <p>{{ t().wgMoveAsk.replace('{step}', m.id).replace('{area}', selected()) }}</p>
+                <p>{{ moveAsk(m) }}</p>
                 @if (m.repo === pickedArea()?.repo) {
                   <div class="actions">
                     <button type="button" [disabled]="busy()" (click)="confirmMove(m)">{{ t().wgMoveYes }}</button>
@@ -138,7 +138,7 @@ import { PositionsDraft } from './positions-draft.ts';
                 <span>{{ t().wgAreaRepo }}</span>
                 <select #repo data-testid="wg-area-repo">
                   @for (r of repos(); track r) {
-                    <option [value]="r">{{ r }}</option>
+                    <option [value]="r">{{ projectName(r) }}</option>
                   }
                 </select>
               </label>
@@ -358,17 +358,21 @@ export class PositionsArranger {
   protected readonly pendingMove = signal<WorkGraphNode | null>(null);
   protected readonly lane = computed<SortableItem[]>(() => {
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
-    // B-635: a line may break after the project, never at the ID's hyphens.
-    const whole = (id: string) => id.replace(':', ':\u200b').replaceAll('-', '-\u2060');
-    return laneOf(this.positions(), this.nodes(), this.selected()).map((id) =>
-      id === NOW_DIVIDER
-        ? { id, label: this.t().wgNowLine }
-        : { id, label: whole(id), detail: byId.get(id)?.title ?? '' },
-    );
+    return laneOf(this.positions(), this.nodes(), this.selected()).map((id) => {
+      if (id === NOW_DIVIDER) return { id, label: this.t().wgNowLine };
+      // B-650: a step by its title, then its project and area; its reference only when the graph does not hold it.
+      const n = byId.get(id);
+      if (!n) return { id, label: refLabel(this.projects(), id) };
+      const { icon, project, area, title } = namedStep(n, this.projects(), this.areas());
+      return { id, label: title, detail: `${icon} ${project} · ${area}`.trim() };
+    });
   });
   protected readonly areaItems = computed<SortableItem[]>(() => {
     const titles = new Map(this.areas().map((a) => [a.ref, a.title]));
-    return this.areaOrder().map((ref) => ({ id: ref, label: titles.get(ref) ?? ref, detail: ref }));
+    return this.areaOrder().map((ref) => {
+      const [repo = '', id = ''] = ref.split(':');
+      return { id: ref, label: titles.get(ref) ?? id, detail: this.projectName(repo) };
+    });
   });
 
   protected reason(): string {
@@ -401,6 +405,12 @@ export class PositionsArranger {
       : undefined;
     if (moved) this.pendingMove.set(moved);
     void this.positionsDraft.save({ positions: positionsAfterLane(this.positions(), this.selected(), ids) });
+  }
+
+  protected moveAsk(n: WorkGraphNode): string {
+    const { title } = namedStep(n, this.projects(), this.areas());
+    const area = this.pickedArea()?.title ?? '';
+    return this.t().wgMoveAsk.replace('{step}', `“${title}”`).replace('{area}', `“${area}”`);
   }
 
   protected confirmMove(n: WorkGraphNode): void {

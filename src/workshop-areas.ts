@@ -5,6 +5,7 @@
  */
 import { isOwnersStep } from './live-index.ts';
 import { toVerify } from './step-state.ts';
+import { refLabel, repoMark, type RepoName } from './workshop-cards.ts';
 import { readUpdatedErrors, unreadCountCell, type UnreadCell } from './workshop-health.ts';
 
 export interface WorkshopArea {
@@ -119,14 +120,31 @@ export interface NowNode {
 }
 
 /**
- * The Now lane: pinned nodes in placement order, each with its home area ("repo:area"). B-223: a step that only waits
+ * B-650: a step as the side column names it (owner 2026-12-30): its project's icon ('' when it has none) and name, its
+ * area by the title in the areas list (the area's ID when the list has none) and its title; its reference only when it has no title.
+ */
+export function namedStep(
+  node: { id: string; repo: string; area: string; title: string },
+  repos: readonly RepoName[],
+  areas: readonly Pick<WorkshopArea, 'repo' | 'id' | 'title'>[],
+): { icon: string; project: string; area: string; title: string } {
+  const { mark, name } = repoMark(repos, node.repo);
+  return {
+    icon: mark === name ? '' : mark,
+    project: name,
+    area: areas.find((a) => a.repo === node.repo && a.id === node.area)?.title ?? node.area,
+    title: node.title || refLabel(repos, node.id),
+  };
+}
+
+/**
+ * The Now lane: pinned nodes in placement order. B-223: a step that only waits
  * to be verified is not active work, so it leaves the lane. B-284: nor is a done one, so Now counts open steps only.
  */
-export function nowLane(nodes: readonly NowNode[]): (NowNode & { home: string })[] {
+export function nowLane<T extends NowNode>(nodes: readonly T[]): T[] {
   return nodes
     .filter((n) => n.pinned && n.state !== 'done' && !toVerify({ state: n.state ?? '', status: n.status }))
-    .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id))
-    .map((n) => ({ ...n, home: `${n.repo}:${n.area}` }));
+    .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
 }
 
 /**

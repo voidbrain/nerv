@@ -573,7 +573,7 @@ test(
         assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
 
         // F-164-T25: the areas panel lists the areas in the solution order with progress and problems; a click
-        // filters the Workshop to that area, the same click clears it. The Now lane shows pinned steps with their home.
+        // filters the Workshop to that area, the same click clears it. The Now lane shows pinned steps, each with its project, area and title (B-650).
         await until(`document.querySelectorAll('[data-testid="wg-areas"] button[data-area]').length === 2`, 10000);
         assert.deepEqual(
           await evaluate(
@@ -591,7 +591,7 @@ test(
         );
         assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-now"]').innerText`),
-          /F-003-T01[\s\S]*beta:ui/,
+          /Invented UI[\s\S]*Waiting on unreadable gamma/,
         );
         // F-164-T36 (owner 2026-12-04, replaces T25's filter): a click picks the area, and the area's cards show their
         // place inside it beside their number in the whole queue. F-164-T39 (deliberate, owner 2026-12-04): the click

@@ -27,6 +27,7 @@ import {
   areaTokens,
   projectChartTones,
   repoMark,
+  titleLabel,
   type ProjectChartTone,
   type RepoName,
 } from '../../src/workshop-cards.ts';
@@ -179,12 +180,10 @@ export const underDialog = (html: string): string =>
           @if (chainOpen() === g.kind) {
             <p class="chain-items">
               @for (id of g.ids; track id) {
-                @if (nodeIds().has(id)) {
-                  <button type="button" class="chain-count" data-testid="wg-chain-item" (click)="openStep.emit(id)">
-                    {{ id }}
-                  </button>
+                @if (titles().has(id)) {
+                  <button type="button" class="chain-count" data-testid="wg-chain-item" (click)="openStep.emit(id)">{{ named(id) }}</button>
                 } @else {
-                  <span data-testid="wg-chain-item">{{ id }}</span>
+                  <span data-testid="wg-chain-item">{{ named(id) }}</span>
                 }
               }
             </p>
@@ -1376,7 +1375,8 @@ export class SummaryPanel {
   /** B-243: a card whose read failed asks the card to read it again. */
   readonly retry = output<'health' | 'merged' | 'gaps'>();
   protected readonly chainOpen = signal('');
-  protected readonly nodeIds = computed(() => new Set(this.nodes().map((n) => n.id)));
+  protected readonly named = (id: string) => titleLabel(this.repos(), id, this.titles().get(id));
+  protected readonly titles = computed(() => new Map(this.nodes().map((n) => [n.id, n.title])));
   /** F-170-T19: the agent hours done in open PRs and not yet on main, in one sentence; empty with none. */
   protected readonly openPr = computed(() => {
     const w = openPrWork(this.nodes());

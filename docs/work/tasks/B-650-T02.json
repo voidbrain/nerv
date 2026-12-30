@@ -13,7 +13,14 @@
     "B-650-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/work-graph.ts",
+    "web/src/live-index-search.ts",
+    "web/src/river-view.ts",
+    "web/src/planner-panel.ts",
+    "src/running-agents.ts",
+    "web/src/jobs-list.ts",
+    "web/src/job-panel.ts",
+    "web/src/agenda-card.ts"
   ],
   "capabilities": [
     "bounded-edit"

@@ -6,7 +6,8 @@
   "goal": "Workshop list rows, tree rows and other views on the Bricks card and row",
   "status": "planned",
   "acceptance": [
-    "The List, tree rows, search, agenda, arranger and Now lane use the bx-step-card row; Your turn and the Gantt, timeline and calendar blocks use the same card sizes; the Prioritise checkbox moves to the card selection (selectedIds, selectionToggle)"
+    "The List, tree rows, search, agenda, arranger and Now lane use the bx-step-card row; Your turn and the Gantt, timeline and calendar blocks use the same card sizes; the Prioritise checkbox moves to the card selection (selectedIds, selectionToggle)",
+    "2026-12-30 (B-650-T01): the Now lane is a bx-step-card already, with no ID (owner 2026-12-30)"
   ],
   "dependsOn": [
     "F-235-T04"

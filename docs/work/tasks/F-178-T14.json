@@ -8,7 +8,8 @@
   "acceptance": [
     "Split from F-178-T07 (part b, 2026-12-14): the Workshop Tree rows, the side column's Now lane, the positions arranger and the Runway draw each step as bx-step-card size row with the same project icon and name, ID, title, hours, area and state as part a",
     "Builds on F-178-T13 (the row with project, area and kind)",
-    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)"
+    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)",
+    "2026-12-30 (B-650-T01): the side column's Now lane is a bx-step-card already (full size, with no ID, owner 2026-12-30), and Arrange and the Runway name a step by its title; left here: the Tree rows, and Arrange and the Runway as cards, without the ID"
   ],
   "dependsOn": [
     "F-178-T13"
