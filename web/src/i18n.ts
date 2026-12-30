@@ -1,6 +1,7 @@
 import { CONNECTION_WORDS } from './connection-words.ts';
 import { FILE_WINDOW_WORDS } from './file-window-words.ts';
 import { HOLDS_UP_WORDS } from './holds-up-words.ts';
+import { MODEL_ROUTE_WORDS } from './model-route-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
@@ -241,6 +242,7 @@ export const messages = {
     stSaved: 'Impostazioni salvate.',
     stUnsaved: 'Modifiche non salvate',
     stEveryBase: 'Salva orario e riepilogo per tutte le basi',
+    stUseCommon: 'Togli il valore proprio',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
       'Mostra i passi e le aree finiti nel Workshop, nel Riepilogo e nei lotti in corso del Fiume dei lotti; è la stessa scelta del loro interruttore.',
@@ -529,8 +531,7 @@ export const messages = {
     ...OWN_WINDOW_WORDS.it,
     ...CONNECTION_WORDS.it,
     ...HOLDS_UP_WORDS.it,
-    fwHere: 'Apri un terminale qui',
-    fwPaste: 'Incolla il suo percorso nel terminale',
+    ...MODEL_ROUTE_WORDS.it,
     dbTitle: 'Database',
     dbOpen: 'Apri un database',
     dbOpenHint: 'Parte del nome, o un percorso',
@@ -2528,6 +2529,7 @@ export const messages = {
     stSaved: 'Settings saved.',
     stUnsaved: 'Unsaved changes',
     stEveryBase: 'Save the schedule and brief for every base',
+    stUseCommon: 'Remove own value',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
       'Shows finished steps and areas in the Workshop, the Summary and the running batches of the Batch river; the same choice as their switch.',
@@ -2810,8 +2812,7 @@ export const messages = {
     ...OWN_WINDOW_WORDS.en,
     ...CONNECTION_WORDS.en,
     ...HOLDS_UP_WORDS.en,
-    fwHere: 'Open a terminal here',
-    fwPaste: 'Paste its path in the terminal',
+    ...MODEL_ROUTE_WORDS.en,
     dbTitle: 'Database',
     dbOpen: 'Open a database',
     dbOpenHint: 'Part of its name, or a path',

@@ -8,8 +8,14 @@ import {
   type BaseEntry,
   type SignedRecord,
 } from './kaji.ts';
-import { validateChannelFresh, validateTimeZone, type SettingsOverlay } from './config.ts';
-import { validateUpdateSchedule } from './update-policy.ts';
+import {
+  readConfig,
+  validateChannelFresh,
+  validateTimeZone,
+  type ScheduleSettings,
+  type SettingsOverlay,
+} from './config.ts';
+import { DEFAULT_UPDATE_SCHEDULE, validateUpdateSchedule } from './update-policy.ts';
 import { transaction } from './sqlite-transaction.ts';
 /**
  * F-110-T05: settings edited once on the main base reach every base over the Kaji line, signed by the main base's key;
@@ -77,6 +83,13 @@ function validateValue(key: CommonKey, value: unknown): unknown {
   } catch (e) {
     return refuse(400, 'invalid_value', `${key}: ${e instanceof Error ? e.message : 'invalid'}`);
   }
+}
+/** One key on the allow-list, or 400 not_allowed. */
+function validateCommonKey(key: unknown): CommonKey {
+  const name = typeof key === 'string' ? key.slice(0, 60) : 'key';
+  if (typeof key !== 'string' || !(COMMON_KEYS as readonly string[]).includes(key))
+    return refuse(400, 'not_allowed', `${name} is not a common setting.`);
+  return key as CommonKey;
 }
 /** Every key on the allow-list and every value valid, or the whole set is refused. */
 export function validateCommonValues(values: unknown): CommonValues {
@@ -251,6 +264,13 @@ export class CommonSettings {
       .run(key, JSON.stringify(valid), now.toISOString());
     this.changed();
   }
+  /** F-110-T09: deletes one override (allow-listed key only) so the common value or local config applies again. */
+  clearOverride(key: unknown): boolean {
+    const valid = validateCommonKey(key);
+    const changes = Number(this.db.prepare('DELETE FROM settings_override WHERE key=?').run(valid).changes);
+    if (changes > 0) this.changed();
+    return changes > 0;
+  }
   private overrides(): CommonValues {
     const rows = this.db.prepare('SELECT key,value FROM settings_override').all() as { key: string; value: string }[];
     return Object.fromEntries(
@@ -307,6 +327,16 @@ export interface CommonSettingsView {
   head: { epoch: number; seq: number } | null;
   settings: Partial<Record<CommonKey, SettingInForce>>;
 }
+/** F-110-T09: the outcome of deleting one base override, with the value then in force. */
+export interface ClearedOverride {
+  key: CommonKey;
+  cleared: boolean;
+  value: unknown;
+  from: 'common' | 'default';
+  issuer?: string;
+  seq?: number;
+  revokedIssuer?: boolean;
+}
 /** The running service's side: the dashboard view, the main base's common change, this base's override writes. */
 export interface CommonSettingsService {
   view(): Promise<CommonSettingsView>;
@@ -314,6 +344,8 @@ export interface CommonSettingsService {
   change(values: unknown): Promise<{ seq: number; took: number }>;
   /** Writes an override for each value that differs from the one in force (an unchanged form pins nothing). */
   overrideChanged(values: CommonValues, inForce: CommonValues): void;
+  /** F-110-T09: deletes one override (allow-listed key only) and answers with the value then in force. */
+  clearOverride(key: unknown, fallback: (key: CommonKey) => unknown): Promise<ClearedOverride>;
 }
 export function commonSettingsService(options: {
   store: CommonSettings;
@@ -342,5 +374,38 @@ export function commonSettingsService(options: {
         if (values[key] !== undefined && canonical(values[key]) !== canonical(inForce[key]))
           store.setOverride(key, values[key]);
     },
+    clearOverride: async (key, fallback) => {
+      const valid = validateCommonKey(key);
+      const cleared = store.clearOverride(valid);
+      const setting = store.inForce((await trust()).bases)[valid];
+      if (setting && setting.from === 'common') {
+        return {
+          key: valid,
+          cleared,
+          value: setting.value,
+          from: 'common',
+          ...(setting.issuer !== undefined ? { issuer: setting.issuer } : {}),
+          ...(setting.seq !== undefined ? { seq: setting.seq } : {}),
+          ...(setting.revokedIssuer ? { revokedIssuer: true } : {}),
+        };
+      }
+      return { key: valid, cleared, value: fallback(valid), from: 'default' };
+    },
   };
+}
+/** F-110-T09: deletes one override on a linked base and resolves the value then in force (common, else config/default). */
+export async function clearBaseOverride(
+  service: CommonSettingsService | undefined,
+  key: unknown,
+  home: string | undefined,
+  schedule: () => ScheduleSettings,
+): Promise<ClearedOverride> {
+  const valid = validateCommonKey(key);
+  if (!service) throw new CommonSettingsRefused(404, 'not_linked', 'this base is not on the Kaji line.');
+  return service.clearOverride(valid, (k) => {
+    if (k === 'updatePolicy.schedule')
+      return (home ? readConfig(home).updatePolicy?.schedule : undefined) ?? DEFAULT_UPDATE_SCHEDULE;
+    const s = schedule();
+    return k === 'brief.at' ? s.brief : s[k];
+  });
 }

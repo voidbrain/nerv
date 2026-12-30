@@ -6,7 +6,8 @@
   "goal": "A test across router, store, endpoint and component shows the stored path lights with its reasons",
   "status": "planned",
   "acceptance": [
-    "Fake models; a local sortie, a cloud sortie, a budget-refused sortie and a Casper hop each light the right nodes with the right sentence"
+    "Fake models; a local sortie, a cloud sortie, a budget-refused sortie and a Casper hop each light the right nodes with the right sentence",
+    "Found 2026-12-30 with F-158-T04, by reading: `routed` (src/route-decision.ts) never says that the budget is used up, that a kind of data is refused or that the model was picked by cost, so a sortie kept local by the budget is stored as the owner's choice. Failing test first, then the router passes what it knew."
   ],
   "dependsOn": [
     "F-158-T03",

@@ -113,6 +113,8 @@ test('native TLS pairing enforces trust, read-only scope, revocation and browser
     const setting = { queues: 1, runs: [], seen: {}, save: [{ queue: 1, grant: null, agent: 'claude' }] };
     assert.equal((await call('/api/live-index/queue-setting', 'PUT', token, setting)).status, 403);
     assert.equal((await call('/api/queues/controls', 'POST', token, { queue: 1, action: 'resume' })).status, 403);
+    // F-110-T09: clearing a base setting override is a write: refused for a read-only native peer.
+    assert.equal((await call('/api/settings/common/overrides/timeZone', 'DELETE', token)).status, 403);
     // F-004-T11 review: answering an inbox question is a write too: refused for a read-only native peer.
     const answerPath = '/api/inbox/' + (notice as unknown as { id: string }).id + '/answer';
     assert.equal((await call(answerPath, 'POST', token, { answer: { result: 'pass', note: null } })).status, 403);

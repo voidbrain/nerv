@@ -60,7 +60,7 @@ import {
   type ScheduleSettings,
 } from './config.ts';
 import { ApiCreditSpend, creditBackAt } from './claude-sdk-runner.ts';
-import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
+import { CommonSettingsRefused, clearBaseOverride, type CommonSettingsService } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
@@ -1784,17 +1784,16 @@ export class Runtime implements StoreApi {
     return this.scheduleSettings();
   }
   private common?: CommonSettingsService;
-  /** F-110-T05: set by `serve` on a linked base; without it the settings routes write config.json as before. */
+  /** F-110-T05/T09: common settings on a linked base (without it the settings routes write config.json as before). */
   useCommonSettings(service: CommonSettingsService): void {
     this.common = service;
   }
-  async commonSettings(): Promise<CommonSettingsView | undefined> {
-    return this.common?.view();
-  }
-  async setCommonSettings(values: unknown): Promise<{ seq: number; took: number }> {
+  commonSettings = async () => this.common?.view();
+  async setCommonSettings(values: unknown) {
     if (!this.common) throw new CommonSettingsRefused(404, 'not_linked', 'this base is not on the Kaji line.');
     return this.common.change(values);
   }
+  clearCommonOverride = (k: unknown) => clearBaseOverride(this.common, k, this.home, () => this.scheduleSettings());
   /** F-110-T05: a schedule saved from this base's dashboard is its override when it differs from the one in force. */
   overrideUpdateSchedule(schedule: UpdateSchedule | undefined): void {
     if (!this.home || !this.common || !schedule) return;
