@@ -49,6 +49,7 @@ Owner, 2026-12-30: "do we still have holes in the architecture? It's 2 days I as
 | NERV itself is down | none | **Hole** | F-256-T30 |
 | A new version of the harness reaches the projects | Updater | **Hole**: seen by the keeper, carried out by a session | F-256-T51 |
 | After an update, somebody looks whether everything works | Updater | Half: its own look, not what a finished step promised to show | F-185-T50 |
+| Work that is no step of a backlog runs beside the queues, seen and counted by nobody | Dispatcher | **Hole** | F-256-T52 |
 | A role says "done" and its purpose is not reached | none | **Hole**: this is the one that hid the others | F-256-T51 |
 
 No new role is needed for these: the ones without a name go to a role that exists (confirming to the reviewer, a long conversation to the dispatcher, NERV down to the machine keeper outside NERV). What was missing is a purpose for each role that is measured, not its last run alone.

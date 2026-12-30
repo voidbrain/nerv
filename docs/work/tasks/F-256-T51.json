@@ -26,7 +26,7 @@
     "What a session of the owner's assistant does by hand for NERV (joins pull requests, confirms a step, rolls out a version, ends a wait) is counted each night by kind. A kind that comes back twice and has no role is a hole by itself",
     "Each time the owner says that something stands, is wrong or is missing before NERV said it, it is written as a trouble that no role saw, with its date, and gets a role",
     "A new version of the harness is brought to the projects by a role: one pull request for each project, prepared by a queue, read by a second model",
-    "Seen in the table of roles (F-256-T43, T44): \"runs\" and \"reaches its purpose\" are two marks, with words, not colour alone",
+    "Owner 2026-12-30: \"will go integrate summary rules and roles?\" Seen in Summary, Roles: \"runs\" and \"reaches its purpose\" are two marks, with words, not colour alone, and under each role the troubles it must see, each with its check, its open step or \"hole\". Seen in Summary, Rules: a rule names the trouble it prevents. One set of data for both, no second list and no page beside it (F-256-T14, T43, T44)",
     "Failing tests first, committed first: a role that ran on time with five standing queues is red; a trouble without a role is refused; a hand-made action seen twice is a hole"
   ],
   "dependsOn": [],
