@@ -321,6 +321,48 @@ test('a list of what waits, read here, keeps the request that reads it here', { 
   assert.ok(b.cloud.heard.length > 0 && !JSON.stringify(b.cloud.heard).includes('ZAFFERANO'));
 });
 
+test(
+  'one such question on Telegram or from another base does not silence the next ones',
+  { timeout: 90_000 },
+  async (t) => {
+    const b = await base(t, 'local');
+    const { sortieId } = (
+      await b.post('chat', { message: 'Leggi questa', conversation, picture: await b.give(drawnPng()) })
+    ).body as { sortieId: string };
+    for (const [there, to] of [
+      ['telegram:42', 'telegram'],
+      ['kaji:nerv-02', undefined],
+    ] as const) {
+      const why = await b.runtime.chat(`Perché S-${sortieId.slice(0, 8)}?`, there);
+      assert.deepEqual(await b.runtime.keptHere([why.sortieId], to), [why.sortieId], 'its answer is held back there');
+      const before = b.ollama.heard.length;
+      for (const message of ['Che ore sono?', 'E domani?', 'Grazie', 'Come stai?', 'Che giorno è?', 'Ciao']) {
+        const next = await b.runtime.chat(message, there);
+        assert.deepEqual(await b.runtime.keptHere([next.sortieId]), [], `${there}: ${message}`);
+      }
+      assert.ok(!JSON.stringify(b.ollama.heard.slice(before)).includes('ZAFFERANO'));
+    }
+  },
+);
+
+test('such a request has its mark from the moment it is opened', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, 'local');
+  const first = await b.post('chat', { message: 'Leggi questa', conversation, picture: await b.give(drawnPng()) });
+  const next = await b.post('chat', { message: 'E che codice era?', conversation });
+  const why = await b.post('chat', {
+    message: `Perché S-${String(first.body.sortieId).slice(0, 8)}?`,
+    conversation: 'dashboard:other',
+  });
+  for (const { body } of [first, next, why])
+    assert.deepEqual(
+      b
+        .read<{ kind: string }>('SELECT kind FROM events WHERE sortie_id=? ORDER BY sequence', String(body.sortieId))
+        .map((e) => e.kind)
+        .slice(0, 2),
+      ['sortie.opened', 'sortie.kept'],
+    );
+});
+
 test('no digest holds a picture, whoever writes it, and no planner for the subscription is told', async () => {
   const picture: Exchange = { request: 'Leggi questa', reply: ORDER, tainted: true, local: true, picture: true };
   const other: Exchange = { request: 'Che ore sono?', reply: 'Le tre.' };

@@ -208,7 +208,8 @@ test('an answer and a decision that know a picture are one line for another base
   request(store, 'other', false, 'PAROLE-7');
   const base = { id: 'NERV-01', name: 'Main' };
   assert.deepEqual(await peer(store).onChat('NERV-02', 'Perché S-1A2B?'), {
-    ...{ sortieId: 'pic', reply: 'Leggilo sulla base principale.', steps: [], waiting: [], base },
+    ...{ sortieId: 'pic', steps: [], waiting: [], base },
+    reply: "La risposta a S-PIC riguarda un'immagine: leggila sulla base principale.",
   });
   const command = { sortieId: '', about: ['pic'], command: true, reply: CODE, confirmSpear: { goal: CODE } };
   const said = await peer(store, { chat: async () => command }).onChat('NERV-02', '/why S-1A2B');

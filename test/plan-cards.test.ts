@@ -106,6 +106,19 @@ test('F-193-T06: a stopped part becomes one question with its goal, why, last re
     assert.doesNotMatch(q!.message + JSON.stringify([props.prompt, props.options.map((o) => o.label)]), /[FB]-\d|_/);
   }));
 
+test('a stopped part of a plan about a picture is named by its number alone', () =>
+  stopped(
+    async ({ store, cards }) => {
+      store.ledger.note('s1', 'misato.request', { text: 'x', kept: 'picture', route: 'local' });
+      cards.tick();
+      const [q] = questions(store);
+      for (const words of [GOAL, 'Result 1', 'ZAFFERANO']) assert.ok(!JSON.stringify(q).includes(words), words);
+      assert.match(q!.message, /S-S1\b/);
+      assert.match(q!.message, /the review rounds are used up/);
+    },
+    { notes: 'Dice ZAFFERANO.' },
+  ));
+
 test('F-193-T06: the question is in Italian for an Italian owner', () =>
   stopped(
     async ({ store, cards }) => {
