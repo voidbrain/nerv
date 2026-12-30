@@ -12,7 +12,7 @@ import { filesApart } from '../src/files.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { browser } from './fixtures/browser.mjs';
 
 const PICTURES = process.env.NERV_PICTURES;
@@ -203,8 +203,11 @@ async function withPage(language, work) {
             ?.slice(-12);
           await until(`document.querySelector('.xterm-rows').textContent.includes(${JSON.stringify(last)})`, 10000);
         },
-        /** A press with the key on the first `words` of the screen. */
-        press: async (/** @type {string} */ words, modifiers = KEY) => {
+        /** A press with the key on the first `words` of the screen; of several, on the last that stands in one row. */
+        press: async (/** @type {string | string[]} */ asked, modifiers = KEY) => {
+          const words = await evaluate(
+            `${JSON.stringify([asked].flat())}.findLast((w) => [...document.querySelectorAll('.xterm-rows > div')].some((r) => r.textContent.includes(w)))`,
+          );
           const at = await evaluate(`(() => {
             const rows = [...document.querySelectorAll('.xterm-rows > div')];
             const row = rows.find((r) => r.textContent.includes(${JSON.stringify(words)}));
@@ -365,7 +368,7 @@ test(
       assert.ok(cols > 20 && cols < target.length, `the path takes several rows of ${cols}`);
 
       await prints(`It is ready: ${target}, open it`);
-      await press('x.html');
+      await press(['/code/', 'previews', 'rules-map', '.html']);
       await until(shown, 15000);
       await back();
 
@@ -377,7 +380,7 @@ test(
       await say('\x1b[?1049h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h');
       typed.length = 0;
       await prints(rows.join('\r\n'));
-      await press('.html');
+      await press(['/code/', 'previews', 'rules-map', '.html']);
       await until(shown, 15000);
       const presses = typed.join('').match(/\x1b\[<\d+;\d+;\d+[Mm]/g) ?? [];
       assert.deepEqual(
@@ -395,7 +398,11 @@ test(
       await until(`${items}.length === 1 && document.activeElement === ${items}[0]`);
       await picture('phone');
       await evaluate(AXE_SOURCE);
-      assert.deepEqual(await evaluate(axeRun('.asked')), { violations: [], undecided: [] }, 'axe');
+      assert.deepEqual(
+        await evaluate(axeRun('.asked', { '.asked': 'as in test/terminal-scroll.browser.mjs' })),
+        { violations: [], undecided: [] },
+        'axe',
+      );
       await key('Enter', 13, { text: '\r' });
       await until(shown, 15000);
       await back();
@@ -426,7 +433,9 @@ test(
       );
       await picture('markdown');
       await evaluate(AXE_SOURCE);
-      assert.deepEqual(await evaluate(axeRun('nerv-file-window')), { violations: [], undecided: [] }, 'axe');
+      const measured = { 'nerv-file-window': 'under the frame of its window; measured with textContrast below' };
+      assert.deepEqual(await evaluate(axeRun('nerv-file-window', measured)), { violations: [], undecided: [] }, 'axe');
+      assert.deepEqual(await evaluate(textContrast('nerv-file-window')), []);
       const link = (/** @type {string} */ name) =>
         evaluate(
           `[...document.querySelectorAll('[data-testid="fp-page"] a')].find((a) => a.textContent === '${name}').click()`,

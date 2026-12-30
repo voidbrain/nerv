@@ -9,6 +9,7 @@ import { FilePages } from '../src/file-page.ts';
 import { filesApart, FilesRefused, type FileRoots } from '../src/files.ts';
 import type { FileLinked } from '../src/files-view.ts';
 import { linkTargets, MAX_PICTURE } from '../src/linked-files.ts';
+import { renderMarkdown } from '../src/markdown.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
@@ -116,6 +117,10 @@ test('what the tree hides stays closed, whatever a program prints', async (t) =>
   ])
     await assert.rejects(find(target), refused('not-shown'), target);
   await assert.rejects(find('~/code/relay/docs/none.md'), refused('gone'));
+  // Nor does a linked folder tell what is in the closed one it leads to.
+  symlinkSync(join(home, '.ssh'), join(home, 'code/dot'));
+  for (const target of ['~/code/dot/config', '~/code/dot/none', '~/code/dot/none/deeper'])
+    await assert.rejects(find(target), refused('not-shown'), target);
   for (const bad of [
     undefined,
     [],
@@ -146,6 +151,12 @@ test('a picture comes by its bytes, not by its name, and by the same rules', asy
     size: PNG.length + MAX_PICTURE,
   });
   await assert.rejects(picture('.ssh/shot.png'), refused('not-shown'));
+});
+
+test('a Markdown file made to be slow is drawn in no time', () => {
+  const from = performance.now();
+  for (const text of ['['.repeat(256_000), '[a]('.repeat(64_000), `|a|\n${' '.repeat(64_000)}x`]) renderMarkdown(text);
+  assert.ok(performance.now() - from < 2000);
 });
 
 test('an address of a page opens once, and not for long', () => {
@@ -225,12 +236,9 @@ test('over HTTP: only the owner’s own sign-in gets a page, and it comes with a
   assert.equal(shown.status, 200);
   assert.equal(await shown.text(), '<p>[redacted]</p>');
   const policy = shown.headers.get('content-security-policy')!.split('; ');
-  for (const rule of ['sandbox allow-scripts', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"])
+  for (const rule of ['sandbox', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"])
     assert.ok(policy.includes(rule), rule);
-  assert.ok(
-    !/https?:|\*|allow-same-origin|allow-top|allow-popups|connect-src/.test(policy.join()),
-    'nothing from outside',
-  );
+  assert.ok(!/https?:|\*|allow-|connect-src|script-src/.test(policy.join()), 'nothing from outside, and no script');
   assert.equal(shown.headers.get('cache-control'), 'no-store');
   assert.equal(shown.headers.get('x-content-type-options'), 'nosniff');
   assert.equal((await fetch(`${base}files/page?ticket=${ticket}`)).status, 404);
