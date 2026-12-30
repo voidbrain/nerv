@@ -68,14 +68,10 @@ const LANDING: readonly Pair[] = [
   ['gh is not signed in', 'gh non è collegato a un account'],
   ['no network', 'nessuna rete'],
   ['other error', 'altro errore'],
-  ['{0} does not land and is on your list: {1}.', '{0} non viene integrata ed è nella tua lista: {1}.'],
   ['Landing {0} ({1}) did not land: {2}.', '{0} ({1}) non è stata integrata: {2}.'],
   ['coding job {0}', 'job di codice {0}'],
   ['no coding job owns it', 'di nessun job di codice'],
-  [
-    'A follow-up card for coding job {0} waits for your approval.',
-    'Una carta per far continuare il job di codice {0} aspetta la tua approvazione.',
-  ],
+  ['A repair starts by itself.', 'Una riparazione parte da sola.'],
   ['Lander for {0} ended with nothing landed ({1}).', 'Il lander per {0} è finito senza integrare niente ({1}).'],
   [
     'Lander for {0} landed {1}; not landed: {2} ({3}).',

@@ -4,7 +4,8 @@
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
 import { githubLimit, refusedForLimit } from './github-limit.ts';
-import { approvedBeforeMerges, sameChange } from './queue-land.ts';
+import { approvedBeforeMerges } from './queue-land.ts';
+import { sameChange } from './same-change.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';

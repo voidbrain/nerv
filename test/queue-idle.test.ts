@@ -56,11 +56,12 @@ describe('B-441-T01 queue health', () => {
       /once you save the queue in the River/,
     ],
     ['update-uncertain', 'waits for you to reconcile (nerv eva reconcile)', /reconcile/],
-    ['disk', 'the disk is full', /disk has room/],
     ['verification', 'nerv:B-1-T02 waits on nerv:B-1-T01 (verification)', /prerequisite is verified/],
     ['pr-check', 'paused by NERV: waits on nerv:B-1-T01 #42', /PR passes its checks/],
     ['owner', 'paused by NERV: waits on nerv:B-1-T09', /your decision or step/],
   ];
+  // F-256-T18 (requirement changed): a full disk is a wait like a busy GitHub: no fault of the queue, and the keeper of
+  // the machine tells it. test/updater-queues.test.ts says it of every cause.
   for (const [cause, wait, action] of CASES)
     it(`names the ${cause} cause after 10 minutes, with since and action`, () => {
       const s = [status([cause], wait)];
