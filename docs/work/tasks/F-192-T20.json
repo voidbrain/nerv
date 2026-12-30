@@ -2,23 +2,20 @@
   "version": 1,
   "id": "F-192-T20",
   "parent": "F-192",
-  "title": "A large review is read in parts, and a second reading reads only what changed",
-  "goal": "No review ends without a verdict because it was too large, and none is paid for twice",
+  "title": "A second reading reads only what changed since the first",
+  "goal": "No change is paid for twice",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30: \"i see the review alert for the 22 million tokens. fix if some review got too large but dont stop for the 25m limit\"",
     "Measured on 2026-12-30: 22 reviews used 21.9 million tokens, and two of them 9.5 million, both of the same change, nerv #3111. The first reading used 4.5 million; the second, after the repairs, read the whole change again, passed its 5 million and ended without a verdict",
     "A change that was read before is read from the head of that reading: the difference, the findings and whether each is repaired. The whole change is read again only when the base moved under it or the reader asks, and says why. Test: test/review-starts.test.ts, committed failing first",
-    "A change too large for one reading is split by files that belong together before it starts, each part with its own share and verdict; the change is approved when every part is, and one last short look reads how the parts meet. Test: test/review-starts.test.ts, committed failing first",
-    "A reading that passes its share keeps what it found so far and goes on with the rest; it is never lost. Test: test/review-starts.test.ts, committed failing first",
-    "The page of a review and the Summary name a review that used more than 3 million tokens, with its change",
-    "A security reading loses nothing: what was not read is named, never taken as read"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-192-T23, F-192-T24"
   ],
   "dependsOn": [],
   "resources": [
     "src/review-jobs.ts",
-    "src/pr-reviews.ts",
-    "src/review-words.ts",
+    "src/review-reads.ts",
+    "src/review-run.ts",
     "test/review-starts.test.ts"
   ],
   "capabilities": [
@@ -42,10 +39,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "5 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 5
+    "agentHours": 2,
+    "baselineAgentHours": 5,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "areas": [

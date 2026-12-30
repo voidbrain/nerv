@@ -15,34 +15,37 @@
     "rules-enforced"
   ],
   "id": "F-258-T09",
-  "title": "What jobs repeat becomes a melon: Kaji proposes a script or a skill, and it ripens by use",
-  "goal": "What jobs repeat becomes a melon: Kaji proposes a script or a skill, and it ripens by use",
+  "title": "Once a week Kaji proposes a script or a skill for what jobs repeat",
+  "goal": "What is done by hand many times becomes a proposal, once",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-29: \"dry, scripts and skills before, with discovery (kaji melons?)\". Plan: docs/design/F-256-who-does-what.md",
     "A finding of job:friction (a command most jobs run, or the same reason of refusal) becomes one proposal, with how often, in which projects and what it cost; the same finding is not proposed twice, and an existing script or skill that fits is named instead",
     "A script is proposed before a skill, a skill before an agent; the reason is written when the cheaper one cannot do it",
-    "It enters the skills' trust stages as a seed and moves up only by its own tests and its use; one nobody uses for a month is proposed for removal",
     "It installs nothing and changes no rule by itself: the build is an ordinary step with a review",
-    "Failing tests first, on invented jobs",
-    "Owner 2026-12-30: \"btw i would always enforce by default\". When: once a week, after job:friction. No round for eight days is a finding with its date"
+    "Owner 2026-12-30: \"btw i would always enforce by default\". When: once a week, after job:friction. No round for eight days is a finding with its date",
+    "Failing tests first, on invented jobs: test/melons.test.ts",
+    "When this closes, the open step of Kaji in src/keeper-roles.ts is F-258-T20",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-258-T20"
   ],
   "dependsOn": [
-    "F-258-T06",
     "F-256-T12"
   ],
   "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
+    "src/melons.ts",
+    "tools/job-friction.mjs",
+    "src/keeper-roles.ts",
+    "test/melons.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 4
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2.5
   },
   "prs": [
     {

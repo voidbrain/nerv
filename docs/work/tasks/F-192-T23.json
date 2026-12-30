@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-192-T23",
+  "parent": "F-192",
+  "title": "A large change is split into parts before its review starts, and each part has its verdict",
+  "goal": "No review ends without a verdict because it was too large",
+  "status": "planned",
+  "acceptance": [
+    "A change too large for one reading is split by files that belong together before it starts, each part with its own share and verdict; the change is approved when every part is, and one last short look reads how the parts meet. Test: test/review-starts.test.ts, committed failing first",
+    "A security reading loses nothing: what was not read is named, never taken as read"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/review-parts.ts",
+    "src/review-jobs.ts",
+    "test/review-starts.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-192-T20 (5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

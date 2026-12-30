@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-516-T17",
+  "parent": "B-516",
+  "title": "The River says why a finished step is held",
+  "goal": "The owner sees whether its card waits or its pull request did not open",
+  "status": "planned",
+  "acceptance": [
+    "The page matches the drawing of B-516-T09 side by side, in English and Italian, at 1440 and 390 px",
+    "The line for a card that waits, and the one for a push that failed: \"its PR did not open\", with the reason, as docs/design/B-516-T09 draws them",
+    "Failing test first: test/held-step-line.browser.mjs"
+  ],
+  "dependsOn": [
+    "B-516-T08",
+    "B-516-T09"
+  ],
+  "resources": [
+    "src/river-words.ts",
+    "web/src/river-view.ts",
+    "web/src/queue-health.ts",
+    "test/held-step-line.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from B-516-T10 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
