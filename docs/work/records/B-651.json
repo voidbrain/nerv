@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-651",
+  "kind": "bug",
+  "title": "An approved package is never installed, and a press in Telegram says \"Not applied\" though it was",
+  "priority": "P1",
+  "opened": "2026-12-30",
+  "reviewed": "2026-12-30"
+}
