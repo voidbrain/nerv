@@ -23,7 +23,7 @@ function setup(over: Partial<RoundDeps> = {}) {
   const told: string[] = [];
   const asked: string[] = [];
   const deps: RoundDeps = {
-    graph: async () => [],
+    graph: async () => ({ nodes: [], projects: ['alpha'] }),
     proof: async () => 'what the proof holds',
     read: async ({ prompt }) => (asked.push(prompt), { model: 'small-local', text: 'CONFIRM It is so.' }),
     merged: async () => true,
@@ -234,9 +234,11 @@ test('F-256-T13: "nothing" and "declined" count only with a proof on main and a 
 });
 
 test('F-256-T13: a step stands as an outcome only while it is open', async () => {
-  let graph: WorkGraphNode[] | null = [
-    { id: 'alpha:F-001-T01', repo: 'alpha', state: 'available', status: 'planned' } as WorkGraphNode,
-  ];
+  const only = (state: string, status: string) => ({
+    nodes: [{ id: 'alpha:F-001-T01', repo: 'alpha', state, status } as WorkGraphNode],
+    projects: ['alpha'],
+  });
+  let graph: ReturnType<typeof only> | null = only('available', 'planned');
   const s = setup({ graph: async () => graph });
   s.look('alpha', 'coverage', [one('Not measured.')]);
   await s.tick(NIGHT);
@@ -246,7 +248,7 @@ test('F-256-T13: a step stands as an outcome only while it is open', async () =>
   graph = null;
   await s.tick('2030-03-10T03:00:00Z');
   assert.equal(s.outcome()[0]!.outcome, 'step');
-  graph = [{ id: 'alpha:F-001-T01', repo: 'alpha', state: 'done', status: 'closed' } as WorkGraphNode];
+  graph = only('done', 'closed');
   await s.tick('2030-03-10T04:00:00Z');
   assert.deepEqual([s.outcome()[0]!.outcome, s.offered().length], ['repair', 1]);
 });
@@ -381,22 +383,36 @@ test('F-256-T13: the look for the solution names repositories and settings of no
           'com.other.thing.plist',
           'io.nerv.agent.plist',
         ],
-        assistant: { hooks: { PreToolUse: [] }, theme: 'dark' },
+        assistant: {
+          hooks: {
+            PreToolUse: [{ hooks: [{ command: 'node ~/.alpha-app/guard.mjs' }] }],
+            SessionEnd: [{ hooks: [{ command: 'say done' }] }],
+          },
+          theme: 'dark',
+        },
       },
       ['alpha'],
     ),
-    ['com.voidbrain.lost.plist', 'config.json: gone', '~/.claude/settings.json: PreToolUse'],
+    ['com.voidbrain.lost.plist', 'config.json: gone', '~/.claude/settings.json: SessionEnd'],
   );
   let asked = 0;
+  let graph: { nodes: WorkGraphNode[]; projects: string[] } | null = null;
+  const lists: (readonly string[])[] = [];
   const s = setup({
+    graph: async () => graph,
     solution: {
-      repositories: async () => (asked++, { names: ['stray'] }),
+      repositories: async (projects) => (asked++, lists.push(projects), { names: ['stray'] }),
       settings: async () => ({ unread: 'closed' }),
     },
   });
+  // The keepers looked at one project so far; the list is the live index's, and without it nothing is looked for.
   s.look('alpha', 'main-ci', []);
+  await s.tick('2030-03-10T09:20:00Z');
+  assert.equal(asked, 0);
+  graph = { nodes: [], projects: ['alpha', 'beta'] };
   for (const iso of ['2030-03-10T09:30:00Z', '2030-03-10T09:35:00Z', '2030-03-11T09:30:00Z']) await s.tick(iso);
   assert.equal(asked, 2);
+  assert.deepEqual(lists[0], ['alpha', 'beta']);
   assert.equal(s.told.length, 1);
   assert.match(s.told[0]!, /on no project list: stray\./);
 });
