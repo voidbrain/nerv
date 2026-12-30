@@ -41,5 +41,11 @@
     "assistant-skills"
   ],
   "ownerLink": "docs/acceptance/owner-steps-2026-11-26.md",
-  "notBefore": "2027-03-15"
+  "notBefore": "2027-03-15",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ]
 }

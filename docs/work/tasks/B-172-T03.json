@@ -43,5 +43,11 @@
   "areas": [
     "multi-node"
   ],
-  "notBefore": "2027-06-30"
+  "notBefore": "2027-06-30",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ]
 }

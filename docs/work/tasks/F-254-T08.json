@@ -40,6 +40,10 @@
     {
       "pr": 2949,
       "note": "opened by NERV from coding/f-254-t01-67f557fd"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "ownerLink": "docs/decisions/pwa-offline.md",

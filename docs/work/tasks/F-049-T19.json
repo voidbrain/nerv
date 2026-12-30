@@ -36,7 +36,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "ownerLink": "docs/decisions/eva-action-classes.md",
   "areas": [
     "coding-agents"

@@ -42,7 +42,12 @@
   },
   "category": "owner-check",
   "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-terminal",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
