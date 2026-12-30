@@ -231,6 +231,24 @@ test('an answer given here from what the picture said stays here too', { timeout
   assert.ok(!b.cloud.heard[0]!.body.includes('ZAFFERANO'));
 });
 
+test('the record of such a request, asked for by its number, stays here too', { timeout: 90_000 }, async (t) => {
+  const b = await base(t, 'local');
+  await b.post('chat', { message: 'Leggi questa', conversation, picture: await b.give(drawnPng()) });
+  // The judge of what she then proposes says why, with the words of the picture.
+  b.plans.push({ action: { tool: 'reminders.cancel', args: { id: 'x' } } });
+  b.plans.push({ vote: 'approve', reason: 'ZAFFERANO-42 va annullato', confidence: 1 });
+  const { sortieId } = (await b.post('chat', { message: 'Annulla quel promemoria', conversation })).body;
+  const config = JSON.parse(readFileSync(join(b.home, 'config.json'), 'utf8')) as { models: { roles: object } };
+  config.models.roles = { misato: { route: 'cloud' } };
+  writeFileSync(join(b.home, 'config.json'), JSON.stringify(config));
+  await b.runtime.reloadModels();
+  const why = { message: `Perché S-${String(sortieId).slice(0, 8)}?`, conversation };
+  assert.match(String((await b.post('chat', why)).body.reply), /ZAFFERANO/, 'the owner reads it');
+  await b.post('chat', { message: 'Grazie', conversation });
+  assert.equal(b.cloud.heard.length, 1);
+  assert.ok(!b.cloud.heard[0]!.body.includes('ZAFFERANO'));
+});
+
 test('no digest holds a picture, whoever writes it, and no planner for the subscription is told', async () => {
   const picture: Exchange = { request: 'Leggi questa', reply: ORDER, tainted: true, local: true, picture: true };
   const other: Exchange = { request: 'Che ore sono?', reply: 'Le tre.' };
