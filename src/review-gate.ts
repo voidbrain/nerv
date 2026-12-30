@@ -9,6 +9,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage } from 'node:http';
 import { readConfig } from './config.ts';
 import { ghAsync } from './flaky-rerun.ts';
+import { waitsForOwner } from './owner-answer.ts';
 import { isOwnMachine } from './pr-wait.ts';
 import { reviewStand, REVIEW_TRIES, type PrReviews, type ReviewRow } from './pr-reviews.ts';
 import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
@@ -89,11 +90,15 @@ export class ReviewGate {
     if (back && (!back.head || back.head === head || onlyBaseMergedAfter(pr, back.head)))
       return no('changes requested', 'CHANGES');
     const kind = await this.reads.classOf(pr);
-    if (kind === 'none' || kind === 'quick') return { verdict: 'APPROVE', head, why: null };
+    if (kind === 'none') return { verdict: 'APPROVE', head, why: null };
     // Changes asked after the approval end it, whatever commit they name.
     const later = (when: number) => back !== null && !(Date.parse(back.at ?? '') <= when);
     if (this.deps.ownerApproved(repo, n).some((o) => o.head === head && !later(o.at)))
       return { verdict: 'APPROVE', head, why: null };
+    // No model's approval, and no small change, stands in for the owner's own answer.
+    const owner = await waitsForOwner(this.deps.gh, pr);
+    if (owner) return no(owner);
+    if (kind === 'quick') return { verdict: 'APPROVE', head, why: null };
     const rows = this.deps
       .reviews()
       .of(repo, n)

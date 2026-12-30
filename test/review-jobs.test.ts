@@ -34,6 +34,8 @@ function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
   const comments: { pr: number; body: string }[] = [];
   const notices: string[] = [];
   const tasks: ReviewTask[] = [];
+  /** The steps in the projects' backlogs, by `repo:ID` on the main branch and by `commit:ID` on a PR. */
+  const steps: Record<string, object> = {};
   const state = { now: T0, down: false, answer: 'APPROVE' as ReviewVerdict['verdict'] | Error };
   const find = (n: string | undefined) => prs.find((p) => String(p.number) === n)!;
   const gh = async (args: string[]): Promise<string> => {
@@ -89,6 +91,12 @@ function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     const path = args.find((a) => a.startsWith('repos/')) ?? '';
     if (path.includes('/contents/.harness.json'))
       return JSON.stringify({ verification: { risk: ['src/gate.ts'], documentation: ['docs/**'] } });
+    const step = /repos\/voidbrain\/([^/]+)\/contents\/docs\/work\/tasks\/([^.]+)\.json(?:\?ref=(.+))?$/.exec(path);
+    if (step) {
+      const kept = steps[`${step[3] && step[3] !== 'main' ? step[3] : step[1]}:${step[2]}`];
+      if (!kept) throw Object.assign(new Error('Command failed: gh'), { stderr: 'gh: Not Found (HTTP 404)' });
+      return JSON.stringify(kept);
+    }
     const compared = /\/compare\/([^.]+)\.\.\.([0-9a-f]{40})$/.exec(path);
     if (compared && args.includes('.merge_base_commit.sha')) return `${sha('0')}\n`;
     if (compared) return prs.map((p) => p.diffs?.[compared[2]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
@@ -126,7 +134,7 @@ function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     await j.idle();
   };
   const row = (n: number) => reviews.of('alpha', n).at(-1);
-  return { prs, calls, comments, notices, tasks, state, reviews, jobs, start, look, row, db };
+  return { prs, calls, comments, notices, tasks, state, reviews, jobs, start, look, row, db, steps };
 }
 
 const job = (n: number, more: Partial<FakePr> = {}): FakePr => ({
@@ -160,6 +168,95 @@ describe('a review job for each pull request', () => {
     assert.match(w.comments[0]!.body, /src\/a\.ts:3/);
     assert.doesNotMatch(w.comments[0]!.body, /@someone/);
     assert.equal(w.prs[0]!.draft, true);
+  });
+
+  // bricks #787 and nerv #2977, 2026-12-30: a model's approval never stands in for the owner's answer.
+  describe("a PR that waits for the owner's answer keeps its verdict and stays a draft", () => {
+    const mine = { status: 'planned', dependsOn: ['F-050-T02'], effort: {} };
+    const his = (status: string, more = {}) => ({ status, dependsOn: [], effort: { ownerKind: 'decision', ...more } });
+    const pr = (more: Partial<FakePr> = {}) => job(1, { branch: 'coding/f-050-t01-d5fbc99d', ...more });
+
+    it('its step waits for a step of the owner; his answer on main lets it go', async () => {
+      const w = world([pr()]);
+      Object.assign(w.steps, { 'alpha:F-050-T01': mine, 'alpha:F-050-T02': his('planned') });
+      await w.look();
+      await w.look();
+      assert.equal(w.row(1)!.state, 'approved');
+      assert.equal(w.comments.length, 1);
+      assert.equal(w.prs[0]!.draft, true);
+      assert.match(
+        reviewCommand(['list'], () => w.reviews),
+        /approved.*waits for the owner's answer: F-050-T02/,
+      );
+      w.steps['alpha:F-050-T02'] = his('closed');
+      await w.look();
+      assert.equal(w.prs[0]!.draft, false);
+      assert.doesNotMatch(
+        reviewCommand(['list'], () => w.reviews),
+        /waits for the owner/,
+      );
+    });
+
+    it('a mark in its text says so, though no step does', async () => {
+      const w = world([pr({ body: 'Invented.\n\nWaits for the owner: is the draft right?\n' })]);
+      await w.look();
+      assert.equal(w.row(1)!.state, 'approved');
+      assert.equal(w.prs[0]!.draft, true);
+      w.prs[0]!.body = 'Invented.';
+      await w.look();
+      assert.equal(w.prs[0]!.draft, false);
+    });
+
+    it('a PR cannot take the owner step away, or call it answered, in its own copy of the backlog', async () => {
+      const w = world([pr()]);
+      Object.assign(w.steps, {
+        'alpha:F-050-T01': mine,
+        'alpha:F-050-T02': his('planned'),
+        [`${sha('a')}:F-050-T01`]: { ...mine, dependsOn: [] },
+        [`${sha('a')}:F-050-T02`]: his('closed'),
+      });
+      await w.look();
+      assert.equal(w.prs[0]!.draft, true);
+    });
+
+    it('it may add one; an owner step of another project counts, and one he did but has time left on', async () => {
+      const added = world([pr()]);
+      added.steps['alpha:F-050-T01'] = { ...mine, dependsOn: [] };
+      added.steps[`${sha('a')}:F-050-T01`] = mine;
+      added.steps[`${sha('a')}:F-050-T02`] = his('planned');
+      const other = world([pr()]);
+      other.steps['alpha:F-050-T01'] = { ...mine, dependsOn: ['clay:F-006-T01'] };
+      other.steps['clay:F-006-T01'] = his('implemented', { ownerHours: 0.1 });
+      for (const w of [added, other]) {
+        await w.look();
+        assert.equal(w.prs[0]!.draft, true);
+      }
+    });
+
+    it('the owner looks at it after the merge: that step waits for this one, and does not hold it', async () => {
+      const w = world([pr()]);
+      Object.assign(w.steps, {
+        'alpha:F-050-T01': { ...mine, dependsOn: [] },
+        'alpha:F-050-T02': { ...his('planned'), dependsOn: ['F-050-T01'], category: 'owner-check' },
+      });
+      await w.look();
+      assert.equal(w.prs[0]!.draft, false);
+    });
+
+    it('a backlog that cannot be read keeps it a draft until it can', async () => {
+      const w = world([pr()]);
+      Object.defineProperty(w.steps, 'alpha:F-050-T01', {
+        configurable: true,
+        get: () => {
+          throw new Error('Command failed: gh');
+        },
+      });
+      await w.look();
+      assert.equal(w.prs[0]!.draft, true);
+      Object.defineProperty(w.steps, 'alpha:F-050-T01', { value: undefined });
+      await w.look();
+      assert.equal(w.prs[0]!.draft, false);
+    });
   });
 
   it('new work after an approval is a draft again, and has a review of its own', async () => {

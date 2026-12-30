@@ -4270,6 +4270,19 @@
       ]
     },
     {
+      "id": "review-reads",
+      "what": "What GitHub says of a pull request that needs a review: its class, its commits, whether an approval still holds",
+      "truth": "GitHub, read at the PR's newest commit",
+      "module": "src/review-reads.ts (ReviewReads)",
+      "repeats": [],
+      "proposal": "Keep: the reviews and the gate read alike.",
+      "file": "src/review-reads.ts",
+      "names": [
+        "ReviewReads",
+        "ReviewPr"
+      ]
+    },
+    {
       "id": "may-land",
       "what": "Whether a pull request may land now, and why not",
       "truth": "src/review-gate.ts, from NERV's recorded reviews, the owner's cards and GitHub (B-472, F-241-T06)",
@@ -4279,18 +4292,6 @@
       "file": "src/review-gate.ts",
       "names": [
         "MayLand"
-      ]
-    },
-    {
-      "id": "review-reads",
-      "what": "What GitHub says of a pull request that needs a review: its class, its commits, whether an approval still holds",
-      "truth": "GitHub, read at the PR's newest commit",
-      "module": "src/review-reads.ts (ReviewReads)",
-      "repeats": [],
-      "proposal": "Keep: the reviews and the gate read alike.",
-      "file": "src/review-reads.ts",
-      "names": [
-        "ReviewReads"
       ]
     }
   ],
