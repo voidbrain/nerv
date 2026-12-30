@@ -41,11 +41,14 @@ const RULES = {
 const signal = new AbortController().signal;
 
 describe('B-493-T19: askReach', { skip }, () => {
-  /** What a process with these rules and a job's mark reaches. */
+  /**
+   * What a process with these rules and a job's mark reaches. A sandbox that allows by default still refuses launchd jobs
+   * (seen on macOS 27.2), so the open one names them.
+   */
   const ask = async (rules: string[]) => {
     const mark = newMark();
     const job = await running(
-      `(version 1)(allow default)(deny file-read* (subpath "${mark.closed}"))${rules.join('')}`,
+      `(version 1)(allow default)(allow job-creation)(deny file-read* (subpath "${mark.closed}"))${rules.join('')}`,
     );
     const outsider = await running();
     return askReach({ pid: job.pid!, outsider: outsider.pid!, mark, signal });
