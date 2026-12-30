@@ -251,6 +251,25 @@ test('F-258-T10: a rise above the planned hours is left to a person', (t) => {
   w.db.exec("UPDATE coding_runs SET started = '2020-03-10T08:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
   nothing(w, 'rise');
 });
+test('F-258-T11: a cut lands and a rise waits: the pull request names the rise, and so does the next week', (t) => {
+  const w = world(t, { before: 0.3, hours: 0.3, feature: 40 });
+  w.put('B-003-T01', 'planned', 4, { baselineAgentHours: 2 });
+  w.publish();
+  const [relay] = w.run().projects;
+  assert.deepEqual([relay.pr, relay.doubt], [41, null]);
+  assert.deepEqual(relay.waiting, [{ id: 'B-002-T01', from: 0.3, to: 0.5 }]);
+  const branch = String(w.branches().find((b) => b !== 'main'));
+  const task = (/** @type {string} */ id) => JSON.parse(w.git(w.github, 'show', `${branch}:docs/work/tasks/${id}.json`));
+  assert.equal(task('B-003-T01').effort.agentHours, 0.5);
+  assert.equal(task('B-002-T01').effort.agentHours, 0.3, 'the rise waits');
+  const ask = JSON.parse(readFileSync(w.asked, 'utf8'));
+  assert.match(ask[ask.indexOf('--body') + 1], /B-002-T01: 0\.3 h to 0\.5 h.*owner/s);
+  // The next week: the cut is written and its pull request is open; the rise is still named.
+  writeFileSync(w.open, JSON.stringify([{ number: 41, headRefName: branch }]));
+  const [next] = w.run().projects;
+  assert.equal(next.doubt, 'open');
+  assert.deepEqual(next.waiting, relay.waiting);
+});
 test('F-258-T15: the hours before are the same whatever the words in the basis say', (t) => {
   for (const basis of [COUNTED, COUNTED.replace('4 h before', '9 h before'), 'Counted anew; it was four hours.']) {
     const w = world(t, { basis });
