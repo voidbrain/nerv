@@ -37,6 +37,7 @@ const plan = (nodes: WorkGraphNode[], more: Partial<PlanFacts> = {}) =>
   planNext(
     {
       nodes,
+      records: [],
       taken: new Set(),
       worked: new Map(),
       findings: [],
@@ -81,12 +82,12 @@ test('F-256-T17: first what is broken, then what is half done, then new work, ea
   const p = plan(
     [
       step('alpha:F-001-T01', { areaRank: 0 }),
-      step('alpha:F-002-T01', { state: 'done', status: 'closed' }),
       step('alpha:F-002-T02'),
       step('alpha:F-003-T01'),
       step('alpha:B-001-T01', { areaRank: 9 }),
     ],
     {
+      records: [{ id: 'alpha:F-002', steps: 2, stepsDone: 1 }],
       worked: new Map([['alpha:F-003-T01', '2030-03-09T10:00:00Z']]),
       repairs: [{ n: 1, repo: 'alpha', state: 'open' } as never],
       outcomes: [{ ...outcome, outcome: 'repair', repair: 1 } as never],
@@ -193,7 +194,9 @@ test('F-256-T17: one plan an hour; without the live index the last one stands wi
   const planner = plannerOf(db, {
     liveIndexGraph: async () => (
       reads++,
-      (ready ? { state: 'ready', graph: { nodes: [step('alpha:F-001-T01')] } } : { state: 'failed' }) as never
+      (ready
+        ? { state: 'ready', graph: { nodes: [step('alpha:F-001-T01')], records: [] } }
+        : { state: 'failed' }) as never
     ),
     codingJobList: async () => [],
   });

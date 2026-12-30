@@ -116,7 +116,13 @@ export class PlannerPanel {
           step: l.step
             ? {
                 kind: 'actions',
-                actions: [{ id: l.step, label: l.step.slice(l.step.indexOf(':') + 1), name: `${l.step.slice(l.step.indexOf(':') + 1)}: ${w.open}` }],
+                actions: [
+                  {
+                    id: l.step,
+                    label: l.step.slice(l.step.indexOf(':') + 1),
+                    name: `${l.step.slice(l.step.indexOf(':') + 1)}: ${w.open}`,
+                  },
+                ],
               }
             : '–',
         },

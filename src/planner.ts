@@ -7,7 +7,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { KeeperFinding } from './keeper.ts';
 import type { OutcomeRow, Repair } from './keeper-repair.ts';
-import { agentCanStart, inProgress, isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import { agentCanStart, inProgress, isOwnersStep, type WorkGraphNode, type WorkGraphRecord } from './live-index.ts';
 import { nearlyUsed } from './provider-allowance.ts';
 import type { Unowned } from './solution-look.ts';
 import type { UsageProvider } from './usage-allowance.ts';
@@ -48,6 +48,8 @@ export interface Plan {
 }
 export interface PlanFacts {
   nodes: readonly WorkGraphNode[];
+  /** How far each record is, as the live index counts it. */
+  records: readonly Pick<WorkGraphRecord, 'id' | 'steps' | 'stepsDone'>[];
   /** Steps a job, a queue or a lane has. */
   taken: ReadonlySet<string>;
   /** When a job last worked on a step. */
@@ -96,11 +98,7 @@ export function planNext(f: PlanFacts, now: Date): Plan {
     big(a) - big(b) ||
     rank(a.placement) - rank(b.placement);
 
-  const records = new Map<string, { done: number; all: number }>();
-  for (const n of steps) {
-    const r = records.get(`${n.repo}:${n.parent}`) ?? { done: 0, all: 0 };
-    records.set(`${n.repo}:${n.parent}`, { done: r.done + Number(finished(n)), all: r.all + 1 });
-  }
+  const records = new Map(f.records.map((r) => [r.id, r]));
   const busy = (n: WorkGraphNode) => f.taken.has(n.id) || inProgress(n, f.taken, now);
   const line = <W>(n: WorkGraphNode, why: W, more: Partial<PlanLine<W>> = {}): PlanLine<W> => ({
     step: n.id,
@@ -124,8 +122,8 @@ export function planNext(f: PlanFacts, now: Date): Plan {
     if (n.stepId.startsWith('B-')) return line(n, 'bug');
     const since = f.worked.get(n.id) ?? n.claim?.since;
     if (since) return line(n, 'begun', { since });
-    const r = records.get(`${n.repo}:${n.parent}`)!;
-    return r.done ? line(n, 'record', { n: r.done, of: r.all }) : line(n, 'new', { area: n.area });
+    const r = records.get(`${n.repo}:${n.parent}`);
+    return r?.stepsDone ? line(n, 'record', { n: r.stepsDone, of: r.steps }) : line(n, 'new', { area: n.area });
   };
   next.push(...free.map(why));
 

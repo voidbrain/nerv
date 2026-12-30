@@ -28,7 +28,7 @@ export function plannerOf(
       const view = await nerv.liveIndexGraph();
       // Without the live index there is no new plan: the last one stands with its time, and grows late.
       if (view.state !== 'ready') return;
-      const { nodes } = view.graph;
+      const { nodes, records } = view.graph;
       const keepers = new KeeperStore(db);
       const repairs = new KeeperRepairs(db, keepers);
       const queues = new QueueStore(db);
@@ -37,6 +37,7 @@ export function plannerOf(
       const plan = planNext(
         {
           nodes,
+          records,
           taken: new Set([
             ...runningStepIds(await nerv.codingJobList()),
             ...queues.heldSteps(nodes, now).taken,
