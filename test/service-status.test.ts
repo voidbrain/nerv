@@ -42,6 +42,22 @@ test('F-165-T01: each provider reads ok, minor, major or unknown from its status
   }
 });
 
+test('F-260-T04: the unresolved incident is named, not only "minor"; none is null', async () => {
+  const summary = (incidents: unknown[]) =>
+    new Response(
+      JSON.stringify({ status: { indicator: incidents.length ? 'minor' : 'none', description: 'x' }, incidents }),
+      { status: 200 },
+    );
+  const read = async (incidents: unknown[]) =>
+    (await createStatusReader({ fetch: (async () => summary(incidents)) as unknown as typeof fetch }).read())[0]!;
+  assert.equal(
+    (await read([{ name: 'Old one', status: 'resolved' }, { name: 'Delays in Actions', status: 'investigating' }]))
+      .incident,
+    'Delays in Actions',
+  );
+  assert.equal((await read([])).incident, null);
+});
+
 test('F-165-T01: a read within 10 minutes comes from the cache; after that the pages are asked again', async () => {
   let calls = 0,
     clock = Date.parse('2030-01-15T12:00:00Z');
