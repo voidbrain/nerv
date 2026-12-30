@@ -2,6 +2,8 @@
 
 Status: **decided** (owner 2026-12-19; recorded in F-192-T01 on 2026-12-21): one agent, Misato, is the coordinator and keeper, on a model chosen automatically per keeper job; there is no separate coordinator window or handoff. Sections 2 to 5 below are the 2026-12-14 proposal, kept as dated history; the answers and the build plan are in "Owner answers" at the end and in [docs/design/F-248.md](../design/F-248.md).
 
+> Proposed on 2026-12-30, not decided: Misato takes the daily work, and a terminal the owner opens from her chat starts with a note NERV writes ([Misato for the daily work](misato-daily-work.md), F-192-T10). There is still no second coordinator.
+
 ## Problem
 
 Owner 2026-12-09 (option 1: "will i have a coordinator too? speak only with him? will be misato?"): a Claude Code

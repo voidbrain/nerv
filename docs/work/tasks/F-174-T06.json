@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "After `nerv update`: open two terminals, snap them side by side, drag a file onto one. Expected: they snap without overlap, the path appears quoted, and the layout comes back after a reload; reply \"terminals ok\" or what is wrong",
-    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f174-t06-terminals.md"
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f174-t06-terminals.md",
+    "2026-12-30, the owner in chat: \"next step in adoption (skipping herdr)\": herdr is skipped. So nothing is compared with it or taken over from it here; the look at NERV's own terminals stays, because \"Go on in a terminal\" (F-192-T14) uses them"
   ],
   "dependsOn": [
     "F-174-T04",

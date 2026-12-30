@@ -26,7 +26,7 @@ Your words: "18. fpv buddy will be a server + client (native or pwa) on phone. s
 
 And on the phone sitting, "The new NERV app. no we added another app for mosaico, that can incorportate the iphone pwa app so we have only one.": so NERV is not added to the Home Screen as a second app. The plan is [one iPhone app](../decisions/one-iphone-app.md). It leaves one short question for you, about the seven days.
 
-**Your turn, by NERV's own count:** this list had 121 steps and 36.75 hours there (108 and 34.5 by the coordinator's count, which this page used). With your answers it has 55 steps and 15.25 hours, nearly all in the sittings. In the same night another reading of finished steps gave you 55 more small questions, 13.5 hours: they are not on this page yet.
+**Your turn, by NERV's own count:** this list had 121 steps and 36.75 hours there (108 and 34.5 by the coordinator's count, which this page used). With your answers it has 56 steps and 15.5 hours, nearly all in the sittings; two of them are new questions of this day. In the same night another reading of finished steps gave you 55 more small questions, 13.5 hours: they are not on this page yet.
 
 Below is the list as you read it. Only the sittings are changed, and three questions stand in a group of their own.
 

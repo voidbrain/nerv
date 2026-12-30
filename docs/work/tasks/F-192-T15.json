@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-192-T15",
+  "parent": "F-192",
+  "title": "Back from the terminal: what was done and decided returns to NERV and to the chat",
+  "goal": "Nothing that matters lives only in a terminal",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"can misato chat handle all the situation you have in terminal? (will be able to switch to terminal claude subscription passing context?) misato - terminal - claude subcscription - nerv context - claude context. how to handle?\"",
+    "After the clean-up: F-256-T14 is all green first",
+    "At the end of the session, and at each step it finishes: what was done with its proof, what is decided, what is open, through NERV's own command, signed by that session, never in the owner's name",
+    "A decision is recorded only with the owner's words and the day; without them it comes back as a question. Failing test first",
+    "A terminal that was closed or crashed: NERV writes what it can see itself (commits, pull requests, jobs) and says that the rest is not known. Then Misato goes on with the order"
+  ],
+  "dependsOn": [
+    "F-192-T14"
+  ],
+  "resources": [
+    "docs/decisions/misato-daily-work.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
