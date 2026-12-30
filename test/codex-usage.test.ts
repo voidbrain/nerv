@@ -64,11 +64,12 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     );
     chmodSync(join(dir, 'bin', 'codex'), 0o755);
   };
+  /** Only whole lines: the fake may be between making the file and writing to it. */
   const starts = () =>
     existsSync(join(dir, 'starts'))
       ? readFileSync(join(dir, 'starts'), 'utf8')
-          .trim()
           .split('\n')
+          .slice(0, -1)
           .map((l) => JSON.parse(l) as { pid: number; args: string; env: string[] })
       : [];
   const alive = (pid: number) => {
