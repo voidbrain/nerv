@@ -15,7 +15,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { holdRequests } from './fixtures/hold-requests.mjs';
-import { summaryHeads } from './fixtures/summary-heads.mjs';
+import { marksCentred, summaryHeads } from './fixtures/summary-heads.mjs';
 import { AXE_SOURCE, axeRun, svgStill, textContrast } from './fixtures/axe.mjs';
 
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
@@ -313,8 +313,7 @@ for (const [language, words] of /** @type {const} */ ([
         );
         // "openbando at least 0 h": a project the runway does not name has 0 h of agent runway, never a blank cell.
         assert.equal(await evaluate(`${cellOf('Beta', words.runway)}.textContent.trim()`), '0 h');
-        // F-166-T38: a column per harness opt-in, as marks: on ✓, off •, not named "not adopted", never blank; a
-        // project whose index row does not serve them reads ?.
+        // F-166-T38: a column per opt-in, as marks: on ✓, off • (not named: "not adopted"), ? when the index has none.
         assert.ok(heads.includes(words.builtViews), `an opt-in column: ${heads}`);
         const optIn = (repo) => `${cellOf(repo, words.builtViews)}.querySelector('[data-state]')`;
         assert.equal(await evaluate(`${optIn('Alpha')}?.dataset.state`), 'fine');
@@ -323,22 +322,7 @@ for (const [language, words] of /** @type {const} */ ([
           (await evaluate(`${row('Alpha')}.textContent`)).includes(words.notAdopted),
           'an opt-in the project does not name reads not adopted',
         );
-        // Harness, Bricks and every opt-in column centre their marks, as the review columns do.
-        const centred = ['center', 'center', 'center'];
-        const colAlign = (i) =>
-          `[${table}.querySelectorAll('th')[${i}], ${row('Alpha')}.children[${i}], ${row('Beta')}.children[${i}]].map((el) => getComputedStyle(el).textAlign)`;
-        const colIndex = (head) =>
-          `[...${table}.querySelectorAll('th')].findIndex((h) => h.textContent.includes(${JSON.stringify(head)}))`;
-        const optStart = await evaluate(colIndex(words.builtViews));
-        const colCount = await evaluate(`${table}.querySelectorAll('th').length`);
-        assert.ok(optStart >= 0 && colCount > optStart, `opt-in columns from ${optStart} of ${colCount}`);
-        for (const head of ['Harness', 'Bricks']) {
-          const i = await evaluate(colIndex(head));
-          assert.deepEqual(await evaluate(colAlign(i)), centred, `${head} column is centred`);
-        }
-        for (let i = optStart; i < colCount; i++) {
-          assert.deepEqual(await evaluate(colAlign(i)), centred, `opt-in column ${i} is centred`);
-        }
+        await marksCentred(evaluate, { table, rows: [row('Alpha'), row('Beta')], firstOptIn: words.builtViews });
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
