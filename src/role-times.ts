@@ -209,6 +209,7 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     looks: (within) => ({ ...look(null, null, within), next }),
     schedules: scheduler,
     machines: (within) => own('base:', 'nerv:machine-keeper', within),
+    versions: (within) => own('unit:', 'nerv:updater', within),
     // The commit NERV found on the job's branch, and the files it changes.
     'coding-runs': () =>
       ended('coding_runs', "result = 'stopped'", "result = 'failed'", 'head IS NOT NULL AND files_changed > 0'),

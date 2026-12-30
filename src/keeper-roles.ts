@@ -469,8 +469,8 @@ export const ROLES: readonly ProjectRole[] = [
       },
     },
     outside: {
-      en: 'To build: what runs there and no project builds is named, not updated',
-      it: 'Da costruire: quello che gira lì e nessun progetto costruisce è nominato, non aggiornato',
+      en: 'What runs there and no project builds is not updated',
+      it: 'Quello che gira lì e nessun progetto costruisce non è aggiornato',
     },
     does: {
       en: 'Brings apps and services to the version on main',
@@ -480,7 +480,16 @@ export const ROLES: readonly ProjectRole[] = [
       en: 'Updates without permission, or ends a terminal, an agent or a job',
       it: 'Aggiorna senza permesso, o chiude un terminale, un agente o un lavoro',
     },
-    step: 'F-256-T18',
+    held: { told: 'stall', test: 'test/role-times.test.ts' },
+    by: ['code'],
+    seen: {
+      evidence: { record: 'versions' },
+      how: {
+        en: 'Each look keeps the commit that runs and the one on main; after an update it reads the pages again',
+        it: 'Ogni controllo conserva il commit in uso e quello su main; dopo un aggiornamento rilegge le pagine',
+      },
+      within: LOOKS,
+    },
   },
   {
     id: 'machine-keeper',
