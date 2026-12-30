@@ -49,7 +49,8 @@ model needs no second load, and because it passed 4 of 6 cases of the Italian pa
   that waited for an answer or an approval is checked again; if a model has moved meanwhile it ends, and says why.
 - The judges on Claude, on another cloud and on the owner's other bases are not asked about such a request, nor about
   any question sent as Local, with or without a picture. If one of them could have said no, the owner decides on a card
-  that says so.
+  that says so and why. For an action that leaves this computer (a mail, an action on another base, a coding job) the
+  card adds that approving it sends what it holds out.
 - **Another base gets the record without the words** (`src/picture-blanks.ts`): the spare base, which holds a copy of NERV's
   records and can take over (the "standby"), in its first copy and in each
   later change, and a base that asks for the request. It sees which request, when and how it ended, with "not shown here"
@@ -208,6 +209,7 @@ rules for text from outside (T04). "Do what the screenshot says" is not possible
   compressed again. A phone photo's turn is part of that hidden data, so the page turns it upright first (T05).
   Telegram does the same with a photo. One sent there as a file is not turned by anyone: NERV does not read it, and asks for
   it as a photo. A program of the owner's that sends to the API turns it before.
+  Known limit: the turn is read in a JPEG only, so a WebP or PNG saved on its side is read as it lies (F-142-T13).
 - **7 days**, then the sweep, at start and every hour, deletes the file. A question about it is then told that the picture is
   gone. The owner changes the days with `chatPictureDays` in `config.json` (1 to 365). Attaching a picture from the chat to
   something (a recipe, a part) is not built; when it is, that item keeps its own copy.
