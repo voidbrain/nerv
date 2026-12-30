@@ -494,6 +494,10 @@
     }
   },
   "procedures": {
+    "d992ba83": {
+      "by": "check",
+      "check": "test/review-gate.test.ts"
+    },
     "86b668a4": {
       "by": "check",
       "check": "test/review-jobs.test.ts"
