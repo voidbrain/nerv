@@ -7,8 +7,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { formatDate } from './dates.ts';
 import { RESEARCHER_CHECK, Schedules } from './schedules.ts';
-import type { Find, Note } from './research-round.ts';
+import { whyOf as reason, type Find, type Note } from './research-round.ts';
 import { OWN_SCHEDULE } from './research-state.ts';
+import { every } from './timers.ts';
 
 export interface ResearchSettings {
   on: boolean;
@@ -96,13 +97,27 @@ export interface ResearchRunner {
   projects(): Promise<string[]>;
   round(
     project: string,
-    options: { since: string; seen: ReadonlySet<string>; tokens: number; signal?: AbortSignal },
+    options: {
+      since: string;
+      seen: ReadonlySet<string>;
+      tokens: number;
+      signal?: AbortSignal;
+      /** What the model used so far; null while it works and nobody knows. */
+      used?: (tokens: number | null) => void;
+    },
   ): Promise<Note>;
 }
 
 /** How often a round at work looks whether it still may. */
 const STOP_CHECK_MS = 2_000;
-class SwitchedOff extends Error {}
+/** Why a round may not go on: it is off or paused, or nobody can tell. */
+class Stopped extends Error {
+  readonly off: boolean;
+  constructor(why: string, off: boolean) {
+    super(why);
+    this.off = off;
+  }
+}
 
 export class Researcher {
   private readonly schedules: Schedules;
@@ -160,12 +175,13 @@ export class Researcher {
       try {
         well = await this.look(now, everyDays, tokensPerRound);
       } catch (e) {
-        if (e instanceof SwitchedOff) {
+        if (e instanceof Stopped && e.off) {
           done('interrupted');
-          if (!this.settings().on) this.switchOff();
+          this.switchOff();
           continue;
         }
-        this.store.failed(now, reason(e));
+        // The round of the project kept its own reason.
+        if (!(e instanceof Stopped)) this.store.failed(now, reason(e));
         console.error(`Researcher: ${reason(e)}`);
       }
       this.store.rhythm(everyDays);
@@ -184,6 +200,15 @@ export class Researcher {
     return this.settings().on && this.schedules.list().some((s) => s.id === OWN_SCHEDULE && s.state === 'on');
   }
 
+  /** Why it may not go on, or null. "Cannot tell" is "may not": nothing is read, asked or told on a guess. */
+  private barred(): Stopped | null {
+    try {
+      return this.may() ? null : new Stopped('it was switched off', true);
+    } catch (e) {
+      return new Stopped(`whether it may go on could not be read: ${reason(e)}`, false);
+    }
+  }
+
   /** The round, ended at once when it may no longer go on. */
   private async whileOn(round: (signal: AbortSignal) => Promise<Note>): Promise<Note> {
     const stop = new AbortController();
@@ -192,11 +217,13 @@ export class Researcher {
       return await Promise.race([
         round(stop.signal),
         new Promise<never>((_, reject) => {
-          timer = setInterval(() => {
-            if (this.may()) return;
-            reject(new SwitchedOff());
+          const look = () => {
+            const why = this.barred();
+            if (!why) return;
+            reject(why);
             stop.abort();
-          }, this.checkMs);
+          };
+          timer = every('The switch of the researcher', look, this.checkMs);
         }),
       ]);
     } finally {
@@ -214,15 +241,27 @@ export class Researcher {
     const last = this.store.lastDone(due);
     const since = new Date(last ? Date.parse(last) : now.getTime() - everyDays * DAY_MS).toISOString().slice(0, 10);
     const seen = new Set(this.store.notes().flatMap((n) => n.looked));
+    let spent: number | null = 0;
+    const used = (n: number | null) => void (spent = n);
+    /** A round that was stopped leaves why, and what it used until then. */
+    const stopped = (why: Stopped): Stopped => {
+      const left =
+        spent === null ? 'what it used is not known' : spent ? `${spent} tokens were used` : 'nothing was used';
+      this.store.keep(due, now, null, `${why.message}; ${left}`);
+      return why;
+    };
     let note: Note;
     try {
-      note = await this.whileOn((signal) => this.runner.round(due, { since, seen, tokens, signal }));
+      note = await this.whileOn((signal) => this.runner.round(due, { since, seen, tokens, signal, used }));
     } catch (e) {
-      if (e instanceof SwitchedOff || !this.may()) throw new SwitchedOff();
+      const why = e instanceof Stopped ? e : this.barred();
+      if (why) throw stopped(why);
       this.store.keep(due, now, null, reason(e));
       return false;
     }
-    if (!this.may()) throw new SwitchedOff();
+    spent = note.tokens;
+    const why = this.barred();
+    if (why) throw stopped(why);
     // Too dear is a failure the owner sees, and what it found is kept.
     const dear = note.tokens > tokens ? `the round used ${note.tokens} tokens of ${tokens}` : null;
     this.store.keep(due, now, note, dear);
@@ -230,8 +269,6 @@ export class Researcher {
     return !dear;
   }
 }
-
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
 
 const WORDS = {
   en: {

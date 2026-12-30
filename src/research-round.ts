@@ -93,6 +93,15 @@ const NEAREST_LETTERS = 4_500;
 /** Licences that let code be taken with its notice. */
 const MAY_COPY = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'Unlicense', 'CC0-1.0'];
 
+/** What a program or a page said when it failed, and not the command that was asked. */
+export function whyOf(e: unknown): string {
+  const { stderr, killed } = (e ?? {}) as { stderr?: unknown; killed?: unknown };
+  const said = typeof stderr === 'string' ? stderr.trim() : '';
+  if (killed === true && !said) return 'there was no answer in time';
+  const lines = (said || (e instanceof Error ? e.message : String(e))).split('\n').filter(Boolean);
+  return (lines.find((l) => !l.startsWith('Command failed')) ?? lines[0] ?? 'no reason was given').slice(0, 200);
+}
+
 const REPOSITORY = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}/;
 const text = (v: unknown, max: number) =>
@@ -130,7 +139,13 @@ export async function lookOutside(
   let reads = 0;
   const read = async (path: string, ...more: string[]): Promise<Record<string, unknown>> => {
     if (++reads > MAX_READS) throw new Error(`a round asks GitHub at most ${MAX_READS} times`);
-    return JSON.parse(await gh(['api', '-X', 'GET', path, ...more])) as Record<string, unknown>;
+    let answer: string;
+    try {
+      answer = await gh(['api', '-X', 'GET', path, ...more]);
+    } catch (e) {
+      throw new Error(whyOf(e));
+    }
+    return JSON.parse(answer) as Record<string, unknown>;
   };
   const backlog = input.backlog.toLowerCase().split('\n');
   const says = (...words: string[]) => backlog.some((line) => words.every((w) => line.includes(w.toLowerCase())));
@@ -160,10 +175,10 @@ export async function lookOutside(
       try {
         page = await read(`repos/${name}/readme`);
       } catch (e) {
-        const why = e instanceof Error ? e.message : String(e);
+        const why = whyOf(e);
         // Many have no such page; one that was refused is not judged by its description, and comes again.
         if (!/HTTP 404/.test(why)) {
-          refused.set(name, why.split('\n')[0]!);
+          refused.set(name, why);
           continue;
         }
         page = { content: '' };
@@ -292,8 +307,13 @@ export function readAnswer(answer: string, asked: readonly Outside[]): Find[] {
   });
 }
 
-/** One round; it throws with the reason when it cannot be done. */
-export async function researchRound(input: RoundInput, readers: RoundReaders, signal?: AbortSignal): Promise<Note> {
+/** One round; it throws with the reason when it cannot be done. `used`: null while the model works, then what it used. */
+export async function researchRound(
+  input: RoundInput,
+  readers: RoundReaders,
+  signal?: AbortSignal,
+  used: (tokens: number | null) => void = () => undefined,
+): Promise<Note> {
   const topic = RESEARCH_TOPICS[input.project];
   if (!topic) throw new Error('no public words to search with are written for this project');
   const { fresh, known, refused } = await lookOutside(topic, input, readers.gh);
@@ -321,7 +341,9 @@ export async function researchRound(input: RoundInput, readers: RoundReaders, si
   };
   if (!fresh.length) return { ...note, known, finds: [], tokens: 0 };
   if (signal?.aborted) throw new Error('it was switched off');
+  used(null);
   const { text: answer, tokens } = await readers.ask({ system, prompt: prompt(fresh) }, signal);
+  used(tokens);
   const finds = readAnswer(answer, fresh);
   const own = finds.filter((f) => !sameAs(f.title, input.titles));
   return { ...note, known: known + finds.length - own.length, finds: own, tokens };

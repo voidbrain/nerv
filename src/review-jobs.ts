@@ -22,6 +22,7 @@ import { waitsForOwner } from './owner-answer.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
+import { every, later } from './timers.ts';
 import { budgetNotice, failedNotice, keptNotice, lateNotice, manyNotice, verdictComment } from './review-words.ts';
 
 export const REVIEW_EVERY_MS = 5 * 60_000;
@@ -400,7 +401,11 @@ export class ReviewJobs {
         void this.fill(); // the next one need not wait for the next look
       });
     this.active.set(row.id, { stop, done });
-    this.offTimer ??= setInterval(() => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
+    this.offTimer ??= every(
+      'The switch of the reviews',
+      () => this.endOff(),
+      this.deps.offEveryMs ?? OFF_EVERY_MS,
+    ).unref();
   }
 
   private async run(row: ReviewRow, reader: string, model: string, path: string, signal: AbortSignal): Promise<void> {
@@ -413,7 +418,8 @@ export class ReviewJobs {
     // A reader that ignores its limit too is given up here, so none holds a place for ever.
     let timer: NodeJS.Timeout | undefined;
     const limit = new Promise<never>((_, fail) => {
-      timer = setTimeout(() => fail(new NoVerdict('the reader did not end at its limit', null)), limitMs + 60_000);
+      const over = () => fail(new NoVerdict('the reader did not end at its limit', null));
+      timer = later('The limit of a reader', over, limitMs + 60_000);
       timer.unref();
     });
     try {

@@ -26,6 +26,8 @@ export interface PlannerWords {
   unmeasured: string;
   unread: string;
   usage: string;
+  findings: string;
+  findingsOf: string;
   unlisted: string;
   reasons: Record<NextWhy | LookWhy, string>;
 }
@@ -56,6 +58,8 @@ export const PLANNER_WORDS: Record<'en' | 'it', PlannerWords> = {
     unmeasured: '{name} not measured',
     unread: 'Made without what could not be read: {names}.',
     usage: 'the use of the subscriptions',
+    findings: 'what is found in the projects',
+    findingsOf: 'what is found in {name}',
     unlisted: 'A step without a title in the live index',
     reasons: {
       bug: 'Repairs something that is broken',
@@ -94,6 +98,8 @@ export const PLANNER_WORDS: Record<'en' | 'it', PlannerWords> = {
     unmeasured: '{name} non misurato',
     unread: 'Fatte senza quello che non si è potuto leggere: {names}.',
     usage: 'l’uso degli abbonamenti',
+    findings: 'quanto trovato nei progetti',
+    findingsOf: 'quanto trovato in {name}',
     unlisted: 'Un passo senza titolo nel live index',
     reasons: {
       bug: 'Ripara qualcosa di rotto',

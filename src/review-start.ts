@@ -13,6 +13,7 @@ import { underTestRunner } from './slicer.ts';
 import type { Store } from './store.ts';
 import { subscriptionHeld } from './subscription-route.ts';
 import { gitCommandEnv } from './tool-path.ts';
+import { every } from './timers.ts';
 import { workUsageStore } from './usage-allowance.ts';
 
 /** `gh pr comment` with the text on its standard input: no word of it is an argument. */
@@ -77,11 +78,9 @@ export function startReviews(store: Store): () => void {
     },
   });
   const look = () =>
-    void jobs
-      .tick()
-      .catch((e: unknown) => console.error(`Reviews failed: ${e instanceof Error ? e.message : String(e)}`));
-  const timer = setInterval(look, REVIEW_EVERY_MS);
-  look();
+    jobs.tick().catch((e: unknown) => console.error(`Reviews failed: ${e instanceof Error ? e.message : String(e)}`));
+  const timer = every('Reviews', look, REVIEW_EVERY_MS);
+  void look();
   return () => {
     clearInterval(timer);
     jobs.stop();

@@ -94,7 +94,16 @@ export class PlannerPanel {
 
   protected readonly unread = computed(() => {
     const w = this.w();
-    const names = (this.plan()!.unread ?? []).map((u) => (u === 'usage' ? w.usage : u));
+    const names = (this.plan()!.unread ?? []).map((u) => {
+      const [what, name] = u.split(':');
+      return what === 'findings'
+        ? name
+          ? w.findingsOf.replace('{name}', name)
+          : w.findings
+        : u === 'usage'
+          ? w.usage
+          : u;
+    });
     return names.length ? w.unread.replace('{names}', names.join(', ')) : '';
   });
 

@@ -26,6 +26,7 @@ import { LandingRounds } from './landing-rounds.ts';
 import type { MayLand } from './may-land.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
+import { every, later } from './timers.ts';
 
 export type LandingMode = 'one' | 'train';
 export type LandingState =
@@ -239,7 +240,7 @@ export class Lander {
       this.kick(repo);
     this.sendNotices();
     this.freeStuck();
-    this.stuckTimer ??= setInterval(() => this.freeStuck(), this.deps.retryMs ?? 5 * 60_000).unref();
+    this.stuckTimer ??= every('Stuck landers', () => this.freeStuck(), this.deps.retryMs ?? 5 * 60_000).unref();
   }
 
   /** F-192-T06: whether a lander that an earlier NERV started still holds the repository (src/lander-leftover.ts). */
@@ -363,10 +364,8 @@ export class Lander {
     }[];
     if (!due.length) return;
     if (this.deps.quiet?.()) {
-      this.quietTimer ??= setTimeout(() => {
-        this.quietTimer = undefined;
-        this.sendNotices();
-      }, this.deps.quietEveryMs ?? 60_000).unref();
+      const send = () => ((this.quietTimer = undefined), this.sendNotices());
+      this.quietTimer ??= later('The notices of the lander', send, this.deps.quietEveryMs ?? 60_000).unref();
       due = due.filter((n) => n.id === now);
     }
     for (const n of due) {
@@ -397,6 +396,10 @@ export class Lander {
   }
 
   private switchedOff = (r: LandingRow): boolean => r.asked_by !== 'owner' && this.deps.automatic?.() === false;
+
+  private kickLater(repo: string): void {
+    later('The next try of the lander', () => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+  }
 
   private kick(repo: string): void {
     if (this.stopped || this.children.has(repo) || this.checks.has(repo)) return;
@@ -489,7 +492,7 @@ export class Lander {
     if (!waiting.length || !cwd) return;
     // F-256-T18: while an update waits nothing new starts; the rows go on after it.
     if (this.leftover(repo) || this.deps.updateWaits?.()) {
-      setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+      this.kickLater(repo);
       return;
     }
     const ids = waiting.map((r) => r.id);
@@ -525,7 +528,7 @@ export class Lander {
       const wait = this.deps.db.prepare("UPDATE landings SET state='waiting', reason=?, updated=? WHERE id=?");
       for (const id of ids) wait.run(why.slice(0, 500), new Date().toISOString(), id);
       this.deps.undecided?.(repo);
-      setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+      this.kickLater(repo);
       return;
     }
     const child = spawn(process.execPath, args, {
@@ -550,13 +553,9 @@ export class Lander {
     const end = () => {
       killChild(child, 'SIGTERM');
       // the tool ends its running watch first; one that does not end in a minute is killed
-      setTimeout(() => child.exitCode === null && killChild(child, 'SIGKILL'), 60_000).unref();
+      later('The end of the lander', () => child.exitCode === null && killChild(child, 'SIGKILL'), 60_000).unref();
     };
-    const timer = setTimeout(() => {
-      timedOut = true;
-      end();
-    }, limit);
-    timer.unref();
+    const timer = later('The limit of the lander', () => ((timedOut = true), end()), limit).unref();
     const verdicts = this.watchVerdicts(repo, waiting, end);
     const run = new Promise<void>((resolve) => {
       let ended = false;
@@ -626,7 +625,7 @@ export class Lander {
       stop();
       end();
     };
-    const timer = setInterval(() => void look(), this.deps.verdictEveryMs ?? VERDICT_EVERY_MS).unref();
+    const timer = every('The look at the verdicts', look, this.deps.verdictEveryMs ?? VERDICT_EVERY_MS).unref();
     const stop = () => {
       over = true;
       clearInterval(timer);
@@ -665,7 +664,7 @@ export class Lander {
         `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later. Waiting: {prs}.`,
         'debug',
       );
-      setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+      this.kickLater(repo);
       return;
     }
     // exit 9: a stale train branch; deleting it is the owner's step, so the rows fail and are never retried

@@ -20,6 +20,7 @@ import { claudeMessageUsage } from './job-events.ts';
 import { isLockfile, lockfileChanges } from './lockfile-changes.ts';
 import { REVIEW_RUN_TOKENS, type ReviewFinding, type ReviewRow, type ReviewVerdict } from './pr-reviews.ts';
 import { runRemoteGitAsync } from './remote-git.ts';
+import { later } from './timers.ts';
 
 /** A larger diff than this no reader reads whole. */
 const DIFF_BYTES = 3 * 1024 * 1024;
@@ -390,7 +391,8 @@ export async function askReader(
       last = true;
       end(`it needs more than the ${(share / 1e6).toFixed(1)} million tokens of one review`);
     };
-    const limit = setTimeout(
+    const limit = later(
+      'The limit of a reader',
       () => end(`the reader was not done in ${Math.round(o.limitMs / 60_000)} minutes`),
       o.limitMs,
     );

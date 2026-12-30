@@ -73,7 +73,7 @@ export function researchRunner(sources: RunnerSources): ResearchRunner {
   const { clones = CLONES, gh = ghLater, now = () => new Date() } = sources;
   return {
     projects: async () => (await sources.projects()).filter((p) => Object.hasOwn(RESEARCH_TOPICS, p)),
-    async round(project, { since, seen, tokens, signal }) {
+    async round(project, { since, seen, tokens, signal, used }) {
       const names = await sources.projects();
       const plans = await Promise.all(names.map((p) => planOf(clones, p)));
       const silent = names.filter((_, i) => !plans[i]);
@@ -98,6 +98,7 @@ export function researchRunner(sources: RunnerSources): ResearchRunner {
         },
         { gh, ask: sources.ask },
         signal,
+        used,
       );
     },
   };

@@ -39,7 +39,10 @@ export interface Plan {
   room: Room[];
   next: PlanLine<NextWhy>[];
   look: PlanLine<LookWhy>[];
-  /** What it was made without: a project the live index could not read, or `usage`; absent when all was read. */
+  /**
+   * What it was made without: a project the live index could not read, `usage`, the findings of a project
+   * (`findings:PROJECT`) or of all (`findings`); absent when all was read.
+   */
   unread?: string[];
   /** What each list leaves out: only the first of each reason are named. */
   more: Partial<Record<NextWhy | LookWhy, number>>;

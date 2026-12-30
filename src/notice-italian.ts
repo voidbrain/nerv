@@ -266,6 +266,8 @@ const ROLES: readonly Pair[] = [
   ],
   ['made without {0}', 'fatte senza {0}'],
   ['the use of the subscriptions', 'l’uso degli abbonamenti'],
+  ['the findings of the projects', 'quanto trovato nei progetti'],
+  ['the findings of {0}', 'quanto trovato in {0}'],
   ['the live index does not name the projects', 'il live index non dice quali sono i progetti'],
   ["the live index's clone of this project cannot be read", 'il clone di questo progetto nel live index non si legge'],
   ['the package.json of this project cannot be read', 'il package.json di questo progetto non si legge'],

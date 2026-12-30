@@ -78,7 +78,7 @@ describe('F-192-T06 what lands by itself', () => {
       closing(1, { files: steps('', 1) }),
       closing(2, { files: steps('-  "status": "implemented",\n+  "status": "closed",\n', 0) }),
     ]);
-    await w.round();
+    await w.round([2]);
     assert.deepEqual(w.landed(), [[2, 'merged', 'closing']]);
     assert.match(w.words()[1]!, /hours of 6 steps/);
   });

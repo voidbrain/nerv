@@ -13,7 +13,7 @@ export const OWN_SCHEDULE = 'nerv:researcher';
 /** A day and a night without its day's work is late. */
 export const RESEARCH_WITHIN_HOURS = 36;
 
-type State = Partial<LastDone> & { result: RunResult };
+type State = Partial<LastDone> & { result: RunResult | null };
 
 /** The last day's work of the researcher, and what is wrong with it now. */
 export function researchState(db: DatabaseSync, now: Date): State {
@@ -50,8 +50,10 @@ export function researchState(db: DatabaseSync, now: Date): State {
       : undefined;
     return { at, next, result: 'failed', since, ...(said ? { why: said.failed } : {}) };
   }
-  if (at !== null && !proven(db, at)) return { at, next, result: 'unproven', since: at };
-  const { n } = at === null ? { n: 0 } : refused(db, at);
+  // It never ran yet: nothing is known of it.
+  if (at === null) return { at, next, result: null };
+  if (!proven(db, at)) return { at, next, result: 'unproven', since: at };
+  const { n } = refused(db, at);
   return n
     ? { at, next, result: 'partly', since: at, why: `${n} of the pages it found could not be read` }
     : { at, next, result: 'done', since: at };

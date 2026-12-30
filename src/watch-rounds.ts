@@ -1,17 +1,19 @@
 /** The rounds of the watches only the active main base runs: stalled work (F-191) and the project keepers (F-256-T12). */
+import { every } from './timers.ts';
 
 /** Runs `round` every `everyMs`, one at a time: a slow one skips those that fall due meanwhile. */
 export function rounds(name: string, round: () => Promise<unknown>, everyMs: number): NodeJS.Timeout {
   let busy = false;
-  return setInterval(() => {
+  const look = async () => {
     if (busy) return;
     busy = true;
-    void round()
-      .catch((e) => console.error(`${name} failed: ${e instanceof Error ? e.message : String(e)}`))
-      .finally(() => {
-        busy = false;
-      });
-  }, everyMs);
+    try {
+      await round();
+    } finally {
+      busy = false;
+    }
+  };
+  return every(name, look, everyMs);
 }
 
 /** One tick of each, over only when all are: one that fails neither stops the others nor lets them start twice. */
