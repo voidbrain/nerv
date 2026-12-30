@@ -4,7 +4,7 @@
   "parent": "F-192",
   "title": "The review amount is told while reviews run, and an unreadable subscription is said",
   "goal": "On a busy day the owner hears of it that day, and nothing runs without any limit unseen",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The notice that a day passed its amount comes while reviews still run: what ended counts as used, what runs as what it really used so far. Today it waits until no reader is at work, and on a day without a pause it never comes. Test: test/review-starts.test.ts, committed failing first",
     "When the use of the subscription cannot be read, no new review starts for up to 30 minutes, then the owner is told in one line and the reviews go on slower, one at a time; today nothing limits the total in that state. Test: test/review-starts.test.ts, committed failing first",
@@ -22,6 +22,12 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Implemented on branch coding/job-f-192-t21-ac127566: the day's amount is told while reviews run (ended runs as used, running ones as used so far); an unreadable subscription starts none for 30 minutes, is then told in one line, and reviews go on one at a time, 10 minutes apart; the old stop's Italian line and row 62 text are gone. Tests in test/review-starts.test.ts. Nothing is left to check."
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,7 +36,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
+    "estimate": "0 h left",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
     "agentHours": 2

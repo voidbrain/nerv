@@ -339,12 +339,15 @@ export class PrReviews {
     return Number(changes);
   }
 
-  /** The tokens of every run that ended since, whatever came of it, and the whole share of each that runs. */
-  tokensSince(at: Date): number {
-    const row = this.db
-      .prepare('SELECT SUM(tokens) AS n FROM pr_review_runs WHERE ended IS NULL OR ended>=?')
-      .get(at.toISOString()) as { n: number | null };
-    return row.n ?? 0;
+  /**
+   * The tokens of every run that ended since, whatever came of it, and of each that runs the tokens it used so far
+   * (`soFar`, by reader); its whole share when nobody knows them.
+   */
+  tokensSince(at: Date, soFar: ReadonlyMap<string, number> = new Map()): number {
+    const rows = this.db
+      .prepare('SELECT reader, tokens, ended FROM pr_review_runs WHERE ended IS NULL OR ended>=?')
+      .all(at.toISOString()) as { reader: string; tokens: number; ended: string | null }[];
+    return rows.reduce((sum, r) => sum + (r.ended === null ? (soFar.get(r.reader) ?? r.tokens) : r.tokens), 0);
   }
 }
 

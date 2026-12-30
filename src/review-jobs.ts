@@ -23,7 +23,15 @@ import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
-import { budgetNotice, failedNotice, keptNotice, lateNotice, manyNotice, verdictComment } from './review-words.ts';
+import {
+  budgetNotice,
+  failedNotice,
+  keptNotice,
+  lateNotice,
+  manyNotice,
+  unreadNotice,
+  verdictComment,
+} from './review-words.ts';
 import { rounds } from './watch-rounds.ts';
 
 export const REVIEW_EVERY_MS = 5 * 60_000;
@@ -31,6 +39,9 @@ export const REVIEW_EVERY_MS = 5 * 60_000;
 const NO_CHECKS_MS = 15 * 60_000;
 
 const PAUSE_MS = 2 * 60_000;
+/** A subscription whose use cannot be read: no start for this long, then one reader at a time, this far apart. */
+const UNREAD_WAIT_MS = 30 * 60_000;
+const UNREAD_SLOW_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 /** How soon a reader at work ends once the owner switched the reviews off. */
 const OFF_EVERY_MS = 10_000;
@@ -48,10 +59,12 @@ export interface ReviewJobsDeps {
   read(
     repoPath: string,
     task: ReviewTask,
-    o: { signal: AbortSignal; limitMs: number; tokens: number },
+    o: { signal: AbortSignal; limitMs: number; tokens: number; onUse?: (tokens: number) => void },
   ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }>;
   /** Why no reader may start now: the subscription's window is used up, say. Null: one may. */
   held(now: Date): string | null;
+  /** Whether the use of the subscription cannot be read now. Asked only when `held` has no reason. */
+  unreadable?(now: Date): boolean;
   /** Why NERV reviews nothing at all: the owner switched it off, or another base works. It ends the readers at work too. */
   off?(): string | null;
   offEveryMs?: number;
@@ -100,6 +113,10 @@ export class ReviewJobs {
   private fills = 0;
   /** After a run with no verdict none starts for a while, longer each time: what broke it may break the next one too. */
   private pause = { until: 0, runs: 0 };
+  /** The tokens each reader at work used so far, by reader. */
+  private readonly soFar = new Map<string, number>();
+  /** Since when the use of the subscription cannot be read, whether the owner was told, and the last start in that state. */
+  private unread: { since: number; told: boolean; last: number } | null = null;
 
   constructor(deps: ReviewJobsDeps) {
     this.deps = deps;
@@ -377,16 +394,41 @@ export class ReviewJobs {
 
   private held(): string | null {
     const now = this.now();
-    return now.getTime() < this.pause.until ? 'the last review broke off; NERV waits a little' : this.deps.held(now);
+    if (now.getTime() < this.pause.until) return 'the last review broke off; NERV waits a little';
+    return this.deps.held(now) ?? this.unreadable(now);
+  }
+
+  /** F-192-T21: with no reading of the subscription nothing starts for 30 minutes; then one at a time, slowly. */
+  private unreadable(now: Date): string | null {
+    let unreadable: boolean;
+    try {
+      unreadable = this.deps.unreadable?.(now) ?? false;
+    } catch {
+      unreadable = true; // what cannot be answered is a no
+    }
+    if (!unreadable) {
+      this.unread = null;
+      return null;
+    }
+    const at = now.getTime();
+    const state = (this.unread ??= { since: at, told: false, last: 0 });
+    if (at - state.since < UNREAD_WAIT_MS) return "the Claude subscription's use cannot be read; NERV waits a little";
+    if (!state.told) {
+      state.told = true;
+      this.deps.notify(unreadNotice(this.deps.language()), 'important');
+    }
+    return this.active.size || at - state.last < UNREAD_SLOW_MS
+      ? "the Claude subscription's use cannot be read; NERV goes on slowly"
+      : null;
   }
 
   /** F-192-T19: more tokens in 24 hours than planned for a day stop no review; the owner is told, once in 24 hours. */
   private tellDay(): void {
-    if (this.active.size) return; // what runs counts as its whole share until it ends
     const { reviews } = this.deps;
     const now = this.now();
     const budget = this.deps.dayTokens ?? REVIEW_DAY_TOKENS;
-    const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS));
+    // What ended counts as used, what runs as what it used so far.
+    const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS), this.soFar);
     if (used <= budget || now.getTime() - reviews.toldBudget() < DAY_MS) return;
     this.deps.notify(budgetNotice(used, budget, this.deps.language()), 'important');
     reviews.tellsBudget(now);
@@ -398,6 +440,7 @@ export class ReviewJobs {
     const { reviews } = this.deps;
     const reader = randomUUID();
     if (!reviews.begins(row.id, { reader, ...on }, this.now(), this.share())) return;
+    if (this.unread) this.unread.last = this.now().getTime();
     const stop = new AbortController();
     const done = this.run(row, reader, on.model, path, stop.signal)
       .catch((e: unknown) => {
@@ -433,7 +476,11 @@ export class ReviewJobs {
       if (signal.aborted) throw new NoVerdict('NERV stopped it', 0);
       const title = this.prs.get(`${row.repo}#${row.pr}`)?.title ?? '';
       const task: ReviewTask = { repo: row.repo, pr: row.pr, title, class: row.class, head: row.head, from, model };
-      const v = await Promise.race([this.deps.read(path, task, { signal, limitMs, tokens: this.share() }), limit]);
+      const onUse = (tokens: number) => void this.soFar.set(reader, tokens);
+      const v = await Promise.race([
+        this.deps.read(path, task, { signal, limitMs, tokens: this.share(), onUse }),
+        limit,
+      ]);
       if (this.stopped) return;
       usage = v.usage;
       // Switched off, nothing is recorded or written, though it answered.
@@ -455,6 +502,7 @@ export class ReviewJobs {
       else reviews.broke(row.id, reader, short(e), tokens, this.now(), last);
     } finally {
       clearTimeout(timer);
+      this.soFar.delete(reader);
     }
     const now = reviews.of(row.repo, row.pr).find((r) => r.id === row.id)!;
     await this.deps.spent?.(now, usage, said ? 'done' : 'failed');

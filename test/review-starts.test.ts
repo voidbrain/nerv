@@ -152,7 +152,9 @@ describe("the day's tokens", () => {
     const release: (() => void)[] = [];
     const read = ((_p, _t, o) => {
       (o as { onUse?: (tokens: number) => void }).onUse?.(soFar);
-      return new Promise((done) => release.push(() => done({ verdict: 'APPROVE', findings: [], tokens: 100, usage: [] })));
+      return new Promise((done) =>
+        release.push(() => done({ verdict: 'APPROVE', findings: [], tokens: 100, usage: [] })),
+      );
     }) as ReviewJobsDeps['read'];
     return { read, release: () => release.forEach((f) => f()) };
   };
@@ -309,7 +311,11 @@ describe('a subscription whose use cannot be read (F-192-T21)', () => {
     assert.equal(w.reviews.open().filter((r) => r.state === 'running').length, 0, 'the next one is not at once');
     w.state.now = T0 + 50 * MIN;
     await w.jobs.tick();
-    assert.deepEqual([w.reviews.open().filter((r) => r.state === 'running').length, said(w)], [1, 1], 'later, not told again');
+    assert.deepEqual(
+      [w.reviews.open().filter((r) => r.state === 'running').length, said(w)],
+      [1, 1],
+      'later, not told again',
+    );
     h.release();
     await w.jobs.idle();
   });

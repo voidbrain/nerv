@@ -76,6 +76,13 @@ export function budgetNotice(tokens: number, budget: number, language: LanguageC
     : `The reviews of the last 24 hours used ${m(tokens)} million tokens, more than the ${m(budget)} million planned for a day. They go on: NERV tells you once in 24 hours.`;
 }
 
+/** F-192-T21: the use of the subscription cannot be read, and reviews go on slower. */
+export function unreadNotice(language: LanguageCode): string {
+  return language === 'it'
+    ? "NERV non riesce a leggere l'uso dell'abbonamento Claude da più di 30 minuti: le revisioni vanno avanti più piano, una alla volta."
+    : 'NERV cannot read the use of the Claude subscription for over 30 minutes: reviews go on slower, one at a time.';
+}
+
 /** One review as `nerv review list` prints it. */
 export function reviewLine(row: ReviewRow, now: Date): string {
   const stand = reviewStand(row, now);

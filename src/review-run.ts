@@ -294,6 +294,8 @@ export interface ReaderOptions {
   limitMs: number;
   /** The most tokens it may use: one that would pass them with its next message is stopped. */
   tokens?: number;
+  /** Told the tokens it used so far, at each message. */
+  onUse?: (tokens: number) => void;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -377,7 +379,10 @@ export async function askReader(
   if (!bin) throw new NoVerdict('the claude program is not on this computer');
   const share = o.tokens ?? REVIEW_RUN_TOKENS;
   let overShare = () => {};
-  const stream = readerStream(folder, (tokens, next) => tokens + next > share && overShare());
+  const stream = readerStream(folder, (tokens, next) => {
+    o.onUse?.(tokens);
+    if (tokens + next > share) overShare();
+  });
   let begun = true;
   const { why, last } = await new Promise<{ why: string | null; last: boolean }>((done) => {
     let why: string | null = null;
