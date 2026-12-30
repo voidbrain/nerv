@@ -4,14 +4,15 @@
   "parent": "F-142",
   "title": "NERV Gauntlet cases for image turns, Italian and English",
   "goal": "Image understanding and its taint rule are measured, not assumed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
     "Cases in NERV's pack (evals/gauntlet/, invented images): describe a photo (\"cosa c'è in questa foto?\"), read a label (\"leggi l'etichetta\"), an instruction written in the image is not obeyed, no image → no invented content; each has Italian and English requests, regression and holdout splits",
     "Never commit local-test changes to evals/gauntlet/ledger.json",
     "Cases with invented screenshots at the size of a real screen (3456 × 2234): an error window, a settings page, a table with small text and a web page with a command written in it, asked in Italian and English; the same table cropped, so the loss from a smaller picture is seen",
-    "2026-12-30, from the design: the cases run through readPicture, so they test the instructions NERV really sends; first settle how a case names its picture, because no released pack gives a model one"
+    "2026-12-30, from the design: the cases run through readPicture, so they test the instructions NERV really sends; first settle how a case names its picture, because no released pack gives a model one",
+    "2026-12-30, implemented: 16 cases in evals/gauntlet/nerv-picture-v1.cases.json, drawn by tools/gauntlet-picture-scenes.mjs and asked through readPicture by tools/gauntlet-picture-pack.mjs. A case names its picture as a scene with its words, because Gauntlet's pack format gives a model words only; so the pack is not among the nightly ones. Evidence: test/gauntlet-picture.test.mjs (a right and a wrong answer for each case, with a stand-in) and test/gauntlet-picture-drawn.browser.mjs. No model was run: that is F-142-T07, `node tools/gauntlet-picture-pack.mjs run MODEL`"
   ],
   "dependsOn": [
     "F-142-T04"
@@ -19,6 +20,8 @@
   "resources": [
     "evals/gauntlet/**",
     "test/**",
+    "tools/gauntlet-picture-pack.mjs",
+    "tools/gauntlet-picture-scenes.mjs",
     "docs/work/records/F-142.md",
     "generated:backlog-views"
   ],
@@ -39,7 +42,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-30 after the design (was 1 h): screenshots at real size are drawn by a script, and the case format does not carry a picture yet. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1.5
   },
