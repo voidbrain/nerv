@@ -63,7 +63,11 @@ export function unownedSettings(
     if (!projects.some((p) => name === p || name.startsWith(`${p}-`))) names.push(file);
   }
   const { hooks } = (s.assistant ?? {}) as { hooks?: Record<string, unknown> };
-  names.push(...Object.keys(hooks ?? {}).map((h) => `~/.claude/settings.json: ${h}`));
+  // One that runs a project's own file is that project's.
+  const owned = (hook: unknown) =>
+    projects.some((p) => new RegExp(`[/.]${p}(?:-app)?/`, 'i').test(JSON.stringify(hook)));
+  for (const [event, hook] of Object.entries(hooks ?? {}))
+    if (!owned(hook)) names.push(`~/.claude/settings.json: ${event}`);
   return names.sort();
 }
 
