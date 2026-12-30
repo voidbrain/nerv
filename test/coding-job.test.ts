@@ -913,8 +913,8 @@ describe('F-241-T01 a PR NERV opens keeps the review class its changed files cal
     return stored;
   };
 
-  it('stores none for a docs-only PR and security for a lander change, set when the PR opens', async () => {
-    assert.equal(await openPr('rc1', 'docs/note.md', 7), 'none');
+  it('stores none for a records-only PR and security for a lander change, set when the PR opens', async () => {
+    assert.equal(await openPr('rc1', 'docs/work/note.md', 7), 'none'); // F-241-T06: only records need no reader
     assert.equal(await openPr('rc2', 'src/lander-extra.ts', 8), 'security');
   });
 });

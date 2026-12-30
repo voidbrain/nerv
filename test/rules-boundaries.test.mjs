@@ -70,6 +70,7 @@ const READS_KEPT_ARGS = {
   'src/queue-close.ts': 1,
   'src/queue-start.ts': 1,
   'src/queue-supervisor.ts': 1,
+  'src/review-gate.ts': 1,
   'src/step-taken.ts': 1,
   'src/store-sorties.ts': 6,
   'src/store.ts': 3,

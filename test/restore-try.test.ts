@@ -112,7 +112,7 @@ test('F-136-T02: an app with data of its own is a data folder too, with its newe
       icon: 'L',
       what: { en: 'Invented', it: 'Inventata' },
       version: '1.0.0',
-      source: { checkout: '/tmp/lamps', commit: 'a'.repeat(40) },
+      source: { checkout: join(b.root, 'lamps'), commit: 'a'.repeat(40) },
       address: 'http://127.0.0.1:4310',
       runs: 'on-demand',
       data: 'own',
