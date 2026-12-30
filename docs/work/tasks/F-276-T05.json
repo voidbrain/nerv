@@ -11,7 +11,8 @@
     "Under the lanes, each account's limit: what is left, when it renews, and where the plan would run out. A block that does not fit is shown as waiting until the renewal, never as working. The forecast says what it is measured from, and says so when it cannot know",
     "An agent paid by use shows its price limit on the block; without one it cannot be saved",
     "The same plan by a sentence: it is drawn as blocks not yet saved, and nothing starts before Save. One Save approves what is drawn; the picture says in words what that covers",
-    "What it does not repeat: which work an agent takes stays with the queues and the River; the picture says how a lane and a queue belong together, and what goes away (the length of a queue in its menu, the night lane of the calendar)",
+    "Owner, 2026-12-30: \"without telling what they do, would ner handle them?\" Yes, and that is the default: a lane with no task takes the next free step in the closing order that its agent may and can do, finishes it and takes the next. The block shows what it is on and what it would take next. The owner may narrow a lane to a project, an area or named steps. A lane with nothing it can do says why and gives its limit back",
+    "What it does not repeat: the choice of the next step is the one the queues use today, one code for both; the picture says how a lane and a queue belong together, and what goes away (the length of a queue in its menu, the night lane of the calendar)",
     "Made with parts from 🧱 Bricks; what is missing there is named. At 390 px it is a list with the same facts and actions; every drag has a way by keyboard and by touch",
     "Shown to the owner as one page; the owner's answer is written in the record"
   ],
