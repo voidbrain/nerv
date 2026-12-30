@@ -11,6 +11,8 @@ export interface FakeGhPr {
   diffs?: Record<string, string>;
   /** The steps in its project's backlog, on main. */
   steps?: Record<string, object>;
+  /** The steps as a commit has them, where they differ from main's. */
+  stepsAt?: Record<string, Record<string, object>>;
   [field: string]: unknown;
 }
 
@@ -74,7 +76,8 @@ export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): str
     return JSON.stringify({ verification: { risk: ['src/gate.ts'], documentation: ['docs/**'] } });
   const step = /\/tasks\/([^.]+)\.json/.exec(all)?.[1];
   if (step) {
-    const kept = prs.map((p) => p.steps?.[step]).find(Boolean);
+    const ref = /\?ref=([^ ]+)/.exec(all)?.[1] ?? '';
+    const kept = prs.map((p) => p.stepsAt?.[ref]?.[step] ?? p.steps?.[step]).find(Boolean);
     if (!kept) throw Object.assign(new Error('Command failed: gh'), { stderr: 'gh: Not Found (HTTP 404)' });
     return JSON.stringify(kept);
   }
