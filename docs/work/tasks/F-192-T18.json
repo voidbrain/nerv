@@ -9,7 +9,13 @@
     "Left by the independent reading of #3121 and #3119, 2026-12-30; a failing test first for each",
     "Whether a pull request conflicts can be not known yet on GitHub: it is said as not known and read again, never as no conflict",
     "A draft of a finished job whose only red check is one known to be unsteady gets that check's one new start before the keeper finds it",
-    "A run on main that NERV starts again takes the place of no other run of that workflow that waits, one started by hand included (B-649)"
+    "A run on main that NERV starts again takes the place of no other run of that workflow that waits, one started by hand included (B-649)",
+    "A draft with a cancelled check has somebody: it is read as not known and its check started again, or the keeper finds it; today nobody has it",
+    "A held draft that changes only records says what makes it ready next",
+    "No independent reader left for a pull request for a day is a finding of the project keeper",
+    "A second failing workflow of the same commit that was queued again is not known, never red or green (#3119)",
+    "The note that NERV started a run again is written only once GitHub took the start (#3119)",
+    "The table main_restarts has its name in docs/entities.json (#3119)"
   ],
   "dependsOn": [
     "F-192-T17"
@@ -32,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "agentHours": 3
   },
   "category": "code",
   "areas": [
