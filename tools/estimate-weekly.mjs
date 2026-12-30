@@ -129,8 +129,13 @@ function main(argv) {
         : openPullRequest(p, own, join(o.clones, `${project}.git`));
     return { project, before, after, changed: lines.length, few, ...said };
   });
+  // A project NERV works in whose clone is not there was not read: it is named, never left out.
+  const none = { before: 0, after: 0, changed: 0, few: 0, pr: null };
+  const why = 'its clone in the live index was not read';
+  for (const project of may)
+    if (project && !(project in p.commits)) projects.push({ project, ...none, doubt: 'failed', why });
   const { at, digest, samples, commits } = p;
-  console.log(JSON.stringify({ at, digest, samples, commits, projects }));
+  console.log(JSON.stringify({ at, digest, samples, index: all.index, commits, projects }));
 }
 
 try {
