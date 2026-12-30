@@ -327,7 +327,7 @@ const LATE_PLAN_HOURS = 3;
 const OUTCOME_LATE_MS = 2 * HOUR;
 const WITHOUT_OUTCOME =
   'SELECT min(f.since) AS since FROM keeper_findings f LEFT JOIN keeper_outcomes o ON o.project = f.project AND ' +
-  'o.kind = f.kind AND o.subject = f.subject AND o.cleared IS NULL WHERE o.project IS NULL AND f.since < ?';
+  "o.kind = f.kind AND o.subject = f.subject AND o.cleared IS NULL WHERE o.project IS NULL AND f.project NOT LIKE '%:%' AND f.since < ?";
 const NOT_BROUGHT =
   "SELECT min(at) AS since FROM keeper_outcomes WHERE outcome = 'owner' AND told IS NULL AND cleared IS NULL AND at < ?";
 
