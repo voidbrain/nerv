@@ -19,6 +19,7 @@ import {
   type LandGreenResult,
   type LanderLike,
 } from '../src/queue-land.ts';
+import { PrReviews } from '../src/pr-reviews.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { Lander } from '../src/lander.ts';
@@ -29,6 +30,10 @@ import { QueueSupervisor, type QueueSupervisorDeps, type StartStepReply } from '
 /** A process whose command line names merge-when-green, as a lander outside NERV. */
 const fakeLander = () =>
   spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)', 'merge-when-green'], { stdio: 'ignore' });
+
+/** The end of a fake `gh` program: what it answers of the PRs in a file (test/fixtures/gh-prs.ts). */
+const answers = (prs: string) =>
+  `import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).href)}).then((gh) => process.stdout.write(gh.ghAnswer(JSON.parse(require('node:fs').readFileSync(${JSON.stringify(prs)}, 'utf8')), a)));`;
 
 const sha = (n: number) => String(n).padStart(40, '0');
 const pr = (
@@ -398,8 +403,7 @@ describe('B-441-T12 the join: Runtime → queue.landGreen → Store', { skip: pr
         `#!/usr/bin/env node
 const a = process.argv.slice(2);
 if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8'));
-else if (a[0] === 'api' && a[1] === 'user') process.stdout.write('voidbrain\\n');
-else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
+else ${answers(join(home, 'prs.json'))}
 `,
       );
       chmodSync(join(bin, 'gh'), 0o755);
@@ -413,6 +417,16 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
         join(home, 'config.json'),
         JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
       );
+      // B-472: what lands is what NERV had read, not what a comment says.
+      const db = new DatabaseSync(databasePath(home));
+      const reviews = new PrReviews(db);
+      const row = reviews.ask(
+        { repo: 'alpha', pr: 1, head: sha(1), base: 'main', class: 'design', builders: [] },
+        new Date(),
+      );
+      reviews.begins(row.id, { reader: 'r', model: 'claude-opus-5-5', why: 'invented' }, new Date());
+      reviews.says(row.id, 'r', { verdict: 'APPROVE', findings: [], tokens: 1 }, new Date());
+      db.close();
       const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
       const child = fakeLander();
       try {
@@ -454,7 +468,7 @@ describe('B-540 a slow PR list', { skip: process.platform === 'win32' }, () => {
       `#!/usr/bin/env node
 const a = process.argv.slice(2);
 if (a[0] === 'pr' && a[1] === 'list') setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify([pr(8)]))}), 5500);
-else process.stdout.write('voidbrain\\n');
+else ${answers(join(home, 'prs.json'))}
 `,
     );
     chmodSync(join(bin, 'gh'), 0o755);
@@ -466,6 +480,7 @@ else process.stdout.write('voidbrain\\n');
       join(home, 'config.json'),
       JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: home, defaultBranch: 'main' }] }),
     );
+    writeFileSync(join(home, 'prs.json'), JSON.stringify([pr(8)]));
     const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
     try {
       await runtime.ready();

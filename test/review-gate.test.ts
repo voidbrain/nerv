@@ -151,7 +151,7 @@ describe('F-241-T06 what may land', () => {
 
   it('records and mechanical changes land with no review, unless one asked for changes', async () => {
     assert.equal(await world({ files: ['docs/work/a.md'] }).why(), null);
-    assert.equal(await world({ files: ['test/a.test.ts'] }).why(), null);
+    assert.equal(await world({ files: ['package-lock.json'] }).why(), null);
     assert.equal(
       await world({ files: ['docs/work/a.md'], comments: [comment('CHANGES', HEAD)] }).why(),
       'changes requested',
@@ -191,7 +191,7 @@ describe('F-241-T06 what may land', () => {
     const branch = { headRefName: 'coding/f-050-t01-d5fbc99d' };
     const steps = { 'F-050-T01': { status: 'planned', dependsOn: ['F-050-T02'], effort: {} }, 'F-050-T02': his };
     const marked = { body: 'Invented.\n\nWaits for the owner: is the draft right?' };
-    for (const more of [{ ...branch, steps }, marked, { ...marked, files: ['test/a.test.ts'] }]) {
+    for (const more of [{ ...branch, steps }, marked, { ...marked, files: ['package-lock.json'] }]) {
       const w = world(more);
       w.read('APPROVE');
       assert.match((await w.why())!, /^waits for the owner's answer: /);
