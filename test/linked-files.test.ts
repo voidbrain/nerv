@@ -201,6 +201,7 @@ test('a link of Markdown whose words are another address says where it leads', (
     assert.equal(drawn(plain).includes('('), false, plain);
   for (const words of ['The plan, part 2 (B-647)', 'Don’t', '“The plan”', 'and/or', 'Perché no?', '計画', 'תוכנית'])
     assert.equal(drawn(`[${words}](https://away.example)`), words);
+  assert.equal(drawn("[Don't](https://away.example)"), 'Don&#39;t', 'escaped, and no address');
   // Words made to look like an address.
   for (const words of [
     ...['bank\uFF0Eexample', 'bank\u2024example', 'ba\u200Bnk', 'bank\u3002example', 'bank\uA4F8example'],
