@@ -33,6 +33,7 @@ Permanent reference of every periodic review, automated health check, and recurr
 | Cost per month activity | Monthly | NERV (`project_health` activity, work-usage ledger) | Summary spend figure vs owner limit | Once per solution |
 | Gauntlet pack runs (Italian cases included) | Per release / scheduled | NERV (`.harness.json` `evaluations`), packs in Gauntlet | Evaluation evidence + Summary | Once per solution, in NERV |
 | Keeper of the machine (load, disk, age of the backups) | Every hour | NERV (`src/machine-keeper.ts`) | Health, "Load, disk, backups and restores" | Once per base |
+| Updater (which version runs, against main) | Every hour | NERV (`src/updater-role.ts`, [Updates](guides/updates.md)) | Health, "Versions that run" | Once per solution |
 | Restore drill | 30 days (`backup.drillDays`) | NERV (`src/restore-drill.ts`, [Backups](guides/backups.md)) | Health; `restore-drills.json` | Once per base; a copy off the machine by the owner |
 | Night-run review (what the night queue did) | Daily / after night batch | NERV (Workshop night lane) | Workshop Summary / Today card | Once per solution, in NERV |
 | Device checks (phone, hardware) | Per relevant change | Each project with hardware/devices (NERV, Grover, FPVBuddy) | Owner check steps | Per project |

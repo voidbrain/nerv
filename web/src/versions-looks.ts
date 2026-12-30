@@ -2,8 +2,9 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { BxAlert, BxDisclosure } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import type { UnitView } from '../../src/updater-role.ts';
+import { ageCell } from './age-cell.ts';
 import { Language } from './language.ts';
-import { agoCell, lookCell } from './looks-cells.ts';
+import { lookCell } from './looks-cells.ts';
 import { LOOKS_WORDS } from './looks-words.ts';
 import { Session } from './session.ts';
 import { VERSIONS_WORDS } from './versions-words.ts';
@@ -124,8 +125,8 @@ export class VersionsLooks {
           state: lookCell(u.look.state, language),
           running: short(u.running),
           newest: short(u.newest),
-          behind: u.behind ? agoCell(u.behind, this.now(), language) : w.current,
-          last: agoCell(u.look.at, this.now(), language),
+          behind: u.behind ? ageCell(u.behind, this.now(), language, LOOKS_WORDS[language]) : w.current,
+          last: ageCell(u.look.at, this.now(), language, LOOKS_WORDS[language]),
           update: this.updateText(u),
           allowed: u.allowed ? w.yes : w.no,
           act: { kind: 'actions', actions },

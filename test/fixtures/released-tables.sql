@@ -529,6 +529,7 @@ CREATE TABLE threads(
   subject TEXT NOT NULL UNIQUE,
   labels TEXT NOT NULL DEFAULT '{}',
   created TEXT NOT NULL);
+CREATE TABLE updater_runs(id INTEGER PRIMARY KEY,unit TEXT NOT NULL,"from" TEXT NOT NULL,"to" TEXT NOT NULL,state TEXT NOT NULL,at TEXT NOT NULL,arrived TEXT,ended TEXT,why TEXT);
 CREATE TABLE watch_cursors(trigger_id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,sequence INTEGER NOT NULL);
 CREATE TABLE watch_notices(id TEXT PRIMARY KEY,sortie_id TEXT NOT NULL REFERENCES sorties(id),message TEXT NOT NULL,delivery_id TEXT UNIQUE REFERENCES deliveries(id));
 CREATE TABLE watch_runs(trigger_id TEXT NOT NULL,slot TEXT NOT NULL,sortie_id TEXT NOT NULL UNIQUE REFERENCES sorties(id),request TEXT NOT NULL,max_steps INTEGER NOT NULL,definition TEXT NOT NULL,state TEXT NOT NULL,created TEXT NOT NULL,started TEXT,finished TEXT,PRIMARY KEY(trigger_id,slot));

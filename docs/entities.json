@@ -4257,6 +4257,21 @@
       ]
     },
     {
+      "id": "unit-version",
+      "what": "Which commit of each app and service runs, which is on main and passed, and how each update ended",
+      "truth": "NERV SQLite updater_runs and keeper_proofs (F-256-T18); the permission is updatePolicy.targets in config.json",
+      "module": "src/updater-role.ts (Updater), src/updater-units.ts",
+      "repeats": [],
+      "proposal": "Keep: the one reader. The Health section takes it from here.",
+      "file": "src/updater-role.ts",
+      "names": [
+        "Unit",
+        "UnitView",
+        "UpdateRun",
+        "Updater"
+      ]
+    },
+    {
       "id": "restore-drill",
       "what": "The last tried restore of each backup, with the check sum of the file it was made of",
       "truth": "restore-drills.json in the data home (F-136-T02)",
