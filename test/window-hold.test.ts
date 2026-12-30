@@ -95,7 +95,8 @@ describe('F-268-T07 the rule', () => {
       assert.deepEqual(windowUse('claude', [reading([session(10, until), week(89.9, renews)])], NOW), {
         state: 'free',
       });
-      assert.deepEqual(windowUse('claude', [reading([session(10, until), week(97, renews)])], NOW + 49 * HOUR), {
+      const soon = iso(NOW + 22 * HOUR);
+      assert.deepEqual(windowUse('claude', [reading([session(10, until), week(97, soon)])], NOW + 23 * HOUR), {
         state: 'free',
       });
     });

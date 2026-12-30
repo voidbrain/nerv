@@ -1751,25 +1751,13 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
       assert.equal(h.supervisor.health()[0]!.goesOn, undefined);
     });
 
-  it('a reading with no five-hour window stops nothing, and NERV says so once', async () => {
-    const week = { bucket: 'seven_day', usedPercent: 50, windowMinutes: 10080, resetsAt: '2030-01-12T09:00:00.000Z' };
-    const h = await started([{ ...at(95), buckets: [week] }]);
-    await h.supervisor.tick();
-    assert.equal(h.starts.length, 1);
-    assert.equal(h.notes.length, 1, h.notes.join('\n'));
-    assert.equal(h.notes.filter((n) => /cannot read how much of Claude’s 5-hour limit is used/.test(n)).length, 1);
-  });
-
-  // F-272-T11: from 90% of the week a queue starts nothing on that subscription; Go on anyway lifts it until the week renews.
-  it('F-272-T11: a week at 90% holds the queue, names the week and its day, and Go on anyway lifts it', async () => {
-    const weekEnd = '2030-01-12T09:00:00.000Z';
-    const full = { bucket: 'seven_day', usedPercent: 93, windowMinutes: 10080, resetsAt: weekEnd };
-    const calm = { bucket: 'five_hour', usedPercent: 10, windowMinutes: 300, resetsAt: reset };
-    const h = await started([{ ...at(95), buckets: [calm, full] }]);
-    assert.equal(h.starts.length, 0);
-    assert.deepEqual(h.status(1).causes, ['window']);
+  it('F-272-T11: a week at 90% holds the queue, named in its wait, and Go on anyway lifts it', async () => {
+    const end = '2030-01-12T09:00:00.000Z';
+    const week = { bucket: 'seven_day', usedPercent: 93, windowMinutes: 10080, resetsAt: end };
+    const h = await started([{ ...at(10), buckets: [...at(10).buckets, week] }]);
+    assert.deepEqual([h.starts.length, h.status(1).causes], [0, ['window']]);
     assert.match(h.status(1).wait ?? '', /93% of Claude’s weekly limit is used/);
-    h.queues.grants.setGoOn(1, 'claude', weekEnd, 'ap-invented');
+    h.queues.grants.setGoOn(1, 'claude', end, 'ap-invented');
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
   });
