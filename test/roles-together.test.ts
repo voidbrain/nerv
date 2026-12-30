@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import type { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { atWork, atWorkText, clash, placesView, repairClash, reviewRoom } from '../src/at-work.ts';
+import { atWork, atWorkText, clash, placesView, repairClash, reviewRoom, updaterHas } from '../src/at-work.ts';
 import { EvaJobs, EvaLockedError } from '../src/eva-jobs.ts';
 import { neighboursOf } from '../src/job-neighbours.ts';
 import { jobWaitText } from '../src/job-rules.ts';
@@ -341,4 +341,20 @@ test('the pull request of a repair passes the review gate like any other', async
   w.reads('alpha', 30, 'APPROVE');
   assert.equal((await gate.mayLand('alpha', 30, true)).verdict, 'APPROVE');
   assert.match((await gate.mayLand('project-harness', 30, true)).why!, /its own review/);
+});
+
+test('a service that the updater looks after is no finding; one whose update failed is', async () => {
+  const w = world();
+  assert.equal(updaterHas(w.db, 'oven'), false, 'nobody looks after it yet');
+  const role = updater(w.db, []);
+  for (const at of [ago(1), new Date()]) {
+    w.store.watchPoll(at);
+    await role.tick(at);
+  }
+  assert.equal(updaterHas(w.db, 'oven'), true);
+  assert.equal(updaterHas(w.db, 'oven', new Date(Date.now() + 4 * HOUR)), false, 'it stopped looking');
+  await role.once('oven');
+  assert.equal(updaterHas(w.db, 'oven'), true, 'it updates it now');
+  w.db.exec("UPDATE updater_runs SET state='failed'");
+  assert.equal(updaterHas(w.db, 'oven'), false);
 });

@@ -16,6 +16,9 @@ export interface AtWork {
   pr: number | null;
 }
 
+/** The updater looks every hour; two looks may be missed. */
+const UPDATER_READS_MS = 3 * 60 * 60_000;
+
 /** At most this many repairs at once, one a project: the owner's own work goes on beside them. */
 export const REPAIRS_AT_ONCE = 3;
 /** Readers at once. */
@@ -91,6 +94,19 @@ function givenToLander(db: DatabaseSync, repo: string, pr: number): AtWork | nul
     has(db, 'landings') &&
     db.prepare("SELECT 1 FROM landings WHERE repo=? AND pr=? AND state IN ('waiting','running')").get(repo, pr);
   return row ? { who: 'lander', repo, pr } : null;
+}
+
+/**
+ * The updater answers for a service: it read it in the last hours and its last update did not fail. What it waits for (the
+ * owner's yes, running work) is said by its own look; only a failed update is work for a repair.
+ */
+export function updaterHas(db: DatabaseSync, project: string, now = new Date()): boolean {
+  if (!has(db, 'keeper_readings') || !has(db, 'updater_runs')) return false;
+  const read = db
+    .prepare('SELECT 1 FROM keeper_readings WHERE project=? AND unread IS NULL AND at>?')
+    .get(`unit:${project}`, new Date(now.getTime() - UPDATER_READS_MS).toISOString());
+  const last = db.prepare('SELECT state FROM updater_runs WHERE unit=? ORDER BY id DESC LIMIT 1').get(project);
+  return !!read && last?.['state'] !== 'failed' && last?.['state'] !== 'back';
 }
 
 /** Why a pull request is not read now: somebody has it, or no place is free. */
