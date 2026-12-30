@@ -367,12 +367,22 @@ const estimator: Rounds = () =>
         if (refuses('the live index or a clone')) throw new Error('invented: no answer');
         const index = !refuses('the hours before');
         const [doubt, why] = refuses('GitHub') ? (['failed', 'invented: HTTP 502'] as const) : [null, null];
-        const alpha = { project: 'alpha', before: 9, after: 8, changed: 2, few: 0, doubt, why, pr: null };
+        const alpha = { project: 'alpha', before: 9, after: 8, changed: 2, few: 0, doubt, why, pr: null, taken: 0 };
         const at = new Date(now).toISOString();
-        return { at, digest: 'a', samples: 9, index, commits: { alpha: sha(1) }, projects: [alpha] };
+        return {
+          at,
+          digest: 'a',
+          samples: 9,
+          index,
+          commits: { alpha: sha(1) },
+          projects: [alpha],
+          todo: [],
+          fetched: { alpha: at },
+        };
       },
       () => 'UTC',
       async () => void (told = true),
+      () => null,
     );
     const clock = new Schedules(db);
     const free = { mainBase: true, billing: 'subscription', subscriptionShare: null, apiDaySpentUsd: 0, apiDayUsd: 0 };

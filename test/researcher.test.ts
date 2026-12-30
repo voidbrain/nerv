@@ -43,8 +43,7 @@ const note = (project: string, more: Partial<Note> = {}): Note => ({
 });
 
 type Round = (project: string, signal?: AbortSignal, used?: (tokens: number | null) => void) => Promise<Note>;
-function researcher(round: Round = async (p) => note(p)) {
-  const db = new DatabaseSync(':memory:');
+function researcher(round: Round = async (p) => note(p), db = new DatabaseSync(':memory:')) {
   const schedules = new Schedules(db);
   const settings = { ...RESEARCH_OFF, timeZone: 'UTC' };
   const rounds: [project: string, since: string, seen: string[]][] = [];
@@ -421,3 +420,22 @@ for (const [how, asked, want] of [
     assert.match(rows[0]!.failed!, want);
     assert.equal(r.state(after(1)).shown, 'off');
   });
+
+test('a round that NERV’s stop cut off is not paid again: it has failed, and the next day is a new one', async () => {
+  const first = researcher(() => new Promise(() => {}));
+  first.settings.on = true;
+  await first.day(START);
+  void first.day(after(1));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(first.rounds.length, 1);
+  const again = researcher(undefined, first.db);
+  again.settings.on = true;
+  const soon = new Date(after(1).getTime() + 60_000);
+  await again.day(soon);
+  assert.equal(again.rounds.length, 0);
+  const { shown, why } = again.state(soon);
+  assert.deepEqual([shown, why], ['failed', 'NERV stopped while it worked']);
+  await again.day(after(2));
+  assert.equal(again.rounds.length, 1);
+  first.settings.on = false; // its round ends
+});

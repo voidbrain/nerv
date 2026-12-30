@@ -9,9 +9,11 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,9 +30,9 @@ const COUNTED =
 
 /**
  * relay: five closed bugs of 2 h that took half an hour each; one open bug, first 2 h, and one feature nobody can compare.
- * @param {import('node:test').TestContext} t @param {{ basis?: string, hours?: number, feature?: number }} [o]
+ * @param {import('node:test').TestContext} t @param {{ basis?: string, hours?: number, feature?: number, started?: boolean }} [o]
  */
-function world(t, { basis = COUNTED, hours = 0.6, feature = 5 } = {}) {
+function world(t, { basis = COUNTED, hours = 0.6, feature = 5, started = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-weekly-'));
   const clones = join(root, 'clones');
   const work = join(root, 'relay');
@@ -71,12 +73,28 @@ function world(t, { basis = COUNTED, hours = 0.6, feature = 5 } = {}) {
     CREATE TABLE queue_step_briefs(queue, batch, step, brief)`);
   ix.exec('CREATE TABLE merged_prs(repo, number, merged_at, created_at)');
   ix.exec('CREATE TABLE step_hours(repo, id, baseline_agent_hours, hours_before)');
+  ix.exec('CREATE TABLE fetches(repo PRIMARY KEY, fetched_at, error)');
+  ix.prepare('INSERT INTO fetches VALUES(?,?,NULL)').run('relay', new Date().toISOString());
   t.after(() => {
     db.close();
     ix.close();
     rmSync(root, { recursive: true, force: true });
   });
   writeFileSync(join(work, 'docs/archive/reconciliation-2026.md'), '# Reconciliation log 2026\n');
+  // What a person's first write leaves in the project.
+  if (started) {
+    mkdirSync(join(work, 'docs/work/hours-reviews'));
+    const kept = {
+      proposal: 'd',
+      reader: 'Ada',
+      verdict: 'agree',
+      findings: ['x'],
+      project: 'relay',
+      before: 9,
+      after: 8,
+    };
+    writeFileSync(join(work, 'docs/work/hours-reviews/d.json'), JSON.stringify(kept));
+  }
   const ids = [1, 2, 3, 4, 5].map((n) => `B-001-T0${n}`);
   for (const id of ids) put(id, 'planned', 2);
   put('B-002-T01', 'planned', hours, { baselineAgentHours: 2, basis });
@@ -96,21 +114,37 @@ function world(t, { basis = COUNTED, hours = 0.6, feature = 5 } = {}) {
   mkdirSync(bin);
   const asked = join(root, 'asked.json');
   const open = join(root, 'open.json');
+  const report = join(root, 'report.json');
   writeFileSync(open, '[]');
   writeFileSync(
     join(bin, 'gh'),
     `#!${process.execPath}
-const fs = require('node:fs'), a = process.argv.slice(2);
-if (a[1] === 'list') process.stdout.write(fs.readFileSync(${JSON.stringify(open)}, 'utf8'));
-else if (fs.existsSync(${JSON.stringify(open)} + '.down')) { process.stderr.write('no network'); process.exit(1); }
-else { fs.writeFileSync(${JSON.stringify(asked)}, JSON.stringify(a)); console.log('https://github.com/team/relay/pull/41'); }
+const fs = require('node:fs'), a = process.argv.slice(2), open = ${JSON.stringify(open)};
+const does = (what) => fs.existsSync(open + '.' + what);
+/** The switch goes off while this is asked. */
+const off = (when) => does('off-' + when) && fs.writeFileSync(${JSON.stringify(join(root, 'config.json'))}, '{"autoEstimate":false}');
+if (a[0] === 'api') {
+  if (a[1].includes('.harness-claims.json') && does('claims')) process.stdout.write(fs.readFileSync(open + '.claims', 'utf8'));
+  else { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); }
+} else if (a[1] === 'list') {
+  const head = a.includes('--head') && a[a.indexOf('--head') + 1];
+  const none = { title: '', body: '', files: [], changedFiles: 0, isCrossRepository: false };
+  const list = JSON.parse(fs.readFileSync(open, 'utf8')).map((p) => ({ ...none, ...p }));
+  if (a.includes('--repo')) off('read');
+  process.stdout.write(JSON.stringify(list.filter((p) => !head || p.headRefName === head)));
+}
+else if (does('down')) { process.stderr.write('no network'); process.exit(1); }
+else { if (does('keep-report')) fs.copyFileSync(${JSON.stringify(report)}, ${JSON.stringify(`${report}.during`)}); fs.writeFileSync(${JSON.stringify(asked)}, JSON.stringify(a)); console.log('https://github.com/team/relay/pull/41'); }
 `,
   );
   chmodSync(join(bin, 'gh'), 0o755);
   const saved = join(root, 'proposal.json');
   const sources = ['--clones', clones, '--db', nerv, '--index', index];
+  const temp = join(root, 'temp');
+  mkdirSync(temp);
   const env = {
     ...process.env,
+    TMPDIR: temp,
     PATH: `${bin}${delimiter}${process.env.PATH}`,
     ...{ GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.invalid' },
     ...{ GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.invalid' },
@@ -118,12 +152,30 @@ else { fs.writeFileSync(${JSON.stringify(asked)}, JSON.stringify(a)); console.lo
   const node = (/** @type {string} */ tool, /** @type {string[]} */ ...args) =>
     spawnSync(process.execPath, [file(tool), ...sources, ...args], { encoding: 'utf8', env });
   const run = (projects = 'relay') => {
-    const ran = node('estimate-weekly.mjs', '--save', saved, '--open', projects);
+    const ran = node('estimate-weekly.mjs', '--home', root, '--report', report, '--save', saved, '--open', projects);
     assert.equal(ran.status, 0, ran.stderr);
     return JSON.parse(ran.stdout);
   };
   const branches = () => git(github, 'branch', '--format=%(refname:short)').trim().split('\n');
-  return { run, node, git, saved, asked, open, github, clone, branches, ix, db, work, put, publish };
+  return {
+    root,
+    temp,
+    report,
+    run,
+    node,
+    git,
+    saved,
+    asked,
+    open,
+    github,
+    clone,
+    branches,
+    ix,
+    db,
+    work,
+    put,
+    publish,
+  };
 }
 
 test('F-258-T10: no doubt: one pull request with the numbers, named in the log, and the clone of the index untouched', (t) => {
@@ -171,7 +223,8 @@ const nothing = (/** @type {ReturnType<typeof world>} */ w, /** @type {string} *
   assert.deepEqual(w.branches(), ['main']);
   assert.ok(!existsSync(w.asked), 'nothing was asked of GitHub');
 };
-test('F-258-T10: the first write is never automatic', (t) => nothing(world(t, { basis: 'Invented.' }), 'first'));
+test('F-258-T10: the first write is never automatic, also when a step has the sentence of another', (t) =>
+  nothing(world(t, { started: false }), 'first'));
 test('F-258-T10: more than a quarter of the hours changing is left to a person', (t) =>
   nothing(world(t, { hours: 1, feature: 0.25 }), 'much'));
 test('F-258-T10: a rise above the planned hours is left to a person', (t) => {
@@ -193,7 +246,7 @@ test('F-258-T10: it says whether the live index was the new one, also when nothi
 test('F-258-T10: a live index or a clone that cannot be read ends the run with an error, not with a result', (t) => {
   const w = world(t);
   const fails = () => {
-    const ran = w.node('estimate-weekly.mjs', '--save', w.saved, '--open', 'relay');
+    const ran = w.node('estimate-weekly.mjs', '--home', w.root, '--save', w.saved, '--open', 'relay');
     assert.notEqual(ran.status, 0);
     assert.equal(ran.stdout, '');
     assert.notEqual(ran.stderr.trim(), '');
@@ -217,7 +270,7 @@ test('F-258-T10: a project without a clone is named as not read, never left out'
 test('F-258-T10: a project the live index counts and has no clone of ends the run with its name, and nothing is opened', (t) => {
   const w = world(t);
   w.ix.exec("INSERT INTO step_hours VALUES('kettle','B-001-T01',NULL,NULL)");
-  const ran = w.node('estimate-weekly.mjs', '--save', w.saved, '--open', 'relay');
+  const ran = w.node('estimate-weekly.mjs', '--home', w.root, '--save', w.saved, '--open', 'relay');
   assert.notEqual(ran.status, 0);
   assert.equal(ran.stdout, '');
   assert.match(ran.stderr, /kettle/);
@@ -265,4 +318,115 @@ test('F-258-T10: a project NERV may not work in, and one with nothing to change,
   assert.deepEqual(w.branches(), ['main']);
   const same = world(t, { hours: 0.5 });
   assert.deepEqual([same.run().projects[0].changed, same.branches()], [0, ['main']]);
+});
+
+const config = (/** @type {ReturnType<typeof world>} */ w, /** @type {boolean} */ on) =>
+  writeFileSync(join(w.root, 'config.json'), JSON.stringify({ autoEstimate: on }));
+test('F-258-T10: switched off after the program started: nothing is pushed', (t) => {
+  const w = world(t);
+  config(w, false);
+  nothing(w, 'off');
+  // While GitHub is asked, just before the push.
+  config(w, true);
+  writeFileSync(`${w.open}.off-read`, '');
+  nothing(w, 'off');
+});
+test('F-258-T10: switched off between the push and the pull request: the branch goes again, and none is opened', (t) => {
+  const w = world(t);
+  // GitHub's own side turns it off when the branch arrives.
+  const hook = join(w.github, 'hooks/post-receive');
+  writeFileSync(
+    hook,
+    `#!/bin/sh\necho '{"autoEstimate":false}' > '${join(w.root, 'config.json')}'\necho x >> '${w.root}/pushes'\n`,
+  );
+  chmodSync(hook, 0o755);
+  nothing(w, 'off');
+  assert.equal(readFileSync(join(w.root, 'pushes'), 'utf8').trim().split('\n').length, 2, 'pushed, and taken away');
+});
+test('F-258-T10: a switch that cannot be read is not on', (t) => {
+  const w = world(t);
+  writeFileSync(join(w.root, 'config.json'), '{"autoEst');
+  nothing(w, 'failed');
+});
+
+/** Each way in which somebody can be on the open bug. @type {[string, (w: ReturnType<typeof world>) => void][]} */
+const WORK = [
+  [
+    'a run that has not ended',
+    (w) =>
+      w.db.exec(
+        "INSERT INTO coding_runs(run_id,job_id,repo_id,agent,step_id,started,state,result) VALUES('r9','j9','relay','claude','B-002-T01','2030-03-10T10:00:00.000Z','running','running')",
+      ),
+  ],
+  [
+    'a live claim',
+    (w) =>
+      writeFileSync(
+        `${w.open}.claims`,
+        JSON.stringify({
+          claims: [{ task: 'B-002-T01', owner: 'Ada', state: 'active', expires: Date.now() + 3_600_000 }],
+        }),
+      ),
+  ],
+  [
+    'an open pull request',
+    (w) => writeFileSync(w.open, '[{"number":7,"title":"fix(B-002-T01): the lamp","headRefName":"ada/lamp"}]'),
+  ],
+];
+for (const [how, start] of WORK)
+  test(`F-258-T10: a step in work is left as it is, and counted: ${how}`, (t) => {
+    const w = world(t);
+    start(w);
+    const [relay] = w.run().projects;
+    assert.deepEqual([relay.pr, relay.doubt, relay.taken, relay.changed], [null, null, 1, 1]);
+    assert.deepEqual(w.branches(), ['main']);
+    // The proposal holds it still: code makes the same again whatever is at work.
+    assert.equal(JSON.parse(readFileSync(w.saved, 'utf8')).projects[0].lines.length, 1);
+    assert.equal(w.node('estimate-proposal.mjs', '--check', w.saved).status, 0);
+  });
+test('F-258-T10: a claim that ran out holds no step', (t) => {
+  const w = world(t);
+  const claims = [{ task: 'B-002-T01', owner: 'Ada', state: 'active', expires: Date.now() - 1000 }];
+  writeFileSync(`${w.open}.claims`, JSON.stringify({ claims }));
+  assert.equal(w.run().projects[0].pr, 41);
+});
+
+test('F-258-T10: what a run that was cut off left is cleared at the next start, and nothing else', (t) => {
+  const w = world(t, { hours: 0.5 });
+  const branch = (/** @type {string} */ name) => w.git(w.github, 'branch', name, 'main');
+  for (const day of ['03-03', '03-04']) branch(`estimate/new-hours-2030-${day}`);
+  branch('estimate/new-hours-by-ada');
+  writeFileSync(w.open, '[{"number":40,"headRefName":"estimate/new-hours-2030-03-04"}]');
+  for (const name of ['nerv-new-hours-old', 'nerv-new-hours-now', 'other-old']) mkdirSync(join(w.temp, name));
+  const old = new Date(Date.now() - 2 * 3_600_000);
+  for (const name of ['nerv-new-hours-old', 'other-old']) utimesSync(join(w.temp, name), old, old);
+  w.run();
+  assert.deepEqual(w.branches().sort(), ['estimate/new-hours-2030-03-04', 'estimate/new-hours-by-ada', 'main']);
+  assert.deepEqual(readdirSync(w.temp).sort(), ['nerv-new-hours-now', 'other-old']);
+});
+
+test('F-258-T10: a pull request from a copy of somebody else does not hold ours', (t) => {
+  const w = world(t);
+  writeFileSync(w.open, '[{"number":40,"headRefName":"estimate/new-hours-2030-03-03","isCrossRepository":true}]');
+  assert.equal(w.run().projects[0].pr, 41);
+});
+
+test('F-258-T10: the report is whole after each project: a run that is cut off loses no number', (t) => {
+  const w = world(t);
+  writeFileSync(`${w.open}.keep-report`, '');
+  const said = w.run();
+  assert.deepEqual(said.todo, []);
+  assert.deepEqual(JSON.parse(readFileSync(w.report, 'utf8')), said);
+  // What stood there when the pull request was asked for: the proposal is made, and this project is still to do.
+  const during = JSON.parse(readFileSync(`${w.report}.during`, 'utf8'));
+  assert.deepEqual([during.digest, during.todo, during.projects], [said.digest, ['relay'], []]);
+});
+
+test('F-258-T10: it says how old each clone is, also when there is nothing to write', (t) => {
+  const w = world(t, { hours: 0.5 });
+  const at = '2030-01-01T00:00:00.000Z';
+  w.ix.prepare("UPDATE fetches SET fetched_at=?, error='no network'").run(at);
+  assert.deepEqual(w.run().fetched, { relay: at });
+  w.ix.exec('DROP TABLE fetches');
+  assert.deepEqual(w.run().fetched, { relay: null });
 });

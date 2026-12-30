@@ -219,17 +219,31 @@ test('F-256-T03: after days or weeks off, the latest missed run still runs late,
   );
 });
 
-test('F-256-T03: a run a restart cut off is interrupted, not repeated, and never holds the next ones', () => {
+test('F-256-T03: a run that a stop of NERV cut off has failed, is not begun again, and never holds the next ones', () => {
   const db = new DatabaseSync(':memory:');
   const s = new Schedules(db);
-  s.add({ name: 'Morning', job: request, when: daily('08:00'), timeZone: tz }, at('2027-06-01T12:00:00Z'));
-  assert.equal(s.tick(at('2027-06-02T06:00:00Z'), ctx)[0]!.outcome, 'started');
-  // NERV restarts: the run it had started is over.
-  const again = new Schedules(db);
-  assert.equal(again.interruptRuns(), 1);
-  assert.equal(again.runs()[0]!.state, 'interrupted');
-  assert.deepEqual(again.tick(at('2027-06-02T06:01:00Z'), ctx), []);
-  assert.equal(again.tick(at('2027-06-03T06:00:00Z'), ctx)[0]!.outcome, 'started');
+  const own = {
+    name: 'Round',
+    job: { kind: 'check', check: 'researcher' },
+    when: daily('08:00'),
+    timeZone: tz,
+  } as const;
+  s.keepOwn('nerv:round', own, at('2027-06-01T12:00:00Z'));
+  s.tick(at('2027-06-02T06:00:00Z'), ctx);
+  // NERV restarts before anybody began it: it is still to do.
+  const second = new Schedules(db);
+  assert.equal(second.begin('nerv:round').due.length, 1);
+  assert.equal(second.begin('nerv:round').due.length, 1, 'the one at work may try again');
+  // It restarts again, in the middle.
+  const third = new Schedules(db);
+  const { due, cut } = third.begin('nerv:round');
+  assert.deepEqual([due.length, cut.length], [0, 1]);
+  assert.deepEqual([third.runs()[0]!.state, third.begin('nerv:round').cut.length], ['failed', 0]);
+  assert.deepEqual(third.tick(at('2027-06-02T06:01:00Z'), ctx), []);
+  assert.equal(third.tick(at('2027-06-03T06:00:00Z'), ctx)[0]!.outcome, 'started');
+  assert.equal(third.begin('nerv:round').due.length, 1);
+  third.finishRun('nerv:round', third.runs()[1]!.slot, 'done');
+  assert.deepEqual([third.runs()[1]!.state, third.runs()[1]!.reason], ['done', null]);
 });
 
 test('F-256-T03: resuming a schedule that is not paused loses no missed run', () => {

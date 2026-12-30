@@ -4,9 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CodingJobHistory } from '../src/coding-job-history.ts';
@@ -72,9 +72,23 @@ function world(t) {
   });
   publish('relay');
   const saved = join(root, 'proposal.json');
+  // A stand-in for the GitHub CLI: its open pull requests are in a file, and nobody claims a step.
+  const bin = join(root, 'bin');
+  const open = join(root, 'open.json');
+  mkdirSync(bin);
+  writeFileSync(open, '[]');
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!${process.execPath}
+if (process.argv[2] === 'pr') process.stdout.write(require('node:fs').readFileSync(${JSON.stringify(open)}, 'utf8'));
+else { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); }
+`,
+  );
+  chmodSync(join(bin, 'gh'), 0o755);
   const run = (/** @type {string[]} */ ...args) =>
     spawnSync(process.execPath, [tool, '--clones', clones, '--db', nerv, '--index', index, ...args], {
       encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` },
     });
   const read = (/** @type {string} */ p, /** @type {string} */ id) => JSON.parse(readFileSync(file(p, id), 'utf8'));
   /** A review of the saved proposal, as another agent leaves it. @param {object} [more] */
@@ -101,7 +115,7 @@ function world(t) {
     assert.deepEqual(more, []);
     return JSON.parse(readFileSync(join(at, /** @type {string} */ (name)), 'utf8'));
   };
-  return { run, saved, read, folder, put, publish, db, ix, review, write, kept };
+  return { run, open, saved, read, folder, put, publish, db, ix, review, write, kept };
 }
 
 test('F-258-T10: it says old and new hours for each project, from how many steps and where, with no record IDs', (t) => {
@@ -295,4 +309,27 @@ test('F-258-T10: a step that moved since the proposal is not in the figures', (t
   const ran = w.write('relay', '--review', w.review({ largest: undefined }));
   assert.equal(ran.status, 0, ran.stderr);
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 3);
+});
+
+test('F-258-T10: a step in work is not written, by a person either, and an unread GitHub writes nothing', (t) => {
+  const w = world(t);
+  w.run('--save', w.saved);
+  rmSync(w.open);
+  const unread = w.write('relay', '--review', w.review());
+  assert.equal(unread.status, 2);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
+  const pr = {
+    number: 7,
+    title: 'fix(B-002-T01): the lamp',
+    body: '',
+    headRefName: 'ada/lamp',
+    files: [],
+    changedFiles: 0,
+  };
+  writeFileSync(w.open, JSON.stringify([pr]));
+  const ran = w.write('relay', '--review', w.review());
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /0 step files were written.*1 in work/);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
+  assert.equal(w.run('--check', w.saved).status, 0, 'what is at work changes no proposal');
 });

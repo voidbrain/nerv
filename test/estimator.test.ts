@@ -29,11 +29,18 @@ const week = (at: Date, more: Partial<WeekRun['projects'][number]> = {}): WeekRu
   samples: 238,
   index: true,
   commits: { relay: SHA },
-  projects: [{ project: 'relay', before: 20, after: 18, changed: 9, few: 2, doubt: null, why: null, pr: 41, ...more }],
+  projects: [
+    { project: 'relay', before: 20, after: 18, changed: 9, few: 2, doubt: null, why: null, pr: 41, taken: 0, ...more },
+  ],
+  todo: [],
+  fetched: { relay: at.toISOString() },
 });
 
-function estimator(run: (now: Date) => Promise<WeekRun>) {
-  const db = new DatabaseSync(':memory:');
+function estimator(
+  run: (now: Date) => Promise<WeekRun>,
+  left: (since: Date) => WeekRun | null = () => null,
+  db = new DatabaseSync(':memory:'),
+) {
   const schedules = new Schedules(db);
   let now = START;
   const told: WeekRun[] = [];
@@ -43,6 +50,7 @@ function estimator(run: (now: Date) => Promise<WeekRun>) {
     () => (runs++, run(now)),
     () => 'UTC',
     async (w) => void told.push(w),
+    left,
   );
   const times = (commit = true) =>
     readRoleTimes(db, { now, projects: ['relay'], commit: () => commit }).roles['estimator']!;
@@ -159,4 +167,66 @@ test('F-258-T10: what the owner reads: the project, the hours and why nothing wa
   assert.match(weekText(w, 'it'), /relay: restano 20 h, 18 h con le ore nuove\. .*prima volta/);
   assert.match(weekText(week(START), 'en'), /pull request #41/);
   assert.doesNotMatch(weekText(w, 'en'), /F-258|B-0/);
+});
+
+test('F-258-T10: a run that NERV’s stop cut off is not done again: what it left is kept and told', async () => {
+  const hangs = () => new Promise<WeekRun>(() => {});
+  const first = estimator(hangs);
+  await first.tick(START);
+  void first.tick(after(5));
+  // NERV starts again.
+  const cut = { ...week(after(5)), todo: ['lamp'] };
+  const again = estimator(
+    async (now) => week(now),
+    () => cut,
+    first.db,
+  );
+  await again.tick(after(5.01));
+  assert.equal(again.runs(), 0, 'its pull requests are not opened twice');
+  assert.equal(again.times().result, 'partly');
+  assert.match(again.times().why!, /^It was cut off; not done: lamp/);
+  assert.match(inLanguage(again.times().why!, 'it'), /^È stato interrotto; non fatti: lamp/);
+  assert.match(weekText(again.told[0]!, 'en'), /#41/, 'the number of its pull request is not lost');
+  await again.tick(after(12));
+  assert.equal(again.runs(), 1, 'the next week is a new one');
+  // It left nothing.
+  const second = estimator(hangs);
+  await second.tick(START);
+  void second.tick(after(5));
+  const none = estimator(
+    async (now) => week(now),
+    () => null,
+    second.db,
+  );
+  await none.tick(after(5.01));
+  assert.deepEqual([none.times().result, none.times().why], ['failed', 'NERV stopped while it worked']);
+});
+
+test('F-258-T10: clones that are old, or of an age nobody knows, are not a run in order', async () => {
+  for (const [at, en, it] of [
+    [
+      after(3).toISOString(),
+      /^The copy of relay in the live index is 48 h old/,
+      /^La copia di relay nell’indice ha 48 h/,
+    ],
+    [null, /^Nobody knows how old the copy of relay/, /^Non si sa quanto sia vecchia la copia di relay/],
+  ] as const) {
+    const e = estimator(async (now) => ({ ...week(now, { pr: null, changed: 0 }), fetched: { relay: at } }));
+    await e.tick(START);
+    await e.tick(after(5));
+    assert.equal(e.times().result, 'partly');
+    assert.match(e.times().why!, en);
+    assert.match(inLanguage(e.times().why!, 'it'), it);
+    assert.equal(e.told.length, 1);
+  }
+});
+
+test('F-258-T10: the owner reads how many steps were in work, that next week takes them, and the age of the copies', () => {
+  const w = week(START, { taken: 3 });
+  assert.match(weekText(w, 'en'), /3 steps in work were left as they are; next week takes them\./);
+  assert.match(weekText(w, 'it'), /3 passi in corso sono rimasti com’erano; li prende la prossima settimana\./);
+  assert.match(weekText(week(START, { taken: 1 }), 'en'), /1 step in work was left as it is/);
+  assert.match(weekText(week(START, { pr: null, taken: 1 }), 'en'), /relay/);
+  assert.match(weekText({ ...w, fetched: { relay: after(-0.1).toISOString() } }, 'en'), /at most 3 h old/);
+  assert.match(weekText(week(START, { pr: null, doubt: 'off' }), 'en'), /switched off/);
 });

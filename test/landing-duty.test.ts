@@ -176,6 +176,25 @@ describe('F-192-T06 what lands by itself', () => {
     assert.deepEqual(w.repairs, [], 'a missing review is no failure to repair');
   });
 
+  it('new hours wait while their switch is off, asked for before it or not, and land when it is on again', async () => {
+    const w = world([pull(1, { branch: 'estimate/new-hours-2030-03-04' }), pull(2)]);
+    w.read(1, 'APPROVE');
+    w.read(2, 'APPROVE');
+    assert.equal(await w.deps.autoRefusal!('alpha', 1, sha(1), 'review'), null);
+    w.now.hours = false;
+    // One that the lander had already been given.
+    assert.match(String(await w.deps.autoRefusal!('alpha', 1, sha(1), 'review')), /switched off/);
+    await w.round([1, 2]);
+    assert.deepEqual(w.landed(), [[2, 'merged', 'review']]);
+    assert.match(w.words()[1]!, /new hours are switched off/);
+    w.now.hours = true;
+    await w.round([1]);
+    assert.deepEqual(
+      w.landed().find((l) => l[0] === 1),
+      [1, 'merged', 'review'],
+    );
+  });
+
   it('a pull request of the harness never lands by itself, reviewed or not', async () => {
     const w = world([pull(1), closing(2)].map((p) => ({ ...p, from: 'voidbrain/project-harness' })));
     w.read(1, 'APPROVE');
