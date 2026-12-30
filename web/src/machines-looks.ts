@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { BxAlert, BxDisclosure } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
-import type { MachineView } from '../../src/machine-keeper.ts';
+import type { MachineView } from '../../src/looks-view.ts';
 import { ageCell } from './age-cell.ts';
 import { Language } from './language.ts';
 import { lookCell } from './looks-cells.ts';

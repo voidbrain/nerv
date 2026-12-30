@@ -8,7 +8,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { HeardUsage } from './kaji-link.ts';
 import { KeeperStore, type Found, type KeeperScope, type Reading } from './keeper.ts';
-import { HourlyLook, KeeperProofs, type LookView } from './keeper-proofs.ts';
+import { HourlyLook, KeeperProofs } from './keeper-proofs.ts';
+import type { MachineView } from './looks-view.ts';
 import { drillDue, drillTrouble, goodBackup, OFF_HOST, type DataFolder, type Drill } from './restore-drill.ts';
 
 export const MACHINE_KINDS = ['machine-load', 'machine-disk', 'machine-backups', 'machine-restore'] as const;
@@ -61,12 +62,6 @@ export interface MachineSources {
   /** Tries the restores that are due, in a process of its own. */
   drill(): Promise<void>;
   drillDays(): number;
-}
-
-export interface MachineView {
-  base: string;
-  here: boolean;
-  looks: LookView[];
 }
 
 const ok: Reading = { found: [] };

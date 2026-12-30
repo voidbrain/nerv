@@ -1,4 +1,4 @@
-import type { MachineView } from './machine-keeper.ts';
+import type { MachineView } from './looks-view.ts';
 import type { StoreApi } from './runtime.ts';
 import { checkRevisionSkew } from './build.ts';
 import type { DocumentStore } from './documents.ts';

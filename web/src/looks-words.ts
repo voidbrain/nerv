@@ -1,4 +1,4 @@
-import type { LookState } from '../../src/keeper-proofs.ts';
+import type { LookState } from '../../src/looks-view.ts';
 
 /** F-256-T19: the words of what the keepers of this machine last read, shared by their tables on the Health card. */
 export interface LooksWords {

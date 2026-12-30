@@ -1,5 +1,5 @@
 import type { TableCell } from '@voidbrain/bricks/patterns';
-import type { LookState } from '../../src/keeper-proofs.ts';
+import type { LookState } from '../../src/looks-view.ts';
 import { LOOKS_WORDS } from './looks-words.ts';
 
 /** F-256-T19: the state of a look in words beside an icon; only `ok` is green. */
