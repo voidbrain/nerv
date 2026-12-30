@@ -10,7 +10,7 @@ import { inClone, mainOf } from './keeper-clones.ts';
 import type { Reading } from './keeper.ts';
 
 /** The service of each project that runs one here. */
-const SERVICES: Record<string, string> = { coordinator: 'io.voidbrain.coordinator-index', nerv: 'io.nerv.agent' };
+export const SERVICES = { coordinator: 'io.voidbrain.coordinator-index', nerv: 'io.nerv.agent' } as const;
 
 export interface RunningService {
   folder: string;
@@ -27,7 +27,10 @@ const ask = async (program: string, args: string[]) =>
   ).stdout;
 
 export async function runningService(project: string): Promise<RunningService> {
-  const said = await ask('launchctl', ['print', `gui/${process.getuid?.()}/${SERVICES[project]}`]);
+  const said = await ask('launchctl', [
+    'print',
+    `gui/${process.getuid?.()}/${SERVICES[project as keyof typeof SERVICES]}`,
+  ]);
   const folder = /^\tworking directory = (.+)$/m.exec(said)?.[1];
   const pid = /^\tpid = (\d+)$/m.exec(said)?.[1];
   if (!folder || !pid) throw new Error('its service does not run');
@@ -37,7 +40,7 @@ export async function runningService(project: string): Promise<RunningService> {
 }
 
 /** The commit a folder held at a time; null when its history does not reach back that far. */
-async function heldAt(folder: string, at: Date): Promise<string | null> {
+export async function heldAt(folder: string, at: Date): Promise<string | null> {
   const history = await ask('git', ['-C', folder, 'reflog', 'show', 'HEAD', '--format=%H %gd', '--date=unix']);
   for (const line of history.split('\n')) {
     const m = /^([0-9a-f]{40}) HEAD@\{(\d+)\}$/.exec(line);

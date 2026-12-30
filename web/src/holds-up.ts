@@ -20,6 +20,7 @@ import { lateCardNote, lateMax, lateStep, type Late } from '../../src/late-step.
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
+import { noDateText } from './measured-words.ts';
 
 /**
  * F-275-T02: what the picked step's longer time moves, from its panel's slider to the cards of its chain: the answer of
@@ -57,15 +58,19 @@ export class LateNotes {
         <ul>
           @for (a of lines(); track a.ref) {
             <li data-testid="hu-area" [attr.data-area]="a.ref">
-              <strong>{{ a.title }}</strong
-              >,
-              <span data-testid="hu-date">{{ a.date }}</span
-              >:
-              @if (a.room) {
-                <span data-testid="hu-room">{{ a.room }}</span
-                >.
+              @if (noDate()) {
+                <strong>{{ a.title }}.</strong>
               } @else {
-                <span class="hu-muted">{{ t().huReading }}</span>
+                <strong>{{ a.title }}</strong
+                >,
+                <span data-testid="hu-date">{{ a.date }}</span
+                >:
+                @if (a.room) {
+                  <span data-testid="hu-room">{{ a.room }}</span
+                  >.
+                } @else {
+                  <span class="hu-muted">{{ t().huReading }}</span>
+                }
               }
               @if (a.rest) {
                 <span class="hu-muted">{{ a.rest }}.</span>
@@ -74,8 +79,11 @@ export class LateNotes {
           }
         </ul>
       }
+      @if (noDate() && held()) {
+        <p class="hu-muted" data-testid="hu-no-date">{{ noDate() }}</p>
+      }
       <!-- The same forecast run again with this step longer; nothing is saved. -->
-      @if (held()) {
+      @if (held() && !noDate()) {
         <div class="hu-late" data-testid="hu-late">
           <bx-range [label]="t().huLate" [min]="0" [max]="max()" [step]="1" unit="h" [(value)]="extra" />
           @if (lateOn()) {
@@ -165,6 +173,8 @@ export class HoldsUpPanel {
   private readonly notes = inject(LateNotes);
   private readonly base = computed(() => this.run()(this.nodes()));
   protected readonly held = computed(() => holdsUp(this.nodes(), this.areas(), this.base(), this.step()));
+  /** F-258-T10: why no day is said, nor how far it moves. */
+  protected readonly noDate = computed(() => noDateText(this.base(), this.language.lang()));
   /** Hours of work more than estimated, from 0, on time; another pick starts on time again. */
   protected readonly extra = linkedSignal<string, number>({ source: this.step, computation: () => 0 });
   protected readonly max = computed(() => {
@@ -260,7 +270,7 @@ export class HoldsUpPanel {
     // Up to 40 forecasts: one at a time, so the page answers between them; another pick stops them.
     effect((cleanup) => {
       const [step, held] = [this.step(), this.held()];
-      if (!held?.areas.length) return;
+      if (!held?.areas.length || this.noDate()) return;
       const work = lateRoom(
         this.nodes(),
         this.run(),

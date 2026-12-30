@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath, readConfig } from './config.ts';
 import { copyDates, createBackupKey, decryptBackup, receivedDir } from './offhost.ts';
+import { DRILL_DAYS, keepDrill, OFF_HOST, placeRestored, runDrills } from './restore-drill.ts';
 import { snapshotDates, snapshotDir } from './snapshots.ts';
 
 interface Io {
@@ -11,7 +14,7 @@ interface Io {
 }
 
 const USAGE =
-  'Usage: backup keygen --out PATH | backup status | backup decrypt COPY --key PATH --out PATH | backup restore COPY --key PATH --target DIR';
+  'Usage: backup keygen --out PATH | backup status | backup decrypt COPY --key PATH --out PATH | backup restore COPY --key PATH --target DIR | backup drill [--all]';
 
 export interface RestoreResult {
   targetHome: string;
@@ -38,29 +41,7 @@ export function restoreBackupCopy(opts: {
   const plain = decryptBackup(readFileSync(opts.copyPath), readFileSync(opts.keyPath, 'utf8'), opts.passphrase);
   mkdirSync(opts.targetHome, { recursive: true, mode: 0o700 });
   if (process.platform !== 'win32') chmodSync(opts.targetHome, 0o700);
-  writeFileSync(dbPath, plain, { mode: 0o600 });
-  const db = new DatabaseSync(dbPath, { readOnly: true });
-  let ok: boolean;
-  try {
-    ok = db.prepare('PRAGMA integrity_check').get()?.integrity_check === 'ok';
-  } finally {
-    db.close();
-  }
-  if (!ok) {
-    rmSync(dbPath, { force: true });
-    throw new Error('The restored copy failed its integrity check; nothing was kept.');
-  }
-  // F-268-T03: a queue in an older copy may have been saved for another agent since: it waits for the owner's
-  // Save. Refused, not ended: an ended grant still covers its jobs' PRs.
-  const restored = new DatabaseSync(dbPath);
-  try {
-    if (restored.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'queue_standing'").get())
-      restored.exec(
-        "UPDATE queue_standing SET state = 'refused', reason = 'the database was restored from a copy' WHERE state IN ('proposed', 'approved')",
-      );
-  } finally {
-    restored.close();
-  }
+  placeRestored(dbPath, plain);
   return {
     targetHome: opts.targetHome,
     dbPath,
@@ -166,7 +147,33 @@ export async function backupCommand(home: string, args: string[], io: Io): Promi
       passphrase: await io.readSecret('Backup key passphrase: '),
       targetHome: target,
     });
+    // F-136-T02: only the owner can open a copy, so their restore is its drill.
+    keepDrill(home, {
+      folder: OFF_HOST,
+      backup: basename(copy),
+      at: new Date().toISOString(),
+      bytes: result.bytes,
+      sum: createHash('sha256').update(readFileSync(copy)).digest('hex'),
+      tables: 0,
+      rows: 0,
+    });
     print(`Restored and verified in ${result.elapsedMs}ms: ${result.dbPath}`);
+    return;
+  }
+  if (sub === 'drill') {
+    // F-136-T02: puts the newest backup of each data folder back into an empty temporary folder, and keeps the result.
+    const drills = runDrills(home, {
+      days: readConfig(home).backup?.drillDays ?? DRILL_DAYS,
+      all: args.includes('--all'),
+    });
+    if (!drills.length) print('No restore to try: each backup was tried in its time, or there is none.');
+    for (const d of drills)
+      print(
+        d.failed
+          ? `${d.folder}: the restore of ${d.backup} failed: ${d.failed}`
+          : `${d.folder}: ${d.backup} was put back and is what was kept: ${d.bytes} bytes, ${d.tables} tables, ${d.rows} rows.`,
+      );
+    if (drills.some((d) => d.failed)) process.exitCode = 1;
     return;
   }
   throw new Error(USAGE);

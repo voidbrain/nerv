@@ -2,23 +2,20 @@
 // `taskkill /T /F` on Windows) so a timeout stops transport children (ssh, upload-pack) too. Output passes through this
 // program so the caller waits for it alone, never for inherited pipes held by git's children. A failing or missing
 // `taskkill` falls back to killing git directly. The tree also goes on SIGTERM/SIGINT, or when stdin closes (the parent
-// died inside the limit).
+// died inside the limit). With `graceMs` git is first asked to end, so that it takes its lock files away.
+// Plain JavaScript, no types and no import of NERV's own: a computer that has no NERV yet runs this same text
+// (REMOTE_GIT_PROGRAM, src/node-bootstrap-execution.ts).
 import { spawn, spawnSync } from 'node:child_process';
-import { SPAWN_ERROR_EXIT, TIMEOUT_EXIT } from './remote-git-exits.ts';
 
-const [limit, watchStdin, win, taskkill, ...args] = JSON.parse(process.argv[2]!) as [
-  number,
-  boolean,
-  boolean,
-  string,
-  ...string[],
-];
+const { limitMs, graceMs, watchStdin, win, taskkill, timeoutExit, spawnErrorExit, args } = JSON.parse(
+  process.argv.at(-1) ?? '',
+);
 process.stdout.on('error', () => undefined);
 process.stderr.on('error', () => undefined);
-const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win });
+const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win, windowsHide: true });
 let done = false;
 
-function killTree(): void {
+function killTree() {
   if (child.pid === undefined) return;
   if (win) {
     const r = spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000 });
@@ -39,15 +36,25 @@ function killTree(): void {
   child.kill('SIGKILL');
 }
 
-function stop(code: number): void {
+function stop(code = 1) {
   if (done) return;
   done = true;
   clearTimeout(timer);
-  killTree();
-  process.exit(code);
+  const end = () => {
+    killTree();
+    process.exit(code);
+  };
+  if (win || !graceMs || child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return end();
+  try {
+    process.kill(-child.pid, 'SIGTERM');
+  } catch {
+    // It has ended meanwhile.
+  }
+  child.once('exit', end);
+  setTimeout(end, graceMs);
 }
 
-const timer = setTimeout(() => stop(TIMEOUT_EXIT), limit);
+const timer = setTimeout(() => stop(timeoutExit), limitMs);
 process.on('SIGTERM', () => stop(143));
 process.on('SIGINT', () => stop(130));
 if (watchStdin) {
@@ -56,7 +63,7 @@ if (watchStdin) {
   process.stdin.resume();
 }
 
-function finish(code: number): void {
+function finish(code = 1) {
   if (done) return;
   done = true;
   clearTimeout(timer);
@@ -66,7 +73,7 @@ function finish(code: number): void {
 
 child.on('error', (e) => {
   if (!done) process.stderr.write(e.message);
-  finish(SPAWN_ERROR_EXIT);
+  finish(spawnErrorExit);
 });
 // With no file number left the child has no streams (B-586-T03).
 child.stdout?.pipe(process.stdout);

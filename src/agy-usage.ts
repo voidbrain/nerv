@@ -176,13 +176,14 @@ export function readAgyUsage(home: string | undefined): AgyUsage | null {
   }
 }
 
-/** Every provider's newest reading, for the queues and doctor: the harness store's and Antigravity's. */
-export function allowanceReadings(home: string | undefined): AllowanceSnapshot[] {
+/** Every provider's newest reading, for the queues and doctor: the harness store's and Antigravity's. `failed`: the store is there and was not read. */
+export function allowanceReadings(home: string | undefined, failed?: () => void): AllowanceSnapshot[] {
   let stored: AllowanceSnapshot[] = [];
   try {
     stored = readAllowances(workUsageStore());
-  } catch {
-    // No harness store on this machine.
+  } catch (e) {
+    // No harness store on this machine, or one that cannot be read.
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') failed?.();
   }
   return [...stored, ...(readAgyUsage(home)?.snapshots ?? [])];
 }

@@ -58,7 +58,7 @@ export type StepGroup =
       steps: GroupStep[];
     };
 
-export function batchGroup(b: RiverPlanBatch): StepGroup {
+export function batchGroup(b: RiverPlanBatch): Extract<StepGroup, { kind: 'batch' }> {
   return {
     kind: 'batch',
     id: b.id,

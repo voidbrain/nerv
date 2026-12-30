@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-648-T02",
+  "parent": "B-648",
+  "title": "No merge cancels the weekly CodeQL scan",
+  "goal": "The weekly scan ends by itself",
+  "status": "implemented",
+  "acceptance": [
+    "test/codeql-weekly.test.mjs: the weekly run shares its group with no push, pull request or other weekly run",
+    "2026-12-30, implemented. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".github/workflows/codeql.yml"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3083,
+      "train": 3101,
+      "commit": "6004b82e5780eca9dc96015757b6af760543cc08"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 3083,
+      "note": "recorded"
+    },
+    {
+      "pr": 3099,
+      "note": "built, joined"
+    }
+  ]
+}

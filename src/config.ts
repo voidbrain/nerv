@@ -1,4 +1,5 @@
 import { ACCENTS, isAccent, type Accent } from './dashboard-theme.ts';
+import { SWITCH_SETTINGS, validateSwitches, type Switches } from './config-switches.ts';
 import { keyIdentity } from './kaji.ts';
 import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
@@ -51,7 +52,7 @@ import { QUEUE_LIMIT_KEYS, validateQueueLimits, type QueueLimits } from './queue
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
-export interface Config extends QueueLimits {
+export interface Config extends QueueLimits, Switches {
   port: number;
   language: 'it' | 'en';
   timeZone: string;
@@ -104,11 +105,6 @@ export interface Config extends QueueLimits {
   alerts?: AlertsConfig;
   /** F-131-T01: buttons that each run one granted MCP read with fixed arguments, through the gate. */
   quickCommands?: QuickCommand[];
-  /**
-   * F-191-T11: green, reviewed PRs whose push the owner approved land on their own (default true). False stops only this:
-   * a queue that waits on its limit of open PRs (`queueOpenPrLimit`) still lands the green, reviewed ones.
-   */
-  autoLand?: boolean;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
@@ -164,7 +160,7 @@ const SETTINGS: Record<keyof Config, true> = {
   channelFreshSeconds: true,
   alerts: true,
   quickCommands: true,
-  autoLand: true,
+  ...SWITCH_SETTINGS,
   queueRunner: true,
 };
 export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
@@ -272,10 +268,7 @@ export function readConfig(home: string): Config {
   if ('quickCommands' in raw) config.quickCommands = validateQuickCommands(raw.quickCommands);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
   Object.assign(config, validateQueueLimits(raw as Record<string, unknown>));
-  if ('autoLand' in raw) {
-    if (typeof raw.autoLand !== 'boolean') throw new Error('Invalid autoLand: true or false.');
-    config.autoLand = raw.autoLand;
-  }
+  Object.assign(config, validateSwitches(raw as Record<string, unknown>));
   if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;

@@ -24,8 +24,11 @@ describe('F-239-T06: five coding jobs at once over all repositories', () => {
     const n = neighboursOf({ db, allowlist: () => [], jobsPerRepo: () => 3 });
     const wait = n.wait('r6', { job: '', step: 'F-100-T01' }, true);
     assert.equal(wait?.cause, 'jobs-all');
-    assert.equal(jobWaitText(wait!, 'en'), 'all 5 of 5 coding jobs run, in every project');
-    assert.equal(jobWaitText(wait!, 'it'), 'tutti i 5 job di codice su 5 sono in corso, in ogni progetto');
+    assert.equal(jobWaitText(wait!, 'en'), 'all 5 places for coding jobs and reviews are taken, in every project');
+    assert.equal(
+      jobWaitText(wait!, 'it'),
+      'tutti i 5 posti per job di codice e revisioni sono presi, in ogni progetto',
+    );
     jobs.finish(ids[0]!, 'completed');
     assert.equal(n.wait('r6', { job: '', step: 'F-100-T01' }, true), null);
   });

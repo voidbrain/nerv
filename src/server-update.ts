@@ -18,6 +18,7 @@ import {
   type AutoUpdatePolicy,
   type AutoUpdateSchemaCheck,
 } from './update-policy.ts';
+import { withTarget, type Updater } from './updater-role.ts';
 import { dismissUpdaterStatus, readUpdaterStatus, trackUpdaterStart } from './updater-status.ts';
 
 export interface ServerUpdateOptions {
@@ -131,6 +132,16 @@ export function createUpdateHandlers(params: {
     evaluate: runAutoUpdate,
   });
 
+  const savePolicy = async (nextPolicy: AutoUpdatePolicy): Promise<void> => {
+    if (options.saveUpdatePolicy) {
+      configuredPolicy = await options.saveUpdatePolicy(nextPolicy);
+    } else if (options.updatePolicy) {
+      configuredPolicy = nextPolicy;
+    } else {
+      configuredPolicy = setUpdatePolicy(dataHome(), nextPolicy);
+    }
+  };
+
   const handleUpdateRoute = async (
     req: IncomingMessage,
     path: string,
@@ -155,6 +166,26 @@ export function createUpdateHandlers(params: {
       else reply(200, { updater: null });
       return true;
     }
+    if (path === '/api/updater' || path.startsWith('/api/updater/')) {
+      // F-256-T18: which version of each app and service runs, and the owner's permission for each.
+      const { updater } = store as { updater?: Updater };
+      const units = async () => (updater ? await updater.page() : null);
+      if (req.method === 'GET' && path === '/api/updater') {
+        reply(200, { units: await units() });
+        return true;
+      }
+      if (req.method !== 'POST' || !updater || !['/api/updater/allow', '/api/updater/start'].includes(path))
+        return false;
+      const { unit, allowed, ...rest } = await readBody(req);
+      const allow = path === '/api/updater/allow';
+      if (typeof unit !== 'string' || typeof allowed !== (allow ? 'boolean' : 'undefined') || Object.keys(rest).length)
+        throw new Error('Give the app or service, and whether it is allowed.');
+      if (allow)
+        await savePolicy(withTarget(readPolicy(), (await updater.unit(unit)).target, allowed === true, new Date()));
+      else await updater.once(unit);
+      reply(200, { units: await units() });
+      return true;
+    }
     if (req.method === 'GET' && path === '/api/update/policy') {
       reply(200, { policy: readPolicy(), ...(lastAutoUpdate ? { lastAttempt: lastAutoUpdate } : {}) });
       return true;
@@ -174,13 +205,7 @@ export function createUpdateHandlers(params: {
       const validated = validateAutoUpdatePolicy(value);
       const nextPolicy: AutoUpdatePolicy =
         validated.enabled && !validated.acceptedAt ? { ...validated, acceptedAt: new Date().toISOString() } : validated;
-      if (options.saveUpdatePolicy) {
-        configuredPolicy = await options.saveUpdatePolicy(nextPolicy);
-      } else if (options.updatePolicy) {
-        configuredPolicy = nextPolicy;
-      } else {
-        configuredPolicy = setUpdatePolicy(dataHome(), nextPolicy);
-      }
+      await savePolicy(nextPolicy);
       reply(200, { policy: configuredPolicy });
       return true;
     }

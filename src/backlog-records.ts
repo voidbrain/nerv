@@ -1,5 +1,5 @@
 import type { WorkGraphNode, WorkGraphRecord } from './live-index.ts';
-import { stepHours, type Forecast } from './forecast.ts';
+import { landsAt, landsHigh, stepHours, type Forecast } from './forecast.ts';
 
 /**
  * F-200-T01: one record of a project's backlog in the Workshop: its area (its first open step's), its steps (open ones
@@ -47,15 +47,16 @@ export function backlogRows(
     .map((r): BacklogRow & { first: number } => {
       const own = nodes.filter((n) => n.kind === 'step' && n.repo === r.repo && n.parent === r.recordId);
       const open = own.filter((n) => n.state !== 'done').sort((a, b) => place(a) - place(b));
-      const landed = open.map((n) => items.get(n.id)).filter((i) => i !== undefined);
+      // No date from too few measured steps (F-258-T10).
+      const landed = (f.tooFew === undefined ? open : []).map((n) => items.get(n.id)).filter((i) => i !== undefined);
       const home = [...(open.length ? open : own)].sort((a, b) => rank(a) - rank(b))[0];
       const areas = [...new Set([...open].sort((a, b) => rank(a) - rank(b)).map((n) => n.area))];
       return {
         ...r,
         area: home?.area ?? null,
         hoursLeft: open.reduce((sum, n) => sum + (stepHours(n) ?? 0), 0),
-        end: landed.length ? Math.max(...landed.map((i) => i.end)) : null,
-        endHigh: landed.length ? Math.max(...landed.map((i) => i.endHigh)) : null,
+        end: landed.length ? Math.max(...landed.map(landsAt)) : null,
+        endHigh: landed.length ? Math.max(...landed.map(landsHigh)) : null,
         atLeast: landed.some((i) => i.atLeast),
         done: DONE_STATUS.has(r.status) || (r.steps > 0 && r.stepsDone === r.steps),
         stepIds: [...open, ...own.filter((n) => n.state === 'done')].map((n) => n.id),

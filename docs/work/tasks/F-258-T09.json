@@ -24,7 +24,8 @@
     "A script is proposed before a skill, a skill before an agent; the reason is written when the cheaper one cannot do it",
     "It enters the skills' trust stages as a seed and moves up only by its own tests and its use; one nobody uses for a month is proposed for removal",
     "It installs nothing and changes no rule by itself: the build is an ordinary step with a review",
-    "Failing tests first, on invented jobs"
+    "Failing tests first, on invented jobs",
+    "Owner 2026-12-30: \"btw i would always enforce by default\". When: once a week, after job:friction. No round for eight days is a finding with its date"
   ],
   "dependsOn": [
     "F-258-T06",

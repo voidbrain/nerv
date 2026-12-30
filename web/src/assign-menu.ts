@@ -9,7 +9,8 @@ import {
   type MenuPoint,
 } from '@voidbrain/bricks/components';
 import { dayLabel } from '../../src/dates.ts';
-import { SESSION_HOUR, stepHours, type Forecast } from '../../src/forecast.ts';
+import { SESSION_HOUR, type Forecast } from '../../src/forecast.ts';
+import { plannedHours } from '../../src/work-hours.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { queueName } from '../../src/queue-runs.ts';
 import { assignNights, assignSlots, slotPlace } from '../../src/river-assign.ts';
@@ -104,7 +105,7 @@ export class AssignMenu {
   }
   private nightsFor(step: string) {
     const n = this.nodes().find((x) => x.id === step);
-    return assignNights(this.forecast(), this.nights(), n ? stepHours(n) : null, Date.now());
+    return assignNights(this.forecast(), this.nights(), n ? plannedHours(n) : null, Date.now());
   }
   private isOwners(step: string): boolean {
     return this.forecast().items.some((i) => i.id === step && i.lane === 'owner');

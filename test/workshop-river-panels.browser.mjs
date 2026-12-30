@@ -1,8 +1,9 @@
 // @ts-check
 // F-181-T38: the River's right column as the approved mock's four panels (docs/design/river-v2/mock2-1440.png): Run,
-// the calendar, Planned and Unplanned, each a 🧱 Bricks bx-card. Run: "the same as the Timeline's Queues in parallel"
+// the calendar, Planned and Unplanned. F-261-T01 (deliberate change, panels-default-1440.png): beside the River they are
+// the panels of one 🧱 Bricks bx-dock, Run folded and no day picked on open; on the phone each stays a bx-card. Run: "the same as the Timeline's Queues in parallel"
 // in its head, no select (its row's ⋯ sets the agents), a later run "Start 1 agent at tomorrow 01:00 · Queue C". The
-// calendar: no title, today picked on open and its slots listed under it. Planned: "N slots" in its head, each slot a
+// calendar: a picked day's slots listed under it. Planned: "N slots" in its head, each slot a
 // card with its steps as chips, or "Drop steps here". Unplanned: "steps to place · N" in its head, its hint under the
 // steps. On a phone (390 px) Plan opens the same four panels full screen. Italian and English; axe clean. In Chrome
 // (run `npm run build` first). Neutral invented data.
@@ -18,8 +19,8 @@ const CLOCK = pinClock();
 
 const WORDS = {
   en: {
-    heads: ['Run', '', 'Planned', 'Unplanned'],
-    runMeta: "the same as the Timeline's Queues in parallel",
+    heads: ['Run', 'Calendar', 'Planned', 'Unplanned'],
+    run: /^2 queues in parallel · Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03$/,
     later: /^Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03$/,
     calendar: 'Plan calendar',
     views: ['Week', 'Month'],
@@ -32,8 +33,8 @@ const WORDS = {
     agents: '3 agents',
   },
   it: {
-    heads: ['Esecuzione', '', 'Pianificati', 'Da pianificare'],
-    runMeta: 'la stessa impostazione di Code in parallelo della Timeline',
+    heads: ['Esecuzione', 'Calendario', 'Pianificati', 'Da pianificare'],
+    run: /^2 code in parallelo · Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03$/,
     later: /^Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03$/,
     calendar: 'Calendario del piano',
     views: ['Settimana', 'Mese'],
@@ -49,15 +50,15 @@ const WORDS = {
 
 /**
  * In the page: the empty bands of the plan column in px, top to bottom: the heights that no text, control, icon or day
- * cell reaches. What the sections' scroll area hides does not count.
+ * cell reaches. What a panel's scroll area hides does not count.
  */
 const BANDS = `(() => {
-  const column = document.querySelector('[data-testid="rv-plan"]'), scroll = column.querySelector('[data-testid="rv-plan-scroll"]');
-  const box = column.getBoundingClientRect(), view = scroll.getBoundingClientRect(), seen = [];
+  const column = document.querySelector('[data-testid="rv-plan"]'), seen = [];
+  const box = column.getBoundingClientRect();
   for (const e of column.querySelectorAll('*')) {
     const drawn = e.matches('button, input, bx-icon, bx-tag, .bx-cal-day') || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
     if (!drawn || !e.checkVisibility()) continue;
-    const r = e.getBoundingClientRect(), edge = scroll.contains(e) ? view : box;
+    const r = e.getBoundingClientRect(), edge = e.closest('.bx-dock-body')?.getBoundingClientRect() ?? box;
     const top = Math.max(r.top, edge.top), bottom = Math.min(r.bottom, edge.bottom);
     if (bottom > top) seen.push([top, bottom]);
   }
@@ -70,65 +71,62 @@ const BANDS = `(() => {
   return bands;
 })()`;
 
-const PANELS = ['rv-run', 'rv-plan-frame', 'rv-plan-planned', 'rv-plan-unplanned'];
+const PANELS = ['run', 'calendar', 'planned', 'unplanned'];
+const CARDS = ['rv-run', 'rv-plan-frame', 'rv-plan-planned', 'rv-plan-unplanned'];
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`the River's right column is the mock's four panels (${language})`, { timeout: 180000 }, async () => {
     const w = WORDS[language];
     const fixture = await riverMock({ language, clock: CLOCK });
     const plan = `document.querySelector('[data-testid="rv-plan"]')`;
-    const card = (id) => `${plan}.querySelector('bx-card[data-testid="${id}"]')`;
+    const card = (id) => `${plan}.querySelector('[data-panel="${id}"]')`;
+    const summary = (id) => `${card(id)}.querySelector('.bx-dock-summary').textContent.trim()`;
     try {
       await browser(async (b) => {
         const { evaluate, until } = b;
         await fixture.open(b);
         await until(`!!${plan}?.querySelector('bx-calendar')`, 10000);
 
-        // Four Bricks cards, one above the other, in the mock's order; a heading on each but the calendar's.
+        // Four panels of one dock, one above the other, in the mock's order, each with its heading.
         const panels = await evaluate(
-          `[...${plan}.querySelectorAll('bx-card')].map((c) => [c.dataset.testid, c.querySelector('.bx-card-title')?.textContent.trim() ?? ''])`,
+          `[...${plan}.querySelectorAll('[data-panel]')].map((c) => [c.dataset.panel, c.querySelector('.bx-dock-heading').textContent.trim()])`,
         );
         assert.deepEqual(
           panels,
           PANELS.map((id, i) => [id, w.heads[i]]),
         );
-        // F-181-T49: NERV's own rule draws the quiet cards' titles a step larger than Bricks does.
-        const sizes = await evaluate(
-          `(() => { const at = (e) => parseFloat(getComputedStyle(e).fontSize); const p = document.createElement('i'); ${plan}.append(p);
-            const token = (n) => ((p.style.fontSize = 'var(' + n + ')'), at(p));
-            const seen = { titles: [...${plan}.querySelectorAll('bx-card.bx-card-quiet .bx-card-title')].map(at), md: token('--bx-font-size-md'), sm: token('--bx-font-size-sm') };
-            p.remove(); return seen; })()`,
-        );
-        assert.ok(sizes.md > sizes.sm, JSON.stringify(sizes));
-        assert.deepEqual(sizes.titles, [sizes.md, sizes.md, sizes.md]);
-        // The calendar's card holds the calendar, named by its own label (one landmark, not two of one name).
+        // The calendar's panel holds the calendar, named by its own label (one landmark, not two of one name).
         assert.ok(
           await evaluate(
-            `[...${card('rv-plan-frame')}.querySelectorAll('bx-calendar [aria-label]')].some((e) => e.getAttribute('aria-label') === ${JSON.stringify(w.calendar)})`,
+            `[...${card('calendar')}.querySelectorAll('bx-calendar [aria-label]')].some((e) => e.getAttribute('aria-label') === ${JSON.stringify(w.calendar)})`,
           ),
-          'the calendar in its card',
+          'the calendar in its panel',
         );
         assert.deepEqual(
           await evaluate(
-            `[...${card('rv-plan-frame')}.querySelectorAll('bx-calendar button')].map((e) => e.textContent.trim()).filter((s) => ${JSON.stringify([...WORDS.en.views, ...WORDS.it.views])}.includes(s))`,
+            `[...${card('calendar')}.querySelectorAll('bx-calendar button')].map((e) => e.textContent.trim()).filter((s) => ${JSON.stringify([...WORDS.en.views, ...WORDS.it.views])}.includes(s))`,
           ),
           w.views,
           "the calendar's views in the page's language",
         );
         const tops = await evaluate(
-          `[...${plan}.querySelectorAll('bx-card')].map((c) => c.getBoundingClientRect().top)`,
+          `[...${plan}.querySelectorAll('[data-panel]')].map((c) => c.getBoundingClientRect().top)`,
         );
         assert.ok(
           tops.every((t, i) => i === 0 || t > tops[i - 1]),
           `one above the other: ${JSON.stringify(tops)}`,
         );
 
-        // Run: its head says it is the Timeline's setting; no select; ⋯ on the row sets the agents.
-        assert.equal(await evaluate(`${card('rv-run')}.querySelector('.bx-card-meta').textContent.trim()`), w.runMeta);
-        assert.equal(await evaluate(`${card('rv-run')}.querySelectorAll('select').length`), 0);
+        // Run: folded, its bar says the runs and the queues in parallel; open, no select; ⋯ on the row sets the agents.
+        assert.match(await evaluate(summary('run')), w.run);
+        const runBar = `${card('run')}.querySelector('.bx-dock-title')`;
+        assert.equal(await evaluate(`${runBar}.getAttribute('aria-expanded')`), 'false');
+        await evaluate(`${runBar}.click()`);
+        await until(`${runBar}.getAttribute('aria-expanded') === 'true'`, 5000);
+        assert.equal(await evaluate(`${card('run')}.querySelectorAll('select').length`), 0);
         assert.equal(await evaluate(`document.querySelector('[data-testid="rv-queues"]').dataset.queues`), '2');
         const rows = await evaluate(
-          `[...${card('rv-run')}.querySelectorAll('[data-testid="rv-run-row"] summary')].map((s) => s.textContent.trim())`,
+          `[...${card('run')}.querySelectorAll('[data-testid="rv-run-row"] summary')].map((s) => s.textContent.trim())`,
         );
         // The fixture sets the later run 14 h from its start: today or tomorrow, at an hour that depends on the time zone.
         assert.match(rows[1], w.later);
@@ -140,8 +138,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`document.querySelector('[data-testid="rv-queues"]').dataset.queues === '3'`, 5000);
         await until(`document.querySelectorAll('[data-testid="wg-river"] .bx-rv-head').length >= 3`, 5000);
 
-        // The calendar: today picked on open, its slots under it, "clicked day" at the right.
-        const day = `${card('rv-plan-frame')}.querySelector('[data-testid="rv-plan-day"]')`;
+        await evaluate(`${runBar}.click()`);
+
+        // The calendar: no day picked on open; the clicked day's slots under it, "clicked day" at the right.
+        const day = `${card('calendar')}.querySelector('[data-testid="rv-plan-day"]')`;
+        assert.equal(await evaluate(`!!${day}`), false);
+        await evaluate(`${card('calendar')}.querySelector('[data-cal-day="2026-12-07"] .bx-cal-daybtn').click()`);
+        await until(`!!${day}`, 5000);
         assert.equal(await evaluate(`${day}.querySelector('.rp-head').textContent.trim()`), w.today);
         assert.equal(await evaluate(`${day}.querySelector('.rp-meta').textContent.trim()`), w.picked);
         assert.ok(
@@ -152,7 +155,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // B-326-T01 (owner 2026-12-16): in the narrow column a night and a session are icons, with no cut word; their
         // name and their hover say when they start.
         const chips = await evaluate(
-          `[...${card('rv-plan-frame')}.querySelectorAll('.bx-cal-chip')].map((c) => ({ title: c.title, name: c.getAttribute('aria-label'),
+          `[...${card('calendar')}.querySelectorAll('.bx-cal-chip')].map((c) => ({ title: c.title, name: c.getAttribute('aria-label'),
             icon: !!c.querySelector('bx-icon')?.getClientRects().length,
             cut: [...c.querySelectorAll('.bx-cal-chip-time, .bx-cal-chip-words')].some((x) => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1) }))`,
         );
@@ -163,24 +166,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual([c.icon, c.cut], [true, false], JSON.stringify(c));
         }
 
-        // B-326-T01: no empty band in the column, its sections at their top or their end: none as high as a calendar's
-        // day (the paddings and edges between two cards are less).
+        await evaluate(`${card('calendar')}.querySelector('[data-cal-day="2026-12-07"] .bx-cal-daybtn').click()`);
+        await until(`!${day}`, 5000);
+
+        // B-326-T01: no empty band in the column, its panels at their top or their end: none as high as a calendar's
+        // day (the paddings and edges between two panels are less).
         const dayHeight = await evaluate(`${plan}.querySelector('.bx-cal-day').getBoundingClientRect().height`);
         for (const end of [false, true]) {
           await evaluate(
-            `(() => { const s = ${plan}.querySelector('[data-testid="rv-plan-scroll"]'); s.scrollTop = ${end} ? s.scrollHeight : 0; })()`,
+            `for (const s of ${plan}.querySelectorAll('.bx-dock-body')) s.scrollTop = ${end} ? s.scrollHeight : 0`,
           );
           const bands = await evaluate(BANDS);
           assert.ok(Math.max(...bands) < dayHeight, `${JSON.stringify(bands)}, a day is ${dayHeight} px`);
         }
 
         // Planned: "N slots"; each slot a card with its steps as chips, or "Drop steps here".
-        assert.match(
-          await evaluate(`${card('rv-plan-planned')}.querySelector('.bx-card-meta').textContent.trim()`),
-          w.slots,
-        );
+        assert.match(await evaluate(summary('planned')), w.slots);
         const slots = await evaluate(
-          `[...${card('rv-plan-planned')}.querySelectorAll('[data-testid="rv-slot"]')].map((s) => [s.querySelectorAll('bx-tag').length, s.querySelector('.rp-drop')?.textContent.trim() ?? ''])`,
+          `[...${card('planned')}.querySelectorAll('[data-testid="rv-slot"]')].map((s) => [s.querySelectorAll('bx-tag').length, s.querySelector('.rp-drop')?.textContent.trim() ?? ''])`,
         );
         assert.ok(slots.length >= 2, JSON.stringify(slots));
         for (const [chips, drop] of slots) assert.ok(chips > 0 || drop === w.drop, JSON.stringify(slots));
@@ -190,13 +193,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
 
         // Unplanned: "steps to place · N" in its head, the hint under its steps.
-        assert.match(
-          await evaluate(`${card('rv-plan-unplanned')}.querySelector('.bx-card-meta').textContent.trim()`),
-          w.unplanned,
-        );
+        assert.match(await evaluate(summary('unplanned')), w.unplanned);
         assert.match(
           await evaluate(
-            `[...${card('rv-plan-unplanned')}.querySelectorAll('.bx-card-body > *')].at(-2)?.textContent.trim() ?? ''`,
+            `${card('unplanned')}.querySelector('[data-testid="rv-plan-unplanned"] > :last-child').textContent.trim()`,
           ),
           w.hint,
         );
@@ -216,8 +216,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!document.querySelector('.rv-plan-full')`, 5000);
         assert.deepEqual(
           await evaluate(`[...document.querySelectorAll('.rv-plan-full bx-card')].map((c) => c.dataset.testid)`),
-          PANELS,
+          CARDS,
         );
+        // F-181-T49: NERV's own rule draws the quiet cards' titles a step larger than Bricks does.
+        const sizes = await evaluate(
+          `(() => { const at = (e) => parseFloat(getComputedStyle(e).fontSize); const p = document.createElement('i'); ${plan}.append(p);
+            const token = (n) => ((p.style.fontSize = 'var(' + n + ')'), at(p));
+            const seen = { titles: [...${plan}.querySelectorAll('bx-card.bx-card-quiet .bx-card-title')].map(at), md: token('--bx-font-size-md'), sm: token('--bx-font-size-sm') };
+            p.remove(); return seen; })()`,
+        );
+        assert.ok(sizes.md > sizes.sm, JSON.stringify(sizes));
+        assert.deepEqual(sizes.titles, [sizes.md, sizes.md, sizes.md]);
       });
     } finally {
       fixture.close();
@@ -225,48 +234,31 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
   });
 }
 
-// F-181-T32 (owner 2026-12-13, "2 ok"): while a batch panel takes the right column, a one-line Run summary stays at
-// its top, the runs and the queues in parallel in words; a click (a button: Enter too) opens the Run panel in place
-// of the batch panel and gives it the focus.
-const LINE = {
-  en: /^Run · 2 queues in parallel · Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03$/,
-  it: /^Esecuzione · 2 code in parallelo · Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03$/,
-};
+// F-181-T32 (owner 2026-12-13, "2 ok"): with a batch open, the runs and the queues in parallel stay in view in words.
+// F-261-T02 (deliberate change): the Run panel itself stays under the batch's and its bar opens it; the batch stays too.
 for (const language of /** @type {const} */ (['en', 'it'])) {
-  test(
-    `a one-line Run summary tops the batch panel and opens the Run panel (${language})`,
-    { timeout: 180000 },
-    async () => {
-      const fixture = await riverMock({ language, clock: CLOCK });
-      try {
-        await browser(async (b) => {
-          const { evaluate, until } = b;
-          await fixture.open(b);
-          await evaluate(`document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"] button').click()`);
-          await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
-          const line = `document.querySelector('[data-testid="rv-run-line"]')`;
-          assert.equal(await evaluate(`${line}.tagName`), 'BUTTON');
-          assert.match(await evaluate(`${line}.textContent.trim()`), LINE[language]);
-          assert.ok(
-            await evaluate(
-              `${line}.getBoundingClientRect().bottom <= document.querySelector('[data-testid="rv-panel"]').getBoundingClientRect().top`,
-            ),
-            'the line sits above the batch panel',
-          );
-          await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(axeRun('[data-testid="rv-run-line"]')), { violations: [], undecided: [] });
-          await evaluate(`${line}.click()`);
-          await until(
-            `!document.querySelector('[data-testid="rv-panel"]') && !!document.querySelector('[data-testid="rv-run"]')`,
-            5000,
-          );
-          await until(`!!document.activeElement?.closest('[data-testid="rv-run"]')`, 5000);
-        });
-      } finally {
-        fixture.close();
-      }
-    },
-  );
+  test(`Run stays in view under an open batch (${language})`, { timeout: 180000 }, async () => {
+    const fixture = await riverMock({ language, clock: CLOCK });
+    try {
+      await browser(async (b) => {
+        const { evaluate, until } = b;
+        await fixture.open(b);
+        await evaluate(`document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"] button').click()`);
+        await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+        const bar = `document.querySelector('[data-panel="run"] .bx-dock-title')`;
+        assert.match(
+          await evaluate(`document.querySelector('[data-panel="run"] .bx-dock-summary').textContent.trim()`),
+          WORDS[language].run,
+        );
+        await evaluate(`${bar}.click()`);
+        await until(`${bar}.getAttribute('aria-expanded') === 'true'`, 5000);
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="rv-panel"]')`), true, 'the batch stays');
+        assert.equal(await evaluate(`document.querySelector('[data-testid="rv-run-row"]').checkVisibility()`), true);
+      });
+    } finally {
+      fixture.close();
+    }
+  });
 }
 
 // F-181-T30: every run row has Ask Misato; it opens the Workshop's chat about that row's agents (its About line).
@@ -388,6 +380,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             assert.equal(wide, 0, `${where}: a slot card scrolls sideways`);
           };
           await fixture.open(b);
+          // F-261-T01: in the dock the day's zone comes with the picked day.
+          await until(`!!document.querySelector('[data-cal-day="2026-12-07"] .bx-cal-daybtn')`, 10000);
+          await evaluate(`document.querySelector('[data-cal-day="2026-12-07"] .bx-cal-daybtn').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-plan-day"]')`, 5000);
           await looks('1440');
           for (const scheme of ['light', 'dark']) {
             await b.page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });

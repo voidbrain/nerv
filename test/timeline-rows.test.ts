@@ -59,7 +59,7 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
   mustPrecede: [],
   ...over,
 });
-const speed = { hoursPerDay: null, medianRatio: 1, highRatio: 1, samples: 0 };
+const speed = { hoursPerDay: null, medianRatio: 1, highRatio: 1, samples: 5 };
 const words = {
   steps: 'Steps',
   now: 'Now',

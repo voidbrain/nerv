@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Usage bar in the header: one segment per provider, each with its own kind of limit",
   "goal": "See every agent provider's remaining allowance at a glance, from the same data the forecast uses",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "A bar in NERV's header with one segment per enabled provider (Claude, Codex, Antigravity, others; local models show no limit): % used and time to reset, each in its own window: weekly, monthly, a rolling 5-hour window, credits or a token count, as that provider defines it; several windows per provider when it has them (for example 5-hour and weekly)",
     "Fed by the allowance snapshots of project-harness:F-048 (or typed by the owner where no snapshot exists), with the snapshot age shown; an unknown value says unknown, never zero",
@@ -17,7 +17,8 @@
     "2026-12-06, kept implemented (batch closing sweep): #1180 merged on green CI with test/usage-rings.browser.mjs in the CI suite, but the rings still need a live check on the Mac's own allowance snapshots, and the shared source with the forecast (F-170-T01) and the typed values are not shown yet",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (batch closing sweep): #1180 merged on green CI with test/usage-rings.browser.mjs in the CI s",
     "2026-12-22, kept implemented (closing sweep #2390): left: a live look: the rings beside the Mac's own allowance figures.",
-    "2026-12-26, read on main: the step stays open. Left: A value typed by the owner where a provider has no snapshot is not built; the live look beside the Mac's own figures is open too."
+    "2026-12-26, read on main: the step stays open. Left: A value typed by the owner where a provider has no snapshot is not built; the live look beside the Mac's own figures is open too.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: a value typed by the owner where a provider gives no reading; only the readings are built."
   ],
   "dependsOn": [],
   "resources": [
@@ -43,10 +44,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, donuts with a pace tick.",
-    "reviewed": "2026-12-03",
-    "agentHours": 2.5,
+    "estimate": "1 h agent remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, donuts with a pace tick. What is left estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2.5
   },
@@ -66,6 +67,10 @@
     {
       "pr": 2390,
       "note": "closing sweep 2026-12-22: kept"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
   ]
 }

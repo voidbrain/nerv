@@ -4,7 +4,7 @@
   "parent": "F-250",
   "title": "Older messages in the chat with Misato can be read back on every new page",
   "goal": "The owner reads back everything said with Misato, from any channel, on Home, /full and in the floating chat",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-27: \"why in misato chat (old dashboard, dunno if new too) i cannot see more than 1h?\" The cause: the page shows only what Misato still sees (ledger.conversation: the last 3 exchanges of the last 30 minutes), and Comms the traces of the five newest sorties. Nothing is lost: it is all in the ledger",
     "Misato's chat, Home's chat and Comms start with the last messages whatever their age, and a button Older messages loads the earlier ones page by page, with their day and time, from every conversation and channel; a line from elsewhere says from where (Telegram, terminal, another base, another chat); what the reader sees stays where it is",
@@ -12,7 +12,8 @@
     "A read-only route with a cursor and a bounded page, the same sign-in as the chat; what is hidden in the ledger (B-598) stays hidden; an index if the query needs one, measured on an invented ledger of 100,000 events",
     "The old page gets nothing new",
     "Failing first: tests across the ledger, the service and the page; Italian and English, both looks, light and dark, 390 px, axe clean",
-    "2026-12-27, built: GET /api/chat/history (misato.older), 40 lines or 32 KB a page with a cursor, the owner's access only, a conversation's id never sent; on an invented ledger of 100,000 events the newest page takes 0.5 ms by the index that is there (events_kind_sequence), so no new one. Home's chat, the floating chat and Comms start with the last messages and have Older messages; after a press the log shows what came. Which device a page was open on is not recorded, so Mosaico, the phone and a browser read 'another chat'. test/older-messages.test.ts and test/older-messages.browser.mjs, failing first (en/it, Simple/Eva, light/dark, 1440/390 px, axe)"
+    "2026-12-27, built: GET /api/chat/history (misato.older), 40 lines or 32 KB a page with a cursor, the owner's access only, a conversation's id never sent; on an invented ledger of 100,000 events the newest page takes 0.5 ms by the index that is there (events_kind_sequence), so no new one. Home's chat, the floating chat and Comms start with the last messages and have Older messages; after a press the log shows what came. Which device a page was open on is not recorded, so Mosaico, the phone and a browser read 'another chat'. test/older-messages.test.ts and test/older-messages.browser.mjs, failing first (en/it, Simple/Eva, light/dark, 1440/390 px, axe)",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/older-messages.test.ts (7) passes, run by this reader: pages from the ledger, the index, what is hidden stays hidden, the route's sign-in, the line where her memory begins; test/older-messages.browser.mjs has both languages, both looks, 390 px and axe. Browser tests were read, not run; they are green in CI run 52652589620 of the same tree."
   ],
   "dependsOn": [
     "F-250-T01"
@@ -55,10 +56,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -69,6 +70,10 @@
     {
       "pr": 2905,
       "note": "joined"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "areas": [

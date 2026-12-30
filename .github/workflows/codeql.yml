@@ -10,8 +10,9 @@ on:
   schedule:
     - cron: '27 6 * * 1'
   workflow_dispatch:
+# B-648: the weekly run has a group of its own: in main's, a merge cancelled its Swift job.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read

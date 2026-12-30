@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-192-T08",
+  "parent": "F-192",
+  "title": "The page shows why each pull request does not land yet, and what the keepers of landings found",
+  "goal": "The owner sees on a page what waits, why, and since when, without asking",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-30: NERV records for each open pull request whether it lands and why not, its one repair, and each lander at work (src/landing-rounds.ts); no page shows it yet, only a role's last run in the Roles section",
+    "One section, made of parts of the Bricks catalogue: for each project its last round and how it ended, each open pull request with its reason and since when, the ones on the owner's list first, and each lander at work with its limit",
+    "The findings of the landings (green and reviewed for an hour and not landed, a round late or stuck, a landing not proved on main) stand beside them with their dates; none of these is green",
+    "Automatic landing or reviews switched off is said on it",
+    "Both languages, light and dark, 390 px and 1440 px without a sideways scroll of the page, axe; failing tests first, on invented data"
+  ],
+  "dependsOn": [
+    "F-192-T06"
+  ],
+  "resources": [
+    "src/landing-rounds.ts",
+    "web/src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3099,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

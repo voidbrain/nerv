@@ -7,14 +7,19 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-29: \"browser has been left running for two days?\" A browser of a test in an agent's work folder ran from 2026-12-28 00:44, without a parent, 31 MB. Its test was killed, and the nightly clean-up keeps a folder that a program uses",
-    "Each test browser names the test that started it; at its start a browser test ends those whose test is gone, with their profile folder. A browser of a test at work is never touched. Test: test/browser-start.test.ts"
+    "Each test browser names the test that started it; at its start a browser test ends those whose test is gone, with their profile folder. A browser of a test at work is never touched. Test: test/browser-start.test.ts",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: three browser tests start Chrome by themselves and do not name themselves to it, so a browser that they leave is never ended: test/angular.browser.mjs, test/browser-click.browser.mjs and test/diyfpv-read.browser.mjs (all three are in this step's resources). They go through startBrowser of test/fixtures/browser-start.ts, with a check that refuses a browser started elsewhere. What is built works: test/browser-start.test.ts passes, run by this reader on 2026-12-30, and there the browser of a killed test is ended with its folder while one at work stays",
+    "2026-12-30: test/angular.browser.mjs, test/browser-click.browser.mjs and test/diyfpv-read.browser.mjs now start Chrome through startBrowser of test/fixtures/browser-start.ts; test/browser-start.test.ts checks all test/**/*.mjs and test/**/*.ts and fails if any file other than the fixture spawns CHROME_BIN or Chrome itself"
   ],
   "dependsOn": [],
   "resources": [
     "test/fixtures/browser.mjs",
+    "test/fixtures/browser-start.ts",
     "test/angular.browser.mjs",
     "test/browser-click.browser.mjs",
-    "test/diyfpv-read.browser.mjs"
+    "test/diyfpv-read.browser.mjs",
+    "test/browser-start.test.ts",
+    "test/test-chrome-keychain.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,13 +35,21 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Small repair, built when found on 2026-12-29.",
-    "reviewed": "2026-12-29",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 3068,
+      "note": "built"
+    },
+    {
+      "pr": 3105,
+      "note": "read, planned again"
+    },
+    {
+      "pr": 3112,
       "note": "built"
     }
   ],

@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
@@ -42,7 +43,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     });
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
-      nodes: [node(1, { status: 'closed', state: 'done', closedOn: '2030-01-10', actualHours: 3 }), node(2), node(3)],
+      nodes: [
+        ...measuredSteps(),
+        node(1, { status: 'closed', state: 'done', closedOn: '2030-01-10', actualHours: 3 }),
+        node(2),
+        node(3),
+      ],
       edges: [],
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });

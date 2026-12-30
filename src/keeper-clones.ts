@@ -1,8 +1,12 @@
 /** F-256-T12: the live index's clones of every project's main, as the project keepers read them. Plain TypeScript. */
 import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
+
+/** Where the live index keeps them. */
+export const INDEX_CLONES = join(homedir(), '.coordinator-index', 'clones');
 
 /** The name of a repository, as a folder of the clones. */
 export const REPOSITORY = /^[a-z][a-z0-9-]{0,39}$/;

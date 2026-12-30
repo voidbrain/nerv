@@ -15,7 +15,8 @@
     "2026-12-22, implemented (tests first, through a fake Models API; the real one was never asked). src/model-discovery.ts reads the list with paging, once a day, into model-lists.json in the data home; src/runner-models.ts holds the rules and serves every process and the web forms (GET /api/models/lists). Choices made here: the request needs only the key, not the cloud route on, because the claude queues use the list too; a role, or a queue run, already saved with a model that is no longer listed still reads (a lost list never stops NERV), while a new choice is checked; an effort set by hand in config.json is refused when the call is made, naming the model and the effort; the claude-sdk runner keeps its two models (SDK_MODELS).",
     "2026-12-22, changed from the acceptance above (coordinator, in the review; the owner is told): no backlog decision step is opened for a new model. NERV cannot write one from the running service, and the decision is one command. In its place: the inbox notice with that command, and `nerv models` lists each new model as \"Not decided yet\" until the owner picks it or keeps the present one (models short NAME MODEL). Not tried: the real Models API and the running service.",
     "2026-12-22, review of 71095c23 (CHANGES) fixed, failing tests first: a display name becomes one short line and the notice stays under the inbox limit; an id that is not a Claude name is dropped; each new model is told once, also when it leaves the list and returns or the list cannot be saved; the brain asks the API (models.discover), so the key stays there; a mistyped cloud model is refused as \"not in the Claude list\" and a retired one as retired; a new queue run must name a model on offer, while one already saved stays.",
-    "2026-12-26, verified on main, kept implemented. Left: The owner confirms that a new model raises only an inbox notice and shows as 'Not decided yet' in nerv models, with no backlog decision step as first promised."
+    "2026-12-26, verified on main, kept implemented. Left: The owner confirms that a new model raises only an inbox notice and shows as 'Not decided yet' in nerv models, with no backlog decision step as first promised.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: when a new Claude model comes out you get a notice, and the list says Not decided yet; no step is added to the backlog. Is that enough? Yes or no."
   ],
   "dependsOn": [
     "F-259-T01"
@@ -54,10 +55,12 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "5 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -72,9 +75,14 @@
     {
       "pr": 2421,
       "note": "contained: joined with F-257-T01 after #2432"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
   ],
   "areas": [
     "models-and-pilots"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-259.md"
 }

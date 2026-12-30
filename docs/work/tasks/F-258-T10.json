@@ -25,15 +25,27 @@
     "When a step closes, plain code writes its real time from the coding runs and the pull requests: working time and time from start to merge, apart. `actualSource` says measured. Nothing known stays nothing known, never 0; work done outside the queues says so",
     "Closing jobs, stopped jobs and jobs of several steps are told apart, so a three-minute closing job is not the time of a build",
     "Once a week, and when enough steps closed, plain code compares by kind, size and project and proposes new hours for the open steps that resemble the samples: old hours, new hours, from how many steps. Not one ratio for all. The baseline stays",
+    "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". An idea or a new project has no samples of its own: its hours come from similar steps of all projects, and it says so and from how many",
+    "Owner 2026-12-30: \"btw i would always enforce by default\". No comparison for eight days is a finding with its date",
     "Another agent than the one that built a step checks the proposal; a rise that changes the owner's plan goes to the owner",
     "The forecast, the hours left per project and the dates use the new hours, and show how many samples stand behind them. Too few: it says so",
     "A project whose steps close without real hours is a finding of its keeper (F-256-T12)",
     "Failing tests first, on invented jobs",
     "2026-12-29, built in part, test first: npm run estimate:actuals -- --repo FOLDER prints, and with --write fills, the real hours of closed steps from NERV's coding runs and the merges of the live index (src/step-actuals.ts, tools/estimate-actuals.mjs); the first estimate comes back from the Git history when closing lost it; a step without real hours says why. Closing, stopped and idle jobs and jobs of several steps are told apart. The keeper names a project where most steps closed in 14 days have no real hours and do not say why (real-hours). Printed that day, not written: NERV 160 steps get real hours, 553 stay unknown; Bricks 14 and 132",
-    "Left, with the hours below: the weekly proposal of new hours for open steps, its check by another agent, and the new hours in the forecast. The forecast has no sample today: the live index gives every closed step 0 estimated hours, so src/forecast.ts leaves each out; Coordinator must send the first estimate too. Decide before that which figure the queue budget uses: start to merge is mostly waiting (the middle small bug takes about 5 times its estimate), the jobs' own working time is a few minutes"
+    "Decided by the coordinating session 2026-12-30: hours left, batches and new estimates use the jobs' working time; dates add the measured wait to land, shown apart; an estimate is never under 0.25 h; only steps with measured hours are written, and docs/work/real-hours.json says how many are unknown and why",
+    "2026-12-30, built, test first: npm run estimate:proposal prints new hours by kind, size and project (src/new-hours.ts, tools/estimate-proposal.mjs), with those of all projects when a project has fewer than 5 samples, and says so. A saved proposal is proof of its run: --check makes it again from the same commits and jobs; --weekly makes one a week; --write leaves rises until the owner's yes. The forecast reads the first estimate when the live index sends it and says no samples yet when not",
+    "Decided by the coordinating session 2026-12-30, in place of the 0.25 h above: an estimate is never under 0.05 h, in steps of 0.05, so small and medium stay apart where the samples say so; a batch keeps its number of jobs; the Summary and the Timeline say once that the counting changed, on which day and the old figure; the trend gets a mark; no write on a real project yet",
+    "2026-12-30, built, test first: batches, nights and generated queues weigh a step by the hours it was planned with, and a step a queue set aside stays aside when only its hours change. Tried on a copy of the live queues: the next batches hold the same steps before and after (1, 1, 4, 5, 4). A write asks the project's own check, puts every file back when it refuses, and needs a live index that sends the hours before",
+    "Left: the harness accepts steps of 0.05 h (tools/work-items.mjs takes quarters only), the restart of the live index after coordinator:B-053-T03, on the owner's word, then the first checked write; run --weekly by NERV itself",
+    "2026-12-30, after a fresh reader: a write takes the review of somebody else, not a typed name: --by NAME --review FILE, a JSON file with the proposal's digest, reader, time, verdict and findings, kept in the project's docs/work/hours-reviews and landed with the hours. Hours of a project that change by more than a quarter are written only when the review names both figures of that project. A project the live index counts and has no clone of stops the proposal",
+    "2026-12-30, after a second reader: the limit of a quarter measures what is really written. Cuts and rises count both; a rise that waits for the owner and a step that moved count in neither, and the kept review has these figures. A pull request with a proposal or its review, or with new hours of more than five steps, is not records only: NERV has it read before it lands (src/review-class.ts, src/review-reads.ts, src/landing-prs.ts)",
+    "2026-12-30, after a second fresh reader, test first: a step has one landing date everywhere, its work and then the wait to land; the end of the work is named workEnd, so a reader that takes it for a landing does not compile. What sets the last landing no longer changes with the wait. Implemented steps count for the speed as closed ones. The new-count sentence leaves finished work and the owner's steps out and says how many steps had no hours. Decided by the coordinating session: with fewer than five measured steps no date is shown, and its place says so",
+    "2026-12-30, after the same reader: the hours of a step are compared as data, all five fields; estimate:actuals --write for more than five steps needs a reader too. Before the first real write of hours: F-258-T11 and F-258-T12"
   ],
   "dependsOn": [
-    "F-256-T12"
+    "F-256-T12",
+    "F-258-T11",
+    "F-258-T12"
   ],
   "resources": [
     "src/**",
@@ -43,10 +55,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement. 2026-12-29: the real hours, the command and the finding of the keeper are built; the weekly proposal and the forecast are left.",
-    "reviewed": "2026-12-29",
-    "agentHours": 2.5,
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement. 2026-12-29: the real hours, the command and the finding of the keeper are built; the weekly proposal and the forecast are left. 2026-12-30: the proposal and the forecast are built; the weekly run by NERV is left. 2026-12-30: finer hours, batches that keep their jobs and the note are built.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5,
     "baselineAgentHours": 4
   },
   "prs": [
@@ -61,6 +73,18 @@
     {
       "pr": 3082,
       "note": "joined with five others"
+    },
+    {
+      "pr": 3092,
+      "note": "new hours, the forecast and the smaller write built; the weekly run by NERV is left"
+    },
+    {
+      "pr": 3114,
+      "note": "joined: new hours, the forecast and the smaller write"
     }
-  ]
+  ],
+  "marks": {
+    "kind": "process",
+    "label": "Hours count the agents' real working time from here: lower hours are not finished work"
+  }
 }

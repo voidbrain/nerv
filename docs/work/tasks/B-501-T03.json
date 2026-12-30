@@ -4,14 +4,15 @@
   "parent": "B-501",
   "title": "The sweep and the lander keep a folder whose own log alone names a commit",
   "goal": "Freeing landed folders never loses a commit",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Harness 14.14.0 in NERV (project-harness B-224): the sweep and the lander keep a landed worktree whose own HEAD log is the only place that names a commit, and say which commit. The failing tests are the Harness's, tools/test-worktree-sweep.mjs there",
     "The lander writes each landing into the history of the steps it lands (project-harness F-155-T03); the reconciliation log names only the members that no step names. 🚦 Coordinator's running service is on 14.13.0 since 2026-12-22 19:01, read on 2026-12-23",
     "2026-12-23, implemented: Harness 14.13.0 -> 14.14.0. Copied tools and pages byte for byte; docs/archive/README.md and tools/check-pr-record.mjs carry the template diff with every project line kept; tools/check-conventions.mjs stays held (F-245-T01). Open: the checkout ~/Projects/NERV/NERV, where NERV starts its own sweep, takes this release only after a fresh dry run",
     "2026-12-24, kept implemented: the primary checkout has 14.14.0 (read at 3f19d5dc3), but no record of the fresh dry run that was to come first was found. Missing: a dry run of the sweep there, with what it would remove",
     "2026-12-26, read on main: the step stays open. Left: The dry run of the sweep in the primary checkout, with what it would remove, is not recorded.",
-    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. The dry run in the primary checkout (3f19d5dc3) on 2026-12-27: 199 worktrees, all kept, nothing to remove or free; none was kept for a commit that only its own log names, so that rule was not met by a real folder. Left: that checkout is behind main, and the fresh dry run belongs to the moment it takes the newer release."
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. The dry run in the primary checkout (3f19d5dc3) on 2026-12-27: 199 worktrees, all kept, nothing to remove or free; none was kept for a commit that only its own log names, so that rule was not met by a real folder. Left: that checkout is behind main, and the fresh dry run belongs to the moment it takes the newer release.",
+    "2026-12-30, closed by a reader who did not build it: the dry run asked for was made on 2026-12-30 in the primary checkout, now at 795435d0f with Harness 18.0.1: 152 worktrees, none would be removed, and no leftover would go. The rule itself is tested in the Harness (tools/test-worktree-sweep.mjs)"
   ],
   "dependsOn": [
     "B-501-T01",
@@ -51,7 +52,7 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-23 at agent speed, from the 14.13.0 reconcile. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -63,6 +64,10 @@
     {
       "pr": 2888,
       "note": "read, kept"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

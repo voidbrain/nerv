@@ -6,6 +6,7 @@
  * The interface is the "Live index contract" (version 1) in the coordinator's docs/SOLUTION.md. This file is the
  * answer's shape and reading, shared by the service and the card; the service's read is `readLiveIndex` (runtime-tools).
  */
+import { realHours, type RealHours } from './real-hours.ts';
 import { claimOf, type StepClaim } from './step-claim.ts';
 import { readTier, type StepTier } from './step-tier.ts';
 import { readRepoNames, type RepoName } from './workshop-cards.ts';
@@ -131,7 +132,7 @@ export function pasteTexts(json: string): string[] {
   return [...new Set(spans)].slice(0, 10);
 }
 
-export interface WorkGraphNode {
+export interface WorkGraphNode extends RealHours {
   id: string;
   repo: string;
   stepId: string;
@@ -157,7 +158,6 @@ export interface WorkGraphNode {
   ownerHours: number | null;
   estimate: number | null;
   estimateMissing: boolean;
-  actualHours: number | null;
   status: string;
   state: WorkGraphNodeState;
   source: { repo: string; file: string | null; commit: string | null; url: string | null };
@@ -358,7 +358,7 @@ export function readWorkGraphAnswer(value: unknown): {
           ownerHours: numOrNull(n.ownerHours),
           estimate: numOrNull(n.estimate),
           estimateMissing: Boolean(n.estimateMissing),
-          actualHours: numOrNull(n.actualHours),
+          ...realHours(n),
           status: text(n.status, 40),
           state: nodeState(n.state),
           source: {

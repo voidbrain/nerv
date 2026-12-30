@@ -1,6 +1,7 @@
 // @ts-check
 // The live-shaped River fixture of the mock suites (F-181-T33, B-361): real store batches with running steps and an
 // owner check, a landed train and a landing one with their PRs, a queue set for later. Neutral invented data.
+import { measuredSteps } from './measured-steps.mjs';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -146,7 +147,7 @@ export async function riverMock({
   if (titles) nodes.forEach((n, i) => (n.title = titles[i % titles.length]));
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,
-    nodes,
+    nodes: [...measuredSteps(), ...nodes],
     edges: [],
     repos,
   });
@@ -273,3 +274,9 @@ export async function riverMock({
     },
   };
 }
+
+/** What each queue's bands say, with the words of their labels. */
+export const BANDS = `Object.fromEntries([...document.querySelectorAll('[data-testid="wg-river"] bx-batch-band')].map((b) => [
+  b.dataset.batchId,
+  [b.textContent, ...[...b.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label'))].join(' | '),
+]))`;
