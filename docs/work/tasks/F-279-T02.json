@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-279-T02",
+  "parent": "F-279",
+  "title": "NERV stops reading and proposing the old order list",
+  "goal": "No part of NERV depends on the old list",
+  "status": "planned",
+  "acceptance": [
+    "src/solution-order.ts, its routes, its runtime tool and its part of the reorder job are removed, or read the areas where something still needs an order",
+    "The rules for the lander, models and other bases that read the old answer are listed in the pull request, each with its new source"
+  ],
+  "dependsOn": [
+    "F-279-T01"
+  ],
+  "resources": [
+    "src/solution-order.ts",
+    "src/solution-order-job.ts",
+    "src/runtime.ts",
+    "src/runtime-tools.ts",
+    "src/server-routes-workshop.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
