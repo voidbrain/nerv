@@ -44,5 +44,8 @@
   ],
   "areas": [
     "maintenance"
+  ],
+  "externalMet": [
+    "project-harness:F-156-T01"
   ]
 }

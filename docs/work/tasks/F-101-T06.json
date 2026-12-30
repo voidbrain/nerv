@@ -56,5 +56,8 @@
   ],
   "areas": [
     "fpv"
+  ],
+  "externalMet": [
+    "fpvbuddy:F-009-T03"
   ]
 }

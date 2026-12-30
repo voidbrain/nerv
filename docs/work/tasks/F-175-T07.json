@@ -45,5 +45,8 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "category": "code"
+  "category": "code",
+  "externalMet": [
+    "clay:F-004-T04"
+  ]
 }

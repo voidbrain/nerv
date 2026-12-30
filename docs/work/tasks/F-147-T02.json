@@ -54,5 +54,8 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "externalMet": [
+    "coordinator:F-024-T07"
   ]
 }

@@ -67,5 +67,9 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "externalMet": [
+    "bricks:F-017-T05",
+    "coordinator:F-026-T05"
   ]
 }

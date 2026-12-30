@@ -45,5 +45,8 @@
   ],
   "areas": [
     "ci-and-tests"
+  ],
+  "externalMet": [
+    "project-harness:B-221-T01"
   ]
 }

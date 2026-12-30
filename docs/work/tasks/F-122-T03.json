@@ -48,5 +48,8 @@
   ],
   "areas": [
     "grover-alerts"
+  ],
+  "externalMet": [
+    "grover:F-005-T01"
   ]
 }

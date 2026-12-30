@@ -55,5 +55,9 @@
       "pr": 1457,
       "note": "Clay move"
     }
+  ],
+  "externalMet": [
+    "clay:F-001-T02",
+    "clay:F-002-T01"
   ]
 }

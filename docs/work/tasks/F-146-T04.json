@@ -50,5 +50,8 @@
   "category": "code",
   "areas": [
     "fpv"
+  ],
+  "externalMet": [
+    "fpvbuddy:F-024-T03"
   ]
 }

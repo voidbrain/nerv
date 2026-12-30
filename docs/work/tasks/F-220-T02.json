@@ -44,5 +44,10 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "project-harness:F-137-T01",
+    "project-harness:F-137-T02",
+    "coordinator:F-042-T01"
   ]
 }

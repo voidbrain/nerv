@@ -74,5 +74,16 @@
   ],
   "areas": [
     "fpv"
+  ],
+  "externalMet": [
+    "fpvbuddy:F-011-T01",
+    "fpvbuddy:F-011-T02",
+    "fpvbuddy:F-011-T06",
+    "fpvbuddy:F-009-T02",
+    "fpvbuddy:F-012-T01",
+    "fpvbuddy:F-012-T02",
+    "fpvbuddy:F-012-T03",
+    "fpvbuddy:F-014-T02",
+    "fpvbuddy:F-015-T05"
   ]
 }

@@ -45,5 +45,9 @@
   ],
   "areas": [
     "old-dashboard-migration"
+  ],
+  "externalMet": [
+    "bricks:B-021-T01",
+    "bricks:F-017-T22"
   ]
 }

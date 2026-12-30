@@ -51,5 +51,8 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "externalMet": [
+    "bricks:B-025-T01"
   ]
 }
