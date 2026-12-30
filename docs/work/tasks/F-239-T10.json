@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Counted on 2026-12-30: 148 of 624 open steps claimed a whole folder. While one of them runs, the other queues wait. The rule broad-claim (tools/instruction-records.mjs) refuses this in new steps only",
-    "The 31 of the clean-up are done with this step's own pull request: 21 of them name their files; 10 were found built or partly built on main and keep their claim until they are closed or planned again",
+    "The 31 of the clean-up are done with this step's own pull request: 28 of them name the files of what is left; F-258-T13, F-258-T14 and F-258-T15 were found built and keep their claim until they are closed",
     "The others are named before they are pinned in the order, and none is pinned without its files",
     "It goes in parts of at most 30 records; each part reads each step's acceptance and the code, and puts the files that must change, their tests included, in its resources, at most 32",
     "A step already built or partly built is listed with its evidence and not renamed. Where the files cannot be known before the work, the smallest folder stays, with a line \"Whole folder: <reason>\" in escalation",
