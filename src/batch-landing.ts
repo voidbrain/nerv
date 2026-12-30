@@ -3,6 +3,7 @@
  * from its steps. Plain TypeScript with no Node import, so the River uses it in the browser.
  */
 import type { PrLanding } from './step-landing.ts';
+import { landsAt, type ForecastItem } from './forecast.ts';
 /**
  * A batch's PRs counted by what each waits on, for its card's landing line (owner 2026-12-17: "put some
  * loaders or the hand emoji to show waiting"). Only the PRs read count (review of #1885: the status comes from what was
@@ -159,3 +160,10 @@ export function prStateText(p: PrLanding, words: PrStateWords): string {
 export function stepPrLine(pr: number, landing: PrLanding | undefined, words: PrStateWords): string {
   return `PR #${pr}` + (landing ? `: ${prStateText(landing, words)}` : '');
 }
+
+/** F-258-T10: when a step on a River card lands: its batch's own time and its project's wait, else as the forecast says. */
+export const riverCardLands = (
+  time: { end: number } | undefined,
+  item: ForecastItem | undefined,
+  landingHours: number,
+): number | undefined => (time ? time.end + landingHours * 3_600_000 : item && landsAt(item));

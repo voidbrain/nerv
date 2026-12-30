@@ -845,13 +845,6 @@ export function riverTimes(
   return { steps, starts, ends: batchEnds };
 }
 
-/** F-258-T10: when a step on a River card lands: its batch's own time and its project's wait, else as the forecast says. */
-export const riverCardLands = (
-  time: RiverStepTime | undefined,
-  item: ForecastItem | undefined,
-  landingHours: number,
-): number | undefined => (time ? time.end + landingHours * 3_600_000 : item && landsAt(item));
-
 /**
  * B-505-T01, F-170-T31: a repository's measured landing hours: its own median (`repos`), else the overall one
  * (`overall`, F-170-T24); null while neither is read. The Landing zone's expected merge and the River's times share it.

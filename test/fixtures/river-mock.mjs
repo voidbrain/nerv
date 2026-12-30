@@ -274,3 +274,9 @@ export async function riverMock({
     },
   };
 }
+
+/** What each queue's bands say, with the words of their labels. */
+export const BANDS = `Object.fromEntries([...document.querySelectorAll('[data-testid="wg-river"] bx-batch-band')].map((b) => [
+  b.dataset.batchId,
+  [b.textContent, ...[...b.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label'))].join(' | '),
+]))`;

@@ -14,17 +14,11 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { pinClock } from './fixtures/clock.mjs';
-import { riverMock, stackAll } from './fixtures/river-mock.mjs';
+import { BANDS, riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
 const NO_FINDINGS = { violations: [], undecided: [] };
-/** What each queue's bands say, with the words of their labels. */
-const BANDS = `Object.fromEntries([...document.querySelectorAll('[data-testid="wg-river"] bx-batch-band')].map((b) => [
-  b.dataset.batchId,
-  [b.textContent, ...[...b.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label'))].join(' | '),
-]))`;
-
 for (const [language, words] of /** @type {const} */ ([
   [
     'en',
