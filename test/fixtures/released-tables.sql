@@ -263,6 +263,7 @@ CREATE TABLE landing_notices(
 CREATE TABLE landing_repairs(repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, asked TEXT NOT NULL, job INTEGER NOT NULL, owner TEXT, why TEXT NOT NULL, PRIMARY KEY(repo, pr));
 CREATE TABLE landing_rounds(repo TEXT PRIMARY KEY, started TEXT NOT NULL, ended TEXT, error TEXT, prs TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE landing_runs(repo TEXT PRIMARY KEY, pid INTEGER, born TEXT, prs TEXT NOT NULL, started TEXT NOT NULL, due TEXT NOT NULL, ended TEXT);
+CREATE TABLE landing_told(id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT NOT NULL);
 CREATE TABLE landings(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL,
   mode TEXT NOT NULL CHECK(mode IN ('one','train')), state TEXT NOT NULL, exit_code INTEGER, reason TEXT,
@@ -329,6 +330,10 @@ CREATE TABLE pr_review_classes(
   subject TEXT PRIMARY KEY,
   class TEXT NOT NULL CHECK(class IN ('none','quick','design','security')),
   set_at TEXT NOT NULL);
+CREATE TABLE pr_review_looks(
+  id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT, tried TEXT NOT NULL, why TEXT, since TEXT, budget TEXT);
+CREATE TABLE pr_review_runs(
+  id INTEGER PRIMARY KEY, reader TEXT NOT NULL, review INTEGER NOT NULL, began TEXT NOT NULL, ended TEXT, tokens INTEGER NOT NULL);
 CREATE TABLE pr_reviews(
   id INTEGER PRIMARY KEY, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, base TEXT NOT NULL,
   class TEXT NOT NULL CHECK(class IN ('quick','design','security')), builders TEXT NOT NULL,

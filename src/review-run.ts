@@ -308,7 +308,9 @@ type Block = {
 
 /** Reads what the reader's program says, line by line: the tokens so far, the files it opened, and its end. */
 export function readerStream(folder: string, onUse: (tokens: number, next: number) => void = () => undefined) {
-  let rest = '';
+  // A line not ended yet, in the parts it came in: joined once, at its end, or a long one is read again at each part.
+  let rest: string[] = [];
+  let restLength = 0;
   let words = 0;
   const used = new Map<string, { tokens: number; usage: Record<string, unknown> }>();
   const asked = new Map<string, string>();
@@ -338,18 +340,26 @@ export function readerStream(folder: string, onUse: (tokens: number, next: numbe
   const tokens = () => [...used.values()].reduce((sum, u) => sum + u.tokens, 0);
   return {
     feed(part: string): void {
-      const lines = (rest + part).split('\n');
-      rest = lines.pop()!;
+      const lines = part.split('\n');
+      const begun = lines.pop()!;
+      if (lines.length) {
+        lines[0] = rest.join('') + lines[0]!;
+        rest = [];
+        restLength = 0;
+      }
+      rest.push(begun);
+      restLength += begun.length;
       for (const text of lines) {
         words += text.replace(PICTURE, '').length;
         line(text);
       }
     },
     /** How much it wrote so far, without the pictures; a line with no end counts once it is longer than any of those. */
-    words: () => words + (rest.length > LINE_BYTES ? rest.length : 0),
+    words: () => words + (restLength > LINE_BYTES ? restLength : 0),
     end: () => {
-      if (rest) line(rest);
-      rest = '';
+      if (restLength) line(rest.join(''));
+      rest = [];
+      restLength = 0;
       return { result, opened, usage: [...used.values()].map((u) => claudeDelta(u.usage)) };
     },
   };
