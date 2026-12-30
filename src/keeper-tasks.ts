@@ -3,6 +3,7 @@
  * for what comes of each finding, the planner, and their repairs as the coding queues read them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { estimatorOf } from './estimator.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperRepairs } from './keeper-repair.ts';
@@ -30,7 +31,12 @@ export function keeperTasks(
   const readers = keeperReaders({ index: nerv, folders, known: allowed, db: () => db });
   const watch = new KeeperWatch(db, readers, () => nerv.scheduleSettings().timeZone);
   const round = keeperRoundOf(db, nerv);
-  return [{ tick: () => watch.tick().finally(() => round.tick()) }, researcherOf(db, nerv), plannerOf(db, nerv)];
+  return [
+    { tick: () => watch.tick().finally(() => round.tick()) },
+    researcherOf(db, nerv),
+    plannerOf(db, nerv),
+    estimatorOf(db, nerv, allowed),
+  ];
 }
 
 const known = new WeakMap<DatabaseSync, KeeperRepairs>();

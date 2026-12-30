@@ -36,7 +36,9 @@
     "2026-12-30, built, test first: npm run estimate:proposal prints new hours by kind, size and project (src/new-hours.ts, tools/estimate-proposal.mjs), with those of all projects when a project has fewer than 5 samples, and says so. A saved proposal is proof of its run: --check makes it again from the same commits and jobs; --weekly makes one a week; --write asks who checked it and leaves rises until the owner's yes. The forecast reads the first estimate when the live index sends it and says no samples yet when not",
     "Decided by the coordinating session 2026-12-30, in place of the 0.25 h above: an estimate is never under 0.05 h, in steps of 0.05, so small and medium stay apart where the samples say so; a batch keeps its number of jobs; the Summary and the Timeline say once that the counting changed, on which day and the old figure; the trend gets a mark; no write on a real project yet",
     "2026-12-30, built, test first: batches, nights and generated queues weigh a step by the hours it was planned with, and a step a queue set aside stays aside when only its hours change. Tried on a copy of the live queues: the next batches hold the same steps before and after (1, 1, 4, 5, 4). A write asks the project's own check, puts every file back when it refuses, and needs a live index that sends the hours before",
-    "Left: the harness accepts steps of 0.05 h (tools/work-items.mjs takes quarters only), the restart of the live index after coordinator:B-053-T03, on the owner's word, then the first checked write; run --weekly by NERV itself"
+    "2026-12-30, built, test first: NERV starts the weekly run itself, on Monday, in plain code (src/estimator.ts, tools/estimate-weekly.mjs). It keeps the proposal as its dated proof, made from commits that must exist, and opens a pull request with the numbers for each project without a doubt; any doubt keeps the hours back and the owner reads why. The first new hours of a project are never written by it. Late, stuck, failed or not proven is told",
+    "2026-12-30: the line on the page and the proposal count the same steps now. They were 72 h apart: 71 h of the owner's own steps were in the line, which speaks of the agents' working time, and four hardware steps of the owner were in the proposal",
+    "Left: the harness that accepts steps of 0.05 h (project-harness:B-237) in every project, the restart of the live index after coordinator:B-053-T03, on the owner's word, then the first checked write, which a person starts"
   ],
   "dependsOn": [
     "F-256-T12"
@@ -50,7 +52,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement. 2026-12-29: the real hours, the command and the finding of the keeper are built; the weekly proposal and the forecast are left. 2026-12-30: the proposal and the forecast are built; the weekly run by NERV is left. 2026-12-30: finer hours, batches that keep their jobs and the note are built.",
+    "basis": "Estimated 2026-12-29. Not a measurement. 2026-12-29: the real hours, the command and the finding of the keeper are built; the weekly proposal and the forecast are left. 2026-12-30: the proposal and the forecast are built; the weekly run by NERV is left. 2026-12-30: finer hours, batches that keep their jobs and the note are built. The weekly run is built; the first write is left.",
     "reviewed": "2026-12-30",
     "agentHours": 0.5,
     "baselineAgentHours": 4

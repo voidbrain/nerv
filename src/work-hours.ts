@@ -21,10 +21,10 @@ export const plannedHours = (n: WorkGraphNode): number | null =>
   n.hoursRecount ? n.hoursRecount.before : stepHours(n);
 /**
  * Since when the hours left are counted anew, and what the same open work is now and was before; null while no open
- * step is. A lower figure is then not work done.
+ * step is. A lower figure is then not work done. The owner's own steps are not counted anew, so they are not in it.
  */
 export function newCount(nodes: readonly WorkGraphNode[]): { on: string; now: number; before: number } | null {
-  const open = nodes.filter((n) => n.kind === 'step' && n.state !== 'done');
+  const open = nodes.filter((n) => n.kind === 'step' && n.state !== 'done' && !isOwnersStep(n));
   const days = open.flatMap((n) => n.hoursRecount?.on ?? []).sort();
   const sum = (of: (n: WorkGraphNode) => number | null) =>
     Math.round(open.reduce((t, n) => t + (of(n) ?? 0), 0) * 10) / 10;

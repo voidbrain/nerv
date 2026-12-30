@@ -6,8 +6,15 @@ export interface Switches {
   autoReview?: boolean;
   /** F-256-T13: the queues take the keepers' repairs before other steps; on when absent. Off, one that a queue holds ends. */
   autoRepair?: boolean;
+  /** F-258-T10: new hours that no doubt keeps back become a pull request once a week; on when absent. Off, they are only proposed. */
+  autoEstimate?: boolean;
 }
-export const SWITCH_SETTINGS: Record<keyof Switches, true> = { autoLand: true, autoReview: true, autoRepair: true };
+export const SWITCH_SETTINGS: Record<keyof Switches, true> = {
+  autoLand: true,
+  autoReview: true,
+  autoRepair: true,
+  autoEstimate: true,
+};
 
 export function validateSwitches(raw: Record<string, unknown>): Switches {
   const out: Switches = {};

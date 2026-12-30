@@ -24,8 +24,8 @@ export const roleStalls = ({ roles }: RoleTimes): Stall[] =>
   ROLES.flatMap((r) => {
     const last = roles[r.id];
     if (!r.seen || !('record' in r.seen.evidence) || !told(last?.result)) return [];
-    // A failed job is told by the job itself; a round of the researcher by nobody else.
-    if (last.result === 'failed' && r.seen.evidence.record !== 'research') return [];
+    // A failed job is told by the job itself; a round of the researcher or the estimator by nobody else.
+    if (last.result === 'failed' && !['research', 'new-hours'].includes(r.seen.evidence.record)) return [];
     // One that is not proven may get its proof with the next run: it counts from when it was first seen so.
     const since = last.result !== 'unproven' && last.since ? { since: last.since } : {};
     return [{ key: `role:${r.id}`, kind: 'role' as const, ...since, what: [r.id, last.result] }];

@@ -59,10 +59,12 @@ export interface ScheduleDecision {
 export const KEEPER_CHECK = 'project-keepers';
 /** F-256-T16: the researcher's round (src/researcher.ts), which NERV wakes by itself too. */
 export const RESEARCHER_CHECK = 'researcher';
+/** F-258-T10: the estimator's weekly run (src/estimator.ts). */
+export const ESTIMATOR_CHECK = 'estimator';
 /** The schedules that are NERV's own: its code does the work, and nobody can add a second one. */
-export const OWN_CHECKS: readonly string[] = [KEEPER_CHECK, RESEARCHER_CHECK];
+export const OWN_CHECKS: readonly string[] = [KEEPER_CHECK, RESEARCHER_CHECK, ESTIMATOR_CHECK];
 /** The fixed list of checks NERV's own code offers (F-256-T07 adds its first). */
-export const SCHEDULE_CHECKS = ['river-and-prs', KEEPER_CHECK, RESEARCHER_CHECK] as const;
+export const SCHEDULE_CHECKS = ['river-and-prs', KEEPER_CHECK, RESEARCHER_CHECK, ESTIMATOR_CHECK] as const;
 export const MAX_SCHEDULES = 20;
 const SHARE_LIMIT = 0.9;
 const LATE_AFTER_MS = 2 * 60_000;

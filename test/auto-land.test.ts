@@ -283,7 +283,7 @@ else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).hr
   });
 
   it('each switch of config.json is true or false', () => {
-    for (const key of ['autoLand', 'autoReview', 'autoRepair'] as const) {
+    for (const key of ['autoLand', 'autoReview', 'autoRepair', 'autoEstimate'] as const) {
       assert.equal(validateSwitches({ [key]: false })[key], false);
       assert.throws(() => validateSwitches({ [key]: 'no' }), new RegExp(`Invalid ${key}`));
     }
