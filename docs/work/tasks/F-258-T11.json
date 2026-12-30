@@ -33,9 +33,16 @@
   ],
   "dependsOn": [],
   "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
+    "src/estimator.ts",
+    "src/hours-doubts.ts",
+    "src/week-run.ts",
+    "tools/estimate-make.mjs",
+    "tools/estimate-proposal.mjs",
+    "tools/estimate-weekly.mjs",
+    "test/estimate-proposal.test.mjs",
+    "test/estimate-weekly.test.mjs",
+    "test/estimator.test.ts",
+    "test/hours-doubts.test.ts"
   ],
   "category": "code",
   "effort": {

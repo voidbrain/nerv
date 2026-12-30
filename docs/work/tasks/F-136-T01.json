@@ -7,18 +7,13 @@
   "status": "planned",
   "acceptance": [
     "A test with a fake clock shows the ages and the warning at 24 h + 1 min",
-    "A failed snapshot does not reset the age (only a good one does)"
+    "A failed snapshot does not reset the age (only a good one does)",
+    "2026-12-30, read against main: built with F-256-T19: Health names a backup that is too old (src/machine-keeper.ts, test/machine-keeper.test.ts); left: the ages in nerv doctor and, by reading, on the dashboard while they are good, and the warning past 24 h, which the keeper gives past 25 h and only when the data changed"
   ],
   "dependsOn": [
     "F-062-T07"
   ],
-  "resources": [
-    "src/snapshots.ts",
-    "web/src/**",
-    "test/**",
-    "docs/work/records/F-136.md",
-    "generated:backlog-views"
-  ],
+  "resources": ["src/snapshots.ts", "src/store.ts", "src/health-view.ts", "test/snapshots.test.ts", "test/health-view.test.ts", "docs/work/records/F-136.md", "generated:backlog-views"],
   "capabilities": [
     "bounded-edit",
     "typescript",
@@ -35,9 +30,9 @@
   "effort": {
     "size": "medium",
     "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-26: the report sizes the age signal at 2 h. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "basis": "Estimated 2026-11-26: the report sizes the age signal at 2 h. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-30, read against main: a part is built with F-256-T19, about 1 h is left.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "agentHours": 1,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },

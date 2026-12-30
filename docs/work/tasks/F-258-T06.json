@@ -25,16 +25,13 @@
     "With the tool list of F-258-T05 the Claude program has Grep and Glob again (checked with a real start); the job rules say to search with them only",
     "The web is no longer named: 61 of 61 searches were refused. Whether a pilot may use it is F-193-T19",
     "Left: the count again after a week with it (2027-01-05); under the limits, or a step for each reason that is over",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: the count after a week with it: under the limits, or a step for each reason that is over (tools/job-friction.mjs)."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: the count after a week with it: under the limits, or a step for each reason that is over (tools/job-friction.mjs).",
+    "2026-12-30, read against main: built: the count of what jobs try in vain, and the search tools again (#3029; tools/job-friction.mjs); left: the count after a week, not before 2027-01-05, under the limits or a step for each reason over them"
   ],
   "dependsOn": [
     "F-258-T05"
   ],
-  "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
-  ],
+  "resources": ["docs/work/records/F-258.md"],
   "category": "code",
   "effort": {
     "size": "medium",

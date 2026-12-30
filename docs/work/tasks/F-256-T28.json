@@ -29,9 +29,15 @@
     "F-256-T14"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**"
+    "src/rules-view.ts",
+    "src/rules-map.ts",
+    "src/server-routes-live-index.ts",
+    "src/runtime.ts",
+    "web/src/rules-map.ts",
+    "web/src/rules-words.ts",
+    "test/rules-map.test.ts",
+    "test/workshop-summary-rules.browser.mjs",
+    "docs/style-guide/entries/nerv-rules-map.md"
   ],
   "category": "code",
   "effort": {

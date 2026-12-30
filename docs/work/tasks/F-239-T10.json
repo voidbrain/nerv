@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-239-T10",
+  "parent": "F-239",
+  "title": "The older steps that claim whole folders name their files",
+  "goal": "A running step holds back only the steps that change the same files",
+  "status": "planned",
+  "acceptance": [
+    "Counted on 2026-12-30: 148 of 624 open steps claimed a whole folder. While one of them runs, the other queues wait. The rule broad-claim (tools/instruction-records.mjs) refuses this in new steps only",
+    "The 31 of the clean-up are done with this step's own pull request: 28 of them name the files of what is left; F-258-T13, F-258-T14 and F-258-T15 were found built and keep their claim until they are closed",
+    "The others are named before they are pinned in the order, and none is pinned without its files",
+    "It goes in parts of at most 30 records; each part reads each step's acceptance and the code, and puts the files that must change, their tests included, in its resources, at most 32",
+    "A step already built or partly built is listed with its evidence and not renamed. Where the files cannot be known before the work, the smallest folder stays, with a line \"Whole folder: <reason>\" in escalation",
+    "Nothing else in a record changes: no status, hours, words or dates",
+    "This step claims no whole folder: the step files it edits stand under docs/work/, which is added to and holds no job back, so its resources name its record and the generated views only",
+    "npm run check:work, check:overlap, check:queue and check:backlog pass for each part"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/F-239.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3,
+    "baselineAgentHours": 3
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -20,7 +20,9 @@
     "web/src/queue-menu.ts",
     "web/src/forecast-store.ts",
     "web/src/i18n.ts",
-    "test/**"
+    "test/action-feedback.test.ts",
+    "test/workshop-river-queue-menu.browser.mjs",
+    "test/workshop-river-queue-feedback.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
