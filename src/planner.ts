@@ -8,10 +8,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { KeeperFinding } from './keeper.ts';
 import type { OutcomeRow, Repair } from './keeper-repair.ts';
 import { agentCanStart, inProgress, isOwnersStep, type WorkGraphNode, type WorkGraphRecord } from './live-index.ts';
-import { nearlyUsed } from './provider-allowance.ts';
 import type { Unowned } from './solution-look.ts';
 import type { UsageProvider } from './usage-allowance.ts';
-import { holdingWindow } from './window-hold.ts';
 
 export type NextWhy = 'repair' | 'bug' | 'begun' | 'record' | 'new';
 export type LookWhy =
@@ -31,7 +29,7 @@ export interface PlanLine<Why> {
   area?: string;
   since?: string;
 }
-/** The room on a subscription: the share left of the window that holds its queues; null when it was not measured. */
+/** The room on a subscription: the share left of its tightest window; null when it was not measured. */
 export interface Room {
   provider: string;
   left: number | null;
@@ -68,18 +66,20 @@ const EACH = 4;
 /** With less than this left on every measured subscription, small steps go first inside an area. */
 const LITTLE_LEFT = 25;
 const SMALL_HOURS = 2;
+/** The owner's limit for a window. */
+const FULL_FROM = 90;
 
 const finished = (n: WorkGraphNode) => n.state === 'done' || ['implemented', 'verified', 'closed'].includes(n.status);
 
 export function roomOf(usage: readonly UsageProvider[], now: Date): Room[] {
   return usage.map((p) => {
-    const w = holdingWindow(p.windows);
-    const known = w && !w.stale && !(w.resetsAt && Date.parse(w.resetsAt) <= now.getTime());
+    const fresh = p.windows.filter((w) => !w.stale && !(w.resetsAt && Date.parse(w.resetsAt) <= now.getTime()));
+    const tightest = fresh.sort((a, b) => b.usedPercent - a.usedPercent)[0];
     return {
       provider: p.provider,
-      left: known ? Math.max(0, 100 - Math.round(w.usedPercent)) : null,
-      full: !!p.limitHit || nearlyUsed(p.provider, usage, now.getTime()) !== null,
-      until: known ? w.resetsAt : null,
+      left: tightest ? Math.max(0, 100 - Math.round(tightest.usedPercent)) : null,
+      full: !!p.limitHit || (tightest?.usedPercent ?? 0) >= FULL_FROM,
+      until: tightest?.resetsAt ?? null,
     };
   });
 }
