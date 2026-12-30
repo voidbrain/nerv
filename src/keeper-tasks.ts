@@ -3,7 +3,6 @@
  * for what comes of each finding, and their repairs as the coding queues read them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { readConfig } from './config.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperRepairs } from './keeper-repair.ts';
@@ -12,8 +11,6 @@ import { KeeperWatch } from './keeper-watch.ts';
 import { KeeperStore } from './keeper.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { researcherOf } from './research-runner.ts';
-
-const reposOf = (home: string | undefined) => (home ? (readConfig(home).codingRepos ?? []) : []).map((r) => r.id);
 
 type Nerv = Parameters<typeof keeperRoundOf>[1] &
   Parameters<typeof researcherOf>[1] &
@@ -24,8 +21,10 @@ export function keeperTasks(
   db: DatabaseSync,
   nerv: Nerv,
   folders: () => readonly GitFolder[],
+  /** The projects NERV may work in. */
+  allowed: () => string[],
 ): { tick(): Promise<void> }[] {
-  const readers = keeperReaders({ index: nerv, folders, known: () => reposOf(nerv.home) });
+  const readers = keeperReaders({ index: nerv, folders, known: allowed });
   const watch = new KeeperWatch(db, readers, () => nerv.scheduleSettings().timeZone);
   const round = keeperRoundOf(db, nerv);
   return [{ tick: () => watch.tick().finally(() => round.tick()) }, researcherOf(db, nerv)];
@@ -35,9 +34,9 @@ const known = new WeakMap<DatabaseSync, KeeperRepairs>();
 /** The repairs, for the queues: before the live index's steps, and what the job of one is told. */
 export function repairSteps(
   db: DatabaseSync,
-  home: string | undefined,
+  allowed: () => string[],
 ): { first(): WorkGraphNode[]; note(step: string): string | undefined } {
   const repairs = known.get(db) ?? new KeeperRepairs(db, new KeeperStore(db));
   known.set(db, repairs);
-  return { first: () => repairs.nodes(reposOf(home)), note: (step) => repairs.note(step) };
+  return { first: () => repairs.nodes(allowed()), note: (step) => repairs.note(step) };
 }

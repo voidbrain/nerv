@@ -1,5 +1,16 @@
-/** F-256-T12, F-256-T15: what is wrong with the table of duties and roles (src/keeper-duties.ts). Plain TypeScript. */
-import { COSTS, DOERS, FINDING_KINDS, ROLES, type Doer, type Duty, type ProjectRole } from './keeper-duties.ts';
+/** F-256-T12, F-256-T15: what is wrong with the table of duties and roles (src/keeper-duties.ts, src/keeper-roles.ts). Plain TypeScript. */
+import {
+  enforcement,
+  COSTS,
+  DOERS,
+  FINDING_KINDS,
+  REACHES,
+  RHYTHMS,
+  type Doer,
+  type Duty,
+  type ProjectRole,
+} from './duty-types.ts';
+import { ROLES } from './keeper-roles.ts';
 
 const CLOSED = ['implemented', 'verified', 'closed'];
 
@@ -20,6 +31,12 @@ function roleProblems(roles: readonly ProjectRole[], facts: RoleFacts | undefine
     seen.add(r.id);
     if ([r.name, r.does, r.never, ...(r.seen ? [r.seen.how] : [])].some((w) => !w.en || !w.it))
       say('its words are missing in a language');
+    if (!REACHES.includes(r.reach)) say('it does not say how far it reaches');
+    if (!r.outside?.en || !r.outside.it) say('it does not say what it does with what belongs to no project');
+    if (!RHYTHMS.includes(r.when?.rhythm) || !r.when.say.en || !r.when.say.it) say('it does not say when it acts');
+    // Owner, 2026-12-30: "i would always enforce by default".
+    if (enforcement(r) === 'no' && !r.step) say('nothing enforces it and no step will');
+    if (!r.by?.length && r.held) say('held, and nobody carries it out');
     if (!r.by?.length && !r.step) say('nothing carries it out and no step will');
     if (r.by?.some((b) => !DOERS.includes(b))) say('nobody known carries it out');
     if (r.by?.length && !r.seen) say('nothing sees that it is done');

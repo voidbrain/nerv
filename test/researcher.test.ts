@@ -14,6 +14,7 @@ import { validateWatch } from '../src/watch.ts';
 const ROLE = ROLES.find((r) => r.id === 'researcher')!;
 const DAY = 86_400_000;
 const START = new Date('2026-12-30T12:00:00Z');
+const FACTS = { projects: [], commit: () => true };
 const after = (days: number) => new Date(START.getTime() + days * DAY);
 const note = (project: string, more: Partial<Note> = {}): Note => ({
   project,
@@ -74,8 +75,8 @@ function researcher(round: (project: string) => Promise<Note> = async (p) => not
       await r.tick(now);
     },
     state(now: Date) {
-      const last = readRoleTimes(db, now).roles['researcher']!;
-      return { shown: roleState(ROLE, last, now), since: last.trouble?.since ?? null, why: last.trouble?.why };
+      const last = readRoleTimes(db, { now, ...FACTS }).roles['researcher']!;
+      return { shown: last.result, state: roleState(ROLE, last, now), since: last.since, why: last.why };
     },
   };
 }
@@ -85,8 +86,9 @@ test('it is off until the owner turns it on, and off is said', async () => {
   assert.equal(RESEARCH_OFF.on, false);
   for (let d = 0; d < 3; d++) await r.day(after(d));
   assert.deepEqual(r.rounds, []);
-  assert.equal(r.state(after(3)).shown, 'off');
-  assert.equal(roleState(ROLE, readRoleTimes(new DatabaseSync(':memory:')).roles['researcher'], START), 'off');
+  assert.equal(r.state(after(3)).state, 'off');
+  const never = readRoleTimes(new DatabaseSync(':memory:'), { now: START, ...FACTS }).roles['researcher'];
+  assert.equal(roleState(ROLE, never, START), 'off');
 });
 
 test('on, it does one project a day, each again only after the rhythm, and knows what it looked at', async () => {
@@ -102,11 +104,9 @@ test('on, it does one project a day, each again only after the rhythm, and knows
   await r.day(after(32));
   assert.deepEqual(r.rounds[2], ['alpha', '2026-12-31', ['maps/free', 'maps/free'].slice(0, 1)]);
   assert.equal(r.told.length, 3);
-  assert.equal(r.state(after(32)).shown, 'part', 'it works, and a part is still to build');
-  assert.equal(
-    roleState({ ...ROLE, step: undefined }, readRoleTimes(r.db, after(32)).roles['researcher'], after(32)),
-    'filled',
-  );
+  assert.equal(r.state(after(32)).state, 'part', 'it works, and a part is still to build');
+  const last = readRoleTimes(r.db, { now: after(32), ...FACTS }).roles['researcher'];
+  assert.equal(roleState({ ...ROLE, step: undefined }, last, after(32)), 'filled');
   r.settings.on = false;
   await r.day(after(40));
   assert.equal(r.rounds.length, 3);
@@ -123,10 +123,12 @@ test('a failed round is shown with its reason and since when, holds up nobody, a
     r.rounds.map(([p]) => p),
     ['alpha', 'beta', 'alpha'],
   );
-  assert.deepEqual(r.state(after(3)), { shown: 'failed', since: after(1).toISOString(), why: 'GitHub did not answer' });
+  const { state, ...failed } = r.state(after(3));
+  assert.deepEqual(failed, { shown: 'failed', since: after(1).toISOString(), why: 'GitHub did not answer' });
+  assert.notEqual(state, 'filled');
   broken = false;
   await r.day(after(4));
-  assert.equal(r.state(after(4)).shown, 'part');
+  assert.equal(r.state(after(4)).shown, 'done');
 });
 
 test('one that used more than the limit is a failure, and what it found is kept', async () => {
@@ -143,8 +145,8 @@ test('a day nobody woke it is late, with the last time it worked', async () => {
   r.settings.on = true;
   await r.day(START);
   await r.day(after(1));
-  assert.equal(r.state(after(2)).shown, 'part');
-  assert.deepEqual(r.state(after(4)), { shown: 'late', since: after(1).toISOString(), why: undefined });
+  assert.equal(r.state(after(2)).shown, 'done');
+  assert.deepEqual([r.state(after(4)).shown, r.state(after(4)).since], ['late', after(2.5).toISOString()]);
 });
 
 test('a round whose message fails is not done and paid twice', async () => {
