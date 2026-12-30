@@ -323,6 +323,22 @@ for (const [language, words] of /** @type {const} */ ([
           (await evaluate(`${row('Alpha')}.textContent`)).includes(words.notAdopted),
           'an opt-in the project does not name reads not adopted',
         );
+        // Harness, Bricks and every opt-in column centre their marks, as the review columns do.
+        const centred = ['center', 'center', 'center'];
+        const colAlign = (i) =>
+          `[${table}.querySelectorAll('th')[${i}], ${row('Alpha')}.children[${i}], ${row('Beta')}.children[${i}]].map((el) => getComputedStyle(el).textAlign)`;
+        const colIndex = (head) =>
+          `[...${table}.querySelectorAll('th')].findIndex((h) => h.textContent.includes(${JSON.stringify(head)}))`;
+        const optStart = await evaluate(colIndex(words.builtViews));
+        const colCount = await evaluate(`${table}.querySelectorAll('th').length`);
+        assert.ok(optStart >= 0 && colCount > optStart, `opt-in columns from ${optStart} of ${colCount}`);
+        for (const head of ['Harness', 'Bricks']) {
+          const i = await evaluate(colIndex(head));
+          assert.deepEqual(await evaluate(colAlign(i)), centred, `${head} column is centred`);
+        }
+        for (let i = optStart; i < colCount; i++) {
+          assert.deepEqual(await evaluate(colAlign(i)), centred, `opt-in column ${i} is centred`);
+        }
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
