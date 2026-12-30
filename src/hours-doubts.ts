@@ -8,8 +8,15 @@ import { MIN_SAMPLES } from './step-actuals.ts';
 /** More of a project's hours left than this do not change by themselves in one week. */
 export const MOST_CHANGED = 0.25;
 
-export const HOURS_DOUBTS = ['index', 'samples', 'first', 'rise', 'much', 'open', 'refused', 'failed'] as const;
+export const HOURS_DOUBTS = ['index', 'samples', 'first', 'rise', 'much', 'open', 'off', 'refused', 'failed'] as const;
 export type HoursDoubt = (typeof HOURS_DOUBTS)[number];
+
+/** What the branch of each weekly pull request begins with; its day follows. */
+export const HOURS_BRANCH = 'estimate/new-hours-';
+
+/** Why the pull request of this branch waits: it is one of new hours, and their switch is off. */
+export const heldHours = (branch: string, on: boolean): string | null =>
+  !on && branch.startsWith(HOURS_BRANCH) ? 'new hours are switched off (config autoEstimate)' : null;
 
 export interface WeeklyProject extends HoursProposal {
   /** Whether hours of closed steps were written in it before: the first time, a person starts it. */

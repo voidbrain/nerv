@@ -229,8 +229,15 @@ const view = (r: Stored): ScheduleRow => ({
   created: r.created,
 });
 
+/** Beside a pending run: a process of NERV works on it. */
+const BEGUN = 'begun';
+/** Why a run that a stop of NERV cut off has failed. */
+export const CUT_OFF = 'NERV stopped while it worked';
+
 export class Schedules {
   private readonly db: DatabaseSync;
+  /** The runs this process began: one begun by an earlier process ended with it. */
+  private readonly begun = new Set<string>();
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(`CREATE TABLE IF NOT EXISTS schedules(id TEXT PRIMARY KEY,name TEXT NOT NULL,job TEXT NOT NULL,when_ TEXT NOT NULL,time_zone TEXT NOT NULL,state TEXT NOT NULL,next_at TEXT,created TEXT NOT NULL);
@@ -341,9 +348,24 @@ export class Schedules {
     this.db.prepare("UPDATE schedules SET state='deleted',next_at=NULL WHERE id=?").run(id);
   }
 
-  /** At a start of NERV: a run under way when it stopped is over. It may have done part of its work: never repeated. */
-  interruptRuns(): number {
-    return Number(this.db.prepare("UPDATE schedule_runs SET state='interrupted' WHERE state='pending'").run().changes);
+  /**
+   * The runs of one of NERV's own schedules that are to be done now, marked as begun. One that an earlier process began
+   * was cut off by a stop: it may have done part of its work, so it has failed and is never repeated (`cut`).
+   */
+  begin(id: string): { due: ScheduleRun[]; cut: ScheduleRun[] } {
+    return transaction(this.db, () => {
+      const due: ScheduleRun[] = [];
+      const cut: ScheduleRun[] = [];
+      const mark = this.db.prepare('UPDATE schedule_runs SET state=?,reason=? WHERE schedule_id=? AND slot=?');
+      for (const run of this.runs().filter((r) => r.scheduleId === id && r.state === 'pending')) {
+        const key = `${id} ${run.slot}`;
+        const over = run.reason === BEGUN && !this.begun.has(key);
+        mark.run(over ? 'failed' : 'pending', over ? CUT_OFF : BEGUN, id, run.slot);
+        if (!over) this.begun.add(key);
+        (over ? cut : due).push(run);
+      }
+      return { due, cut };
+    });
   }
 
   /** A run of a request or a check is a watch run: when that run has ended, so has this one. Needs `watch_runs`. */
@@ -362,7 +384,7 @@ export class Schedules {
     return (
       Number(
         this.db
-          .prepare("UPDATE schedule_runs SET state=? WHERE schedule_id=? AND slot=? AND state='pending'")
+          .prepare("UPDATE schedule_runs SET state=?,reason=NULL WHERE schedule_id=? AND slot=? AND state='pending'")
           .run(state, id, slot).changes,
       ) > 0
     );

@@ -5,6 +5,7 @@
  * Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,9 +14,9 @@ import { databasePath, ownerLanguage, readConfig } from './config.ts';
 import { formatDate } from './dates.ts';
 import { ESTIMATOR_SCHEDULE } from './estimate-state.ts';
 import { inLanguage } from './notice-italian.ts';
-import { ESTIMATOR_CHECK, Schedules } from './schedules.ts';
+import { CUT_OFF, ESTIMATOR_CHECK, Schedules } from './schedules.ts';
 import { gitCommandEnv } from './tool-path.ts';
-import { notRead, type WeekRun } from './week-run.ts';
+import { notRead, notWhole, oldestHours, type WeekRun } from './week-run.ts';
 
 /** Monday, before the owner's day; a Mac that sleeps then does it when it wakes. */
 const WHEN = { weekly: { days: [1], time: '05:40' } };
@@ -26,18 +27,22 @@ export class Estimator {
   private readonly run: () => Promise<WeekRun>;
   private readonly timeZone: () => string;
   private readonly tell: (run: WeekRun) => Promise<void>;
+  private readonly left: (since: Date) => WeekRun | null;
 
   constructor(
     db: DatabaseSync,
     run: () => Promise<WeekRun>,
     timeZone: () => string,
     tell: (run: WeekRun) => Promise<void>,
+    /** What a run begun since then left of itself when it was cut off. */
+    left: (since: Date) => WeekRun | null,
   ) {
     this.db = db;
     this.schedules = new Schedules(db);
     this.run = run;
     this.timeZone = timeZone;
     this.tell = tell;
+    this.left = left;
     db.exec('CREATE TABLE IF NOT EXISTS hour_proposals(at TEXT PRIMARY KEY,run TEXT,failed TEXT)');
   }
 
@@ -45,16 +50,17 @@ export class Estimator {
   async tick(now = new Date()): Promise<void> {
     const job = { kind: 'check' as const, check: ESTIMATOR_CHECK };
     this.schedules.keepOwn(ESTIMATOR_SCHEDULE, { name: 'Estimator', job, when: WHEN, timeZone: this.timeZone() }, now);
-    const due = this.schedules.runs().filter((r) => r.scheduleId === ESTIMATOR_SCHEDULE && r.state === 'pending');
-    if (!due.length) return;
+    const { due, cut } = this.schedules.begin(ESTIMATOR_SCHEDULE);
+    if (!due.length && !cut.length) return;
     const keep = (run: WeekRun | null, failed: string | null) =>
       this.db
         .prepare('INSERT OR REPLACE INTO hour_proposals VALUES(?,?,?)')
         .run(run?.at ?? now.toISOString(), run && JSON.stringify(run), failed);
     let run: WeekRun | null = null;
     try {
-      run = await this.run();
-      keep(run, null);
+      // One that a stop of NERV cut off is not done again: it may have opened pull requests.
+      run = due.length ? await this.run() : this.left(new Date(cut[0]!.created));
+      keep(run, run ? null : CUT_OFF);
     } catch (e) {
       keep(null, (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200));
     }
@@ -62,15 +68,23 @@ export class Estimator {
     const missing = run && notRead(run);
     const state = !run ? 'failed' : missing ? 'interrupted' : 'done';
     for (const r of due) this.schedules.finishRun(ESTIMATOR_SCHEDULE, r.slot, state);
-    if (run && (missing || run.projects.some((p) => p.pr || p.doubt))) await this.tell(run);
+    if (run && (missing || run.projects.some(toSay))) await this.tell(run);
   }
 }
+
+/** A project the owner reads of. */
+const toSay = (p: WeekRun['projects'][number]) => Boolean(p.pr || p.doubt || p.taken);
 
 const WORDS = {
   en: {
     head: 'New hours for the open steps, {day}, from {n} closed steps',
     line: '{project}: {before} h left, {after} h with the new hours.',
     pr: 'In pull request #{pr}.',
+    taken: [
+      '1 step in work was left as it is; next week takes it.',
+      '{n} steps in work were left as they are; next week takes them.',
+    ],
+    age: 'The copies of the projects it was made from were at most {n} h old.',
     doubt: {
       index: 'Not written: the live index does not serve the hours before yet.',
       samples: 'Not written: too few closed steps with real hours.',
@@ -78,6 +92,7 @@ const WORDS = {
       rise: 'Not written: a step would get more hours than it was planned with.',
       much: 'Not written: more than a quarter of its hours would change.',
       open: 'Not written: the last pull request is still open ({why}).',
+      off: 'Not written: the new hours were switched off meanwhile.',
       refused: 'Not written: the project’s own check refuses the hours.',
       failed: 'Not finished: {why}',
     },
@@ -86,6 +101,11 @@ const WORDS = {
     head: 'Ore nuove per i passi aperti, {day}, da {n} passi chiusi',
     line: '{project}: restano {before} h, {after} h con le ore nuove.',
     pr: 'Nella pull request #{pr}.',
+    taken: [
+      '1 passo in corso è rimasto com’era; lo prende la prossima settimana.',
+      '{n} passi in corso sono rimasti com’erano; li prende la prossima settimana.',
+    ],
+    age: 'Le copie dei progetti da cui è fatta avevano al massimo {n} h.',
     doubt: {
       index: 'Non scritte: l’indice non dà ancora le ore di prima.',
       samples: 'Non scritte: troppo pochi passi chiusi con le ore vere.',
@@ -93,6 +113,7 @@ const WORDS = {
       rise: 'Non scritte: un passo avrebbe più ore di quelle pianificate.',
       much: 'Non scritte: cambierebbe più di un quarto delle ore.',
       open: 'Non scritte: l’ultima pull request è ancora aperta ({why}).',
+      off: 'Non scritte: le ore nuove sono state spente nel frattempo.',
       refused: 'Non scritte: il controllo del progetto rifiuta le ore.',
       failed: 'Non finito: {why}',
     },
@@ -107,12 +128,16 @@ export function weekText(run: WeekRun, language: 'en' | 'it'): string {
     [
       w.line.replace('{project}', p.project).replace('{before}', String(p.before)).replace('{after}', String(p.after)),
       ...(p.pr ? [w.pr.replace('{pr}', String(p.pr))] : []),
+      ...(p.taken ? [w.taken[p.taken === 1 ? 0 : 1].replace('{n}', String(p.taken))] : []),
       ...(p.doubt ? [w.doubt[p.doubt].replace('{why}', p.why ?? '')] : []),
     ].join(' ');
+  const whole = notWhole(run);
+  const age = oldestHours(run);
   return [
     w.head.replace('{day}', day).replace('{n}', String(run.samples)),
-    ...(run.index ? [] : [inLanguage(notRead(run)!, language)]),
-    ...run.projects.filter((p) => p.pr || p.doubt).map(said),
+    ...(whole ? [inLanguage(whole, language)] : []),
+    ...run.projects.filter(toSay).map(said),
+    ...(age === null ? [] : [w.age.replace('{n}', String(age))]),
   ].join('\n');
 }
 
@@ -131,23 +156,53 @@ export function estimatorOf(
 ): { tick(now?: Date): Promise<void> } {
   const { home } = nerv;
   if (!home) return { tick: async () => {} };
+  const report = join(home, 'estimates', 'last-run.json');
+  const left = (since: Date): WeekRun | null => {
+    if (!existsSync(report)) return null;
+    const run = JSON.parse(readFileSync(report, 'utf8')) as WeekRun;
+    return Date.parse(run.at) >= since.getTime() ? run : null;
+  };
   const run = async (): Promise<WeekRun> => {
     const open = readConfig(home).autoEstimate === false ? [] : allowed();
     const save = join(home, 'estimates', 'new-hours.json');
-    const args = [TOOL, '--save', save, '--open', open.join(','), '--db', databasePath(home)];
-    const { stdout } = await promisify(execFile)(process.execPath, args, {
+    rmSync(report, { force: true });
+    // The program asks the switch again before each project: it may be turned off while it works.
+    const args = [
+      TOOL,
+      '--home',
+      home,
+      '--report',
+      report,
+      '--save',
+      save,
+      '--open',
+      open.join(','),
+      '--db',
+      databasePath(home),
+    ];
+    const began = new Date();
+    const program = promisify(execFile)(process.execPath, args, {
       encoding: 'utf8',
       env: gitCommandEnv(),
       // The keepers' next look waits for it.
       timeout: 15 * 60_000,
       maxBuffer: 16 * 1024 * 1024,
     });
-    return JSON.parse(stdout) as WeekRun;
+    try {
+      return JSON.parse((await program).stdout) as WeekRun;
+    } catch (e) {
+      // Cut off at its limit: the numbers of its pull requests are in what it left.
+      const some = left(began);
+      if (!some) throw e;
+      console.error(`Estimator: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200)}`);
+      return some;
+    }
   };
   return new Estimator(
     db,
     run,
     () => nerv.scheduleSettings().timeZone,
     (w) => nerv.notice(weekText(w, ownerLanguage(home)), { inboxOnly: true }),
+    left,
   );
 }

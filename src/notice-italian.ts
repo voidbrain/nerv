@@ -297,6 +297,14 @@ const ESTIMATES: readonly Pair[] = [
   ],
   ['Not finished in {0}: {1}', 'Non finito in {0}: {1}'],
   ['its clone in the live index was not read', 'la sua copia nell’indice non è stata letta'],
+  ['It was cut off; not done: {0}', 'È stato interrotto; non fatti: {0}'],
+  ['The copy of {0} in the live index is {1} h old', 'La copia di {0} nell’indice ha {1} h'],
+  [
+    'Nobody knows how old the copy of {0} in the live index is',
+    'Non si sa quanto sia vecchia la copia di {0} nell’indice',
+  ],
+  ['NERV stopped while it worked', 'NERV si è fermato mentre lavorava'],
+  ['new hours are switched off (config autoEstimate)', 'le ore nuove sono spente (config autoEstimate)'],
 ];
 
 export const PHRASES: readonly Pair[] = [...ESTIMATES, ...REVIEWS, ...LANDING, ...UPDATES, ...ROLES, ...EXITS];

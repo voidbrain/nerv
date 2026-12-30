@@ -6,8 +6,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { MOST_CHANGED } from '../src/hours-doubts.ts';
-import { isOwnersStep } from '../src/live-index.ts';
+import { isOwnersStep, liveClaim } from '../src/live-index.ts';
 import { isRise, propose } from '../src/new-hours.ts';
+import { shippedSteps } from '../src/queues.ts';
+import { readTaken, unreadPr, waitingJobCards } from '../src/step-taken.ts';
 import {
   dayOf,
   firstEstimates,
@@ -24,6 +26,8 @@ import {
 
 /** Where the reviews of written proposals are kept in a project. */
 const REVIEWS = 'docs/work/hours-reviews';
+/** What the weekly pull request leaves in a project. */
+export const PROOF = 'docs/work/hours-proposal.json';
 
 /** What the proposal says to a person. */
 export const WORDS = {
@@ -43,8 +47,8 @@ export const WORDS = {
     holds: 'The proposal is what code makes again from the same jobs and commits.',
     changed: 'The proposal is not what code makes from the same jobs and commits.',
     fresh: 'The last proposal is less than a week old.',
-    wrote: (/** @type {number} */ n, /** @type {number} */ left) =>
-      `${n} step files were written; ${left} left as they are: changed since, or waiting for the owner.`,
+    wrote: (/** @type {number} */ n, /** @type {number} */ left, /** @type {number} */ taken) =>
+      `${n} step files were written; ${left} left as they are: changed since, or waiting for the owner; ${taken} in work: a later proposal takes them.`,
   },
   it: {
     head: (/** @type {string} */ day, /** @type {number} */ n) => `Ore nuove, proposte il ${day} da ${n} passi chiusi`,
@@ -62,10 +66,27 @@ export const WORDS = {
     holds: 'La proposta è quella che il codice rifà dagli stessi lavori e commit.',
     changed: 'La proposta non è quella che il codice fa dagli stessi lavori e commit.',
     fresh: "L'ultima proposta ha meno di una settimana.",
-    wrote: (/** @type {number} */ n, /** @type {number} */ left) =>
-      `Scritti ${n} file di passi; ${left} lasciati come sono: cambiati nel frattempo, o in attesa del proprietario.`,
+    wrote: (/** @type {number} */ n, /** @type {number} */ left, /** @type {number} */ taken) =>
+      `Scritti ${n} file di passi; ${left} lasciati come sono: cambiati nel frattempo, o in attesa del proprietario; ${taken} in corso: li prende una proposta successiva.`,
   },
 };
+
+/**
+ * Whether hours of closed steps were written in a project before, from what each write leaves there: the sentence in a
+ * step's basis may be a copy.
+ * @param {string} clone @param {string} commit @param {string} project
+ */
+function wroteBefore(clone, commit, project) {
+  const files = git(clone, ['ls-tree', '--name-only', commit, `${REVIEWS}/`, PROOF]).split('\n');
+  return files.some((file) => {
+    if (!file.endsWith('.json')) return false;
+    try {
+      return JSON.parse(git(clone, ['show', `${commit}:${file}`]))?.project === project;
+    } catch {
+      return false; // a broken file proves nothing: a person starts
+    }
+  });
+}
 
 /** The hours a step was planned with, as its first new hours said them. @param {unknown} basis @returns {{ planned?: number | undefined }} */
 function plannedBefore(basis) {
@@ -91,14 +112,14 @@ export function make(o, { at, commits }) {
   const read = Object.entries(commits).map(([project, commit]) => {
     const clone = join(o.clones, `${project}.git`);
     const tasks = tasksAt(clone, commit);
-    return { project, tasks, estimates: tasks.length ? firstEstimates(clone, commit) : new Map() };
+    return { project, tasks, counted: wroteBefore(clone, commit, project), estimates: tasks.length ? firstEstimates(clone, commit) : new Map() };
   });
   const measured = read.flatMap(({ project, tasks, estimates }) =>
     measure(project, tasks, estimates, evidence).flatMap(({ task, estimate, actual }) =>
       actual.known && estimate ? [{ project, kind: kindOf(task), estimate, workingHours: actual.workingHours }] : [],
     ),
   );
-  const projects = read.map(({ project, tasks, estimates }) => {
+  const projects = read.map(({ project, tasks, estimates, counted }) => {
     const open = tasks
       .filter((t) => t.status === 'planned' || t.status === 'ready')
       // The same rule as the page's hours: the owner's own steps have no hours of an agent.
@@ -111,10 +132,9 @@ export function make(o, { at, commits }) {
         hours: t.effort.agentHours ?? null,
         ...plannedBefore(t.effort.basis),
       }));
-    const counted = open.some((s) => 'planned' in s);
     return { project, open: open.length, counted, ...propose(project, open, measured, sizeOf) };
   });
-  const body = { version: 3, at, commits, samples: measured.length, projects };
+  const body = { version: 4, at, commits, samples: measured.length, projects };
   return { ...body, digest: createHash('sha256').update(JSON.stringify(body)).digest('hex') };
 }
 
@@ -161,6 +181,24 @@ function counted(index) {
   }
 }
 
+/**
+ * When the live index last brought each clone up to date; null when it does not say.
+ * @param {string} index @param {string[]} projects @returns {Record<string, string | null>}
+ */
+export function fetchedAt(index, projects) {
+  const ix = new DatabaseSync(index, { readOnly: true });
+  try {
+    const known = ix.prepare("SELECT 1 FROM sqlite_master WHERE name = 'fetches'").get()
+      ? ix.prepare('SELECT repo, fetched_at FROM fetches').all()
+      : [];
+    const at = new Map(known.map((r) => [String(r['repo']), r['fetched_at']]));
+    const time = (/** @type {unknown} */ v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
+    return Object.fromEntries(projects.map((p) => [p, time(at.get(p))]));
+  } finally {
+    ix.close();
+  }
+}
+
 /** Whether the live index in service reads the old figure from the basis. @param {string} index */
 export function saysBefore(index) {
   const ix = new DatabaseSync(index, { readOnly: true });
@@ -192,17 +230,50 @@ export function reviewOf(file, p, writer) {
 }
 
 /**
+ * The steps of a project that somebody is on, as the queues see it (src/step-taken.ts): a coding run without an end, one
+ * whose pull request waits for the owner's yes, a live claim, an open pull request. Rejects when GitHub is not read.
+ * @param {string} project @param {string} db @returns {Promise<(id: string) => boolean>}
+ */
+export async function inWork(project, db) {
+  const now = new Date();
+  const nerv = new DatabaseSync(db, { readOnly: true });
+  /** @type {Set<string>} */
+  const here = new Set();
+  try {
+    const runs = nerv.prepare('SELECT step_id FROM coding_runs WHERE repo_id = ? AND ended IS NULL').all(project);
+    for (const r of runs) here.add(`${project}:${r['step_id']}`);
+    if (nerv.prepare("SELECT 1 FROM sqlite_master WHERE name = 'approvals'").get())
+      for (const step of waitingJobCards(nerv, now).keys()) here.add(step);
+  } finally {
+    nerv.close();
+  }
+  const taken = await readTaken(project);
+  return (id) => {
+    const step = `${project}:${id}`;
+    return (
+      here.has(step) ||
+      liveClaim(taken.claims.get(step) ?? null, now) ||
+      shippedSteps([step], taken.prs).has(step) ||
+      unreadPr(step, taken) !== undefined
+    );
+  };
+}
+
+/**
  * `review` is null only for the weekly run: its hours land in a pull request that nobody read yet, so no review is kept
  * and a change that a review must name is refused.
  * @param {string} repo @param {ReturnType<typeof make>} p
- * @param {{ review: ReturnType<typeof reviewOf> | null, writer: string, ownerSaidYes: boolean, project?: string }} o
+ * @param {{ review: ReturnType<typeof reviewOf> | null, writer: string, ownerSaidYes: boolean, taken: (id: string) => boolean, project?: string }} o
  */
-export function write(repo, p, { review, writer, ownerSaidYes, project = projectOf(repo) }) {
+export function write(repo, p, { review, writer, ownerSaidYes, taken, project = projectOf(repo) }) {
   const own = p.projects.find((x) => x.project === project);
   if (!own) throw Error(`The proposal says nothing of ${project}.`);
   /** The hours that go down and up in what is written: a rise that waits, or a step that moved, is in neither. */
   let less = 0;
   let more = 0;
+  /** Steps somebody is on, and what their hours would have changed: the review may have counted them. */
+  let inHand = 0;
+  let later = 0;
   /** @type {Map<string, string>} */
   const texts = new Map();
   for (const l of own.lines) {
@@ -211,6 +282,11 @@ export function write(repo, p, { review, writer, ownerSaidYes, project = project
     const task = JSON.parse(readFileSync(file, 'utf8'));
     const e = task.effort;
     if (!['planned', 'ready'].includes(task.status) || (e.agentHours ?? null) !== l.old) continue;
+    if (taken(l.id)) {
+      inHand += 1;
+      later += l.new - (l.old ?? 0);
+      continue;
+    }
     less += Math.max(0, (l.old ?? 0) - l.new);
     more += Math.max(0, l.new - (l.old ?? 0));
     const where = l.from === 'project' ? 'of this project' : 'of all projects';
@@ -233,7 +309,7 @@ export function write(repo, p, { review, writer, ownerSaidYes, project = project
   const after = round(before - less + more);
   const named = review?.largest?.[project];
   // Both ways count: a rise does not make up for a cut.
-  if (less + more > before * MOST_CHANGED && !(named?.[0] === before && named[1] === after))
+  if (less + more > before * MOST_CHANGED && !(named?.[0] === before && [after, round(after + later)].includes(named[1] ?? NaN)))
     throw Error(
       `${project} would go from ${before} h to ${after} h (${less} h less, ${more} h more), more than a quarter: the review must name both figures.`,
     );
@@ -244,7 +320,7 @@ export function write(repo, p, { review, writer, ownerSaidYes, project = project
     texts.set(kept, `${JSON.stringify({ ...review, writer, project, before, after, less, more }, null, 2)}\n`);
   }
   writeChecked(repo, texts);
-  return { wrote, left: own.lines.length - wrote };
+  return { wrote, left: own.lines.length - wrote - inHand, taken: inHand };
 }
 
 /** The commit of each project's main that the live index holds. @param {string} clones @param {string} index @returns {Record<string, string>} */

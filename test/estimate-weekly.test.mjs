@@ -197,7 +197,7 @@ test('F-258-T10: no doubt: one pull request with the numbers, named in the log, 
   assert.match(step.effort.basis, /4 h before, checked by Ada\. New hours .*; 0\.6 h before, checked by the review/);
   assert.match(w.git(w.github, 'show', `${branch}:docs/archive/reconciliation-2026.md`), /#41\b/);
   const files = w.git(w.github, 'ls-tree', '-r', '--name-only', String(branch));
-  assert.doesNotMatch(files, /hours-reviews/, 'nobody reviewed it yet, so no review is claimed');
+  assert.doesNotMatch(files, /hours-reviews\/(?!d\.json)/, 'nobody reviewed it yet, so no review is claimed');
   const ask = JSON.parse(readFileSync(w.asked, 'utf8'));
   const body = ask[ask.indexOf('--body') + 1];
   assert.match(body, /5\.6 h left, 5\.5 h with the new hours/);

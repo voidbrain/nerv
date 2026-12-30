@@ -12,15 +12,15 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { make, newestMains, reviewOf, saysBefore, textOf, WORDS, write } from './estimate-make.mjs';
-import { SOURCES } from './step-evidence.mjs';
+import { inWork, make, newestMains, reviewOf, saysBefore, textOf, WORDS, write } from './estimate-make.mjs';
+import { projectOf, SOURCES } from './step-evidence.mjs';
 
 const WEEK = 7 * 24 * 3_600_000;
 /** @param {string} file @returns {ReturnType<typeof make>} */
 const saved = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
 /** @param {string[]} argv */
-function main(argv) {
+async function main(argv) {
   const { values: o } = parseArgs({
     args: argv,
     options: {
@@ -57,8 +57,9 @@ function main(argv) {
       throw Error(
         'Restart the live index first: this one cannot say what the hours were before, and queues would take more steps.',
       );
-    const { wrote, left } = write(o.repo, p, { review, writer: by, ownerSaidYes: o['owner-said-yes'] });
-    return console.log(w.wrote(wrote, left));
+    const taken = await inWork(projectOf(o.repo), o.db);
+    const done = write(o.repo, p, { review, writer: by, ownerSaidYes: o['owner-said-yes'], taken });
+    return console.log(w.wrote(done.wrote, done.left, done.taken));
   }
   if (o.weekly) {
     if (!o.save) throw Error('--weekly needs --save.');
@@ -71,7 +72,7 @@ function main(argv) {
 }
 
 try {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 2;
