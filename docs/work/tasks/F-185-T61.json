@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-185-T61",
+  "parent": "F-185",
+  "title": "The River shows as a draft the steps a queue would do next when its number of jobs is used up",
+  "goal": "The River shows as a draft the steps a queue would do next when its number of jobs is used up",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30, about the Save that approves the queues again: \"but where do i see them? should be visualied, \"as draft\"?\"",
+    "Today the River draws nowhere the steps beyond a queue's number of jobs (B-602, src/batch-river.ts `hidden`), so a queue with none left shows nothing of what a Save would start. They are drawn in their place as planned cards, in the queue's order, with the words \"draft: starts after Save\" in English and Italian; at most the next batch",
+    "The Save line leads to them, and the queue's head says the same. After the Save they are ordinary planned cards. A queue without end, a paused one and a stopped one look as before",
+    "No time or date stands on a draft, and the forecast counts none of them as planned work",
+    "The planned card and its mark are Bricks' own; look in the catalogue first. A picture with invented steps is shown to the owner with the change",
+    "Tests failing first, in their own commit: test/batch-river.test.ts (what is drawn) and the River's browser test in both themes, at 390 px and 1440 px"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/batch-river.ts",
+    "web/src/river-view.ts",
+    "web/src/queue-save-lines.ts",
+    "src/river-words.ts",
+    "test/batch-river.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

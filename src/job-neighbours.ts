@@ -10,7 +10,7 @@ import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingR
 import { repairWait } from './at-work.ts';
 import { lockHolders } from './eva-jobs.ts';
 import { placesForJobs } from './places.ts';
-import { ADD_ONLY_FILES, jobWait, jobWaitText, recordOf, type JobWait } from './job-rules.ts';
+import { ADD_ONLY_FILES, jobWait, jobWaitText, recordOf, relation, type JobWait } from './job-rules.ts';
 import { stepFile } from './step-file.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 
@@ -69,8 +69,9 @@ interface Prepared {
   areas: readonly string[];
   /** The step's expected files; absent when it waits for another reason, or they could not be read. */
   files?: readonly string[];
+  named: boolean;
   /** By receipt: what each running job is on. */
-  others: Map<string, { areas: readonly string[]; files?: readonly string[] | 'many' }>;
+  others: Map<string, { areas: readonly string[]; named: boolean; files?: readonly string[] | 'many' }>;
 }
 
 const run = promisify(execFile);
@@ -140,11 +141,17 @@ export class JobNeighbours {
     const areas = (step: string | null) => (step && allowed ? this.deps.areas(allowed, step) : []);
     const running = repoJobs(this.deps.db, repo).map((r) => ({
       ...r,
-      areas: ready?.others.get(r.id)?.areas ?? areas(r.step),
-      ...(ready?.others.get(r.id)?.files ? { files: ready.others.get(r.id)!.files! } : {}),
+      areas: areas(r.step),
+      ...ready?.others.get(r.id),
     }));
     const files = ready?.files ?? (strict ? [] : undefined);
-    return jobWait(repo, { ...me, areas: ready?.areas ?? areas(me.step), ...(files ? { files } : {}) }, running, {
+    const mine = {
+      ...me,
+      areas: ready?.areas ?? areas(me.step),
+      named: ready?.named ?? false,
+      ...(files ? { files } : {}),
+    };
+    return jobWait(repo, mine, running, {
       limit: this.deps.limit(),
       addOnlyFiles: this.deps.addOnlyFiles(),
       all: placesForJobs(this.deps.db),
@@ -161,35 +168,32 @@ export class JobNeighbours {
   private async read(repo: string, step: string, running: ReturnType<typeof repoJobs>): Promise<void> {
     const allowed = this.deps.repo(repo);
     if (!allowed) return;
-    const [areas, others] = await Promise.all([
-      this.areasOf(allowed, step),
-      Promise.all(
-        running.map(async (r) => [r.id, { ...r, areas: r.step ? await this.areasOf(allowed, r.step) : [] }] as const),
-      ),
+    const none = { areas: [] as string[], resources: [] as string[], named: false };
+    const [mine, ...others] = await Promise.all([
+      this.taskOf(allowed, step),
+      ...running.map(async (r) => (r.step ? await this.taskOf(allowed, r.step) : none)),
     ]);
-    const facts: Prepared = {
-      at: Date.now(),
-      areas,
-      others: new Map(others.map(([id, r]) => [id, { areas: r.areas }])),
-    };
-    const early = jobWait(
-      repo,
-      { job: '', step, areas },
-      others.map(([, r]) => r),
-      { limit: Infinity, addOnlyFiles: [] },
+    const { areas, named } = mine;
+    // A shared record or area already says no: nothing more is read.
+    const early = running.some(
+      (r, i) => relation({ job: '', step, areas, named }, { job: r.job, step: r.step, ...others[i]! }) !== null,
     );
-    if (!early) {
-      const [mine, ...theirs] = await Promise.all([
-        this.forecast(allowed, step),
-        ...running.map(async (r) => {
-          const expected = r.step ? await this.forecast(allowed, r.step) : [];
-          const changed = await jobChangedFiles(allowed, r.job);
-          return changed === 'many' ? changed : [...expected, ...changed];
-        }),
-      ] as const);
-      facts.files = mine;
-      running.forEach((r, i) => facts.others.set(r.id, { ...facts.others.get(r.id)!, files: theirs[i]! }));
-    }
+    const expected = async (of: string | null, task: typeof none) =>
+      task.named ? task.resources : of && !early ? this.forecast(allowed, of) : [];
+    const [files, ...theirs] = await Promise.all([
+      expected(step, mine),
+      ...running.map(async (r, i) => {
+        const changed = early ? [] : await jobChangedFiles(allowed, r.job);
+        return changed === 'many' ? changed : [...(await expected(r.step, others[i]!)), ...changed];
+      }),
+    ] as const);
+    const facts: Prepared = {
+      at: 0,
+      areas,
+      named,
+      files,
+      others: new Map(running.map((r, i) => [r.id, { ...others[i]!, files: theirs[i]! }])),
+    };
     facts.at = Date.now();
     this.prepared.set(`${repo}:${step}`, facts);
   }
@@ -208,11 +212,17 @@ export class JobNeighbours {
     );
   }
 
-  private async areasOf(repo: AllowedCodingRepo, step: string): Promise<string[]> {
+  /** What a step says of itself on the default branch. A list with nothing but AGENTS.md names no file. */
+  private async taskOf(
+    repo: AllowedCodingRepo,
+    step: string,
+  ): Promise<{ areas: string[]; resources: string[]; named: boolean }> {
     const file = `${await this.ref(repo)}:docs/work/tasks/${step}.json`;
     const text = await this.git(repo, 'show', file).catch(() => '{}');
-    const { areas } = JSON.parse(text) as { areas?: unknown };
-    return Array.isArray(areas) ? areas.filter((a) => typeof a === 'string') : [];
+    const task = JSON.parse(text) as { areas?: unknown; resources?: unknown };
+    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+    const resources = strings(task.resources);
+    return { areas: strings(task.areas), resources, named: resources.some((f) => f !== 'AGENTS.md') };
   }
 
   /** The files that the merged PRs of the step and of its record changed; none without such a PR. */
