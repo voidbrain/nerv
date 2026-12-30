@@ -249,6 +249,16 @@ test('the record of such a request, asked for by its number, stays here too', { 
   assert.ok(!b.cloud.heard[0]!.body.includes('ZAFFERANO'));
 });
 
+test('an answer that knows a picture says so to who shows it, and no other does', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, 'local');
+  const said = async (body: object) => (await b.post('chat', { conversation, ...body })).body.picture;
+  assert.equal(await said({ message: 'Che ore sono?', conversation: 'dashboard:other' }), undefined);
+  assert.equal(await said({ message: 'Leggi questa', picture: await b.give(drawnPng()) }), true);
+  b.plans.push({ ask: 'Quale riga?' });
+  assert.equal(await said({ message: 'E che codice era?' }), true);
+  assert.equal(await said({ message: 'La prima' }), true, 'also after a question of hers');
+});
+
 test('no digest holds a picture, whoever writes it, and no planner for the subscription is told', async () => {
   const picture: Exchange = { request: 'Leggi questa', reply: ORDER, tainted: true, local: true, picture: true };
   const other: Exchange = { request: 'Che ore sono?', reply: 'Le tre.' };

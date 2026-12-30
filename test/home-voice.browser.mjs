@@ -168,6 +168,59 @@ test('F-130-T34: speaking in the chat asks first, answers in the chat and reads 
   }),
 );
 
+for (const [language, line] of /** @type {const} */ ([
+  ['it', 'Questa risposta viene da un’immagine: non la leggo ad alta voce'],
+  ['en', 'This answer comes from a picture: I do not read it aloud'],
+]))
+  test(
+    `an answer that knows a picture is read aloud only by a voice of this computer, in ${language}`,
+    { timeout: 180000 },
+    () =>
+      homeService(async ({ store, origin, code }) => {
+        store.chat = async (/** @type {string} */ message) => ({
+          ...{ sortieId: '', reply: `Zafferano: ${message}`, steps: [], waiting: [] },
+          ...(message.includes('label') ? { picture: true } : {}),
+        });
+        await browser(async ({ page, evaluate, until, errors, network }) => {
+          await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE });
+          await page('Network.enable');
+          await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+          await until(
+            `!!${card('nerv-home-chat .speak button')} && document.documentElement.lang === '${language}'`,
+            30000,
+          );
+          const ask = async (/** @type {string} */ words) => {
+            await evaluate(`window.__say = ${JSON.stringify(words)}`);
+            await evaluate(press('nerv-home-chat .speak'));
+            await until(`!!${card('nerv-home-chat .heard .yes')}`);
+            await evaluate(press('nerv-home-chat .heard .yes'));
+            await until(`${SAID}.some((l) => l.includes(${JSON.stringify('Zafferano: ' + words)}))`);
+          };
+          const voices = (/** @type {object[]} */ list) =>
+            evaluate(`window.__voices = ${JSON.stringify(list)}; window.__voicesChanged()`);
+          const locale = language === 'it' ? 'it-IT' : 'en-US';
+          const told = `${card('nerv-home-chat')}.textContent.includes(${JSON.stringify(line)})`;
+          await voices([{ name: 'Far', lang: locale, localService: false }]);
+          await evaluate(press('nerv-home-chat .aloud'));
+
+          await ask('the label one');
+          await until(told);
+          assert.deepEqual(await evaluate(`window.__spoken`), []);
+          // Any other answer is read as before, and the line goes.
+          await ask('the time');
+          await until(`window.__spoken.length === 1 && !${told}`);
+          // With a voice of this computer the answer is read too.
+          await voices([{ name: 'Near', lang: locale, localService: true }]);
+          await ask('the label two');
+          await until(`window.__spoken.length === 2`);
+          assert.equal(await evaluate(`window.__utterance.voice?.name`), 'Near');
+          assert.equal(await evaluate(told), false);
+          assert.equal(network.filter((r) => r.url.includes('/api/voice/speak')).length, 2);
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      }, language),
+  );
+
 test(
   'F-130-T34: in Italian the microphone listens in Italian; a browser that cannot listen has no Speak',
   { timeout: 180000 },
