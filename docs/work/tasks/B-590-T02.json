@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-590-T02",
+  "parent": "B-590",
+  "title": "Owner decision: may the AGENTS.md rule on a project-local copy of a UI part become stricter?",
+  "goal": "The rule changes only with the owner's yes",
+  "status": "planned",
+  "acceptance": [
+    "The owner answers yes or no (docs/work/records/B-590.md, Notes); the answer and its date go there. PR #2977 waits for it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/B-590.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "One question. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 3094
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ],
+  "ownerLink": "docs/work/records/B-590.md"
+}
