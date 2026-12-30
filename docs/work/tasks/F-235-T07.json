@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-235-T07",
+  "parent": "F-235",
+  "title": "The lines between the cards and the kept focus come from bx-work-graph",
+  "goal": "Lines and focus are drawn once, by Bricks",
+  "status": "planned",
+  "acceptance": [
+    "Beside the tree, the canvas lines are the ones of bx-work-graph, with the lines of an order dashed and the focus kept on a click",
+    "Test: test/workshop-lines.browser.mjs, test/workshop-kept-focus.browser.mjs and test/workshop-highlight.browser.mjs pass in behaviour, each moved hook named"
+  ],
+  "dependsOn": [
+    "F-235-T02"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/work-graph-lines.ts",
+    "test/workshop-lines.browser.mjs",
+    "test/workshop-kept-focus.browser.mjs",
+    "test/workshop-highlight.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-235-T02 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

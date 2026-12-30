@@ -163,7 +163,7 @@ F-249-T02 (47 to 50) and B-536-T02 (52) gave these the level of the closest noti
 | 59 | A finished job's Open PR card could not be proposed | "Its Open PR card could not be proposed…" | `job-pr.ts` | as 38 | a kind of 38 |
 | 60 | The nightly copy or clean-up failed, or works again | the texts of 15 and 17 | `nightly-store.ts` | as 15 and 17 | the sender of 15 and 17 since the nightly work moved there |
 | 61 | A pull request that comes on the owner's list, or all of one day in one notice (F-192-T06) | "alpha#12 does not land and is on your list: …" | `landing-service.ts` | info | an outcome, as 44 |
-| 62 | A review: its findings, one kept from the page, late or failed three times, the day's tokens used up (F-192-T04) | "The review of alpha#12 is late…" | `review-jobs.ts`, `review-start.ts` | **important** when somebody must act; info for a review that only says so | as 43: nothing lands without a review |
+| 62 | A review: its findings, one kept from the page, late or failed three times, the day's tokens passed while reviews still run (once in 24 hours), the use of the subscription unreadable for 30 minutes (F-192-T04, F-192-T21) | "The review of alpha#12 is late…" | `review-jobs.ts`, `review-start.ts` | **important** when somebody must act; info for a review that only says so | as 43: nothing lands without a review |
 | 63 | An update of an app or a service: one that waits for the owner's word (F-256-T18) | "… Update it, or allow its updates, in Health." | `updater-start.ts` | info | as 20, one for all |
 | 64 | An update that did not work or did not start, or was put back (F-256-T18); the result of NERV's own | "The update of … to abc1234 did not work…" | `updater-start.ts` | **important** | something is broken |
 

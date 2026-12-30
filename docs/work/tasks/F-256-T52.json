@@ -3,8 +3,7 @@
   "parent": "F-256",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
-    "On the installed NERV: a comparison ordered in chat runs, is seen in the River, and its result is found"
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
@@ -16,32 +15,32 @@
     "rules-enforced"
   ],
   "id": "F-256-T52",
-  "title": "A line for work that is no step yet: a reading, a comparison or a question goes to a queue at once",
-  "goal": "Nobody starts agents beside NERV because the queues only take steps of a backlog",
+  "title": "An order in words becomes an item in the queues, without a record or a pull request",
+  "goal": "Work that is no step yet has a place at once",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30, on three agents that read the whole history: \"they had to be in queues? a on-the-fly queue for non bl items?\" Today a queue takes only a step of a backlog, so such work runs beside NERV: not seen in the River, not counted, its result kept nowhere",
     "An order in words, from the chat, the terminal or an agent, becomes an item in NERV's database with its text, who asked, its projects and a limit of tokens; no record and no pull request are needed",
-    "It is shown in the River as its own line, \"On the fly\", with how long it runs and what it used, and can be stopped there. It takes a free place among the jobs and never the last one of the queues",
-    "It reads only: no change of a repository, no message, no download. When the result asks for a change, that becomes a step with a link to the item, and goes to the usual queue",
-    "The result is kept in NERV with its date, is found by search, and private ones stay out of Git; the one who asked is told once",
-    "The agents that a session of the owner's assistant wants to start go here too; one started beside it is seen and named by the nightly count (F-256-T51)",
     "The existing queues, jobs and limits are used; no second scheduler and no second store of results",
-    "Failing tests first, committed first: an order becomes an item; one that tries to write is refused; the result is found; the limit ends it; the last free place is kept. Browser test in Italian and English at 1440 and 390 px, axe"
+    "Failing tests first, committed first, in test/fly-items.test.ts: an order becomes an item, from the chat, the terminal and an agent",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T64, F-256-T65, F-256-T63, F-256-T66"
   ],
   "dependsOn": [],
   "resources": [
+    "src/fly-items.ts",
     "src/queues.ts",
-    "src/queue-store.ts",
-    "docs/design/F-256-who-does-what.md"
+    "src/server-routes-queues.ts",
+    "test/fly-items.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "8 h agent",
-    "basis": "By size: an item without a record, its rights, its line in the River and its result. Not a measurement.",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 8 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 8
+    "agentHours": 2.5,
+    "baselineAgentHours": 8,
+    "estimateAgentHours": 2.5
   },
   "prs": [
     {

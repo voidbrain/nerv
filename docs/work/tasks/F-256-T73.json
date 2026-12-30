@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-256-T73",
+  "parent": "F-256",
+  "title": "A fixed limit says what happens when it is reached, and is a finding at 80 %",
+  "goal": "No ceiling is hit without a word before",
+  "status": "planned",
+  "acceptance": [
+    "A fixed limit names what happens when it is reached, and is a finding at 80 %",
+    "Failing tests first, committed first: test/fixed-limits.test.ts, a limit without its words is refused and one at 80 % is a finding; browser test in Italian and English at 1440 and 390 px where a page changes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/fixed-limits.ts",
+    "test/fixed-limits.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T55 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

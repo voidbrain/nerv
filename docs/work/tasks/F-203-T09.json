@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-203-T09",
+  "parent": "F-203",
+  "title": "Split web/src/summary-panel.ts: the areas and the gaps move out, and a thin shell stays",
+  "goal": "The file is a shell that holds the sections together",
+  "status": "planned",
+  "acceptance": [
+    "The areas' and the gaps' components, by the rules of F-203-T02: the same tests, unchanged, pass before and after; the shell under 600 lines where a seam allows",
+    "Test: test/workshop-summary-areas.browser.mjs and test/workshop-summary-gaps.browser.mjs, unchanged"
+  ],
+  "dependsOn": [
+    "F-203-T02",
+    "F-203-T08"
+  ],
+  "resources": [
+    "web/src/summary-panel.ts",
+    "web/src/summary-areas.ts",
+    "web/src/summary-gaps.ts",
+    "docs/source-sizes.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-203-T02 (5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

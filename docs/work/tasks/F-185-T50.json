@@ -2,27 +2,23 @@
   "version": 1,
   "id": "F-185-T50",
   "parent": "F-185",
-  "title": "A queue never stops for one step, and says what it really waits for",
-  "goal": "One step that waits is put aside and comes back by itself; the queue goes on and names its real cause and who acts",
+  "title": "A step that waits is put aside and comes back by itself, and the queue goes on",
+  "goal": "One step that waits never stops a whole queue",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-30: \"why they show wrong causes? will nerv prevent this?\" and \"it should never have stopped the whole queue. will nerv prevent?\"",
+    "Owner 2026-12-30: \"it should never have stopped the whole queue. will nerv prevent?\"",
     "One step that waits never holds the queue: when every open step of a batch waits for the owner, for another repository or for a failing check, NERV puts them aside with their reason and the next batch starts. Today only a wait for a confirmation does so; for the others nervHold() in src/queue-hold.ts holds the queue. Seen on 2026-12-30: queue 2 stood on F-136-T02, which waits through F-136-T01 for the owner's F-062-T07",
     "A step put aside for a wait comes back by itself once that wait is over, without a hand; one the owner skipped does not",
     "A queue that has nothing else to start says so and names each wait; it is not shown as paused",
-    "The cause says what is really missing and who acts: the owner, NERV, an agent, or nobody. A job that checked everything but a look at the installed NERV says \"needs a look at the running NERV\", never \"waits for you to mark it done\". Seen the same day: queue 5 stood over an hour on F-256-T17 and F-256-T18, while their rows in the table of roles already showed the plan and the look",
-    "NERV does that look itself where the table of roles or a page's data already answers it, and marks the step with what it saw and when; where it cannot, the look is named with what to look at",
-    "With several causes at once all are named, the one that somebody can end first; a cause that is over is gone at the next pass",
-    "Finished notes of verify jobs are joined into one pull request by NERV and do not fill the limit of ten drafts. Seen the same day: four such notes and six others held queues 1, 2 and 5",
-    "Built but unconfirmed steps that hold others are confirmed first, the one that holds most at the top. On 2026-12-30: 24 built steps held 45 waits; F-256-T13, T12, T15 and T17 alone 22 of them",
-    "Failing tests first, committed first: a batch with one owner's step beside a next batch that can start; the return after the wait; each cause with who acts; a look that is already answered; four note drafts at the limit. Browser test of the River's words in Italian and English at 1440 and 390 px, axe"
+    "Failing tests first, committed first, in test/queue-hold.test.ts and test/queue-supervisor.test.ts: a batch with one owner's step beside a next batch that can start; the return after the wait",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-185-T52, F-185-T53, F-185-T54, F-185-T55, F-185-T56"
   ],
   "resources": [
     "src/queue-hold.ts",
-    "src/queue-idle.ts",
-    "src/ended-job.ts",
     "src/queue-supervisor.ts",
-    "test/queue-hold.test.ts"
+    "src/queue-store.ts",
+    "test/queue-hold.test.ts",
+    "test/queue-supervisor.test.ts"
   ],
   "dependsOn": [],
   "capabilities": [
@@ -30,18 +26,19 @@
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
-    "On the installed NERV: a batch with one step of the owner in it, and the next batch starts"
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
     "size": "medium",
-    "estimate": "6 h agent",
-    "basis": "By size: the hold, the causes and one look that is made by itself, with their tests. Not a measurement.",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 6
+    "agentHours": 2.5,
+    "baselineAgentHours": 6,
+    "estimateAgentHours": 2.5
   },
   "category": "code",
   "areas": [

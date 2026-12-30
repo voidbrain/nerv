@@ -2,18 +2,24 @@
   "version": 1,
   "id": "F-203-T01",
   "parent": "F-203",
-  "title": "Split web/src/work-graph.ts by view (list, graph, timeline, backlog)",
-  "goal": "Split web/src/work-graph.ts by view (list, graph, timeline, backlog)",
+  "title": "Split web/src/work-graph.ts: the List and Your turn have modules of their own",
+  "goal": "The file most steps edit is no longer one file",
   "status": "planned",
   "acceptance": [
     "work-graph.ts becomes one module per view (list, graph, timeline, backlog) plus a thin shell, each under 600 lines where a seam allows; logic stays in src/; the same tests, unchanged, pass before and after; run between queue batches, with no queue step open on the file",
-    "2026-12-30: partly overtaken by F-235-T02 to T06, which take the drawing of the tree, the Kanban, the treemap and the lists out of this file (5,452 lines that day). Splitting it before would be done twice, so this step waits for F-235-T06 and splits only what is still over the limit then; its hours are estimated again at that point"
+    "2026-12-30: partly overtaken by F-235-T02 to T13, which take the drawing of the tree, the Kanban, the treemap and the lists out of this file (5,452 lines that day). Splitting it before would be done twice, so this step waits for F-235-T13 and splits only what is still over the limit then; its hours are estimated again at that point",
+    "2026-12-30: the timeline, the backlog and the River have files of their own already (web/src/timeline-view.ts, web/src/backlog-view.ts, web/src/river-view.ts). Here the List and Your turn; the graph is F-203-T06, the panel of a step and the shell F-203-T07",
+    "Test: test/workshop-list-layout.browser.mjs and test/workshop-turn.browser.mjs, unchanged; docs/source-sizes.json goes down",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-203-T06, F-203-T07"
   ],
   "dependsOn": [
-    "F-235-T06"
+    "F-235-T13"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/work-graph.ts",
+    "web/src/workshop-list.ts",
+    "web/src/workshop-turn.ts",
+    "docs/source-sizes.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -26,11 +32,13 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "large",
-    "estimate": "8 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 8
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 8 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2,
+    "baselineAgentHours": 8,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [

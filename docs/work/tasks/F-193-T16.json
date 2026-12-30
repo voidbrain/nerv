@@ -15,30 +15,34 @@
     "rules-enforced"
   ],
   "id": "F-193-T16",
-  "title": "Pick a coding pilot in + Queue, a queue's menu, a step's Start and the command line",
-  "goal": "Pick a coding pilot in + Queue, a queue's menu, a step's Start and the command line",
+  "title": "Pick a coding pilot in + Queue and in a queue's menu",
+  "goal": "The owner chooses who builds where he starts a queue",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-29: \"more coding pilots with different rights (and models? local / claude) so they are picked in coding page and everywhere for coding?\" Plan: docs/design/F-193-coding-pilots.md",
     "One picker, a Bricks part, in every place that starts coding work; it shows the pilot, its model and its rights in words, Italian and English; axe; a browser test that fails first",
     "The proposed pilot is marked and says why; the owner's choice is kept for the queue",
-    "A place that still offers its own list of programs fails a check"
+    "The test: test/coding-pilot-picker.browser.mjs",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-193-T20"
   ],
   "dependsOn": [
     "F-193-T15"
   ],
   "resources": [
-    "src/**",
-    "web/**",
-    "test/**"
+    "web/src/coding-pilot-picker.ts",
+    "web/src/queue-form.ts",
+    "web/src/queue-menu.ts",
+    "test/coding-pilot-picker.browser.mjs"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 4
+    "estimate": "2.25 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.25,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2.25
   },
   "prs": [
     {

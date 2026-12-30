@@ -3,8 +3,7 @@
   "parent": "F-256",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
-    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
@@ -16,30 +15,31 @@
     "rules-enforced"
   ],
   "id": "F-256-T54",
-  "title": "What the owner asks, says and expects is not lost",
-  "goal": "He says a thing once",
+  "title": "A question of the owner stays open until it was answered",
+  "goal": "He asks a thing once",
   "status": "planned",
   "acceptance": [
     "From the reading of the owner's messages on 2026-12-30: questions without an answer, questions to him in words he cannot follow, dates that moved without a word, something stopped or removed without his order, approvals that ended in nothing",
     "A question of the owner stays open until it was answered, across a fresh start too; the oldest is shown",
-    "A question to him is refused when it holds a name of the code or a number of a record without its words, or more than one question at once",
-    "A date he was told that moves is told again, once, with the reason",
-    "Something stopped, removed or changed for him without an order says who did it and why, and can be undone where that is possible",
-    "An approval ends in done, failed with the reason, or withdrawn; never in silence",
-    "A misunderstood order is written down with what he meant, and becomes a case of the tests that every model must pass",
-    "Failing tests first, committed first; browser test in Italian and English at 1440 and 390 px where a page changes"
+    "Failing tests first, committed first: test/owner-asked.test.ts, a question that a fresh start did not answer is still open; test/owner-asked.browser.mjs, browser test in Italian and English at 1440 and 390 px where a page changes",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T74, F-256-T75, F-256-T76, F-256-T77"
   ],
   "dependsOn": [],
   "resources": [
-    "src/owner-answer.ts"
+    "src/owner-asked.ts",
+    "web/src/owner-questions.ts",
+    "test/owner-asked.test.ts",
+    "test/owner-asked.browser.mjs"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "10 h agent",
-    "basis": "By size, after the reading of the whole history on 2026-12-30. Not a measurement.",
+    "estimate": "2.25 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 10
+    "agentHours": 2.25,
+    "baselineAgentHours": 10,
+    "estimateAgentHours": 2.25
   },
   "prs": [
     {

@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS pr_reviews(
   reader TEXT, model TEXT, why TEXT,
   state TEXT NOT NULL CHECK(state IN ('waiting','running','approved','changes','failed','gone')),
   tries INTEGER NOT NULL DEFAULT 0, asked TEXT NOT NULL, started TEXT, ended TEXT, note TEXT,
-  tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT,
+  tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT, partly INTEGER NOT NULL DEFAULT 0,
   UNIQUE(repo, pr, head, base))`;
 /** Every run of a reader with its tokens: its whole share while it runs, and what it used once that is known. */
 const RUNS = `
@@ -57,6 +57,7 @@ export interface ReviewRow {
   state: ReviewState;
   tries: number;
   asked: string;
+  /** When the reading that runs, or the last one, began: a review in parts is given a new start with each part. */
   started: string | null;
   ended: string | null;
   /** Why it waits, or why it failed. */
@@ -68,6 +69,8 @@ export interface ReviewRow {
   shown: string | null;
   /** What the owner was last told of it. */
   told: string | null;
+  /** 1: a part of the change was not read, so its verdict stands for no later commit. */
+  partly: number;
 }
 
 /** A reader gets this long; one that is not done by then is stopped. */
@@ -83,6 +86,10 @@ export const REVIEW_TRIES = 3;
  */
 export const REVIEW_DAY_TOKENS = 25_000_000;
 export const REVIEW_RUN_TOKENS = 5_000_000;
+/** A review that used more than this is named, with its change, on its page and in the owner's notice (F-192-T20). */
+export const REVIEW_LARGE_TOKENS = 3_000_000;
+/** A change of more files than this is read in parts, each with its own share. */
+export const REVIEW_PART_FILES = 50;
 
 export type ReviewStand = 'approved' | 'changes' | 'failed' | 'running' | 'stuck' | 'waiting' | 'late';
 
@@ -99,6 +106,8 @@ export interface ReviewVerdict {
   verdict: 'APPROVE' | 'CHANGES';
   findings: ReviewFinding[];
   tokens: number;
+  /** Why a part of the change was not read, when one was not. It may name a path: never on GitHub. */
+  broken?: string;
 }
 
 /** A look at the pull requests; `at`: the last whole one. `why`: the last try was not whole, `since`: since when none is. */
@@ -109,6 +118,9 @@ export interface ReviewLook {
   since: string | null;
 }
 
+/** How strict each class is. */
+export const REVIEW_RANK = { quick: 0, design: 1, security: 2 } as const;
+
 type Key = Pick<ReviewRow, 'repo' | 'pr' | 'head' | 'base'>;
 
 export class PrReviews {
@@ -118,6 +130,9 @@ export class PrReviews {
     db.exec(SCHEMA);
     db.exec(RUNS);
     db.exec(LOOKS);
+    const columns = db.prepare('PRAGMA table_info(pr_reviews)').all();
+    if (!columns.some((c) => c.name === 'partly'))
+      db.exec('ALTER TABLE pr_reviews ADD COLUMN partly INTEGER NOT NULL DEFAULT 0');
   }
 
   private read(where: string, ...values: (string | number)[]): ReviewRow[] {
@@ -149,12 +164,12 @@ export class PrReviews {
 
   /**
    * Asks for the review of a commit. One that was asked stays as it is, unless the PR now needs a stricter one than it
-   * got, or it was given up because the PR had moved on or was closed.
+   * got, or it was given up because the PR had moved on or was closed. What must be mended stays known.
    */
   ask(pr: Key & { class: ReviewRow['class']; builders: readonly string[] }, now: Date): ReviewRow {
     const { repo, head, base } = pr;
     const key = [repo, pr.pr, head, base] as const;
-    const rank = { quick: 0, design: 1, security: 2 };
+    const rank = REVIEW_RANK;
     return transaction(this.db, () => {
       this.db
         .prepare(
@@ -166,7 +181,7 @@ export class PrReviews {
       if (row.state === 'running') return row; // its class is raised once it ended
       this.db
         .prepare(
-          "UPDATE pr_reviews SET class=?, builders=?, state='waiting', tries=0, asked=?, started=NULL, ended=NULL, reader=NULL, model=NULL, why=NULL, note=NULL, findings=NULL, posted=NULL, shown=NULL, told=NULL WHERE id=?",
+          "UPDATE pr_reviews SET class=?, builders=?, state='waiting', tries=0, asked=?, started=NULL, ended=NULL, reader=NULL, model=NULL, why=NULL, note=NULL, posted=NULL, shown=NULL, told=NULL WHERE id=?",
         )
         .run(pr.class, JSON.stringify(pr.builders), now.toISOString(), row.id);
       return this.read('WHERE id=?', row.id)[0]!;
@@ -199,6 +214,20 @@ export class PrReviews {
     });
   }
 
+  /** The next part of a run begins: the review is at work, so its limit counts from here. */
+  reads(id: number, reader: string, now: Date): void {
+    this.db
+      .prepare("UPDATE pr_reviews SET started=? WHERE id=? AND reader=? AND state='running'")
+      .run(now.toISOString(), id, reader);
+  }
+
+  /** What a run found so far, kept at once: a stop, a switch-off or a later try of this commit never loses it. */
+  finds(id: number, reader: string, found: readonly ReviewFinding[]): void {
+    this.db
+      .prepare("UPDATE pr_reviews SET findings=? WHERE id=? AND reader=? AND state='running'")
+      .run(JSON.stringify(found), id, reader);
+  }
+
   /** The end of a run, once; what it used, or its whole share when nobody knows (null). Its tokens go to its review. */
   private ends(id: number, reader: string, tokens: number | null, now: Date): void {
     const { changes } = this.db
@@ -218,12 +247,14 @@ export class PrReviews {
       this.ends(id, reader, v.tokens || null, now);
       const { changes } = this.db
         .prepare(
-          "UPDATE pr_reviews SET state=?, ended=?, findings=?, note=NULL WHERE id=? AND reader=? AND state='running'",
+          "UPDATE pr_reviews SET state=?, ended=?, findings=?, partly=?, note=? WHERE id=? AND reader=? AND state='running'",
         )
         .run(
           v.verdict === 'APPROVE' ? 'approved' : 'changes',
           now.toISOString(),
           JSON.stringify(v.findings),
+          v.broken ? 1 : 0,
+          v.broken?.slice(0, 300) ?? null,
           id,
           reader,
         );
@@ -235,9 +266,19 @@ export class PrReviews {
    * A run that ended with no verdict: it waits for another try, or has failed after `REVIEW_TRIES`, or at once when no
    * other try can mend it (`last`). `tokens` null: nobody knows what it used.
    */
-  broke(id: number, reader: string, why: string, tokens: number | null, now: Date, last = false): void {
+  broke(
+    id: number,
+    reader: string,
+    why: string,
+    tokens: number | null,
+    now: Date,
+    last = false,
+    found: readonly ReviewFinding[] = [],
+  ): void {
     transaction(this.db, () => {
       this.ends(id, reader, tokens, now);
+      // F-192-T20: what the parts that were read found is kept, never lost with the part that was not.
+      if (found.length) this.finds(id, reader, found);
       this.db
         .prepare(
           "UPDATE pr_reviews SET state=CASE WHEN ? OR tries>=? THEN 'failed' ELSE 'waiting' END, ended=?, note=? WHERE id=? AND reader=? AND state='running'",
@@ -309,9 +350,13 @@ export class PrReviews {
     this.db.prepare("UPDATE pr_reviews SET state='gone' WHERE id=? AND state IN ('waiting','running')").run(id);
   }
 
-  /** What a review that has its verdict still waits for. */
+  /** What a review that has its verdict still waits for; why one was not read whole stays. */
   notes(id: number, note: string | null): void {
-    this.db.prepare("UPDATE pr_reviews SET note=? WHERE id=? AND state IN ('approved','changes')").run(note, id);
+    this.db
+      .prepare(
+        "UPDATE pr_reviews SET note=COALESCE(?, CASE WHEN partly THEN note END) WHERE id=? AND state IN ('approved','changes')",
+      )
+      .run(note, id);
   }
 
   mark(id: number, what: 'posted' | 'shown', now: Date): void {
@@ -339,12 +384,15 @@ export class PrReviews {
     return Number(changes);
   }
 
-  /** The tokens of every run that ended since, whatever came of it, and the whole share of each that runs. */
-  tokensSince(at: Date): number {
-    const row = this.db
-      .prepare('SELECT SUM(tokens) AS n FROM pr_review_runs WHERE ended IS NULL OR ended>=?')
-      .get(at.toISOString()) as { n: number | null };
-    return row.n ?? 0;
+  /**
+   * The tokens of every run that ended since, whatever came of it, and of each that runs the tokens it used so far
+   * (`soFar`, by reader); its whole share when nobody knows them.
+   */
+  tokensSince(at: Date, soFar: ReadonlyMap<string, number> = new Map()): number {
+    const rows = this.db
+      .prepare('SELECT reader, tokens, ended FROM pr_review_runs WHERE ended IS NULL OR ended>=?')
+      .all(at.toISOString()) as { reader: string; tokens: number; ended: string | null }[];
+    return rows.reduce((sum, r) => sum + (r.ended === null ? (soFar.get(r.reader) ?? r.tokens) : r.tokens), 0);
   }
 }
 

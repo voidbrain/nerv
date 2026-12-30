@@ -341,7 +341,7 @@ CREATE TABLE pr_reviews(
   reader TEXT, model TEXT, why TEXT,
   state TEXT NOT NULL CHECK(state IN ('waiting','running','approved','changes','failed','gone')),
   tries INTEGER NOT NULL DEFAULT 0, asked TEXT NOT NULL, started TEXT, ended TEXT, note TEXT,
-  tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT,
+  tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT, partly INTEGER NOT NULL DEFAULT 0,
   UNIQUE(repo, pr, head, base));
 CREATE TABLE printed_parts(
   id TEXT PRIMARY KEY,

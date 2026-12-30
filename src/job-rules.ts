@@ -1,7 +1,8 @@
 /**
  * F-239-T02 (docs/decisions/lane-approval.md, "Per-repository job limit"): when a coding job may start beside the ones
- * that run in its repository: fewer than the limit run, none is on the same record or area, and none changes a file the
- * new one is expected to change. Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
+ * that run in its repository: fewer than the limit run, and none changes a file the new one is expected to change. Two
+ * steps of one record or area also wait for each other, unless both name their files (owner 2026-12-30, F-239-T08).
+ * Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
  */
 import type { AtWork } from './at-work.ts';
 import type { RepairDay } from './repair-day.ts';
@@ -48,32 +49,58 @@ export interface JobFacts {
   areas: readonly string[];
   /** The files it changes or is expected to change; absent: not read; `many`: a running job's, too many to compare. */
   files?: readonly string[] | 'many';
+  /** Its step names its files (`resources` in the task file), so `files` is not a guess from earlier pull requests. */
+  named?: boolean;
 }
 
 /** A step's record. */
 export const recordOf = (step: string) => step.replace(/-T\d+$/, '');
 
+/** Whether a step's `resources` hold a file that is compared: not only AGENTS.md, what is made by a tool, or added to. */
+export const namesFiles = (resources: readonly string[], addOnlyFiles: readonly string[]): boolean =>
+  resources.some((f) => f !== 'AGENTS.md' && !f.startsWith('generated:') && !addOnly(f, addOnlyFiles));
+
 const addOnly = (file: string, list: readonly string[]) =>
   list.some((p) => (p.endsWith('/**') ? file.startsWith(p.slice(0, -2)) : file === p));
 
-/** Why `me` does not start beside `running`, or null. With `me.files` every running job's files must be known too. */
+/** The area two jobs share, true for one record; null when they are not related, or only their files count. */
+export function relation(me: JobFacts, other: JobFacts): string | true | null {
+  if (me.named && other.named && other.files !== 'many') return null;
+  if (me.step && other.step && recordOf(me.step) === recordOf(other.step)) return true;
+  return me.areas.find((a) => other.areas.includes(a)) ?? null;
+}
+
+/** Whether two names of `resources` can be one file: `folder/**` is every file in it. */
+const meet = (a: string, b: string): boolean =>
+  a === b || (a.endsWith('/**') && b.startsWith(a.slice(0, -2))) || (b.endsWith('/**') && a.startsWith(b.slice(0, -2)));
+
+/**
+ * Why `me` does not start beside `running`, or null. With `me.files` every running job's files must be known too.
+ * `later`: the steps' files are read at the start, so a shared record or area is not judged yet.
+ */
 export function jobWait(
   repo: string,
   me: JobFacts,
   running: readonly JobFacts[],
-  { limit, addOnlyFiles, all }: { limit: number; addOnlyFiles: readonly string[]; all?: number },
+  {
+    limit,
+    addOnlyFiles,
+    all,
+    later = false,
+  }: { limit: number; addOnlyFiles: readonly string[]; all?: number; later?: boolean },
 ): JobWait | null {
   if (all !== undefined && all >= MAX_CODING_JOBS)
     return { cause: 'jobs-all', repo, running: all, limit: MAX_CODING_JOBS };
   if (running.length >= limit) return { cause: 'repo-held', repo, running: running.length, limit };
   const name = (r: JobFacts) => (r.step ? `${repo}:${r.step}` : r.job);
   // Two runs of one job would share its worktree.
-  const same = running.find((r) => r.job === me.job || (r.step && me.step && recordOf(r.step) === recordOf(me.step)));
+  const same = running.find((r) => r.job === me.job || (r.step && r.step === me.step));
   if (same) return { cause: 'same-record', repo, on: name(same) };
-  for (const r of running) {
-    const area = me.areas.find((a) => r.areas.includes(a));
-    if (area) return { cause: 'same-area', repo, on: name(r), area };
-  }
+  if (later) return null;
+  const related = running.map((r) => ({ on: name(r), by: relation(me, r) }));
+  const record = related.find((r) => r.by === true);
+  if (record) return { cause: 'same-record', repo, on: record.on };
+  for (const { on, by } of related) if (typeof by === 'string') return { cause: 'same-area', repo, on, area: by };
   if (!me.files || me.files === 'many') return null;
   const mine = me.files.filter((f) => !addOnly(f, addOnlyFiles));
   for (const r of running) {
@@ -82,8 +109,8 @@ export function jobWait(
       if (mine.length) return { cause: 'file-overlap', repo, on: name(r), many: true };
       continue;
     }
-    const theirs = new Set(r.files);
-    const file = mine.find((f) => theirs.has(f));
+    const theirs = r.files;
+    const file = mine.find((f) => theirs.some((t) => meet(f, t)));
     if (file) return { cause: 'file-overlap', repo, on: name(r), file };
   }
   return null;

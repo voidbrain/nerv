@@ -18,6 +18,8 @@ export type Note = (ref: string) => string | { note: string; told: string } | un
 export interface Rest {
   round: number;
   steps: readonly string[];
+  /** F-185-T49: the card is new because what a repair's job is told changed, not because the steps did not fit. */
+  changed?: boolean;
 }
 
 /**
@@ -58,6 +60,12 @@ export const proposeRest = (db: DatabaseSync, b: QueueBatch, round: number, step
         "WHERE queue = ? AND batch = ? AND round = ? AND state = 'approved'",
     )
     .run(JSON.stringify(steps), now.toISOString(), b.queue, b.batch, round).changes > 0;
+
+/** F-185-T49: what a card says when it is new because the text of a repair's job changed. */
+export const changedCardNote = (language: 'en' | 'it'): string =>
+  language === 'it'
+    ? 'Il testo che riceve il lavoro di una riparazione è cambiato dopo l’ultima carta: questa carta copre il nuovo testo.'
+    : 'The text that a repair’s job is told changed after the last card: this card covers the new text.';
 
 /** The repairs among `open` whose job would be told something else than the card covers. */
 export function changedRepairs(card: readonly CardStep[], open: readonly string[], noteOf: Note): Set<string> {

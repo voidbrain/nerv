@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-240-T06",
+  "parent": "F-240",
+  "title": "The verify job writes its outcome into the records",
+  "goal": "The job ends each step in one of the three outcomes, and the record shows it",
+  "status": "planned",
+  "acceptance": [
+    "The verify job ends each step closed with evidence, owner step with copy-paste instructions, or open with a dated reason (docs/decisions/verify-job.md).",
+    "A test across the lander rows, supervisor and job shows one landed train leaving its steps closed, handed to the owner or kept with a reason.",
+    "It writes through the records-only pull request that the closing sweep has already (src/sweep-pr.ts, src/queue-sweep-prs.ts), no second way",
+    "Failing test first, in test/verify-job.test.ts, with invented steps: the dated line, the owner step and the closing stand in the pull request"
+  ],
+  "dependsOn": [
+    "F-240-T05"
+  ],
+  "resources": [
+    "src/verify-job.ts",
+    "src/sweep-pr.ts",
+    "src/queue-sweep-prs.ts",
+    "test/verify-job.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-240-T05 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

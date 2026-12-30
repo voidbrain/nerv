@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-256-T68",
+  "parent": "F-256",
+  "title": "Once a day NERV compares the numbers it shows with their source",
+  "goal": "A wrong number is found by NERV and not by the owner",
+  "status": "planned",
+  "acceptance": [
+    "Once a day NERV compares the numbers it shows with their source, read again in another way; a difference is a finding with both values",
+    "Failing test first, in test/number-check.test.ts: a shown number that differs from its source is a finding with both values; a source that does not answer is said, never equal"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/number-check.ts",
+    "src/nightly-store.ts",
+    "test/number-check.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T53 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

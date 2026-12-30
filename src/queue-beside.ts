@@ -19,6 +19,8 @@ export interface RunningBeside extends ReturnType<typeof receiptJob> {
 const jobsOf = (running: readonly RunningBeside[]) => running.map((r) => r.id).join();
 /** How long a file that a step shares with a running job holds it without asking again. */
 const HELD_FILES_MS = 5 * 60_000;
+/** What a start is told once the files of both steps are read: the queue takes its next step. */
+const HELD: ReadonlySet<string> = new Set(['file-overlap', 'same-record', 'same-area']);
 
 export class BesideJobs {
   private readonly deps: {
@@ -64,7 +66,7 @@ export class BesideJobs {
   tell(step: string, repo: string, wait: JobWait, running: readonly RunningBeside[], pass: Date): boolean {
     const all = 'unread' in wait || 'many' in wait || wait.cause === 'git-settings';
     this.told.set(all ? repo : step, { wait, jobs: jobsOf(running), pass });
-    return all || wait.cause === 'file-overlap';
+    return all || HELD.has(wait.cause);
   }
 
   /** Why a step does not start beside the jobs of its repository. */
@@ -77,13 +79,14 @@ export class BesideJobs {
       limit: this.deps.jobsPerRepo(),
       addOnlyFiles: [],
       all: placesForJobs(this.deps.db),
+      later: true,
     });
     if (wait || !running.length) return wait;
     for (const key of [n.id, n.repo]) {
       const told = this.told.get(key);
       if (!told) continue;
       const age = now.getTime() - told.pass.getTime();
-      const keeps = told.pass === now || (told.wait.cause === 'file-overlap' && age >= 0 && age < HELD_FILES_MS);
+      const keeps = told.pass === now || (HELD.has(told.wait.cause) && age >= 0 && age < HELD_FILES_MS);
       if (keeps && told.jobs === jobsOf(running)) return told.wait;
       this.told.delete(key);
     }

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-256-T69",
+  "parent": "F-256",
+  "title": "Invented states are put through every page, and each page gives the same and the right answer",
+  "goal": "A state once shown wrongly cannot come back before a change lands",
+  "status": "planned",
+  "acceptance": [
+    "The same question has the same answer on every page: \"your turn\", steps, hours, tokens, what runs. A test asks each page and compares",
+    "Before a change lands, and not only once a day: a set of invented states (a queue that checks built steps, one that waits, one that stopped, a refused check, a source not read) is put through every page that shows them, and each page must say what the data say. It runs for each pull request that touches those pages or their data; a state that once was shown wrongly is added to the set",
+    "Failing tests first, committed first: test/shown-states.test.ts for the answers, test/shown-states.browser.mjs for the pages"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/shown-states.mjs",
+    "test/shown-states.test.ts",
+    "test/shown-states.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T53 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

@@ -108,25 +108,40 @@ test('the HTTP client sends its bearer on every request; a 401 names the command
   }
 });
 
+/** A hub that asks for a token, a home of its own, and the CLI started as a person starts it. */
+async function hubAndHome() {
+  const hub = await tokenHub();
+  const home = mkdtempSync(join(tmpdir(), 'nerv-mcp-token-'));
+  const run = (file: string, args: string[], input?: string) =>
+    new Promise<{ status: number; stdout: string; stderr: string }>((done) => {
+      const child = execFile(
+        process.execPath,
+        [file, ...args],
+        { env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' }, encoding: 'utf8' },
+        (e, stdout, stderr) => done({ status: e ? Number(e.code ?? 1) : 0, stdout, stderr }),
+      );
+      child.stdin!.end(input ?? '');
+    });
+  const cli = (...a: string[]) => run('src/cli.ts', a);
+  const everything: string[] = [];
+  const seen = <T extends { stdout: string; stderr: string }>(r: T) => (everything.push(r.stdout, r.stderr), r);
+  const end = async () => {
+    await hub.close();
+    rmSync(home, { recursive: true, force: true });
+  };
+  return { hub, home, run, cli, everything, seen, end };
+}
+const neverPrinted = (texts: readonly string[]) =>
+  assert.ok(
+    texts.every((t) => !t.includes(TOKEN)),
+    'the token is never printed',
+  );
+
 test(
   'across the join: a missing token is said plainly, one command stores it privately, the CLI and the tools process then list Grover (F-229)',
   { timeout: 60000 },
   async () => {
-    const hub = await tokenHub();
-    const home = mkdtempSync(join(tmpdir(), 'nerv-mcp-token-'));
-    const run = (file: string, args: string[], input?: string) =>
-      new Promise<{ status: number; stdout: string; stderr: string }>((done) => {
-        const child = execFile(
-          process.execPath,
-          [file, ...args],
-          { env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' }, encoding: 'utf8' },
-          (e, stdout, stderr) => done({ status: e ? Number(e.code ?? 1) : 0, stdout, stderr }),
-        );
-        child.stdin!.end(input ?? '');
-      });
-    const cli = (...a: string[]) => run('src/cli.ts', a);
-    const everything: string[] = [];
-    const seen = <T extends { stdout: string; stderr: string }>(r: T) => (everything.push(r.stdout, r.stderr), r);
+    const { hub, home, run, cli, everything, seen, end } = await hubAndHome();
     try {
       assert.equal((await cli('init')).status, 0);
       assert.equal((await cli('tools', 'add', 'grover', hub.url)).status, 0);
@@ -191,6 +206,25 @@ test(
         chmodSync(tokenFile, 0o600);
       }
 
+      neverPrinted(everything);
+    } finally {
+      await end();
+    }
+  },
+);
+
+test(
+  'across the join: a token goes to no other host, and goes with its server; a command server takes none (F-229)',
+  { timeout: 60000 },
+  async () => {
+    const { hub, home, run, cli, everything, seen, end } = await hubAndHome();
+    try {
+      assert.equal((await cli('init')).status, 0);
+      assert.equal((await cli('tools', 'add', 'grover', hub.url)).status, 0);
+      const set = seen(await run('src/cli.ts', ['tools', 'token', 'grover', '--stdin'], `${TOKEN}\n`));
+      assert.equal(set.status, 0, set.stderr);
+      assert.equal(readdirSync(join(home, 'mcp-tokens')).length, 1);
+
       // Re-pointed at another host, the server has no token there: it is never sent to the new host.
       assert.equal((await cli('tools', 'add', 'grover', `http://localhost:${hub.port}/mcp`)).status, 0);
       hub.auth.length = 0;
@@ -205,13 +239,9 @@ test(
       assert.equal((await cli('tools', 'add', 'files', 'node', '-e', '0')).status, 0);
       assert.match(seen(await cli('tools', 'token', 'files', 'status')).stderr, /for a server added by URL/);
 
-      assert.ok(
-        everything.every((t) => !t.includes(TOKEN)),
-        'the token is never printed',
-      );
+      neverPrinted(everything);
     } finally {
-      await hub.close();
-      rmSync(home, { recursive: true, force: true });
+      await end();
     }
   },
 );

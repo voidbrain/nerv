@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-258-T19",
+  "parent": "F-258",
+  "title": "The charts draw the baseline as a line and the jobs over the limit as points",
+  "goal": "The owner sees the limit and what passed it",
+  "status": "planned",
+  "acceptance": [
+    "The charts of F-199-T05 draw the baseline as a line and the jobs over the limit as points with their step; axe; a browser test and the unit tests fail first, on invented jobs: test/usage-trend.browser.mjs and test/usage-trend.test.ts"
+  ],
+  "dependsOn": [
+    "F-258-T08",
+    "F-199-T05"
+  ],
+  "resources": [
+    "web/src/usage-trend.ts",
+    "src/usage-trend.ts",
+    "test/usage-trend.browser.mjs",
+    "test/usage-trend.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Split 2026-12-30 from F-258-T08 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.75
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
