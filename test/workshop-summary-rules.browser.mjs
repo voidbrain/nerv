@@ -50,8 +50,12 @@ for (const [language, words] of /** @type {const} */ ([
         unknown: 'Not known',
         unproven: 'Not proven',
         nobody: 'Nobody yet',
-        notRead: 'projects not read: 2',
-        test: 'Tested at every change',
+        read: 'projects read: 1 of 3',
+        partly: 'Partly',
+        stuck: 'Stuck',
+        done: 'done',
+        found: 'found 2',
+        does: 'What it does:',
         failed: 'When each role was last done could not be read.',
         step: 'Open the step',
         never: 'Never:',
@@ -63,7 +67,7 @@ for (const [language, words] of /** @type {const} */ ([
           misato: 'Not yet',
           kaji: 'Not built',
         },
-        count: 'Open: 9 · Part open: 4 · Not proven: 2 · Late: 1 · Not known: 2 · Filled: 3',
+        count: 'Open: 9 · Part open: 4 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 3',
         outside: 'With what belongs to no project:',
       },
     },
@@ -89,8 +93,12 @@ for (const [language, words] of /** @type {const} */ ([
         unknown: 'Non noto',
         unproven: 'Non provato',
         nobody: 'Ancora nessuno',
-        notRead: 'progetti non letti: 2',
-        test: 'Provato a ogni modifica',
+        read: 'progetti letti: 1 su 3',
+        partly: 'In parte',
+        stuck: 'Bloccato',
+        done: 'fatto',
+        found: 'trovati 2',
+        does: 'Che cosa fa:',
         failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
         step: 'Apri il passo',
         never: 'Mai:',
@@ -107,7 +115,8 @@ for (const [language, words] of /** @type {const} */ ([
           misato: 'Non ancora',
           kaji: 'Da costruire',
         },
-        count: 'Aperto: 9 · Aperto in parte: 4 · Non provato: 2 · In ritardo: 1 · Non noto: 2 · Coperto: 3',
+        count:
+          'Aperto: 9 · Aperto in parte: 4 · Bloccato: 1 · Non provato: 1 · In parte: 1 · In ritardo: 1 · Non noto: 1 · Coperto: 3',
         outside: 'Con quello che non è di nessun progetto:',
       },
     },
@@ -184,20 +193,26 @@ for (const [language, words] of /** @type {const} */ ([
         })),
       }),
     });
-    const ago = (/** @type {number} */ minutes, unread = 0) => ({
-      at: new Date(Date.now() - minutes * 60_000 - 5000).toISOString(),
-      unread,
-    });
+    const soon = new Date(Date.now() + 30 * 60_000).toISOString();
+    const ago = (/** @type {number} */ minutes, result = 'done', read = 3, unread = 0) => {
+      const at = new Date(Date.now() - minutes * 60_000 - 5000).toISOString();
+      return { at, result, read, unread, found: result === 'found' ? 2 : 0, next: null, since: at };
+    };
     const roleTimes = {
       roles: {
         ...Object.fromEntries(ROLES.filter((r) => r.seen).map((r) => [r.id, ago(5)])),
-        harness: ago(5, 2),
+        harness: ago(5, 'partly', 1, 2),
+        project: ago(5, 'found'),
         bricks: ago(600),
-        owner: { at: null, unread: 0 },
+        scheduler: { ...ago(5), next: soon },
+        // One that only wrote its start and its end, and one that hangs.
+        'coding-pilots': ago(5, 'unproven', 0),
+        'eva-machines': ago(90, 'stuck', 0),
+        owner: { at: null, result: null, read: 0, unread: 0, found: 0, next: null, since: null },
       },
       duties: Object.fromEntries(DUTIES.filter((d) => d.look).map((d) => [d.id, ago(5)])),
     };
-    Object.assign(store, { roleTimes: () => roleTimes });
+    Object.assign(store, { roleTimes: async () => roleTimes });
     const token = 'm'.repeat(32);
     const server = makeServer(store, token, {
       webRoot: root,
@@ -298,18 +313,18 @@ for (const [language, words] of /** @type {const} */ ([
         assert.doesNotMatch(drawn, /[A-Z]-\d{3}/, 'no record ID in the text');
         for (const r of ROLES.filter((x) => !x.by)) {
           const line = await text(role(r.id));
-          for (const part of [said.open, said.nobody, said.step, r.does[language]])
+          for (const part of [said.open, said.nobody, said.step])
             assert.ok(line.includes(part), `${part} in "${line}"`);
           assert.ok(!line.includes(said.filled), line);
         }
         for (const [id, ...parts] of [
-          ['project', said.filled, words.age],
-          ['dispatcher', said.filled, said.test],
-          ['harness', said.unknown, said.notRead],
+          ['project', said.filled, words.age, said.found],
+          ['dispatcher', said.filled, said.done],
+          ['harness', said.partly, said.read],
           ['bricks', said.late],
           ['owner', said.unknown],
           ['coding-pilots', said.unproven],
-          ['eva-machines', said.unproven],
+          ['eva-machines', said.stuck],
           ['misato', said.part, said.step],
         ])
           for (const part of parts) {
@@ -320,6 +335,10 @@ for (const [language, words] of /** @type {const} */ ([
           for (const [id, word] of Object.entries(of))
             assert.ok((await text(role(id))).includes(word), `${id}: ${word}`);
         assert.equal(await text(at('ro-all')), said.count);
+        assert.ok(
+          await evaluate(`((t) => t.scrollWidth <= t.clientWidth)(${at('ro-roles')}.querySelector('[role="region"]'))`),
+          'every column is seen at 1440 px',
+        );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, roles');
         await shot('desktop-light', 'roles');
@@ -331,8 +350,8 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${role('project-keeper')}.querySelector('button').click()`);
         const duties = DUTIES.filter((d) => d.role === 'project-keeper').length;
         await until(`${at('ro-duties')}?.querySelectorAll(':scope tbody tr').length === ${duties}`, 5000);
-        assert.ok((await text(at('ro-never'))).startsWith(said.never));
-        assert.ok((await text(at('ro-never'))).includes(said.outside));
+        assert.ok((await text(at('ro-never'))).startsWith(said.does));
+        for (const part of [said.never, said.outside]) assert.ok((await text(at('ro-never'))).includes(part), part);
         assert.ok((await text(at('ro-duties'))).includes(words.age));
         assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, duties');
         await evaluate(`${at('ro-never')}.scrollIntoView({ block: 'center' })`);

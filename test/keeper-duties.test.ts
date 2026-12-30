@@ -4,11 +4,13 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { dutyProblems } from '../src/duty-problems.ts';
 import { DUTIES, FINDING_KINDS, ROLES, type Duty, type ProjectRole } from '../src/keeper-duties.ts';
 import { enforcement } from '../src/duty-types.ts';
-import { roleState } from '../src/role-times.ts';
+import { roleState, type LastDone } from '../src/role-times.ts';
 
 const without = (id: string) => DUTIES.filter((d) => d.id !== id);
 const changed = (id: string, change: Record<string, unknown>) =>
   DUTIES.map((d) => (d.id === id ? { ...d, ...change } : d)) as Duty[];
+
+const NONE: LastDone = { at: null, result: null, read: 0, unread: 0, found: 0, next: null, since: null };
 
 test('F-256-T12: the table of duties holds: each has who does it and what it may cost', () => {
   assert.deepEqual(dutyProblems(DUTIES), []);
@@ -120,12 +122,16 @@ test('F-256-T15: a judge no role knows is refused, and so is a duty of no role',
 test('F-256-T15: a role is filled only when it was seen done in its time', () => {
   const now = new Date('2026-12-29T12:00:00.000Z');
   const keeper: ProjectRole = { ...ROLES.find((r) => r.id === 'project-keeper')!, step: undefined };
-  const at = (hours: number) => ({ at: new Date(now.getTime() - hours * 3_600_000).toISOString(), unread: 0 });
+  const at = (hours: number): LastDone => ({
+    ...NONE,
+    at: new Date(now.getTime() - hours * 3_600_000).toISOString(),
+    result: 'done',
+  });
   assert.equal(roleState(keeper, at(1), now), 'filled');
   assert.equal(roleState(keeper, at(9), now), 'late');
   assert.equal(roleState(keeper, null, now), 'unknown');
-  assert.equal(roleState(keeper, { at: null, unread: 0 }, now), 'unknown');
-  assert.equal(roleState(keeper, { ...at(1), unread: 2 }, now), 'unknown');
+  assert.equal(roleState(keeper, NONE, now), 'unknown');
+  assert.equal(roleState(keeper, { ...at(1), unread: 2, result: 'partly' }, now), 'partly');
   assert.equal(roleState({ ...keeper, step: 'F-258-T10' }, at(1), now), 'part');
 });
 
@@ -150,25 +156,27 @@ test('F-256-T15: every role is enforced: one nothing holds needs an open step th
   const of = (id: string) => enforcement(ROLES.find((r) => r.id === id)!);
   for (const id of ['harness', 'project', 'bricks', 'dispatcher', 'eva-machines', 'owner'])
     assert.equal(of(id), 'refused');
-  for (const id of ['coordinator', 'reviewer', 'coding-pilots']) assert.equal(of(id), 'late');
+  for (const id of ['coordinator', 'reviewer', 'coding-pilots', 'scheduler', 'project-keeper'])
+    assert.equal(of(id), 'late');
   // Honest exceptions, each with its open step: nobody is told when one of them stops.
   const none = ROLES.filter((r) => enforcement(r) === 'no').map((r) => r.id);
-  assert.deepEqual(none, ['scheduler', 'project-keeper', 'misato']);
+  assert.deepEqual(none, ['misato']);
   for (const id of none) assert.match(said(role(id, { step: undefined })), new RegExp(`${id}: nothing enforces it`));
   assert.match(said(role('dispatcher', { held: undefined })), /dispatcher: nothing enforces it/);
   assert.equal(of('kaji'), 'open', 'not built is not enforced');
   assert.match(said(role('kaji', { held: ROLES[0]!.held })), /kaji: held, and nobody carries it out/);
 });
 
-test('F-256-T15: a start or an end alone proves nothing: such a role is never filled', () => {
+test('F-256-T15: only a run that is done or found something fills a role', () => {
   const now = new Date('2026-12-30T12:00:00.000Z');
-  const last = { at: '2026-12-30T11:59:00.000Z', unread: 0 };
-  // It writes that it started and that it ended, and did nothing.
-  for (const record of ['schedules', 'coding-runs', 'eva-jobs', 'messages'] as const) {
-    const fake: ProjectRole = {
-      ...ROLES.find((r) => r.id === 'eva-machines')!,
-      seen: { evidence: { record }, how: { en: 'a', it: 'b' } },
-    };
-    assert.equal(roleState(fake, last, now), 'unproven', record);
-  }
+  const last = { ...NONE, at: '2026-12-30T11:59:00.000Z' };
+  const of = (result: LastDone['result']) =>
+    roleState(
+      ROLES.find((r) => r.id === 'eva-machines')!,
+      { ...last, result },
+      now,
+    );
+  for (const result of ['failed', 'partly', 'stuck', 'late', 'unproven'] as const) assert.equal(of(result), result);
+  for (const result of ['done', 'found'] as const) assert.equal(of(result), 'filled');
+  assert.equal(of(null), 'unknown');
 });

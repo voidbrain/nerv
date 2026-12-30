@@ -4204,7 +4204,7 @@
     },
     {
       "id": "role-times",
-      "what": "What GET /api/live-index/roles answers: when each role and look was last seen done (F-256-T15)",
+      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15)",
       "truth": "NERV's own database, read by src/role-times.ts",
       "module": "src/role-times.ts",
       "repeats": [],
@@ -4212,7 +4212,8 @@
       "names": [
         "LastDone",
         "RoleState",
-        "RoleTimes"
+        "RoleTimes",
+        "RunResult"
       ]
     },
     {

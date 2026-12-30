@@ -104,3 +104,6 @@ export function enforcement(r: ProjectRole): Enforcement {
   if (r.held) return 'refusedBy' in r.held ? 'refused' : 'late';
   return 'duty' in r.seen.evidence && r.seen.within ? 'late' : 'no';
 }
+
+/** The schedule that starts the keepers' look (src/keeper-watch.ts). */
+export const KEEPERS_SCHEDULE = 'nerv:project-keepers';

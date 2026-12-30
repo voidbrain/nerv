@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
 import { BxAlert, BxDisclosure, BxSkeleton } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableCell, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { formatDate } from '../../src/dates.ts';
 import { DUTIES, enforcement, RHYTHMS, ROLES, type Doer, type ProjectRole } from '../../src/keeper-duties.ts';
 import { roleState, type LastDone, type RoleState, type RoleTimes } from '../../src/role-times.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
@@ -11,11 +12,21 @@ import { SECTION_STYLES } from './section-styles.ts';
 import { Session } from './session.ts';
 
 /** What waits for something comes first. */
-const ORDER: readonly RoleState[] = ['open', 'part', 'unproven', 'late', 'unknown', 'filled'];
+const ORDER: readonly RoleState[] = [
+  'open',
+  'part',
+  'stuck',
+  'failed',
+  'unproven',
+  'partly',
+  'late',
+  'unknown',
+  'filled',
+];
 
 /**
- * F-256-T15: the Summary's Roles section, drawn from the table of roles and duties (src/keeper-duties.ts): what each
- * role does, who does it, and when it was last seen done or that it is open; a line opens its duties. An open role is
+ * F-256-T15: the Summary's Roles section, drawn from the table of roles and duties (src/keeper-duties.ts): when each
+ * role acts, what enforces it, who does it and its last run with its result; a line opens its duties. An open role is
  * never green, and a time nobody could read is said (`roleState`).
  */
 @Component({
@@ -42,6 +53,8 @@ const ORDER: readonly RoleState[] = ['open', 'part', 'unproven', 'late', 'unknow
       <ng-template #panel let-row>
         @if (byId.get(row.id); as r) {
           <p data-testid="ro-never">
+            {{ w().does }} {{ r.does[language.lang()] }}
+            <br />
             {{ w().never }} {{ r.never[language.lang()] }}
             <br />
             {{ w().when }}: {{ r.when.say[language.lang()] }}
@@ -128,12 +141,12 @@ export class RolesMap {
     return [
       { id: 'role', label: w.role, sortable: true },
       { id: 'state', label: w.state, hint: w.stateHint, sortable: true },
-      { id: 'does', label: w.does, wrap: true },
       { id: 'when', label: w.when, hint: w.whenHint, sortable: true },
       { id: 'enforced', label: w.enforced, hint: w.enforcedHint, sortable: true },
       { id: 'reach', label: w.reach, hint: w.reachHint, sortable: true },
       { id: 'who', label: w.who, sortable: true },
-      { id: 'last', label: w.last, hint: w.lastHint, sortable: true },
+      { id: 'last', label: w.last, hint: w.lastHint, sortable: true, wrap: true },
+      { id: 'next', label: w.next, hint: w.nextHint, sortable: true },
       { id: 'step', label: w.step, hint: w.stepHint },
     ];
   });
@@ -155,18 +168,19 @@ export class RolesMap {
             icon: state === 'filled' ? 'check' : 'warning',
             tone: state === 'filled' ? 'ok' : 'warn',
           },
-          does: r.does[lang],
-          when: { kind: 'text', label: w.rhythms[r.when.rhythm], hint: r.when.say[lang], tip: true },
+          when: { kind: 'text', label: w.rhythms[r.when.rhythm], hint: r.when.say[lang] },
           enforced: w.enforcements[enforcement(r)],
           reach: w.reaches[r.reach],
           who: r.by ? this.who(r.by) : w.nobody,
-          last: state === 'open' ? '–' : r.seen && 'check' in r.seen.evidence ? w.byTest : this.age(last),
+          last: state === 'open' ? '–' : this.age(last),
+          next: state === 'open' ? '–' : this.nextRun(r, last),
           step: r.step ? { kind: 'actions', actions: [{ id: r.step, label: w.openStep }] } : '–',
         },
         sort: {
           state: ORDER.indexOf(state),
           when: RHYTHMS.indexOf(r.when.rhythm),
           last: last?.at ? Date.parse(last.at) : 0,
+          next: last?.next ? Date.parse(last.next) : 0,
         },
       };
     });
@@ -176,8 +190,22 @@ export class RolesMap {
     return by.map((b) => this.w().doers[b]).join(' · ');
   }
 
+  private nextRun(r: ProjectRole, last: LastDone | undefined): TableCell {
+    const w = this.w();
+    if (!last?.next) return r.when.rhythm === 'event' ? w.atEvent : w.noTime;
+    const date = formatDate(last.next, this.language.lang());
+    return { kind: 'text', label: `${date.short}, ${date.time}`, hint: date.full };
+  }
+
   private age(last: LastDone | undefined): TableCell {
-    const more = last?.unread ? ` · ${this.w().notRead.replace('{n}', String(last.unread))}` : '';
+    const w = this.w();
+    const all = (last?.read ?? 0) + (last?.unread ?? 0);
+    const more = [
+      ...(last?.result ? [w.results[last.result].replace('{n}', String(last.found))] : []),
+      ...(last && all ? [w.read.replace('{n}', String(last.read)).replace('{all}', String(all))] : []),
+    ]
+      .map((part) => ` · ${part}`)
+      .join('');
     return ageCell(last?.at ?? null, this.now(), this.language.lang(), this.w(), more);
   }
 

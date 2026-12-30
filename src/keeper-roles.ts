@@ -134,6 +134,7 @@ export const ROLES: readonly ProjectRole[] = [
       rhythm: 'continuous',
       say: { en: 'It looks every few minutes at what is due', it: 'Guarda ogni pochi minuti che cosa deve partire' },
     },
+    held: { told: 'stall', test: 'test/role-times.test.ts' },
     outside: {
       en: 'A job without a project runs at its time like the others',
       it: 'Un lavoro senza progetto parte alla sua ora come gli altri',
@@ -186,6 +187,7 @@ export const ROLES: readonly ProjectRole[] = [
         it: 'Ogni ora e dopo ogni merge; il conto dei lavori di notte',
       },
     },
+    held: { told: 'stall', test: 'test/role-times.test.ts' },
     outside: {
       en: 'Nobody looks yet: a repository out of the list, or a setting of no project, is not seen',
       it: 'Ancora nessuno guarda: un repository fuori elenco, o un’impostazione di nessun progetto, non si vede',
@@ -247,8 +249,8 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'coding-runs' },
       how: {
-        en: 'Each job ends in the history of the jobs; ready work with no pilot is told to the owner after an hour',
-        it: 'Ogni lavoro finisce nella storia dei lavori; se c’è lavoro pronto e nessun pilota, il proprietario è avvisato dopo un’ora',
+        en: 'NERV finds the commit each job left, and the files it changes; ready work with no pilot is told to the owner after an hour',
+        it: 'NERV trova il commit lasciato da ogni lavoro, e i file che cambia; se c’è lavoro pronto e nessun pilota, il proprietario è avvisato dopo un’ora',
       },
     },
   },
@@ -309,7 +311,10 @@ export const ROLES: readonly ProjectRole[] = [
     by: ['code'],
     seen: {
       evidence: { record: 'eva-jobs' },
-      how: { en: 'Each run leaves a receipt', it: 'Ogni esecuzione lascia una ricevuta' },
+      how: {
+        en: 'NERV writes a receipt with the result of each run',
+        it: 'NERV scrive una ricevuta con il risultato di ogni esecuzione',
+      },
     },
   },
   {

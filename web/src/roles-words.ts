@@ -1,5 +1,5 @@
 import type { Doer, Enforcement, Reach, Rhythm } from '../../src/keeper-duties.ts';
-import type { RoleState } from '../../src/role-times.ts';
+import type { RoleState, RunResult } from '../../src/role-times.ts';
 
 /** F-256-T15: the words of the Summary's Roles section (roles-map.ts); what a role does is in src/keeper-duties.ts. */
 export interface RolesWords {
@@ -28,10 +28,14 @@ export interface RolesWords {
   states: Record<RoleState, string>;
   last: string;
   lastHint: string;
+  /** What the last run brought; {n} is how many it found. */
+  results: Record<RunResult, string>;
+  read: string;
+  next: string;
+  nextHint: string;
+  atEvent: string;
   minutes: string;
   noTime: string;
-  byTest: string;
-  notRead: string;
   step: string;
   stepHint: string;
   openStep: string;
@@ -52,7 +56,7 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     failed: 'When each role was last done could not be read.',
     allFilled: 'Every role is filled, and was seen done in its time.',
     role: 'Role',
-    does: 'What it does',
+    does: 'What it does:',
     reach: 'Reach',
     reachHint: 'One for everything, or one for each project, machine or change',
     reaches: { solution: 'All projects', project: 'Each project', machine: 'Each machine', change: 'Each change' },
@@ -79,18 +83,32 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     states: {
       open: 'Open',
       part: 'Part open',
+      failed: 'Failed',
+      stuck: 'Stuck',
+      partly: 'Partly',
       unproven: 'Not proven',
       unknown: 'Not known',
       late: 'Late',
       filled: 'Filled',
     },
     last: 'Last run',
-    lastHint: 'The last sign of it. A start or an end alone does not prove that it did its work',
+    lastHint: 'The last sign of it. It counts by what it left, not by its own start or end',
+    results: {
+      done: 'done',
+      found: 'found {n}',
+      failed: 'failed',
+      stuck: 'stuck',
+      partly: 'partly',
+      late: 'late',
+      unproven: 'not proven',
+    },
+    read: 'projects read: {n} of {all}',
+    next: 'Next run',
+    nextHint: 'Its next start, for what has a time',
+    atEvent: 'At an event',
     minutes: '{n} min ago',
     noTime: 'Not known',
-    byTest: 'Tested at every change',
-    notRead: 'projects not read: {n}',
-    step: 'Next',
+    step: 'Step',
     stepHint: 'The step that will fill the role, or the part of it that is missing',
     openStep: 'Open the step',
     never: 'Never:',
@@ -117,7 +135,7 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
     allFilled: 'Ogni ruolo è coperto, ed è stato visto svolto in tempo.',
     role: 'Ruolo',
-    does: 'Che cosa fa',
+    does: 'Che cosa fa:',
     reach: 'Raggio',
     reachHint: 'Uno per tutto, o uno per ogni progetto, macchina o modifica',
     reaches: {
@@ -154,18 +172,32 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     states: {
       open: 'Aperto',
       part: 'Aperto in parte',
+      failed: 'Non riuscito',
+      stuck: 'Bloccato',
+      partly: 'In parte',
       unproven: 'Non provato',
       unknown: 'Non noto',
       late: 'In ritardo',
       filled: 'Coperto',
     },
     last: 'Ultima volta',
-    lastHint: 'L’ultimo segno. Un avvio o una fine da soli non provano che abbia fatto il suo lavoro',
+    lastHint: 'L’ultimo segno. Vale quello che ha lasciato, non il suo avvio o la sua fine',
+    results: {
+      done: 'fatto',
+      found: 'trovati {n}',
+      failed: 'non riuscito',
+      stuck: 'bloccato',
+      partly: 'in parte',
+      late: 'in ritardo',
+      unproven: 'non provato',
+    },
+    read: 'progetti letti: {n} su {all}',
+    next: 'Prossima volta',
+    nextHint: 'Il prossimo avvio, per quello che ha un’ora',
+    atEvent: 'A un evento',
     minutes: '{n} min fa',
     noTime: 'Non noto',
-    byTest: 'Provato a ogni modifica',
-    notRead: 'progetti non letti: {n}',
-    step: 'Prossimo',
+    step: 'Passo',
     stepHint: 'Il passo che coprirà il ruolo, o la parte che manca',
     openStep: 'Apri il passo',
     never: 'Mai:',
