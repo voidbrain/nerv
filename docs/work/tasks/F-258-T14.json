@@ -17,10 +17,11 @@
   "id": "F-258-T14",
   "title": "A closed step with real hours that is removed counts as a change of hours",
   "goal": "The count of changed hours covers every step whose hours leave the records",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by a fresh reader, 2026-12-30: a removed step counts when it has hours left; one that is closed with real hours should count too (src/step-texts.ts)",
-    "Failing test first: a closed step with real hours is removed, and one without any hours is removed"
+    "Failing test first: a closed step with real hours is removed, and one without any hours is removed",
+    "2026-12-30, implemented on branch coding/f-258-t14-4e4d4baf (hours left: 0), failing test first: a removed step counts when any of its five hour fields is not empty or 0, so a closed one with real hours or a first estimate counts and one without any hours does not (src/step-texts.ts). Test: test/review-class.test.ts. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
@@ -33,7 +34,8 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-30. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25
+    "agentHours": 0,
+    "baselineAgentHours": 0.25
   },
   "prs": [
     {
