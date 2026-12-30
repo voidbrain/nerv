@@ -14,6 +14,7 @@ import {
   SETTINGS_WORDS,
   type SettingsDraft,
 } from '../../src/settings-view.ts';
+import { BrowserSignIns } from './browser-sign-ins.ts';
 import { SYNC_THRESHOLD } from '../../src/needs-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -51,7 +52,7 @@ const ANSWER_MS = 20_000;
  */
 @Component({
   selector: 'nerv-settings-panel',
-  imports: [BxButton, BxDisclosure, BxToggle, BxCard],
+  imports: [BrowserSignIns, BxButton, BxDisclosure, BxToggle, BxCard],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().stTitle" headingId="dash-settings" id="settings">
       <div class="cols">
@@ -197,6 +198,7 @@ const ANSWER_MS = 20_000;
           <p role="status" data-testid="st-devices-status" [class]="deviceNote()?.tone ?? 'muted'">
             {{ deviceNote() ? say(deviceNote()) : t().stRevokeHint }}
           </p>
+          <nerv-browser-sign-ins />
         </section>
         <!-- The Workshop's one saved Show done, the same value as its views and the Summary's switch. -->
         <section class="block workshop" data-testid="st-workshop" [attr.aria-label]="t().stWorkshop">

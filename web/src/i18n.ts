@@ -2291,7 +2291,7 @@ export const messages = {
     langSaving: 'Salvataggio…',
     langSaved: 'Salvata.',
     langFailed: 'Impossibile cambiare lingua:',
-    sessionEnded: 'La sessione è terminata (dopo 12 ore, un riavvio del servizio o sessions revoke). Accedi di nuovo.',
+    sessionEnded: 'L’accesso è terminato (30 giorni senza uso, o revocato). Accedi di nuovo.',
   },
   en: {
     ...guardWords.en,
@@ -4551,6 +4551,6 @@ export const messages = {
     langSaving: 'Saving…',
     langSaved: 'Saved.',
     langFailed: 'Could not change language:',
-    sessionEnded: 'Your session ended (after 12 h, a service restart or sessions revoke). Sign in again.',
+    sessionEnded: 'Your sign-in ended (30 days unused, or revoked). Sign in again.',
   },
 } as const;

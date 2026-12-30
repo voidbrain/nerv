@@ -1143,6 +1143,7 @@
         "test/file-upload.browser.mjs",
         "test/print-page.browser.mjs",
         "test/own-window.browser.mjs",
+        "test/browser-sign-in.browser.mjs",
         "test/panels-phone.browser.mjs",
         "test/fixtures/browser.mjs"
       ]

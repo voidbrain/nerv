@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { openUrl, type OpenPage } from './open-browser.ts';
 import { finishedNow } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
@@ -228,7 +229,7 @@ const flag = (name: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 /** Mints a one-use login code from the running service and opens (or prints) the page signed in. */
-async function openPage(home: string, page: '/' | '/full' | '/dashboard/', print: boolean) {
+async function openPage(home: string, page: OpenPage, print: boolean, browser?: string) {
   const config = readConfig(home);
   const response = await fetch(`http://127.0.0.1:${config.port}/api/session/codes`, {
     method: 'POST',
@@ -239,20 +240,13 @@ async function openPage(home: string, page: '/' | '/full' | '/dashboard/', print
   const value = (await response.json()) as { code?: string; error?: string };
   if (!response.ok || !value.code) throw new Error(value.error ?? 'Could not create a login code.');
   const url = `http://127.0.0.1:${config.port}${page}#code=${value.code}`;
-  // Windows: `start` is a cmd built-in; its first quoted argument is a window title, hence the empty string.
-  const [opener, openArgs] = print
-    ? [undefined, []]
-    : process.platform === 'darwin'
-      ? ['open', [url]]
-      : process.platform === 'linux'
-        ? ['xdg-open', [url]]
-        : process.platform === 'win32'
-          ? ['cmd', ['/c', 'start', '', url]]
-          : [undefined, []];
-  if (opener) {
-    const run = spawnSync(opener, openArgs, { stdio: 'ignore' });
-    if (run.status !== 0) console.log(url);
-  } else console.log(url);
+  const shown = print
+    ? url
+    : openUrl(url, browser, process.platform, (command, words) => {
+        const { status, stderr } = spawnSync(command, words, { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
+        return { status, stderr: stderr ?? '' };
+      });
+  if (shown) console.log(shown);
 }
 let store: Store | undefined;
 let running = false;
@@ -916,6 +910,7 @@ try {
             terminals,
             hostNames,
             onAttack,
+            onOldSignIn: (name) => attackAlert('old-sign-in', name),
             apps: appsApi(
               apps,
               process.platform,
@@ -929,6 +924,7 @@ try {
             sessionFile: join(home, 'sessions.json'),
             // F-118: paired devices (hashed, 90 days unused, bound to the admin token).
             deviceFile: join(home, 'devices.json'),
+            browserFile: join(home, 'browsers.json'),
             sshConfig: join(homedir(), '.ssh', 'config'), // F-174-T24: only read, when the owner adds a host
             indexClones: join(homedir(), '.coordinator-index', 'clones'), // F-256-T14: only read
             files: fileRoots,

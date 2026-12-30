@@ -39,7 +39,10 @@ export type OwnWindowMessage =
   | { readonly kind: 'changed'; readonly id: string }
   /** It is no own window any more: its page went on to the whole of Coding. */
   | { readonly kind: 'left'; readonly id: string }
-  | { readonly kind: 'signed-out' };
+  /** A credential was refused: each tab asks about its own. */
+  | { readonly kind: 'signed-out' }
+  /** F-130-T59: the owner pressed Sign out: every tab of this browser ends. */
+  | { readonly kind: 'sign-out' };
 
 export type WindowPlaceState = 'here' | 'away';
 
@@ -92,7 +95,7 @@ export function isOwnWindowMessage(value: unknown): value is OwnWindowMessage {
   if (!isPlainObject(value)) return false;
   const keys = Object.keys(value);
   const { kind, id } = value;
-  if (kind === 'who' || kind === 'signed-out') return keys.length === 1;
+  if (kind === 'who' || kind === 'signed-out' || kind === 'sign-out') return keys.length === 1;
   if (kind === 'became') return keys.length === 3 && isOwnWindowId(id) && isOwnWindowId(value['to']);
   if (
     kind === 'showing' ||

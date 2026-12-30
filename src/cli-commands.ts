@@ -86,6 +86,7 @@ import { readPrices } from './model-usage.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OWNER_SOURCE, Store } from './store.ts';
 import { argsHash } from './ledger.ts';
+import { openTarget, type OpenPage } from './open-browser.ts';
 import { formatDevices, matchDevice, type DeviceInfo } from './device-book.ts';
 import { pairingBase, phoneBaseResolver, tailnetBase, terminalQr, type PhoneBase } from './pairing-qr.ts';
 
@@ -145,7 +146,7 @@ import { reviewCommand } from './cli-review.ts';
 
 export interface CliCommandContext {
   readSecret: (prompt: string) => Promise<string>;
-  openPage: (home: string, page: '/' | '/full' | '/dashboard/', print: boolean) => Promise<void>;
+  openPage: (home: string, page: OpenPage, print: boolean, browser?: string) => Promise<void>;
   reloadIfRunning: (homeDir: string, port: number) => Promise<string>;
   flag: (name: string) => string | undefined;
 }
@@ -926,10 +927,9 @@ export async function tryRunCliCommand(
           'On the phone, open NERV from the Home Screen and type the code. For a QR to scan: nerv open --phone --qr.',
       );
   } else if (command === 'open') {
-    // open dashboard: the same sign-in, landing on the live dashboard instead of the workspace. open full (B-184): the
-    // workspace's full dashboard; the sign-in lives in page memory, so typing /full afterwards would ask again.
-    const page = args.includes('full') ? '/full' : args.includes('dashboard') ? '/dashboard/' : '/';
-    await ctx.openPage(home, page, args.includes('--print'));
+    // open full or dashboard: the same sign-in on another page. F-130-T59: a browser by its name, else the default one.
+    const { page, browser, print } = openTarget(args);
+    await ctx.openPage(home, page, print, browser);
   } else if (command === 'base') {
     // base: show this machine's identity; base ID "Name": change it (restart the service to show it everywhere).
     if (args[0] === 'pubkey') {
@@ -1026,7 +1026,7 @@ export async function tryRunCliCommand(
       `${value.exchanges} exchange(s) consolidated · ${value.proposed} fact(s) proposed as cards · ${value.skipped} already known${value.summary ? `\n${value.summary}` : ''}`,
     );
   } else if (command === 'devices') {
-    // F-118-T03: the paired phones (name, last use) and revoking one; its next request is refused and it asks to pair.
+    // F-118-T03, F-130-T59: the paired phones and signed-in browsers, and revoking one: it is signed out at once.
     const [sub = 'list', ...rest] = args;
     if (!(sub === 'list' && !rest.length) && !(sub === 'revoke' && rest.length))
       throw new Error('Usage: devices [list] | devices revoke NAME|ID');
@@ -1038,18 +1038,18 @@ export async function tryRunCliCommand(
       }).catch(() => {
         throw new Error('NERV Agency is not running: start it with serve, launch or service start.');
       });
-      const value = (await response.json()) as { devices?: DeviceInfo[]; error?: string };
+      const value = (await response.json()) as { devices?: DeviceInfo[]; browsers?: DeviceInfo[]; error?: string };
       if (!response.ok) throw new Error(value.error ?? `Request failed (${response.status}).`);
       return value;
     };
-    const list = (await call('devices')).devices ?? [];
-    if (sub === 'list') console.log(formatDevices(list, Date.now()));
+    const { devices = [], browsers = [] } = await call('devices');
+    if (sub === 'list') console.log(formatDevices(devices, Date.now(), browsers));
     else {
-      const found = matchDevice(list, rest.join(' '));
+      const found = matchDevice([...devices, ...browsers], rest.join(' '));
       if ('error' in found) throw new Error(found.error);
       await call(`devices/${encodeURIComponent(found.device.id)}`, 'DELETE');
       console.log(
-        `Revoked ${found.device.name} (${found.device.id}): its next request is refused and it asks to pair again (nerv open --phone).`,
+        `Revoked ${found.device.name} (${found.device.id}): it is signed out and asks again (a phone: nerv open --phone; a browser: nerv open).`,
       );
     }
   } else if (command === 'sessions') {

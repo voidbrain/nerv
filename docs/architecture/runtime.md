@@ -17,6 +17,7 @@ During serve, A owns SQLite/ticker/inbox in an isolated child, B provides model 
 
 ### API routes
 
+- `src/browser-sign-in.ts`: `ANY /api/session/end`, `ANY /api/session/exchange`, `ANY /api/session/kept`, `ANY /api/session/remember`
 - `src/database.ts`: `GET /api/databases`
 - `src/files.ts`: `GET /api/files`, `POST /api/files/list`, `POST /api/files/read`, `POST /api/files/upload`, `POST /api/files/write`
 - `src/git-routes.ts`: `GET /api/git`
@@ -32,7 +33,7 @@ During serve, A owns SQLite/ticker/inbox in an isolated child, B provides model 
 - `src/server-routes-status.ts`: `ANY /api/(recipes|crashes|parts|batteries)/([^/]+)/photos`, `GET /api/doctor`, `GET /api/fleet`, `GET /api/machines`, `GET /api/openverse/thumbnails/[\w-]{1,64}`, `GET /api/photos/([a-f0-9-]+)`, `GET /api/status`
 - `src/server-routes-workshop.ts`: `POST /api/live-index/areas/propose`, `GET /api/live-index/doc`, `POST /api/live-index/explain`, `POST /api/live-index/gap-explain`, `GET /api/live-index/mock`, `ANY /api/live-index/notes`, `POST /api/live-index/notes/propose`, `GET /api/live-index/order`, `ANY /api/live-index/order/draft`, `POST /api/live-index/order/propose`, `GET /api/live-index/positions`, `ANY /api/live-index/positions/draft`, `POST /api/live-index/positions/propose`, `GET /api/live-index/proposals`, `GET /api/live-index/record`, `POST /api/live-index/records/propose`, `ANY /api/live-index/review-marks`, `POST /api/live-index/runners/suggest`, `GET /api/live-index/runway`, `GET /api/live-index/search`, `ANY /api/live-index/views`
 - `src/server-update.ts`: `GET /api/update`, `POST /api/update/apply`, `POST /api/update/auto`, `GET, POST /api/update/policy`, `GET /api/update/status`, `POST /api/update/status/dismiss`, `GET /api/updater`, `ANY /api/updater/*`, `ANY /api/updater/allow`, `ANY /api/updater/start`
-- `src/server.ts`: `GET /api/alive`, `GET /api/clients`, `DELETE /api/clients/*`, `ANY /api/databases(/|$)`, `ANY /api/databases/connections`, `POST /api/device/pair`, `ANY /api/files(/|$)`, `ANY /api/git(/|$)`, `POST /api/pairing/claim`, `POST /api/pairing/panel-tickets`, `POST /api/pairing/renew`, `POST /api/pairing/tickets`, `POST /api/push/opened`, `POST /api/session/exchange`, `ANY /api/ssh-(config|hosts)`, `ANY /api/terminals(/|$)`, `ANY /api/terminals/end`, `ANY /api/terminals/working`
+- `src/server.ts`: `GET /api/alive`, `GET /api/clients`, `DELETE /api/clients/*`, `ANY /api/databases(/|$)`, `ANY /api/databases/connections`, `POST /api/device/pair`, `ANY /api/files(/|$)`, `ANY /api/git(/|$)`, `POST /api/pairing/claim`, `POST /api/pairing/panel-tickets`, `POST /api/pairing/renew`, `POST /api/pairing/tickets`, `POST /api/push/opened`, `POST /api/session/exchange`, `POST /api/session/resume`, `ANY /api/ssh-(config|hosts)`, `ANY /api/terminals(/|$)`, `ANY /api/terminals/end`, `ANY /api/terminals/working`
 - `src/terminal-routes.ts`: `GET, POST /api/terminals`, `GET, PUT /api/terminals/layout`, `POST /api/terminals/question`
 - `src/version-compare-routes.ts`: `GET /api/coding/compare`, `GET /api/coding/compare/file`, `GET /api/coding/compare/history`, `GET /api/coding/compare/projects`, `GET /api/coding/compare/sides`
 
