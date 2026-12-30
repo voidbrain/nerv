@@ -841,13 +841,15 @@
         "test/git-window.browser.mjs",
         "test/git-history.browser.mjs",
         "test/one-header.browser.mjs",
-        "test/model-route.browser.mjs"
+        "test/model-route.browser.mjs",
+        "test/workshop-river-dock.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
-        "accessibility"
+        "accessibility",
+        "workshop-river"
       ],
-      "minimumTests": 7
+      "minimumTests": 13
     },
     {
       "id": "script-plans",
