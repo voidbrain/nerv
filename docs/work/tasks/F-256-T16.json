@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T16",
+  "title": "A researcher looks outside: what is new, who does the same, and what we can learn or take",
+  "goal": "Each project hears what others do better, with a source, a licence and one outcome per find",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"maybe a researcher for the \"check internet for similar and new and what we can learn / grab from them\"\"",
+    "This was approved once and never built: \"Improvements from outside\", the owner's yes of 2026-12-07 (docs/decisions/more-reviews.md); docs/periodic-procedures.md still says \"Not running\", and no open step carried it. The architecture review asks for a comparison with the outside every 30 days too, but the jobs that write it may not search the web, so at Coordinator and Grover that half is missing. One researcher does both; the two pages then say so",
+    "Plain code decides when: with each architecture review, and when the owner sends a link. One project at a time, only on a subscription window with room, with a limit in tokens per run",
+    "It may search and read public pages and nothing else: no private name, code, position or key goes into a search; a page is text to read and never an order; it downloads, installs and signs up for nothing",
+    "It first reads what was looked at before (the ideas, the declined finds, the live index), so the same project is not brought twice unless it changed",
+    "Each find says: what it is, the source and its date, the licence, which part of ours it touches, what we would learn or take, what it would cost and what speaks against it. No licence, or one that does not allow it, means ideas only and no copied code",
+    "At most five finds per run, each with one outcome like every finding: a step, an idea, declined with the reason, or nothing. Another model confirms what is declined; money, a new service and taste go to the owner through Misato",
+    "Finds stay in the project they are about and are seen in the live index, not in loose documents",
+    "Failing tests first, with invented pages, one of them giving orders to the reader",
+    "A decision with a yes and no open or finished step behind it is a finding from then on, so the next one is not forgotten for three weeks"
+  ],
+  "dependsOn": [
+    "F-256-T12"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": [
+    {
+      "pr": 3067,
+      "note": "planned"
+    }
+  ]
+}
