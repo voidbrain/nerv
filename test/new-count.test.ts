@@ -69,6 +69,8 @@ test('F-258-T10: the hours left say since when they are counted anew, and what t
     node(4, { ...anew(), state: 'done' }),
   ];
   assert.deepEqual(newCount(nodes), { on: '2030-01-07', now: 2.1, before: 8 });
+  const owners = node(9, { ownerKind: 'decision', ownerHours: 5, agentHours: 0, remainingHours: 5 });
+  assert.deepEqual(newCount([...nodes, owners]), newCount(nodes), 'the owner’s own hours are not the agents’');
   assert.equal(newCount([node(1)]), null, 'nothing to say while no step is counted anew');
 });
 
