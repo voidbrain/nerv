@@ -1,8 +1,9 @@
 /**
  * F-241-T01: the review class of a PR, from its changed files. Plain TypeScript.
- * none = records, docs or notes only; quick = mechanical changes; design = behaviour code; security = a
- * risk-sensitive area (strongest model, required to land). Risk and documentation are .harness.json `verification`
- * `risk` and `documentation`, the lists tools/verification.mjs (run by tools/plan-verification.mjs) reads.
+ * none = the records of the backlog only (docs/work, docs/archive), which land unread; quick = a lockfile, which needs an
+ * approval of a middle model; design = everything else, pages for people and agents included: a procedure, a decision or
+ * a list that rules read steers what agents do; security = a risk-sensitive area (strongest model). Risk is
+ * `.harness.json` `verification` `risk`, the list tools/verification.mjs (run by tools/plan-verification.mjs) reads.
  */
 import { readFileSync } from 'node:fs';
 
@@ -15,8 +16,9 @@ export interface ReviewGlobs {
 
 /** Mechanical: lockfiles, which a dependency bump regenerates. */
 const MECHANICAL = ['package-lock.json', '*/package-lock.json'];
-/** Behaviour code. */
-const BEHAVIOUR = ['src/**', 'web/src/**'];
+/** The records of the backlog, the one thing that lands unread; never a path that leads out of them. */
+export const isRecord = (file: string): boolean =>
+  /^docs\/(?:work|archive)\//.test(file) && !file.split('/').includes('..');
 
 const RANK: Record<ReviewClass, number> = { none: 0, quick: 1, design: 2, security: 3 };
 
@@ -34,14 +36,12 @@ export function globMatches(file: string, glob: string): boolean {
   return new RegExp(`^${expression}$`).test(file);
 }
 
-/** The class of one file: mechanical first (a lockfile bump is not a risk), then risk, behaviour, docs. */
+/** The class of one file: mechanical first (a lockfile alone is no risk area), then risk, then records. */
 export function fileReviewClass(file: string, g: ReviewGlobs): ReviewClass {
   const any = (globs: readonly string[]) => globs.some((glob) => globMatches(file, glob));
   if (any(MECHANICAL)) return 'quick';
   if (file === '.harness.json' || file.startsWith('.github/workflows/') || any(g.risk)) return 'security';
-  if (any(BEHAVIOUR)) return 'design';
-  if (any(g.documentation)) return 'none';
-  return 'design'; // an unmapped file is reviewed as behaviour, never waved through
+  return isRecord(file) ? 'none' : 'design'; // what no list names is reviewed as behaviour, never waved through
 }
 
 /** The strictest class of the changed files; no files at all is `none`. */

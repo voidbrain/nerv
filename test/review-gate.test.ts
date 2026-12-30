@@ -150,9 +150,14 @@ describe('F-241-T06 what may land', () => {
     assert.match((await other.why())!, /another commit/);
   });
 
-  it('records and mechanical changes land with no review, unless one asked for changes', async () => {
+  it('only records land with no review, unless one asked for changes; a procedure or a lockfile needs one', async () => {
     assert.equal(await world({ files: ['docs/work/a.md'] }).why(), null);
-    assert.equal(await world({ files: ['package-lock.json'] }).why(), null);
+    for (const file of ['package-lock.json', 'docs/agents/a.md', 'docs/decisions/a.md', 'docs/rules-enforced.json']) {
+      const w = world({ files: [file] });
+      assert.match((await w.why())!, /has no review yet/, file);
+      w.read('APPROVE', HEAD, 1, file === 'package-lock.json' ? 'quick' : 'design');
+      assert.equal(await w.why(), null, file);
+    }
     assert.equal(
       await world({ files: ['docs/work/a.md'], comments: [comment('CHANGES', HEAD)] }).why(),
       'changes requested',
@@ -206,11 +211,26 @@ describe('F-241-T06 what may land', () => {
     const seenLater = world({ ...branch, steps: after });
     seenLater.read('APPROVE');
     assert.equal(await seenLater.why(), null, 'he looks at it after the merge');
-    assert.equal(
-      await world({ ...marked, files: ['docs/work/a.md'] }).why(),
-      null,
-      'records alone, such as his answer',
-    );
+  });
+
+  it("records alone wait for the owner's answer too, unless they are his answer", async () => {
+    const his = { status: 'planned', dependsOn: [], effort: { ownerKind: 'decision' } };
+    const answered = { ...his, status: 'closed' };
+    const mine = { status: 'planned', dependsOn: ['F-050-T02'], effort: {} };
+    const records = { files: ['docs/work/tasks/F-050-T02.json'], headRefName: 'answer/f-050-t02' };
+    const waits = /^waits for the owner's answer: /;
+    assert.match((await world({ ...records, body: 'Waits for the owner: is it right?' }).why())!, waits);
+    assert.match((await world({ ...records, steps: { 'F-050-T02': his } }).why())!, waits);
+    const at = (kept: Record<string, object>) => ({ steps: { 'F-050-T02': his }, stepsAt: { [HEAD]: kept } });
+    assert.equal(await world({ ...records, ...at({ 'F-050-T02': answered }) }).why(), null);
+    // The answer stands beside the step that waits for it.
+    const beside = { ...records, headRefName: 'answer/f-050-t01', steps: { 'F-050-T01': mine, 'F-050-T02': his } };
+    assert.match((await world(beside).why())!, waits);
+    assert.equal(await world({ ...beside, stepsAt: { [HEAD]: { 'F-050-T02': answered } } }).why(), null);
+    // Beside code it answers nothing: the code would come in on its own word.
+    const code = world({ ...records, ...at({ 'F-050-T02': answered }), files: ['src/a.ts'] });
+    code.read('APPROVE');
+    assert.match((await code.why())!, waits);
   });
 
   it("a lander that starts by itself takes only the owner's own, and none of the harness; his card still counts", async () => {
@@ -222,7 +242,10 @@ describe('F-241-T06 what may land', () => {
     assert.equal((await alone()).verdict, 'NONE', 'reviewed or not');
     w.state.owner = [{ head: HEAD, at: T(2).getTime() }];
     assert.equal((await alone()).verdict, 'APPROVE');
-    assert.equal((await world(lock).gate.landing.mayLand('alpha', 1)).verdict, 'APPROVE');
+    const own = world(lock);
+    assert.equal((await own.gate.landing.mayLand('alpha', 1)).verdict, 'NONE');
+    own.read('APPROVE', HEAD, 1, 'quick');
+    assert.equal((await own.gate.landing.mayLand('alpha', 1)).verdict, 'APPROVE');
     const harness = await w.gate.landing.mayLand('project-harness', 1);
     assert.deepEqual([harness.verdict, harness.why], ['NONE', 'project-harness has its own review']);
   });
@@ -277,6 +300,10 @@ describe('F-241-T06 which open PRs a lander takes', () => {
     assert.deepEqual(unread, [
       { pr: 2, why: 'it has a new commit' },
       { pr: 3, why: 'its review is running' },
+    ]);
+    // A closing is no way past the gate: the gate lets records through by itself, and knows what waits for the owner.
+    assert.deepEqual(partitionPrs('alpha', list, null, said, new Set([3])).green, [
+      { pr: 1, head: HEAD, base: 'main' },
     ]);
   });
 });

@@ -93,11 +93,11 @@ export class ReviewGate {
     if (this.deps.ownerApproved(repo, n).some((o) => o.head === head && !later(o.at)))
       return { verdict: 'APPROVE', head, why: null };
     if (alone && `${pr.author}/` !== OWNER) return no(`not ours: ${pr.author || 'somebody else'} opened it`);
-    if (kind === 'none') return { verdict: 'APPROVE', head, why: null };
-    // No model's approval, and no small change, stands in for the owner's own answer.
-    const owner = await waitsForOwner(this.deps.gh, pr);
+    // No model's approval, and no small change, stands in for the owner's own answer. His answer is his card on this very
+    // commit, above, or the record that brings it.
+    const owner = await waitsForOwner(this.deps.gh, pr, kind === 'none');
     if (owner) return no(owner);
-    if (kind === 'quick') return { verdict: 'APPROVE', head, why: null };
+    if (kind === 'none') return { verdict: 'APPROVE', head, why: null };
     const rows = this.deps
       .reviews()
       .of(repo, n)
@@ -108,6 +108,8 @@ export class ReviewGate {
         ? no('changes requested', 'CHANGES')
         : { verdict: 'APPROVE', head, why: null };
     const own = rows.find((r) => r.head === head && r.base === pr.base);
+    if (!own && `${pr.author}/` !== OWNER)
+      return no(`${pr.author || 'somebody else'} opened it: NERV has it not read, only the owner approves it`);
     return no(
       missingReview(own, rows.at(-1), this.deps.now?.() ?? new Date()),
       own?.state === 'changes' ? 'CHANGES' : 'NONE',

@@ -215,6 +215,13 @@ test('a review that waits only for a place gets the next one, before the queues'
   w.reviews.waits(id, NO_PLACE);
   assert.equal(placesForJobs(w.db), 5);
   assert.equal(reviewRoom(w.db, 'x', 1), null);
+  // Switched off, or GitHub's limit used up: nobody would take that place.
+  w.reviews.looks(new Date());
+  w.reviews.looked('reviews are switched off', new Date());
+  assert.equal(placesForJobs(w.db), 4);
+  w.reviews.looks(new Date());
+  w.reviews.looked(null, new Date());
+  assert.equal(placesForJobs(w.db), 5);
 });
 
 test('the keeper makes no finding of what the lander or a reader has, or of what waits for the owner', () => {
