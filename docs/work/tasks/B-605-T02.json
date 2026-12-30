@@ -4,13 +4,14 @@
   "parent": "B-605",
   "title": "Failing test first: an answer whose voice comes late is not read over a newer one",
   "goal": "With Read replies aloud on, the owner hears the newest answer to its end",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first (test/home-voice.browser.mjs): two answers are given, the voice of the first comes after the second is being read. The second is read to its end and the first is not read. Before, the first one cut the second off",
     "The failure of an older answer's voice does not say that the newest was not read",
     "The test 'cooking by voice' waits until an answer is read before it presses Speak again. It failed once in CI on 2026-12-28 with two answers read instead of three: an answer that comes while the microphone is open is not read, by B-605-T01, and with that answer's voice let go just while it is open the test fails in the same line",
     "Not checked: a real voice",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: somebody who did not build it runs test/home-voice.browser.mjs (P1; this reader ran no browser test). Its code and test were read and fit the acceptance, and the test is green in the merge train's CI (run 52652589620)"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: somebody who did not build it runs test/home-voice.browser.mjs (P1; this reader ran no browser test). Its code and test were read and fit the acceptance, and the test is green in the merge train's CI (run 52652589620)",
+    "2026-12-30, closed by a reader who did not build it: test/home-voice.browser.mjs passes, 8 of 8, run by this reader on 2026-12-30 on main 6e7055bb3, built app, headless shell. The late voice: the first answer's voice is let go while the second is read; only the second is spoken and nothing stops it. The test 'cooking by voice' waits for each spoken answer before Speak is pressed again. By reading, not by a test: a failed voice of an older answer says nothing (web/src/voice.ts, speak). Not checked: a real voice"
   ],
   "dependsOn": [
     "B-605-T01"
@@ -36,7 +37,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

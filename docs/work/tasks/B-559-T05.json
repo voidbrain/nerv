@@ -4,10 +4,11 @@
   "parent": "B-559",
   "title": "A test browser whose test was killed is ended by the next browser test",
   "goal": "No test browser stays running for days",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Owner 2026-12-29: \"browser has been left running for two days?\" A browser of a test in an agent's work folder ran from 2026-12-28 00:44, without a parent, 31 MB. Its test was killed, and the nightly clean-up keeps a folder that a program uses",
-    "Each test browser names the test that started it; at its start a browser test ends those whose test is gone, with their profile folder. A browser of a test at work is never touched. Test: test/browser-start.test.ts"
+    "Each test browser names the test that started it; at its start a browser test ends those whose test is gone, with their profile folder. A browser of a test at work is never touched. Test: test/browser-start.test.ts",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: three browser tests start Chrome by themselves and do not name themselves to it, so a browser that they leave is never ended: test/angular.browser.mjs, test/browser-click.browser.mjs and test/diyfpv-read.browser.mjs (all three are in this step's resources). They go through startBrowser of test/fixtures/browser-start.ts, with a check that refuses a browser started elsewhere. What is built works: test/browser-start.test.ts passes, run by this reader on 2026-12-30, and there the browser of a killed test is ended with its folder while one at work stays"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,8 +31,8 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Small repair, built when found on 2026-12-29.",
-    "reviewed": "2026-12-29",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [
