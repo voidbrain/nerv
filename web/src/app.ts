@@ -175,6 +175,7 @@ export function appConfig(code: string | null): ApplicationConfig {
             tabStorage: () => browserStorage('sessionStorage'),
             installed: isInstalled(window),
             userAgent: navigator.userAgent,
+            later: (ms, run) => void setTimeout(run, ms),
             shown: () =>
               new Promise<void>((done) => {
                 if (!document.hidden) return done();

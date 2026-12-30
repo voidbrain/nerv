@@ -86,8 +86,12 @@ function shown(c: Shared, page: string, next?: string): Shown | 'old' | 'wrong' 
   return { id, how };
 }
 
+/** Another sign-in with the same browser name, for the owner to look at. */
+type Other = Pick<DeviceInfo, 'id' | 'name' | 'address' | 'created'>;
+type Opened = { id: string; page?: string; turned?: boolean; others?: Other[] };
+
 /** Signs this browser in: the sign-in it has already, or a new one, in the place of the one unused the longest. */
-function remember(c: Shared, page: string): { id: string; page?: string } | undefined {
+function remember(c: Shared, page: string): Opened | undefined {
   const known = shown(c, page);
   if (typeof known === 'object') return { id: known.id };
   // The sign-in this browser had and lost the page's half of.
@@ -95,10 +99,17 @@ function remember(c: Shared, page: string): { id: string; page?: string } | unde
   if (lost) endBrowser(c, lost);
   if (c.browsers.full()) endBrowser(c, c.browsers.list().sort((a, b) => a.lastUse - b.lastUse)[0]!.id);
   const part = '00000000' + randomBytes(16).toString('hex');
-  const made = c.browsers.pair(browserName(c.req.headers['user-agent']), part);
+  const name = browserName(c.req.headers['user-agent']);
+  // What this browser had before is gone by now, so the ones left are other sign-ins. The last used one comes first.
+  const others = c.browsers
+    .list()
+    .filter((b) => b.name === name)
+    .sort((a, b) => b.lastUse - a.lastUse)
+    .map(({ id, address, created }) => ({ id, name, address, created }));
+  const made = c.browsers.pair(name, part, c.req.headers.host);
   if (!made) return undefined;
   setCookie(c.req, c.res, made.credential.slice(0, 32));
-  return { id: made.id, page: made.credential.slice(32) + part };
+  return { id: made.id, page: made.credential.slice(32) + part, ...(others.length && { others }) };
 }
 
 /** Ends a browser's sign-in with every session it opened. */
@@ -113,13 +124,13 @@ const PAGES_ONLY = { error: 'Only a page of this address can ask this.' };
 /** Answers with a new dashboard session, of a signed-in browser or of none. */
 function openSession(
   { sessions, sessionTtl, reply }: Pick<RouteContext, 'sessions' | 'sessionTtl' | 'reply'>,
-  browser?: { id: string; page?: string; turned?: boolean },
+  browser?: Opened,
   status = 200,
 ): void {
   const token = randomBytes(32).toString('hex');
   sessions.add(token, Date.now() + sessionTtl, MAX_SESSIONS, browser?.id);
-  const { page, turned } = browser ?? {};
-  reply(status, { token, expiresInMs: sessionTtl, ...(page && { page }), ...(turned !== undefined && { turned }) });
+  const { id: _, ...more } = browser ?? { id: '' };
+  reply(status, { token, expiresInMs: sessionTtl, ...more });
 }
 
 /** The two requests that need no sign-in yet: a login code, and a browser that is signed in, each for a session. */
@@ -171,11 +182,14 @@ export async function handleSignIn(
   return true;
 }
 
-/** With the admin token pasted in a page: the browser is signed in. With a session: Sign out, for the whole browser. */
+/**
+ * With the admin token pasted in a page: the browser is signed in. With a session: Sign out, for the whole browser, and
+ * the word that it keeps its new half.
+ */
 export async function handleBrowserRoutes(c: RouteContext): Promise<boolean> {
   const { req, res, path, reply, root, bearer, sessions } = c;
   if (c.options.native || req.method !== 'POST') return false;
-  if (path !== '/api/session/remember' && path !== '/api/session/end') return false;
+  if (!['/api/session/remember', '/api/session/end', '/api/session/kept'].includes(path)) return false;
   if (!fromOwnPage(req)) {
     reply(403, PAGES_ONLY);
     return true;
@@ -196,6 +210,10 @@ export async function handleBrowserRoutes(c: RouteContext): Promise<boolean> {
       if (made) openSession(c, made, 201);
       else reply(500, { error: 'Not signed in.' });
     }
+  } else if (path === '/api/session/kept') {
+    const cookie = cookieHalf(req);
+    if (HALF.test(cookie) && PAGE.test(page)) c.browsers.keep(cookie + page.slice(0, STAYS), page.slice(STAYS));
+    reply(200, {});
   } else {
     // The sign-in of this tab, and the one the browser holds now: they differ after a new sign-in in another tab.
     const held = shown(c, page);

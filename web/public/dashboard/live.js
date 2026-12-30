@@ -1633,7 +1633,7 @@
   const ended = () => paired ? DEVICE_ENDED : SESSION_ENDED; try { new BroadcastChannel("nerv-coding-windows").addEventListener("message", e => { if (e.data?.kind === "sign-out" && token && !paired) { token = ""; forgetSession(); void signIn("You signed out in another tab."); } }); } catch { /* no channel here: the next request is refused */ }
   const PAIRING_CODE = /^[A-Za-z0-9]{4}[\s-]?[A-Za-z0-9]{4}$/;
   const OLD_SIGN_IN = "An outdated sign-in of this browser came back, so it was signed out. If the browser or the computer had not just crashed, somebody else may have had a copy."; const half = () => window.nervSignIn.browserHalf(() => store("device")), keepHalf = page => window.nervSignIn.keepBrowserHalf(() => store("device"), page); let renewing = null;
-  const goOn = d => { paired = false; token = d.token; keepSession(token, d.expiresInMs); begin(); }, resumeBrowser = () => renewing ??= (async () => { if (paired) return { kind:"no" }; const d = await window.nervSignIn.renewBrowser(() => store("device"), body => fetch("/api/session/resume", { method:"POST", headers:{ "Content-Type":"application/json", "ngsw-bypass":"1" }, body:JSON.stringify(body) })); if (d.kind === "yes") goOn(d); return d; })().catch(() => ({ kind:"no" })).finally(() => { renewing = null; });
+  const sayOther = d => { const o = d.others && d.others[0]; if (o) note = "This browser is now signed in at " + location.host + ". Another one of the same name, " + o.name + ", is signed in at " + o.address + ": Revoke is in Settings of the new dashboard"; }; const goOn = d => { paired = false; token = d.token; keepSession(token, d.expiresInMs); begin(); }, resumeBrowser = () => renewing ??= (async () => { if (paired) return { kind:"no" }; const d = await window.nervSignIn.renewBrowser(() => store("device"), body => fetch("/api/session/resume", { method:"POST", headers:{ "Content-Type":"application/json", "ngsw-bypass":"1" }, body:JSON.stringify(body) })); if (d.kind === "yes") goOn(d); if (d.page) setTimeout(() => { if (token && half() === d.page) void api("session/kept", { method:"POST", body:JSON.stringify({ page:d.page }) }).catch(() => {}); }, window.nervSignIn.KEPT_AFTER_MS); return d; })().catch(() => ({ kind:"no" })).finally(() => { renewing = null; });
   const deviceName = () => { const ua = navigator.userAgent; const kind = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Macintosh|Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Device"; return kind + " · dashboard app"; };
   // Not signed in: a clear bar with a pairing-code or token field, never the simulation's invented data.
   const signIn = async reason => {
@@ -1656,7 +1656,7 @@
     if (e.target.id !== "live-signin") return; e.preventDefault(); const input = document.getElementById("live-token"); const value = input.value.trim(); input.value = "";
     if (!value) return;
     if (PAIRING_CODE.test(value)) { if (INSTALLED) pair(value); else signIn("A pairing code works only in the installed NERV app: open it from the Home Screen and type the code there, or use the access token here."); return; }
-    paired = false; token = value; api("status").then(() => { begin(); return api("session/remember", { method:"POST", body:JSON.stringify({ page:half() }) }).then(d => { if (token !== value) return; if (d.page) keepHalf(d.page); goOn(d); }, () => { note = "This tab goes on with the token until you close or reload it; the browser does not stay signed in."; }); }).catch(err => { token = ""; signIn("That token was refused (" + err.message + ")."); });
+    paired = false; token = value; api("status").then(() => { begin(); return api("session/remember", { method:"POST", body:JSON.stringify({ page:half() }) }).then(d => { if (token !== value) return; if (d.page) keepHalf(d.page); sayOther(d); goOn(d); }, () => { note = "This tab goes on with the token until you close or reload it; the browser does not stay signed in."; }); }).catch(err => { token = ""; signIn("That token was refused (" + err.message + ")."); });
   });
   // An installed app that was paired: sign in with the kept credential. Only a refusal (401) forgets it; a 403 stops;
   // while the service cannot be reached it is kept and tried again after 5 s, doubling up to 5 minutes.
@@ -1682,7 +1682,7 @@
   else if (code) {
     setBanner("<b>LIVE · SIGNING IN</b> <span class='muted'>— exchanging the one-use login code…</span>");
     fetch("/api/session/exchange", { method:"POST", headers:{ "Content-Type":"application/json", "ngsw-bypass":"1" }, body:JSON.stringify({ code, page:half() }) })
-      .then(r => r.json().then(d => { if (!r.ok || !d.token) throw new Error(d.error || "Login failed"); token = d.token; if (d.page) keepHalf(d.page); keepSession(token, d.expiresInMs); begin(); }))
+      .then(r => r.json().then(d => { if (!r.ok || !d.token) throw new Error(d.error || "Login failed"); token = d.token; if (d.page) keepHalf(d.page); sayOther(d); keepSession(token, d.expiresInMs); begin(); }))
       .catch(e => { note = e.message; signIn(e.message + "."); });
   } else if (keptDevice()) resumeDevice();
   else if (keptSession()) {

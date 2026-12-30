@@ -14,6 +14,8 @@ export const BROWSER_WORDS = {
       'Il link di accesso era già stato usato o era scaduto. Questo browser ha comunque l’accesso. Se non l’hai usato tu, controlla la lista in Impostazioni, Browser con accesso.',
     notRemembered:
       'Questo browser non resta con l’accesso: NERV non ha risposto come doveva. Questa scheda va avanti con il token finché la chiudi o la ricarichi; Revoca non la chiude.',
+    other: (name: string, address: string, since: string, here: string) =>
+      `Questo browser ha ora l’accesso su ${here}. Ce n’è un altro con lo stesso nome: ${name}, su ${address}, dal ${since}. Se non lo usi più, revocalo.`,
     failed: 'La lista non si è potuta leggere.',
     notRevoked: 'Non revocato: NERV non ha risposto come doveva. Riprova.',
   },
@@ -31,6 +33,8 @@ export const BROWSER_WORDS = {
       'The sign-in link was already used or had expired. This browser is signed in all the same. If you did not use it yourself, look at the list in Settings, Signed-in browsers.',
     notRemembered:
       'This browser does not stay signed in: NERV did not answer as it should. This tab goes on with the token until you close or reload it; Revoke does not end it.',
+    other: (name: string, address: string, since: string, here: string) =>
+      `This browser is now signed in at ${here}. There is another one of the same name: ${name}, at ${address}, since ${since}. If you no longer use it, revoke it.`,
     failed: 'The list could not be read.',
     notRevoked: 'Not revoked: NERV did not answer as it should. Try again.',
   },

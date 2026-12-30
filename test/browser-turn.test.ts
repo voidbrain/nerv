@@ -76,6 +76,27 @@ test('of two that hold the half before and the new one, whoever renews second en
   assert.deepEqual([await listed(at), at.copies.length], [[], 1]);
 });
 
+test('the half before is good once, and taking it ends every other session of the sign-in', async (t) => {
+  let now = Date.now();
+  const at = await nerv(folder(t), () => now);
+  const chrome = new Browser(at);
+  const first = await chrome.open();
+  const before = chrome.copy();
+  const second = (await chrome.resume()).value.token as string;
+  now += LATER;
+  const again = before.copy();
+  const third = (await before.resume()).value.token as string;
+  assert.deepEqual(
+    await Promise.all([first, second, third].map(async (s) => (await api(at, s)).status)),
+    [401, 401, 200],
+  );
+  assert.deepEqual(at.copies, []);
+  now += LATER;
+  assert.equal((await again.resume()).value.old, true);
+  assert.equal((await api(at, third)).status, 401);
+  assert.deepEqual([await listed(at), at.copies.length], [[], 1]);
+});
+
 test('once the browser says that it keeps the new half, the one before is over; an outdated word changes nothing', async (t) => {
   let now = Date.now();
   const at = await nerv(folder(t), () => now);

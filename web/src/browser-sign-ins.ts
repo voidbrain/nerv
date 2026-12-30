@@ -9,6 +9,7 @@ interface SignedInBrowser {
   id: string;
   name: string;
   current: boolean;
+  address?: string;
 }
 
 /** F-130-T59: the browsers that stay signed in: Sign out for this one, in all its tabs, and Revoke for the others. */
@@ -67,7 +68,8 @@ export class BrowserSignIns {
   }
 
   protected line(b: SignedInBrowser): string {
-    return deviceLine(b, this.language.lang(), Date.now(), 'signedIn');
+    const line = deviceLine(b, this.language.lang(), Date.now(), 'signedIn');
+    return b.address ? `${b.address} · ${line}` : line;
   }
 
   private async load(): Promise<void> {

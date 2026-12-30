@@ -39,12 +39,13 @@ Handing the session from tab to tab was planned first and is not built: it needs
 ## The page's half is replaced at each renewal
 
 - A part of it stays, and says which sign-in it is of. The rest is a count and random bits, and each renewal replaces it.
-- **One that was replaced before and comes back ends the sign-in, with every session of it.** The page says so, and NERV's inbox tells the owner. So a copy and the browser cannot both go on: whoever renews second is found out.
+- **One that was replaced before and comes back ends the sign-in, with every session of it.** The page says so, and NERV's inbox tells the owner. This notices a second holder of a sign-in; it does not keep one out from the start. It is noticed at a renewal, not at once, and only once both have renewed.
 - **Tabs that ask at the same moment** still hold the one that was just replaced. It is taken for one minute more, for a session only, and is not replaced from there.
 - **An answer that never came** signs nobody out. The page keeps the next half before it asks for it, and asks the same again, however late. After such a gap the half is replaced once more.
 - The count only goes up, so no request can bring an earlier half back into use.
 - Where NERV cannot write the new half to its file, the one before goes on counting.
-- **It can sign the owner out by mistake in one case: a crash.** A browser writes what a page keeps to disk a little later, up to about a minute. If the browser or the computer crashes in that time, just after a renewal, the browser starts again with the half of before, and NERV takes it for a copy. The owner then signs in once more with `nerv open`; the message names the crash. A browser profile put back from a backup does the same. Closing the browser as usual does not.
+- **A crash signs nobody out.** A browser writes what a page keeps to disk a little later, so one that crashes just after a renewal starts again with the half of before. That one stays good until the new one is used, or until the page says that it keeps the new one, two minutes after the renewal. The rule above holds here too: whoever renews second ends the sign-in.
+- **It can still sign the owner out by mistake** when several tabs renewed in the moments before a crash, or when a browser profile is put back from a backup. He then signs in once more with `nerv open`; the message names the crash.
 
 ## Rules
 
@@ -57,6 +58,7 @@ Handing the session from tab to tab was planned first and is not built: it needs
 - Another site or another port cannot use, renew or end it: JSON only, the `Origin` must be the very address asked, and `Sec-Fetch-Site`, where the browser sends it, must be `same-origin`.
 - A refused try counts in the failures that limit pairing codes. A right credential is never held up by them, so nobody can lock the owner out.
 - Every session it opens carries its mark. Revoking it ends those sessions at once.
+- A new sign-in that finds another one of the same browser name says so in one line, with both addresses and Revoke for the older one. The same browser that comes back after Sign out, Revoke, 30 days or a lost half finds none, so nothing is said. This Mac's own address and its Tailscale address are two entries; the list shows the address of each.
 - At most 20 browsers; a new one takes the place of the one unused the longest.
 - Nothing of it is in an address, a log or an error.
 

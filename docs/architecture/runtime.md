@@ -17,7 +17,7 @@ During serve, A owns SQLite/ticker/inbox in an isolated child, B provides model 
 
 ### API routes
 
-- `src/browser-sign-in.ts`: `ANY /api/session/exchange`, `ANY /api/session/remember`
+- `src/browser-sign-in.ts`: `ANY /api/session/end`, `ANY /api/session/exchange`, `ANY /api/session/kept`, `ANY /api/session/remember`
 - `src/database.ts`: `GET /api/databases`
 - `src/files.ts`: `GET /api/files`, `POST /api/files/list`, `POST /api/files/read`, `POST /api/files/upload`, `POST /api/files/write`
 - `src/git-routes.ts`: `GET /api/git`

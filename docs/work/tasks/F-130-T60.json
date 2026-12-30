@@ -9,7 +9,8 @@
     "Found by the reader of PR #3129, not built there. Failing test first: a clock that jumps ahead and back neither ends a browser's sign-in early nor makes it longer than 30 days without use",
     "A dashboard session can pair a device, which then shows in the list and is revoked there (docs/decisions/browser-sign-in.md). The owner is asked whether that stays, or needs a new login code; nothing changes before his answer",
     "The count starts from the last use as written, at most an hour late",
-    "A list put back from an older copy is noticed"
+    "A list put back from an older copy is noticed",
+    "Tabs that store their part of the sign-in at the same moment take turns where the browser offers it, so the newest one always stays"
   ],
   "dependsOn": [],
   "resources": [

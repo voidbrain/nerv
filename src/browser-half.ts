@@ -5,7 +5,8 @@
 type Place = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null | undefined;
 type Kept = () => Place;
 export type Renewal =
-  | { kind: 'yes'; token: string; expiresInMs: number }
+  /** `page`: the new half, when it was replaced. */
+  | { kind: 'yes'; token: string; expiresInMs: number; page?: string }
   /** `old`: an outdated half came back, so NERV ended the sign-in. */
   | { kind: 'no'; old: boolean }
   /** NERV did not say. */
@@ -15,6 +16,8 @@ const KEY = 'nerv.browser';
 /** What the page asked for and has no answer to yet: it is kept before it is sent, so the same can be asked again. */
 const NEXT_KEY = 'nerv.browser.next';
 const STAYS = 32;
+/** A browser writes what a page keeps to disk within this time; then the page tells NERV that it keeps the new half. */
+export const KEPT_AFTER_MS = 2 * 60_000;
 
 function read(kept: Kept, key: string): string {
   try {
@@ -80,7 +83,10 @@ async function once(
   }
   // Signed out meanwhile, in another tab.
   if (!now) return { answer: { kind: 'no', old: false }, again };
-  if (said.turned === true && now === page) keepBrowserHalf(kept, page.slice(0, STAYS) + next);
+  const renewed = page.slice(0, STAYS) + next;
+  // An answer that comes late never goes over a newer half of another tab.
+  const mine = said.turned === true && (now === page || countOf(now.slice(STAYS)) <= countOf(next));
+  if (mine) keepBrowserHalf(kept, renewed);
   else if (read(kept, NEXT_KEY) === next)
     try {
       kept()?.removeItem(NEXT_KEY);
@@ -88,7 +94,10 @@ async function once(
       /* storage blocked */
     }
   const lasts = typeof said.expiresInMs === 'number' ? said.expiresInMs : 0;
-  return { answer: { kind: 'yes', token: said.token, expiresInMs: lasts }, again: again && said.turned === true };
+  return {
+    answer: { kind: 'yes', token: said.token, expiresInMs: lasts, ...(mine && { page: renewed }) },
+    again: again && said.turned === true,
+  };
 }
 
 /**

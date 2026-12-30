@@ -12,7 +12,7 @@ export function buildDashboardDates(source = readFileSync('src/dates.ts', 'utf8'
 
 export function buildDashboardSignIn(source = readFileSync('src/browser-half.ts', 'utf8')) {
   const code = stripTypeScriptTypes(source).replace(/^export /gm, '');
-  return `// Built from src/browser-half.ts by tools/build-dashboard-dates.mjs; do not edit.\n(() => {\n${code}\nwindow.nervSignIn = { browserHalf, keepBrowserHalf, renewBrowser };\n})();\n`;
+  return `// Built from src/browser-half.ts by tools/build-dashboard-dates.mjs; do not edit.\n(() => {\n${code}\nwindow.nervSignIn = { browserHalf, keepBrowserHalf, renewBrowser, KEPT_AFTER_MS };\n})();\n`;
 }
 
 const out = process.argv[2];
