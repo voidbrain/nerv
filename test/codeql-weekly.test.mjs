@@ -1,3 +1,4 @@
+// @ts-check
 // B-648: a merge to main cancelled the Swift job of the weekly CodeQL run, because both were in main's group.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

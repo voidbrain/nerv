@@ -159,7 +159,7 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
       // Alone, an info stall waits its batch window (B-454-T02).
       assert.deepEqual(await run(0), []);
       assert.deepEqual(await run(30), ['overdue:alpha:audit']);
-      assert.deepEqual(briefs(store).sort(), ['Niente si muove:\n• Alpha: audit in ritardo dal 1 dic.', queue]);
+      assert.deepEqual(briefs(store).sort(), ['In ritardo:\n• Alpha: controllo generale in ritardo dal 1 dic.', queue]);
     } finally {
       store.close();
     }
@@ -319,9 +319,9 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
       assert.deepEqual(await check(store, ledger, () => scan, at(0), { queueRepos: () => new Set(['alpha']) }), []);
       const keys = await check(store, ledger, () => scan, at(30), { queueRepos: () => new Set(['alpha']) });
       assert.deepEqual(keys, ['overdue:alpha:audit']);
-      assert.deepEqual(briefs(store), ['Nothing is moving:\n• Alpha: audit overdue since 1 Dec.']);
-      const view = stallsView(ledger, 'en', { now: at(0), timeZone: 'UTC' }).stalls.map((s) => s.key);
-      assert.deepEqual(view, ['overdue:alpha:audit', 'overdue:beta:audit']);
+      assert.deepEqual(briefs(store), ['Late:\n• Alpha: health check late since 1 Dec.']);
+      const view = stallsView(ledger, 'en', { now: at(0), timeZone: 'UTC' }).stalls.map((s) => s.line);
+      assert.deepEqual(view, ['The health check of Alpha and Beta is late, the oldest since 1 Dec.']);
     } finally {
       store.close();
     }
@@ -362,19 +362,19 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
         inbox()
           .filter((d) => d.kind === 'brief_inbox')
           .map((d) => d.message),
-        ['Nothing is moving:\n• Beta: audit overdue since 1 Dec.'],
+        ['Late:\n• Beta: health check late since 1 Dec.'],
         'the inbox-only notice is written at once',
       );
       assert.deepEqual(await run(['alpha'], at(30)), ['overdue:alpha:audit']);
       const kept = inbox().filter((d) => d.kind === 'brief_inbox');
       assert.deepEqual(
         kept.map((d) => d.message),
-        ['Nothing is moving:\n• Beta: audit overdue since 1 Dec.'],
+        ['Late:\n• Beta: health check late since 1 Dec.'],
       );
       assert.deepEqual(store.deliveryState(kept[0]!.id), {}, 'never queued for the phone');
       await until(() => bot.sent.length === 1);
       await wait(200);
-      assert.deepEqual(bot.sent, ['Nothing is moving:\n• Alpha: audit overdue since 1 Dec.']);
+      assert.deepEqual(bot.sent, ['Late:\n• Alpha: health check late since 1 Dec.']);
       // An empty set (no queue has open steps) filters nothing: every overdue procedure is said, as before B-454-T03.
       scan = { stalls: [overdue('gamma')], unread: [] };
       assert.deepEqual(await run([], at(40)), []);
@@ -469,7 +469,7 @@ describe('stalls falling due close together are said in one message (B-454-T02)'
         'overdue:alpha:rule-review',
       ]);
       assert.deepEqual(briefs(store), [
-        'Nothing is moving:\n• Alpha: audit overdue since 1 Dec.\n• Alpha: rule-review overdue since 1 Dec.',
+        'Late:\n• Alpha: health check late since 1 Dec.\n• Alpha: review of the rules late since 1 Dec.',
       ]);
     } finally {
       store.close();
