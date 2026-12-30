@@ -54,5 +54,12 @@
   ],
   "areas": [
     "ci-and-tests"
+  ],
+  "relates": [
+    {
+      "step": "B-369-T04",
+      "kind": "overlaps",
+      "why": "Two rounds of balancing the same browser groups; the goal neither met is carried by B-369-T08, and both close with it"
+    }
   ]
 }
