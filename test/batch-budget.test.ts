@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { messages } from '../web/src/i18n.ts';
-import { BATCH_HOURS, batchBudgetText } from '../src/queues.ts';
+import { batchBudgetText } from '../src/queue-page-words.ts';
+import { BATCH_HOURS } from '../src/queues.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 

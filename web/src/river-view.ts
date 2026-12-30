@@ -147,7 +147,8 @@ import { ownerFaceWord, ownerKindWord, ownerMark } from '../../src/owner-kind.ts
 import { cardWords, tierLevel, withTier, type ServedTiers } from './step-tier-words.ts';
 import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
-import { prWaitText, type PrWait } from '../../src/queues.ts';
+import { prWaitText } from '../../src/queue-page-words.ts';
+import type { PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthTone, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 import { limitName, SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
 import { expectedMerge, laneName, pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';

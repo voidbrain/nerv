@@ -44,7 +44,7 @@ import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift 
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { idleOverQueues, queueOverNumber, riverPast, servedLanes } from '../../src/batch-river.ts';
-import { batchBudgetText, prWaitText } from '../../src/queues.ts';
+import { batchBudgetText, prWaitText } from '../../src/queue-page-words.ts';
 import { areaOrder, areaTokens, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { timelineBars } from '../../src/timeline-rows.ts';
