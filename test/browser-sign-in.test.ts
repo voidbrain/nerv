@@ -248,14 +248,17 @@ test('a full list gives the place of the browser unused the longest', async (t) 
   let now = Date.now();
   const at = await nerv(folder(t), () => now);
   const all: Browser[] = [];
+  const sessions: string[] = [];
   for (let i = 0; i < 21; i++) {
     now += 2 * 3600_000;
     all.push(new Browser(at));
-    await all[i]!.open();
+    sessions.push(await all[i]!.open());
     now += 3600_000;
     if (i === 1) assert.equal((await all[0]!.resume()).status, 200);
   }
   assert.equal((await listed(at)).length, 20);
+  assert.equal((await api(at, sessions[1]!)).status, 401, 'no session goes on that the list does not show');
+  assert.equal((await api(at, sessions[2]!)).status, 200);
   assert.equal((await all[1]!.resume()).status, 401);
   assert.equal((await all[0]!.resume()).status, 200);
 });
@@ -387,6 +390,23 @@ test('Sign out ends the browser: the half goes, the base is told, the others hea
   answer();
   await started;
   assert.equal(slow.session.token(), '');
+});
+
+test('Sign out in a tab whose 12 hours are over ends the browser at the base too', async () => {
+  const shared = storage();
+  shared.setItem('nerv.browser', HALF);
+  const ended: string[] = [];
+  let live = 's1';
+  const { session } = tab(shared, (path, body, bearer) => {
+    if (path === 'session/resume') return body.page === HALF ? [200, { token: live }] : [401, {}];
+    if (bearer !== live) return [401, {}];
+    if (path === 'session/end') ended.push(bearer);
+    return [200, {}];
+  });
+  await session.start(null);
+  live = 's2';
+  await session.signOut();
+  assert.deepEqual([ended, session.token(), shared.map.size], [['s2'], '', 0]);
 });
 
 test('the pasted admin token signs the browser in without being stored; a paired device keeps its own way', async () => {
