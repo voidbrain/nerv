@@ -39,5 +39,12 @@
   "prs": [],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-651-T07",
+      "kind": "distinct",
+      "why": "T04 is the picture the owner sees first; T07 builds the lines once he has seen it"
+    }
   ]
 }
