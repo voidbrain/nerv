@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "parent": "F-185",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-185-T51",
+  "title": "A queue says that it runs again only when a job started, and its past keeps the reason",
+  "goal": "The history of the queues can be believed",
+  "status": "planned",
+  "acceptance": [
+    "Read in the database on 2026-12-30: \"runs again\" was sent when the wait was only no longer seen, and no job started; summed over the queues about 388 hours followed. Rows of idle time have no reason, and notices are deleted once cleared",
+    "\"Runs again\" is said when a job has started, and names it",
+    "Each change of a queue keeps its cause, who ended it and how long it stood; nothing of it is deleted with the notice",
+    "The River and the Summary show for each queue the hours it worked and stood in the last seven days, by cause. On that day the queues had no running job in about 95 of 100 hours since 16 December, nights and pauses included",
+    "A queue with work that stands for an hour with no cause that ends by itself is red on the dispatcher (F-256-T51)",
+    "Failing tests first, committed first; browser test in Italian and English at 1440 and 390 px where a page changes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/stall-notices.ts",
+    "src/queue-store.ts"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "By size, after the reading of the whole history on 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 5
+  },
+  "prs": [],
+  "relates": [
+    {
+      "step": "F-185-T50",
+      "kind": "distinct",
+      "why": "T50 lets the queue go on; this one keeps its history"
+    }
+  ]
+}

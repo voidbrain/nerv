@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T53",
+  "title": "A number or a state on a page has its source and its time, and what was not read is never shown as true",
+  "goal": "The owner can believe what NERV shows",
+  "status": "planned",
+  "acceptance": [
+    "Owner, many times since October, and on 2026-12-30: \"what about these and future slopes?\" In the whole history 67 faults showed a state that was not true and 28 a number that was old, counted wrongly or not measured; the owner saw 58 of them first",
+    "Every number and state on a page comes with where it was read and when; older than its limit it says so, and \"not read\" is its own state, never 0, never green",
+    "One part for this in Bricks, used everywhere; a page that writes a number without it is refused by a check, and those that stand only become fewer",
+    "Once a day NERV compares the numbers it shows with their source, read again in another way; a difference is a finding with both values",
+    "The same question has the same answer on every page: \"your turn\", steps, hours, tokens, what runs. A test asks each page and compares",
+    "Failing tests first, committed first; browser test in Italian and English at 1440 and 390 px where a page changes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/live-index.ts",
+    "web/src/**",
+    "docs/STYLE-GUIDE.md"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "10 h agent",
+    "basis": "By size, after the reading of the whole history on 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 10
+  },
+  "prs": []
+}

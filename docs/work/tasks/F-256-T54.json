@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T54",
+  "title": "What the owner asks, says and expects is not lost",
+  "goal": "He says a thing once",
+  "status": "planned",
+  "acceptance": [
+    "From the reading of the owner's messages on 2026-12-30: questions without an answer, questions to him in words he cannot follow, dates that moved without a word, something stopped or removed without his order, approvals that ended in nothing",
+    "A question of the owner stays open until it was answered, across a fresh start too; the oldest is shown",
+    "A question to him is refused when it holds a name of the code or a number of a record without its words, or more than one question at once",
+    "A date he was told that moves is told again, once, with the reason",
+    "Something stopped, removed or changed for him without an order says who did it and why, and can be undone where that is possible",
+    "An approval ends in done, failed with the reason, or withdrawn; never in silence",
+    "A misunderstood order is written down with what he meant, and becomes a case of the tests that every model must pass",
+    "Failing tests first, committed first; browser test in Italian and English at 1440 and 390 px where a page changes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/owner-answer.ts",
+    "src/inbox.ts"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "10 h agent",
+    "basis": "By size, after the reading of the whole history on 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 10
+  },
+  "prs": [],
+  "relates": [
+    {
+      "step": "F-256-T27",
+      "kind": "distinct",
+      "why": "T27 takes the answer to a finding; this one keeps what he asks"
+    },
+    {
+      "step": "F-256-T47",
+      "kind": "distinct",
+      "why": "T47 finds an approval without a step"
+    }
+  ]
+}
