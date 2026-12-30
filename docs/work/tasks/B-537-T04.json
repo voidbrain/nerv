@@ -36,7 +36,12 @@
     "estimateAgentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3180,
+      "note": "opened by NERV from coding/b-537-t04-86622394"
+    }
+  ],
   "areas": [
     "security"
   ]
