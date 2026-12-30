@@ -50,7 +50,8 @@ export function drawPicture(picture) {
     writeFileSync(page, sceneOf(picture));
     execFileSync(
       chrome,
-      ['--headless', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${join(folder, 'profile')}`]
+      ['--headless', '--use-mock-keychain', '--password-store=basic', '--disable-features=MacAppCodeSignClone']
+        .concat(['--hide-scrollbars', '--no-first-run', `--user-data-dir=${join(folder, 'profile')}`])
         .concat(process.platform === 'linux' ? ['--no-sandbox'] : [])
         .concat([`--force-device-scale-factor=${DENSITY}`, `--window-size=${width},${height}`])
         .concat([`--screenshot=${out}`, `file://${page}`]),
