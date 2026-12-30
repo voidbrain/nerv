@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { Estimator, weekText } from '../src/estimator.ts';
 import { ROLES } from '../src/keeper-duties.ts';
+import { inLanguage } from '../src/notice-italian.ts';
 import { roleLine, roleStalls } from '../src/role-stalls.ts';
 import { readCommits, readRoleTimes, roleState } from '../src/role-times.ts';
 import { OWN_CHECKS, Schedules } from '../src/schedules.ts';
@@ -26,6 +27,7 @@ const week = (at: Date, more: Partial<WeekRun['projects'][number]> = {}): WeekRu
   at: at.toISOString(),
   digest: 'd'.repeat(64),
   samples: 238,
+  index: true,
   commits: { relay: SHA },
   projects: [{ project: 'relay', before: 20, after: 18, changed: 9, few: 2, doubt: null, why: null, pr: 41, ...more }],
 });
@@ -110,6 +112,37 @@ test('F-258-T10: a run that failed is no last run in order, says why, and the ow
   const stall = roleStalls({ roles: { estimator: last }, duties: {} });
   assert.equal(stall.length, 1);
   assert.match(roleLine(stall[0]!.what, 'x', 'en'), /^Estimator: its last run failed/);
+});
+
+test('F-258-T10: a run that could not read everything never says done, and says what it did not read', async () => {
+  const cases: [Partial<WeekRun>, RegExp, RegExp][] = [
+    [{ index: false }, /^It waits for the restart of the live index/, /^Aspetta il riavvio dell’indice/],
+    [
+      { projects: [{ ...week(START).projects[0]!, pr: null, doubt: 'failed', why: 'no network' }] },
+      /^Not finished in relay: no network/,
+      /^Non finito in relay: no network/,
+    ],
+  ];
+  for (const [more, en, it] of cases) {
+    // Also with nothing to change: what was not read is not in order.
+    for (const changed of [9, 0]) {
+      const e = estimator(async (now) => {
+        const w = { ...week(now, { pr: null, changed }), ...more };
+        return { ...w, projects: w.projects.map((p) => ({ ...p, changed })) };
+      });
+      await e.tick(START);
+      await e.tick(after(5));
+      const last = e.times();
+      assert.equal(last.result, 'partly');
+      assert.match(last.why!, en);
+      assert.match(inLanguage(last.why!, 'it'), it);
+      assert.notEqual(roleState({ ...ROLE, step: undefined }, last, after(5)), 'filled');
+      const [run] = e.db.prepare("SELECT state FROM schedule_runs WHERE schedule_id='nerv:estimator'").all();
+      assert.notEqual(run!['state'], 'done');
+      assert.equal(e.told.length, 1, 'the owner hears it');
+      assert.match(weekText(e.told[0]!, 'en'), more.index === false ? /waits for the restart/ : /Not finished/);
+    }
+  }
 });
 
 test('F-258-T10: a run that hangs is stuck', async () => {
