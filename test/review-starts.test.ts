@@ -4,7 +4,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { REVIEW_DAY_TOKENS, REVIEW_RUN_TOKENS } from '../src/pr-reviews.ts';
 import type { ReviewJobsDeps } from '../src/review-jobs.ts';
+import { readInParts } from '../src/review-parts.ts';
 import { NoVerdict } from '../src/review-run.ts';
+import { budgetNotice, reviewLine } from '../src/review-words.ts';
 import { job, T0, world } from './fixtures/review-world.ts';
 
 const jobs = (n: number) => Array.from({ length: n }, (_, i) => job(i + 1));
@@ -328,6 +330,123 @@ describe('a subscription whose use cannot be read (F-192-T21)', () => {
     unread = false;
     await w.look();
     assert.equal(w.tasks.length, 3);
+  });
+});
+
+describe('F-192-T20: a large review is read in parts, a second reading only what changed', () => {
+  const sha = (c: string) => c.repeat(40);
+  const many = Array.from({ length: 130 }, (_, i) => `src/d${i % 13}/f${i}.ts`);
+
+  it('a change read before is read from the head of that reading, with its findings', async () => {
+    const w = world(jobs(1));
+    w.state.answer = 'CHANGES';
+    await w.look();
+    w.prs[0]!.head = sha('b');
+    w.state.answer = 'APPROVE';
+    await w.look();
+    assert.equal(w.tasks.length, 2);
+    assert.equal(w.tasks[1]!.from, sha('a'));
+    assert.equal(w.tasks[1]!.since?.head, sha('a'));
+    assert.equal(w.tasks[1]!.since?.findings.length, 1);
+  });
+
+  it('the whole change is read again when its base moved under it', async () => {
+    const w = world(jobs(1));
+    await w.look();
+    w.prs[0]!.head = sha('b');
+    w.state.bases[sha('b')] = sha('1');
+    await w.look();
+    assert.equal(w.tasks[1]!.from, sha('1'));
+    assert.equal(w.tasks[1]!.since, undefined);
+  });
+
+  it('a change too large for one reading is split by directory, each part read, then one look at the joins', async () => {
+    const w = world([job(1, { files: many })]);
+    await w.look();
+    const parts = w.tasks.slice(0, -1);
+    assert.ok(parts.length >= 2);
+    assert.ok(parts.every((t) => t.only && t.only.length <= 50 && !t.joins));
+    assert.deepEqual([...parts.flatMap((t) => t.only!)].sort(), [...many].sort());
+    assert.equal(w.tasks.at(-1)!.joins, true);
+    assert.equal(w.row(1)!.state, 'approved');
+    assert.equal(w.row(1)!.tokens, 1000 * w.tasks.length);
+  });
+
+  it('a part that asks for changes ends the review with the findings of the parts, with no last look', async () => {
+    let n = 0;
+    const w = world([job(1, { files: many })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        const bad = ++n === 2;
+        const findings = bad ? [{ where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false }] : [];
+        return { verdict: bad ? 'CHANGES' : 'APPROVE', findings, tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    assert.equal(w.row(1)!.state, 'changes');
+    assert.equal(w.row(1)!.findings.length, 1);
+    assert.ok(w.tasks.every((t) => !t.joins));
+  });
+
+  it('a part that passes its share is split and goes on; what the others found is kept', async () => {
+    let n = 0;
+    const w = world([job(1, { files: many })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        n++;
+        if (n === 2) throw new NoVerdict('it needs more than its share', 600, [], true, true);
+        const findings =
+          n === 1 ? [{ where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false }] : [];
+        return { verdict: n === 1 ? 'CHANGES' : 'APPROVE', findings, tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    const over = w.tasks[1]!.only!;
+    const halves = [w.tasks[2]!.only!, w.tasks[3]!.only!];
+    assert.deepEqual([...halves.flat()].sort(), [...over].sort());
+    assert.equal(w.row(1)!.state, 'changes');
+    assert.equal(w.row(1)!.findings.length, 1);
+    assert.equal(w.row(1)!.tries, 1);
+  });
+
+  it('what could not be read is named and is never taken as read', async () => {
+    const w = world([job(1, { files: ['src/a.ts', 'src/b.ts'] })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (!task.only || task.only.length > 1 || task.only[0] === 'src/b.ts')
+          throw new NoVerdict('it needs more than its share', 600, [], true, true);
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    assert.equal(w.row(1)!.state, 'failed');
+    assert.match(w.row(1)!.note ?? '', /not read: src\/b\.ts/);
+  });
+
+  it('what a review in parts used so far counts every part, not only the one it reads now', async () => {
+    const used: number[] = [];
+    await readInParts(
+      async (_p, _t, o) => {
+        o.onUse?.(400);
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+      5000,
+      '/invented',
+      { repo: 'alpha', pr: 1, title: '', class: 'design', head: sha('a'), from: sha('0'), model: 'x' },
+      ['a/1', 'b/2'],
+      [['a/1'], ['b/2']],
+      { signal: new AbortController().signal, limitMs: 1000, onUse: (n) => used.push(n) },
+    );
+    assert.deepEqual(used, [400, 1400, 2400]);
+  });
+
+  it('the page and the owner name a review that used more than 3 million tokens, with its change', async () => {
+    const w = world(jobs(1));
+    await w.look();
+    const big = { ...w.row(1)!, tokens: 3_500_000 };
+    assert.match(reviewLine(big, new Date(T0)), /3\.5 million tokens/);
+    assert.doesNotMatch(reviewLine({ ...big, tokens: 2_900_000 }, new Date(T0)), /million tokens/);
+    assert.match(budgetNotice(26e6, 25e6, 'en', [big]), /alpha#1/);
   });
 });
 

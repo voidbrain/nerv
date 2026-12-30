@@ -10,10 +10,12 @@ import type { NoticeLevel } from './notice-level.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import {
   REVIEW_DAY_TOKENS,
+  REVIEW_LARGE_TOKENS,
   REVIEW_LIMIT_MS,
   REVIEW_RUN_TOKENS,
   reviewStand,
   type PrReviews,
+  type ReviewFinding,
   type ReviewRow,
   type ReviewVerdict,
 } from './pr-reviews.ts';
@@ -22,6 +24,7 @@ import { waitsForOwner } from './owner-answer.ts';
 import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
+import { partsOf, readInParts } from './review-parts.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
 import {
   budgetNotice,
@@ -430,7 +433,11 @@ export class ReviewJobs {
     // What ended counts as used, what runs as what it used so far.
     const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS), this.soFar);
     if (used <= budget || now.getTime() - reviews.toldBudget() < DAY_MS) return;
-    this.deps.notify(budgetNotice(used, budget, this.deps.language()), 'important');
+    const since = now.getTime() - DAY_MS;
+    const big = reviews
+      .newest(500)
+      .filter((r) => r.tokens > REVIEW_LARGE_TOKENS && Date.parse(r.ended ?? r.started ?? r.asked) >= since);
+    this.deps.notify(budgetNotice(used, budget, this.deps.language(), big), 'important');
     reviews.tellsBudget(now);
   }
 
@@ -458,6 +465,21 @@ export class ReviewJobs {
     this.offTimer ??= rounds('Reviews', () => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
   }
 
+  /** F-192-T20: the reading of this PR before, when its base did not move under it: the new reading starts from its head. */
+  private async earlier(row: ReviewRow, from: string): Promise<ReviewTask['since']> {
+    const before = this.deps.reviews
+      .of(row.repo, row.pr)
+      .filter((r) => r.id < row.id && r.base === row.base && (r.state === 'approved' || r.state === 'changes'))
+      .at(-1);
+    if (!before) return undefined;
+    try {
+      if ((await mergeBase(this.deps.gh, row.repo, row.base, before.head)) !== from) return undefined;
+    } catch {
+      return undefined; // what cannot be known is read whole
+    }
+    return { head: before.head, findings: before.findings };
+  }
+
   private async run(row: ReviewRow, reader: string, model: string, path: string, signal: AbortSignal): Promise<void> {
     const { reviews } = this.deps;
     const limitMs = this.deps.limitMs ?? REVIEW_LIMIT_MS;
@@ -467,20 +489,42 @@ export class ReviewJobs {
     let off: string | null = null;
     // A reader that ignores its limit too is given up here, so none holds a place for ever.
     let timer: NodeJS.Timeout | undefined;
-    const limit = new Promise<never>((_, fail) => {
-      timer = setTimeout(() => fail(new NoVerdict('the reader did not end at its limit', null)), limitMs + 60_000);
-      timer.unref();
-    });
+    let found: readonly ReviewFinding[] = [];
     try {
       const from = await mergeBase(this.deps.gh, row.repo, row.base, row.head);
       if (signal.aborted) throw new NoVerdict('NERV stopped it', 0);
-      const title = this.prs.get(`${row.repo}#${row.pr}`)?.title ?? '';
-      const task: ReviewTask = { repo: row.repo, pr: row.pr, title, class: row.class, head: row.head, from, model };
-      const onUse = (tokens: number) => void this.soFar.set(reader, tokens);
-      const v = await Promise.race([
-        this.deps.read(path, task, { signal, limitMs, tokens: this.share(), onUse }),
-        limit,
-      ]);
+      const pr = this.prs.get(`${row.repo}#${row.pr}`);
+      const base: ReviewTask = {
+        repo: row.repo,
+        pr: row.pr,
+        title: pr?.title ?? '',
+        class: row.class,
+        head: row.head,
+        from,
+        model,
+      };
+      const since = await this.earlier(row, from);
+      const task = since ? { ...base, from: since.head, since } : base;
+      // A second reading is only the difference; a first one of a large change is read in parts.
+      const files = since || !pr ? [] : [...(await this.reads.filesOf(pr))].sort();
+      const parts = partsOf(files);
+      const limit = new Promise<never>((_, fail) => {
+        const turns = parts ? parts.length * 2 + 1 : 1;
+        timer = setTimeout(
+          () => fail(new NoVerdict('the reader did not end at its limit', null)),
+          limitMs * turns + 60_000,
+        );
+        timer.unref();
+      });
+      const reading = readInParts(this.deps.read, this.share(), path, task, files, parts, {
+        signal,
+        limitMs,
+        onUse: (tokens) => void this.soFar.set(reader, tokens),
+      }).catch((e: unknown) => {
+        if (e instanceof NoVerdict) found = e.found;
+        throw e;
+      });
+      const v = await Promise.race([reading, limit]);
       if (this.stopped) return;
       usage = v.usage;
       // Switched off, nothing is recorded or written, though it answered.
@@ -499,7 +543,7 @@ export class ReviewJobs {
       // Another error than `NoVerdict` came before the reader began.
       const [tokens, last] = e instanceof NoVerdict ? [e.tokens, e.last] : [0, false];
       if (off) reviews.halted(row.id, reader, off, tokens, this.now());
-      else reviews.broke(row.id, reader, short(e), tokens, this.now(), last);
+      else reviews.broke(row.id, reader, short(e), tokens, this.now(), last, found);
     } finally {
       clearTimeout(timer);
       this.soFar.delete(reader);

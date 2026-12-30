@@ -2,14 +2,19 @@
   "version": 1,
   "id": "F-192-T20",
   "parent": "F-192",
-  "title": "A second reading reads only what changed since the first",
-  "goal": "No change is paid for twice",
+  "title": "A large review is read in parts, and a second reading reads only what changed",
+  "goal": "No review ends without a verdict because it was too large, and none is paid for twice",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30: \"i see the review alert for the 22 million tokens. fix if some review got too large but dont stop for the 25m limit\"",
     "Measured on 2026-12-30: 22 reviews used 21.9 million tokens, and two of them 9.5 million, both of the same change, nerv #3111. The first reading used 4.5 million; the second, after the repairs, read the whole change again, passed its 5 million and ended without a verdict",
     "A change that was read before is read from the head of that reading: the difference, the findings and whether each is repaired. The whole change is read again only when the base moved under it or the reader asks, and says why. Test: test/review-starts.test.ts, committed failing first",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-192-T23, F-192-T24"
+    "A change too large for one reading is split by files that belong together before it starts, each part with its own share and verdict; the change is approved when every part is, and one last short look reads how the parts meet. Test: test/review-starts.test.ts, committed failing first",
+    "A reading that passes its share keeps what it found so far and goes on with the rest; it is never lost. Test: test/review-starts.test.ts, committed failing first",
+    "The page of a review and the Summary name a review that used more than 3 million tokens, with its change",
+    "A security reading loses nothing: what was not read is named, never taken as read",
+    "Built 2026-12-30 on job branch coding/f-192-t20-c0ec9c1d, tests in test/review-starts.test.ts: the second reading from the head of the first with its findings (whole again when the base moved), parts of at most 50 files by directory with a last look at the joins, a part over its share split in halves with the other parts' findings kept on the row, unread files named in the failure, and reviews over 3 million tokens named on `nerv review` and in the day's notice. Not built: the reader asking for the whole change again with a reason, which needs a field in the reader's answer; the hold of a day's tokens counts one share per review, not one per part; a review in parts still shows as stuck after 27 minutes. 1 h left.",
+    "2026-12-30: that the review page and the Summary name a costly review is F-192-T24"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,12 +44,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement.",
+    "estimate": "1 h left",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2,
+    "agentHours": 1,
     "baselineAgentHours": 5,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 1
   },
   "category": "code",
   "areas": [
@@ -54,6 +59,10 @@
     {
       "pr": 3138,
       "note": "recorded"
+    },
+    {
+      "pr": 3177,
+      "note": "opened by NERV from coding/f-192-t20-c0ec9c1d"
     }
   ]
 }
