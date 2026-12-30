@@ -36,14 +36,14 @@ export function keeperTasks(
 }
 
 const known = new WeakMap<DatabaseSync, KeeperRepairs>();
-/** The repairs, for the queues: before the live index's steps, and what the job of one is told. */
+/** The repairs, for the queues: before the live index's steps, and how a start card names one. */
 export function repairSteps(
   db: DatabaseSync,
   allowed: () => string[],
   /** config.json: with the repairs off, or no room left in the day, none is offered. */
   settings: () => Switches = () => ({}),
   language: () => 'en' | 'it' = () => 'en',
-): { first(): WorkGraphNode[]; note(step: string): string | undefined } {
+): { first(): WorkGraphNode[]; onCard(step: string): ReturnType<KeeperRepairs['onCard']> } {
   const repairs = known.get(db) ?? new KeeperRepairs(db, new KeeperStore(db));
   known.set(db, repairs);
   const room = () => {
@@ -51,7 +51,7 @@ export function repairSteps(
     const day = repairDay(db, limits);
     return !repairsOff(db, limits) && !day.full ? day.limit - day.ran : 0;
   };
-  return { first: () => repairs.nodes(allowed(), room()), note: (step) => repairs.note(step, language()) };
+  return { first: () => repairs.nodes(allowed(), room()), onCard: (step) => repairs.onCard(step, language()) };
 }
 
 /** The planner's newest proposals; null before its first round. */

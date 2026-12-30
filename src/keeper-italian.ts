@@ -4,6 +4,7 @@
  */
 export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ['the project keeper has it repaired', 'la fa riparare il custode del progetto'],
+  ['Packages have a newer version that is needed.', 'Dei pacchetti hanno una versione più nuova che serve.'],
   ['CI on main is red.', 'La CI su main è rossa.'],
   [
     '{0} did not run on main at {1}: no machine took it.',
@@ -39,6 +40,10 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   [
     'The review of pull request {0} asks for changes; they are in its comments.',
     'La revisione della pull request {0} chiede modifiche; sono nei suoi commenti.',
+  ],
+  [
+    '{0}, batch {1}, has started nothing for over 30 minutes: {2}.',
+    '{0}, lotto {1}, non avvia niente da più di 30 minuti: {2}.',
   ],
   ['Landing does not go on. {0}', 'L’integrazione non va avanti. {0}'],
   [

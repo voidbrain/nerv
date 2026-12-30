@@ -27,6 +27,7 @@ export const FINDING_KINDS = [
   'real-hours',
   'idle-prs',
   'landing',
+  'queues-stopped',
   'security-alerts',
   'folders-left',
   'service-behind',

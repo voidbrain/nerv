@@ -26,6 +26,8 @@ import { updaterHas } from './at-work.ts';
 import { serviceReading } from './keeper-service.ts';
 import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
+import type { QueueCause, QueueHealth } from './queue-idle.ts';
+import { queueName } from './queue-runs.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
@@ -211,8 +213,37 @@ const friction = () =>
     ),
   );
 
+/** Causes that no time and no other work ends: a person or a repair has to. */
+const STOPS: ReadonlySet<QueueCause> = new Set(['card-size', 'not-ready', 'start-failed']);
+const STOPPED_MS = 30 * 60_000;
+
+/** F-185-T48: the queues with work that start none of it, and that nothing will start again. */
+function stoppedQueues(health: readonly QueueHealth[] | undefined, now: Date): Reading {
+  if (!health) return { unread: 'The queues cannot be read here.' };
+  const stopped = health.filter(
+    (h) =>
+      h.state === 'idle' &&
+      h.causes.some((c) => STOPS.has(c)) &&
+      h.since !== null &&
+      now.getTime() - Date.parse(h.since) > STOPPED_MS,
+  );
+  return {
+    found: stopped.map((h) => ({
+      subject: queueName(h.queue),
+      what: `${queueName(h.queue)}, batch ${h.batch}, has started nothing for over 30 minutes: ${h.wait}.`,
+      clears: 'The queue starts a step, or its batch closes.',
+      since: h.since!,
+    })),
+  };
+}
+
 export interface KeeperSources {
-  index: { liveIndexHealth(): Promise<LiveIndexHealthView>; liveIndexGaps(): Promise<LiveIndexGapsView> };
+  index: {
+    liveIndexHealth(): Promise<LiveIndexHealthView>;
+    liveIndexGaps(): Promise<LiveIndexGapsView>;
+    /** F-185-T48: each coding queue as its supervisor's last pass left it. */
+    queueHealth?(): readonly QueueHealth[];
+  };
   folders: () => readonly GitFolder[];
   /** The projects NERV works on, whatever the live index names. */
   known: () => string[];
@@ -287,6 +318,9 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
         landing: sources.db
           ? landerReading(new LandingRounds(sources.db()).view(now()), project, now())
           : { unread: 'The rounds of the lander cannot be read here.' },
+        ...(looksAt(project).some((d) => d.id === 'queues-stopped')
+          ? { 'queues-stopped': stoppedQueues(sources.index.queueHealth?.(), now()) }
+          : {}),
         'folders-left': await folderReading(sources.folders(), project),
         ...(night ? { 'job-friction': await friction() } : {}),
       };

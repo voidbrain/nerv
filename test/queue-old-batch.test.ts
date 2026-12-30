@@ -348,7 +348,13 @@ describe('B-602-T02 what holds the old batch, and is said', () => {
     const h = queue({ 4: { status: 'planned', remainingHours: 0 } });
     h.save();
     await h.supervisor.tick();
-    held(h, /T04.*done or skipped/);
+    // F-185-T48 (changed on purpose): T05, closed elsewhere, is marked done although T04 is not finished.
+    assert.deepEqual(
+      h.batch().steps.map((x) => x.state),
+      ['skipped', 'skipped', 'skipped', 'open', 'done'],
+    );
+    assert.equal(h.starts.length, 0);
+    assert.match(h.status().wait!, /T04.*done or skipped/);
   });
 });
 

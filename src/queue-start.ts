@@ -37,7 +37,7 @@ export interface StartBatchCard {
 }
 
 const STEP_REF = /^([a-z0-9][a-z0-9-]{0,40}):([A-Z]-\d{3}-T\d{2})$/;
-/** The owner's note, or what a repair is told with what NERV read for it (src/keeper-ticket.ts). */
+/** The owner's note, or a repair's line; on a card from before F-185-T48 all that the repair is told. */
 const NOTE_MAX = 16_000;
 const MODEL_MAX = 100;
 const BRIEF_MAX = 6000;
@@ -67,9 +67,9 @@ export function parseStartBatchCard(value: unknown, kept = false): StartBatchCar
     if (
       !s ||
       typeof s !== 'object' ||
-      Object.keys(s).some((k) => !['step', 'repo', 'runner', 'model', 'tier', 'note'].includes(k))
+      Object.keys(s).some((k) => !['step', 'repo', 'runner', 'model', 'tier', 'note', 'told'].includes(k))
     )
-      throw new Error('A card step takes step, repo, runner, model, tier and note.');
+      throw new Error('A card step takes step, repo, runner, model, tier, note and told.');
     const ref = typeof s.step === 'string' ? STEP_REF.exec(s.step) : null;
     if (!ref || s.repo !== ref[1]) throw new Error('A card step names its step (repository:ID) and its repository.');
     if (!RUNNERS.includes(s.runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
@@ -84,6 +84,7 @@ export function parseStartBatchCard(value: unknown, kept = false): StartBatchCar
       throw new Error(`tier is one of ${STEP_TIERS.join(', ')}.`);
     if (s.note !== undefined && (typeof s.note !== 'string' || !s.note || s.note.length > NOTE_MAX))
       throw new Error(`note has 1 to ${NOTE_MAX} characters.`);
+    if (s.told !== undefined && !/^[0-9a-f]{64}$/.test(String(s.told))) throw new Error('told is a hash.');
     return {
       step: s.step as string,
       repo: s.repo as string,
@@ -91,6 +92,7 @@ export function parseStartBatchCard(value: unknown, kept = false): StartBatchCar
       model: s.model as string,
       ...(s.tier !== undefined ? { tier: s.tier as StepTier } : {}),
       ...(s.note !== undefined ? { note: s.note as string } : {}),
+      ...(s.told !== undefined ? { told: s.told as string } : {}),
     };
   });
   if (new Set(steps.map((s) => s.step)).size !== steps.length) throw new Error('A step is on the card twice.');
@@ -237,6 +239,8 @@ export function startQueueStep(
     start: (input: CodingJobStart, sortieId: string) => { jobId: string };
     /** F-239-T02: why the step does not start beside the jobs of its repository (absent: any job holds it). */
     wait?: (repo: string, step: string) => JobWait | null;
+    /** F-185-T48: what a repair's job is told, when `told` of its card covers it. */
+    repairText?: (step: string, told: string) => string | undefined;
     /** B-614: the jobs stopped at their usage limit. */
     limited?: {
       /** What its session was told (`promptHash`). */
@@ -271,8 +275,12 @@ export function startQueueStep(
       .get(approval) as { args: string; sortieId: string } | undefined;
     if (!row) throw new Error(`No approved start card ${approval}.`);
     const card = parseStartBatchCard(JSON.parse(row.args), true);
-    const entry = card.steps.find((s) => s.step === step);
-    if (!entry) throw new Error(`${step} is not on the card.`);
+    const named = card.steps.find((s) => s.step === step);
+    if (!named) throw new Error(`${step} is not on the card.`);
+    // F-185-T48: a repair's card names it; its job is told the text that the card covers, or nothing starts.
+    const text = named.told && deps.repairText?.(step, named.told);
+    if (named.told && !text) throw new Error(`${step}: what its job is told changed since the card: nothing starts.`);
+    const entry = text ? { ...named, note: text } : named;
     // F-185-T34: a batch started under a queue grant takes a step only while that grant holds, on its runner and model.
     if (grant.cover) {
       const s = deps.grants.standingById(grant.cover);
