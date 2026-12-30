@@ -76,7 +76,7 @@ test('of two that hold the half before and the new one, whoever renews second en
   assert.deepEqual([await listed(at), at.copies.length], [[], 1]);
 });
 
-test('the half before is good once, and taking it ends every other session of the sign-in', async (t) => {
+test('taking the half before ends every other session of the sign-in; of two that took it, the first is found out', async (t) => {
   let now = Date.now();
   const at = await nerv(folder(t), () => now);
   const chrome = new Browser(at);
@@ -92,8 +92,11 @@ test('the half before is good once, and taking it ends every other session of th
   );
   assert.deepEqual(at.copies, []);
   now += LATER;
-  assert.equal((await again.resume()).value.old, true);
-  assert.equal((await api(at, third)).status, 401);
+  // A second crash in a row looks the same, so it is taken again; the one who took it first has to renew at once.
+  const fourth = (await again.resume()).value.token as string;
+  assert.deepEqual([(await api(at, third)).status, (await api(at, fourth)).status], [401, 200]);
+  assert.equal((await before.resume()).value.old, true);
+  assert.equal((await api(at, fourth)).status, 401);
   assert.deepEqual([await listed(at), at.copies.length], [[], 1]);
 });
 
