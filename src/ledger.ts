@@ -862,7 +862,6 @@ export class Ledger {
     });
   }
   private exchange(sortieId: string, requestPayload: string): Turn & { about?: string } {
-    const asLocal = this.db.prepare(AS_LOCAL).get(sortieId);
     const reply = this.db
       .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1")
       .get(sortieId) as { payload: string } | undefined;
@@ -874,11 +873,12 @@ export class Ledger {
       const p = withoutKept(JSON.parse(e.payload) as { tool: string; result: unknown });
       return `${p.tool} → ${JSON.stringify(p.result).slice(0, 300)}`;
     });
-    const { text, about } = JSON.parse(requestPayload) as { text: string; about?: string };
+    const { text, about, kept } = JSON.parse(requestPayload) as EventPayloads['misato.request'];
     return {
       source: sortieId,
       tainted: this.trust(sortieId) === 'tainted',
-      ...(asLocal ? { local: true as const } : {}),
+      ...(this.db.prepare(AS_LOCAL).get(sortieId) ? { local: true as const } : {}),
+      ...(kept ? { picture: true as const } : {}),
       ...(this.db.prepare(FROM_PEER).get(sortieId) ? { peer: true as const } : {}),
       request: text,
       ...(about ? { about } : {}),

@@ -83,7 +83,7 @@ import {
   withRemoteResults,
 } from './runtime-api.ts';
 import { ActionOutcomeUnknown, type RemoteConsultant } from './runtime-approvals.ts';
-import type { ChatNoteKind } from './runtime-chat.ts';
+import type { ChatNoteKind } from './chat-options.ts';
 import type { Reminder } from './store.ts';
 import { isAgencyQuestion } from './why.ts';
 import type { WorkerLease } from './worker-jobs.ts';

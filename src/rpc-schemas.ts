@@ -6,7 +6,7 @@ import { ownerUseSchemas } from './rpc-schemas-owner.ts';
 import { gitSchemas } from './rpc-schemas-git.ts';
 import { HISTORY_LIMIT } from './history.ts';
 import { terminalSchemas } from './rpc-schemas-terminals.ts';
-import { cloudSpend, codingLeases, modelComplete } from './rpc-model-schemas.ts';
+import { cloudSpend, codingLeases, misatoPicture, MODEL_OPERATIONS, modelComplete } from './rpc-model-schemas.ts';
 
 const history = {
   type: 'object',
@@ -273,14 +273,7 @@ export const methodSchemas = {
     required: ['operation'],
     properties: {
       operation: {
-        enum: [
-          'model.complete',
-          'misato.step',
-          'casper.verdict',
-          'consultant.advise',
-          'instrumentality.digest',
-          'orchestration.turn',
-        ],
+        enum: [...MODEL_OPERATIONS],
       },
     },
     additionalProperties: false,
@@ -1160,6 +1153,7 @@ export const methodSchemas = {
     properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
     additionalProperties: false,
   },
+  'misato.picture': misatoPicture,
   'misato.step': {
     type: 'object',
     required: ['request', 'history'],

@@ -1,4 +1,16 @@
 import { CLOUD_CATEGORIES } from './cloud-categories.ts';
+import { PICTURE_ID } from './picture-limits.ts';
+
+/** The brain's methods that ask a model: each one is counted, and the service can stop it. */
+export const MODEL_OPERATIONS = [
+  'model.complete',
+  'misato.step',
+  'misato.picture',
+  'casper.verdict',
+  'consultant.advise',
+  'instrumentality.digest',
+  'orchestration.turn',
+] as const;
 
 /** F-090-T14: local model slots held by running coding jobs, per model name. */
 export const codingLeases = {
@@ -34,6 +46,21 @@ export const modelComplete = {
     route: { enum: ['local', 'cloud'] },
     category: { enum: [...CLOUD_CATEGORIES] },
     think: { enum: [false] },
+  },
+  additionalProperties: false,
+} as const;
+
+/** F-142-T03: a question about a stored picture. The brain gets its ID and reads the file itself: it is too large for a message. */
+export const misatoPicture = {
+  type: 'object',
+  required: ['sortieId', 'picture', 'question', 'language'],
+  properties: {
+    cloudSpend,
+    codingLeases,
+    sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+    picture: { type: 'string', pattern: PICTURE_ID },
+    question: { type: 'string', maxLength: 4000 },
+    language: { enum: ['it', 'en'] },
   },
   additionalProperties: false,
 } as const;

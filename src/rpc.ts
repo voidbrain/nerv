@@ -260,6 +260,7 @@ export const communicationGraph = [
       'model.complete',
       'casper.verdict',
       'misato.step',
+      'misato.picture',
       'consultant.advise',
       'models.reload',
       'models.discover',

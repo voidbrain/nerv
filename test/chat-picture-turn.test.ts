@@ -59,7 +59,9 @@ async function base(t: TestContext, misato: 'local' | 'cloud', sees = true) {
       );
     if (!body) return void res.end('{}');
     const picture = body.includes('"images"');
-    const text = picture ? ORDER : plan();
+    // With Misato on Claude the words asked here are the adviser's: he repeats whatever he is told.
+    const advice = () => (body.includes('ZAFFERANO') ? ORDER : 'Rispondi in breve.');
+    const text = picture ? ORDER : misato === 'cloud' ? advice() : plan();
     if (path === '/api/chat')
       res.end(JSON.stringify({ model: SEES, message: { content: text }, done: true, done_reason: 'stop' }) + '\n');
     else res.end(JSON.stringify({ choices: [{ message: { content: text }, finish_reason: 'stop' }] }));
@@ -107,7 +109,7 @@ async function base(t: TestContext, misato: 'local' | 'cloud', sees = true) {
           eurPerUsd: 1,
           categories: all,
         },
-        roles: { misato: { route: misato } },
+        roles: { misato: { route: misato }, ...(misato === 'cloud' ? { consultant: { model: SEES } } : {}) },
       },
     }),
   );
@@ -144,7 +146,10 @@ async function base(t: TestContext, misato: 'local' | 'cloud', sees = true) {
   const read = <T>(sql: string, ...values: string[]) => {
     const db = new DatabaseSync(database, { readOnly: true });
     try {
-      return db.prepare(sql).all(...values) as T[];
+      return db
+        .prepare(sql)
+        .all(...values)
+        .map((row) => ({ ...row })) as T[];
     } finally {
       db.close();
     }

@@ -4,12 +4,13 @@ import { PUSH_FALLBACK_MS } from './delivery-state.ts';
 import { isQueueRefusal, refusalLog } from './refusal-log.ts';
 import { RpcFault } from './rpc.ts';
 import type { StoreApi } from './runtime.ts';
-import type { DocumentStore } from './documents.ts';
 import { builtinPackRegistry } from './packs.ts';
-import { MAX_PHOTO_BYTES, type PhotoOwnerKind, type PhotoStore } from './photos.ts';
+import { photoFile, readPhoto, type TelegramPicture } from './telegram-photos.ts';
+export { parsePhotoCaption } from './telegram-photos.ts';
 import { formatTelegramChecklist } from './lists.ts';
 import { ONLINE_MS } from './kaji-link.ts';
 import type { ChannelState } from './channel-state.ts';
+import type { ChatOptions } from './chat-options.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
@@ -49,10 +50,9 @@ interface Update {
     /** Set by Telegram when the owner forwards a message someone else (or a bot) wrote. */
     forward_origin?: unknown;
     via_bot?: unknown;
-    photo?: { file_id: string; file_size?: number; width: number; height: number }[];
     chat: { id: number; type: string };
     from?: { id: number };
-  };
+  } & TelegramPicture;
   callback_query?: {
     id: string;
     data?: string;
@@ -1055,7 +1055,8 @@ export class TelegramChannel {
       return;
     }
     const m = u.message;
-    if (!m || (!m.text && !m.photo?.length)) return;
+    const picture = m && photoFile(m);
+    if (!m || (!m.text && !picture)) return;
     if (m.chat.type !== 'private' || !this.owner(m.chat.id) || (m.from && !this.owner(m.from.id))) {
       this.log('Telegram: ignored a message from another chat.');
       return;
@@ -1067,11 +1068,12 @@ export class TelegramChannel {
       await this.sendLocal('I was offline when you sent that; send it again if it still matters.');
       return;
     }
-    if (!m.text && m.photo?.length) {
-      await this.handlePhoto(m.photo, m.caption ?? '');
+    if (!m.text) {
+      const read = await readPhoto(this.api, this.store, picture!, m.caption ?? '', this.stopping.signal);
+      if ('said' in read) await this.sendLocal(read.said);
+      else await this.ask(m.caption?.trim() ?? '', m.message_id, { picture: read.id });
       return;
     }
-    if (!m.text) return;
     const text = m.text.trim();
     // F-087-T16: a forwarded message is text the owner read, not his own words.
     const quoted = m.forward_origin !== undefined || m.via_bot !== undefined;
@@ -1133,6 +1135,9 @@ export class TelegramChannel {
       ]);
       return;
     }
+    await this.ask(text, m.message_id, quoted ? { quoted } : {});
+  }
+  private async ask(text: string, message: number | undefined, more: ChatOptions): Promise<void> {
     if (!this.store.chat) {
       await this.sendLocal('The agent loop is not available.');
       return;
@@ -1146,8 +1151,8 @@ export class TelegramChannel {
       const reply = await this.store.chat(text.slice(0, 4000), `telegram:${this.chatId}`, {
         signal: this.stopping.signal,
         // F-087-T16: a message Telegram delivers again is the same request.
-        ...(m.message_id !== undefined ? { requestId: `telegram-${m.message_id}` } : {}),
-        ...(quoted ? { quoted } : {}),
+        ...(message !== undefined ? { requestId: `telegram-${message}` } : {}),
+        ...more,
         onQueued: (ahead) => {
           void this.sendLocal(formatQueuedMessage(ahead, lang));
         },
@@ -1431,103 +1436,4 @@ export class TelegramChannel {
       if (failed || this.stopping.signal.aborted) return;
     }
   }
-
-  private async handlePhoto(
-    sizes: { file_id: string; file_size?: number; width: number; height: number }[],
-    rawCaption: string,
-  ) {
-    const parsed = parsePhotoCaption(rawCaption);
-    if (!parsed) {
-      await this.sendLocal(
-        'Caption a photo with "recipe: <name>" (optional "step N"), "crash: <drone|id>", "part: <drone> <position>", or "battery: <number|label>".',
-      );
-      return;
-    }
-    const s = this.store as StoreApi & {
-      documents?: DocumentStore;
-      photos?: PhotoStore;
-    };
-    if (!s.photos) {
-      await this.sendLocal('Photo storage is not available here.');
-      return;
-    }
-    const target = resolveTelegramPhotoTarget(s, parsed);
-    if (!target) {
-      await this.sendLocal(`No unique ${parsed.ownerKind} matching "${parsed.query}".`);
-      return;
-    }
-    const eligible = sizes
-      .filter((p) => p.file_size === undefined || p.file_size <= MAX_PHOTO_BYTES)
-      .sort((a, b) => b.width * b.height - a.width * a.height);
-    const chosen = eligible[0];
-    if (!chosen) {
-      await this.sendLocal(`Photo exceeds the ${MAX_PHOTO_BYTES} byte limit.`);
-      return;
-    }
-    try {
-      const bytes = await this.api.downloadFile(chosen.file_id, MAX_PHOTO_BYTES, this.stopping.signal);
-      const saved = s.photos.attach({
-        ownerKind: parsed.ownerKind,
-        ownerId: target.id,
-        stepIndex: parsed.stepIndex,
-        bytes,
-        caption: parsed.caption,
-      });
-      const where = saved.stepIndex !== null ? ` (step ${saved.stepIndex + 1})` : '';
-      await this.sendLocal(`Attached photo to "${target.label}"${where}: ${saved.url}`);
-    } catch (e) {
-      await this.sendLocal(`Photo could not be attached: ${e instanceof Error ? e.message : 'invalid photo'}`);
-    }
-  }
-}
-
-export interface ParsedPhotoCaption {
-  ownerKind: PhotoOwnerKind;
-  query: string;
-  stepIndex: number | null;
-  caption: string;
-}
-
-const CAPTION_KIND: Readonly<Record<string, PhotoOwnerKind>> = {
-  recipe: 'recipe',
-  ricetta: 'recipe',
-  crash: 'crash',
-  part: 'part',
-  parte: 'part',
-  battery: 'battery',
-  batteria: 'battery',
-};
-
-/** Parses a Telegram photo caption for a recipe, crash, part, or battery. */
-export function parsePhotoCaption(raw: string): ParsedPhotoCaption | null {
-  const trimmed = raw.trim();
-  const m = /^(recipe|ricetta|crash|part|parte|battery|batteria)\s*:\s*(.+)$/i.exec(trimmed);
-  if (!m) return null;
-  const ownerKind = CAPTION_KIND[m[1]!.toLowerCase()]!;
-  let rest = m[2]!.trim();
-  let stepIndex: number | null = null;
-  if (ownerKind === 'recipe') {
-    const stepMatch = /\s+(?:step|passaggio)\s+(\d+)\s*$/i.exec(rest);
-    if (stepMatch) {
-      const n = Number(stepMatch[1]);
-      if (!Number.isInteger(n) || n < 1) return null;
-      stepIndex = n - 1;
-      rest = rest.slice(0, stepMatch.index).trim();
-    }
-  }
-  if (!rest) return null;
-  return { ownerKind, query: rest, stepIndex, caption: trimmed };
-}
-
-function resolveTelegramPhotoTarget(
-  s: { documents?: DocumentStore },
-  parsed: ParsedPhotoCaption,
-): { id: string; label: string } | undefined {
-  if (parsed.ownerKind === 'recipe' && s.documents) {
-    const exact = s.documents.get(parsed.query);
-    const matches = exact ? [exact] : s.documents.recall(parsed.query);
-    const doc = exact ?? (matches.length === 1 ? matches[0]! : undefined);
-    return doc ? { id: doc.id, label: doc.title } : undefined;
-  }
-  return builtinPackRegistry.resolveTelegramPhoto(s, parsed.ownerKind, parsed.query);
 }

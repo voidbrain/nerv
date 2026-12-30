@@ -10,6 +10,8 @@ export interface Turn {
   local?: true;
   /** F-154-T08: another base asked it, or answered in it. */
   peer?: true;
+  /** F-142-T04: its answer comes from a picture: in no digest, and no cloud model is told of it. */
+  picture?: true;
 }
 
 /** The most earlier exchanges one conversation gives the planner. */

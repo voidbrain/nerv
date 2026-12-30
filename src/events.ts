@@ -84,7 +84,15 @@ export interface EventPayloads {
   /** `about`: the page the request was written from and what was selected there (F-250-T01), never in its text.
       `route`: the one the owner chose for it (F-011-T20), kept for as long as the request goes on; a later NERV may
       have written a name that this one does not know. */
-  'misato.request': { text: string; conversation?: string; about?: string; route?: string };
+  'misato.request': {
+    text: string;
+    conversation?: string;
+    about?: string;
+    route?: string;
+    /** F-142-T04: its answer comes from a picture the owner gave, here or in an earlier request. */
+    kept?: 'picture';
+    picture?: { id: string; sha256?: string };
+  };
   /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
   'misato.context.error': { conversation: string; error: string };
   'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string } & StepTokens;

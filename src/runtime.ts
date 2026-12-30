@@ -1,4 +1,5 @@
 import type { ChatOptions, LoopOptions } from './chat-options.ts';
+import { ChatPictures } from './chat-pictures.ts';
 import { brainArgs } from './brain-args.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
@@ -185,7 +186,7 @@ import { RuntimeInstrumentality } from './runtime-instrumentality.ts';
 import { RuntimeDispatch } from './runtime-dispatch.ts';
 import { RuntimePeers } from './runtime-peers.ts';
 import { RuntimeApprovals, type RemoteConsultant } from './runtime-approvals.ts';
-import { RuntimeChat, type ChatNoteKind } from './runtime-chat.ts';
+import { RuntimeChat } from './runtime-chat.ts';
 import { RuntimePlanning } from './runtime-planning.ts';
 import { RuntimeBases, type RemoteSortieLoader } from './runtime-bases.ts';
 import { RuntimeRoutes } from './runtime-routes.ts';
@@ -241,8 +242,8 @@ import { ChangeExplanations, explainChange } from './change-explain.ts';
 import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
-import { featureHeard, type PeerVerdict, type RunItem, type VerdictAsk } from './kaji-link.ts';
-import type { BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
+import { featureHeard, type BaseHealth, type HeardHealth, type PeerVerdict } from './kaji-link.ts';
+import type { RegistryPort, RunItem, VerdictAsk } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
@@ -271,6 +272,7 @@ export class Runtime implements StoreApi {
   private readonly itemLocks = new ItemLockManager();
   private readonly database: string;
   readonly home: string | undefined;
+  readonly pictures: ChatPictures | undefined;
   /**
    * `test.bambuLaunchLog` (tests only, needs `home`): the nervous process records Bambu Connect hand-offs to that
    * file instead of opening the app; it is honoured only under the test runner.
@@ -306,6 +308,7 @@ export class Runtime implements StoreApi {
   ) {
     this.database = database;
     this.home = home;
+    this.pictures = home ? new ChatPictures(home) : undefined;
     this.testOpenPrs = test.openPrs;
     this.testFreeGB = test.freeGB;
     this.testToolsEntry = test.toolsEntry;
@@ -763,7 +766,7 @@ export class Runtime implements StoreApi {
       enqueueWatchWork: (fn) => this.instrumentalityController.enqueueWatchWork(fn),
       record: (sortieId, steps, step, actionId) => this.record(sortieId, steps, step, actionId),
       githubPr: (repo, pr, opts) => this.githubPr(repo, pr, opts),
-      clarificationHistory: (sortieId) => this.clarificationHistory(sortieId),
+      clarificationHistory: (sortieId) => this.chatController.clarificationHistory(sortieId),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
       alone: () => this.chatController.alone(),
       externalTools: (force) => this.externalTools(force),
@@ -867,6 +870,7 @@ export class Runtime implements StoreApi {
     return (this._chatController ??= new RuntimeChat({
       nervous: this.nervous,
       home: this.home,
+      pictures: this.pictures,
       kaji: this.kaji,
       requestQueue: this.requestQueue,
       operatorDirectoryState: this.basesController.operatorDirectoryState,
@@ -879,6 +883,7 @@ export class Runtime implements StoreApi {
       updatePostpone: (text) => this.updatePostpone?.(text),
       // A cooking timer the owner set.
       notice: (message) => this.notice(message, { level: 'urgent' }),
+      askPicture: (params) => this.modelCall('misato.picture', params, MODEL_TIMEOUT_MS),
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
@@ -943,13 +948,6 @@ export class Runtime implements StoreApi {
   chatOlder(conversation: string, before?: number) {
     return olderMessages(this, conversation, before);
   }
-  /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
-  private async clarificationHistory(sortieId: string) {
-    return this.chatController.clarificationHistory(sortieId);
-  }
-  private note(sortieId: string, kind: ChatNoteKind, payload: object) {
-    return this.chatController.note(sortieId, kind, payload);
-  }
   /** Records a step, cutting an oversized result so the event stays within its bound. */
   private async record(
     sortieId: string,
@@ -973,7 +971,7 @@ export class Runtime implements StoreApi {
       home: this.home,
       modelCall: (method, params, timeoutMs, onUsage) => this.modelCall(method, params, timeoutMs, onUsage),
       reminderPage: (offset, limit) => this.reminderPage(offset, limit),
-      note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
+      note: (sortieId, kind, payload) => this.chatController.note(sortieId, kind, payload),
       record: (sortieId, steps, step, actionId, durationMs, model, tokens) =>
         this.record(sortieId, steps, step, actionId, durationMs, model, tokens),
       baseNames: () => this.baseNames(),
@@ -1528,7 +1526,7 @@ export class Runtime implements StoreApi {
         modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
         warmModel: (moment) => this.warmModel(moment),
         gate: (sortieId, action, intent) => this.gate(sortieId, action, intent),
-        note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
+        note: (sortieId, kind, payload) => this.chatController.note(sortieId, kind, payload),
         loop: (sortieId, request, steps, earlier, options) => this.loop(sortieId, request, steps, earlier, options),
         routes: () => this.routes(),
       });

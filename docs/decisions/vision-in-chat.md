@@ -1,7 +1,7 @@
 # A picture given to Misato (F-142-T01)
 
-Status: **design**, 2026-12-30. The local route is built (F-142-T02); no channel takes a picture yet (T03, T05). No real
-model has read a picture through NERV yet: the times below are worked out from older measurements.
+Status: **built, not tried**, 2026-12-30: the local route (F-142-T02), the way in and the keeping (T03), the rules for the
+answer (T04) and the page (T05). No real model has read a picture through NERV yet: the times below are worked out from older measurements.
 
 **Owner, in chat:** 2026-11-26 "vision capabilities ideally on nerv too"; 2026-12-30 "start with g": a screenshot given to
 Misato, who says what is on it. The other uses in [F-142](../work/records/F-142.md) come later and share all of this.
@@ -38,8 +38,12 @@ model needs no second load, and because it passed 4 of 6 cases of the Italian pa
 - There is no second try elsewhere. Ollama off, no model, or a failure is told in words.
 - A picture is not passed to another of the owner's bases: the base that receives it reads it (T03).
 - **The answer stays here too.** It repeats what the picture shows, so the turn is stored as `local` and `tainted`.
-  Turns marked `local` are already left out of what Claude gets (`src/misato-input.ts`, `src/digest-turn.ts`). So with
-  Misato on Claude, a later "and what did the second line say?" needs the picture again (T04).
+  With Misato on Claude, picture turns are taken out of the conversation before anything else reads it (`withPictures` in
+  `src/picture-turn.ts`), so an adviser on this computer cannot pass their words on either. A later "and what did the
+  second line say?" needs the picture again.
+- **With Misato on a local route she does see them**, and then her own answer is kept here too, marked in the same way.
+  For that request no cloud adviser is asked and there is no cloud fallback.
+- A picture turn is in no digest at all, whoever writes it (`src/digest-turn.ts`), so a summary cannot carry it out later.
 
 ## The way in
 
@@ -53,7 +57,7 @@ model needs no second load, and because it passed 4 of 6 cases of the Italian pa
 The ID is needed twice: `/api/chat` takes 20 KB, and a message between NERV's processes takes 64 KB (`MAX_FRAME_BYTES`),
 far less than a picture. So the brain gets the ID and reads the file itself. An animation, a film or a PDF is not a picture.
 
-**Paste and drop (T05).** The message box listens for `paste` and `drop`. The first `image/*` file is taken; pasted text
+**Paste and drop (T05).** The page listens for `paste` and `drop` on the whole chat. The first `image/*` file is taken; pasted text
 stays text, and when a program offers both (a spreadsheet does), text wins. Dropping anywhere on the chat works, and the
 page must cancel the browser's own drop, or the browser opens the file and the chat is gone. Two pictures: the first is
 kept and a line says so. Cmd+Ctrl+Shift+4 copies a piece of the screen, ready to paste.
@@ -120,13 +124,15 @@ rules for text from outside (T04). "Do what the screenshot says" is not possible
 
 ## What is kept
 
-- In NERV's data folder, `chat-pictures/`, readable by the owner's user only, with its SHA-256 and time in SQLite.
+- In NERV's data folder, `chat-pictures/`, readable by the owner's user only. Its ID and SHA-256 are in the request's
+  event in SQLite, and its time is the file's own, so there is no table to keep in step.
 - **Hidden data goes before the file is written:** the place, the camera, the author, the time, thumbnails, comments, and the
   colour profile, which can name the screen. For a JPEG and a PNG only the parts needed to draw it are copied; in a WebP the
   EXIF and XMP parts are dropped. What follows the end of the picture goes too. The picture itself is not
   compressed again. A phone photo's turn is part of that hidden data, so the page turns it upright first (T05).
-- **7 days**, then a daily sweep deletes the file and its row. A picture attached to something (a recipe, a part) is copied to
-  that item's photos and stays. The chat then says that the picture is gone. The 7 days are a default the owner can change.
+- **7 days**, then the sweep, at start and every hour, deletes the file. A question about it is then told that the picture is
+  gone. The owner changes the days with `chatPictureDays` in `config.json` (1 to 365). Attaching a picture from the chat to
+  something (a recipe, a part) is not built; when it is, that item keeps its own copy.
 - The file name and the content never go in a log.
 
 ## The test pack

@@ -12,9 +12,10 @@ import {
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { MAX_PICTURE_BYTES } from './picture-limits.ts';
 
 /** Maximum accepted photo payload size (5 MiB). */
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export const MAX_PHOTO_BYTES = MAX_PICTURE_BYTES;
 export const ALLOWED_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type PhotoMimeType = (typeof ALLOWED_PHOTO_MIME_TYPES)[number];
 export type PhotoOwnerKind = 'recipe' | 'crash' | 'part' | 'battery';

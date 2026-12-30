@@ -1,4 +1,13 @@
-import { openedFor, spearedReply, type ChatOptions, type ChatStop, type LoopOptions } from './chat-options.ts';
+import {
+  NotStarted,
+  notStartedText,
+  openedFor,
+  spearedReply,
+  type ChatNoteKind,
+  type ChatOptions,
+  type ChatStop,
+  type LoopOptions,
+} from './chat-options.ts';
 import { keptRoute, notLocalWhy, otherBaseWhy } from './chosen-route.ts';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import {
@@ -12,6 +21,7 @@ import {
 } from './chat-command.ts';
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
 import { withContext, wordsIfLong } from './comms-view.ts';
+import { earlierTurns } from './conversation-reads.ts';
 import { ownerLanguage, readConfig, setNoticeLevel } from './config.ts';
 import { cutText } from './chat-secrets.ts';
 import { hides, type SortieEvent } from './events.ts';
@@ -28,10 +38,11 @@ import {
   printerControlWords,
   printerName,
   whichPrinterCommand,
+  type PrinterControl,
 } from './printer-control.ts';
 import { isPrinterStatusAsk } from './printer-status.ts';
+import { withPictures, pictureTurn, type PictureTurnHost } from './picture-turn.ts';
 import type { PausedPrinter } from './store-sorties.ts';
-import type { PrinterControl } from './printer-control.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
 import { RpcFault } from './rpc.ts';
@@ -39,29 +50,7 @@ import type { ChatReply, LogVerbosity } from './runtime-api.ts';
 import { askedWhy, explainRecord } from './why.ts';
 import type { StepTokens } from './run-trace.ts';
 
-export type ChatNoteKind =
-  | 'misato.request'
-  | 'misato.context.error'
-  | 'misato.step'
-  | 'misato.waiting'
-  | 'misato.consult'
-  | 'pilot.unmatched'
-  | 'skill.applied'
-  | 'skill.refused'
-  | 'kaji.forwarded'
-  | 'kaji.answered'
-  | 'misato.print-route';
-
-/** B-436-T10: the request ended before anything ran; the message is for the owner. */
-class NotStarted extends Error {}
-const notStartedText = (language: 'en' | 'it') =>
-  language === 'it'
-    ? 'NERV era troppo occupato e non ha iniziato questa richiesta. Non è stato fatto niente: inviala di nuovo.'
-    : 'NERV was too busy and did not start this request. Nothing was done: send it again.';
-
-export interface RuntimeChatHost {
-  readonly nervous: ProcessClient;
-  readonly home?: string;
+export interface RuntimeChatHost extends PictureTurnHost {
   readonly kaji: RegistryPort;
   readonly requestQueue: RequestQueue;
   readonly operatorDirectoryState: OperatorDirectory;
@@ -124,6 +113,12 @@ export class RuntimeChat {
   }
 
   chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
+    // F-142-T03: words that come with a picture are a question about it, never a command.
+    const picture = options?.picture;
+    if (picture)
+      return this.queued(message, conversation, options, () =>
+        pictureTurn(this.host, picture, message, conversation, options.stop),
+      );
     if (readCommand(message)) return this.chatOnce(message, conversation);
     // F-087-T16: only here, where the owner's own message comes in, and before any queue or model.
     const key = conversation ?? 'cli';
@@ -155,15 +150,26 @@ export class RuntimeChat {
       }
       return reply;
     }
+    return this.queued(message, conversation, options, () =>
+      this.chatOnce(message, conversation, options?.about, options?.stop),
+    );
+  }
+
+  private queued(
+    message: string,
+    conversation: string | undefined,
+    options: ChatOptions | undefined,
+    run: () => Promise<ChatReply>,
+  ): Promise<ChatReply> {
     const signal = options?.stop?.signal ?? options?.signal;
     return this.host.requestQueue.enqueue({
       ...(options?.requestId ? { id: options.requestId } : {}),
-      conversation: key,
+      conversation: conversation ?? 'cli',
       title: cutText(message, 500),
       ...(signal ? { signal } : {}),
       ...(options?.onQueued ? { onQueued: options.onQueued } : {}),
       ...(options?.onPositionChange ? { onPositionChange: options.onPositionChange } : {}),
-      run: () => this.chatOnce(message, conversation, options?.about, options?.stop),
+      run,
     });
   }
 
@@ -515,26 +521,9 @@ export class RuntimeChat {
       return { command: true, sortieId: '', reply, steps: [], waiting: [] };
     }
     // Earlier exchanges of the same conversation (read before this request is recorded), so "yes" has its question.
-    // B-175-T09: surface and record a failed misato.context read so it cannot pass for an empty conversation.
-    let context: Turn[] = [];
-    let contextError: string | undefined;
-    let secretGone = false;
-    if (conversation) {
-      try {
-        const turns = (await this.host.nervous.call('misato.context', { conversation })) as (Turn & {
-          about?: string;
-          secretGone?: true;
-        })[];
-        secretGone = turns.some((t) => t.secretGone);
-        context = turns.map(({ about, secretGone: _, ...t }) => ({
-          ...t,
-          request: withContext(t.request, about ?? ''),
-        }));
-      } catch (err) {
-        contextError = cutText(err instanceof Error ? err.message : String(err), 500) || 'misato.context failed';
-        console.error(`misato.context failed for conversation ${conversation}: ${contextError}`);
-      }
-    }
+    const earlier = await earlierTurns(this.host.nervous, conversation);
+    const { error: contextError, secretGone } = earlier;
+    const { context, kept: pictures } = withPictures(this.host, earlier.context, stop);
     let contextErrorNoted = false;
     const noteContextError = async (id: string) => {
       if (!contextError || !conversation || contextErrorNoted) return;
@@ -542,7 +531,11 @@ export class RuntimeChat {
       await this.note(id, 'misato.context.error', { conversation, error: contextError }).catch(() => {});
     };
     // F-051: a request going to the main base is a sortie here too: opened when it leaves, closed with the answer.
-    const kept = { ...(about ? { about } : {}), ...(stop?.route ? { route: stop.route } : {}) };
+    const kept = {
+      ...(about ? { about } : {}),
+      ...(stop?.route ? { route: stop.route } : {}),
+      ...pictures,
+    };
     const asked = { text: message, ...(conversation ? { conversation } : {}), ...kept };
     let forwarded: string | undefined;
     let forwardedAt = 0;
@@ -648,6 +641,7 @@ export class RuntimeChat {
       ...(secretGone ? { secretGone } : {}),
       ...alone,
       ...(stop ? { stop } : {}),
+      ...(pictures ? { route: 'local' } : {}),
     });
   }
 
