@@ -524,6 +524,13 @@ export class RuntimeChat {
     const earlier = await earlierTurns(this.host.nervous, conversation);
     const { error: contextError, secretGone } = earlier;
     const { context, kept: pictures } = await withPictures(this.host, earlier.context, stop);
+    // B-004: "why S-1A2B …?" is answered from the ledger, never by the model (which has no tool to read it and guessed).
+    const ref = askedWhy(message);
+    const found = ref
+      ? ((await this.host.nervous.call('sorties.explain', { ref })) as Parameters<typeof explainRecord>[0])
+      : undefined;
+    // The record repeats what that request keeps here.
+    const recorded = found?.found === 'one' ? await this.clarificationHistory(found.record.id) : undefined;
     let contextErrorNoted = false;
     const noteContextError = async (id: string) => {
       if (!contextError || !conversation || contextErrorNoted) return;
@@ -535,6 +542,7 @@ export class RuntimeChat {
       ...(about ? { about } : {}),
       ...(stop?.route ? { route: stop.route } : {}),
       ...pictures,
+      ...(recorded?.kept ? { route: 'local', kept: recorded.kept } : {}),
     };
     const asked = { text: message, ...(conversation ? { conversation } : {}), ...kept };
     let forwarded: string | undefined;
@@ -620,10 +628,7 @@ export class RuntimeChat {
     if (stopped) return stopped;
     if (!forwarded) await this.first(message, this.note(sortieId, 'misato.request', asked), sortieId);
     await noteContextError(sortieId);
-    // B-004: "why S-1A2B …?" is answered from the ledger, never by the model (which has no tool to read it and guessed).
-    const ref = askedWhy(message);
-    if (ref) {
-      const found = (await this.host.nervous.call('sorties.explain', { ref })) as Parameters<typeof explainRecord>[0];
+    if (ref && found) {
       const language = requestLanguage(
         message,
         context.map((t) => t.request),
@@ -696,6 +701,7 @@ export class RuntimeChat {
       conversation: request?.kind === 'misato.request' ? request.payload.conversation : undefined,
       original,
       route: await routeAfterWait(this.host, events),
+      kept: request?.kind === 'misato.request' ? request.payload.kept : undefined,
       /** All the owner wrote here before the current answer, whole and without the page: `context` holds less. */
       said: [original, ...events.flatMap((e) => (e.kind === 'misato.answered' ? [e.payload.text] : [])).slice(0, -1)],
     };
