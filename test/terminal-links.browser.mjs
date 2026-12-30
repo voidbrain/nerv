@@ -86,7 +86,7 @@ async function withPage(language, work) {
   const udpPort = udp.address().port;
   put(
     'code/previews/rules-map/index.html',
-    `<!doctype html><title>Rules</title><style>h1{color:rgb(1,2,3)}</style><h1>Rules map</h1>
+    `<!doctype html><title>Rules</title><style>h1{color:rgb(1,2,3)}</style><h1>Rules map 3</h1>
 <meta http-equiv="refresh" content="1;url=${away}/refresh"><a id="go" href="${away}/link" ping="${away}/ping">Go</a>
 <img src="${away}/picture"><link rel="stylesheet" href="${away}/style"><link rel="preconnect" href="${away}">
 <iframe src="${away}/frame"></iframe><form action="${away}/form"><input name="a"></form>
@@ -107,6 +107,7 @@ fetch('${away}/fetch', { mode: 'no-cors' });
   let hear = () => {};
   /** @type {string[]} */
   const typed = [];
+  let printed = 0;
   const terminals = new Terminals({
     folders: () => [
       { id: 'home', label: '~', path: home },
@@ -159,6 +160,24 @@ fetch('${away}/fetch', { mode: 'no-cors' });
       const say = async (/** @type {string} */ text) => hear({ type: 'data', id: await id(), data: Buffer.from(text) });
       const mouse = (/** @type {string} */ type, /** @type {object} */ at, more = {}) =>
         page('Input.dispatchMouseEvent', { type, ...at, ...more });
+      /** The terminal takes its size a moment after its window does: it holds still for 20 drawn frames. */
+      const still = async () => {
+        await evaluate(`new Promise((done) => {
+            const now = () => {
+              const { y, width, height } = document.querySelector('.xterm-screen').getBoundingClientRect();
+              return [y, width, height, document.querySelector('.xterm-rows').textContent].join();
+            };
+            let last = '', same = 0;
+            const frame = () => {
+              const next = now();
+              same = next === last ? same + 1 : 0;
+              last = next;
+              if (same < 20) requestAnimationFrame(frame);
+              else done();
+            };
+            requestAnimationFrame(frame);
+          })`);
+      };
       await work({
         ...on,
         home,
@@ -170,8 +189,19 @@ fetch('${away}/fetch', { mode: 'no-cors' });
         words: WORDS[language],
         /** Shows a page of NERV, signed in; what it opens in a new tab is noted, not opened. */
         show: async (/** @type {string} */ path) => {
-          await page('Page.navigate', { url: 'about:blank' });
-          await page('Page.navigate', { url: `${origin}${path}#code=${await code()}` });
+          const to = `${origin}${path}#code=${await code()}`;
+          const here = await evaluate('location.origin + location.pathname + location.search');
+          if (here.startsWith(origin) && here !== `${origin}${path}`) {
+            // As a reader leaves: Page.navigate over DevTools at times never answers after a framed page, a plain one too.
+            await evaluate(`(window.left = false, location.href = ${JSON.stringify(to)}, 0)`);
+            await until(
+              `window.left === undefined && location.href.startsWith(${JSON.stringify(origin + path)})`,
+              20000,
+            );
+          } else {
+            await page('Page.navigate', { url: 'about:blank' });
+            await page('Page.navigate', { url: to });
+          }
           await until(`document.readyState === 'complete'`);
           await evaluate(`(window.tabs = [], window.open = (...a) => (window.tabs.push(a), null), 0)`);
         },
@@ -183,16 +213,13 @@ fetch('${away}/fetch', { mode: 'no-cors' });
           await until(`document.querySelector('.xterm-rows')?.textContent.includes('ready>')`, 30000);
           await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
         },
-        /** Clears the screen and prints `text` on it. */
+        still,
+        /** Clears the screen and prints `text` on it, and a mark of its own under it: the screen before has another. */
         prints: async (/** @type {string} */ text) => {
-          await say(`\x1b[2J\x1b[H${text}`);
-          const last = text
-            .replace(/\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[a-zA-Z]/g, '')
-            .trim()
-            .split(/\r?\n/)
-            .at(-1)
-            ?.slice(-12);
-          await until(`document.querySelector('.xterm-rows').textContent.includes(${JSON.stringify(last)})`, 10000);
+          const mark = `#${++printed}#`;
+          await say(`\x1b[2J\x1b[H${text}\r\n\r\n${mark}`);
+          await until(`document.querySelector('.xterm-rows').textContent.includes(${JSON.stringify(mark)})`, 10000);
+          await still();
         },
         /** A press with the key on the first `words` of the screen; of several, on the last that stands in one row. */
         press: async (/** @type {string | string[]} */ asked, modifiers = KEY) => {
@@ -340,28 +367,28 @@ test(
   { timeout: 240000 },
   async () => {
     await withPage('en', async (on) => {
-      const { page, evaluate, until, show, open, prints, press, say, home, typed, words, key, picture } = on;
+      const { page, evaluate, until, show, open, prints, press, say, home, typed, words, key, picture, still } = on;
       await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
       await show('/coding');
       await open();
       const target = `${home}/code/previews/rules-map/index.html`;
-      const shown = `${text('fv-path')} === 'code/previews/rules-map/index.html' && !!document.querySelector('[data-testid="fp-page"] iframe')`;
+      const shown = `${text('fv-path')} === 'code/previews/rules-map/index.html' && !!document.querySelector('[data-testid="fp-page"] iframe')?.offsetParent`;
       const back = async () => {
         await evaluate(`${of('fv-path')} && [...document.querySelectorAll('#tm-windows [role=tab]')][0].click()`);
         await until(`!!document.querySelector('.xterm-screen')?.offsetParent`);
+        // Out of sight it was 10 columns wide.
+        await still();
       };
       await until(`!!document.querySelector('.xterm-screen')?.offsetParent`);
-      const cols = await evaluate(`(() => {
-      const c = document.createElement('canvas').getContext('2d');
-      const row = document.querySelector('.xterm-rows');
-      c.font = getComputedStyle(row).font;
-      return Math.floor(document.querySelector('.xterm-screen').getBoundingClientRect().width / c.measureText('W').width + 0.01);
-    })()`);
-      assert.ok(cols > 20 && cols < target.length, `the path takes several rows of ${cols}`);
 
       await prints(`It is ready: ${target}, open it`);
+      const cols = await evaluate(`document.querySelector('.xterm-rows > div').textContent.length`);
+      assert.ok(cols > 20 && cols < target.length, `the path takes several rows of ${cols}`);
       await press(['/code/', 'previews', 'rules-map', '.html']);
       await until(shown, 15000);
+      const height = `document.querySelector('[data-testid="fp-page"] iframe').getBoundingClientRect().height`;
+      assert.ok((await evaluate(height)) > 400, 'a page has room on a phone');
+      await picture('phone-page');
       await back();
 
       // A whole screen of its own, the mouse taken, and its own line breaks behind two blanks, as Claude Code draws it.
@@ -461,7 +488,7 @@ test(
           `[...document.querySelectorAll('[data-testid="fv-how"] [role=tab]')].find((x) => x.textContent.trim() === '${name}').click()`,
         );
       await way(words.text);
-      await until(`${text('fv-code')}.includes('# The plan')`, 20000);
+      await until(`${text('fv-code')}.includes('onerror')`, 20000);
       await way(words.page);
       await until(`${heading} === 'The plan'`);
       // The line that the link names.
@@ -478,7 +505,7 @@ test(
 
 test('B-647: an HTML file shows as a page that reaches neither NERV nor the network', { timeout: 240000 }, async () => {
   await withPage('en', async (on) => {
-    const { evaluate, until, show, open, prints, press, words, outside, picture, id, call } = on;
+    const { evaluate, until, show, open, prints, press, words, outside, picture, id, call, page } = on;
     await show('/coding');
     await open();
     await evaluate(`addEventListener('message', (e) => e.data?.ran && (window.ran = e.origin)), 0`);
@@ -492,13 +519,18 @@ test('B-647: an HTML file shows as a page that reaches neither NERV nor the netw
       const frame = targetInfos.find(
         (/** @type {any} */ t) => t.type === 'iframe' && t.url.includes('/api/files/page'),
       );
-      if (!frame) return '';
+      // Chrome draws it in a process of its own, or not.
+      if (!frame) return JSON.stringify(await page('DOM.getDocument', { depth: -1, pierce: true }));
       const { sessionId } = await call('Target.attachToTarget', { targetId: frame.targetId, flatten: true });
-      return JSON.stringify(await call('DOM.getDocument', { depth: -1 }, sessionId));
+      try {
+        return JSON.stringify(await call('DOM.getDocument', { depth: -1 }, sessionId));
+      } finally {
+        await call('Target.detachFromTarget', { sessionId });
+      }
     };
-    for (let k = 0; k < 40 && !(await drawn()).includes('Rules map'); k++)
+    for (let k = 0; k < 40 && !(await drawn()).includes('Rules map 3'); k++)
       await new Promise((done) => setTimeout(done, 100));
-    assert.match(await drawn(), /Rules map/);
+    assert.match(await drawn(), /Rules map 3/);
     await picture('html');
     // Its script, its refresh and what it loads: nothing comes of them.
     await new Promise((done) => setTimeout(done, 2500));

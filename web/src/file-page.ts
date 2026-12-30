@@ -54,6 +54,13 @@ const AGAIN_MS = 2000;
     bx-document-view {
       flex: 1;
     }
+    /* On a phone the window is as high as what is in it, and a frame has no height of its own. */
+    @container terminals (max-width: 719.98px) {
+      bx-document-view {
+        flex: none;
+        block-size: 60svh;
+      }
+    }
   `,
 })
 export class FilePage {
