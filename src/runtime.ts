@@ -1544,6 +1544,7 @@ export class Runtime implements StoreApi {
         note: (sortieId, kind, payload) => this.chatController.note(sortieId, kind, payload),
         loop: (sortieId, request, steps, earlier, options) => this.loop(sortieId, request, steps, earlier, options),
         routes: () => this.routes(),
+        alone: () => this.chatController.alone(),
       });
     }
     return this._instrumentalityController;
