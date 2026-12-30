@@ -1,3 +1,4 @@
+import type { MachineView } from './looks-view.ts';
 import type { StoreApi } from './runtime.ts';
 import { checkRevisionSkew } from './build.ts';
 import type { DocumentStore } from './documents.ts';
@@ -29,7 +30,7 @@ export const pageLanguage = async (store: StoreApi, started = 'en'): Promise<str
 
 /** One area's routes, in the order server.ts tried them: true when this module answered. */
 export async function handleStatusRoutes(c: RouteContext): Promise<boolean> {
-  const { store, options, req, res, path, reply, body, statusUpdate, build, counters } = c;
+  const { store, options, req, res, url, path, reply, body, statusUpdate, build, counters } = c;
   if (req.method === 'GET' && path === '/api/status') {
     counters.statusPollCount += 1;
     const language = await pageLanguage(store, options.language);
@@ -45,19 +46,25 @@ export async function handleStatusRoutes(c: RouteContext): Promise<boolean> {
     });
   } else if (req.method === 'GET' && path === '/api/doctor') {
     const language = await pageLanguage(store, options.language);
+    const refresh = c.url.searchParams.get('refresh') === '1';
     reply(200, {
       name: 'NERV Agency',
       mode: 'local-core',
       build,
       revisionSkew: checkRevisionSkew(build),
       ...(options.base ? { base: options.base } : {}),
-      ...(await store.doctor()),
+      ...(await store.doctor(refresh ? { refresh: true } : undefined)),
       update: await statusUpdate(),
       remoteWorkers: 'not implemented',
       language,
       timeZone: options.timeZone ?? 'Europe/Rome',
       ...(options.native ? { runtimeId: options.native.auth.runtimeId, home: options.native.auth.home } : {}),
     });
+  } else if (req.method === 'GET' && path === '/api/machines') {
+    // F-256-T19: what the keeper of the machine last read of each base.
+    if (url.search) throw new Error('Unknown machines query.');
+    const { machines } = store as { machines?: () => MachineView[] | null };
+    reply(200, { machines: machines?.() ?? null });
   } else if (req.method === 'GET' && /^\/api\/photos\/([a-f0-9-]+)$/.test(path)) {
     const photoId = /^\/api\/photos\/([a-f0-9-]+)$/.exec(path)![1]!;
     const photos = (store as StoreApi & { photos?: PhotoStore }).photos;

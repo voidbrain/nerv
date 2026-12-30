@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T22",
+  "title": "The researcher also looks with no project in mind: a find that fits none goes to the solution's ideas, as \"No project yet\"",
+  "goal": "A good idea without a project has a place and reaches the owner, and is not forced into the nearest project",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30, on the researcher: \"would also find ideas without a task, like jf sebastian.. that is not per proj, correct?\" F-256-T16 built rounds for one project each; a find that fits none has nowhere to go",
+    "One researcher for the whole solution. Beside the rounds per project there is one with no project in mind: what is new that fits the solution or the owner's interests as our records already state them (areas, ideas, decisions), and that no project covers. Its searches are written beforehand and public, as those of the projects (src/research-topics.ts)",
+    "A find names one project, several, or none. \"None\" goes to the solution's ideas, which the Coordinator holds already (docs/ideas/README.md there, one row an idea): no new kind of document. The live index shows it as \"No project yet\"",
+    "A find with no project never opens a repository or a step by itself: it is an idea for the owner through Misato, with why and the hours. On his yes it becomes a project or a record, and the keepers' check for a yes with no step behind it watches that it does",
+    "Duplicates are looked for in all projects and in those ideas; the limits (tokens for a run, five finds) hold for the round as a whole",
+    "Failing test first: an invented find that fits no project lands in the solution's ideas, not in the nearest project and not nowhere"
+  ],
+  "dependsOn": [
+    "F-256-T21"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-30: the round and its outcome about 2 h, the row in the Coordinator and the live index about 2 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 4
+  },
+  "prs": [
+    {
+      "pr": 3079,
+      "note": "planned"
+    },
+    {
+      "pr": 3114,
+      "note": "step planned"
+    }
+  ]
+}

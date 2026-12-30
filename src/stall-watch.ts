@@ -5,6 +5,7 @@
  * The readers: green PRs through gh, the Harness lander's lock (merge-when-green, F-141-T01: every lander, a
  * session's or NERV's, holds it), and the Land and Add to train cards waiting on the owner. Plain TypeScript.
  */
+import type { RoleTimes } from './role-times.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -375,6 +376,8 @@ export const landerLockDir = (): string =>
   join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'merge-when-green');
 
 export interface StallSources {
+  /** F-256-T15: the last run of each role. */
+  roles?: () => Promise<RoleTimes>;
   db: DatabaseSync;
   graph: () => Promise<LiveIndexGraphView>;
   jobs: () => Promise<CodingJobSummary[]>;
@@ -426,6 +429,7 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     // No landings table yet.
   }
   const health = await s.health().catch(() => null);
+  const roles = (await s.roles?.().catch(() => null)) ?? (s.roles ? null : undefined);
   return {
     now,
     timeZone,
@@ -440,5 +444,6 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     health: health?.state === 'ready' ? health.projects : null,
     queues: s.queueHealth?.() ?? [],
     updater: s.updater?.() ?? null,
+    ...(roles === undefined ? {} : { roles }),
   };
 }

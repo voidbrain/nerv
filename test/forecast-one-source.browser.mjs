@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { pinClock } from './fixtures/clock.mjs';
 
 const CLOCK = pinClock();
@@ -56,6 +57,7 @@ test('the Timeline and the Backlog view land a record on the same capped day', {
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,
     nodes: [
+      ...measuredSteps(),
       // 8 h landed yesterday by no NERV job: it counts for Claude (owner 2026-12-14); at 80% of its week, 10 h a week.
       node(9, 8, { status: 'closed', state: 'done', closedOn: yesterday, actualHours: 8 }),
       ...[1, 2, 3, 4, 5, 6].map((n) => node(n, 4)),

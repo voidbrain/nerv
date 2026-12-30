@@ -6,7 +6,7 @@
  * per repository and per goal. Plain TypeScript, no framework.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { isoDay, stepHours, type Forecast } from './forecast.ts';
+import { isoDay, landsAt, stepHours, type Forecast } from './forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from './live-index.ts';
 
 export const BASELINE_REASONS = ['manual', 'reorder'] as const;
@@ -115,7 +115,7 @@ export function baselineItems(
     return {
       id: i.id,
       repo: n?.repo ?? i.id.split(':')[0]!,
-      end: isoDay(i.end),
+      end: isoDay(landsAt(i)),
       hours: n ? stepHours(n) : null,
       goal: inGoal.has(i.id) ? goal!.target : null,
     };

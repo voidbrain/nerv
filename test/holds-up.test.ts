@@ -256,7 +256,10 @@ test('F-275-T01: every hour is tried: the first that moves the date counts, thou
   // A made-up forecast that jumps: only 2 h longer (4 + 2) ends a day later.
   const jumpy = (list: readonly WorkGraphNode[]) => {
     const late = list.find((n) => n.id === 'alpha:A')!.remainingHours === 6 ? 24 * 3_600_000 : 0;
-    return { ...base, items: base.items.map((i) => ({ ...i, end: i.end + late, endHigh: i.endHigh + late })) };
+    return {
+      ...base,
+      items: base.items.map((i) => ({ ...i, workEnd: i.workEnd + late, workEndHigh: i.workEndHigh + late })),
+    };
   };
   const steps = lateRoom(nodes, jumpy, 'alpha:A', ['alpha:door']);
   let r = steps.next();

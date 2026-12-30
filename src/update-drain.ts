@@ -9,11 +9,12 @@ import {
   drainFor,
   drainStopped,
   drainUpdating,
-  liveRunningJobs,
+  drainWaitsFor,
   requestDrain,
 } from './eva-jobs.ts';
 import { unfinishedActions } from './ledger-queries.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { isHelper } from './live-helpers.ts';
 import { terminalEnds, type TerminalEnds } from './terminal-end.ts';
 import {
   agentJobsRunning,
@@ -219,7 +220,7 @@ async function wait(
   for (;;) {
     const state = using(open, (db) => ({
       mine: activeDrain(db)?.owner === process.pid,
-      jobs: liveRunningJobs(db),
+      jobs: drainWaitsFor(db),
     }));
     if (!state.mine) return cancelled(reason);
     if (!state.jobs.length) {
@@ -242,15 +243,21 @@ async function wait(
       state.jobs.map((j) => j.started),
     );
     const ids = state.jobs.map((j) => j.id);
+    const helpers = ids.some(isHelper);
     if (now().toISOString() > until) {
       release();
       return {
         ok: false,
+        // F-256-T18: a lander or a review is named as what it is: no coding job is behind it.
         reasons: [
-          `Coding jobs still marked running past their time limit: ${ids.join(', ')}. A drain never stops agent work, so it gives up; NERV starts coding jobs again.`,
+          helpers
+            ? `Still at work after the longest wait: ${ids.join(', ')}. An update never stops running work, so it gives up.`
+            : `Coding jobs still marked running past their time limit: ${ids.join(', ')}. A drain never stops agent work, so it gives up; NERV starts coding jobs again.`,
         ],
         recovery: [
-          `\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted. ${AGAIN[reason]} once none runs.`,
+          helpers
+            ? `Health shows it under Roles. ${AGAIN[reason]} once it has ended.`
+            : `\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted. ${AGAIN[reason]} once none runs.`,
         ],
       };
     }
@@ -352,7 +359,7 @@ async function actionsEnded(
             if (last.phase === 'jobs')
               return [
                 agentJobsRunning(
-                  using(open, liveRunningJobs).map((j) => j.id),
+                  using(open, drainWaitsFor).map((j) => j.id),
                   language,
                 ),
               ];

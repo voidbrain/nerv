@@ -4,14 +4,15 @@
   "parent": "B-598",
   "title": "A coding job in several steps keeps its plan with secrets hidden",
   "goal": "No secret stays readable in the plan of a coding job",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found while building B-598-T02 (#2861): a coding job given in several steps keeps its task and its steps as given in coding_job_plans and coding_job_steps, and what one step leaves for the next (handoff) as the agent wrote it, because it goes on from there after a restart",
     "Recommended way, the one of B-598-T01 and no new place for secrets: the tables get the task, the steps and the handoffs with secrets hidden, also one the owner gave in answer to a question (Ledger.hidesIn, B-598-T02); the real text stays in the service's memory while the job runs, and is let go when the job ends",
     "After a restart, a job whose plan had a secret hidden does not go on by itself and never gets the mark in its place: it says which step is next and that it has to be started again with the secret. A job without one goes on as before",
     "Rows written before are not changed (the owner question in the record covers them)",
     "Failing first: a test across the runner and the database, with an invented token and a bare one: no table holds it while the job runs, after its end and after a restart; each step still gets the real text; a plan without a secret resumes after a restart",
-    "Added by the review of 2026-12-27: what a job says at its end (last words, error, output) is in no table and in no message with the secret readable, for one step and for several; a job cut off in a step, or without its secret, is named once at NERV's start"
+    "Added by the review of 2026-12-27: what a job says at its end (last words, error, output) is in no table and in no message with the secret readable, for one step and for several; a job cut off in a step, or without its secret, is named once at NERV's start",
+    "2026-12-30, closed by a reader who did not build it: test/coding-job-steps.test.ts (20), test/package-card.test.ts (6), test/startup-tables.test.ts and test/queue-jobs-join.test.ts pass, run by this reader on main 2cc6feba9: no table holds the invented secret while the job runs, after its end and after a restart. What was written before is B-598-T05"
   ],
   "dependsOn": [
     "B-598-T02"
@@ -47,7 +48,7 @@
     "size": "medium",
     "estimate": "0 remaining",
     "basis": "Implemented 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -55,6 +56,10 @@
     {
       "pr": 2918,
       "note": "built"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

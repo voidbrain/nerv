@@ -89,7 +89,7 @@ export const readExistingPr: ExistingPrReader = (prUrl, repoPath) =>
 
 /**
  * F-191-T09: asks GitHub, just before the push, whether `branch` is the open PR's own branch: the card's URL is only
- * what was asked for. The PR is open, no draft and not from a fork, goes from `branch` to the card's base, and `remote`
+ * what was asked for. The PR is open, no draft (F-192-T04: but a job's own, which is one until it is approved) and not from a fork, goes from `branch` to the card's base, and `remote`
  * has that branch at the PR's head, so it is the PR's repository; the repository's default branch takes no push,
  * whatever its name. Without an answer nothing is pushed.
  */
@@ -119,7 +119,7 @@ export function refuseOtherBranch(
   const owner = (v.headRepositoryOwner as { login?: unknown } | null)?.login;
   if (v.url !== prUrl) refuse('is not the pull request GitHub answered with');
   if (v.state !== 'OPEN') refuse('is not open');
-  if (v.isDraft !== false) refuse('is a draft');
+  if (v.isDraft !== false && !(v.isDraft === true && branch.startsWith('coding/'))) refuse('is a draft');
   if (v.isCrossRepository !== false || owner !== prUrl.split('/')[3]) refuse("is not from the repository's own branch");
   if (v.headRefName !== branch) refuse(`is not the pull request of ${branch}`);
   if (v.baseRefName !== baseBranch) refuse(`does not go to ${baseBranch}`);

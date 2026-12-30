@@ -4,11 +4,12 @@
   "parent": "B-645",
   "title": "Failing test first: the cards of a row keep one height over a longer session line",
   "goal": "Your turn looks even on every day, and its test does not depend on the date",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first in test/workshop-turn-cards.browser.mjs, with a session line made longer by the test.",
     "Card, session line and paste text each share their height along a row (CSS subgrid in web/src/work-graph.ts).",
-    "2026-12-28, implemented. Left: CI, and a review by someone who did not build it"
+    "2026-12-28, implemented. Left: CI, and a review by someone who did not build it",
+    "2026-12-30, closed by a reader who did not build it: test/workshop-turn-cards.browser.mjs was read against every line of the acceptance and is green in the merge train's CI (run 52652589620); this reader ran no browser test"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -40,6 +41,10 @@
     {
       "pr": 2992,
       "note": "built and lands it, twenty-fourth group"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ]
 }

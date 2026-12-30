@@ -106,13 +106,13 @@ test('hover lights the connected lines: needed and waits, tagged in words', { ti
             .map((w) => tag.closest('[data-node-id]').dataset.nodeId + ' over ' + w.className + ' of ' + w.closest('[data-node-id]').dataset.nodeId);
         });
       })()`;
-      // The chat's button floats over whatever is scrolled under it, so it does not count.
+      // The chat's button, round in a square place, floats over whatever is scrolled under it, so it does not count.
       const hidden = `[...document.querySelectorAll('.wg-node-box [data-testid="wg-role"]')].flatMap((tag) => {
         tag.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
         const r = tag.getBoundingClientRect();
         return [[r.left + 4, r.top + 2], [r.right - 4, r.top + 2], [r.left + 4, r.bottom - 2], [r.right - 4, r.bottom - 2]]
           .map(([x, y]) => [x, y, document.elementFromPoint(x, y)])
-          .filter(([, , top]) => top !== tag && !top?.closest('.bx-chat-fab'))
+          .filter(([, , top]) => top !== tag && !top?.closest('bx-chat-popover'))
           .map(([x, y, top]) => tag.closest('[data-node-id]').dataset.nodeId + ' at ' + Math.round(x) + ',' + Math.round(y) + ' under ' + (top?.outerHTML.slice(0, 80) ?? 'nothing'));
       })`;
       for (const [width, height] of [

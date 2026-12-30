@@ -4,12 +4,13 @@
   "parent": "B-636",
   "title": "A date says \"at least\" when a missing estimate on any queue could move it",
   "goal": "A date says \"at least\" when a missing estimate on any queue could move it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: a step without an estimate on one queue, a later step placed there because of it; its date says \"at least\"",
     "Over invented graphs with 1 to 3 queues, no date without \"at least\" moves later when the missing estimates become real, and no promised hours of F-275-T01 are too high",
     "Dates that do not depend on a missing estimate stay without \"at least\": measure how many of them the change marks",
-    "2026-12-28, built in src/forecast.ts, src/forecast-nights.ts (the night queues' part, moved out), src/provider-allowance.ts and src/holds-up.ts; test/forecast-at-least.test.ts failing first. From a missing estimate on, \"at least\" holds for every queue a later step could have taken, for the owner's evenings, for a night queue and for a provider's weeks. Over 4000 invented graphs of each of nine kinds, no date without \"at least\" moves later (before: up to a third of them, in a night queue) and no promised hours are too many. Measured on the real plan of 894 open steps, which has no missing estimate: no date is marked. With 2 estimates taken out: 363 dates stay without \"at least\" and all hold; before, 489 did and 94 of them moved later"
+    "2026-12-28, built in src/forecast.ts, src/forecast-nights.ts (the night queues' part, moved out), src/provider-allowance.ts and src/holds-up.ts; test/forecast-at-least.test.ts failing first. From a missing estimate on, \"at least\" holds for every queue a later step could have taken, for the owner's evenings, for a night queue and for a provider's weeks. Over 4000 invented graphs of each of nine kinds, no date without \"at least\" moves later (before: up to a third of them, in a night queue) and no promised hours are too many. Measured on the real plan of 894 open steps, which has no missing estimate: no date is marked. With 2 estimates taken out: 363 dates stay without \"at least\" and all hold; before, 489 did and 94 of them moved later",
+    "2026-12-30, closed by a reader who did not build it: test/forecast-at-least.test.ts (11 tests) passes, run by this reader on main 2cc6feba9, over invented graphs with one to three queues"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,14 +34,18 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 1
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2927,
       "note": "built"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

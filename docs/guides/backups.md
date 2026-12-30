@@ -64,3 +64,22 @@ nerv backup decrypt /Volumes/Backup/nerv-backups/nerv-2026-11-14.sqlite.nbk \
 ```
 
 The command asks for the passphrase, checks the result and never overwrites a file. A changed, truncated or wrong-key copy is refused with nothing written. It does not touch the live database. Replace the live database only with the service stopped.
+
+## A backup that was never put back is not green
+
+Every hour the keeper of the machine reads the age of the last good backup of each data folder: NERV's own, and that of each registered Mac app that keeps data. Once a month it puts the newest backup of each back into an empty temporary folder, compares it with the backup (every table and its number of rows, or every byte), and removes the folder. The backup is only read; the live data is not touched. What it found is in **Health**, "Load, disk, backups and restores". A restore counts only while the backup it was tried on is still there with the same content.
+
+Try it now, or see what is due:
+
+```bash
+nerv backup drill --all
+```
+
+`"drillDays": 7` in the `backup` block of `config.json` tries it every week instead (1 to 365 days, default 30).
+
+NERV cannot open an encrypted copy: only you have the key. So it reminds you in Health when a copy was not put back within those days, or never. This restores one into a new empty folder and records the day:
+
+```bash
+nerv backup restore /Volumes/Backup/nerv-backups/nerv-2026-11-14.sqlite.nbk \
+  --key /Volumes/USB/nerv-backup-key.pem --target ~/restore-try
+```

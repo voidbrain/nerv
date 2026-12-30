@@ -76,6 +76,8 @@ import { AreasPanel } from './areas-panel.ts';
 import { QueuesPanel } from './queues-panel.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { PositionsArranger } from './positions-arranger.ts';
+import { readSideHidden, SIDE_KEY } from './side-sections.ts';
+import { PlannerPanel } from './planner-panel.ts';
 import { RunwayPanel } from './runway-panel.ts';
 import { SummaryPanel } from './summary-panel.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
@@ -105,15 +107,6 @@ const QUIET_COMMIT_MS = 15 * 60_000;
  * (`GET /api/live-index` and `GET /api/live-index/graph`). F-150: the Order view reorders the solution order in the
  * mirrored bricks sortable list; Save proposes it and opens the reorder PR behind the owner's Orange approval card.
  */
-const SIDE_KEY = 'nerv.workshop.sideHidden';
-function readSideHidden(): boolean {
-  try {
-    return localStorage.getItem(SIDE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
 @Component({
   selector: 'nerv-live-index-card',
   host: { '[class.page]': 'page()' },
@@ -126,6 +119,7 @@ function readSideHidden(): boolean {
     AreasPanel,
     QueuesPanel,
     PositionsArranger,
+    PlannerPanel,
     RunwayPanel,
     SummaryPanel,
     BxDraftBar,
@@ -382,6 +376,7 @@ function readSideHidden(): boolean {
           (retry)="retrySummary($event)"
         />
       } @else {
+        <nerv-planner-panel data-testid="li-planner" (openStep)="openFromSummary($event)" />
         <div role="status" aria-live="polite" data-testid="li-order-status">
           @switch (orderView()?.state) {
             @case (undefined) {
@@ -1603,6 +1598,8 @@ export class LiveIndexCard implements OnInit {
           /* not read: no step shows a queue */
         });
       this.graphView.set(shown);
+      if (shown.state === 'ready' && !filters)
+        this.forecastStore.measure(shown.graph.nodes, open ? 'reading' : undefined);
       this.graphFilters = filters;
       this.graphProblem.set('');
       if (open) void this.readDone(filters, read, open);
@@ -1636,6 +1633,7 @@ export class LiveIndexCard implements OnInit {
       if (read !== this.graphRead || d.state !== 'ready') return;
       const graph = mergeWorkGraphParts([open.graph, d.graph]);
       this.graphView.set({ ...open, graph, part: 'all' });
+      if (!filters) this.forecastStore.measure(graph.nodes);
       if (!this.filterTarget()) this.goals.set(graph.nodes.map((n) => ({ id: n.id, title: n.title })));
       ok = true;
     } catch {
@@ -1644,6 +1642,7 @@ export class LiveIndexCard implements OnInit {
       if (read === this.graphRead) {
         this.doneLoading.set(false);
         this.doneFailed.set(!ok);
+        if (!ok && !filters) this.forecastStore.measure(open.graph.nodes, 'failed');
       }
     }
   }

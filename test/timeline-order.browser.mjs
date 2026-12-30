@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
@@ -48,6 +49,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       version: 1,
       // One queue in placement order: core starts first and closes last, docs closes first.
       nodes: [
+        ...measuredSteps(),
         node(1, 'core', 1, { placement: 1, areaRank: 2 }),
         node(2, 'docs', 1, { placement: 2, areaRank: 3 }),
         node(3, 'misc-work', 1, { placement: 3, areaRank: 1 }),

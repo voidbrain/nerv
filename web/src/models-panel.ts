@@ -18,6 +18,7 @@ import { ChangeExplains } from './change-explains.ts';
 import { CloudRouteSection } from './cloud-route.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
+import { ModelRoute } from './model-route.ts';
 import { Session } from './session.ts';
 import { SubscriptionRouteSection, subscriptionOptions } from './subscription-route.ts';
 import { ThemeService } from './theme.ts';
@@ -72,14 +73,12 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
 }
 
 /**
- * F-161-T02: Settings panel for role models (Misato, Casper, Consultant) and specialist pilots.
- * Uses the grouped, filterable, sortable combobox over GET /api/models/catalogue, PUT /api/models,
- * and PATCH /api/pilots/:id/model (same validation as `nerv models set` and `nerv pilots`).
- * F-130-T40: with the old page's model settings (GET /api/models): Keep loaded, first replies, the cloud route, Ollama.
+ * F-161-T02: Settings panel for role models and specialist pilots (GET /api/models/catalogue, PUT /api/models,
+ * PATCH /api/pilots/:id/model). F-130-T40: Keep loaded, first replies, cloud route, Ollama. F-158-T03: routing graph.
  */
 @Component({
   selector: 'nerv-models-panel',
-  imports: [BxCard, BxCombobox, BxSelect, CloudRouteSection, SubscriptionRouteSection],
+  imports: [BxCard, BxCombobox, BxSelect, CloudRouteSection, ModelRoute, SubscriptionRouteSection],
   template: `
     <bx-card class="nerv-panel" flow [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
       <span bx-card-meta class="meta">
@@ -235,6 +234,7 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
             }
           </section>
         </div>
+        <nerv-model-route [refresh]="routingTick()" />
       }
     </bx-card>
   `,
@@ -311,7 +311,6 @@ export class ModelsPanel {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
-
   /** Why the models could not be read; empty once they were. */
   protected readonly unread = signal('');
   protected readonly loaded = signal(false);
@@ -322,12 +321,11 @@ export class ModelsPanel {
   protected readonly busy = signal('');
   protected readonly problem = signal('');
   protected readonly saved = signal(false);
-
+  protected readonly routingTick = signal(0);
   protected readonly ollamaWarning = computed(() => {
     const cat = this.catalogue();
     return cat && !cat.ollama.reachable ? (cat.ollama.error ?? cat.ollama.url) : '';
   });
-
   protected readonly statusText = computed(() => {
     const t = this.t();
     if (this.busy()) return t.mdlSaving;
@@ -538,6 +536,7 @@ export class ModelsPanel {
       })) as { pilots: PilotRow[] };
       this.pilots.set(res.pilots);
       this.saved.set(true);
+      this.routingTick.update((n) => n + 1);
     } catch (e) {
       this.problem.set(e instanceof Error ? e.message : 'Request failed');
       await this.refreshPilots();
@@ -596,6 +595,7 @@ export class ModelsPanel {
       this.catalogue.set(cat);
       this.setup.set(setup);
       this.explains.applyCloud(setup?.models?.cloud);
+      this.routingTick.update((n) => n + 1);
     } catch {
       // Keep the last known catalogue if refresh fails.
     }

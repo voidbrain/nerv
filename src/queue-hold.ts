@@ -8,6 +8,7 @@
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { DateLanguage } from './dates.ts';
 import type { QueueCause } from './queue-idle.ts';
+import type { QueueCauses } from './queue-status.ts';
 import { awaitsVerification } from './queues.ts';
 import type { BlockKind } from './workshop-runway.ts';
 
@@ -26,7 +27,7 @@ export const QUEUE_HOLD_STUCK_MS = 2 * 60 * 60_000;
 /** What NERV holds a queue on, and the kinds of wait behind it (review of #2000: each its own cause). */
 export interface NervHold {
   on: string[];
-  causes: QueueCause[];
+  causes: QueueCauses;
 }
 
 /** What one step waits on, and why, when it is outside this repository's agent work; null otherwise. */
@@ -59,17 +60,17 @@ export function nervHold(
   nodes: readonly WorkGraphNode[],
   queued: ReadonlySet<string> = new Set(),
 ): NervHold | null {
-  if (!steps.length) return null;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const on = new Set<string>();
-  const causes = new Set<QueueCause>();
+  const causes: QueueCause[] = [];
   for (const s of steps) {
     const h = heldOn(s, byId, queued);
     if (h === null) return null;
     on.add(h.on);
-    causes.add(h.cause);
+    if (!causes.includes(h.cause)) causes.push(h.cause);
   }
-  return { on: [...on], causes: [...causes] };
+  const [first, ...others] = causes;
+  return first ? { on: [...on], causes: [first, ...others] } : null;
 }
 
 /** The queue's wait while NERV holds it. */

@@ -11,7 +11,7 @@ import { outcomeReading } from '../src/keeper-outcomes.ts';
 import { cloneReadings, folderReading, keeperReaders } from '../src/keeper-readers.ts';
 import { finishedFolders } from '../src/finished-folders.ts';
 import { looksAt } from '../src/keeper-duties.ts';
-import type { Reading } from '../src/keeper.ts';
+import { type Reading } from '../src/keeper.ts';
 import { gitProject, run } from './fixtures/git-project.ts';
 
 const found = (r: Reading | undefined) => (r && 'found' in r ? r.found : assert.fail(`not read: ${JSON.stringify(r)}`));
@@ -169,6 +169,12 @@ test('F-258-T10: the steps on main that closed without real hours are a finding 
     );
   c.write('alpha', { ...project, ...files({}) });
   assert.match(found((await cloneReadings(c.root, 'alpha'))['real-hours'])[0]!.what, /5 of the 5 steps/);
+  const through = new Date().toISOString().slice(0, 10);
+  c.write('alpha', { 'docs/work/real-hours.json': JSON.stringify({ through }) });
+  assert.deepEqual(found((await cloneReadings(c.root, 'alpha'))['real-hours']), [], 'the project says why');
+  c.write('alpha', { 'docs/work/real-hours.json': 'not json' });
+  assert.ok(unread((await cloneReadings(c.root, 'alpha'))['real-hours']));
+  c.write('alpha', { 'docs/work/real-hours.json': null });
   c.write('alpha', files({ actualAgentHours: 1 }));
   assert.deepEqual(found((await cloneReadings(c.root, 'alpha'))['real-hours']), []);
 });

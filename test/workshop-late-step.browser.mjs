@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
@@ -75,7 +76,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const home = mkdtempSync(join(tmpdir(), 'nerv-late-home-'));
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
-        nodes,
+        nodes: [...measuredSteps(), ...nodes],
         edges: nodes.flatMap((n) =>
           n.dependsOn.map((from) => ({ from, to: n.id, crossRepo: from.split(':')[0] !== n.repo })),
         ),

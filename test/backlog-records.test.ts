@@ -103,8 +103,8 @@ describe('F-200-T01 backlog rows', () => {
   const day = Date.UTC(2026, 11, 14);
   const f: Forecast = {
     items: [
-      { id: 'alpha:F-001-T02', end: day, endHigh: day + 86_400_000, atLeast: false },
-      { id: 'alpha:B-002-T01', end: day - 86_400_000, endHigh: day, atLeast: true },
+      { id: 'alpha:F-001-T02', workEnd: day, workEndHigh: day + 86_400_000, atLeast: false },
+      { id: 'alpha:B-002-T01', workEnd: day - 86_400_000, workEndHigh: day, atLeast: true },
     ].map((i) => ({
       ...i,
       title: '',

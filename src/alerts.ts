@@ -215,6 +215,8 @@ export function seriousAtNight(producer: string, a: Pick<Alert, 'key' | 'level' 
       return true;
     }
     if (kind === 'feed') return a.level === 'bad';
+    // F-122-T08: timer:<id> and stuck:<actuatorId> (an output that may still be on) are serious at night.
+    if (kind === 'timer' || kind === 'stuck') return true;
     if (kind === 'agent') return false;
     return true;
   }

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { MACOS_NODE_TESTS, darwinOnlyTests, verdict } from '../tools/macos-node-tests.mjs';
+import { MACOS_NODE_TESTS, darwinOnlyTests, verdict } from '../tools/macos-node-list.mjs';
 
 // B-272-T03: the macOS job runs from native.yml (after merge to main, nightly, on request), every step every time.
 const workflow = readFileSync('.github/workflows/native.yml', 'utf8');
