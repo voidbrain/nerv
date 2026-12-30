@@ -77,7 +77,24 @@ function world(t) {
       encoding: 'utf8',
     });
   const read = (/** @type {string} */ p, /** @type {string} */ id) => JSON.parse(readFileSync(file(p, id), 'utf8'));
-  return { run, saved, read, folder, put, publish, db, ix };
+  /** A review of the saved proposal, as another agent leaves it. @param {object} [more] */
+  const review = (more = {}) => {
+    const p = JSON.parse(readFileSync(saved, 'utf8'));
+    const out = join(root, 'review.json');
+    const said = {
+      proposal: p.digest,
+      reader: 'Reviewer',
+      at: new Date().toISOString(),
+      verdict: 'agree',
+      findings: ['The five samples are of one kind.'],
+      largest: { relay: [4, 1] },
+    };
+    writeFileSync(out, JSON.stringify({ ...said, ...more }));
+    return out;
+  };
+  /** @param {string} project @param {string[]} more */
+  const write = (project, ...more) => run('--write', saved, '--repo', folder(project), '--by', 'Writer', ...more);
+  return { run, saved, read, folder, put, publish, db, ix, review, write };
 }
 
 test('F-258-T10: it says old and new hours for each project, from how many steps and where, with no record IDs', (t) => {
@@ -128,21 +145,54 @@ test('F-258-T10: --weekly makes one a week, not one a run', (t) => {
   assert.notEqual(JSON.parse(readFileSync(w.saved, 'utf8')).at, old.at);
 });
 
-test('F-258-T10: it is written only when somebody checked it, for steps that did not move, and keeps the baseline', (t) => {
+test('F-258-T10: it is written only with the review of somebody else, for steps that did not move, and keeps the baseline', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
-  const write = ['--write', w.saved, '--repo', w.folder('relay')];
-  assert.equal(w.run(...write).status, 2, 'nobody checked it');
-  const ran = w.run(...write, '--checked-by', 'Reviewer');
+  assert.equal(w.write('relay').status, 2, 'nobody checked it');
+  assert.equal(w.write('relay', '--checked-by', 'Reviewer').status, 2, 'a typed name is no review');
+  for (const [wrong, why] of /** @type {[object, RegExp][]} */ ([
+    [{ proposal: 'f'.repeat(64) }, /another proposal/],
+    [{ reader: ' writer ' }, /somebody else/],
+    [{ reader: '' }, /reader/],
+    [{ verdict: 'changes' }, /does not agree/],
+    [{ findings: [] }, /findings/],
+    [{ at: '2020-01-01T00:00:00.000Z' }, /older/],
+  ])) {
+    const ran = w.write('relay', '--review', w.review(wrong));
+    assert.equal(ran.status, 2);
+    assert.match(ran.stderr, why);
+  }
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4, 'nothing was written');
+  const ran = w.write('relay', '--review', w.review());
   assert.equal(ran.status, 0, ran.stderr);
   const { effort } = w.read('relay', 'B-002-T01');
   assert.deepEqual([effort.agentHours, effort.estimateAgentHours, effort.baselineAgentHours], [1, 1, 4]);
   assert.equal(effort.estimate, '1 h agent');
   assert.match(effort.basis, /New hours from closed steps \d{4}-\d\d-\d\d: 5 .*, checked by Reviewer/);
   assert.match(effort.basis, /; 4 h before,/, 'the live index reads the old figure here');
+  const { digest } = JSON.parse(readFileSync(w.saved, 'utf8'));
+  const kept = join(w.folder('relay'), 'docs/work/hours-reviews', `${digest.slice(0, 12)}.json`);
+  const said = JSON.parse(readFileSync(kept, 'utf8'));
+  assert.deepEqual(
+    [said.proposal, said.reader, said.writer],
+    [digest, 'Reviewer', 'Writer'],
+    'it lands with the hours',
+  );
   w.put('lamp', 'B-001-T01', 'planned', 7);
-  w.run('--write', w.saved, '--repo', w.folder('lamp'), '--checked-by', 'Reviewer');
+  assert.equal(w.write('lamp', '--review', w.review({ largest: { lamp: [6, 3.75] } })).status, 0);
   assert.equal(w.read('lamp', 'B-001-T01').effort.agentHours, 7, 'somebody estimated it again since');
+});
+
+test('F-258-T10: more than a quarter of the hours changes only when the review names both figures of that project', (t) => {
+  const w = world(t);
+  w.run('--save', w.saved);
+  for (const largest of [undefined, {}, { lamp: [6, 3.75] }, { relay: [4, 2] }]) {
+    const ran = w.write('relay', '--review', w.review({ largest }));
+    assert.equal(ran.status, 2);
+    assert.match(ran.stderr, /4 h.*1 h/);
+  }
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
+  assert.equal(w.write('relay', '--review', w.review()).status, 0);
 });
 
 test('F-258-T10: more hours than before wait for the owner', (t) => {
@@ -150,10 +200,10 @@ test('F-258-T10: more hours than before wait for the owner', (t) => {
   w.db.exec("UPDATE coding_runs SET started = '2020-03-10T08:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
   const ran = w.run('--save', w.saved);
   assert.match(ran.stdout, /for the owner/i);
-  const write = ['--write', w.saved, '--repo', w.folder('relay'), '--checked-by', 'Reviewer'];
-  w.run(...write);
+  const review = w.review({ largest: { relay: [4, 5] } });
+  assert.equal(w.write('relay', '--review', review).status, 0);
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
-  w.run(...write, '--owner-said-yes');
+  w.write('relay', '--review', review, '--owner-said-yes');
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 5);
 });
 
@@ -161,8 +211,16 @@ test('F-258-T10: it writes nothing while the live index cannot say what the hour
   const w = world(t);
   w.run('--save', w.saved);
   w.ix.exec('ALTER TABLE step_hours DROP COLUMN hours_before');
-  const ran = w.run('--write', w.saved, '--repo', w.folder('relay'), '--checked-by', 'Reviewer');
+  const ran = w.write('relay', '--review', w.review());
   assert.equal(ran.status, 2);
   assert.match(ran.stderr, /live index/);
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
+});
+
+test('F-258-T10: a project the live index counts and has no clone of is an error, not a shorter proposal', (t) => {
+  const w = world(t);
+  w.ix.exec("INSERT INTO step_hours VALUES('kettle','B-001-T01',NULL)");
+  const ran = w.run('--save', w.saved);
+  assert.equal(ran.status, 2);
+  assert.match(ran.stderr, /kettle/);
 });
