@@ -2,7 +2,7 @@
   "version": 1,
   "id": "B-099-T03",
   "parent": "B-099",
-  "title": "Owner setup on NERV-01: the _nervjob user, the shared folder and the sudo rule",
+  "title": "Owner: paste three blocks in Terminal, with your password, 15 minutes: a user account for NERV's jobs",
   "goal": "The owner runs a copy-paste procedure once, with admin rights, and its expected result shows",
   "status": "planned",
   "acceptance": [

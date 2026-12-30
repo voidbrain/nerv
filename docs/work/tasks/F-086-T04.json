@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-086-T04",
   "parent": "F-086",
-  "title": "Owner check with the owner's account",
+  "title": "Owner: connect your Gmail, search, and send one draft to yourself, 30 minutes",
   "goal": "The connector works on the real mailbox",
   "status": "planned",
   "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-accounts",

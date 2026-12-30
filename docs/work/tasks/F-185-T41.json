@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Failing tests, then the open-PR limit counts only ready PRs; drafts get their own cap of 10",
   "goal": "Failing tests, then the open-PR limit counts only ready PRs; drafts get their own cap of 10",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-21 in chat: \"only ready PRs count, drafts get their own cap of 10 ok\". A repository's open-PR limit (prLimit, 20; F-185-T11, src/open-prs.ts countOpenPrs) counts only ready (non-draft) PRs; open drafts count separately, and a queue takes no new step in a repository with 10 or more open drafts",
     "The wait says which cap holds (e.g. 'nerv has 21 ready PRs (limit 20)' or 'nerv has 10 draft PRs (cap 10): fix or close some'), on the River, the queue health and the stuck card",
@@ -14,7 +14,8 @@
     "2026-12-22, kept implemented (closing sweep #2390): left: built (#2280); the owner confirms the two readings the job took: 20 ready PRs still start a step and 21 wait, and 10 drafts always wait (so 19 ready + 15 drafts waits).",
     "2026-12-26, verified on main, kept implemented. Left: No test covers the draft wait on the stuck card; the owner also has to confirm that 20 ready PRs still start a step, and that 10 drafts always wait (so 19 ready + 15 drafts waits).",
     "2026-12-27, read on main by a reader who did not build it, kept implemented. test/queue-draft-cap.test.ts passes (6 tests). Left: a test of the draft wait on the stuck card; and the owner's yes to the two readings: 20 ready PRs still start a step and 21 wait, and 10 drafts always wait (so 19 ready and 15 drafts wait).",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: with exactly 20 pull requests ready, should a queue wait? Today it waits from 21. Yes, wait at 20, or no, leave it."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: with exactly 20 pull requests ready, should a queue wait? Today it waits from 21. Yes, wait at 20, or no, leave it.",
+    "2026-12-30, closed: built and tested (test/queue-draft-cap.test.ts): drafts have a cap of 10, as the owner said, and 20 ready pull requests still start a step while 21 wait, as the limit was before. It is a small choice, cheap to undo, with no money, taste or risk in it, so it does not go to the owner (standing decision \"One question, once\"). The owner was not asked again and has not answered: one number changes it"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,11 +33,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",

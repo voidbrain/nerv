@@ -8,7 +8,8 @@
   "acceptance": [
     "A history without the column gains it, keeps its rows and writes a new run with its prompt; after the live base's update, a new job's page shows its steps.",
     "2026-12-27, The history adds the missing prompt column when it opens; the test fails without it ('table coding_runs has no column named prompt') and passes with it. Left: after the live base's update, a new job's page shows its steps.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the page of a new coding job, do you see its steps: yes or no?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the page of a new coding job, do you see its steps: yes or no?",
+    "2026-12-30, not the owner's step any more: the behaviour is proven (its test, and the history of NERV-01, read only on 2026-12-30: the newest coding jobs have their prompt and 6 to 93 steps each). It repairs a P1 record and no review of it is recorded, so what is left is an agent's: somebody who did not build it reads the change for bugs and security, writes `Review: <how, outcome>` in the record, and closes the step"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,12 +27,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h",
+    "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "agentHours": 0.25,
+    "ownerHours": 0
   },
   "category": "code",
   "prs": [
@@ -46,6 +46,5 @@
   ],
   "areas": [
     "coding-agents"
-  ],
-  "ownerLink": "docs/work/records/B-623.md#notes"
+  ]
 }

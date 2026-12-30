@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-172-T08",
   "parent": "F-172",
-  "title": "Owner: allow loopback packet capture without sudo",
+  "title": "Owner: paste one command with your password, then log out and in, 5 minutes: tests may read this Mac's own traffic",
   "goal": "The agent can capture loopback traffic without sudo",
   "status": "planned",
   "acceptance": [

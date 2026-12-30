@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Files window: open a terminal or a project from the tree, drag a file onto a terminal",
   "goal": "Files window: open a terminal or a project from the tree, drag a file onto a terminal",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Cut from F-174-T13 on 2026-12-24.",
     "\"Open a terminal here\" on any folder of the tree (F-174-T02's terminal, under the guard of F-174-T29)",
@@ -19,7 +19,8 @@
     "2026-12-27, repairs after the security review, tests committed failing first: the check between the processes takes a window's `within` (one such window had stopped the saving of all of them); a long label is cut in the middle to 200 characters, so a deep folder opens; a path over 1000 characters is refused with 400 in true words; src/terminals.ts compares paths without capitals, as src/files.ts does. No terminal opens from a folder of another computer (F-174-T26)",
     "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. test/terminals.test.ts passes and the points of the security review are repaired with their tests. Left, one line: the owner's ok was to a folder that he picks once and NERV keeps as a place of its own (docs/decisions/coding-remote-hosts.md, section 1); built is a terminal in any folder the tree shows. Either that is built, or he says that this is enough.",
     "2026-12-29 (Q-01, batch 433, branch coding/f-174-t66-dbb541e4): verify and close read; PR #2631 and the later repairs are on main with their tests. Kept implemented, not closed: the one item left is the owner's, whether a terminal in any folder the tree shows is enough or a picked folder kept as a place of its own is to be built (docs/decisions/coding-remote-hosts.md, section 1).",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: you can open a terminal in any folder of the tree. Is that enough? If not, a folder you pick is also kept as a place of its own."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: you can open a terminal in any folder of the tree. Is that enough? If not, a folder you pick is also kept as a place of its own.",
+    "2026-12-30, closed: answered. The owner had already said yes to a folder that is picked once and kept as a place (docs/decisions/coding-remote-hosts.md, section 1), so it is work and no question: it is in F-174-T47, which opens any folder the owner picks. What this step built is on main with its tests and its security review"
   ],
   "dependsOn": [
     "F-174-T04",
@@ -59,11 +60,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h owner",
-    "basis": "Its share of the 6 h estimated for F-174-T13 on 2026-12-14, cut in three on 2026-12-24. Not a measurement. Built 2026-12-27; what remains is the independent security review and the picture.",
+    "estimate": "0 remaining",
+    "basis": "Its share of the 6 h estimated for F-174-T13 on 2026-12-14, cut in three on 2026-12-24. Not a measurement. Built 2026-12-27; what remains is the independent security review and the picture. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",

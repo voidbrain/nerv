@@ -2,14 +2,15 @@
   "version": 1,
   "id": "F-174-T06",
   "parent": "F-174",
-  "title": "Owner: live coding in NERV instead of herdr",
+  "title": "Owner: try the Coding page on the Mac, 30 minutes: terminals, a dropped file, one password",
   "goal": "The owner confirms the replacement works",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "After `nerv update`: open two terminals, snap them side by side, drag a file onto one. Expected: they snap without overlap, the path appears quoted, and the layout comes back after a reload; reply \"terminals ok\" or what is wrong",
     "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f174-t06-terminals.md",
-    "2026-12-30, the owner in chat: \"next step in adoption (skipping herdr)\": herdr is skipped. So nothing is compared with it or taken over from it here; the look at NERV's own terminals stays, because \"Go on in a terminal\" (F-192-T14) uses them"
+    "2026-12-30, the owner in chat: \"next step in adoption (skipping herdr)\": herdr is skipped. So nothing is compared with it or taken over from it here; the look at NERV's own terminals stays, because \"Go on in a terminal\" (F-192-T14) uses them",
+    "2026-12-30, the one sitting on the Coding page: what other steps asked about it is here. (1) Two terminals side by side, a file dropped on one, reload. (2) The three tries of docs/acceptance/coding-owner-checks.md; the owner has worked without the guard and in an own window since 2026-12-29, so only what is wrong there (F-174-T90). (3) The rules of the terminals, docs/decisions/web-terminals.md, section 2: ok, or what to change (F-174-T90, F-174-T84). (4) One invented database password saved and removed, docs/acceptance/f174-t97-keychain.md; a repair of it comes before F-174-T80 closes (F-174-T97). (5) Windows that move over the whole page: fine? docs/design/F-174-T75/built-side-1440.png (F-174-T75). (6) May the Git window bring main up to date in a project's own folder, only when nothing there would be lost? Until a yes it refuses (F-174-T16)"
   ],
   "dependsOn": [
     "F-174-T04",
@@ -54,13 +55,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h agent, 0.25 h owner",
+    "estimate": "0.5 h owner",
     "basis": "Owner check.",
-    "reviewed": "2026-12-03",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0.5,
     "ownerKind": "procedure"
   },
   "category": "owner-check",
@@ -81,5 +82,27 @@
       "note": "the owner's answers of 2026-12-30"
     }
   ],
-  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-browser"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-coding",
+  "relates": [
+    {
+      "step": "F-174-T90",
+      "kind": "supersedes",
+      "why": "its tries and its page are in the same sitting"
+    },
+    {
+      "step": "F-174-T97",
+      "kind": "supersedes",
+      "why": "the password is tried in the same sitting"
+    },
+    {
+      "step": "F-174-T75",
+      "kind": "supersedes",
+      "why": "its pictures are looked at in the same sitting"
+    },
+    {
+      "step": "F-174-T16",
+      "kind": "supersedes",
+      "why": "its one question is asked in the same sitting"
+    }
+  ]
 }

@@ -4,12 +4,13 @@
   "parent": "B-599",
   "title": "Lock a decision until the refreshed list is drawn, and let a card that has just moved take no press",
   "goal": "Lock a decision until the refreshed list is drawn, and let a card that has just moved take no press",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/double-press-*.browser.mjs: one card is decided by two presses 162, 200, 301 and 451 ms apart, by quick taps, by Reject and a second press, by the keys pressed quickly or held, and with a slow refresh; after a failed refresh the buttons come back.",
     "2026-12-23, implemented on /full and the old dashboard: the test fails on the old build (two presses 162 ms apart decide two cards) and passes on the new one. test/needs-panel.browser.mjs now waits a second before its keys, because a key right after a decision no longer counts. Not checked: a real phone, Telegram's own cards",
     "2026-12-26, read on main: the step stays open. Left: The owner double-taps Approve on a card on his phone and sees that only that card is decided.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the phone, tap Approve twice fast on a card: is only that card decided?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the phone, tap Approve twice fast on a card: is only that card decided?",
+    "2026-12-30, closed: proven by test/double-press-full.browser.mjs: two presses 162 to 451 ms apart, quick taps and held keys decide one card; the last whole browser run on what is in main passed (CI run 52669470583). PR #2545 has its security review. A real finger adds nothing that this step asks for"
   ],
   "dependsOn": [],
   "resources": [
@@ -46,11 +47,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",

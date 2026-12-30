@@ -15,7 +15,8 @@
     "2026-12-18 (closing sweep #1920), kept implemented: #1825, #1827, #1835 merged on green CI; left: the owner check, one common change seen on two bases.",
     "2026-12-26, verified on main, kept implemented. Left: Change one common setting on the main base and see it arrive on a second real base.",
     "2026-12-27, read on main by a reader who did not build it, kept implemented. test/common-settings.test.ts passes (12 tests). The live main base has never sent a common setting (its table is empty, read only). Left, for the owner: change one common setting on the main base and see it arrive on a second real base.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: change one common setting on the main base: does it arrive on a second base?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: change one common setting on the main base: does it arrive on a second base?",
+    "2026-12-30, not the owner's turn yet: the change reaches a second base in test/common-settings.test.ts, and the second computer for a real one is put aside for now (\"yes\", 2026-12-30, F-263-T10). Looked at again on 2027-06-30, or sooner when it is there"
   ],
   "dependsOn": [
     "F-110-T04"
@@ -89,5 +90,6 @@
       "note": "read, stays open"
     }
   ],
-  "ownerLink": "docs/work/records/F-110.md#notes"
+  "ownerLink": "docs/work/records/F-110.md#notes",
+  "notBefore": "2027-06-30"
 }

@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Coding page: git panel for a project (status, fetch, pull, push, branches, commit)",
   "goal": "Coding page: git panel for a project (status, fetch, pull, push, branches, commit)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-15 in chat, after the file viewer and editor: \"git? fetch, push, pull, branches..\"",
     "Per repository or worktree: status (changed files, ahead and behind), fetch, pull (fast-forward only), commit of chosen files with a message, push of the current branch, create and switch branches, new worktree from origin/main; beside the F-174-T08 git graph. The same rules as agents, enforced by NERV and by the push guard: no push to main, no force-push, no history rewrite; the primary checkouts stay on main and ~/.nerv-app is never touched; pull/push errors and conflicts shown in words with \"open a terminal here\". Bricks first; a join test across the git calls and the panel; browser test with axe",
@@ -14,7 +14,8 @@
     "2026-12-27, after a security review, each point with its failing test first (test/git-panel-limits.test.ts): a project whose own settings hold any but known plain ones is refused; git does not work in a submodule; only known kinds of address are asked; a pull ignores merge options; no link anywhere in what git writes; git's words show only an address's host; a branch that stands for another is not offered",
     "Open question for the owner, 2026-12-27, not answered by the builder: \"May the Git window pull `main` in a project's own checkout (fast-forward only)? Until the owner answers it refuses.\"",
     "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. test/git-panel.test.ts, test/git-panel-limits.test.ts and test/git-routes.test.ts pass; test/git-window.browser.mjs is green in that main's CI. Left, for the owner: the question above, whether the Git window may pull main in a project's own checkout.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: may the Git window update main in a project's own folder, only when nothing there would be lost? Yes or no."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: may the Git window update main in a project's own folder, only when nothing there would be lost? Yes or no.",
+    "2026-12-30, closed: joined into F-174-T06, which asks the owner once for everything on that page or device. Built, tested and reviewed. The Git window keeps refusing to pull main there until he says yes"
   ],
   "dependsOn": [
     "F-174-T13"
@@ -48,11 +49,11 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",

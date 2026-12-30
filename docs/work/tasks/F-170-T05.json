@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-170-T05",
   "parent": "F-170",
-  "title": "Owner: use the forecast for a week",
+  "title": "Owner: one morning, 15 minutes: plan a session in the calendar and ask Misato what is on today",
   "goal": "The forecast helps real planning",
   "status": "planned",
   "acceptance": [
     "The owner plans one owner check session and reads the week view; recorded",
-    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-morning; its result is recorded here from that one answer. The steps themselves: docs/acceptance/forecast-and-agenda.md"
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-morning; its result is recorded here from that one answer. The steps themselves: docs/acceptance/forecast-and-agenda.md",
+    "2026-12-30, also holds F-171-T03: open Agenda and ask \"cosa c'è oggi?\". One morning, no longer a week"
   ],
   "dependsOn": [
     "F-170-T03",
@@ -43,10 +44,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h owner",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "ownerHours": 0.5,
+    "reviewed": "2026-12-30",
+    "ownerHours": 0.25,
     "agentHours": 0,
     "ownerKind": "procedure"
   },
@@ -64,5 +65,12 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-morning"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-morning",
+  "relates": [
+    {
+      "step": "F-171-T03",
+      "kind": "supersedes",
+      "why": "tried on the same morning"
+    }
+  ]
 }

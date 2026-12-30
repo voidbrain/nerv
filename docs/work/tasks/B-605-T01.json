@@ -4,7 +4,7 @@
   "parent": "B-605",
   "title": "Only a whole command of the open cooking session skips the yes; Speak stops the reading aloud",
   "goal": "No spoken sentence runs without the owner's yes, but for the commands of the cooking session he has open",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Tests first, failing without the change: the review's sentences and four more, in English and Italian, wait for the yes with no session and with one open; a cooking command waits too when nothing cooks in that conversation (test/voice.test.ts, through POST /api/voice/confirm and a real session).",
     "The open session answers for itself (`handsFree` of the cooking pack, `src/cooking-session.ts`): starting a recipe keeps the yes, as its name is free text (F-083-T08 let it run at once), and \"ready\" skips it only while a step's timer waits.",
@@ -12,7 +12,8 @@
     "Speak stops the reading aloud before the microphone opens, and an answer that comes while it is open is not read (test/home-voice.browser.mjs). The old dashboard at /dashboard/ has no microphone and no voice.",
     "Not checked: a real microphone and a real voice.",
     "2026-12-26, read on main: the step stays open. Left: The owner cooks a step by voice on Home: 'next step' runs with no yes, another sentence asks, and Speak silences NERV's voice.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: while you cook on Home by voice: does \"next step\" run with no yes, does any other sentence ask, and does Speak silence the voice?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: while you cook on Home by voice: does \"next step\" run with no yes, does any other sentence ask, and does Speak silence the voice?",
+    "2026-12-30, closed: joined into F-007-T05, which asks the owner once for everything on that page or device. The rule itself is proven (test/voice.test.ts, test/home-voice.browser.mjs) and PR #2602 has its security review; only a real voice is left"
   ],
   "dependsOn": [],
   "resources": [
@@ -47,11 +48,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",

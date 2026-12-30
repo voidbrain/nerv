@@ -4,14 +4,15 @@
   "parent": "F-270",
   "title": "Review ci-audit's source, then run it read-only on NERV and rank the findings",
   "goal": "Review ci-audit's source, then run it read-only on NERV and rank the findings",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The skill's source and script are reviewed (docs/agents/skills.md) before any run; a read-only run gives a ranked list with minutes; each fix worth doing is a step in its owning record, and the skill is kept or dropped with a reason.",
     "2026-12-23, implemented: source and script read in full before the run; a read-only run over 298 runs gives the ranked list (docs/evaluations/2026-12-23-ci-audit-trial.md). Worth building: B-486-T03. The skill is dropped, not installed, with its reasons on that page. The largest cost, pull requests that run everything, is a choice between three options and waits for the owner",
     "2026-12-26, read on main: the step stays open. Left: The owner chooses between options A, B and C on that page for pull requests that run every check.",
     "2026-12-27, measured again over 48 hours for NERV and Bricks (docs/evaluations/2026-12-27-ci-load.md): full runs on pull requests are still the largest cost, 59% of NERV's minutes. Nothing safe was left to build: both repositories already cancel outdated runs and test no commit twice. The owner's choice between A, B and C stays open, with six more proposals; recommended first are fuller trains in NERV and trains in Bricks, which test the same in fewer runs",
     "2026-12-27, corrected after building and replaying: the lander's wait for a second PR saves no run in those 48 hours, and trains in Bricks save 159 minutes by the lander itself (bricks:B-084-T28). Trains are small because each lander is given few PRs; one lander per repository with the whole list is now recommended first",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: which way for the checks: leave them as they are, first one lander with the whole list (advised), or every pull request runs only what it touches and the rest runs at landing?"
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: which way for the checks: leave them as they are, first one lander with the whole list (advised), or every pull request runs only what it touches and the rest runs at landing?",
+    "2026-12-30, closed: overtaken. The way advised first, one lander for each project with the whole list, is built: NERV runs it itself (F-192-T06, the owner, 2026-12-30). Everything is still tested in full. Running less on a pull request stays an idea on docs/evaluations/2026-12-27-ci-load.md; nobody chose it"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,12 +33,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "estimateAgentHours": 1.5,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "evaluation",

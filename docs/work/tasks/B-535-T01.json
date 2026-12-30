@@ -4,7 +4,7 @@
   "parent": "B-535",
   "title": "The now line stays where it is while each read arrives and on every refresh",
   "goal": "The now line stays where it is while each read arrives and on every refresh",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing browser test first (test/workshop-river-steady.browser.mjs): each of the River's reads is held in turn, then a refresh brings a new landed train and one more waiting PR; the now line moves by at most 1 px, at 1440 and 390 px. Seen failing 2026-12-22: 106 px (queue-batches), 364 and 294 px (landing-zone), 75 px (refresh)",
     "The past always stands above the now line, with no button to open it, and is loaded as it is needed without moving the now line; what reads it still works: the served lanes, the ticks of finished batches, the carry links",
@@ -18,7 +18,8 @@
     "2026-12-24, pinned next-1a68636, the 🧱 Bricks build that holds bricks#664. All workshop-river browser tests and workshop-landing-jobs pass on it in Chrome. Measured in NERV's built River with 120 trains at 1440 and 390 px, wheel up and down while the past arrives and on a refresh: in the Safari 27.2 engine no jump; in the 18.5 engine none in any animation frame, but a wheel step within about 5 ms of the drawing leaves a wrong place between two frames, put right by the next one, and whether a screen shows it is not known. A real touch gesture in Chrome goes as far as the finger, within 2 px. In WebKit the past is drawn only once the wheel or finger has rested 0.2 s, so until then a scroll up on the first load does not move, and a single step close to the drawing can be lost. Touch in WebKit was only made-up touch events",
     "2026-12-26, read on main: the step stays open. Left: Open the live River on the computer and on the iPhone: the past stands above now, and scrolling while it loads does not jump.",
     "2026-12-27: the pinned 🧱 Bricks build holds B-096-T04, the refresh near the River's end that could still move it in WebKit; tested there, not in NERV. Left, unchanged: the owner's look at the live River on the computer and on the iPhone.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the computer and on the iPhone, does the now line of the River stay where it is while the page refreshes: yes or no?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the computer and on the iPhone, does the now line of the River stay where it is while the page refreshes: yes or no?",
+    "2026-12-30, closed: proven by test/workshop-river-steady.browser.mjs and workshop-river-past.browser.mjs: the line moves by at most 1 px while each read arrives and on a refresh, at 1440 and 390 px; the last whole browser run on what is in main passed (CI run 52669470583). In WebKit the same is tested in 🧱 Bricks (river-past, river-past-scroll). The flick on a real iPhone is asked once, in 🧱 Bricks:B-096"
   ],
   "dependsOn": [
     "F-238-T04",
@@ -50,11 +51,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h left: built",
-    "basis": "Built 2026-12-23. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-23. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",

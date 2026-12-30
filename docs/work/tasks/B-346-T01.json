@@ -4,7 +4,7 @@
   "parent": "B-346",
   "title": "Measure why the River opens slowly, then fix it within a budget",
   "goal": "Measure why the River opens slowly, then fix it within a budget",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Measure first, committed as evidence: time from switching to River to its first painted batch card and to idle, beside Graph and Timeline on the same index, with a profile naming the slow parts (forecast, pool grouping, bx-river layout, line routing from Bricks B-049, calendar); then a budget test committed failing first (River ready within the same budget as Graph, or a measured target) and the fix; re-measure after Bricks 0.28.0's routing",
     "2026-12-12 (Queue A batch 46), Bricks 0.28.0 adopted and re-measured (numbers in docs/work/records/B-346.md): on current main the batch 45 slowness no longer reproduces, so the budget test could not be committed failing first: test/workshop-river-budget.browser.mjs (River ready within twice the Timeline's time plus 50 ms, median of three switches, the live index's shape) passes on 0.27.0 and on 0.28.0 and stays as a guard. Left: the owner's look on the live index after the update (open the Workshop, Timeline then River).",
@@ -14,7 +14,8 @@
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the owner decision on accepting the guard is pending, and the guard fails on 🧱 Bricks 0.30.0 (🧱 Bricks:B-053)",
     "2026-12-22 (sweep #2391), kept implemented: missing: the time the River takes to open on the live index, and the owner's call on the budget (note of 2026-12-15).",
     "2026-12-26, read on main: the step stays open. Left: Open the live Workshop, switch from Timeline to River, and say whether it opens fast enough and whether the budget of three times the Timeline stays.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the Workshop, press Timeline and then River: does the River open fast enough for you?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the Workshop, press Timeline and then River: does the River open fast enough for you?",
+    "2026-12-30, closed: answered. The owner set the budget on 2026-12-14 (\"b and a\", docs/work/records/B-346.md): three times the Timeline plus 50 ms. test/workshop-river-budget.browser.mjs holds the River to it; the last whole browser run on what is in main passed (CI run 52669470583). Making it cheaper is 🧱 Bricks:B-056"
   ],
   "dependsOn": [
     "bricks:B-049-T01"
@@ -34,11 +35,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",

@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-192-T10",
   "parent": "F-192",
-  "title": "Owner: Misato for the daily work, with your subscription, and the terminal only when you want it",
+  "title": "Owner: read one page, 10 minutes: Misato does the daily work with your Claude subscription. Yes, or what to change",
   "goal": "The way from the terminal to Misato is decided before anything is built",
   "status": "planned",
   "acceptance": [

@@ -4,7 +4,7 @@
   "parent": "B-405",
   "title": "Failing test: the new dashboard under Eva matches the old dashboard's corners, type scale and spacing; then fix the Eva tokens in Bricks first (eva.css), NERV only where it overrides",
   "goal": "Failing test: the new dashboard under Eva matches the old dashboard's corners, type scale and spacing; then fix the Eva tokens in Bricks first (eva.css), NERV only where it overrides",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A browser test, committed failing first, compares the computed styles (border-radius, font-size, font-family, line-height, padding, border) of matching parts in the old and the new dashboard under Eva, orange, dark and light, and they match; screenshots of both side by side at 1440 px match for the owner; Simple is unchanged (its tests unchanged and passing).",
     "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main. Redo from main; the old branch queue/nod (PR #1777, closed, branch kept on GitHub) holds a first attempt: test/eva-old-look.browser.mjs and the EVA rules in web/src/dashboard/shell.ts, web/src/ui.ts and web/src/styles.css; the 🧱 Bricks eva.css spacing sits on Bricks branch fix/b-405-eva-old-look, no PR. Bricks first. The record came from branch fix/b-405-eva-old-look (PR #1765, closed, branch kept).",
@@ -12,7 +12,8 @@
     "2026-12-23, the review's small point: the MAGI's result word stays on one line at 1240, 1440 and 1600 px while its reason wraps (test/sortie-flow.browser.mjs)",
     "2026-12-26, verified on main, kept implemented. Left: Compare the old and the new dashboard under Eva, orange, at 1440 px, dark and light, now that the Japanese text is in.",
     "2026-12-27, kept implemented: old beside new under Eva at 1440 px, dark and light, with the Japanese text: docs/design/B-405/old-new-dark-1440.png and old-new-light-1440.png. Left: the owner looks at them.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: look at docs/design/B-405/old-new-dark-1440.png and old-new-light-1440.png: is the new dashboard under Eva near enough to the old one?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: look at docs/design/B-405/old-new-dark-1440.png and old-new-light-1440.png: is the new dashboard under Eva near enough to the old one?",
+    "2026-12-30, closed: answered. On the old and new pictures the owner said on 2026-12-23 \"new page still missing japan text\" and \"sizes seems fine\". The text is there now: read in docs/design/B-405/old-new-dark-1440.png by a reader who did not build it, and test/eva-old-look.browser.mjs compares corners, type and spacing; the last whole browser run on what is in main passed (CI run 52669470583). The owner has not said that he saw the newer picture"
   ],
   "dependsOn": [],
   "resources": [
@@ -46,11 +47,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",

@@ -4,7 +4,7 @@
   "parent": "F-087",
   "title": "Printer status in chat: 'stato stampante' and 'printer status' answered from the A1's own report",
   "goal": "NERV answers 'stato stampante' / 'a che punto è la stampa?' / 'printer status' with the A1's live state, read only",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-18 in chat: \"printer feedbacks, printer status, ai cam stream\". From the same LAN MQTT reports as F-087-T07 NERV reads the A1's state (idle or printing, progress %, layer, time left, nozzle and bed temperature, errors) and shows it on a printer card in the dashboard and as a chat answer to \"stato stampante\" / \"printer status\", in Italian and English. Read only: nothing here controls, pauses or stops the printer. Tests against a fake printer, including an error report and an offline printer",
     "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". This step is the answer to \"%\" and \"est finish\": a read-only printer.status tool asks the A1 over LAN MQTT for push_status (pushall) and reads mc_percent, mc_remaining_time, layer_num/total_layer_num, gcode_state and the nozzle and bed temperatures, and answers in words in Italian and English. Misato answers \"a che punto è la stampa?\" without an approval card, because it is a read. A failing test comes first, with a recorded push_status fixture (neutral values). The access code stays in the existing printer config and is never printed or logged.",
@@ -14,7 +14,8 @@
     "2026-12-22, security review of #2385 (CHANGES at 1e4a0507c): when the certificate or the connection failed, the printer's address and serial number reached the chat reply and the next model prompt. Fixed: every connection goes through one function that keeps only the kind of failure; the reading carries a fixed word (CERTIFICATE, CONNECTION, CODE, SILENT, BASE_REFUSED, BASE_ANSWER) that the answering base puts in words in Italian or English, and printer.start's errors no longer name the address, the serial, the other certificate or a path either. Tests failing first: test/printer-status.test.ts and test/printer-identity.test.ts.",
     "2026-12-26, verified on main, kept implemented. Left: During a real print, ask 'stato stampante' and 'printer status' in chat and compare the numbers with the A1's screen (docs/acceptance/f087-lan-print-setup.md).",
     "2026-12-27, verified on main by a reader who did not build it, kept implemented. Checked again: test/printer-status.test.ts and test/printer-identity.test.ts pass. Seen in the live Ledger (read only): on 2026-12-26 printer.status answered in Italian with no card before, during and after a real print (0%, 6%, 9%, then finished). Left, for the owner: whether those numbers matched the A1's screen, and 'printer status' in English (docs/acceptance/f087-lan-print-setup.md).",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: during a print, ask \"stato stampante\" and \"printer status\": are the numbers those on the printer's screen?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: during a print, ask \"stato stampante\" and \"printer status\": are the numbers those on the printer's screen?",
+    "2026-12-30, closed: proven: test/printer-status.test.ts, and in the Ledger on 2026-12-26 the printer's own report was answered before, during and after a real print (0%, 6%, 9%, finished). The numbers come from the printer itself; a glance at its screen is in F-121-T03"
   ],
   "dependsOn": [
     "F-087-T08"
@@ -39,11 +40,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",

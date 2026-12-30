@@ -11,7 +11,8 @@
     "Failing tests first, with invented data",
     "Planned 2026-12-28 from the review of B-585-T08, by reading src/telegram.ts and src/store-sorties.ts. Not measured: how long Telegram waits, and how long the time before the first look is",
     "2026-12-28, implemented on branch coding/b-585-t09-b591f0d0 (PR #2952 held only the plan): src/telegram.ts (the answer to a tap, plain or from another base, is tried and its refusal ignored, so the buttons go and the result is sent), src/store-sorties.ts (an approved print left to the coordinator stays a running action until its end is written, so the first look does not close it as unknown; a print left by an earlier run still does). test/b436-t08-tap-retry.test.ts and test/approved-print.test.ts, failing before. Left to check: a real slow approval on the phone",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: after a slow approval of a print on Telegram, do the buttons go and does its result come: yes or no?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: after a slow approval of a print on Telegram, do the buttons go and does its result come: yes or no?",
+    "2026-12-30, not the owner's step any more: the behaviour is proven (test/b436-t08-tap-retry.test.ts and test/approved-print.test.ts, failing before). It repairs a P1 record and no review of it is recorded, so what is left is an agent's: somebody who did not build it reads the change for bugs and security, writes `Review: <how, outcome>` in the record, and closes the step"
   ],
   "dependsOn": [
     "B-585-T08"
@@ -43,12 +44,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
+    "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-28 at agent speed, from the code: one call of the Telegram channel, the first look after a start and their tests. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "agentHours": 0.25,
+    "ownerHours": 0
   },
   "category": "code",
   "prs": [
@@ -71,6 +71,5 @@
   ],
   "areas": [
     "fpv"
-  ],
-  "ownerLink": "docs/work/records/B-585.md#notes"
+  ]
 }

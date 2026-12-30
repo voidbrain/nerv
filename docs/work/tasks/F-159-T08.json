@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-159-T08",
   "parent": "F-159",
-  "title": "Owner: allow Blueprints' bom_check on NERV-01 and ask what the AOS 5 v5.1 still lacks",
+  "title": "Owner: allow Misato two read tools, one command each, and ask her one question with each, 10 minutes",
   "goal": "Misato answers what a build still lacks",
   "status": "ready",
   "acceptance": [

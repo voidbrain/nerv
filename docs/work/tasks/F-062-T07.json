@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-062-T07",
   "parent": "F-062",
-  "title": "Owner runs the restore drill on NERV-01 from a real off-host copy",
+  "title": "Owner: make the backup key on your external disk and restore one copy, 15 minutes",
   "goal": "A real encrypted off-host copy restores into a new folder within the agreed bounds, with identities, grants, reminders and checkpoints intact",
   "status": "ready",
   "acceptance": [

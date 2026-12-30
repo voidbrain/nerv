@@ -2,7 +2,7 @@
   "version": 1,
   "id": "B-543-T02",
   "parent": "B-543",
-  "title": "Owner: Mac app session (install the new build, then the four checks in it)",
+  "title": "Owner: install the new Mac app and try four things in it, 45 minutes",
   "goal": "Owner: install the new Mac app build once, with notifications off, then turn them on",
   "status": "planned",
   "acceptance": [

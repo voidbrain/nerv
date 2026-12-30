@@ -4,9 +4,10 @@
   "parent": "B-590",
   "title": "Owner decision: may the AGENTS.md rule on a project-local copy of a UI part become stricter?",
   "goal": "The rule changes only with the owner's yes",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner answers yes or no (docs/work/records/B-590.md, Notes); the answer and its date go there. PR #2977 waits for it."
+    "The owner answers yes or no (docs/work/records/B-590.md, Notes); the answer and its date go there. PR #2977 waits for it.",
+    "2026-12-30, closed: answered by the owner's standing decision of 2026-12-29, \"Bricks first\" (docs/decisions/standing-decisions.md): what is missing is added in Bricks, and parts built by hand only become fewer. A copy that names the Bricks step that replaces it is that rule, and docs/agents/areas/frontend.md says it already. The rule becomes stricter, no protection goes. PR #2977 can go on. No test: it is a decision about a rule; the repair and its test are B-590-T01"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,11 +25,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "One question. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "One question. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",

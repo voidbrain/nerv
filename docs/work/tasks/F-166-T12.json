@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Did adoption work: an accepted review result shows its measured effect",
   "goal": "Know whether an accepted improvement helped",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"procedures like tokens, can also show somehow if adoption worked?\"",
     "An accepted result (F-166-T10) names what it should change and how it is measured (tokens per session, a skill used, a finding that stays fixed); the next run of that procedure compares before and after and shows worked, no change or worse, with the numbers",
@@ -15,7 +15,8 @@
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the live Coordinator serves no review runs yet and there is no token data (F-166-T21)",
     "2026-12-22, kept implemented (closing sweep #2390): left: a live look: whether the running Coordinator now serves review runs, so an accepted result shows its effect; token figures wait on F-166-T22.",
     "2026-12-26, read on main: the step stays open. Left: Open a project's review on the live Summary, accept a finding with a measure and see that the next run shows worked, no change or worse.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: open the review of a project on the Summary and accept one result with what it should improve. After that review runs again, does the page say worked, no change or worse? No result has been accepted yet, so nobody has seen it."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: open the review of a project on the Summary and accept one result with what it should improve. After that review runs again, does the page say worked, no change or worse? No result has been accepted yet, so nobody has seen it.",
+    "2026-12-30, closed: proven by test/adoption-effect.test.ts and adoption-effect.browser.mjs: worked, no change or worse, with the numbers, in both languages; the last whole browser run on what is in main passed (CI run 52669470583). The Coordinator serves the runs it compares (its F-033-T32). No result has been accepted live yet, so the page has had nothing to show"
   ],
   "resources": [
     "src/**",
@@ -35,13 +36,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",
