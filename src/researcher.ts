@@ -48,13 +48,17 @@ export class ResearchStore {
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(
-      'CREATE TABLE IF NOT EXISTS research_rounds(project TEXT NOT NULL,at TEXT NOT NULL,note TEXT,failed TEXT,PRIMARY KEY(project,at))',
+      'CREATE TABLE IF NOT EXISTS research_rounds(project TEXT NOT NULL,at TEXT NOT NULL,note TEXT,failed TEXT,every INTEGER,PRIMARY KEY(project,at))',
     );
   }
   keep(project: string, at: Date, note: Note | null, failed: string | null): void {
     this.db
-      .prepare('INSERT INTO research_rounds VALUES(?,?,?,?)')
+      .prepare('INSERT INTO research_rounds VALUES(?,?,?,?,NULL)')
       .run(project, at.toISOString(), note && JSON.stringify(note), failed);
+  }
+  /** The rhythm in days, beside the notes: a day without a round is in order only when none was due. */
+  rhythm(days: number): void {
+    this.db.prepare('UPDATE research_rounds SET every=?').run(days);
   }
   notes(): Note[] {
     const rows = this.db.prepare('SELECT note FROM research_rounds WHERE note IS NOT NULL ORDER BY at,project').all();
@@ -132,6 +136,7 @@ export class Researcher {
       } catch (e) {
         console.error(`Researcher: ${reason(e)}`);
       }
+      this.store.rhythm(everyDays);
       done(well ? 'done' : 'failed');
     }
   }
