@@ -164,7 +164,12 @@ export class Updater {
       this.set(run, { state, why, ended: now.toISOString() });
       const last = this.read(run.unit);
       if (last && state !== 'failed')
-        this.proofs.keep(PREFIX + run.unit, KIND, now, { ...last, running: state === 'done' ? run.to : run.from });
+        this.proofs.keep(PREFIX + run.unit, KIND, now, {
+          ...last,
+          running: state === 'done' ? run.to : run.from,
+          // It has the newest one now: until the next look nothing is left to start.
+          behind: state === 'done' && run.to === last.newest ? null : last.behind,
+        });
       const name = unit?.name ?? run.unit;
       if (state === 'undone')
         this.sources.notify(`${name} is back at ${short(run.from)}: with ${short(run.to)}, ${why}`, 'important');

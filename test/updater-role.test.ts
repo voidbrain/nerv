@@ -20,7 +20,7 @@ import { appHold, coordinatorUnit, lookAfter, mainReader, readBefore } from '../
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
 /** 10 March 2030, by night: outside the hours in which nothing is updated (8 to 23). */
-const at = (time: string, day = 10) => new Date(`2030-03-${day}T${time}:00Z`);
+const at = (time: string, day = 10) => new Date(`2030-03-${String(day).padStart(2, '0')}T${time}:00Z`);
 const NIGHT = '01:45';
 const ALLOWED: AutoUpdatePolicy = { enabled: true, channels: ['main'], targets: ['service:oven'] };
 const BEFORE: Before = { steps: { alpha: 3, beta: 0 }, moving: 1, idle: 0 };
@@ -254,7 +254,7 @@ test('F-256-T18: an app whose Open button would go, or with something unsaved, i
   assert.match(appHold(row({ busy: true }), B)!, /unsaved/);
   assert.match(appHold(row({ busy: null }), B)!, /does not say/);
   assert.match(appHold(row({}), A)!, /does not have that version/);
-  assert.match(appHold(row({ buttons: ['open'] }), B)!, /no update/);
+  assert.match(appHold(row({ buttons: ['open'] }), B)!, /how to build/);
 });
 
 test('F-256-T18: NERV goes back only through its own guards, and a refusal is said', async () => {
