@@ -364,7 +364,12 @@ export class RuntimePeers {
               .then((r) => (r.unknown ? { ...r, outcome: 'uncertain' } : r));
     // Rejecting the approval card already settled this job's receipt: report the refusal, record nothing twice.
     if ('settled' in result) return { refused: result.refused };
-    if ('approvalId' in result && result.approvalId) return result;
+    if ('approvalId' in result && result.approvalId) {
+      // Its receipt is written already. What the action read may stay here; no answer counts as a yes.
+      const ids = [result.approvalId];
+      const kept = (await this.host.nervous.call('sorties.kept', { ids }).catch(() => ids)) as string[];
+      return kept.length ? withoutWords(result) : result;
+    }
     try {
       const told = await this.host.nervous.call('worker.finish', { lease, result: result as Record<string, unknown> });
       // No answer: the mark is unknown, so only this base's own refusal, which ran nothing, keeps its words.
