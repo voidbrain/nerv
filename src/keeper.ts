@@ -174,24 +174,24 @@ export function frictionReading(ran: { code: number | null; stdout: string; stde
   };
 }
 
-export interface KeeperFinding {
+export interface KeeperFinding<K extends string = FindingKind> {
   project: string;
-  kind: FindingKind;
+  kind: K;
   subject: string;
   what: string;
   clears: string;
   since: string;
 }
-export interface KeeperProject {
+export interface KeeperProject<K extends string = FindingKind> {
   project: string;
   /** Green only when every duty was read lately and found nothing. */
   state: 'green' | 'found' | 'unread';
-  findings: KeeperFinding[];
-  unread: { kind: FindingKind; why: string; since: string | null }[];
+  findings: KeeperFinding<K>[];
+  unread: { kind: K; why: string; since: string | null }[];
 }
 interface StoredReading {
   project: string;
-  kind: FindingKind;
+  kind: string;
   /** Why it could not be read; null when it was. */
   unread: string | null;
   /** Since when it has been read, or not. */
@@ -199,23 +199,44 @@ interface StoredReading {
   at: string;
 }
 
-export class KeeperStore {
+/**
+ * F-256-T19: whose readings a store holds. The projects and what is no project (`base:NERV-01`) share the two tables, and
+ * neither sees or clears the other's rows.
+ */
+export interface KeeperScope<K extends string> {
+  /** The start of the names it holds; null: those that are projects, which have no colon. */
+  prefix: string | null;
+  looksAt(name: string): readonly { id: K; look: keyof typeof GOOD_FOR_MS }[];
+}
+const PROJECTS: KeeperScope<FindingKind> = { prefix: null, looksAt };
+
+export class KeeperStore<K extends string = FindingKind> {
   private readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) {
+  private readonly scope: KeeperScope<K>;
+  /** The SQL that leaves this store's own rows. */
+  private readonly own: string;
+  constructor(db: DatabaseSync, scope: KeeperScope<K> = PROJECTS as unknown as KeeperScope<K>) {
     this.db = db;
+    this.scope = scope;
+    if (scope.prefix !== null && !/^[a-z]+:$/.test(scope.prefix)) throw new Error('Invalid keeper scope.');
+    this.own = scope.prefix === null ? "project NOT LIKE '%:%'" : `project LIKE '${scope.prefix}%'`;
     db.exec(`CREATE TABLE IF NOT EXISTS keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(project,kind));
    CREATE TABLE IF NOT EXISTS keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL,PRIMARY KEY(project,kind,subject));`);
   }
 
   /** Keeps what a look read. `fresh` are the findings not known before, `cleared` those that are gone: each told once. */
-  keep(project: string, readings: ProjectReadings, now: Date): { fresh: KeeperFinding[]; cleared: KeeperFinding[] } {
+  keep(
+    project: string,
+    readings: Partial<Record<K, Reading>>,
+    now: Date,
+  ): { fresh: KeeperFinding<K>[]; cleared: KeeperFinding<K>[] } {
     return transaction(this.db, () => {
-      const fresh: KeeperFinding[] = [];
-      const cleared: KeeperFinding[] = [];
+      const fresh: KeeperFinding<K>[] = [];
+      const cleared: KeeperFinding<K>[] = [];
       const at = now.toISOString();
       const known = this.findings().filter((f) => f.project === project);
-      for (const [key, reading] of Object.entries(readings)) {
-        const kind = key as FindingKind;
+      for (const [key, reading] of Object.entries(readings) as [K, Reading][]) {
+        const kind = key;
         const unread = 'unread' in reading ? reading.unread : null;
         this.db
           .prepare(
@@ -255,7 +276,7 @@ export class KeeperStore {
     transaction(this.db, () => {
       for (const table of ['keeper_readings', 'keeper_findings'])
         this.db
-          .prepare(`DELETE FROM ${table} WHERE project NOT IN (SELECT value FROM json_each(?))`)
+          .prepare(`DELETE FROM ${table} WHERE ${this.own} AND project NOT IN (SELECT value FROM json_each(?))`)
           .run(JSON.stringify(projects));
     });
   }
@@ -263,30 +284,34 @@ export class KeeperStore {
   /** The projects looked at before. */
   projects(): string[] {
     return (
-      this.db.prepare('SELECT DISTINCT project FROM keeper_readings ORDER BY project').all() as { project: string }[]
+      this.db.prepare(`SELECT DISTINCT project FROM keeper_readings WHERE ${this.own} ORDER BY project`).all() as {
+        project: string;
+      }[]
     ).map((r) => r.project);
   }
 
   /** When a duty of a project was last looked at. */
-  lookedAt(project: string, kind: FindingKind): string | null {
+  lookedAt(project: string, kind: K): string | null {
     const row = this.db.prepare('SELECT at FROM keeper_readings WHERE project=? AND kind=?').get(project, kind) as
       { at: string } | undefined;
     return row?.at ?? null;
   }
 
-  private findings(): KeeperFinding[] {
+  private findings(): KeeperFinding<K>[] {
     return this.db
-      .prepare('SELECT project,kind,subject,what,clears,since FROM keeper_findings ORDER BY since,project,kind,subject')
-      .all() as unknown as KeeperFinding[];
+      .prepare(
+        `SELECT project,kind,subject,what,clears,since FROM keeper_findings WHERE ${this.own} ORDER BY since,project,kind,subject`,
+      )
+      .all() as unknown as KeeperFinding<K>[];
   }
 
   /** Every project with what is wrong and what is not known. */
-  view(now: Date): KeeperProject[] {
+  view(now: Date): KeeperProject<K>[] {
     const readings = this.db.prepare('SELECT * FROM keeper_readings').all() as unknown as StoredReading[];
     const findings = this.findings();
     return this.projects().map((project) => {
-      const unread: KeeperProject['unread'] = [];
-      for (const duty of looksAt(project)) {
+      const unread: KeeperProject<K>['unread'] = [];
+      for (const duty of this.scope.looksAt(project)) {
         const r = readings.find((x) => x.project === project && x.kind === duty.id);
         if (!r) unread.push({ kind: duty.id, why: 'Nobody looked yet.', since: null });
         else if (r.unread !== null) unread.push({ kind: duty.id, why: r.unread, since: r.since });

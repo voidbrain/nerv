@@ -892,7 +892,7 @@ try {
             denied: [home, installFolder(homedir())],
           });
           const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
-          runtime.startKeepers(gitPlaces);
+          runtime.startKeepers(gitPlaces, undefined, () => kaji?.peerUsage() ?? {});
           terminals = new Terminals({
             folders,
             finished: finishedNow(gitPlaces),

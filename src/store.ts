@@ -128,7 +128,7 @@ import {
 import type { PackageCard } from './package-request.ts';
 import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';
-import { DISK_MIN_FREE_GB } from './queue-supervisor.ts';
+import { DISK_MIN_FREE_GB } from './queue-disk.ts';
 import { codingContextWindow } from './coding-route-window.ts';
 import { ADD_ONLY_FILES, DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { laneCardArgs, Lanes, stepSnapshot, type LaneStart } from './lanes.ts';

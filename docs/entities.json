@@ -4216,6 +4216,33 @@
       ]
     },
     {
+      "id": "machine-look",
+      "what": "What the keeper of the machine read of each base: load, free disk, backups and restores tried, with the proof code reads again",
+      "truth": "NERV SQLite machine_samples and keeper_proofs, its findings in keeper_readings and keeper_findings (F-256-T19)",
+      "module": "src/machine-keeper.ts (MachineKeeper), src/keeper-proofs.ts (KeeperProofs)",
+      "repeats": [],
+      "proposal": "Keep: the one reader. The Health section takes it from here.",
+      "file": "src/machine-keeper.ts",
+      "names": [
+        "MachineSample",
+        "MachineView",
+        "MachineKeeper"
+      ]
+    },
+    {
+      "id": "restore-drill",
+      "what": "The last tried restore of each backup, with the check sum of the file it was made of",
+      "truth": "restore-drills.json in the data home (F-136-T02)",
+      "module": "src/restore-drill.ts (keepDrill, readDrills)",
+      "repeats": [],
+      "proposal": "Keep: the one record.",
+      "file": "src/restore-drill.ts",
+      "names": [
+        "Drill",
+        "DataFolder"
+      ]
+    },
+    {
       "id": "schedule",
       "what": "A schedule and its runs: the owner's, and NERV's own look of the project keepers",
       "truth": "NERV SQLite schedules and schedule_runs (F-256-T03)",

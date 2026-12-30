@@ -16,6 +16,7 @@ import {
 import { healthGlance, onlyTheUpdate } from '../../src/dashboard-view.ts';
 import { BaseSwitch } from './base-switch.ts';
 import { Language } from './language.ts';
+import { MachinesLooks } from './machines-looks.ts';
 import { RequestError, Session } from './session.ts';
 
 const POLL_MS = 30_000;
@@ -29,7 +30,7 @@ const RESTART_WAIT_MS = 16 * 60_000;
  */
 @Component({
   selector: 'nerv-health-panel',
-  imports: [BxButton, BxDialog, BxDisclosure, BxCard],
+  imports: [BxButton, BxDialog, BxDisclosure, BxCard, MachinesLooks],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().hlTitle" headingId="dash-health" id="health">
       <bx-button bx-card-meta class="nerv-act" size="sm" data-testid="hl-run-doctor" [disabled]="running()" (pressed)="runDoctor()">
@@ -134,6 +135,7 @@ const RESTART_WAIT_MS = 16 * 60_000;
         @if (attempt(); as a) {
           <p [class]="a.tone" data-testid="hl-last-attempt">{{ a.text }}</p>
         }
+        <nerv-machines-looks />
         <bx-disclosure class="details" data-testid="hl-details" [summary]="t().hlAllDetails">
           @for (s of details(); track s.id) {
             <section class="detail" [attr.data-detail]="s.id">

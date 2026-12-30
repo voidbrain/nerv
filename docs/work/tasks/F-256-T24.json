@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T24",
+  "title": "Another base tells the age of its own backups and its last tried restore",
+  "goal": "Every base is known to come back, not only the main one",
+  "status": "planned",
+  "acceptance": [
+    "Left by F-256-T19: the main base hears load and disk of another base, but not its backups; Health says so and is not green",
+    "Another base reads its own data folders and tries its own restores with the code of F-256-T19, and sends the four readings with their time in the heartbeat; an older version that does not send them still says so",
+    "A reading that another base sent is not green when it is older than three hours",
+    "No path, network name or address of a machine is sent",
+    "Failing tests first, on invented bases"
+  ],
+  "dependsOn": [
+    "F-256-T19"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": []
+}
