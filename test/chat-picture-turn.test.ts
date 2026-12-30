@@ -83,7 +83,6 @@ async function base(t: TestContext, misato: 'local' | 'cloud', sees = true) {
     );
   });
   const home = mkdtempSync(join(tmpdir(), 'nerv-picture-turn-'));
-  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const all = Object.fromEntries(
     [
       'question',
@@ -124,7 +123,11 @@ async function base(t: TestContext, misato: 'local' | 'cloud', sees = true) {
   const runtime = new Runtime(database, new URL('./fixtures/calls-written-brain.ts', import.meta.url), home, {
     cloudApi: cloud.url,
   });
-  t.after(() => runtime.close());
+  t.after(async () => {
+    await runtime.close();
+    // After the service has let go of its files: Windows removes no folder that is in use.
+    rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
   await runtime.ready();
   const token = 'p'.repeat(32);
   const server = makeServer(runtime, token, { language: 'it' });
