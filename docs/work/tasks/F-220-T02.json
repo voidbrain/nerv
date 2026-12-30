@@ -40,9 +40,18 @@
     {
       "pr": 1634,
       "note": "recorded (split from F-164-T11)"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "project-harness:F-137-T01",
+    "project-harness:F-137-T02",
+    "coordinator:F-042-T01"
   ]
 }

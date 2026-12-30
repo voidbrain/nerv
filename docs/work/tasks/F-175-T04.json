@@ -54,6 +54,14 @@
     {
       "pr": 1457,
       "note": "Clay move"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
+  ],
+  "externalMet": [
+    "clay:F-001-T02",
+    "clay:F-002-T01"
   ]
 }

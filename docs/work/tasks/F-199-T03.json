@@ -54,9 +54,16 @@
     {
       "pr": 3056,
       "note": "planned"
+    },
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "coordinator:F-043-T03"
   ]
 }

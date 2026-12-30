@@ -49,5 +49,15 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "category": "code"
+  "category": "code",
+  "externalMet": [
+    "clay:F-004-T03",
+    "clay:B-006-T01"
+  ],
+  "prs": [
+    {
+      "pr": 3113,
+      "note": "derived closing 2026-12-30"
+    }
+  ]
 }
