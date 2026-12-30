@@ -27,7 +27,7 @@ export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): str
       ...pr,
       title: pr.title ?? 'A change',
       body: pr.body ?? '',
-      author: { login: 'voidbrain' },
+      author: pr.author ?? { login: 'voidbrain' },
       changedFiles: (pr.files ?? ['src/a.ts']).length,
       commits: { totalCount: commits.length, nodes: commits.map(commit) },
       tip: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS' } } }] },

@@ -212,6 +212,20 @@ describe('F-241-T06 what may land', () => {
     );
   });
 
+  it("a lander that starts by itself takes only the owner's own, and none of the harness; his card still counts", async () => {
+    const lock = { files: ['package-lock.json'] };
+    const w = world({ ...lock, author: { login: 'dependabot' } });
+    const alone = () => w.gate.landing.mayLand('alpha', 1);
+    assert.deepEqual(await alone(), { verdict: 'NONE', head: HEAD, why: 'not ours: dependabot opened it' });
+    w.read('APPROVE', HEAD, 1, 'design');
+    assert.equal((await alone()).verdict, 'NONE', 'reviewed or not');
+    w.state.owner = [{ head: HEAD, at: T(2).getTime() }];
+    assert.equal((await alone()).verdict, 'APPROVE');
+    assert.equal((await world(lock).gate.landing.mayLand('alpha', 1)).verdict, 'APPROVE');
+    const harness = await w.gate.landing.mayLand('project-harness', 1);
+    assert.deepEqual([harness.verdict, harness.why], ['NONE', 'project-harness has its own review']);
+  });
+
   it('a fork, a closed one, another project and a GitHub that is silent do not land', async () => {
     assert.match((await world({ isCrossRepository: true }).why())!, /another copy/);
     assert.match((await world({ state: 'CLOSED' }).why())!, /no longer open/);
