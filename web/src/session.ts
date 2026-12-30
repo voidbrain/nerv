@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import type { FileInPlace } from '../../src/files-view.ts';
+import { isAway, keptData, savesView, tooOld, type ViewStore } from '../../src/offline-views.ts';
 import { deviceLabel, forgetDevice, isPairingCode, keepDevice, keptDevice, pairDevice } from './device-pairing.ts';
 import { forgetRecent } from './recent-folders.ts';
 
@@ -37,6 +38,10 @@ export interface SessionDeps {
   shown?(): Promise<void>;
   /** B-607-T02: the owner pressed something just now; without it every change counts as pressed. */
   pressed?(): boolean;
+  /** F-254-T02: where the last good answer of each listed view is saved on the phone; without it nothing is saved. */
+  views?: ViewStore;
+  /** F-254-T02: the clock for saved views; tests give their own. */
+  now?(): number;
 }
 
 /** Why a sign-in failed; the page turns it into its own words. */
@@ -92,6 +97,11 @@ const MAX_LATE_READS = 5;
 /** B-609: how long each further try of a read that has a time limit may take. */
 const RETRY_LIMIT_MS = 2 * 60_000;
 
+/** F-254-T02: a read that has a saved view and gets no answer in this time shows the saved view. */
+const AWAY_MS = 8000;
+/** F-254-T02: the pauses before a saved view is asked for again; the last repeats. */
+const ASK_AGAIN_MS = [5000, 15_000, 45_000, 120_000];
+
 /** B-607-T02: how long a change without an answer holds back the same press. */
 const HOLD_MS = 30_000;
 /** B-607-T02: how long the page still says that a change was sent again, once that one is answered. */
@@ -112,6 +122,10 @@ export class Session {
    * 403 or 404).
    */
   readonly updating = signal<'' | 'running' | 'off'>('');
+  /** F-254-T02: set while a view is shown from the phone's saved copy because the base is away; `savedAt` is that copy's time. */
+  readonly offline = signal<{ savedAt: number } | null>(null);
+  private readonly servedOffline = new Set<string>();
+  private asking = false;
   /** F-267-T03: the writes whose answer has not come. */
   private writes = 0;
   /** B-607: the last change sent, while it is on its way; the same press joins it until `until`. */
@@ -215,6 +229,80 @@ export class Session {
    * is never repeated here. `oneUse`: the answer serves one caller only, such as a one-time ticket.
    */
   async request(path: string, init: RequestInit = {}, oneUse = false): Promise<unknown> {
+    if ((!init.method || init.method === 'GET') && this.deps.views && savesView(path)) return this.keptRead(path, init);
+    return this.plainRequest(path, init, oneUse);
+  }
+
+  /**
+   * F-254-T02: a read of a view on the allow-list (src/offline-views.ts). A good answer is saved on the phone. With a
+   * saved view and the base away (no answer, a busy 503, a timeout of 8 s) the saved view is the answer, the offline
+   * mark says so with its age, and the base is asked again by itself. A real answer (401, 404, …) shows as it is.
+   */
+  private async keptRead(path: string, init: RequestInit): Promise<unknown> {
+    const views = this.deps.views!;
+    const now = this.deps.now ?? Date.now;
+    const saved = await views.get(path).catch(() => undefined);
+    const usable = saved && !tooOld(saved, now()) ? saved : undefined;
+    try {
+      const data = usable
+        ? await this.send(path, { ...init, signal: init.signal ?? AbortSignal.timeout(AWAY_MS) })
+        : await this.plainRequest(path, init);
+      const kept = keptData(path, data);
+      if (kept !== undefined)
+        await views.put({ view: path, base: '', savedAt: now(), data: kept }).catch(() => undefined);
+      this.backAgain();
+      return data;
+    } catch (e) {
+      if (!usable || !(e instanceof RequestError) || !isAway(e.status)) throw e;
+      this.offline.set({ savedAt: usable.savedAt });
+      this.servedOffline.add(path);
+      this.askAgain();
+      return usable.data;
+    }
+  }
+
+  private backAgain(): void {
+    this.offline.set(null);
+    this.servedOffline.clear();
+  }
+
+  /** F-254-T02: asks the base for the views shown from the phone again: 5 s, 15 s, 45 s, then every 2 min. */
+  private askAgain(): void {
+    if (this.asking) return;
+    this.asking = true;
+    void (async () => {
+      try {
+        for (let n = 0; this.servedOffline.size; n++) {
+          await this.pauseFor(ASK_AGAIN_MS[Math.min(n, ASK_AGAIN_MS.length - 1)]!);
+          await this.recheck();
+        }
+      } finally {
+        this.asking = false;
+      }
+    })();
+  }
+
+  private pauseFor(ms: number): Promise<void> {
+    if (this.deps.pause) return this.deps.pause(ms);
+    return new Promise((done) => {
+      const timer = setTimeout(done, ms);
+      (timer as { unref?: () => void }).unref?.();
+    });
+  }
+
+  /** F-254-T02: at once when the browser says it is online or the app comes to the front. */
+  async recheck(): Promise<void> {
+    for (const path of [...this.servedOffline]) {
+      try {
+        await this.keptRead(path, {});
+      } catch {
+        /* a real answer: the page that reads it next shows it */
+        this.servedOffline.delete(path);
+      }
+    }
+  }
+
+  private async plainRequest(path: string, init: RequestInit = {}, oneUse = false): Promise<unknown> {
     if (init.method === 'GET') return this.send(path, init);
     if (init.method) {
       // B-607: the same change pressed again gets the answer of the one on its way. Only the last one sent counts, so

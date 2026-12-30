@@ -14,6 +14,8 @@ import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
 import { HeldKey } from './held-key.ts';
 import { LiveFeed } from './live-feed.ts';
+import { browserViews } from './offline-store.ts';
+import { OfflineMark } from './offline-mark.ts';
 import { parseOwnWindowId } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
 import { ServiceWaiting } from './service-waiting.ts';
@@ -115,10 +117,10 @@ export const routes: Routes = [
 
 @Component({
   selector: 'nerv-app',
-  imports: [RouterOutlet, BaseOffer, GitSettingsLine, ServiceWaiting, UpdateBannerLine],
+  imports: [RouterOutlet, BaseOffer, GitSettingsLine, OfflineMark, ServiceWaiting, UpdateBannerLine],
   // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06), the update banner (F-267-T03), the question about Git settings (F-239-T02) and their Bricks parts stay out of the initial bundle.
   template:
-    '@defer (on immediate) {<nerv-update-banner /><nerv-base-offer /><nerv-service-waiting /><nerv-git-settings />}<router-outlet />',
+    '@defer (on immediate) {<nerv-update-banner /><nerv-base-offer /><nerv-service-waiting /><nerv-offline-mark /><nerv-git-settings />}<router-outlet />',
 })
 export class App {
   constructor() {
@@ -164,7 +166,8 @@ export function appConfig(code: string | null): ApplicationConfig {
         provide: Session,
         useFactory: () => {
           const keys = inject(HeldKey);
-          return new Session({
+          const session = new Session({
+            views: browserViews(window.indexedDB),
             pressed: () => keys.pressing(),
             fetch: (input, init) => fetch(input, init),
             appStorage: () => browserStorage('localStorage'),
@@ -182,6 +185,12 @@ export function appConfig(code: string | null): ApplicationConfig {
                 document.addEventListener('visibilitychange', look);
               }),
           });
+          // F-254-T02: a view shown from the phone's copy is asked for again at once when the browser is online again or the app comes to the front.
+          window.addEventListener('online', () => void session.recheck());
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) void session.recheck();
+          });
+          return session;
         },
       },
       {

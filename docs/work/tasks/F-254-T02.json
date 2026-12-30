@@ -4,11 +4,12 @@
   "parent": "F-254",
   "title": "Offline read cache: the last saved dashboard and views from IndexedDB",
   "goal": "The installed PWA keeps working with no base reachable and syncs later",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Built to docs/decisions/pwa-offline.md (F-254-T01): each view the owner opened saves its last data on the phone; with no base reachable the PWA shows it with its age and an offline mark; nothing that the decision keeps off the phone is stored",
     "A committed failing browser test first (an invented base goes away, the view still shows the saved data and its age)",
-    "Owner 2026-12-22 in chat, with the Workshop page empty while the service was too busy: \"NOT REALLY working offline btw\". A base that is reachable but busy (503, a timeout) counts as away here: the Workshop shows its last data with its age and tries again by itself. Today nothing is saved: web/ngsw-config.json caches only the app's own files, and no view keeps its last answer"
+    "Owner 2026-12-22 in chat, with the Workshop page empty while the service was too busy: \"NOT REALLY working offline btw\". A base that is reachable but busy (503, a timeout) counts as away here: the Workshop shows its last data with its age and tries again by itself. Today nothing is saved: web/ngsw-config.json caches only the app's own files, and no view keeps its last answer",
+    "2026-12-30, implemented on the job branch (NERV names it in the PR): src/offline-views.ts holds the allow-list (the Workshop's live-index reads, queues, inbox, bases, chat), the fields kept (no credential at any depth, a private view is not saved), what counts as away (no answer, timeout of 8 s, 408, 429, 502, 503, 504), the 14-day and 20 MB limits and the age words; web/src/offline-store.ts keeps one IndexedDB record per view; Session.request saves each good read and, with the base away, answers from the saved view, sets the offline mark (web/src/offline-mark.ts, with its age) and asks again by itself (5 s, 15 s, 45 s, then every 2 min, and at once on online or the app coming to the front). Failing tests first: test/offline-read-cache.test.ts (run here, passes now) and test/offline-read-cache.browser.mjs (CI only, not run here). Left to later steps by the decision: the wipe on sign-out and the Clear offline data control (T06, with the revoked reason of T04), and a page re-reading by itself once the base is back (the mark clears at once; a view shows fresh data on its next read). Still to check: the browser test's first CI run."
   ],
   "dependsOn": [
     "F-254-T01"
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-21 at agent speed. Service worker plus an IndexedDB store per view. Not a measurement. Target 2026-12-23.",
-    "reviewed": "2026-12-21",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed. Service worker plus an IndexedDB store per view. Not a measurement. Implemented 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },

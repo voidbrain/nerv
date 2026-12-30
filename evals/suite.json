@@ -257,6 +257,7 @@
         "test/workshop-turn-sessions.browser.mjs",
         "test/workshop-category-icons.browser.mjs",
         "test/workshop-missed-session.browser.mjs",
+        "test/offline-read-cache.browser.mjs",
         "test/workshop-stall-alerts.browser.mjs",
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",

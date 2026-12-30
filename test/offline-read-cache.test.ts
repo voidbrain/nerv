@@ -33,12 +33,17 @@ function makeSession(fetchFn: typeof fetch, views: ReturnType<typeof memoryViews
   return session;
 }
 
-const answer = (status: number, body: unknown = {}): typeof fetch => async () =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const answer =
+  (status: number, body: unknown = {}): typeof fetch =>
+  async () =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 test('a read of a listed view is saved with its time, and nothing a phone must not keep', async () => {
   const views = memoryViews();
-  const session = makeSession(answer(200, { queues: ['night'], token: 'x'.repeat(32), nested: { secret: 'y' } }), views);
+  const session = makeSession(
+    answer(200, { queues: ['night'], token: 'x'.repeat(32), nested: { secret: 'y' } }),
+    views,
+  );
   const got = await session.request('live-index/queue-batches');
   assert.deepEqual((got as { queues: string[] }).queues, ['night']);
   const saved = views.map.get('live-index/queue-batches');
@@ -78,7 +83,10 @@ test('an answer from the base clears the offline mark', async () => {
   const views = memoryViews();
   views.map.set('live-index/graph', { view: 'live-index/graph', base: '', savedAt: 400_000, data: { nodes: ['old'] } });
   let up = false;
-  const session = makeSession(async (input, init) => (up ? answer(200, { nodes: ['new'] })(input, init) : Promise.reject(new TypeError('x'))), views);
+  const session = makeSession(
+    async (input, init) => (up ? answer(200, { nodes: ['new'] })(input, init) : Promise.reject(new TypeError('x'))),
+    views,
+  );
   await session.request('live-index/graph');
   assert.ok(session.offline());
   up = true;
@@ -91,7 +99,10 @@ test('a real answer is shown as it is, not replaced by the saved one', async () 
     const views = memoryViews();
     views.map.set('live-index/graph', { view: 'live-index/graph', base: '', savedAt: 400_000, data: { nodes: [] } });
     const session = makeSession(answer(status, { error: 'no' }), views);
-    await assert.rejects(session.request('live-index/graph'), (e: unknown) => e instanceof RequestError && e.status === status);
+    await assert.rejects(
+      session.request('live-index/graph'),
+      (e: unknown) => e instanceof RequestError && e.status === status,
+    );
     assert.equal(session.offline(), null);
   }
 });
