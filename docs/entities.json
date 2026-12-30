@@ -2983,6 +2983,19 @@
       ]
     },
     {
+      "id": "step-holds",
+      "what": "a step held because its job is finished and its PR is not seen yet (docs/design/B-516-T08.md)",
+      "truth": "Written once, in src/step-holds.ts",
+      "module": "src/step-holds.ts",
+      "repeats": [],
+      "file": "src/step-holds.ts",
+      "names": [
+        "HoldEnd",
+        "JobHold",
+        "StepHold"
+      ]
+    },
+    {
       "id": "step-landing",
       "what": "where each done queue step's work stands on GitHub, for the River's batch cards and ticks (owner 2026-12-17: \"the finished are finished but waiting to merge? what is their situation? how many checks d",
       "truth": "Written once, in src/step-landing.ts",
@@ -3002,6 +3015,19 @@
       "file": "src/step-notes.ts",
       "names": [
         "StepNoteStore"
+      ]
+    },
+    {
+      "id": "step-taken",
+      "what": "what holds a step on GitHub: an open PR or a claim (B-516-T01)",
+      "truth": "Written once, in src/step-taken.ts",
+      "module": "src/step-taken.ts",
+      "repeats": [],
+      "file": "src/step-taken.ts",
+      "names": [
+        "BranchPr",
+        "TakenSteps",
+        "TakenUnread"
       ]
     },
     {

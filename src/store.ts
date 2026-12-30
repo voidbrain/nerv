@@ -119,8 +119,8 @@ import {
   type CodingPrProposal,
   MIN_LEFT_USD,
   NotResumedError,
-  codingJobsSchema,
 } from './coding-job-runner.ts';
+import { codingJobsSchema } from './coding-jobs-schema.ts';
 import type { PackageCard } from './package-request.ts';
 import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';

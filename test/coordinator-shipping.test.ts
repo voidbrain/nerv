@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict';
 import { NoticeLevels } from '../src/notice-levels.ts';
-import { generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
+import { generateKeyPairSync } from 'node:crypto';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { after, describe, it } from 'node:test';
-import { runKajiCommand } from '../src/cli-kaji.ts';
+import { describe, it } from 'node:test';
 import { readCoordinatorFencingState } from '../src/coordinator-authority.ts';
-import { registryPort } from '../src/coordinator-epoch.ts';
-import { applyCoordinatorLease } from '../src/coordinator-lease.ts';
 import { STANDBY_DB_FILE, drainCoordinator, type SignedDrainReceipt } from '../src/coordinator-relocation.ts';
 import type { ReplicationBatch } from '../src/coordinator-replication.ts';
-import { coordinatorLeaseService, coordinatorTelegramContinuity } from '../src/coordinator-serve.ts';
+import { coordinatorTelegramContinuity } from '../src/coordinator-serve.ts';
 import {
   ReplicationShipper,
   captureReplicationBatch,
@@ -23,13 +18,21 @@ import {
   replicationStatus,
   seedStandbyStore,
 } from '../src/coordinator-shipping.ts';
-import { COORDINATOR_STATE_SCHEMA } from '../src/coordinator-snapshot.ts';
-import { pinKajiRoot, readConfig, setBase } from '../src/config.ts';
-import { KajiLink } from '../src/kaji-link.ts';
-import { Registry, baseKey, signRecord, type RegistryBody } from '../src/kaji.ts';
+import { Registry, baseKey } from '../src/kaji.ts';
 import { pruneRetention } from '../src/retention.ts';
-import { Store } from '../src/store.ts';
-import { heldSteps } from '../src/step-holds.ts';
+import {
+  B,
+  headOf,
+  ISSUED,
+  kaji,
+  modeOf,
+  OUT_1,
+  OUT_2,
+  outboxRow,
+  readStandby,
+  twoBases,
+  X,
+} from './fixtures/two-bases.ts';
 import type { Stall } from '../src/stall-notices.ts';
 import { StallLedger, checkStalls } from '../src/stall-watch.ts';
 
@@ -39,195 +42,8 @@ import { StallLedger, checkStalls } from '../src/stall-watch.ts';
  * B from a signed snapshot; X's shipper sends each committed batch over /kaji/replicate.
  */
 
-const X = 'NERV-01';
-const B = 'NERV-02';
-const ISSUED = '2026-11-24T10:00:00.000Z';
-const OUT_1 = '00000000-0000-4000-8000-0000000000d1';
-const OUT_2 = '00000000-0000-4000-8000-0000000000d2';
-
-async function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const srv = createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const p = (srv.address() as { port: number }).port;
-      srv.close(() => resolve(p));
-    });
-  });
-}
-
-function outboxRow(db: DatabaseSync, id: string) {
-  db.prepare('INSERT INTO kaji_outbox VALUES(?,?,?,?,?,?,?,?,?)').run(
-    id,
-    '00000000-0000-4000-8000-0000000000c1',
-    B,
-    'neutral.tool',
-    '{}',
-    'Neutral request',
-    ISSUED,
-    null,
-    null,
-  );
-}
-
-function readStandby<T>(home: string, fn: (db: DatabaseSync) => T): T {
-  const db = new DatabaseSync(join(home, STANDBY_DB_FILE));
-  try {
-    return fn(db);
-  } finally {
-    db.close();
-  }
-}
-
-const headOf = (db: DatabaseSync) =>
-  db.prepare('SELECT coordinator_epoch, head_seq, state_digest FROM coordinator_state WHERE id = 1').get() as {
-    coordinator_epoch: number;
-    head_seq: number;
-    state_digest: string | null;
-  };
-
-// Windows CI: two homes with keys, stores and signed records cost seconds there; built once, copied per test.
-let template: { dir: string; rootPub: string; rootKey: KeyObject; serial: number } | undefined;
-after(() => {
-  if (template) rmSync(template.dir, { recursive: true, force: true });
-});
-
-async function buildTemplate() {
-  if (template) return template;
-  const dir = mkdtempSync(join(tmpdir(), 'nerv-ship-template-'));
-  const root = generateKeyPairSync('ed25519');
-  const rootPub = root.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
-  const ports: Record<string, number> = { [X]: await freePort(), [B]: await freePort() };
-  const keys: Record<string, string> = {};
-  for (const id of [X, B]) {
-    const home = join(dir, id);
-    mkdirSync(home, { recursive: true });
-    setBase(home, { id, name: id });
-    pinKajiRoot(home, rootPub, true);
-    keys[id] = baseKey(home).publicKey;
-  }
-  let serial = 0;
-  const records = [
-    ...[X, B].map((id) => ({
-      kind: 'enrol',
-      baseId: id,
-      name: id,
-      publicKey: keys[id],
-      address: `127.0.0.1:${ports[id]}`,
-    })),
-    { kind: 'main', baseId: X, coordinatorEpoch: 2 },
-  ].map((body) =>
-    signRecord(root.privateKey, { ...body, serial: ++serial, issued: ISSUED } as unknown as RegistryBody),
-  );
-  for (const id of [X, B]) {
-    const home = join(dir, id);
-    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
-    const reg = new Registry(store.db, rootPub);
-    for (const r of records) reg.add(r, new Date(ISSUED));
-    if (id === X) {
-      store.db.exec(COORDINATOR_STATE_SCHEMA);
-      store.db
-        .prepare(
-          `INSERT INTO coordinator_state(id, coordinator_epoch, coordinator_fence, replication_mode, head_seq, lease_expires_at)
-           VALUES (1, 2, 3, 'active', 0, 0)`,
-        )
-        .run();
-      outboxRow(store.db, OUT_1);
-    }
-    store.close();
-  }
-  template = { dir, rootPub, rootKey: root.privateKey, serial };
-  return template;
-}
-
-interface Side {
-  readonly id: string;
-  readonly home: string;
-  readonly store: Store;
-  readonly lease: ReturnType<typeof coordinatorLeaseService>;
-  link: KajiLink;
-}
-
-async function twoBases() {
-  const t = await buildTemplate();
-  const dir = mkdtempSync(join(tmpdir(), 'nerv-ship-'));
-  cpSync(t.dir, dir, { recursive: true });
-  const sides: Record<string, Side> = {};
-  let serial = t.serial;
-  const linkFor = (s: Omit<Side, 'link'>) =>
-    new KajiLink({
-      ...s.lease.kajiOptions(),
-      trust: { root: t.rootPub, required: true },
-      baseId: s.id,
-      key: baseKey(s.home).privateKey,
-      publicKey: baseKey(s.home).publicKey,
-      registry: registryPort(new Registry(s.store.db, t.rootPub)),
-      log: () => {},
-    });
-  for (const id of [X, B]) {
-    const home = join(dir, id);
-    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
-    const lease = coordinatorLeaseService({
-      home,
-      databasePath: join(home, 'nerv.sqlite'),
-      baseId: id,
-      root: t.rootPub,
-      ownPublicKey: baseKey(home).publicKey,
-    });
-    const side = { id, home, store, lease } as Side;
-    side.link = linkFor(side);
-    sides[id] = side;
-  }
-  // X holds a live lease (as if B had acked it a moment ago).
-  applyCoordinatorLease(sides[X]!.store.db, {
-    coordinatorEpoch: 2,
-    reqStartedWallMs: Date.now(),
-    reqStartedMonoNs: process.hrtime.bigint(),
-  });
-  await sides[B]!.link.start(600_000);
-  return {
-    dir,
-    rootPub: t.rootPub,
-    /** The owner signs a record with the root key. */
-    sign: (body: Record<string, unknown>) =>
-      signRecord(t.rootKey, { ...body, serial: ++serial, issued: ISSUED } as unknown as RegistryBody),
-    x: sides[X]!,
-    b: sides[B]!,
-    /** B's serve restarts its Kaji line (same port, same handlers). */
-    async restartB() {
-      await sides[B]!.link.stop();
-      sides[B]!.link = linkFor(sides[B]!);
-      await sides[B]!.link.start(600_000);
-    },
-    async close() {
-      for (const s of Object.values(sides)) {
-        await s.link.stop();
-        await s.lease.stopAsync();
-        s.store.close();
-      }
-      rmSync(dir, { recursive: true, force: true });
-    },
-  };
-}
-
 function writeFileText(path: string, text: string) {
   writeFileSync(path, text);
-}
-
-const modeOf = (db: DatabaseSync) => readCoordinatorFencingState(db)?.replicationMode;
-
-async function kaji(home: string, store: Store, args: string[]): Promise<string> {
-  const lines: string[] = [];
-  const log = console.log;
-  console.log = (...a: unknown[]) => void lines.push(a.join(' '));
-  try {
-    await runKajiCommand(args, home, store, readConfig(home), {
-      readSecret: async () => '',
-      flag: () => undefined,
-    });
-  } finally {
-    console.log = log;
-  }
-  return lines.join('\n');
 }
 
 describe('F-016-T20: the standby store is seeded and kept current while serve runs', () => {
@@ -1033,82 +849,6 @@ describe('F-249-T02: a digest told before a coordinator hand-over is not told ag
       } finally {
         promoted.close();
       }
-    } finally {
-      await t.close();
-    }
-  });
-});
-
-describe('B-516-T08: a finished step stays held after a coordinator hand-over', () => {
-  const STEP = 'alpha:F-001-T01';
-  /** A finished job of X: its hold and its Open PR card. */
-  const finished = (store: Store, n: number) => {
-    const jobId = `f-00${n}-t01-742ada24`;
-    store.db
-      .prepare('INSERT INTO step_holds(job_id, step, since) VALUES(?, ?, ?)')
-      .run(jobId, `alpha:F-00${n}-T01`, new Date().toISOString());
-    return store.proposeCodingPr({
-      jobId,
-      args: {
-        worktreePath: `/invented/alpha.worktrees/job-${jobId}`,
-        branch: `coding/${jobId}`,
-        baseBranch: 'main',
-        title: 'Invented',
-        body: 'Invented.',
-        diffSummary: '1 commit',
-        head: 'a'.repeat(40),
-      },
-    }) as string;
-  };
-  const heldOn = (home: string) =>
-    readStandby(home, (db) => {
-      // Read only, as the promoted store: a hold with no row would be made here from its card.
-      const rows = (db.prepare('SELECT count(*) AS n FROM step_holds').get() as { n: number }).n;
-      const held = [...heldSteps(db)].map(([step, h]) => `${step} ${h.state}`).sort();
-      assert.equal(rows, held.length, 'the rows came from the main');
-      return held;
-    });
-
-  it('with a card that waits and with a push that failed, by seed and by batch', async () => {
-    const t = await twoBases();
-    try {
-      const { x, b } = t;
-      finished(x.store, 1);
-      assert.match(await kaji(x.home, x.store, ['standby', B]), /Seeded NERV-02/);
-      assert.deepEqual(heldOn(b.home), [`${STEP} card`]);
-      x.store.codingPrOpener = () => {
-        throw new Error('invented');
-      };
-      x.store.decide(finished(x.store, 2), 'approve', 'owner');
-      await x.lease.shipper(x.link).tick();
-      assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
-      assert.deepEqual(heldOn(b.home), [`${STEP} card`, 'alpha:F-002-T01 failed']);
-    } finally {
-      await t.close();
-    }
-  });
-
-  it('a standby on the older version refuses the batch; updated, it goes on where it stopped', async () => {
-    const t = await twoBases();
-    try {
-      const { x, b } = t;
-      await kaji(x.home, x.store, ['standby', B]);
-      const seeded = readStandby(b.home, headOf);
-      finished(x.store, 1);
-      // The older version's own check: a table it does not know makes the whole batch invalid.
-      const replicate = x.link.replicate.bind(x.link);
-      x.link.replicate = async (to, batch, lease) =>
-        batch.changes.some((c) => c.table === 'step_holds')
-          ? { ok: false, reason: 'invalid_batch', expectedSeq: 0 }
-          : replicate(to, batch, lease);
-      const shipper = x.lease.shipper(x.link);
-      assert.equal(await shipper.tick(), 'refused');
-      assert.match(replicationStatus(x.store.db).peer?.lastError ?? '', /refused a batch/);
-      assert.deepEqual(readStandby(b.home, headOf), seeded, 'it keeps the older data');
-      x.link.replicate = replicate;
-      await shipper.tick();
-      assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
-      assert.deepEqual(heldOn(b.home), [`${STEP} card`]);
     } finally {
       await t.close();
     }

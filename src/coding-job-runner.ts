@@ -1,11 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { existsSync } from 'node:fs';
-import type { DatabaseSync } from 'node:sqlite';
 import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
 import {
-  BranchGone,
-  jobBranchCommits,
   jobBranchWork,
   jobWorkState,
   runCodingJobInWorktree,
@@ -18,7 +15,7 @@ import {
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
 import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
-import { CodingJobSteps, codingJobStepsSchema, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
+import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
 import { neighboursOf, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
 import { gitFailure, jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
@@ -35,7 +32,9 @@ import {
   type CodingJobSummary,
   type OutputRead,
 } from './coding-job-output.ts';
-import { cardMissing, endHold, heldSteps, newestRun, noPr, type JobHold } from './step-holds.ts';
+import { LEASES_SCHEMA } from './coding-jobs-schema.ts';
+import { checkJobHolds } from './job-holds.ts';
+import { endHold, type JobHold } from './step-holds.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
@@ -56,7 +55,7 @@ import { installApprovedPackage, type InstallInput, type InstallOutcome } from '
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepResources, stepTitle } from './step-file.ts';
-import { proposeHeldPr, proposeJobPr, type CodingPrProposal } from './job-pr.ts';
+import { proposeJobPr, type CodingPrProposal } from './job-pr.ts';
 import { JobsOnPrs, onPrOnly } from './job-on-pr.ts';
 import { isTestOnlyStep, testFirstRefusal } from './test-first.ts';
 
@@ -187,24 +186,6 @@ export interface CodingJobDeps extends NeighbourDeps {
 
 /** F-228: how many times one job is restarted after a package install. */
 const MAX_PACKAGE_RESTARTS = 3;
-
-/**
- * F-090-T14: OpenCode talks to Ollama directly, so the brain's per-model budget never sees its calls. A job on a local
- * model writes its lease here for its whole run; the service reads it before each model call and the brain counts it.
- * Operational state only: a lease dies with its job, and a service start clears what a crash left.
- */
-const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
-  job_id TEXT PRIMARY KEY,
-  model TEXT NOT NULL,
-  started TEXT NOT NULL)`;
-
-/** B-444-T11: the tables of the jobs that run here and their receipts, made while the Store opens. */
-export function codingJobsSchema(db: DatabaseSync): void {
-  new EvaJobs(db);
-  codingJobStepsSchema(db);
-  new JobsOnPrs(db);
-  db.exec(LEASES_SCHEMA);
-}
 
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
@@ -1229,48 +1210,8 @@ export class CodingJobs {
     }
   }
 
-  /**
-   * B-516-T08: looks at the branch of each hold that nothing else ends: a job whose card never came (NERV stopped or
-   * failed in between, or the owner reconciled it) gets its card, or its hold ends when there is no work to open; a push
-   * that failed ends its hold once the branch is gone. Only the base that ran the job judges its branch, and a read of
-   * Git that fails ends nothing.
-   */
-  async checkHolds(now = new Date()): Promise<void> {
-    for (const [step, hold] of heldSteps(this.deps.db, now)) {
-      if (!cardMissing(hold, now) && !noPr(hold)) continue;
-      const [repoId, stepId] = step.split(':') as [string, string];
-      const repo = this.deps.allowlist().find((r) => r.id === repoId);
-      const ran = newestRun(this.deps.db, hold.job);
-      if (!repo || !ran || ran.state === 'running' || ran.state === 'uncertain') continue;
-      try {
-        if (noPr(hold)) {
-          await jobBranchCommits(repo, `coding/${hold.job}`);
-          continue;
-        }
-        // The run that passed wrote the hold at its own end; after any other run the owner decides, never a grant.
-        const passed = ran.state === 'completed' && ran.started <= hold.since && hold.since <= (ran.ended ?? '');
-        const opened = await proposeHeldPr(
-          { repo, jobId: hold.job, stepId, passed },
-          { ...this.deps, onPrs: this.onPrs },
-        );
-        if (!opened) endHold(this.deps.db, hold.job, 'no-commit', now);
-      } catch (e) {
-        if (!(e instanceof BranchGone)) {
-          console.error(
-            `Coding job ${hold.job}: its hold was not checked: ${e instanceof Error ? e.message : String(e)}`,
-          );
-          continue;
-        }
-        endHold(this.deps.db, hold.job, 'branch-gone', now);
-        this.deps.notify(
-          `Coding job ${hold.job} (${repoId}): its branch coding/${hold.job} is gone, so there is no work left to open. The queues may do ${stepId} again.`,
-          undefined,
-          undefined,
-          'info',
-        );
-      }
-    }
-  }
+  /** B-516-T08: the holds of finished jobs that no card and no PR ends (src/job-holds.ts). */
+  checkHolds = (now = new Date()): Promise<void> => checkJobHolds({ ...this.deps, onPrs: this.onPrs }, now);
 
   /** B-464: a failure to add the owner-check step is told in the inbox; it never changes the job's own outcome. */
   private async ownerCheck(

@@ -72,12 +72,12 @@ import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
 import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
 import { busyText, jobWaitText, prWaitText, type JobWait } from './job-rules.ts';
-import { nextInQueue, shippedSteps, type OpenPrCount, type PrWait } from './queues.ts';
+import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
-import { TakenUnread, unreadPr, unsureStart, withTaken, type BranchPr, type TakenSteps } from './step-taken.ts';
+import { TakenUnread, unreadPr, unsureStart, withTaken, type TakenSteps } from './step-taken.ts';
 import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
-import { cardMissing, endHold, heldSteps, noPr, type StepHold } from './step-holds.ts';
+import { holdWait, QueueHolds, type QueueHoldsDeps } from './queue-holds.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 import { VerifyJobs } from './verify-job.ts';
 import { rounds } from './watch-rounds.ts';
@@ -85,12 +85,7 @@ export { verifyWiring } from './verify-job.ts';
 export type { StartStepReply } from './queue-start.ts';
 export type { QueueStatus } from './queue-status.ts';
 
-/** B-516-T08: how often a hold with no PR is looked at. */
-const NO_PR_EVERY_MS = 10 * 60_000;
-/** B-516-T08: a repository whose PRs could not be read is asked again after this long. */
-const UNREAD_REST_MS = 5 * 60_000;
-
-export interface QueueSupervisorDeps {
+export interface QueueSupervisorDeps extends QueueHoldsDeps {
   /** The service's database: the queue tables and the EVA receipts (the repository locks). */
   db: DatabaseSync;
   /** F-268-T03: this base's id (absent: none configured). */
@@ -118,10 +113,6 @@ export interface QueueSupervisorDeps {
     tool: string;
     args: Record<string, unknown>;
   }): Promise<{ approvalId?: string; outcome: string; reason: string }>;
-  /** B-516-T08: the nervous RPC `queue.checkHolds`. */
-  checkHolds?(): Promise<unknown>;
-  /** B-516-T08: the PR of a job's branch; null when there is none, rejects when GitHub cannot be read. */
-  branchPr?(repo: string, branch: string): Promise<BranchPr | null>;
   /** The nervous RPC `queue.startStep`. */
   startStep(params: StartStepParams): Promise<StartStepReply>;
   /**
@@ -256,7 +247,6 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
-    jobCardWait: (step: string, job: string) => `${step} is done in ${job}, whose Open PR card waits for you`,
     // B-602-T02: a batch from before, whose open steps were finished elsewhere.
     finishedOutside: (how: 'closed' | 'implemented') => `finished outside this queue: ${how} in the work graph`,
     oldBatchHeld: (batch: number, why: string) =>
@@ -279,12 +269,6 @@ const WORDS = {
               'record-blocked': `the record ${by.id} is marked Blocked`,
             }[by.kind]
           }`,
-    jobOpeningWait: (step: string, job: string) => `${step} is done in ${job}, and its approved PR is not open yet`,
-    endingWait: (step: string, job: string) => `${step} is done in ${job}, which is still finishing`,
-    failedPrWait: (step: string) => `${step} is done, but its PR did not open`,
-    unopenedWait: (step: string) => `${step}: its job ran again, and NERV opened no PR for that run`,
-    otherBaseWait: (step: string) => `${step} is done, and its work is on the base that ran the job`,
-    openedWait: (step: string, pr?: number) => `${step} is done and its PR${pr ? ` #${pr}` : ''} was opened`,
     takenCut: (repo: string, n: number) =>
       `${repo} has more than ${n} open PRs and the list was cut: nothing starts there until fewer are open`,
     takenFilesCut: (step: string, pr: number) =>
@@ -390,7 +374,6 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
-    jobCardWait: (step: string, job: string) => `${step} è fatto in ${job}: la carta per aprire la sua PR ti aspetta`,
     finishedOutside: (how: 'closed' | 'implemented') =>
       `finito fuori da questa coda: ${how === 'closed' ? 'chiuso' : 'implementato'} nel grafo del lavoro`,
     oldBatchHeld: (batch: number, why: string) =>
@@ -412,13 +395,6 @@ const WORDS = {
               'record-blocked': `il record ${by.id} è segnato Bloccato`,
             }[by.kind]
           }`,
-    jobOpeningWait: (step: string, job: string) =>
-      `${step} è fatto in ${job}: la sua PR è approvata ma non ancora aperta`,
-    endingWait: (step: string, job: string) => `${step} è fatto in ${job}, che sta ancora finendo`,
-    failedPrWait: (step: string) => `${step} è fatto, ma la sua PR non si è aperta`,
-    unopenedWait: (step: string) => `${step}: il suo job è ripartito, e NERV non ha aperto una PR per quell'esecuzione`,
-    otherBaseWait: (step: string) => `${step} è fatto, e il lavoro è sulla base che ha eseguito il job`,
-    openedWait: (step: string, pr?: number) => `${step} è fatto e la sua PR${pr ? ` #${pr}` : ''} è stata aperta`,
     takenCut: (repo: string, n: number) =>
       `${repo} ha più di ${n} PR aperte e l'elenco è tagliato: lì non parte nulla finché non sono meno`,
     takenFilesCut: (step: string, pr: number) =>
@@ -576,13 +552,7 @@ export class QueueSupervisor {
   private readonly weeks: WeekNotices;
   private readonly sweepPrs: SweepPrAsks;
   private readonly verifyJobs: VerifyJobs;
-  /** B-516-T08: when GitHub last answered for a hold with no PR, by its job and start. */
-  private readonly prRead = new Map<string, number>();
-  /** B-516-T08: when GitHub last failed for the holds of a repository. */
-  private readonly prUnread = new Map<string, number>();
-  /** B-516-T08: when it last failed for a hold: the next try starts at another one. */
-  private readonly prFailed = new Map<string, number>();
-
+  private readonly stepHolds: QueueHolds;
   private readonly beside: BesideJobs;
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
@@ -594,6 +564,7 @@ export class QueueSupervisor {
     });
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
+    this.stepHolds = new QueueHolds(deps);
     this.verifyJobs = new VerifyJobs(this.store);
     new EvaJobs(deps.db);
     this.sweepPrs = new SweepPrAsks(deps.db);
@@ -731,7 +702,7 @@ export class QueueSupervisor {
     this.takeBackUnsaid();
     this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
-    await this.checkHolds(now, graph);
+    await this.stepHolds.check(now, graph);
     this.heldOn.clear();
     this.busyRead = undefined;
     this.nightlySweep(now);
@@ -929,11 +900,13 @@ export class QueueSupervisor {
     const w = this.words;
     const local = (): { why: string; cause: QueueCause; approval?: string } | null => {
       if (this.uncertain(queue)) return { why: w.reconcile, cause: 'update-uncertain' };
-      const cards = this.stepHolds(now);
+      const cards = this.stepHolds.steps(now);
       for (const { step } of watched) {
         const card = cards.get(step);
-        if (card?.state === 'opening') return { why: w.jobOpeningWait(step, card.job), cause: 'in-pr' };
-        if (card?.approval) return { why: w.jobCardWait(step, card.job), cause: 'card', approval: card.approval };
+        if (card?.state === 'opening' || card?.approval) {
+          const { wait: why, cause } = holdWait(this.deps.language(), step, card);
+          return { why, cause, ...(card.approval ? { approval: card.approval } : {}) };
+        }
         // A job whose step its name does not tell may be on this one.
         const repo = step.slice(0, step.indexOf(':'));
         if (this.beside.isOn(repo, step)) return { why: busyText(repo, this.deps.language()), cause: 'repo-held' };
@@ -2062,7 +2035,7 @@ export class QueueSupervisor {
             .map((r) => [r, this.deps.openPrs!(r)]),
         )
       : undefined;
-    let cards = this.stepHolds(ctx.now);
+    let cards = this.stepHolds.steps(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
         batches,
@@ -2118,7 +2091,7 @@ export class QueueSupervisor {
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
         // A job may have ended meanwhile: its lock is gone and its work holds the step (locks first, then holds).
         running = this.beside.running(nodes);
-        cards = this.stepHolds(ctx.now);
+        cards = this.stepHolds.steps(ctx.now);
         next = pick(live);
       }
     }
@@ -2239,19 +2212,10 @@ export class QueueSupervisor {
         waits.push(w.claimedWait(s.step, s.by));
         causes.add('claimed');
       } else if (s.kind === 'card') {
-        const { job, state, approval, away, pr } = s.card!;
-        const said = {
-          ending: { wait: w.endingWait(s.step, job), cause: 'job-ending' },
-          card: { wait: w.jobCardWait(s.step, job), cause: 'card' },
-          opening: { wait: w.jobOpeningWait(s.step, job), cause: 'in-pr' },
-          failed: { wait: w.failedPrWait(s.step), cause: 'pr-failed' },
-          unopened: { wait: w.unopenedWait(s.step), cause: 'pr-unopened' },
-          open: { wait: w.openedWait(s.step, pr), cause: 'in-pr' },
-        } as const;
-        const { wait, cause } = away ? ({ wait: w.otherBaseWait(s.step), cause: 'other-base' } as const) : said[state];
+        const { wait, cause } = holdWait(this.deps.language(), s.step, s.card!);
         waits.push(wait);
         causes.add(cause);
-        st.approval ??= approval;
+        st.approval ??= s.card!.approval;
       } else if (!sayBlocked(s.step)) {
         waits.push(w.notReadyWait(s.step));
         causes.add('not-ready');
@@ -2329,67 +2293,5 @@ export class QueueSupervisor {
 
   private keepsApprovals(): boolean {
     return !!this.deps.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'approvals'").get();
-  }
-
-  /**
-   * B-516-T08: the steps finished work holds. A job that ended moments ago is left to `queue.startStep`: the nervous
-   * process writes the job's card, so it refuses the step and by its answer the card is there.
-   */
-  private stepHolds(now: Date): Map<string, StepHold> {
-    const held = [...heldSteps(this.deps.db, now)];
-    return new Map(held.filter(([, h]) => h.state !== 'ending' || cardMissing(h, now)));
-  }
-
-  /**
-   * B-516-T08: what ends the holds no card ends. The nervous process looks at a missing card now; a hold
-   * with no PR is looked at at once and then every ten minutes, its branch there and its PR here. A read that fails ends nothing.
-   */
-  private async checkHolds(now: Date, graph: () => Promise<readonly WorkGraphNode[] | null>): Promise<void> {
-    const { db } = this.deps;
-    const holds = [...heldSteps(db, now)];
-    if (!holds.length) return;
-    const read = (h: StepHold) => `${h.job} ${h.since}`;
-    const repoOf = (step: string) => step.slice(0, step.indexOf(':'));
-    const rests = (step: string) => now.getTime() - (this.prUnread.get(repoOf(step)) ?? 0) < UNREAD_REST_MS;
-    const due = ([step, h]: [string, StepHold]) =>
-      noPr(h) && !rests(step) && now.getTime() - (this.prRead.get(read(h)) ?? 0) >= NO_PR_EVERY_MS;
-    if (holds.some((held) => (cardMissing(held[1], now) && !held[1].away) || due(held)))
-      await this.deps.checkHolds?.().catch(() => console.error('The held steps could not be checked.'));
-    const pushed = holds.filter(([, h]) => h.state === 'open' || noPr(h));
-    if (!pushed.length) return;
-    const failedAt = ([, h]: [string, StepHold]) => this.prFailed.get(read(h)) ?? 0;
-    pushed.sort((a, b) => failedAt(a) - failedAt(b));
-    const done = new Set(((await graph()) ?? []).filter((n) => n.state === 'done').map((n) => n.id));
-    // Each read may wait 10 s and the queues wait with it: when GitHub does not answer, the pass asks no more.
-    let silent = false;
-    for (const [step, h] of pushed) {
-      if (done.has(step)) endHold(db, h.job, 'done', now);
-      else if (!silent && !rests(step) && (h.state === 'open' || due([step, h])))
-        try {
-          const end = await this.prOf(step, h);
-          this.prRead.set(read(h), now.getTime());
-          if (end) endHold(db, h.job, end, now);
-        } catch (e) {
-          // It answered, with more open PRs than NERV reads: no failure, and this hold is asked again in its own time.
-          if (e instanceof TakenUnread && e.cut) this.prRead.set(read(h), now.getTime());
-          else {
-            this.prUnread.set(repoOf(step), now.getTime());
-            this.prFailed.set(read(h), now.getTime());
-            silent = true;
-          }
-        }
-    }
-  }
-
-  /** What GitHub says of a held step's PR: from there on GitHub holds the step, or a closed PR frees it. */
-  private async prOf(step: string, hold: StepHold): Promise<'pr' | 'pr-closed' | null> {
-    const repo = step.slice(0, step.indexOf(':'));
-    const own = await this.deps.branchPr?.(repo, `coding/${hold.job}`);
-    // A PR closed or merged before the hold carried the work of a run before, not this one's.
-    if (own && !(own.closed && Date.parse(own.closed) < Date.parse(hold.since)))
-      return own.state === 'closed' ? 'pr-closed' : 'pr';
-    // A push is refused while another PR has the step (B-516-T02).
-    const taken = noPr(hold) ? await this.deps.taken?.(repo) : undefined;
-    return taken && shippedSteps([step], taken.prs).has(step) ? 'pr' : null;
   }
 }

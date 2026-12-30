@@ -13,7 +13,7 @@
     "Safe without the button: a test shows that a new card for a job whose push failed can be made from the job view, and that rejecting it lets the step go",
     "waitingJobCards as a gate (B-516-T03) and the look at the cards in startQueueStep (B-516-T07) go; their tests stay and pass unchanged",
     "The queue's existing line says in plain words why the step is held, in English and Italian",
-    "2026-12-30: found finished on the local branch local/b-516-t08-stored-hold of 2026-12-23 (never pushed; its B-516-T11 is folded in here, since that number is another step on main), compared with main and ported: src/step-holds.ts, with the table copied to the standby base, nerv queue release and Open PR on a job whose merged or closed PR lacks its newest commit. Fitted to what main got since: the card is made before the repository is free (B-564), several jobs per repository (F-239), a push that waits for its run after a restart (B-436), a push tried again after GitHub's limit (B-516-T15), a job that adds to an open PR (F-191-T27) and the owner's Save (F-268). Test: test/step-holds.test.ts",
+    "2026-12-30: found finished on the local branch local/b-516-t08-stored-hold of 2026-12-23 (never pushed; its B-516-T11 is folded in here, since that number is another step on main), compared with main and ported: src/step-holds.ts, with the table copied to the standby base, nerv queue release and Open PR on a job whose merged or closed PR lacks its newest commit. Fitted to what main got since: the card is made before the repository is free (B-564), several jobs per repository (F-239), a push that waits for its run after a restart (B-436), a push tried again after GitHub's limit (B-516-T15), a job that adds to an open PR (F-191-T27) and the owner's Save (F-268). Tests: test/step-holds.test.ts, test/step-holds-ways-out.test.ts, test/step-holds-standby.test.ts, test/coding-job-new-work.test.ts",
     "Before it lands: the second data review of the finished code, by someone who did not build it. When it lands: update the standby base first, then the main (docs/design/B-516-T08.md, \"Where the row lives\")"
   ],
   "dependsOn": [
@@ -29,7 +29,9 @@
     "src/step-holds.ts",
     "src/coding-job-runner.ts",
     "src/job-pr.ts",
-    "src/store.ts"
+    "src/store.ts",
+    "src/queue-holds.ts",
+    "src/job-holds.ts"
   ],
   "capabilities": [
     "bounded-edit"

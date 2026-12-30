@@ -58,11 +58,9 @@ interface JobView {
   branch: string;
   baseBranch: string;
   worktreePath: string;
-  /** F-191-T19: the commit the diff describes; the PR cards approve it. */
-  head: string;
+  head: string; // F-191-T19: the commit the diff describes; the PR cards approve it.
   pr: { number: number; state: string; url: string } | null;
-  /** B-516-T08: its PR is merged or closed, and the branch has a commit that PR does not. */
-  newWork: boolean;
+  newWork: boolean; // B-516-T08: its PR is merged or closed, and the branch has a commit that PR does not.
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
   hidden: number;
