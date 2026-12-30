@@ -226,3 +226,22 @@ test('F-130-T59: the token pasted in a page: Revoke from elsewhere ends that tab
     assert.equal(await evaluate(SIGNED_IN), false);
   }),
 );
+
+test('F-130-T59: closing the browser right after a renewal keeps the new half', { timeout: 120000 }, () => {
+  /** How often the half was replaced, as the page keeps it. */
+  const count = `parseInt((localStorage.getItem('nerv.browser') ?? '').slice(32, 40), 16)`;
+  let before = 0;
+  return withNerv(
+    async ({ start, page, evaluate, until, call, code, origin }) => {
+      await page('Page.navigate', { url: start === 1 ? `${origin}/coding#code=${await code()}` : origin + '/' });
+      await until(SIGNED_IN, 30000);
+      const now = await evaluate(count);
+      // The older half is taken for a minute, so being signed in alone would not show that the new one was lost.
+      if (start > 1) assert.equal(now, before + 1);
+      before = now;
+      await call('Browser.close').catch(() => {});
+      await new Promise((done) => setTimeout(done, 1000));
+    },
+    { starts: 3 },
+  );
+});
