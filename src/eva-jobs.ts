@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { liveHelpers } from './live-helpers.ts';
+import { placesForJobs } from './places.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { redactOutput } from './coding-job-output.ts';
 import type { Ledger } from './ledger.ts';
@@ -165,6 +167,9 @@ export function liveRunningJobs(db: DatabaseSync): { id: string; started: string
     .map((r) => ({ id: r.id, started: r.started }));
 }
 
+/** What a drain waits for: the coding jobs, and the landers and reviews at work. */
+export const drainWaitsFor = (db: DatabaseSync) => [...liveRunningJobs(db), ...liveHelpers(db)];
+
 /**
  * The wait is over when no job runs: read and marked in one write transaction, so a cancel lands either before (the
  * update stops) or after (it is refused). True when this owner's drain moved on to updating.
@@ -172,7 +177,7 @@ export function liveRunningJobs(db: DatabaseSync): { id: string; started: string
 export function drainUpdating(db: DatabaseSync, owner = process.pid, now = new Date()): 'updating' | 'jobs' | 'gone' {
   return transaction(db, () => {
     if (activeDrain(db)?.owner !== owner) return 'gone';
-    if (liveRunningJobs(db).length) return 'jobs';
+    if (drainWaitsFor(db).length) return 'jobs';
     db.prepare('UPDATE eva_drain SET phase=? WHERE owner=?').run('updating ' + now.toISOString(), owner);
     return 'updating';
   });
@@ -229,15 +234,6 @@ export function lockHolders(db: DatabaseSync, key: string): EvaReceipt[] {
   return rows.map(toReceipt);
 }
 
-/** F-239-T06: the coding jobs that hold a place, in every repository together (running, or uncertain and not reconciled). */
-export function codingJobCount(db: DatabaseSync): number {
-  const states = HOLDS_LOCK.map(() => '?').join(',');
-  const row = db
-    .prepare(`SELECT COUNT(*) AS n FROM eva_jobs WHERE lock_key LIKE 'coding:%' AND state IN (${states})`)
-    .get(...HOLDS_LOCK) as { n: number };
-  return row.n;
-}
-
 /** B-436-T11: this process's start time never changes, and asking `ps` for it holds every answer: once is enough. */
 let ownStart: string | null | undefined;
 const ownStarted = () => (ownStart ??= processStarted(process.pid)) ?? '';
@@ -284,7 +280,7 @@ export class EvaJobs {
       const seen = this.receipt(job.id);
       if (seen) throw new EvaReplayError(seen);
       // F-239-T06: a coding job in a free repository is compared too when five run over all of them.
-      const crowded = job.key.startsWith('coding:') && codingJobCount(this.db) >= MAX_CODING_JOBS;
+      const crowded = job.key.startsWith('coding:') && placesForJobs(this.db) >= MAX_CODING_JOBS;
       const holder =
         lockHolders(this.db, job.key)[0] ??
         (crowded

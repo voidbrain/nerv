@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-192-T09",
+  "parent": "F-192",
+  "title": "Owner decision: does GitHub itself ask for NERV's review before a merge to main?",
+  "goal": "The review rule holds in one place, wherever a merge is started",
+  "status": "planned",
+  "acceptance": [
+    "The owner answers yes, later or no (docs/work/records/F-192.md, Notes, 2026-12-30); the answer and its date go there. It changes a repository setting, so only he decides it.",
+    "After a yes, a new step builds the check and tries it on one repository before the setting is switched on"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/F-192.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "One question. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 3099,
+      "note": "planned"
+    }
+  ],
+  "ownerLink": "docs/work/records/F-192.md",
+  "areas": [
+    "coding-agents"
+  ]
+}

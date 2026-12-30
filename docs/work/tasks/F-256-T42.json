@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T42",
+  "title": "Whether a repair can touch a weakness is judged by its own project, and what cannot be read is said",
+  "goal": "No repair goes unchecked because something was missing",
+  "status": "planned",
+  "acceptance": [
+    "Found by the reader of the keepers' repairs, 2026-12-30: a pull request of another project with no review is judged by NERV's own list of guarded files, an empty list of files counts as harmless, and a second look at a queued repair that fails is said nowhere",
+    "A pull request without a review is judged by the guarded files of its own project; when they cannot be read, the repair is checked",
+    "A pull request whose list of files is empty is checked",
+    "A second look at a queued repair that fails is said with since when, as every other reading of the round",
+    "Failing test first in test/keeper-evidence.test.ts and test/repair-own-pr.test.ts: one case for each"
+  ],
+  "dependsOn": [
+    "F-256-T13"
+  ],
+  "resources": [
+    "src/keeper-evidence.ts",
+    "src/keeper-round.ts",
+    "src/review-class.ts",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 3114,
+      "note": "step planned"
+    }
+  ]
+}

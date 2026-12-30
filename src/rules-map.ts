@@ -22,6 +22,7 @@ import {
 } from './rules-view.ts';
 import type { LiveIndexHealthView, ProjectHealth } from './workshop-health.ts';
 
+const MAX_BYTES = 64 * 1024 * 1024;
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const OWN = 'docs/rules-enforced.json';
 const SHARED = 'tools/rules-enforced.json';
@@ -41,7 +42,29 @@ const behindOf = (a: RuleAnswer | undefined): { by: Behind; behind: string } => 
 const count = (list: readonly { by: Behind }[]): BehindCounts =>
   Object.fromEntries(BEHIND.map((by) => [by, list.filter((x) => x.by === by).length])) as BehindCounts;
 
-async function readProject(git: (...args: string[]) => Promise<string>, commit: string): Promise<Read> {
+/** Each file of a commit, in one Git call: a call for each page of twelve projects took longer than a request may. */
+async function readFiles(clone: string, commit: string, paths: readonly string[]): Promise<Map<string, string>> {
+  const out = await new Promise<Buffer>((done, fail) => {
+    const options = { encoding: 'buffer', env: gitCommandEnv(), timeout: 20_000, maxBuffer: MAX_BYTES } as const;
+    const child = execFile('git', ['--git-dir', clone, 'cat-file', '--batch'], options, (e, text) =>
+      e ? fail(e) : done(text),
+    );
+    child.stdin?.on('error', fail);
+    child.stdin?.end(paths.map((p) => `${commit}:${p}\n`).join(''));
+  });
+  const files = new Map<string, string>();
+  let at = 0;
+  for (const path of paths) {
+    const end = out.indexOf('\n', at);
+    const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(out.toString('utf8', at, end))?.[1] ?? NaN);
+    if (Number.isNaN(size)) throw new Error(`${path} on main cannot be read.`);
+    files.set(path, out.toString('utf8', end + 1, end + 1 + size));
+    at = end + size + 2;
+  }
+  return files;
+}
+
+async function readProject(git: (...args: string[]) => Promise<string>, clone: string, commit: string): Promise<Read> {
   const show = (path: string) => git('show', `${commit}:${path}`);
   const json = async (path: string) => {
     try {
@@ -72,11 +95,12 @@ async function readProject(git: (...args: string[]) => Promise<string>, commit: 
   let list: ReturnType<typeof enforced>['list'];
   let procedures: BehindCounts | null = null;
   try {
-    for (const path of paths.filter(
+    const wanted = paths.filter(
       (p) => pages.includes(p) || p === agents || p.startsWith('docs/agents/areas') || p === OWN || p === SHARED,
-    )) {
+    );
+    for (const [path, text] of await readFiles(clone, commit, wanted)) {
       await mkdir(dirname(join(root, path)), { recursive: true });
-      await writeFile(join(root, path), await show(path));
+      await writeFile(join(root, path), text);
     }
     ({ list } = enforced(root, stamp, agents));
     if (shared['procedures']) {
@@ -114,7 +138,7 @@ async function readClone(clones: string | undefined, repo: string): Promise<Read
   if (!clones || !NAME.test(repo)) return { unread: 'This base has no clones of the live index.' };
   const clone = join(clones, `${repo}.git`);
   const git = async (...args: string[]) => {
-    const options = { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000, maxBuffer: 64 * 1024 * 1024 } as const;
+    const options = { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000, maxBuffer: MAX_BYTES } as const;
     return (await promisify(execFile)('git', ['--git-dir', clone, ...args], options)).stdout;
   };
   let commit: string;
@@ -126,7 +150,7 @@ async function readClone(clones: string | undefined, repo: string): Promise<Read
   const last = kept.get(clone);
   if (last?.commit === commit) return last;
   try {
-    const read = await readProject(git, commit);
+    const read = await readProject(git, clone, commit);
     kept.set(clone, read);
     return read;
   } catch (e) {
@@ -148,7 +172,7 @@ export async function readRulesMap(from: {
   const { health, known, clones } = from;
   if (health.state !== 'ready') return health;
   const projects: ProjectRules[] = [];
-  // One after another: each may start some twenty short git calls.
+  // One after another: each starts a few short git calls.
   for (const p of health.projects)
     projects.push({ repo: p.repo, readAt: p.readAt ?? null, ci: ciOf(p), ...(await readClone(clones, p.repo)) });
   for (const repo of known)

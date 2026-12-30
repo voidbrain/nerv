@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-645",
-  "kind": "bug",
-  "title": "On some days the cards of a row in Your turn have different heights",
-  "priority": "P3",
-  "opened": "2026-12-28",
-  "reviewed": "2026-12-28"
-}

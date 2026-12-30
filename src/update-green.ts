@@ -51,3 +51,30 @@ export async function newestGreenRevision(installed: string, fetchFn: typeof fet
     return { reason: `CI on main could not be read (${error instanceof Error ? error.message : String(error)}).` };
   }
 }
+
+/** How many runs one look reads. */
+export const RUNS_READ = 100;
+
+interface PushRun {
+  head_sha: string;
+  event: string;
+  head_branch: string;
+  status: string;
+  conclusion: string | null;
+}
+const FINE = new Set(['success', 'skipped', 'neutral']);
+
+/** F-256-T18: of the newest runs of a repository, the newest commit of main whose every check ended well; null: none. */
+export function newestPassed(runs: readonly PushRun[]): string | null {
+  const pushes = runs.filter(
+    (r) => r.event === 'push' && r.head_branch === 'main' && /^[0-9a-f]{40}$/.test(r.head_sha),
+  );
+  // The oldest commit of a full page may have runs on the next one: it is not judged.
+  const commits = [...new Set(pushes.map((r) => r.head_sha))];
+  if (runs.length >= RUNS_READ) commits.pop();
+  return (
+    commits.find((sha) =>
+      pushes.every((r) => r.head_sha !== sha || (r.status === 'completed' && FINE.has(r.conclusion ?? ''))),
+    ) ?? null
+  );
+}

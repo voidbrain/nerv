@@ -87,10 +87,10 @@ test('F-170-T02: steps follow the committed order; one queue runs them one after
   );
   const [a, b] = f.items;
   assert.equal(a!.start, now);
-  assert.equal(a!.end, now + DAY / 2, '4 h at 8 h a day is half a day');
-  assert.equal(a!.endHigh, now + (DAY / 2) * 1.5, 'the high end uses the 80th-percentile ratio');
-  assert.equal(b!.start, a!.end);
-  assert.equal(f.last, b!.endHigh);
+  assert.equal(a!.workEnd, now + DAY / 2, '4 h at 8 h a day is half a day');
+  assert.equal(a!.workEndHigh, now + (DAY / 2) * 1.5, 'the high end uses the 80th-percentile ratio');
+  assert.equal(b!.start, a!.workEnd);
+  assert.equal(f.last, b!.workEndHigh);
 });
 
 test('F-170-T02: two queues run side by side; a step waits for its prerequisite on the other queue', () => {
@@ -104,7 +104,7 @@ test('F-170-T02: two queues run side by side; a step waits for its prerequisite 
   assert.equal(by['alpha:A']!.queue, 1);
   assert.equal(by['alpha:B']!.queue, 2);
   assert.equal(by['alpha:B']!.start, now, 'B starts at once on the second queue');
-  assert.equal(by['alpha:C']!.start, by['alpha:B']!.end, 'C starts when B lands');
+  assert.equal(by['alpha:C']!.start, by['alpha:B']!.workEnd, 'C starts when B lands');
 });
 
 test('B-282: a step never starts before its blocker, even one placed after it', () => {
@@ -117,8 +117,8 @@ test('B-282: a step never starts before its blocker, even one placed after it', 
   const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now);
   const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
   assert.equal(by['alpha:B']!.start, now, 'the blocker takes the place of what waits on it');
-  assert.equal(by['alpha:A']!.start, by['alpha:B']!.end, 'A starts when B lands');
-  assert.equal(by['alpha:C']!.start, by['alpha:A']!.end, 'the rest keeps its order');
+  assert.equal(by['alpha:A']!.start, by['alpha:B']!.workEnd, 'A starts when B lands');
+  assert.equal(by['alpha:C']!.start, by['alpha:A']!.workEnd, 'the rest keeps its order');
 });
 
 test('B-314: a Pinned step that waits on an unpinned one starts at its real forecast start, never now', () => {
@@ -128,7 +128,7 @@ test('B-314: a Pinned step that waits on an unpinned one starts at its real fore
   const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
   assert.equal(by['alpha:P']!.pinned, true);
   assert.equal(by['alpha:Q']!.start, now, 'the prerequisite runs first');
-  assert.equal(by['alpha:P']!.start, by['alpha:Q']!.end, 'the Pinned step starts when its prerequisite lands');
+  assert.equal(by['alpha:P']!.start, by['alpha:Q']!.workEnd, 'the Pinned step starts when its prerequisite lands');
   assert.ok(by['alpha:P']!.start > now, 'not drawn from now');
 });
 
@@ -208,7 +208,7 @@ test('F-170-T15: a night runs only its night queue batch and drafts, packed by h
   assert.equal(by['alpha:C']!.start, tonight + 3 * 3_600_000);
   // D is in no night queue: a day queue, even when a night would land it sooner. E waits for A's night.
   assert.equal(by['alpha:D']!.queue, 1);
-  assert.equal(by['alpha:E']!.start, Math.max(by['alpha:A']!.end, by['alpha:D']!.end));
+  assert.equal(by['alpha:E']!.start, Math.max(by['alpha:A']!.workEnd, by['alpha:D']!.workEnd));
   assert.deepEqual(
     f.nights,
     [
@@ -315,7 +315,7 @@ test('B-311: a step with a not-before day starts no earlier than it, holds nothi
     now,
   );
   const [a, c] = chain.items;
-  assert.ok(c!.start >= a!.end && a!.end > day, 'the dependent waits for the waiting step');
+  assert.ok(c!.start >= a!.workEnd && a!.workEnd > day, 'the dependent waits for the waiting step');
 });
 
 test('F-170-T23: a step third in a one-queue order with two 4 h steps ahead starts 8 h ahead, not now', () => {
@@ -374,7 +374,7 @@ test('F-170-T09: the goal lands when its last open step lands (high end); none w
     node('C', { placement: 3 }),
   ];
   const f = forecast(nodes, { queues: 2, hoursPerDay: 8 }, flat, now);
-  const end = (id: string) => f.items.find((i) => i.id === id)!.endHigh;
+  const end = (id: string) => f.items.find((i) => i.id === id)!.workEndHigh;
   assert.equal(goalLanding(f, { openSteps: ['alpha:A', 'alpha:B'] }), end('alpha:B'));
   assert.equal(goalLanding(f, { openSteps: ['alpha:Z'] }), null);
   assert.equal(goalLanding(f, null), null);
@@ -452,10 +452,10 @@ test('F-166-T28: each area in the area order: steps done of all, hours left and 
     'the given order, with done of all',
   );
   const [docs, core, idle] = rows;
-  assert.equal(core!.end, by['alpha:A2']!.end, 'an area ends when its last step lands');
-  assert.equal(core!.endHigh, by['alpha:A2']!.endHigh);
+  assert.equal(core!.end, by['alpha:A2']!.workEnd, 'an area ends when its last step lands');
+  assert.equal(core!.endHigh, by['alpha:A2']!.workEndHigh);
   assert.equal(core!.owner, false);
-  assert.equal(docs!.end, by['alpha:O1']!.end, "the owner's session lands last in docs");
+  assert.equal(docs!.end, by['alpha:O1']!.workEnd, "the owner's session lands last in docs");
   assert.equal(docs!.owner, true, 'its end waits on an owner session');
   assert.equal(idle!.end, null, 'nothing open: no forecast end');
   // F-166-T39: an area starts when its first open step can start.
@@ -703,8 +703,8 @@ test("F-170-T32: a step in an owner's queue runs on that queue, in that queue's 
   assert.equal(by['alpha:B']!.start, now);
   assert.equal(by['alpha:D']!.queue, 2);
   assert.equal(by['alpha:C']!.queue, 2);
-  assert.equal(by['alpha:D']!.start, by['alpha:B']!.end, "D runs before C, in its queue's order");
-  assert.equal(by['alpha:C']!.start, by['alpha:D']!.end);
+  assert.equal(by['alpha:D']!.start, by['alpha:B']!.workEnd, "D runs before C, in its queue's order");
+  assert.equal(by['alpha:C']!.start, by['alpha:D']!.workEnd);
 });
 
 test("F-170-T32: an owner's queue past the queues set still runs", () => {
@@ -723,7 +723,7 @@ test("F-170-T32: an owner's queue order never starts a step before its blocker",
   const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { queues: [['alpha:B', 'alpha:A']] });
   const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
   assert.equal(by['alpha:A']!.start, now);
-  assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
+  assert.equal(by['alpha:B']!.start, by['alpha:A']!.workEnd);
 });
 
 test("F-170-T32: the join: a draft's area order, through orderAfterPositions, is the order the forecast walks", () => {
@@ -758,7 +758,7 @@ test("F-170-T32: owner's queues add no room for the other steps; one with no ope
   const by = Object.fromEntries(dragged.items.map((i) => [i.id, i]));
   assert.equal(by['alpha:C']!.queue, 2, 'C runs on the row it was dragged to');
   assert.equal(by['alpha:B']!.queue, 1, 'B, in no owner queue, stays within the queues set');
-  assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
+  assert.equal(by['alpha:B']!.start, by['alpha:A']!.workEnd);
 });
 
 test('F-170-T18: a chain of prerequisites sets the last landing: one more queue lands the same day', () => {
@@ -827,11 +827,11 @@ test('B-612-T04: steps held by a queue above the number stay on that queue and t
   const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
   assert.deepEqual([by['alpha:A']!.queue, by['alpha:A']!.held], [2, true]);
   assert.deepEqual([by['alpha:B']!.queue, by['alpha:B']!.held], [2, true]);
-  assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
+  assert.equal(by['alpha:B']!.start, by['alpha:A']!.workEnd);
   assert.deepEqual([by['alpha:C']!.queue, by['alpha:C']!.held], [1, undefined]);
   assert.equal(by['alpha:C']!.start, now, 'unheld work starts at once on queue 1');
   assert.deepEqual([by['alpha:D']!.queue, by['alpha:D']!.held], [1, undefined]);
-  assert.equal(by['alpha:D']!.start, by['alpha:B']!.end, 'a dependent waits for the held step');
+  assert.equal(by['alpha:D']!.start, by['alpha:B']!.workEnd, 'a dependent waits for the held step');
   // Held steps are not sure to start on queue 1 and do not take its free slot.
   assert.deepEqual([...sureToStart(f, 1, new Set(), now)], ['alpha:C']);
   assert.deepEqual([...sureToStart(f, 1, new Set(['alpha:A']), now)], ['alpha:C']);

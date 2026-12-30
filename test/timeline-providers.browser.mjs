@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { pinClock } from './fixtures/clock.mjs';
 
@@ -67,6 +68,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
+        ...measuredSteps(),
         // Claude landed 8 h yesterday: at 80% of its week, 10 h a week.
         node(9, 8, { status: 'closed', state: 'done', closedOn: yesterday, actualHours: 8 }),
         ...[1, 2, 3, 4, 5, 6].map((n) => node(n, 4)),

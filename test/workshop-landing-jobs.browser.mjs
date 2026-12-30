@@ -14,6 +14,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/9/job/10';
@@ -64,6 +65,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
+          ...measuredSteps(),
           {
             id: 'alpha:F-001-T01',
             repo: 'alpha',

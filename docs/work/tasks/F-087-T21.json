@@ -12,7 +12,8 @@
     "Shown that day with a copy of the program: use_ams true and ams_mapping [0] printed from AMS spool 1; the report gave tray 0 of unit 0 as spool 1. An external spool that is only set on the screen, with filament of another kind perhaps still in the print head, is said on the card when the report cannot tell",
     "A plate for one filament only, as today. Failing tests first with a stand-in printer: external, AMS, both, none, a spool changed between card and start. Then one real print, checked by the owner",
     "Owner 2026-12-28 in chat, with a file of their own: \"pla ready on n1\". The words name a spool too: \"n1\", \"slot 1\", \"spool 1\", \"bobina 1\", \"external spool\". When the printer says the external filament is in the print head (tray_now 254) and an AMS spool is wanted, the card warns and the owner may go on: on the real print of that day the head already held spool 1's PLA. Colours are said as the printer's list, never as a fact",
-    "2026-12-28, implemented (src/printer-spools.ts, test/printer-spools.test.ts): the spools are read before slicing, here or on the slicing base over the Kaji line; the spool is an argument of printer.start, on the card and bound to the approval, and is read again just before the start. TPU prints from the external spool only. A base that reports no spools prints from the external one as before. Not shown yet by a real print: the one the owner checks"
+    "2026-12-28, implemented (src/printer-spools.ts, test/printer-spools.test.ts): the spools are read before slicing, here or on the slicing base over the Kaji line; the spool is an argument of printer.start, on the card and bound to the approval, and is read again just before the start. TPU prints from the external spool only. A base that reports no spools prints from the external one as before. Not shown yet by a real print: the one the owner checks",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: let NERV start one print in PLA: does the printer take the spool of the AMS that the card names?"
   ],
   "dependsOn": [],
   "resources": [
@@ -65,8 +66,10 @@
     "size": "medium",
     "estimate": "0 remaining",
     "basis": "Implemented 2026-12-28; not a measurement. The real print is the owner's check.",
-    "reviewed": "2026-12-28",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "prs": [
@@ -77,9 +80,14 @@
     {
       "pr": 2963,
       "note": "built; twenty-first group"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ],
   "areas": [
     "assistant-skills"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-087.md#notes"
 }

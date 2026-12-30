@@ -306,8 +306,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           if (!SHOTS) await axe('at 1440');
           // A train's name opens its panel; closing it gives the focus back.
           await evaluate(`${board}.querySelector('[data-train-id="alpha#69"] button').click()`);
-          await until(`!!document.querySelector('bx-train-panel .bx-tp-title')`, 5000);
-          await evaluate(`document.querySelector('bx-train-panel button').click()`);
+          await until(`!!document.querySelector('[data-panel="train"] bx-train-panel')`, 5000);
+          await evaluate(`document.querySelector('[data-panel="train"] .bx-dock-bar > bx-icon-button button').click()`);
           await until(`document.activeElement?.closest('[data-train-id]')?.dataset.trainId === 'alpha#69'`, 5000);
           // The phone (river-phone.png): one repository at a time by tabs; trains, lander, now line, queue tabs.
           await size(390, 844);

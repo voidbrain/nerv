@@ -33,6 +33,7 @@ import {
   goalLanding,
   isoDay,
   landingReason,
+  landsAt,
   ownerSessions,
   SESSION_HOUR,
   type ForecastSettings,
@@ -52,7 +53,9 @@ import { Session } from './session.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { basisLines, basisText, ForecastStore, perDayText, queuesText, reasonText } from './forecast-store.ts';
 import { Language } from './language.ts';
-import { calendarMarks } from '../../src/availability.ts';
+import { NewCountNote } from './new-count-note.ts';
+import { noDateText, ratioText } from './measured-words.ts';
+import { calendarMarks, sessionTime } from '../../src/availability.ts';
 import { calendarLandings, landingBars, LANDINGS } from '../../src/calendar-landings.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import { pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
@@ -79,14 +82,6 @@ const PR_WAIT_EVERY_MS = 30_000;
  * per day are editable as a what-if: the new last landing shows beside the current one and nothing changes until
  * Save. Settings are kept on this device.
  */
-/** F-170-T30: a session's start and end (HH:MM) from its start and its minutes. */
-function sessionTime(start: string, minutes: number): { start: string; end: string } {
-  const [h, m] = start.split(':').map(Number);
-  const end = (h! * 60 + m! + minutes) % 1440;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return { start, end: `${pad(Math.floor(end / 60))}:${pad(end % 60)}` };
-}
-
 @Component({
   selector: 'nerv-timeline',
   imports: [
@@ -97,6 +92,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
     BxDisclosure,
     FastestOrderPanel,
     GroupPanel,
+    NewCountNote,
     NgTemplateOutlet,
     QueueForm,
     QueueRows,
@@ -127,14 +123,17 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         /></label>
         <nerv-timeline-rows-pick [(rows)]="rowsBy" [(order)]="rowsOrder" />
       </p>
+      <nerv-new-count [nodes]="nodes()" [all]="allNodes()" />
       <!-- The result only (hours a day, the last landing and what sets it); the basis behind the info. -->
       <p class="tl-sum" role="status" data-testid="tl-summary">
-        <span data-testid="tl-per-day">{{ perDay() }}</span> · {{ t().tlLast }} <b>{{ day(current().last) }}</b>
+        <span data-testid="tl-per-day">{{ perDay() }}</span> · {{ t().tlLast }} <b data-testid="tl-last">{{ noDate() || day(current().last) }}</b>
         @if (reason(); as r) {
           · <span class="meta" data-testid="tl-reason">{{ r }}</span>
         }
         @if (changed()) {
-          · {{ t().tlWhatIf }} <b data-testid="tl-whatif">{{ day(whatIf().last) }}</b>
+          @if (!noDate()) {
+            · {{ t().tlWhatIf }} <b data-testid="tl-whatif">{{ day(whatIf().last) }}</b>
+          }
           @if (settingsChanged()) {
             <button type="button" class="btn" data-testid="tl-save" (click)="save()">{{ t().tlSave }}</button>
           }
@@ -231,7 +230,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
           [showTitle]="false"
           [items]="items()"
           [markers]="markers()"
-          [emptyText]="t().tlEmpty"
+          [emptyText]="noDate() || t().tlEmpty"
           [endLabel]="t().tlEnds"
           [locale]="locale()"
           [areaOrder]="areaOrder()"
@@ -682,6 +681,9 @@ export class TimelineView {
   protected readonly current = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
   protected readonly whatIf = computed(() => forecast(this.nodes(), this.draft(), this.speed(), this.now));
 
+  /** F-258-T10: why no landing is said, in its place; empty when there is one. */
+  protected readonly noDate = computed(() => noDateText(this.current(), this.lang.lang() === 'it' ? 'it' : 'en'));
+
   /** F-170-T37: the steps a job or a claim works on now. */
   private readonly running = computed(() => {
     const jobs = runningStepIds(this.jobs());
@@ -777,7 +779,7 @@ export class TimelineView {
   protected readonly markers = computed<GanttMarker[]>(() => {
     const g = this.goal();
     const at = goalLanding(this.changed() ? this.whatIf() : this.current(), g);
-    return g && at !== null
+    return g && at !== null && !this.noDate()
       ? [{ id: 'goal', label: `${this.t().tlGoal}: ${g.title}`, date: isoDay(at), kind: 'goal' }]
       : [];
   });
@@ -791,16 +793,13 @@ export class TimelineView {
   protected readonly infoLines = computed(() => {
     const s = this.speed();
     const t = this.t();
-    const ratios =
-      s.samples >= 5
-        ? `${t.tlRatio} ×${s.medianRatio.toFixed(2)}–×${s.highRatio.toFixed(2)} (${s.samples})`
-        : `${t.tlRatio} ×1–×1.5 (${t.tlFewSamples})`;
     // F-185-T17: each queue's batch budget and its basis.
     const budgets = [...this.budgets()].map(([q, b]) => batchBudgetText(b, t.rvQueue.replace('{n}', queueName(q)), t));
-    return [...basisLines(s, this.draft(), t), ratios, ...budgets];
+    return [...basisLines(s, this.draft(), t), ...(s.landingHours ? [t.tlWaitApart] : []), ratioText(s, t), ...budgets];
   });
   /** F-170-T18: what one more queue does to the last landing shown, and what sets it. */
   protected readonly reason = computed(() => {
+    if (this.noDate()) return null;
     const r = landingReason(this.nodes(), this.changed() ? this.draft() : this.settings(), this.speed(), this.now);
     const steps = new Map(this.nodes().map((n) => [n.id, n.stepId]));
     return (
@@ -1014,7 +1013,7 @@ export class TimelineView {
       .items.filter((i) => i.lane === 'owner' && !sessions.get(i.id)?.kept)
       .map((i) => {
         const r = this.repos().find((x) => x.id === repoOf.get(i.id));
-        const minutes = Math.max(1, Math.round((i.end - i.start) / 60_000));
+        const minutes = Math.max(1, Math.round((landsAt(i) - i.start) / 60_000));
         return {
           id: i.id,
           title: i.title,
@@ -1318,6 +1317,7 @@ export class TimelineView {
     this.baselineNote.set('');
     try {
       this.chosen.set(null);
+      if (this.noDate()) return this.baselineNote.set(this.noDate());
       await this.store.saveBaseline(this.allNodes(), this.goal(), 'manual');
       this.baselineNote.set(this.t().tlBaselineSaved);
     } catch {

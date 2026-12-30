@@ -24,6 +24,7 @@ function world(
   let clock = new Date('2030-01-08T10:00:00Z');
   let freeGB = 50;
   let freeBroken = false;
+  let over: { load: number; cores: number } | null = null;
   const notes: string[] = [];
   const acts: unknown[] = [];
   const swept: string[] = [];
@@ -57,6 +58,7 @@ function world(
       );
     },
     now: () => clock,
+    overload: () => over,
     ...(quiet ? { quiet } : {}),
   });
   return {
@@ -65,6 +67,7 @@ function world(
     acts,
     swept,
     supervisor,
+    setOver: (now: typeof over) => (over = now),
     setFree: (gb: number) => (freeGB = gb),
     at: (iso: string) => (clock = new Date(iso)),
   };
@@ -81,6 +84,19 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     assert.deepEqual(w.swept, ['alpha', 'beta']);
     await w.supervisor.tick();
     assert.deepEqual(w.swept, ['alpha', 'beta'], 'once per batch, not every pass');
+  });
+
+  it('F-256-T19: starts nothing while the load of the machine is too high, and goes on by itself after', async () => {
+    const w = world('it');
+    w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
+    w.setOver({ load: 12.34, cores: 8 });
+    await w.supervisor.tick();
+    const [held] = w.supervisor.status();
+    assert.deepEqual([held?.wait, held?.causes], ['aspetta questa macchina: il carico è 12.3 su 8 core', ['load']]);
+    assert.deepEqual(w.acts, []);
+    w.setOver(null);
+    await w.supervisor.tick();
+    assert.notDeepEqual(w.supervisor.status()[0]?.causes, ['load']);
   });
 
   it('sweeps every coding repo once a night, at 03:00 in the owner time zone', async () => {

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-633",
-  "kind": "bug",
-  "title": "A device's first page speaks English before NERV tells it the language",
-  "priority": "P2",
-  "opened": "2026-12-27",
-  "reviewed": "2026-12-27"
-}

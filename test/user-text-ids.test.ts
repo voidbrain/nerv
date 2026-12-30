@@ -7,6 +7,13 @@ import ts from 'typescript';
 // prompt with never names one; comments may. Scans every string and template literal, so a new one fails here.
 // B-158: the Angular workspace (web/src, inline templates included) and every script the browser loads count too.
 const ID = /\b[BF]-\d{3}\b/;
+// F-256-T15: the open step of a role is a link, not a text: the Roles section draws a button for it and never the ID
+// (test/workshop-summary-rules.browser.mjs reads the section for one). Only that field, only there, only a whole step ID.
+const isRoleStep = (file: string, node: ts.Node & { text: string }): boolean =>
+  file === 'src/keeper-roles.ts' &&
+  ts.isPropertyAssignment(node.parent) &&
+  node.parent.name.getText() === 'step' &&
+  /^[BF]-\d{3}-T\d{2}$/.test(node.text);
 const files = [...globSync('src/*.ts'), ...globSync('web/src/**/*.ts'), ...globSync('web/public/**/*.js')].map((f) =>
   f.replaceAll('\\', '/'),
 );
@@ -20,7 +27,8 @@ function literalsWithIds(file: string): string[] {
         ts.isTemplateHead(node) ||
         ts.isTemplateMiddle(node) ||
         ts.isTemplateTail(node)) &&
-      ID.test(node.text)
+      ID.test(node.text) &&
+      !isRoleStep(file, node)
     ) {
       const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
       found.push(`${file}:${line}: ${node.text.slice(0, 100)}`);

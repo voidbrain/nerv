@@ -4,13 +4,14 @@
   "parent": "B-516",
   "title": "Failing test, then fix: a PR of another project with the same step ID no longer stops a finished job's push",
   "goal": "Only a PR of the job's own repository can stop its push",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Evidence, 2026-12-28: 19 approved pushes in four projects were refused since the evening before, with \"PR #762 already has B-138-T01\" and the like; every PR named is in another project",
     "Cause: the look for another PR (B-516-T02) searched for a title OR a branch. gh 2.82.1, which NERV finds first (Homebrew's), sends that without brackets, so GitHub limited only the second half to the repository; gh 2.103.3, in a shell, adds the brackets. Naming --repo does not change it",
     "Failing tests first (test/coding-job-other-pr.test.ts), with a gh that answers PRs of two projects: another project's stops nothing, this project's own still does",
     "The look names the repository, without GH_REPO and GH_HOST, makes two searches within the same 10 seconds, and drops every row whose address is not in this repository",
-    "A push refused before this fix is opened from its job on the Coding page (Open PR), with a new card for the same commit. Send again on its sortie does not offer it: a queue's approval had decided it"
+    "A push refused before this fix is opened from its job on the Coding page (Open PR), with a new card for the same commit. Send again on its sortie does not offer it: a queue's approval had decided it",
+    "2026-12-30, closed by a reader who did not build it: test/coding-job-other-pr.test.ts (13), test/pr-worker.test.ts (25) and test/queue-standing-grant.test.ts (105) pass, run by this reader on main 2cc6feba9: a PR of another project with the same step ID stops no push"
   ],
   "dependsOn": [
     "B-516-T02"
@@ -46,8 +47,8 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Built 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 0.5
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -65,6 +66,10 @@
     {
       "pr": 3043,
       "note": "opened by NERV from coding/b-516-t12-a214acac"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ]
 }

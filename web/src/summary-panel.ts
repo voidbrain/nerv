@@ -71,6 +71,8 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
+import { noDateText } from './measured-words.ts';
+import { NewCountNote } from './new-count-note.ts';
 import { WorkshopStatus } from './workshop-status.ts';
 import {
   areaForecast,
@@ -100,7 +102,9 @@ import { Session } from './session.ts';
 import { ownerLegend, ownerMarks } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
-import { procedureColumn } from './procedure-icon.ts';
+import { optInColumn, procedureColumn } from './procedure-icon.ts';
+import { RolesMap } from './roles-map.ts';
+import { rolesTitle } from './roles-words.ts';
 import { RulesMap } from './rules-map.ts';
 import { rulesTitle } from './rules-words.ts';
 import { setSectionOpen, SUMMARY_SECTIONS, summaryFolds, type SummarySection } from './side-sections.ts';
@@ -140,6 +144,8 @@ export const underDialog = (html: string): string =>
     BxStackedBarChart,
     BxSunburstChart,
     BxToggle,
+    NewCountNote,
+    RolesMap,
     RulesMap,
     SummaryToCheck,
   ],
@@ -151,6 +157,7 @@ export const underDialog = (html: string): string =>
           <button type="button" class="sm-jump" (click)="jump(s)">{{ sectionName(s) }}</button>
         }
       </nav>
+      <nerv-new-count [nodes]="nodes()" />
       @if (chain(); as c) {
         <!-- The longest chain and what it does not count yet, one muted sentence; a count lists its items. -->
         <p class="meta chain" data-testid="li-summary-chain">
@@ -406,6 +413,8 @@ export const underDialog = (html: string): string =>
       </bx-disclosure>
       <nerv-rules-map id="sm-sec-rules" class="sm-sec" data-testid="sm-sec-rules" [view]="view()" [repos]="repos()"
         [open]="folds().rules" (openChange)="fold('rules', $event)" />
+      <nerv-roles-map id="sm-sec-roles" class="sm-sec" data-testid="sm-sec-roles" [view]="view()"
+        [open]="folds().roles" (openChange)="fold('roles', $event)" (openStep)="openStep.emit($event)" />
       @if (areaRows().length) {
         <bx-disclosure
           id="sm-sec-areas"
@@ -452,6 +461,9 @@ export const underDialog = (html: string): string =>
               >{{ t().wgShowDone }}</bx-toggle
             >
           </div>
+          @if (noDate(); as none) {
+            <p class="meta" data-testid="sm-no-date">{{ t().smAreaEnd }}: {{ none }}</p>
+          }
           <bx-data-table
             data-testid="li-summary-areas"
             [label]="t().smAreas"
@@ -880,12 +892,13 @@ export const underDialog = (html: string): string =>
       gap: var(--bx-space-2);
       min-width: 0;
       overflow-wrap: anywhere;
+      /* For the tables of the Rules and Roles sections too: every column is seen, also with Linux's wider letters. */
+      --bx-data-table-padding: 4px 8px;
     }
     /* The Bricks table scrolls sideways inside itself on the phone. */
     bx-data-table {
       position: relative;
       font-size: 0.85rem;
-      --bx-data-table-padding: 4px 8px;
     }
     .summary > p {
       margin: 0;
@@ -1245,12 +1258,15 @@ export class SummaryPanel {
   });
   /** F-198-T05: the table's sort: the rows below are put in its order by value, not by the cells' words. */
   protected readonly areaSort = signal<TableSort | null>(null);
+  private readonly forecast = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
+  protected readonly noDate = computed(() => noDateText(this.forecast(), this.language.lang()));
   /** F-198-T04: each macro-area's subtotal row, then its areas; F-198-T09: sorted by a value or a name, one list. */
   protected readonly areaRows = computed((): TableRow[] => {
     const v = this.areaView();
     if (v?.state !== 'ready') return [];
     const t = this.t();
-    const f = forecast(this.nodes(), this.settings(), this.speed(), this.now);
+    const f = this.forecast();
+    const dated = !this.noDate();
     // F-166-T39: the farther a day is, the less precisely it is said (src/dates.ts coarseWhen).
     const when = (low: number, high: number) => coarseWhen(low, high, this.now, this.language.lang());
     const macroOf = new Map<string, string>();
@@ -1259,8 +1275,8 @@ export class SummaryPanel {
     const colours = areaTokens(this.nodes());
     const readErrors = areaReadErrors(v);
     const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>, refs: readonly string[], readError?: string) => {
-      const from = a.start === null ? null : when(a.start, a.start);
-      const to = a.end === null || a.endHigh === null ? null : when(a.end, a.endHigh);
+      const from = !dated || a.start === null ? null : when(a.start, a.start);
+      const to = !dated || a.end === null || a.endHigh === null ? null : when(a.end, a.endHigh);
       const least = a.atLeast ? t.wgAtLeast + ' ' : '';
       // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
       const verify = a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : '';
@@ -1313,6 +1329,7 @@ export class SummaryPanel {
     const down = by?.direction === 'descending';
     const values: Record<string, (a: AreaForecast) => number | string | null> = {
       ...AREA_SORT_VALUES,
+      ...(dated ? {} : { start: () => null, end: () => null }),
       project: projectOf,
       area: (a) => a.title,
     };
@@ -1560,12 +1577,20 @@ export class SummaryPanel {
     ...(this.activeCharts() ? (['charts'] as const) : []),
     'projects',
     'rules',
+    'roles',
     ...(this.areaRows().length ? (['areas'] as const) : []),
   ]);
   protected readonly folds = signal(summaryFolds());
   protected sectionName(s: SummarySection): string {
     const t = this.t();
-    return { charts: t.smCharts, projects: t.smProjects, rules: rulesTitle(this.language.lang()), areas: t.smAreas }[s];
+    const lang = this.language.lang();
+    return {
+      charts: t.smCharts,
+      projects: t.smProjects,
+      rules: rulesTitle(lang),
+      roles: rolesTitle(lang),
+      areas: t.smAreas,
+    }[s];
   }
   protected fold(s: SummarySection, open: boolean): void {
     this.folds.update((f) => ({ ...f, [s]: open }));
@@ -1840,15 +1865,15 @@ export class SummaryPanel {
       { id: 'open', label: t.smOpenSteps, sortable: true, align: 'end', hint: t.smOpenHint },
       { id: 'yours', label: t.smYours, sortable: true, align: 'end', hint: t.smYoursHint },
       { id: 'runway', label: t.smRunway, sortable: true, align: 'end', hint: t.smRunwayHint },
-      { id: 'harness', label: t.smHarness, sortable: true, hint: t.smHarnessHint },
-      { id: 'bricks', label: 'Bricks', sortable: true, hint: t.smBricksHint },
+      { id: 'harness', label: t.smHarness, sortable: true, align: 'center', hint: t.smHarnessHint },
+      { id: 'bricks', label: 'Bricks', sortable: true, align: 'center', hint: t.smBricksHint },
       ...(audited ? [] : [{ id: 'audit', label: t.smLastAudit, sortable: true, hint: t.smAuditHint }]),
       ...this.procedures().map((c) =>
         procedureColumn(c.kind, this.kindName(c.kind), !c.shared, this.procedureHint(c.kind)),
       ),
       // F-166-T38: a column per harness opt-in, its name and what it does on hover.
       ...(this.rows().some((r) => r.harnessOptIns)
-        ? optInColumns.map((k) => ({ id: `o:${k}`, label: this.optName(k), sortable: true, hint: this.optHelp(k) }))
+        ? optInColumns.map((k) => optInColumn(k, this.optName(k), this.optHelp(k)))
         : []),
     ];
   });

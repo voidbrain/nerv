@@ -6,6 +6,7 @@ import { localInstant } from './dates.ts';
 import type { Ledger } from './ledger.ts';
 import type { Trust } from './policy.ts';
 import type { Pilot, Stage } from './pilots.ts';
+import { validateResearch, type ResearchSettings } from './researcher.ts';
 
 export type WatchSchedule = { everyMinutes: number } | { at: string } | { event: 'sortie.done' | 'sortie.failed' };
 export interface WatchTrigger {
@@ -23,6 +24,8 @@ export interface QuietHours {
 export interface WatchConfig {
   triggers: WatchTrigger[];
   quietHours?: QuietHours;
+  /** F-256-T16: the researcher; off when absent. */
+  research?: ResearchSettings;
 }
 export interface WatchRun {
   trigger: string;
@@ -58,7 +61,7 @@ const count = (value: unknown) => typeof value === 'number' && Number.isInteger(
 /** Owner-authored definitions only. No model tool can create a trigger or select its trust stage. */
 export function validateWatch(value: unknown): WatchConfig {
   const config = object(value);
-  keys(config, ['triggers', 'quietHours']);
+  keys(config, ['triggers', 'quietHours', 'research']);
   if (!Array.isArray(config.triggers) || config.triggers.length > 20)
     throw Error('Watch supports at most 20 triggers.');
   const triggers: WatchTrigger[] = [];
@@ -110,7 +113,8 @@ export function validateWatch(value: unknown): WatchConfig {
       throw Error('Quiet hours require two distinct HH:MM times.');
     quietHours = { from: q.from, until: q.until };
   }
-  return { triggers, ...(quietHours ? { quietHours } : {}) };
+  const research = config.research === undefined ? {} : { research: validateResearch(config.research) };
+  return { triggers, ...(quietHours ? { quietHours } : {}), ...research };
 }
 const minute = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 export function watchQuiet(now: Date, timeZone: string, quiet?: QuietHours): boolean {

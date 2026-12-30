@@ -1,0 +1,461 @@
+/**
+ * F-192-T04: the review jobs. Every few minutes NERV looks at the open pull requests of the owner's projects: each one
+ * that changes more than records gets one review of its newest commit, by a fresh reader on another model than the one
+ * that built it. NERV records the verdict, then writes it on the PR; a job's own PR is a draft until it is approved. A
+ * reader that hangs, breaks or never starts leaves a review that is stuck, failed or late, and the owner is told; it is
+ * never an approval. Plain TypeScript; the wiring is src/review-start.ts.
+ */
+import { randomUUID } from 'node:crypto';
+import type { NoticeLevel } from './notice-level.ts';
+import type { AgentUsage } from './coding-usage.ts';
+import {
+  REVIEW_DAY_TOKENS,
+  REVIEW_LIMIT_MS,
+  REVIEW_RUN_TOKENS,
+  reviewStand,
+  type PrReviews,
+  type ReviewRow,
+  type ReviewVerdict,
+} from './pr-reviews.ts';
+import { OWN_REVIEW } from './landing-prs.ts';
+import { REVIEWS_AT_ONCE } from './at-work.ts';
+import { waitsForOwner } from './owner-answer.ts';
+import type { GhRun } from './released-prerequisites.ts';
+import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
+import { NoVerdict, type ReviewTask } from './review-run.ts';
+import { budgetNotice, failedNotice, keptNotice, lateNotice, manyNotice, verdictComment } from './review-words.ts';
+import { rounds } from './watch-rounds.ts';
+
+export const REVIEW_EVERY_MS = 5 * 60_000;
+/** A commit with no check at all by now has none coming. */
+const NO_CHECKS_MS = 15 * 60_000;
+
+const PAUSE_MS = 2 * 60_000;
+const OVER_BUDGET = "the tokens of the last 24 hours' reviews are used up";
+const DAY_MS = 24 * 60 * 60_000;
+/** How soon a reader at work ends once the owner switched the reviews off. */
+const OFF_EVERY_MS = 10_000;
+
+const OWNER = 'voidbrain';
+const JOB_BRANCH = /^coding\/([A-Za-z0-9._-]{1,80})$/;
+/** What src/job-pr.ts writes on a draft whose step's record does not fit: that one a person makes ready. */
+const MISFIT = "**The step's record does not fit this result**";
+
+export interface ReviewJobsDeps {
+  reviews: PrReviews;
+  gh: GhRun;
+  /** `gh pr comment` with the text on its standard input. */
+  comment(repo: string, pr: number, body: string): Promise<void>;
+  repos(): readonly { id: string; localPath: string }[];
+  /** The models of NERV's own runs of a job. */
+  ranOn(jobId: string): (string | null)[];
+  read(
+    repoPath: string,
+    task: ReviewTask,
+    o: { signal: AbortSignal; limitMs: number; tokens: number },
+  ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }>;
+  /** Why no reader may start now: the subscription's window is used up, say. Null: one may. */
+  held(now: Date): string | null;
+  /** Why NERV reviews nothing at all: the owner switched it off, or another base works. It ends the readers at work too. */
+  off?(): string | null;
+  offEveryMs?: number;
+  /** Why this pull request cannot be read now: somebody has it, or every place is taken. Null: it can. */
+  room?(repo: string, pr: number, now: Date): string | null;
+  /**
+   * Why no look or reader may begin now, though those at work go on: GitHub's hourly limit is nearly used up. Null: one
+   * may. Asked before each look and again before each start.
+   */
+  barred(): string | null | Promise<string | null>;
+  notify(message: string, level: NoticeLevel): void;
+  language(): 'en' | 'it';
+  spent?(row: ReviewRow, usage: readonly AgentUsage[], outcome: 'done' | 'failed'): Promise<void>;
+  now?(): Date;
+  limitMs?: number;
+  dayTokens?: number;
+  /** The most one run may use. */
+  runTokens?: number;
+}
+
+/** Why a PR is not asked about yet; null when a reader may have it. */
+export function notYet(pr: ReviewPr, now: Date): string | null {
+  if (pr.fork) return 'it comes from another copy of the project';
+  // What a bot opened never lands by itself: the owner decides on it, and his approval is the one it needs.
+  if (pr.author !== OWNER) return 'not ours';
+  if (pr.branch.startsWith('train/')) return 'a train: each of its pull requests has its own review';
+  if (pr.draft && (!JOB_BRANCH.test(pr.branch) || pr.body.includes(MISFIT))) return 'a draft its author still works on';
+  if (pr.conflict) return 'it conflicts with its base';
+  if (pr.checks === 'failed') return 'a check is red';
+  if (pr.checks === 'pending') return 'its checks still run';
+  const age = now.getTime() - Date.parse(pr.commits.at(-1)?.at ?? '');
+  return pr.checks === 'none' && !(age > NO_CHECKS_MS) ? 'no check has run yet' : null;
+}
+
+export class ReviewJobs {
+  private readonly deps: ReviewJobsDeps;
+  private readonly reads: ReviewReads;
+  /** The readers at work, by review. */
+  private readonly active = new Map<number, { stop: AbortController; done: Promise<void> }>();
+  private readonly prs = new Map<string, ReviewPr>();
+  private busy = false;
+  private stopped = false;
+  private offTimer?: NodeJS.Timeout;
+  /** One round of starts at a time: each asks first, and what it is told holds for that one start. */
+  private filling: Promise<void> = Promise.resolve();
+  private fills = 0;
+  /** After a run with no verdict none starts for a while, longer each time: what broke it may break the next one too. */
+  private pause = { until: 0, runs: 0 };
+
+  constructor(deps: ReviewJobsDeps) {
+    this.deps = deps;
+    this.reads = new ReviewReads(deps.gh);
+  }
+
+  private now = () => this.deps.now?.() ?? new Date();
+
+  /** One look at every project, then as many readers as may start. */
+  async tick(): Promise<void> {
+    if (this.busy || this.stopped) return;
+    this.busy = true;
+    try {
+      this.deps.reviews.looks(this.now());
+      const barred = await this.barred();
+      if (this.stopped) return;
+      if (barred) {
+        this.endOff();
+        return this.deps.reviews.looked(barred, this.now());
+      }
+      this.recover();
+      const unread: string[] = [];
+      const prs: string[] = [];
+      for (const { id } of this.deps.repos()) {
+        if (OWN_REVIEW.includes(id)) {
+          this.giveUp(id, () => false);
+          continue;
+        }
+        try {
+          prs.push(...(await this.look(id)));
+        } catch (e) {
+          // What was asked stays asked: the next look reads this project again.
+          unread.push(id);
+          if (!this.stopped) console.error(`Reviews: ${id} was not read (${short(e)}).`);
+        }
+        if (this.stopped) return;
+      }
+      const unwritten = await this.show();
+      if (this.stopped) return;
+      // Whole only when every project, every pull request and every verdict was: a part of it is no look.
+      const why = [
+        ...(unread.length ? [`these projects were not read: ${unread.join(', ')}`] : []),
+        ...(prs.length ? [`these pull requests were not read: ${prs.join(', ')}`] : []),
+        ...(unwritten.length ? [`these verdicts were not written: ${unwritten.join(', ')}`] : []),
+      ];
+      this.deps.reviews.looked(why.join(' · ') || null, this.now());
+      this.tell();
+      await this.fill();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** The service stops: every reader ends, and its review waits for another try. */
+  stop(): void {
+    this.stopped = true;
+    clearInterval(this.offTimer);
+    for (const { stop } of this.active.values()) stop.abort();
+  }
+
+  /** Resolves when no reader is at work (tests wait on it). */
+  async idle(): Promise<void> {
+    while (this.active.size || this.fills) {
+      await this.filling;
+      await Promise.all([...this.active.values()].map((a) => a.done));
+    }
+  }
+
+  /** A run that a stopped NERV left has no reader any more: its try counts, and its whole share of tokens. */
+  private recover(): void {
+    for (const { review, reader } of this.deps.reviews.runsOpen())
+      if (!this.active.has(review))
+        this.deps.reviews.broke(review, reader, 'NERV stopped while it was read', null, this.now());
+  }
+
+  /** What cannot be answered is a no. */
+  private async barred(): Promise<string | null> {
+    try {
+      return this.deps.off?.() ?? (await this.deps.barred());
+    } catch (e) {
+      return `whether NERV may review now is not known (${short(e)})`;
+    }
+  }
+
+  /** Why the readers at work must end; what cannot be answered now ends none. */
+  private off(): string | null {
+    try {
+      return this.deps.off?.() ?? null;
+    } catch {
+      return null;
+    }
+  }
+  private endOff(): void {
+    const off = this.off();
+    if (off) for (const { stop } of this.active.values()) stop.abort(off);
+  }
+
+  /** The reviews with no verdict of a project that nobody needs any more. */
+  private giveUp(repo: string, needed: (row: ReviewRow) => boolean): void {
+    const { reviews } = this.deps;
+    for (const row of reviews.open()) {
+      if (row.repo !== repo || (row.state !== 'waiting' && row.state !== 'running') || needed(row)) continue;
+      reviews.gone(row.id);
+      this.active.get(row.id)?.stop.abort();
+    }
+  }
+
+  /** Reads a project, and returns its pull requests that could not be read. */
+  private async look(repo: string): Promise<string[]> {
+    const unread: string[] = [];
+    const open = await openReviewPrs(this.deps.gh, repo);
+    if (this.stopped) return unread;
+    for (const key of this.prs.keys()) if (key.startsWith(`${repo}#`)) this.prs.delete(key);
+    for (const pr of open) this.prs.set(`${repo}#${pr.pr}`, pr);
+    this.giveUp(repo, (row) => {
+      const pr = this.prs.get(`${repo}#${row.pr}`);
+      return pr?.head === row.head && pr.base === row.base;
+    });
+    for (const pr of open) {
+      if (notYet(pr, this.now())) continue;
+      try {
+        await this.ask(pr);
+      } catch (e) {
+        unread.push(`${repo}#${pr.pr}`);
+        if (!this.stopped) console.error(`Reviews: ${repo}#${pr.pr} was not read (${short(e)}).`);
+      }
+      if (this.stopped) return unread;
+    }
+    return unread;
+  }
+
+  private async ask(pr: ReviewPr): Promise<void> {
+    const { reviews } = this.deps;
+    const kind = await this.reads.classOf(pr);
+    if (this.stopped || kind === 'none') return;
+    const rows = reviews.of(pr.repo, pr.pr);
+    if (await this.reads.approval(pr, kind, rows)) return; // only its base was merged in since
+    if (this.stopped) return;
+    const job = JOB_BRANCH.exec(pr.branch)?.[1];
+    const builders = buildersOf(pr, job ? this.deps.ranOn(job) : []);
+    const row = reviews.ask(
+      { repo: pr.repo, pr: pr.pr, head: pr.head, base: pr.base, class: kind, builders },
+      this.now(),
+    );
+    // New work on a job's PR that was approved: a draft again until it is read. One that was open before NERV reviewed
+    // stays as it is: a lander may hold it.
+    const before = rows.some((r) => r.state === 'approved');
+    if (row.state === 'waiting' && before && job && !pr.draft && kind !== 'quick') {
+      await this.deps.gh(['pr', 'ready', String(pr.pr), '--undo', '--repo', `voidbrain/${pr.repo}`]);
+      pr.draft = true;
+    }
+  }
+
+  /** Each verdict is written on its PR, once; those GitHub did not take are returned, and written at the next look. */
+  private async show(): Promise<string[]> {
+    const unwritten: string[] = [];
+    for (const row of this.deps.reviews.open()) {
+      if (row.state !== 'approved' && row.state !== 'changes') continue;
+      try {
+        await this.showOne(row);
+      } catch (e) {
+        unwritten.push(`${row.repo}#${row.pr}`);
+        if (!this.stopped)
+          console.error(`Reviews: the verdict on ${row.repo}#${row.pr} was not written (${short(e)}).`);
+      }
+      if (this.stopped) return unwritten;
+    }
+    return unwritten;
+  }
+
+  private async showOne(row: ReviewRow): Promise<void> {
+    const { reviews, gh } = this.deps;
+    if (!row.posted) {
+      await this.deps.comment(row.repo, row.pr, await verdictComment(row));
+      if (this.stopped) return;
+      reviews.mark(row.id, 'posted', this.now());
+      const words = keptNotice(row, this.deps.language());
+      if (words) this.deps.notify(words, row.state === 'changes' ? 'important' : 'info');
+    }
+    const pr = this.prs.get(`${row.repo}#${row.pr}`);
+    const approved = row.state === 'approved';
+    const newest = pr && (pr.head === row.head || (approved && (await this.reads.approval(pr, row.class, [row]))));
+    // An approval of a model never stands in for the owner's answer: the PR stays a draft, and each look asks again.
+    const owner = newest && approved ? await waitsForOwner(gh, pr, await this.reads.filesOf(pr)) : null;
+    if (this.stopped) return;
+    reviews.notes(row.id, owner);
+    const wanted = owner !== null || (!approved && row.class !== 'quick');
+    // Ready on an approval of its newest commit, a draft again when changes are asked. A PR that is not a job's is its
+    // author's to mark.
+    if (newest && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT) && pr.draft !== wanted) {
+      await gh(['pr', 'ready', String(row.pr), ...(wanted ? ['--undo'] : []), '--repo', `voidbrain/${row.repo}`]);
+      pr.draft = wanted;
+    }
+    if (!this.stopped && !owner) reviews.mark(row.id, 'shown', this.now());
+  }
+
+  /** The owner hears once of each review that is late or failed, and of many at once in one message. */
+  private tell(): void {
+    const { reviews, notify } = this.deps;
+    const language = this.deps.language();
+    const rows = reviews
+      .newest(500)
+      .filter((r) => r.state !== 'gone')
+      .sort((a, b) => a.id - b.id);
+    for (const [what, words] of [
+      ['late', lateNotice],
+      ['failed', failedNotice],
+    ] as const) {
+      const due = rows.filter((r) => reviewStand(r, this.now()) === what && reviews.tells(r.id, what));
+      if (due.length > 3) notify(manyNotice(what, due, language), 'important');
+      else for (const row of due) notify(words(row, language), 'important');
+    }
+  }
+
+  /** Starts readers while there is room, one round after the other. */
+  private fill(): Promise<void> {
+    this.fills++;
+    this.filling = this.filling
+      .then(() => this.startWaiting())
+      .catch((e: unknown) => {
+        if (!this.stopped) console.error(`Reviews: none was started (${short(e)}).`);
+      })
+      .finally(() => {
+        this.fills--;
+      });
+    return this.filling;
+  }
+
+  /** The riskiest changes first, then the one that waits the longest. */
+  private async startWaiting(): Promise<void> {
+    if (this.stopped) return;
+    const { reviews } = this.deps;
+    const order = { security: 0, design: 1, quick: 2 };
+    const waiting = reviews
+      .open()
+      .filter((r) => r.state === 'waiting' && this.prs.get(`${r.repo}#${r.pr}`)?.head === r.head)
+      .sort((a, b) => order[a.class] - order[b.class] || a.id - b.id);
+    let barred: string | null = null;
+    for (const row of waiting) {
+      const reader = readerFor(row.class, row.builders);
+      const path = this.deps.repos().find((r) => r.id === row.repo)?.localPath;
+      let why = !reader
+        ? `no model of the needed strength is left that did not build it (${row.builders.join(', ')})`
+        : (barred ??
+          this.held() ??
+          (this.active.size >= REVIEWS_AT_ONCE
+            ? 'other reviews run now'
+            : path
+              ? null
+              : 'its project is not on this computer'));
+      // Last, just before the start: the owner may have switched it off while others ran.
+      if (!why) why = barred = await this.barred();
+      // Nothing is awaited between this and the start, so no other worker comes in between.
+      why ??= this.deps.room?.(row.repo, row.pr, this.now()) ?? null;
+      if (this.stopped) return;
+      if (why) {
+        reviews.waits(row.id, why);
+        continue;
+      }
+      this.start(row, reader!, path!);
+    }
+  }
+
+  private held(): string | null {
+    const now = this.now();
+    const budget = this.deps.dayTokens ?? REVIEW_DAY_TOKENS;
+    const used = this.deps.reviews.tokensSince(new Date(now.getTime() - DAY_MS));
+    // The next one may use its whole share, and what runs may too.
+    if (used + this.share() <= budget)
+      return now.getTime() < this.pause.until ? 'the last review broke off; NERV waits a little' : this.deps.held(now);
+    // While others run, their real use may leave room yet.
+    if (this.active.size) return OVER_BUDGET;
+    if (now.getTime() - this.deps.reviews.toldBudget() < DAY_MS) return OVER_BUDGET;
+    this.deps.notify(budgetNotice(used, budget, this.deps.language()), 'important');
+    this.deps.reviews.tellsBudget(now);
+    return OVER_BUDGET;
+  }
+
+  private share = () => this.deps.runTokens ?? REVIEW_RUN_TOKENS;
+
+  private start(row: ReviewRow, on: { model: string; why: string }, path: string): void {
+    const { reviews } = this.deps;
+    const reader = randomUUID();
+    if (!reviews.begins(row.id, { reader, ...on }, this.now(), this.share())) return;
+    const stop = new AbortController();
+    const done = this.run(row, reader, on.model, path, stop.signal)
+      .catch((e: unknown) => {
+        if (!this.stopped) console.error(`Reviews: ${row.repo}#${row.pr}: ${short(e)}`);
+      })
+      .finally(() => {
+        this.active.delete(row.id);
+        if (!this.active.size) {
+          clearInterval(this.offTimer);
+          this.offTimer = undefined;
+        }
+        void this.fill(); // the next one need not wait for the next look
+      });
+    this.active.set(row.id, { stop, done });
+    this.offTimer ??= rounds('Reviews', () => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
+  }
+
+  private async run(row: ReviewRow, reader: string, model: string, path: string, signal: AbortSignal): Promise<void> {
+    const { reviews } = this.deps;
+    const limitMs = this.deps.limitMs ?? REVIEW_LIMIT_MS;
+    let usage: readonly AgentUsage[] = [];
+    let said = false;
+    /** Why NERV reviews nothing any more, once it says so. */
+    let off: string | null = null;
+    // A reader that ignores its limit too is given up here, so none holds a place for ever.
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_, fail) => {
+      timer = setTimeout(() => fail(new NoVerdict('the reader did not end at its limit', null)), limitMs + 60_000);
+      timer.unref();
+    });
+    try {
+      const from = await mergeBase(this.deps.gh, row.repo, row.base, row.head);
+      if (signal.aborted) throw new NoVerdict('NERV stopped it', 0);
+      const title = this.prs.get(`${row.repo}#${row.pr}`)?.title ?? '';
+      const task: ReviewTask = { repo: row.repo, pr: row.pr, title, class: row.class, head: row.head, from, model };
+      const v = await Promise.race([this.deps.read(path, task, { signal, limitMs, tokens: this.share() }), limit]);
+      if (this.stopped) return;
+      usage = v.usage;
+      // Switched off, nothing is recorded or written, though it answered.
+      off = this.off();
+      if (off) throw new NoVerdict(off, v.tokens || null, usage);
+      said = reviews.says(row.id, reader, v, this.now());
+      this.pause = { until: 0, runs: 0 };
+    } catch (e) {
+      if (this.stopped) return; // the database may be closed; `recover` counts the try at the next start
+      if (e instanceof NoVerdict) usage = e.usage;
+      if (typeof signal.reason === 'string') off ??= signal.reason;
+      if (!signal.aborted && !off) {
+        const runs = this.pause.runs + 1;
+        this.pause = { until: this.now().getTime() + Math.min(2 ** runs * PAUSE_MS, 60 * 60_000), runs };
+      }
+      // Another error than `NoVerdict` came before the reader began.
+      const [tokens, last] = e instanceof NoVerdict ? [e.tokens, e.last] : [0, false];
+      if (off) reviews.halted(row.id, reader, off, tokens, this.now());
+      else reviews.broke(row.id, reader, short(e), tokens, this.now(), last);
+    } finally {
+      clearTimeout(timer);
+    }
+    const now = reviews.of(row.repo, row.pr).find((r) => r.id === row.id)!;
+    await this.deps.spent?.(now, usage, said ? 'done' : 'failed');
+    if (this.stopped) return;
+    if (said) await this.showOne(now);
+    else if (now.state === 'failed') this.tell();
+  }
+}
+
+/** The first line of what went wrong; gh's own words may hold a path, so only its kind is kept. */
+function short(e: unknown): string {
+  const words = e instanceof Error ? e.message : String(e);
+  return /^Command failed/.test(words) ? 'a command did not answer' : words.split('\n')[0]!.slice(0, 200);
+}

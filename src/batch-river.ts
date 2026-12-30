@@ -13,7 +13,7 @@ import {
   skipMarkHolds,
   waitsOnPrerequisite,
 } from './queues.ts';
-import { isoDay } from './forecast.ts';
+import { isoDay, landsAt, type ForecastItem } from './forecast.ts';
 import { freeSkip, realSkip, type QueueControlState } from './queue-runs.ts';
 import type { PrLanding } from './step-landing.ts';
 import { batchTier, type StepTier } from './step-tier.ts';
@@ -1173,7 +1173,7 @@ export const MILESTONE_FEATURE_STEPS = 5;
 export function riverPool(
   nodes: readonly WorkGraphNode[],
   plan: readonly { id: string; steps: readonly { id: string; done?: boolean }[] }[],
-  items: readonly { id: string; start: number; end: number }[],
+  items: readonly Pick<ForecastItem, 'id' | 'start' | 'workEnd' | 'wait'>[],
   now: number,
   parked: readonly string[],
   groupBy: PoolGroupBy = 'day',
@@ -1255,9 +1255,9 @@ export function riverPool(
     for (const [kind, ref] of refs) {
       if (ref === null) continue;
       const key = `${kind} ${ref}`;
-      const was = ends.get(key) ?? { kind, ref, at: i.end, noEnd: null, steps: [] };
+      const was = ends.get(key) ?? { kind, ref, at: landsAt(i), noEnd: null, steps: [] };
       const queue = was.noEnd ?? noEnd.get(n.id) ?? null;
-      ends.set(key, { ...was, noEnd: queue, at: queue === null ? Math.max(was.at!, i.end) : null });
+      ends.set(key, { ...was, noEnd: queue, at: queue === null ? Math.max(was.at!, landsAt(i)) : null });
     }
   }
   for (const n of open) {

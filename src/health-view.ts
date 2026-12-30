@@ -4,6 +4,7 @@
  * Plain TypeScript, no framework: the component only draws what these functions return. Italian and English.
  */
 import { formatDate, type DateLanguage } from './dates.ts';
+import { ghRow } from './gh-version-view.ts';
 import { githubRow } from './github-limit-view.ts';
 import { redactSecrets } from './redact-secrets.ts';
 
@@ -414,10 +415,8 @@ function credentialsRow(d: Obj, language: DateLanguage): HealthRow[] {
 
 /** The Health rows, in live.js order; Update availability ends the table. `update` is GET /api/update when read. */
 export function healthRows(doctor: unknown, update: unknown, language: DateLanguage): HealthRow[] {
-  const w = WORDS[language],
-    d = obj(doctor),
-    p = obj(d['processes']),
-    roles = obj(obj(d['models'])['roles']);
+  const [w, d] = [WORDS[language], obj(doctor)];
+  const [p, roles] = [obj(d['processes']), obj(obj(d['models'])['roles'])];
   const rows: HealthRow[] = [
     {
       key: 'scheduler',
@@ -473,6 +472,7 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
     pushRow(d['push'], language),
     ...credentialsRow(d, language),
     ...githubRow(d['github'], language),
+    ...ghRow(d['gh'], language),
   );
   const u = updateState(update ?? d['update'], language);
   if (u) rows.push({ key: 'update', label: w.update, ...u });

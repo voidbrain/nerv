@@ -4,9 +4,10 @@
   "parent": "B-532",
   "title": "Name the missing price, and price the month's calls again once it is added",
   "goal": "Name the missing price, and price the month's calls again once it is added",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A failing test first: after an answer from an unpriced fallback model the owner is told which price is missing, and adding it lets the month's spend be estimated again. The spend is still never guessed."
+    "A failing test first: after an answer from an unpriced fallback model the owner is told which price is missing, and adding it lets the month's spend be estimated again. The spend is still never guessed.",
+    "2026-12-30, closed by a reader who did not build it: test/cloud-budget.test.ts (6 tests) passes, run by this reader on main 2cc6feba9: the missing price is named, and the month is estimated again once it is there"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,8 +29,8 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -44,6 +45,10 @@
     {
       "pr": 2931,
       "note": "joined in the thirteenth group"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

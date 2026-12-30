@@ -4,12 +4,13 @@
   "parent": "B-468",
   "title": "Recipe-card photos never load in the browser",
   "goal": "Recipe-card photos never load in the browser",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A browser test opens a recipe card with a photo and the image loads (naturalWidth > 0) without putting the long-lived token in the address",
     "2026-12-22 (review of #2416, whose code swapped the photo's address for a blob: one, so bx-surface refused the whole card): first 🧱 Bricks:F-091-T01 (bx-surface takes the image from the page, its address check unchanged). Then NERV fetches only addresses of the form /api/photos/<id> with the owner's token, supplies each image through that input, adds blob: to img-src only (src/server.ts), releases blob addresses it no longer shows, and never lets a slow card replace a newer one (as B-477). A test puts the result through the real bx-surface.",
     "Before the work starts: a normal way to reach a recipe card on the page exists, or this step names it.",
-    "2026-12-28, implemented, fresh from main, failing tests first: asking Misato for a saved recipe shows its card on Home and in Comms, and its photo is drawn (test/recipe-card.browser.mjs, through the real bx-surface and the service's own page policy, English and Italian, 1280 and 390 px). Only /api/photos/<id> of a recipe card is read with the sign-in, in the header; blob: is allowed for images only; images no longer shown are released and a slow card never replaces a newer one (test/surface-photos.test.ts). The page policy's change needs a review by someone who did not build it"
+    "2026-12-28, implemented, fresh from main, failing tests first: asking Misato for a saved recipe shows its card on Home and in Comms, and its photo is drawn (test/recipe-card.browser.mjs, through the real bx-surface and the service's own page policy, English and Italian, 1280 and 390 px). Only /api/photos/<id> of a recipe card is read with the sign-in, in the header; blob: is allowed for images only; images no longer shown are released and a slow card never replaces a newer one (test/surface-photos.test.ts). The page policy's change needs a review by someone who did not build it",
+    "2026-12-30, closed by a reader who did not build it: the page policy was reviewed in src/server.ts: blob: stands in img-src only, and scripts, connections and objects are as before. test/surface-photos.test.ts (6) and test/comms-trace.test.ts (11) pass, run by this reader on main 2cc6feba9; test/recipe-card.browser.mjs was read against every line of the acceptance and is green in the merge train's CI (run 52652589620); this reader ran no browser test"
   ],
   "dependsOn": [
     "bricks:F-091-T01"
@@ -50,8 +51,8 @@
     "size": "small",
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-22 at agent speed, after the review of #2416. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1.5
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -66,6 +67,10 @@
     {
       "pr": 2997,
       "note": "implemented, replaces #2416"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

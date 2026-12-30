@@ -49,13 +49,13 @@ const WIDE = 800;
       <div role="tabpanel" [id]="viewId()" [attr.aria-labelledby]="bar.tabId(view())">
         @switch (view()) {
           @case ('original') {
-            <bx-code-view [label]="name() + ', ' + t().jcOriginal" [fileName]="f.from ?? f.path" [code]="s.before" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name() + ', ' + t().jcOriginal" [fileName]="f.from ?? f.path" [code]="s.before" [line]="null" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
           }
           @case ('modified') {
-            <bx-code-view [label]="name() + ', ' + t().jcModified" [fileName]="f.path" [code]="s.after" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name() + ', ' + t().jcModified" [fileName]="f.path" [code]="s.after" [line]="line()" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
           }
           @default {
-            <bx-code-view [label]="name()" [fileName]="f.path" [original]="s.before" [code]="s.after" [diffLayout]="view() === 'side' ? 'side-by-side' : 'inline'" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name()" [fileName]="f.path" [original]="s.before" [code]="s.after" [line]="null" [diffLayout]="view() === 'side' ? 'side-by-side' : 'inline'" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
           }
         }
       </div>
@@ -101,6 +101,8 @@ export class FileView {
   readonly note = input('');
   /** F-216-T15: opens on a specific view (such as modified) without changing the device's kept choice. */
   readonly forceView = input<{ view: FileViewKind; seq: number } | null>(null);
+  /** F-216-T15: line to reveal and mark when opened from a failure place; null otherwise. */
+  readonly line = input<number | null>(null);
 
   /** F-174-T39: what selected lines are for an agent; without it none can be sent. */
   readonly sends = input<((lines: SelectedLines) => SelectedCode) | null>(null);

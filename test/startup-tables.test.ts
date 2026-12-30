@@ -103,6 +103,7 @@ const columns: { table: string; column: string; drop?: string }[] = [
   { table: 'episodes', column: 'forgotten' },
   { table: 'episodes', column: 'requests' },
   { table: 'events', column: 'v' },
+  { table: 'keeper_readings', column: 'main' },
   { table: 'push_subscriptions', column: 'device_id' },
   { table: 'terminal_open', column: 'unguarded' },
 ];

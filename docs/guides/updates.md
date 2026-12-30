@@ -101,3 +101,11 @@ Automatic updates are off by default. `nerv update-policy on|off|status` turns t
 ## Other bases
 
 To update a base you reach over the Kaji line, see [Kaji and nodes](kaji-and-nodes.md#service-lifecycle-and-local-mac-updates).
+
+## Apps and services besides NERV
+
+Every hour NERV reads which version of itself, of Coordinator and of each registered Mac app runs, and which one is the newest on main with every check passed. **Health**, "Versions that run", shows both, since when it is behind and how the last update ended.
+
+NERV updates only what you allow there; everything is off at first. **Allow** adds `service:coordinator` or `app:ID` to `updatePolicy.targets` in `config.json`. An allowed one is updated outside the hours in which nothing is updated (`quietFrom` to `quietUntil`), one at a time, with the update it already has: an app with its Update, Coordinator with a pull that only goes forward and a new start of its service. It waits, and says why, when an app has something unsaved, when its files are not the registered ones (its Open button would stay away), when it does not say how it is built, or when Coordinator's folder has changes or needs other packages. **Update now** does it once without the permission.
+
+After every update, also one you made, NERV reads its own pages: the page answers, the Summary has every project with its steps, the Rules page answers, the queues go on. What is still wrong after 25 minutes brings the version before back, where you allowed updates, and you get a message. The same version is not tried again. NERV itself goes back only through the same checks as any update: a copy that cannot read the data is refused.

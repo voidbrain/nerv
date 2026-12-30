@@ -37,7 +37,8 @@ export interface StartBatchCard {
 }
 
 const STEP_REF = /^([a-z0-9][a-z0-9-]{0,40}):([A-Z]-\d{3}-T\d{2})$/;
-const NOTE_MAX = 2100;
+/** The owner's note, or what a repair is told with what NERV read for it (src/keeper-ticket.ts). */
+const NOTE_MAX = 16_000;
 const MODEL_MAX = 100;
 const BRIEF_MAX = 6000;
 

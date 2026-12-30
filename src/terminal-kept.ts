@@ -1,8 +1,8 @@
 /**
- * What a page sees again when it joins a terminal, in memory only: the last 256 KB of output, kept in runs of the size
+ * What a page sees again when it joins a terminal, in memory only: the last 2 MB of output, kept in runs of the size
  * (columns and rows) the terminal had when each piece was printed.
  */
-export const KEEP_BYTES = 256 * 1024;
+export const KEEP_BYTES = 2 * 1024 * 1024;
 
 interface Size {
   cols: number;

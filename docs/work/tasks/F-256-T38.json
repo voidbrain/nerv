@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T38",
+  "title": "A round of the researcher whose end cannot be written is not paid for again",
+  "goal": "A failed round costs its tokens once",
+  "status": "planned",
+  "acceptance": [
+    "Found by a fresh reader, 2026-12-30: a database error while the researcher writes why a round failed leaves the run open, and the next start runs it again",
+    "A run that began and has no end is closed as failed at the next start, with what is known of its use, and is not run again for that time",
+    "Failing test first: the database refuses the write of the end"
+  ],
+  "dependsOn": [
+    "F-256-T16"
+  ],
+  "resources": [
+    "src/researcher.ts",
+    "src/research-state.ts",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "prs": [
+    {
+      "pr": 3114,
+      "note": "step planned"
+    }
+  ]
+}

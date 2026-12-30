@@ -20,5 +20,5 @@ export class TerminalOpener {
   /** F-174-T39: the terminal that was pasted into, until its window is shown. */
   readonly show = signal('');
   /** F-216-T15: a file asked to open in the read-only viewer (F-174-T13), until the terminals take it. */
-  readonly file = signal<{ place: string; path: string } | null>(null);
+  readonly file = signal<{ place: string; path: string; line: number } | null>(null);
 }

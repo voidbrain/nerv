@@ -1,13 +1,10 @@
 // @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createCdpPageReader } from '../src/browser-cdp-driver.ts';
 import { DIYFPV_BUILDER_ORIGIN, parseDiyfpvBuild } from '../src/diyfpv-build.ts';
+import { startBrowser, stopBrowser } from './fixtures/browser-start.ts';
 import { testChrome } from '../tools/test-chrome.mjs';
 
 const chrome = testChrome();
@@ -37,40 +34,10 @@ test(
     });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-    const profile = mkdtempSync(join(tmpdir(), 'nerv-diyfpv-read-'));
-    const child = spawn(
-      chrome,
-      [
-        '--headless',
-        '--use-mock-keychain',
-        '--password-store=basic',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-features=MacAppCodeSignClone', // B-559
-        ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-        '--remote-debugging-port=0',
-        `--user-data-dir=${profile}`,
-        'about:blank',
-      ],
-      { stdio: ['ignore', 'ignore', 'pipe'] },
-    );
+    let started;
     try {
-      const port = await new Promise((done, fail) => {
-        let output = '';
-        const timer = setTimeout(() => fail(new Error('Chrome startup timed out: ' + output)), 30000);
-        child.once('exit', (code) => {
-          clearTimeout(timer);
-          fail(new Error('Chrome exited: ' + code));
-        });
-        child.stderr.on('data', (chunk) => {
-          output = (output + chunk).slice(-4000);
-          const match = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(output);
-          if (match) {
-            clearTimeout(timer);
-            done(Number(match[1]));
-          }
-        });
-      });
+      started = await startBrowser(chrome);
+      const port = Number(new URL(started.endpoint).port);
       const reader = createCdpPageReader({ port });
       const page = await reader.readPageTables(`${origin}/build/sample0build`, [origin]);
       assert.equal(page.tables.length, 2);
@@ -84,11 +51,8 @@ test(
       const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       assert.ok(!targets.some((t) => t.url.includes('/build/sample0build')), 'the read tab is closed');
     } finally {
-      const exited = child.exitCode !== null ? Promise.resolve() : new Promise((done) => child.once('exit', done));
-      child.kill();
-      await exited;
+      if (started) await stopBrowser(started);
       await new Promise((done) => server.close(done));
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   },
 );
