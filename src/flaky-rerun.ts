@@ -77,7 +77,7 @@ interface Job {
 
 const execute = promisify(execFile);
 /** gh off the service's event loop, without GH_REPO or GH_HOST, so every call goes to the explicit voidbrain path. */
-async function ghAsync(args: string[]): Promise<string> {
+export async function ghAsync(args: string[]): Promise<string> {
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;

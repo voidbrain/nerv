@@ -4,9 +4,12 @@
   "parent": "F-192",
   "title": "A review job for each queue PR: fresh-context reviewer, verdict comment with head sha, draft until APPROVE",
   "goal": "A review job for each queue PR: fresh-context reviewer, verdict comment with head sha, draft until APPROVE",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "When a queue job opens a PR, NERV starts a review job (model chosen per F-192-T01: strong for design and security, mid otherwise) and posts \"Review verdict: APPROVE|CHANGES / head <sha>\"; the PR stays draft until APPROVE on its current head; a test covers both verdicts"
+    "When a queue job opens a PR, NERV starts a review job (model chosen per F-192-T01: strong for design and security, mid otherwise) and posts \"Review verdict: APPROVE|CHANGES / head <sha>\"; the PR stays draft until APPROVE on its current head; a test covers both verdicts",
+    "2026-12-30, Built on branch feat/review-before-merge. Every five minutes NERV looks at the open pull requests of codingRepos (src/review-jobs.ts). Each that changes more than records, by its files at its newest commit, gets one review once its checks are green: a strong model for design and security, a middle one for quick, never one that its commits, its text or NERV's runs name as builder. The reader sees a folder of its own and can only read (src/review-run.ts); NERV records the run in pr_reviews and then writes the comment. A job's pull request opens as a draft, is ready on the APPROVE of its newest commit and a draft again on CHANGES.",
+    "2026-12-30, A reader that hangs is stopped at 25 minutes; three runs with no verdict are failed, an hour without a start is late, and the owner is told once. Security findings are only counted on GitHub; nerv review show has the words. Two readers at once, none from 90 % of the Claude window or past 25 million tokens a day. Tests: test/review-jobs.test.ts, test/review-run.test.ts.",
+    "2026-12-30, One real trial, nothing posted: 305,759 tokens and 61 s for 144 changed lines. Left: the whole path seen on the live service after the update; Codex and Antigravity as readers, after a trial of their own."
   ],
   "dependsOn": [
     "F-192-T01"

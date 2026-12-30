@@ -47,6 +47,7 @@ import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { startCodexUsage } from './codex-usage.ts';
 import { startPrPoller } from './pr-poller-start.ts';
+import { startReviews } from './review-start.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { AUTO_LAND_MS } from './auto-land.ts';
 import { inFixedWords } from './sweep-pr.ts';
@@ -81,8 +82,7 @@ useTestDrivers(store, process.argv);
 // F-092-T05: only the service drives the desktop (macOS credits Accessibility to this node); under the test runner the
 // live control refuses, so no test moves the mouse.
 store.desktop = liveDesktopControl();
-// B-436-T09: the first permission check runs now, beside the rest, so the first doctor has its answer.
-store.desktop.status();
+store.desktop.status(); // B-436-T09: the first permission check runs now, so the first doctor has its answer
 // F-185-T04: before any job begins, a coding job whose runner (a nervous process before this one) is gone becomes
 // uncertain, and the queue jobs and grants it ran under are interrupted (docs/design/F-185-T04.md, item 10).
 await step('recovering interrupted jobs');
@@ -105,9 +105,9 @@ try {
 } catch (e) {
   console.error(`Queue grant pushes not resumed: ${e instanceof Error ? e.message : String(e)}`);
 }
-// F-173-T03: the one PR poller inside NERV, never one per agent: it follows the PRs that have a thread.
-// B-438-T02: it also tries again to name, in its step's record, a PR NERV opened but could not name.
+// F-173-T03, B-438-T02: the one PR poller: it follows the PRs with a thread, and names in its record one not named yet.
 const prPoller = startPrPoller(store);
+const stopReviews = startReviews(store); // F-192-T04: a review of every PR that needs one
 // F-191-T11: automatic landing, now and every few minutes, one pass at a time.
 let landing = false;
 const autoLand = () => {
@@ -842,6 +842,7 @@ function stop() {
   stopCodexUsage?.();
   stopResumes.abort();
   prPoller.stop();
+  stopReviews();
   endMacHelpers();
   const end = () => {
     store.close();
@@ -853,9 +854,8 @@ function stop() {
 }
 process.on('disconnect', stop);
 process.on('SIGTERM', stop);
-// Ctrl-C in a terminal reaches this process too.
 process.on(
-  'SIGINT',
+  'SIGINT', // Ctrl-C in a terminal reaches this process too
   onStopSignal(stop, () => killResumes.abort()),
 );
 watch.done();

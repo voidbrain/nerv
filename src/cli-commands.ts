@@ -145,6 +145,7 @@ import { detectOllama, modelsReport, ollamaUrlOf, parseRoleSet, planModels, type
 import { writeModels } from './model-setup-store.ts';
 import { runPilotChoice } from './pilot-choice-cli.ts';
 import { agentCommand } from './cli-agent.ts';
+import { reviewCommand } from './cli-review.ts';
 
 export interface CliCommandContext {
   readSecret: (prompt: string) => Promise<string>;
@@ -420,10 +421,12 @@ export async function tryRunCliCommand(
     } finally {
       store.close();
     }
-  } else if (command === 'agent') {
+  } else if (command === 'agent' || command === 'review') {
     let store: Store | undefined;
+    const open = () => (store = new Store(databasePath(home)));
     try {
-      console.log(agentCommand(args, () => (store = new Store(databasePath(home))).outsideAgents()));
+      if (command === 'agent') console.log(agentCommand(args, () => open().outsideAgents()));
+      else console.log(reviewCommand(args, () => open().prThreads.reviews));
     } finally {
       store?.close();
     }
@@ -460,13 +463,12 @@ export async function tryRunCliCommand(
     const sub = args[0] ?? 'list';
     const store = new Store(databasePath(home), readScrolls(home), { home });
     try {
+      const lang = ctx.flag('--lang') === 'it' ? 'it' : 'en';
       if (sub === 'list') {
         console.log(JSON.stringify(store.batteries.list(), null, 2));
       } else if (sub === 'status') {
-        const lang = ctx.flag('--lang') === 'it' ? 'it' : 'en';
         console.log(formatBatteryStateLines(store.batteries.list(), lang));
       } else if (sub === 'due') {
-        const lang = ctx.flag('--lang') === 'it' ? 'it' : 'en';
         console.log(formatDueResistancePrompt(store.batteries.dueResistanceChecks(), lang));
       } else if (sub === 'resistance' && args[1] && args[2]) {
         console.log(JSON.stringify(store.batteries.recordResistance(args[1], args.slice(2).join(' ')), null, 2));
@@ -475,13 +477,11 @@ export async function tryRunCliCommand(
       } else if (sub === 'add' && args[1]) {
         const packNumber = Number(args[1]);
         const series = ctx.flag('--series');
-        const brand = ctx.flag('--brand') ?? 'Generic';
         const cellFlag = ctx.flag('--cells');
         const typeFlag = ctx.flag('--type');
         const cells = cellFlag ? Number(cellFlag) : Number(/(\d+)s/i.exec(typeFlag ?? '')?.[1] ?? 6);
         const batteryType = typeFlag ?? `LiPo ${cells}S`;
         const capacityMah = Number(ctx.flag('--mah') ?? 1300);
-        const purchaseDate = ctx.flag('--date') ?? new Date().toISOString().slice(0, 10);
         const resFlag = ctx.flag('--resistance');
         const initialResistanceMohm = resFlag
           ? resFlag
@@ -492,11 +492,11 @@ export async function tryRunCliCommand(
         const created = store.batteries.register({
           packNumber,
           ...(series ? { series, seriesColor: series } : {}),
-          brand,
+          brand: ctx.flag('--brand') ?? 'Generic',
           batteryType,
           cellCount: cells,
           capacityMah,
-          purchaseDate,
+          purchaseDate: ctx.flag('--date') ?? new Date().toISOString().slice(0, 10),
           ...(initialResistanceMohm ? { initialResistanceMohm } : { allowPendingResistance: true }),
         });
         console.log(JSON.stringify(created, null, 2));
