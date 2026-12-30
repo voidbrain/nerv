@@ -36,6 +36,8 @@ function validate(recommendations) {
     if (r.required !== undefined && typeof r.required !== 'boolean') fail(`${r.id}: required must be boolean`);
     if (r.version !== undefined && !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(r.version))
       fail(`${r.id}: version must be exact, never latest or a range`);
+    if (known.get(r.id).package && !r.version && !r.disabled)
+      fail(`${r.id}: a package runner starts it, so select a reviewed exact version`);
     if (r.endpoint !== undefined) {
       const u = new URL(r.endpoint);
       if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password || u.search || u.hash)

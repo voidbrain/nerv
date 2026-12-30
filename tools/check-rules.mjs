@@ -31,9 +31,18 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { instructionProblems } from './check-instructions.mjs';
 import { procedureAnswers } from './procedures.mjs';
-import { decision, hiddenCopies, loosened, prose as looseRules, changedCopies, putOff } from './tighter.mjs';
-import { reached, triggers } from './ci-commands.mjs';
+import {
+  decision,
+  hiddenCopies,
+  loosened,
+  prose as looseRules,
+  changedCopies,
+  putOff,
+  stopsLanders,
+} from './tighter.mjs';
+import { pythonTests, reached, triggers } from './ci-commands.mjs';
 
 export const START = '<!-- safety:start -->',
   END = '<!-- safety:end -->';
@@ -114,7 +123,8 @@ const json = (path) => {
   }
 };
 
-const TEST_FILE = /(?:^|\/)(?:tests?|e2e|specs?|__tests__)\/|[._-](?:test|spec|browser|e2e)\.|(?:^|\/)test-/i;
+const TEST_FILE =
+  /(?:^|\/)(?:tests?|e2e|specs?|__tests__)\/|[._-](?:test|spec|browser|e2e)\.|(?:^|\/)test-|(?:^|\/)test_[^/]*\.py$|_test\.py$/i;
 const FINISHED = ['implemented', 'verified', 'closed'];
 /** A reason or a name in words, not a mark that fills the field. */
 const words = (text, n) => (String(text ?? '').match(/\p{L}{2,}/gu) ?? []).length >= n;
@@ -169,6 +179,14 @@ export function enforced(root, stamp = {}, agentsPath = 'AGENTS.md') {
   const runs = (path) => {
     if (path in scripts) return names.has(path);
     if (run.includes(path)) return true;
+    // a run of pytest or unittest, by a step or a package script, that names a folder above the file, or no path at all
+    if (/\.py$/.test(path))
+      for (const paths of run.split('\n').map(pythonTests))
+        if (
+          paths &&
+          (!paths.length || paths.some((a) => a === '.' || path.startsWith(`${a.replace(/^\.\/|\/$/g, '')}/`)))
+        )
+          return true;
     const patterns = [...run.matchAll(/[\w./-]*\*[\w./*-]*/g)].map(([p]) => p.replace(/^\.\//, ''));
     const glob = (p) =>
       new RegExp(
@@ -424,9 +442,9 @@ export function bugsWithoutTest(root, branch = 'main') {
 export function checkRules(root) {
   let stamp = {};
   try {
-    stamp = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8'));
+    stamp = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8')) ?? {};
   } catch {
-    /* no stamp: defaults */
+    /* no stamp: defaults; one that is no JSON is refused below */
   }
   const cfg = stamp.rules ?? {},
     agentsPath = cfg.agents ?? 'AGENTS.md',
@@ -494,6 +512,7 @@ export function checkRules(root) {
     ),
     ...(existsSync(join(root, '.harness.json'))
       ? [
+          ...stopsLanders(root),
           ...dormant(root, stamp),
           ...changedCopies(root, stamp),
           ...hiddenCopies(root, stamp, Object.keys(json(join(root, 'tools/harness-files.json'))?.files ?? {})),
@@ -519,7 +538,7 @@ export function checkRules(root) {
     isNew: (page) => git(root, 'cat-file', '-e', `origin/${stamp.defaultBranch ?? 'main'}:./${page}`).status !== 0,
     runs,
   });
-  unanswered.push(...steps.problems);
+  unanswered.push(...steps.problems, ...instructionProblems(root, stamp, { warn: (w) => warnings.push(w) }));
   return { problems, unanswered, list, summary, warnings, procedures, steps };
 }
 
@@ -568,7 +587,7 @@ if (direct) {
   }
   const n = steps.count;
   console.log(
-    `${summary}. Procedures: ${n.instructions} instructions: ${n.check} checked, ${n.judgement} for judgement, ${n.open} open, ${n.text} no instruction.`,
+    `${summary}. Procedures: ${n.instructions} instructions: ${n.check} checked, ${n.part} in part, ${n.judgement} for judgement, ${n.open} open, ${n.text} no instruction.`,
   );
   if (process.exitCode) process.exit();
   console.log(

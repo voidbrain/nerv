@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "reviewed": "2026-12-30T20:13:48.847Z",
+  "inputs": {
+    "AGENTS.md": "a847577e83ff766b7eb4dfcb09dd8e8c0c96b53c738ec860d46777c932ed1b93",
+    "docs/agents/maintenance.md": "f3019b2189271756504729fe12a09ee79d854573b282046cda41c942ced7eebd",
+    "docs/agents/parallel-work-landing.md": "e3413d5877d84f9ecc5ffb74fa3c0e608a3ab584b2bca8313df95e3e087892f0",
+    "docs/agents/parallel-work-queues.md": "8bc66cee0415bc5f9b9bd7fcce1f9db5d2081ff868931d7009684d404398c0cc",
+    "docs/agents/parallel-work.md": "20cf2512c240bf4643d8b31ffbd1521a8fc789250728fada5c6cf38b18a4af24",
+    "docs/agents/rule-review.md": "f4d686fe7c38ab97b277a11ef91fce04958c9cbdda6fb1ec439d34ca1f0911d7",
+    "docs/backlog/documentation.md": "0e9adaf7156f9092b6e6ddd45e1ec16ee51f67fe3f15f19c13732a6227379344",
+    "docs/backlog/estimates.md": "9bdbe524ed98c0d74b177dfd02b911b397685cefca7d3fadc5ba60b167801eb3",
+    "docs/backlog/feature-plans.md": "cb72e71514b7aea24df3026fef840f12c566b3d237349ce1ebde4d47831cab1f",
+    "docs/backlog/review.md": "1142cd465b57d093713592c94fd3ec636d7a62e2b63b370af2a32151b931425b",
+    "tools/task-claims.mjs": "e20509f8452837d29a664a794d196b76d87acca936e2560e9e48ebde184e5ab2",
+    "tools/work-items.mjs": "5166940c61b4d36b48296c200b8d4ef6058109ac0cc62cc9d838b3760d527d74",
+    "tools/work-usage.mjs": "af7b04ac96c464a493f65540d8dc45c209a4cd5d64b9344e3442fba671badb6d"
+  },
+  "measurements": {
+    "samples": 30,
+    "latestAt": "2026-12-29T13:28:39.937Z",
+    "operations": {
+      "adoption": {
+        "samples": 0,
+        "durationMs": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "conflicts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "unnecessaryPrompts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "repeatedContextLoads": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        }
+      },
+      "reconciliation": {
+        "samples": 30,
+        "durationMs": {
+          "observed": 30,
+          "missing": 0,
+          "median": 275179
+        },
+        "conflicts": {
+          "observed": 15,
+          "missing": 15,
+          "median": 0
+        },
+        "unnecessaryPrompts": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0
+        },
+        "repeatedContextLoads": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0.5
+        }
+      }
+    }
+  },
+  "outcomes": [
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": ".harness.json",
+      "evidence": "Harness 18.4.0 (project-harness F-173): written instructions are counted, the switches have their own job, documents stay inside, finished steps are read for mistakes"
+    }
+  ]
+}

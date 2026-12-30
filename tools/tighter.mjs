@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { landingProblem } from './landing-service.mjs';
 
 const words = (text, n) => (String(text ?? '').match(/\p{L}{2,}/gu) ?? []).length >= n;
 /** A decision: why, in words, and when it was taken and by whom. */
@@ -41,6 +42,8 @@ const DUTIES = [
   'copied',
   'audit.areas',
 ];
+// a project may have its own entries in it: it is then in "adapted" (docs/apply/write-tools.md)
+const DEPENDABOT = 'core/.github/dependabot.yml';
 const FIXED = [
   'coverage.baseline',
   'coverage.summary',
@@ -102,8 +105,11 @@ export function looser(before, now) {
   for (const key of DUTIES) {
     const left = names(at(now.stamp, key));
     for (const name of names(at(before.stamp, key)))
-      if (!left.includes(name)) say(`${key} ${name}`, 'gone from .harness.json');
+      if (!left.includes(name) && !(key === 'copied' && [now.stamp.adapted?.[name]].flat().includes(DEPENDABOT)))
+        say(`${key} ${name}`, 'gone from .harness.json');
   }
+  if (at(before.stamp, 'landing.mergeCheck') && !at(now.stamp, 'landing.mergeCheck'))
+    say('landing.mergeCheck', 'gone from .harness.json, so the lander asks nobody before it merges');
   for (const key of FIXED) {
     const [was, is] = [before, now].map(({ stamp }) => at(stamp, key) ?? DEFAULTS[key]);
     if (was !== undefined && was !== false && !tighter(key, was, is) && JSON.stringify(was) !== JSON.stringify(is))
@@ -246,6 +252,49 @@ export function loosened(root, stamp) {
     : out.filter((p) => !/: (?:copied|rule|unused\.allow|private\.(?:allow|places)) /.test(p));
 }
 
+/** F-173-T31: settings that would stop every lander once they are on main, also for the change that repairs them. */
+export function stopsLanders(root) {
+  const problem = landingProblem(readFileSync(join(root, '.harness.json'), 'utf8'));
+  return problem ? [`.harness.json: ${problem}: on main it stops every lander`] : [];
+}
+
+const PIN = /(\buses: ([\w.-]+\/[\w.-]+)[\w./-]*@)([0-9a-f]{40})(?:[ \t]+#[ \t]*(.*))?$/gm;
+/** What says that a copied file is unchanged; `anyPin`: whatever commit its actions are pinned to. */
+export const hashOf = (text, anyPin = false) => {
+  const lf = text.replaceAll('\r\n', '\n');
+  return createHash('sha256')
+    .update(anyPin ? lf.replace(PIN, '$1<commit>') : lf)
+    .digest('hex')
+    .slice(0, 16);
+};
+/** What is wrong with the pins of a workflow whose only change is its pins, as when Dependabot moves one: each commit
+ * must be the one that the version beside it names in the action's own repository. */
+function wrongPins(path, text) {
+  const found = [];
+  const REPAIR = "Take the commit and its version from the action's releases, or the file from the harness";
+  for (const [, , repo, commit, comment = ''] of text.replaceAll('\r\n', '\n').matchAll(PIN)) {
+    const version = /^v?\d+(?:\.\d+)*$/.exec(comment.trim())?.[0];
+    const say = (why) => found.push(`${path}: ${repo}@${commit.slice(0, 7)} ${why}`);
+    if (!version) {
+      say(`has no version behind it ("# v1.2.3"). ${REPAIR}`);
+      continue;
+    }
+    const tag = `refs/tags/${version}`;
+    const r = spawnSync('git', ['ls-remote', `https://github.com/${repo}`, tag, `${tag}^{}`], {
+      encoding: 'utf8',
+      timeout: 30_000,
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+    const commits = new Map((r.stdout ?? '').split('\n').map((l) => l.split('\t').reverse()));
+    const named = commits.get(`${tag}^{}`) ?? commits.get(tag); // a tag with a message names its commit in the first
+    if (r.status !== 0) say(`is a newer pin, and GitHub gave no answer whether it is ${version}: run it again online`);
+    else if (!named) say(`: the action has no version ${version}. ${REPAIR}`);
+    else if (named !== commit) say(`is not ${version}, which is ${named.slice(0, 7)}. ${REPAIR}`);
+  }
+  return found;
+}
+
 /** The harness's files here are the harness's, byte for byte, or a named fork. */
 export function changedCopies(root, stamp) {
   const read = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '');
@@ -256,8 +305,24 @@ export function changedCopies(root, stamp) {
       : [];
   const problems = [];
   const named = JSON.stringify([stamp.copied, stamp.forked]);
+  // F-173-T34: a project adds its own packages to these settings (docs/apply/write-tools.md); and only built views are
+  // published. No other file of the harness is the project's to change or to leave out.
+  const extended = Object.values(stamp.adapted ?? {}).flat();
+  const elsewhere = (source) =>
+    (source === DEPENDABOT && extended.includes(source)) ||
+    (source === 'core/.github/workflows/backlog-views.yml' &&
+      !(stamp.workItems?.enabled && (stamp.workItems.views ?? 'built') === 'built'));
+  for (const [path, sources] of Object.entries(stamp.adapted ?? {}))
+    if (
+      [sources].flat().includes(DEPENDABOT) &&
+      !/^[^#\n]*package-ecosystem:\s*["']?github-actions\b/m.test(read(path))
+    )
+      problems.push(
+        `${path}: it is missing, or no entry has "package-ecosystem: github-actions": take that of the harness`,
+      );
   for (const source of list.core ?? [])
     if (
+      !elsewhere(source) &&
       !named.includes(`"${source}"`) &&
       !stamp.forked?.[source.replace(/^core\//, '')] &&
       !words(stamp.off?.[source]?.reason, 2)
@@ -285,12 +350,10 @@ export function changedCopies(root, stamp) {
       problems.push(`.harness.json: "copied" names ${path}, which is not here`);
     if (!known || words(stamp.forked?.[path]?.why ?? stamp.forked?.[path], 4) || !existsSync(join(root, path)))
       continue;
-    if (
-      createHash('sha256')
-        .update(readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n'))
-        .digest('hex')
-        .slice(0, 16) !== known
-    )
+    const text = readFileSync(join(root, path), 'utf8');
+    if (hashOf(text) === known) continue;
+    if (hashOf(text, true) === list.pinned?.[source]) problems.push(...wrongPins(path, text));
+    else
       problems.push(
         `${path} is the harness's, and was changed here: change it in project-harness, or name it in "forked" (.harness.json) with the reason`,
       );

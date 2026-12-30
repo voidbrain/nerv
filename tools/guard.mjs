@@ -13,27 +13,28 @@
 //       optional Claude Code PreToolUse adapter: reads the hook's JSON on stdin and exits 2 (refused, reason on
 //       stderr) for a git push to the default branch or a forced one, and for an Edit, MultiEdit or Write that removes
 //       or changes a line of an archive. It reads commands, not a shell: the pre-push hook is the full check.
-//       B-179: it also refuses an Agent call whose prompt lacks the standard brief (npm run new -- brief; read-only
-//       agent types are exempt), a PR branch update from its base (gh pr update-branch, gh api PUT …/update-branch)
-//       and a merge outside the lander (gh pr merge, gh api PUT …/merge).
+//       B-179: it also refuses an Agent call without the standard brief (npm run new -- brief; read-only agent types
+//       are exempt), a PR branch update from its base and a merge outside the lander (gh pr or gh api).
 //       B-218: it also refuses an install or a build (npm ci, npm install, npm run build; pnpm, yarn, bun and ng build
-//       too) in a primary checkout that has other worktrees,
-//       also where the command gets there only when a cd or the clone before it fails. It sees agents' commands only:
-//       a person's own shell runs no adapter.
-//       F-166-T01: in such a checkout it also refuses an edit of a file git does not ignore, a commit,
-//       a merge and a change of branch (not back to the default one).
+//       too) in a primary checkout that has other worktrees, also where a failed cd or clone leads there.
+//       F-166-T01: there it also refuses an edit of a file git does not ignore, a commit, a merge and a change of
+//       branch (not back to the default one). F-173-T43: with other worktrees, a stash without a name.
+//       F-173-T44: it also refuses to save a document, drawing or picture outside the project, the solution's
+//       repositories and the private folder. `node tools/guard.mjs claude-stop` is its Stop hook: an answer that points
+//       to such a file is stopped once (inside-only.mjs; .harness.json "guard.repositories", "guard.privateFolder").
 // A refusal is an "ask first" rule, not a ban: once the owner has said yes to that one operation, run it with
-// HARNESS_GUARD_ALLOW naming the rule (default-branch, force-push, archive, agent-brief, pr-update, manual-merge,
-// primary-install, primary-edit, heavy-run, fixed-folder), e.g. HARNESS_GUARD_ALLOW=force-push; the adapter also reads it as an assignment before the command.
-// Settings: .harness.json "defaultBranch" when the remote's default cannot be read; "guard.fixedFolders", folders such as
-// a live install ("~/.app") where no agent edits a file, switches the branch or pulls.
+// HARNESS_GUARD_ALLOW naming the rule (the keys of RULES), e.g. HARNESS_GUARD_ALLOW=force-push; the adapter also reads
+// it before the command. Settings: .harness.json "defaultBranch" when the remote's default cannot be read;
+// "guard.fixedFolders", such as a live install ("~/.app"), where no agent edits a file, switches the branch or pulls.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isHeavy, skipsLine } from './heavy.mjs';
-import { approval, handedOver, parts, startOf, words, wordsOf } from './shell-words.mjs';
+import { badDocuments, fixedFolder, holds, inside, real, stopFor } from './inside-only.mjs';
+import { badNotes } from './own-notes.mjs';
+import { approval, blindStash, handedOver, parts, startOf, words, wordsOf } from './shell-words.mjs';
 
 const RULES = {
   'default-branch':
@@ -52,10 +53,27 @@ const RULES = {
     'the primary checkout is shared, so an agent installs and builds in a worktree of its own (AGENTS, "What the agent does on its own, and what it asks first"; parallel work, "Each worktree installs its own dependencies")',
   'primary-edit':
     'the primary checkout stays on the default branch with no edits: work in a git worktree of your own (AGENTS, "What the agent does on its own, and what it asks first")',
+  'linked-install':
+    'each worktree has a node_modules of its own: npm run deps:install (parallel work, "Each worktree installs its own dependencies")',
   'heavy-run':
     'test suites, builds and browser runs go one at a time on a machine (parallel work, "One heavy local run per machine")',
+  'own-notes':
+    'a fact about a person, a home, a machine or a habit stays here, with the line "Private: stays in this note": no private fact in a repository. A decision, a rule or a plan is written in NERV docs/decisions/standing-decisions.md, or the project\'s docs/decisions, and your note links to it (AGENTS, "Work tracking")',
+  'inside-only':
+    'what the owner is given to read or see stands in NERV or in its project: a document, a drawing or a picture is saved in this project, in a repository of the solution or in the private folder, never in a temporary or stray folder (.harness.json "guard.repositories", "guard.privateFolder"; F-173-T44)',
+  'shared-stash':
+    'all worktrees of the repository share one stash, so its newest entry may be the work of another agent. Make a temporary commit on your own branch, or name the entry (`git stash push -m "<your task>"`) and take it by its commit from `git stash list --format="%H %gs"` (parallel work, "One stash for all worktrees")',
   'fixed-folder':
     'the project keeps this folder as it is and moves it only by its own update (AGENTS; .harness.json "guard.fixedFolders")',
+};
+/** `ln -s <another checkout>/node_modules …`: a link shares what an install here would delete (F-108-T02). */
+const linksInstall = (w) => {
+  const rest = w.slice(startOf(w));
+  return (
+    /(^|\/)ln$/.test(rest[0]) &&
+    rest.some((x) => /^-\w*s|^--symbolic$/.test(x)) &&
+    rest.some((x) => /(^|\/)node_modules\/?$/.test(x))
+  );
 };
 const ZERO = /^0+$/;
 const MARK = 'harness guard: node tools/guard.mjs pre-push';
@@ -208,23 +226,6 @@ export function checkPush(root, lines, env = process.env, remote = 'origin') {
 
 // --------------------------------------------------------------------------------------------- Claude Code adapter
 
-// a path relative to the repository, compared through real paths (a symlinked checkout, /var and /private/var on macOS)
-const real = (path) => {
-  let p = path,
-    rest = [];
-  while (!existsSync(p) && dirname(p) !== p) {
-    rest.unshift(p.slice(dirname(p).length + 1));
-    p = dirname(p);
-  }
-  return resolve(realpathSync(p), ...rest);
-};
-const inside = (root, path) => relative(real(root), real(path)).split('\\').join('/');
-/** `path` is `folder` or in it, on every system (Windows writes its paths with \\). */
-const holds = (folder, path) => {
-  const at = inside(folder, path);
-  return !isAbsolute(at) && !/^\.\.(\/|$)/.test(at);
-};
-
 // agent types that only read, search or review: they do no work a brief governs
 const READ_ONLY_AGENTS = new Set([
   'Explore',
@@ -345,16 +346,18 @@ function installs(line, cwd, depth = 0) {
   }
   return found;
 }
+/** The worktrees of dir's repository, the primary checkout first. */
+const worktrees = (dir) =>
+  (gitIn(dir)('worktree', 'list', '--porcelain') ?? '')
+    .trim()
+    .split('\n\n')
+    .filter((x) => x && !/^prunable/m.test(x))
+    .map((x) => x.split('\n')[0].slice('worktree '.length));
 /** Whether dir is in the primary checkout of a repository that has other worktrees: that checkout's folder, or ''. */
 function sharedCheckout(dir) {
   if (!dir || !existsSync(dir)) return '';
-  const git = gitIn(dir);
-  const [primary, ...others] = (git('worktree', 'list', '--porcelain') ?? '')
-    .trim()
-    .split('\n\n')
-    .filter((x) => !/^prunable/m.test(x))
-    .map((x) => x.split('\n')[0].slice('worktree '.length));
-  const top = git('rev-parse', '--show-toplevel')?.trim();
+  const [primary, ...others] = worktrees(dir);
+  const top = gitIn(dir)('rev-parse', '--show-toplevel')?.trim();
   return top && others.length && real(top) === real(primary) ? top : '';
 }
 
@@ -363,16 +366,8 @@ const harnessCheckout = (dir) => {
   const top = sharedCheckout(dir);
   return top && !holds(tmpdir(), top) && existsSync(resolve(top, '.harness.json')) ? top : '';
 };
-/** The folder of guard.fixedFolders that holds `path`, or ''. */
-const fixedFolder = (root, path) => {
-  const at = resolve(root, '.harness.json');
-  const folders = path && existsSync(at) ? (JSON.parse(readFileSync(at, 'utf8')).guard?.fixedFolders ?? []) : [];
-  const full = folders.map((f) => resolve(root, f.replace(/^~(?=\/|$)/, homedir())));
-  return full.find((f) => holds(f, path)) ?? '';
-};
-/** The folder whose branch or files a git or gh command line changes, or null when it changes neither. Going back to the
- * default branch, a fast-forward and the way out of a stopped merge are the repair, not the breach. */
-function gitChanges(w, cwd, isFixed) {
+/** The folder whose branch, files or stash a command line changes, or null; going back to main is the repair. */
+function gitChanges(w, cwd, isFixed, goes) {
   let at = startOf(w),
     dir = cwd;
   if (/(^|\/)gh$/.test(w[at] ?? '')) return /^pr checkout\b/.test(w.slice(at + 1).join(' ')) ? { w, dir } : null;
@@ -388,6 +383,7 @@ function gitChanges(w, cwd, isFixed) {
     /^(pull|commit|merge|rebase|am|apply|cherry-pick|revert|reset|restore|clean|stash|switch|checkout)$/.test(verb)
   )
     return { w, dir: dir ?? cwd };
+  if (verb === 'stash') return blindStash(rest, goes) ? { w, dir: dir ?? cwd, stash: true } : null;
   if (rest.some((x) => /^(-h|--help|--dry-run|--ff-only|--abort|--quit)$/.test(x))) return null;
   const here = dir ?? cwd;
   const isCommit = (x) => x && gitIn(here)('rev-parse', '-q', '--verify', `${x}^{commit}`) !== null;
@@ -413,7 +409,7 @@ function commits(line, cwd, isFixed, depth = 0) {
         here,
         w.slice(at + 1).find((x) => !/^-\w|^--$/.test(x)),
       );
-    const change = gitChanges(w, here, isFixed);
+    const change = gitChanges(w, here, isFixed, end === '$(' && !/[<>]&?$/.test(text));
     if (change) found.push(change);
     if (depth < 2)
       for (const x of [...subs, ...handedOver(w)])
@@ -426,7 +422,7 @@ function commits(line, cwd, isFixed, depth = 0) {
 
 /** The refusals for one Claude Code tool call (PreToolUse input: { tool_name, tool_input, cwd }); checkBrief is
  * new.mjs's, needed for an Agent call. */
-export function checkToolCall(root, call, env = process.env, checkBrief = null) {
+export function checkToolCall(root, call, env = process.env, checkBrief = null, notes = []) {
   const input = call.tool_input ?? {},
     found = [];
   if (isAgentCall(call) && !READ_ONLY_AGENTS.has(input.subagent_type) && !allowed('agent-brief', env)) {
@@ -463,11 +459,14 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null) 
           ),
         );
     }
-    for (const { w, dir } of commits(input.command, cwd, (path) => fixedFolder(root, path))) {
-      const fixed = fixedFolder(root, dir);
+    for (const { w, dir, stash } of commits(input.command, cwd, (path) => fixedFolder(root, path, notes))) {
+      const fixed = fixedFolder(root, dir, notes);
       if (fixed && !approves(w)('fixed-folder'))
         found.push(refusal('fixed-folder', `\`${w.join(' ')}\` would change ${fixed}`));
-      if (fixed) continue;
+      // an unknown folder counts as this one
+      if (stash && !approves(w)('shared-stash') && worktrees(existsSync(dir ?? '') ? dir : cwd).length > 1)
+        found.push(refusal('shared-stash', `\`${w.join(' ')}\``));
+      if (fixed || stash) continue;
       const at = approves(w)('primary-edit') ? '' : harnessCheckout(dir);
       if (at) found.push(refusal('primary-edit', `\`${w.join(' ')}\` would change ${at}, the primary checkout`));
     }
@@ -481,6 +480,7 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null) 
       const ok = approves(w);
       const gh = ghRule(w);
       if (gh && !ok(gh)) found.push(refusal(gh, `\`${w.join(' ')}\``));
+      if (linksInstall(w) && !ok('linked-install')) found.push(refusal('linked-install', `\`${w.join(' ')}\``));
       if (isHeavy(w) && !ok('heavy-run') && !env.GITHUB_ACTIONS) {
         const run = w.slice(w.findIndex((x) => !/^(do|then|else|if|elif|while|until|!|\{)$/.test(x))).join(' ');
         const line = `node tools/heavy.mjs -- ${/^\w+=/.test(run) ? 'env ' : ''}${run}`;
@@ -516,7 +516,7 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null) 
   }
   if (/^(Edit|MultiEdit|Write)$/.test(call.tool_name) && typeof input.file_path === 'string') {
     const file = resolve(call.cwd ?? root, input.file_path);
-    const fixed = fixedFolder(root, file);
+    const fixed = fixedFolder(root, file, notes);
     if (fixed && !allowed('fixed-folder', env))
       found.push(refusal('fixed-folder', `this edit of ${file} would change ${fixed}`));
     let dir = dirname(file);
@@ -525,6 +525,19 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null) 
     // check-ignore answers null when git does not ignore the file
     if (at && !fixed && !allowed('primary-edit', env) && gitIn(dir)('check-ignore', '-q', file) === null)
       found.push(refusal('primary-edit', `this edit of ${file} would change ${at}, the primary checkout`));
+  }
+  const mayNote =
+    call.tool_name === 'Bash' && words(String(input.command)).some((w) => approval(w).some((x) => /own-notes/.test(x)));
+  if (!mayNote && !allowed('own-notes', env))
+    for (const [file, why] of badNotes(root, call, env)) found.push(refusal('own-notes', `the note ${file}: ${why}`));
+  const mayDocument =
+    call.tool_name === 'Bash' &&
+    words(String(input.command)).some((w) => approval(w).some((x) => /inside-only/.test(x)));
+  if (!mayDocument && !allowed('inside-only', env)) {
+    const { bad, tell, wrong = [] } = badDocuments(root, call, env);
+    if (tell) notes.push(`harness guard cannot tell where documents may be saved: ${tell}. The work goes on.`);
+    notes.push(...wrong);
+    for (const [, why] of bad) found.push(refusal('inside-only', why));
   }
   const path = typeof input.file_path === 'string' ? inside(root, resolve(call.cwd ?? root, input.file_path)) : '';
   if (isArchive(path) && !allowed('archive', env)) {
@@ -617,10 +630,16 @@ if (direct) {
           (m) => m.checkBrief,
           () => null,
         );
-      const found = checkToolCall(root, call, process.env, checkBrief);
+      const notes = [];
+      const found = checkToolCall(root, call, process.env, checkBrief, notes);
+      for (const n of notes) console.error(n);
       for (const f of found) console.error(f.message);
       process.exitCode = found.length ? 2 : 0; // 2: Claude Code blocks the call and shows the reason to the agent
-    } else throw Error('Use install, status, pre-push or claude');
+    } else if (command === 'claude-stop') {
+      const found = allowed('inside-only') ? { stops: [] } : stopFor(root, stdin());
+      for (const line of [found.tell ?? [], found.stops].flat()) console.error(line);
+      process.exitCode = found.stops.length ? 2 : 0;
+    } else throw Error('Use install, status, pre-push, claude or claude-stop');
   } catch (e) {
     console.error(e.message);
     process.exitCode = 1;

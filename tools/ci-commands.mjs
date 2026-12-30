@@ -99,7 +99,19 @@ function parts(lines, starts) {
 const RUNNERS =
   /^(?:[A-Z_]\w*=\S*\s+)*(?:(?:env|time|xvfb-run|nice|timeout)\s+(?:-\S+\s+|\d+\w?\s+|[A-Z_]\w*=\S*\s+)*)*/;
 const COMMAND =
-  /^(?:npm|npx|node|bash|sh|zsh|python3?|uv|uvx|go|cargo|deno|bun|pnpm|yarn|ng|\.?\.?\/?[\w./-]+\/[\w.-]+)\s/;
+  /^(?:npm|npx|node|bash|sh|zsh|python3?|uv|uvx|go|cargo|deno|bun|pnpm|yarn|ng|pytest|py\.test|coverage|poetry|pipenv|\.?\.?\/?[\w./-]+\/[\w.-]+)\s/;
+const PYTHON_TESTS = new RegExp(
+  String.raw`^(?:(?:uv|poetry|pipenv) run (?:-\S+ )*|uvx )?(?:(?:\S*/)?coverage run (?:-\S+ )*-m |(?:\S*/)?python[\d.]* (?:-\S+ )*-m )?(?:\S*/)?(?:pytest|py\.test|unittest)(?:\s+discover)?(?=\s|$)(.*)$`,
+);
+/**
+ * What a command runs of Python's tests: the paths it names, none for all, or null when it runs none. A command that
+ * only names pytest (`pip install pytest`), or asks it for its version or its list, runs no test.
+ */
+export function pythonTests(command) {
+  const rest = PYTHON_TESTS.exec(command.trim())?.[1];
+  if (rest === undefined || /\s(?:--(?:version|help|co|collect-only)|-h|-V)(?=\s|$)/.test(rest)) return null;
+  return rest.match(/(?<![\w./-])[\w./]+/g) ?? [];
+}
 /**
  * The commands of a shell text whose failure ends it. One that is only printed, piped away, tried in a condition or
  * followed by `|| <anything that goes on>` can't stop anything. `strict` is bash -e, as a workflow step has it; without

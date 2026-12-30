@@ -948,6 +948,7 @@ export function diskCheck(root) {
   };
 }
 
+const UNKNOWN_JOBS = `\nJob folders, and no database that says which jobs ended: a finished job that never committed keeps its folder. Set worktreeSweep.jobsDatabase in .harness.json (docs/agents/parallel-work.md).`;
 if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
   const args = process.argv.slice(2);
   if (args.length === 1 && args[0] === '--check-disk') {
@@ -960,8 +961,7 @@ if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.
       process.exit(2);
     }
   }
-  let apply = false,
-    idle = 30;
+  let [apply, idle] = [false, 30];
   try {
     for (let i = 0; i < args.length; i++) {
       if (args[i] === '--apply') apply = true;
@@ -985,14 +985,14 @@ if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.
     process.exit(2);
   }
   const rows = sweep(process.cwd(), { apply, idle, db });
-  let total = 0;
+  const total = rows.reduce((n, w) => n + (w.kb ?? 0), 0);
+  const lost = !db && rows.some((w) => jobId(rows.find((r) => r.primary)?.path ?? '', w)); // F-173-T07
   for (const w of rows) {
-    total += w.kb ?? 0;
     console.log(
       `${w.path}  [${w.branch ?? 'detached'}]  ${human(w.kb)}${w.installs.length ? ` (${w.installs.join(', ')})` : ''}  ${w.state}: ${w.action}`,
     );
   }
-  console.log(`${rows.length} worktree(s), ${human(total)} of installs and build output.`);
+  console.log(`${rows.length} worktree(s), ${human(total)} of installs and build output.${lost ? UNKNOWN_JOBS : ''}`);
   if (!apply && rows.some((w) => w.action.startsWith('would')))
     console.log('Dry run: nothing changed. Run again with --apply to act.');
   sweepLeftovers({ entries, apply, say: console.log });

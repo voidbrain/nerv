@@ -40,9 +40,9 @@ npm run check:integrations
 npm run check:tooling     # a formatter check and a linter run in CI too
 npm run check:rule-load   # what every session reads stays small: a long recipe goes to docs/agents/adding-things.md, with a procedures row
 npm run check:conventions # the stack's conventions and unused exports
-npm run format:check      # Prettier on src/, test/ and web/src TypeScript and JavaScript; `npm run format` fixes it <!-- project -->
+npm run format:check      # Prettier; `npm run format` fixes it <!-- project -->
 npm run lint              # ESLint with TypeScript rules: backend, tests, NERV's own tools, web/src <!-- project -->
-npm run check:fast        # single pre-push bundle: format, lint, typecheck, backlog/queue/rules/maintenance <!-- project -->
+npm run check:fast        # before a push: format, lint, types, records and rules in one <!-- project -->
 npm run code:map -- <path> # exports with line ranges: read those lines, not the whole file
 ```
 
@@ -110,5 +110,6 @@ Before changing an area, read its section in [docs/agents/areas.md](docs/agents/
 - This backlog owns only this repository's work: reject foreign next actions and closure conditions; a master never waits on what derives from it (BACKLOG-RULES, "One repository, one backlog").
 - Keep a confirmed bug, a candidate fix, an unimplemented feature and a completed check distinct: a merge is not verification, a unit test is not a visual, pointer or device check, a green CI run proves only the checks it ran. Archives and audits are dated evidence, not current status.
 - Before proposing a new record or step, search the backlogs of the repositories concerned (record and task sources, or the coordinator's live index) and cite the existing ID instead of opening a duplicate; updating a named record needs no search.
+- NERV first: a decision, rule, document or plan is written in NERV, or in the one project it is about; an assistant's own notes only link to it.
 - A plan or promise given to the user (steps, a table to build, a later fix) becomes backlog records in the same change, and the reply names them. Nothing promised lives only in the conversation.
 - When a request reads two ways that change the result, name both and ask before working; when the choice is cheap to undo, state the assumption in the record and the PR and go on. Never pick silently.

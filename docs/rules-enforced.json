@@ -669,6 +669,11 @@
     "562499f2": {
       "by": "judgement",
       "who": "the pull request reviewer"
+    },
+    "27922ecf": {
+      "rule": "- NERV's routes stand in `web/src/app.ts`, which `check:rules` does not read: `t",
+      "by": "check",
+      "check": "test/page-check-settings.test.mjs"
     }
   }
 }

@@ -256,7 +256,13 @@ test('B-416: the suite with coverage runs in its own job and the required valida
   assert.match(validate, /coverage-table\.mjs --check/);
   assert.doesNotMatch(checks, /test:coverage|selected-tests|coverage-table/);
   assert.match(checks, /run: npm run test:browser/);
-  assert.match(validate, /needs: \[plan, checks, tests-shard\]/);
+  // Harness 18.3.0, requirement changed on purpose: check:switches has a job of its own, on pull requests only, and
+  // validate waits for it too, so a switch that is off still stops the merge.
+  assert.match(validate, /needs: \[plan, checks, switches, tests-shard\]/);
+  assert.doesNotMatch(checks, /check:switches/);
+  assert.match(job('switches'), /if: github\.event_name == 'pull_request'\n/);
+  assert.match(job('switches'), /run: npm run check:switches/);
+  assert.doesNotMatch(job('switches'), /continue-on-error/);
   assert.match(validate, /if: always\(\)/);
   const script = /run: \|\n((?: {10}.*\n)+)/.exec(validate);
   assert.ok(script, 'validate checks the results in a script');
@@ -268,10 +274,21 @@ test('B-416: the suite with coverage runs in its own job and the required valida
       return false;
     }
   };
-  const ok = { PLAN: 'success', CHECKS: 'success', SHARDS: 'success', NODE_WORK: 'true' };
+  const ok = {
+    PLAN: 'success',
+    CHECKS: 'success',
+    SWITCHES: 'success',
+    PULL_REQUEST: 'true',
+    SHARDS: 'success',
+    NODE_WORK: 'true',
+  };
   assert.equal(passes(ok), true);
   assert.equal(passes({ ...ok, SHARDS: 'skipped', NODE_WORK: 'false' }), true, 'no Node work: the suite is skipped');
+  assert.equal(passes({ ...ok, SWITCHES: 'skipped', PULL_REQUEST: 'false' }), true, 'a push runs no switches job');
   for (const bad of [
+    { SWITCHES: 'failure' },
+    { SWITCHES: 'skipped' },
+    { SWITCHES: 'failure', PULL_REQUEST: 'false' },
     { SHARDS: 'skipped' },
     { SHARDS: 'failure' },
     { SHARDS: 'cancelled' },

@@ -17,7 +17,7 @@ import {
   localDate,
 } from './work-items.mjs';
 import { AUDIT_AREAS } from './check-audits.mjs';
-import { load, neighbours, NEIGHBOURS } from './overlap.mjs';
+import { load, neighbours, NEIGHBOURS, showExisting } from './overlap.mjs';
 
 const PRIORITY = { P1: '🔺 P1', P2: '🔶 P2', P3: '🔹 P3' };
 const HUMAN = ['No', 'Procedure', 'Decision', 'Both'];
@@ -484,13 +484,13 @@ export function accept(root, id, args, date = localDate(Date.now())) {
 }
 
 // F-129-T02: the open steps a new step may repeat, to read now; check:overlap shows them again on the PR.
-function showNeighbours(id) {
+function showNeighbours(id, args) {
+  showExisting(process.cwd(), args);
   // A step file another tool left malformed is skipped by load(); check:work names it.
   const { steps } = load(pathToFileURL(process.cwd() + '/'));
   const made = steps.find((s) => s.id === id);
   const near = made ? neighbours(steps, [made]).get(id).slice(0, NEIGHBOURS) : [];
-  if (!near.length) return;
-  console.log('Nearest open steps to read (a relates note settles one this repeats):');
+  if (near.length) console.log('Nearest open steps to read (a relates note settles one this repeats):');
   for (const { step: s, score } of near) console.log(`  ${s.id}  ${score.toFixed(2)}  ${s.title}`);
 }
 
@@ -1214,7 +1214,7 @@ if (isMain()) {
     if (kind === 'record') {
       const r = record(process.cwd(), target, rest);
       console.log(`Wrote ${r.id} and ${r.step}.`);
-      showNeighbours(r.step);
+      showNeighbours(r.step, rest);
     } else if (kind === 'brief') {
       process.stdout.write(brief([target, ...rest]));
     } else if (kind === 'pr') {
@@ -1246,7 +1246,7 @@ if (isMain()) {
     } else if (kind === 'step') {
       const made = step(process.cwd(), target, rest);
       console.log(`Wrote ${made.id}.`);
-      showNeighbours(made.id);
+      showNeighbours(made.id, rest);
     } else {
       console.log(USAGE);
       process.exitCode = kind ? 1 : 0;

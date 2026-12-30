@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findPrReferences, implementedWithoutPr, prFromEvent } from '../tools/check-pr-record.mjs';
+import { findPrReferences, implementedWithoutPr, prFromEvent, pullProblems } from '../tools/check-pr-record.mjs';
 
 const tool = fileURLToPath(new URL('../tools/check-pr-record.mjs', import.meta.url));
 const dirs = [];
@@ -116,6 +116,29 @@ describe('F-105: a pull request names itself in the backlog', () => {
       assert.equal(res.status, 1);
       assert.match(res.stderr, /F-001-T01: implemented but names no PR in "prs"/);
     }
+  });
+
+  it("Harness 18.1.0: the harness's questions are in NERV's own copy too: the target, a rule change, a review", () => {
+    const ask = (/** @type {object} */ more, said = '') =>
+      pullProblems({
+        pull: { base: { ref: 'main' }, head: { ref: 'fix/one' }, body: '' },
+        stamp: { behaviour: { runner: 'run' }, forked: { 'tools/check-pr-record.mjs': {} } },
+        changed: [],
+        said,
+        reconciles: false,
+        ...more,
+      }).join('\n');
+    const page = { changed: [{ path: 'AGENTS.md', lines: 1 }] };
+    const fork = { changed: [{ path: 'tools/check-pr-record.mjs', lines: 11 }] };
+    assert.equal(ask({}), '');
+    assert.match(ask({ pull: { base: { ref: 'other' } } }), /goes to other, not main/);
+    assert.match(ask(page), /say "Kind of change: rule change"/);
+    assert.match(ask(page, 'Kind of change: rule change'), /names its run/);
+    assert.equal(ask(page, 'Kind of change: wording fix'), '');
+    assert.match(ask(fork), /name the review by somebody who did not write it/);
+    assert.match(ask(fork, 'Review: not ready yet'), /name the review/);
+    assert.equal(ask(fork, 'Review: read by another agent, no finding'), '');
+    assert.equal(ask({ ...page, reconciles: true }), '');
   });
 
   it("B-370: this repository's implemented steps each name a PR", () => {

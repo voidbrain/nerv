@@ -1,0 +1,20 @@
+// @ts-check
+// Harness 18.4.0: the page check opens the routes `pageCheck` in .harness.json lists. The harness compares that list with
+// a file named app.routes.ts; NERV's routes stand in web/src/app.ts, so this test compares them.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import ts from 'typescript';
+import { routePaths, settingsProblems, unlisted } from '../tools/page-settings.mjs';
+
+const pages = JSON.parse(readFileSync('.harness.json', 'utf8')).pageCheck;
+const read = (/** @type {string} */ file) => readFileSync(file, 'utf8');
+
+test('pageCheck lists every route of web/src/app.ts, and one that is missing is named', () => {
+  assert.deepEqual(settingsProblems(pages), []);
+  const paths = routePaths(ts, 'web/src/app.ts', read, existsSync);
+  assert.ok(paths.includes('/') && paths.includes('/coding/jobs/:job'), paths.join(' '));
+  assert.deepEqual(unlisted(paths, pages), []);
+  const without = { ...pages, routes: pages.routes.filter((/** @type {string} */ route) => route !== '/apps') };
+  assert.deepEqual(unlisted(paths, without), ['/apps']);
+});
