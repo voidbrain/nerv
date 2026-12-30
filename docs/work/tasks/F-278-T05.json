@@ -4,7 +4,7 @@
   "id": "F-278-T05",
   "title": "Say yes or no to the guard's hook in Claude Code's settings on this Mac",
   "goal": "An agent's command that would switch, edit or pull NERV's install folder is refused before it runs, not only forbidden in words",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The owner said yes on 2026-12-29 to the guard in Claude Code's settings on this Mac; it runs before each command",
     "A command that edits, switches or pulls the install folder is refused (guard.fixedFolders). Test: test/install-folder-guard.test.mjs; rule dcd88ae9 in docs/rules-enforced.json names it"
@@ -25,7 +25,7 @@
     "basis": "One answer, then one line in the settings. Not a measurement.",
     "reviewed": "2026-12-29",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -38,6 +38,12 @@
     {
       "pr": 3051,
       "note": "built"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Closed. The owner on 2026-12-29 to question A, whether the guard may be switched on in Claude Code's settings on this Mac: \"a y\". It is on since that day."
     }
   ]
 }

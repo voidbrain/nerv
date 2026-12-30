@@ -8,6 +8,8 @@ import type { DateLanguage } from './dates.ts';
 
 /** Owner 2026-12-18: this many coding jobs at once in one repository (config `codingJobsPerRepo`). */
 export const DEFAULT_JOBS_PER_REPO = 3;
+/** Owner 2026-12-23 (F-239-T06): at most this many coding jobs at once over all repositories together. */
+export const MAX_CODING_JOBS = 5;
 /**
  * Files that are only added to, which usually merge on their own (config `codingAddOnlyFiles`; `/**` at the end: the
  * folder). A step's own files in docs/work/ are kept apart by its record already.
@@ -15,6 +17,8 @@ export const DEFAULT_JOBS_PER_REPO = 3;
 export const ADD_ONLY_FILES: readonly string[] = ['web/src/i18n.ts', 'docs/BACKLOG.md', 'docs/work/**'];
 /** Why a job does not start beside the ones that run in its repository. `on`: the running step, or its job. */
 export type JobWait =
+  /** F-239-T06: as many coding jobs run over all repositories as the rule allows. */
+  | { cause: 'jobs-all'; repo: string; running: number; limit: number }
   | { cause: 'repo-held'; repo: string; running: number; limit: number }
   /** The files could not be compared (yet): as strict as one job per repository. */
   | { cause: 'repo-held'; repo: string; unread: true }
@@ -47,8 +51,10 @@ export function jobWait(
   repo: string,
   me: JobFacts,
   running: readonly JobFacts[],
-  { limit, addOnlyFiles }: { limit: number; addOnlyFiles: readonly string[] },
+  { limit, addOnlyFiles, all }: { limit: number; addOnlyFiles: readonly string[]; all?: number },
 ): JobWait | null {
+  if (all !== undefined && all >= MAX_CODING_JOBS)
+    return { cause: 'jobs-all', repo, running: all, limit: MAX_CODING_JOBS };
   if (running.length >= limit) return { cause: 'repo-held', repo, running: running.length, limit };
   const name = (r: JobFacts) => (r.step ? `${repo}:${r.step}` : r.job);
   // Two runs of one job would share its worktree.
@@ -75,6 +81,7 @@ export function jobWait(
 
 const TEXT = {
   en: {
+    all: (n: number, limit: number) => `all ${n} of ${limit} coding jobs run, in every project`,
     busy: (repo: string) => `repository ${repo} busy`,
     full: (repo: string, n: number, limit: number) => `repository ${repo} runs ${n} of ${limit} jobs`,
     unread: (repo: string) => `repository ${repo}: the files its running jobs change are not read yet`,
@@ -85,6 +92,7 @@ const TEXT = {
     many: (on: string) => `waits for ${on}, which has changed more files than NERV compares`,
   },
   it: {
+    all: (n: number, limit: number) => `tutti i ${n} job di codice su ${limit} sono in corso, in ogni progetto`,
     busy: (repo: string) => `repository ${repo} occupato`,
     full: (repo: string, n: number, limit: number) => `repository ${repo}: ${n} job in corso su ${limit}`,
     unread: (repo: string) => `repository ${repo}: i file che i job in corso cambiano non sono ancora letti`,
@@ -100,6 +108,7 @@ const TEXT = {
 export function jobWaitText(w: JobWait, language: DateLanguage): string {
   const t = TEXT[language];
   if (w.cause === 'git-settings') return t.settings(w.repo);
+  if (w.cause === 'jobs-all') return t.all(w.running, w.limit);
   if (w.cause === 'same-record') return t.record(w.on);
   if (w.cause === 'same-area') return t.area(w.on, w.area);
   if (w.cause === 'file-overlap') return 'many' in w ? t.many(w.on) : t.file(w.on, w.file);

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-279-T01",
+  "parent": "F-279",
+  "title": "The Order tab shows the areas in order and reorders them through the draft Arrange uses",
+  "goal": "One order, seen and changed in one way",
+  "status": "planned",
+  "acceptance": [
+    "The tab lists the Now pins, then the areas in the solution's order, each with its open steps and hours; an area absent from the order is shown last by name",
+    "A drag changes the draft of Arrange and sends the same pull request behind the same card; there is no \"Not ranked\" list",
+    "Component tests, and a browser check at 390 and 1440 px"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/positions-draft.ts",
+    "web/src/i18n.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 3083,
+      "note": "recorded"
+    }
+  ]
+}
