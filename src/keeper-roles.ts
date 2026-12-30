@@ -148,12 +148,13 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'schedules' },
       how: {
-        en: 'Each start is written down; nobody is told yet when it stops',
-        it: 'Ogni avvio è scritto; ancora nessuno è avvisato se si ferma',
+        en: 'Each start is written down, and the stall watch tells the owner when the starts stop',
+        it: 'Ogni avvio è scritto, e il controllo dei blocchi avvisa il proprietario se gli avvii si fermano',
       },
       within: LOOKS,
     },
-    step: 'F-256-T13',
+    // Still missing: NERV itself down stops the stall watch too.
+    step: 'F-256-T30',
   },
   {
     id: 'dispatcher',
