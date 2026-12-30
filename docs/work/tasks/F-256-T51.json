@@ -17,7 +17,7 @@
   "id": "F-256-T51",
   "title": "Each role has a purpose with a number and a limit, and is red over it",
   "goal": "A role that runs on time and does not reach its purpose is red",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30: \"do we still have holes in the architecture? It's 2 days I ask you if roles cover all and if we need other\"",
     "Each role has a purpose with a number read from live data and its limit, beside its last run: the dispatcher that a queue with work moves, the lander the age of a green pull request, the planner that nothing overtaken is in the order, the updater the age of what runs, the reviewer the age of a step that waits for its confirmation. Over the limit the role is red, also when it ran on time",
@@ -39,7 +39,7 @@
     "estimate": "2.5 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "agentHours": 0.5,
     "baselineAgentHours": 10,
     "estimateAgentHours": 2.5
   },
