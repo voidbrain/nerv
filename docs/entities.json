@@ -4226,6 +4226,21 @@
       "names": [
         "Schedules"
       ]
+    },
+    {
+      "id": "pr-review",
+      "what": "NERV's own review of a pull request at one commit: who reads it, on which model, how it stands and what it found",
+      "truth": "NERV SQLite pr_reviews (F-192-T04)",
+      "module": "src/pr-reviews.ts (PrReviews)",
+      "repeats": [],
+      "proposal": "Keep: the one store; the comment on GitHub is a copy for people.",
+      "file": "src/pr-reviews.ts",
+      "names": [
+        "PrReviews",
+        "ReviewRow",
+        "ReviewVerdict",
+        "ReviewFinding"
+      ]
     }
   ],
   "overlaps": [
