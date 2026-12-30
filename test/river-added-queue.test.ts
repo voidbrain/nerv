@@ -183,6 +183,18 @@ test('B-602: a verify queue stops at its limit too: its implemented steps are it
   assert.deepEqual([b!.steps.map((s) => s.id), b!.stopsAfter], [[id(6)], 1]);
 });
 
+test('F-256-T53: a step its queue still has to check is to do, not done, and what it did check is done', () => {
+  const implemented = five.map((n) => ({ ...n, status: 'implemented' }));
+  const brief = 'verify and close (implemented): PR #7 merged';
+  const steps = frozen5.map((s, i) => ({ ...s, brief, state: i ? 'open' : 'done' }));
+  const [b] = river.riverPlan(implemented, { queues: 1, current: new Map([[1, steps]]) });
+  assert.deepEqual(
+    b!.steps.map((s) => s.done),
+    steps.map((_, i) => i === 0),
+  );
+  assert.deepEqual([b!.done, b!.status], [1, 'running']);
+});
+
 test('B-602: once its jobs are used up a queue shows what it did, plans nothing more, and still holds its steps', () => {
   const limits = new Map([[1, 0]]);
   assert.deepEqual(drawn({ limits }), [], 'no batch planned');
