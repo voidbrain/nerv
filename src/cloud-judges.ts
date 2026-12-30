@@ -2,6 +2,7 @@ import type { Effect } from './policy.ts';
 import type { VerdictAsk } from './kaji-link.ts';
 import type { ExtraSeatSpec, PeerSeat } from './runtime-api.ts';
 import type { SeatPool } from './seat-pool.ts';
+import { STARTS_CODING_JOB } from './store-sorties.ts';
 
 /** The judge of another of the owner's bases; `start` sends it the action. */
 export interface BaseJudge {
@@ -19,9 +20,14 @@ const LEFT_OUT = {
     en: 'A judge on another of your bases was not asked.',
   },
   why: {
-    it: "Questa richiesta resta su questo computer, perché hai scelto Locale o perché riguarda un'immagine. Decidi tu.",
-    en: 'This request stays on this computer, because you chose Local or because it is about a picture. You decide.',
+    it: "Il motivo: hai scelto Locale, o riguarda un'immagine.",
+    en: 'The reason: you chose Local, or it is about a picture.',
   },
+  leaves: {
+    it: "Se approvi l'azione, quello che contiene esce da questo computer.",
+    en: 'If you approve the action, what it holds leaves this computer.',
+  },
+  decide: { it: 'Decidi tu.', en: 'You decide.' },
 };
 
 /**
@@ -51,5 +57,8 @@ export function cloudJudges(
   ];
   if (!out.length) return { ask: [], bases: [] };
   const lang = language();
-  return { ask: [], bases: [], leftOut: [...out, LEFT_OUT.why].map((line) => line[lang]).join(' ') };
+  // A mail, an action on another base, a coding job, whose text goes to the model that writes the code.
+  const leaves = !['read', 'write-local'].includes(action.effect) || STARTS_CODING_JOB.has(action.tool);
+  const said = [...out, LEFT_OUT.why, ...(leaves ? [LEFT_OUT.leaves] : []), LEFT_OUT.decide];
+  return { ask: [], bases: [], leftOut: said.map((line) => line[lang]).join(' ') };
 }

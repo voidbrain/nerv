@@ -193,7 +193,7 @@ function asProposed(tool: string, args: Record<string, unknown>): Record<string,
  * extracted from Store (F-095-T04).
  */
 /** F-226: the tools whose approval starts a coding job, held pending while NERV drains. */
-const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
+export const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
 
 /** B-542-T03: the caller is told that the action may have run, never why: the reason can hold private text. */
 const mayHaveRun = (tool: string) =>
