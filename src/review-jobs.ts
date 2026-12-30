@@ -466,11 +466,13 @@ export class ReviewJobs {
     this.offTimer ??= rounds('Reviews', () => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
   }
 
-  /** F-192-T20: the reading of this PR before, when its base did not move under it: the new reading starts from its head. */
+  /** F-192-T20: the reading of this PR before, one that was read whole, when its base did not move under it: the new reading starts from its head. */
   private async earlier(row: ReviewRow, from: string): Promise<ReviewTask['since']> {
     const before = this.deps.reviews
       .of(row.repo, row.pr)
-      .filter((r) => r.id < row.id && r.base === row.base && (r.state === 'approved' || r.state === 'changes'))
+      .filter(
+        (r) => r.id < row.id && r.base === row.base && !r.partly && (r.state === 'approved' || r.state === 'changes'),
+      )
       .at(-1);
     // What a lighter class read is read again once the change is of a stricter one.
     if (!before || REVIEW_RANK[before.class] < REVIEW_RANK[row.class]) return undefined;

@@ -47,7 +47,7 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.row(1)!.tokens, 1000 * w.tasks.length);
   });
 
-  it('a part that asks for changes ends the review with the findings of the parts, with no last look', async () => {
+  it('a part that asks for changes ends the review with the findings of the parts, the last look at the joins included', async () => {
     let n = 0;
     const w = world([job(1, { files: many })], {
       read: async (_p, task) => {
@@ -60,7 +60,8 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     await w.look();
     assert.equal(w.row(1)!.state, 'changes');
     assert.equal(w.row(1)!.findings.length, 1);
-    assert.ok(w.tasks.every((t) => !t.joins));
+    // Changed on purpose: without this look nobody would read the joins, since the next commit is only the difference.
+    assert.equal(w.tasks.filter((t) => t.joins).length, 1);
   });
 
   it('a part that passes its share is split and goes on; what the others found is kept', async () => {
@@ -184,7 +185,10 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
       const pr = job(1, { files: how === 'error' ? many : ['src/a.ts', 'src/b.ts'] });
       const w = world([pr], {
         read: async (_p, task) => {
-          if (task.head === sha('b')) return second.push(task) && yes;
+          if (task.head === sha('b')) {
+            second.push(task);
+            return yes;
+          }
           if (task.only?.includes(pr.files[0]!) && (how === 'error' || task.only.length === 1))
             return { ...yes, verdict: 'CHANGES', findings: [wrong] };
           if (how === 'error') throw new Error('its commits could not be fetched');

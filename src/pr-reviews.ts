@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS pr_reviews(
   reader TEXT, model TEXT, why TEXT,
   state TEXT NOT NULL CHECK(state IN ('waiting','running','approved','changes','failed','gone')),
   tries INTEGER NOT NULL DEFAULT 0, asked TEXT NOT NULL, started TEXT, ended TEXT, note TEXT,
-  tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT,
+  tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT, partly INTEGER NOT NULL DEFAULT 0,
   UNIQUE(repo, pr, head, base))`;
 /** Every run of a reader with its tokens: its whole share while it runs, and what it used once that is known. */
 const RUNS = `
@@ -69,6 +69,8 @@ export interface ReviewRow {
   shown: string | null;
   /** What the owner was last told of it. */
   told: string | null;
+  /** 1: a part of the change was not read, so its verdict stands for no later commit. */
+  partly: number;
 }
 
 /** A reader gets this long; one that is not done by then is stopped. */
@@ -104,6 +106,8 @@ export interface ReviewVerdict {
   verdict: 'APPROVE' | 'CHANGES';
   findings: ReviewFinding[];
   tokens: number;
+  /** Why a part of the change was not read, when one was not. */
+  broken?: string;
 }
 
 /** A look at the pull requests; `at`: the last whole one. `why`: the last try was not whole, `since`: since when none is. */
@@ -126,6 +130,9 @@ export class PrReviews {
     db.exec(SCHEMA);
     db.exec(RUNS);
     db.exec(LOOKS);
+    const columns = db.prepare('PRAGMA table_info(pr_reviews)').all();
+    if (!columns.some((c) => c.name === 'partly'))
+      db.exec('ALTER TABLE pr_reviews ADD COLUMN partly INTEGER NOT NULL DEFAULT 0');
   }
 
   private read(where: string, ...values: (string | number)[]): ReviewRow[] {
@@ -240,12 +247,13 @@ export class PrReviews {
       this.ends(id, reader, v.tokens || null, now);
       const { changes } = this.db
         .prepare(
-          "UPDATE pr_reviews SET state=?, ended=?, findings=?, note=NULL WHERE id=? AND reader=? AND state='running'",
+          "UPDATE pr_reviews SET state=?, ended=?, findings=?, partly=?, note=NULL WHERE id=? AND reader=? AND state='running'",
         )
         .run(
           v.verdict === 'APPROVE' ? 'approved' : 'changes',
           now.toISOString(),
           JSON.stringify(v.findings),
+          v.broken ? 1 : 0,
           id,
           reader,
         );

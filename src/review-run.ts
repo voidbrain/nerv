@@ -293,7 +293,7 @@ function scope(t: ReviewTask): string {
     ? ` The change is read in parts: change.diff holds only your part of it, ${t.only.length} files. The rest is read by others; the whole project is under files/ for what your part calls.`
     : '';
   const joins = t.joins
-    ? ' The parts of this change were read one by one and found nothing that must be mended. This last look is short: read how the parts meet, where one calls or depends on another, and nothing else.'
+    ? ' The parts of this change were read one by one, and what is wrong inside each is known. This last look is short: read how the parts meet, where one calls or depends on another, and nothing else.'
     : '';
   return since + only + joins;
 }

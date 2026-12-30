@@ -60,18 +60,17 @@ export async function readInParts(
     /** A part found something: all that was found so far, to keep at once. */
     onFound?: (found: readonly ReviewFinding[]) => void;
   },
-): Promise<ReviewVerdict & { usage: readonly AgentUsage[]; broken?: string }> {
+): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }> {
   const queue: (string[] | null)[] = parts ?? [null];
   const found: ReviewFinding[] = (o.before ?? []).filter((f) => f.blocking);
   const usage: AgentUsage[] = [];
   const unread: string[] = [];
   let tokens = 0;
   let changes = false;
-  let heard = false;
   let split = parts !== null;
   const blocks = () => changes || found.some((f) => f.blocking);
   /** The end with a part unread: a no once something must be mended, since another try could lose it; else no verdict. */
-  const ends = (e: NoVerdict, last = e.last): ReviewVerdict & { usage: readonly AgentUsage[]; broken: string } => {
+  const ends = (e: NoVerdict, last = e.last): ReviewVerdict & { usage: readonly AgentUsage[] } => {
     if (blocks()) {
       const what = `The change was not read whole: ${e.message}. What is named here was found in the parts that were.`;
       found.push({ where: 'the review', what, blocking: false, security: false });
@@ -111,16 +110,22 @@ export async function readInParts(
       const v = await within(t, tokensOf, onUse);
       tokens += v.tokens;
       usage.push(...v.usage);
-      heard = true;
       changes ||= v.verdict === 'CHANGES';
       // A no whose findings are all small still is one, for a later try too.
       const no = v.verdict === 'CHANGES' && !v.findings.some((f) => f.blocking);
       const news = no ? v.findings.map((f) => ({ ...f, blocking: true })) : v.findings;
-      found.push(...news.filter((f) => !found.some((k) => k.where === f.where && k.what === f.what)));
+      for (const f of news) {
+        const known = found.find((k) => k.where === f.where && k.what === f.what);
+        if (!known) found.push({ ...f });
+        else {
+          known.blocking ||= f.blocking;
+          known.security ||= f.security;
+        }
+      }
       if (found.length) o.onFound?.(found);
       return true;
     } catch (e) {
-      if (!heard && !found.length && !(e instanceof NoVerdict && (e.over || split))) throw e; // nothing came before it
+      if (!split && !found.length && !(e instanceof NoVerdict && e.over)) throw e; // nothing came before it
       // Another error came before this part's reader began: it used nothing, and what was read before it stays.
       if (!(e instanceof NoVerdict)) return new NoVerdict(short(e), 0);
       usage.push(...e.usage);
@@ -143,7 +148,7 @@ export async function readInParts(
     else return ends(said);
   }
   if (unread.length) return ends(new NoVerdict(`not read: ${unread.join(', ')}`), true);
-  if (split && !changes) {
+  if (split) {
     const said = await attempt({ ...task, joins: true }, Math.floor(share / 5));
     if (said !== true) return ends(said);
   }
