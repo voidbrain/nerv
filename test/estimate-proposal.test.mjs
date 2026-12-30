@@ -279,6 +279,49 @@ test('F-258-T10: with the yes of the owner cuts and rises are both counted, neve
   );
 });
 
+test('F-258-T11: a cut written beside a rise that waits: the kept review and the owner hear of the rise, with its hours', (t) => {
+  const w = world(t);
+  risesBesideCuts(w);
+  w.run('--save', w.saved);
+  const lines = JSON.parse(readFileSync(w.saved, 'utf8')).projects.find((/** @type {any} */ p) => p.project === 'relay')
+    .lines;
+  const rises = lines.filter((/** @type {any} */ l) => l.old !== null && l.new > l.old);
+  assert.equal(rises.length, 2);
+  const ran = w.write('relay', '--review', w.review({ largest: { relay: [6, 3] } }));
+  assert.equal(ran.status, 0, ran.stderr);
+  const kept = w.kept('relay');
+  assert.equal(kept.waiting.length, 2, 'each rise left out is named');
+  for (const r of rises) {
+    const said = kept.waiting.find((/** @type {any} */ x) => x.id === r.id);
+    assert.deepEqual([said.before, said.after], [r.old, r.new]);
+    assert.ok(said.why, 'with why');
+  }
+  assert.match(ran.stdout, /waiting for the owner/i);
+  assert.match(ran.stdout, /1 h to \d/);
+  const card = JSON.parse(readFileSync(join(w.folder('relay'), 'docs/work/hours-waiting.json'), 'utf8'));
+  assert.equal(card.rises.length, 2);
+});
+
+test('F-258-T11: the same rise a week later is not told again, and stays until the owner says yes', (t) => {
+  const w = world(t);
+  risesBesideCuts(w);
+  w.run('--save', w.saved);
+  w.write('relay', '--review', w.review({ largest: { relay: [6, 3] } }));
+  const at = join(w.folder('relay'), 'docs/work/hours-waiting.json');
+  const first = JSON.parse(readFileSync(at, 'utf8'));
+  const old = { ...JSON.parse(readFileSync(w.saved, 'utf8')), at: new Date(Date.now() - 8 * 24 * 3600_000).toISOString() };
+  writeFileSync(w.saved, JSON.stringify(old));
+  w.run('--weekly', '--save', w.saved);
+  const again = w.write('relay', '--review', w.review());
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stdout, /still waiting/i);
+  assert.doesNotMatch(again.stdout, /told now/i);
+  assert.deepEqual(JSON.parse(readFileSync(at, 'utf8')), first, 'two rises, with the day they were told');
+  const yes = w.write('relay', '--review', w.review({ largest: { relay: [3, 5] } }), '--owner-said-yes');
+  assert.equal(yes.status, 0, yes.stderr);
+  assert.equal(JSON.parse(readFileSync(at, 'utf8')).rises.length, 0, 'answered, so it no longer waits');
+});
+
 test('F-258-T10: a step that moved since the proposal is not in the figures', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
