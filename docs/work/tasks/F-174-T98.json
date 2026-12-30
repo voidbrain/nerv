@@ -4,10 +4,12 @@
   "parent": "F-174",
   "title": "🧑 Owner decision: may a database address be pasted with its password in it?",
   "goal": "The owner decides how a password may be typed; nothing is built here",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner decision: a pasted address shows its password until Save, since that field is plain text. May it stay so, as decided 2026-12-19 and as built (a), or is an address with a password in it refused, so that a password is typed only in its own hidden field (b)? With (b) a small step is planned for it",
-    "Known either way: a browser may offer to keep what is typed in the Password field in its own store; the answer to that is no"
+    "Known either way: a browser may offer to keep what is typed in the Password field in its own store; the answer to that is no",
+    "2026-12-30, the owner in chat: \"groups 1 and 2 ok\" (question 25 of docs/acceptance/owner-list-2026-12-30.md, recommended: yes). The page called that group \"safe, and cheap to undo\" and did not say that this one loosens a protection: a pasted address shows its password on the screen until Save. Found by the reviewer of #3115. So he is asked once more, by name, and nothing starts on this yes before that answer",
+    "2026-12-30, confirmed by name: the three were named to the owner in chat, each with what it loosens, and he answered \"ok\" (2026-12-30). Answer (a): stays as built."
   ],
   "dependsOn": [
     "F-174-T79"
@@ -19,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,16 +40,20 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-28. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerKind": "decision",
-    "ownerHours": 0.25
+    "ownerHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2927,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [

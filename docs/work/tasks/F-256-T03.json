@@ -43,6 +43,10 @@
     {
       "pr": 3034,
       "note": "opened by NERV from coding/f-256-t03-76fc63d3"
+    },
+    {
+      "pr": 3118,
+      "note": "a run that was cut off is not repeated, and holds no later turn"
     }
   ],
   "id": "F-256-T03",

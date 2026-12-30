@@ -1,6 +1,6 @@
 # Reading a web page from chat (F-269)
 
-Status: **proposed**, 2026-12-23. Nothing is built. The owner asked in chat: "to say "have a look at this url /project" i just
+Status: **accepted**, 2026-12-30 ("36 yes", F-269-T02). Nothing is built. The owner asked in chat: "to say "have a look at this url /project" i just
 use chat?" His "ok" of the same day to the Preview window does not cover this. A security review in a fresh context comes
 before his decision (F-269-T01, F-269-T02).
 
@@ -124,3 +124,5 @@ card says which day's summary it was. The summary of the owner's own conversatio
 
 May Misato read a public web page whose address you wrote in that same message, as text, and only answer about it?
 Recommended: yes. If you ever publish a service at home to the internet under its own name, she could read that page too, as a visitor from home. The cost is that she cannot act on it in one go: "read this and add a reminder" takes a second message.
+
+**Answered** 2026-12-30 in chat: "36 yes".

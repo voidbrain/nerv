@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-261-T04",
+  "parent": "F-261",
+  "title": "The River's calendar stays open: other panels fold, or the column scrolls",
+  "goal": "The calendar is on whenever the River is open, as the owner asked",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-11: \"keep calendar always on, scroll only section\" (built then as F-181-T26). Found 2026-12-30: since the dock of F-261-T01 the calendar folds at 1440x1000 as soon as the dock has measured itself, because it is the first panel the dock folds when there is no room",
+    "With no panel pressed, the calendar is open at 1440x1000 and stays open; when there is no room, the other panels fold or the column scrolls. Only a person folds it",
+    "A batch or a step opened above the panels does not fold it either",
+    "Which panel folds first is decided in 🧱 Bricks' bx-dock: if it cannot be told to keep one open, that is a step in Bricks first. NERV keeps no copy of the dock",
+    "Failing browser test first, at 1440x1000, en and it: the calendar's own content is measured once the page is at rest, and its place is above 0. A folded calendar is at 0, so a test that only compares two places passes on it",
+    "test/workshop-river.browser.mjs then no longer presses the calendar open before it measures it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/plan-column.ts",
+    "web/src/river-view.ts",
+    "test/**",
+    "docs/design/river-v2.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3118,
+      "note": "step planned"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-181-T26",
+      "kind": "distinct",
+      "why": "F-181-T26 kept the calendar on in the plan column of that time and is closed; this one brings it back in the dock that took the column's place."
+    }
+  ]
+}

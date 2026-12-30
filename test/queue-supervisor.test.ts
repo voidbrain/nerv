@@ -300,16 +300,16 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     assert.equal(h.cards.length, 0);
   });
 
-  it('a card over the 8 KB argument cap is not made, and says why', async () => {
-    const h = harness({
-      queues: 1,
-      note: (ref) => `The owner's note on this step (2030-01-01): ${ref} ${'x'.repeat(1990)}`,
-    });
+  // F-185-T48 (changed on purpose): four long notes stood the whole batch still, with no card at all.
+  it('notes over the 8 KB argument cap together go on two cards, one after the other', async () => {
+    const h = harness({ queues: 1, note: (ref) => `Note ${ref} ${'x'.repeat(1990)}` });
     h.queues.freeze(1, [A1, A2, B1, B2]);
     await h.supervisor.tick();
-    assert.equal(h.cards.length, 0);
-    assert.equal(h.queues.grants.get(1, 1), null, 'no grant is claimed');
-    assert.match(h.status(1).wait!, /over 8 KB: shorten the owner's notes/);
+    h.approve(0);
+    for (const step of [A1, A2]) h.queues.progress(1, step, { state: 'done', pr: 9 });
+    await h.supervisor.tick();
+    assert.equal(h.cards.map((c) => c.args.steps.map((s) => s.step)).join(' '), `${A1},${A2} ${B1},${B2}`);
+    assert.match(h.cards[1]!.request, /did not fit on the last card/);
   });
 
   it('with no saved queue count no queue runs', async () => {

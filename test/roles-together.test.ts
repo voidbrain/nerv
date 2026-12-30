@@ -362,7 +362,7 @@ test('the pull request of a repair passes the review gate like any other', async
   assert.deepEqual([before.verdict, /no review yet/.test(before.why ?? '')], ['NONE', true]);
   w.reads('alpha', 30, 'APPROVE');
   assert.equal((await gate.mayLand('alpha', 30, true)).verdict, 'APPROVE');
-  assert.match((await gate.mayLand('project-harness', 30, true)).why!, /its own review/);
+  assert.match((await gate.mayLand('project-harness', 30, true)).why!, /no review yet/);
 });
 
 test('a service that the updater looks after is no finding; one whose update failed is', async () => {
@@ -443,7 +443,7 @@ test('one that somebody has is in hand, not gone; one that is not ours is never 
   assert.deepEqual(w.subjects(w.prs({ 3: 'coding/c' })), ['#3'], 'a closed one is held by nobody');
 });
 
-test('ours are the pull requests of our own account, from our own branch, that wait for nobody', () => {
+test('ours are the pull requests of our own account, drafts too, from our own branch, that wait for nobody', () => {
   const pr = (over: object) => ({
     number: 1,
     updated_at: ago(80).toISOString(),
@@ -457,10 +457,10 @@ test('ours are the pull requests of our own account, from our own branch, that w
   });
   const ours = (over: object) => openPrs([pr(over)], 'alpha').get(1)!.ours;
   assert.equal(ours({}), true);
+  assert.equal(ours({ draft: true }), true);
   for (const over of [
     { login: 'stranger' },
     { bot: true },
-    { draft: true },
     { head: 'stranger/alpha' },
     { head: null },
     { asks: true },

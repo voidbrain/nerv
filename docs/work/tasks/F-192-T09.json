@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-192-T09",
   "parent": "F-192",
-  "title": "Owner decision: does GitHub itself ask for NERV's review before a merge to main?",
+  "title": "Owner: one answer, 5 minutes: shall GitHub refuse a merge that NERV's review has not passed?",
   "goal": "The review rule holds in one place, wherever a merge is started",
   "status": "planned",
   "acceptance": [
@@ -37,6 +37,10 @@
     {
       "pr": 3099,
       "note": "planned"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "ownerLink": "docs/work/records/F-192.md",

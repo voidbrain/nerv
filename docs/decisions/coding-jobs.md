@@ -734,3 +734,5 @@ unkernel cannot reach; a phone scratch shell is not something the owner has aske
 it runs a command with `--no-net` and a mounted folder in a Linux of its own, whose loopback is its own, which is the
 isolation B-378 asks for (docs/design/B-378-T01.md, option B); npm and the test suites would run slowly on its
 interpreter. No code in NERV before the owner's OK.
+
+**Decided 2026-12-30: no.** The owner heard what it is and closed it. Nothing is adopted.

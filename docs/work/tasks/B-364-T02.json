@@ -4,9 +4,10 @@
   "parent": "B-364",
   "title": "Live check: an update on a warming-up service ends healthy, not uncertain",
   "goal": "Live check: an update on a warming-up service ends healthy, not uncertain",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "After the next nerv update or scheduled apply that runs a build containing #1593, the lifecycle journal under ~/.nerv-app (read only) shows the outcome healthy with the waited time named, not uncertain; if the service answered at once, the record says the slow-start path was not exercised live and the unit tests with a slow and a silent doctor stay the evidence; journal line recorded in the record"
+    "After the next nerv update or scheduled apply that runs a build containing #1593, the lifecycle journal under ~/.nerv-app (read only) shows the outcome healthy with the waited time named, not uncertain; if the service answered at once, the record says the slow-start path was not exercised live and the unit tests with a slow and a silent doctor stay the evidence; journal line recorded in the record",
+    "2026-12-30, closed: read only on NERV-01: the updates to ec8c7b46f (2026-12-20), 2468bd28f (2026-12-26) and 6e7055bb3 (2026-12-30) ended healthy with the waited time named (978, 1008 and 1870 ms). The service answered soon each time, so a slow start was not seen live; its unit tests stay the evidence, as this step allows. The test that keeps the repair: test/upgrade-health.test.ts"
   ],
   "dependsOn": [
     "B-364-T01"
@@ -27,16 +28,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0.25
   },
   "category": "evaluation",
   "prs": [
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 3127,
+      "note": "closed"
     }
   ],
   "areas": [

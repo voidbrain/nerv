@@ -4,9 +4,10 @@
   "parent": "F-191",
   "title": "Owner: review docs/design/F-191-T02.md",
   "goal": "Owner: review docs/design/F-191-T02.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/design/F-191-T02.md, written by F-191-T11 on branch coding/f-191-t11-d28f6a9a, and answers ok, changes or no in chat; the answer and its date go in F-191's Notes."
+    "The owner reads docs/design/F-191-T02.md, written by F-191-T11 on branch coding/f-191-t11-d28f6a9a, and answers ok, changes or no in chat; the answer and its date go in F-191's Notes.",
+    "2026-12-30, closed: answered. The split was adopted on 2026-12-11 (F-191-T05), automatic landing is on and only for pushes the owner approved, 2026-12-11 (F-191-T11), and later pull requests that are green and reviewed are merged without asking, 2026-12-25 (docs/decisions/standing-decisions.md). The answers now stand in the page"
   ],
   "dependsOn": [
     "F-191-T11"
@@ -18,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,7 +38,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-26",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"
@@ -38,6 +48,10 @@
     {
       "pr": 2758,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "ownerLink": "docs/design/F-191-T02.md"

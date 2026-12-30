@@ -8,12 +8,15 @@
   "acceptance": [
     "Open http://127.0.0.1:4317/workshop on the Mac, press Batch river and compare the landers and trains with docs/design/river-v2/matrix-1440.png; press Stack all and compare with compact-1440.png; then on the phone with river-phone.png. Expected: every zone matches",
     "A PR sent back or a failed train has its return line, as return-lines-1440.png",
-    "Answer in chat: \"landing accepted\", or the zones that differ (each becomes a step)"
+    "Answer in chat: \"landing accepted\", or the zones that differ (each becomes a step)",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/river-live-checks.md#part-c",
+    "2026-12-30, looked at in the same sitting as F-181-T58, so it is not asked apart: its answer there is written here, and this step is closed or gets its steps in the same change"
   ],
   "dependsOn": [
     "F-238-T04",
     "F-238-T07",
-    "F-238-T08"
+    "F-238-T08",
+    "F-181-T58"
   ],
   "resources": [
     "AGENTS.md"
@@ -22,6 +25,15 @@
     "owner-release"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -32,7 +44,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0.25,
     "ownerKind": "procedure"
@@ -42,10 +54,18 @@
     {
       "pr": 2382,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "waits"
     }
   ],
   "areas": [
     "workshop-and-planning"
   ],
-  "ownerLink": "docs/acceptance/river-live-checks.md#part-c"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-browser"
 }

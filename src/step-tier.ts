@@ -72,6 +72,8 @@ export interface CardStep {
   /** The tier that chose the model; absent where the step has none or the owner chose the queue's model. */
   tier?: StepTier;
   note?: string;
+  /** F-185-T48: a repair: what binds its line in `note` to the text its job is told (src/keeper-repair.ts). */
+  told?: string;
 }
 
 /**

@@ -37,7 +37,7 @@
 </head>
 <body>
 <main>
-  <h1>Why a finished step is held, and how to let it go</h1>
+  <h1>Why a finished step is held, and how to put it back in the queue</h1>
   <p class="muted">Drawing for 𖣂 NERV B-516-T09, 2026-12-27. Invented data. Only the existing parts of the River: the queue's line, the ⋯ menu, a confirmation dialog. No new part. Words are proposals for the owner; the rule is in docs/design/B-516-T08.md.</p>
 
   <h2>1. The queue's line, English</h2>
@@ -50,7 +50,7 @@
     <section class="cell">
       <p class="state">The push failed</p>
       <div class="head"><span>Q-01 <small>claude · working</small></span><span class="dots">⋯</span></div>
-      <div class="step bad"><b>B-123-T04 is done, its PR did not open</b><span>GitHub refused the push: the branch is protected. The work is kept on the job's branch, and no queue starts this step again.</span><div class="actions"><span class="btn sm">Open the job</span><span class="btn sm danger">Let the step go…</span></div></div>
+      <div class="step bad"><b>B-123-T04 is done, its PR did not open</b><span>GitHub refused the push: the branch is protected. The work is kept on the job's branch, and no queue starts this step again.</span><div class="actions"><span class="btn sm">Open the job</span><span class="btn sm danger">Put back in the queue…</span></div></div>
     </section>
   </div>
 
@@ -64,37 +64,37 @@
     <section class="cell">
       <p class="state">Il push è fallito</p>
       <div class="head"><span>Q-01 <small>claude · al lavoro</small></span><span class="dots">⋯</span></div>
-      <div class="step bad"><b>B-123-T04 è finito, la sua PR non si è aperta</b><span>GitHub ha rifiutato il push: il ramo è protetto. Il lavoro resta sul ramo del job e nessuna coda riavvia questo passo.</span><div class="actions"><span class="btn sm">Apri il job</span><span class="btn sm danger">Lascia andare il passo…</span></div></div>
+      <div class="step bad"><b>B-123-T04 è finito, la sua PR non si è aperta</b><span>GitHub ha rifiutato il push: il ramo è protetto. Il lavoro resta sul ramo del job e nessuna coda riavvia questo passo.</span><div class="actions"><span class="btn sm">Apri il job</span><span class="btn sm danger">Rimetti in coda…</span></div></div>
     </section>
   </div>
 
-  <h2>3. The menu's way to let the step go, and its confirmation</h2>
+  <h2>3. The menu's way to put the step back in the queue, and its confirmation</h2>
   <div class="row">
     <section class="cell">
       <p class="state">Menu, English <span>(the entry shows only while a step is held)</span></p>
       <div class="head"><span>Q-01 <small>claude · working</small></span><span class="dots">⋯</span></div>
-      <div class="menu"><p>Change agent…</p><p>Change model…</p><p>Pause</p><p class="on">Let B-123-T04 go…</p></div>
+      <div class="menu"><p>Change agent…</p><p>Change model…</p><p>Pause</p><p class="on">Put B-123-T04 back in the queue…</p></div>
     </section>
     <section class="cell">
       <p class="state">Confirmation, English</p>
-      <div class="dialog"><h3>Let B-123-T04 go?</h3><p>Its finished work stays on the job's branch, but no PR will be opened for it. The next pass can start the step again, and the work will be done twice.</p><div class="actions"><span class="btn sm danger">Let it go</span><span class="btn sm">Keep it held</span></div></div>
+      <div class="dialog"><h3>Put B-123-T04 back in the queue?</h3><p>The step will be done again from the start. The finished work stays on the job's branch, unused, and no PR is opened for it.</p><div class="actions"><span class="btn sm danger">Put back in the queue</span><span class="btn sm">Keep it held</span></div></div>
     </section>
     <section class="cell">
       <p class="state">Menu, Italian</p>
       <div class="head"><span>Q-01 <small>claude · al lavoro</small></span><span class="dots">⋯</span></div>
-      <div class="menu"><p>Cambia agente…</p><p>Cambia modello…</p><p>Pausa</p><p class="on">Lascia andare B-123-T04…</p></div>
+      <div class="menu"><p>Cambia agente…</p><p>Cambia modello…</p><p>Pausa</p><p class="on">Rimetti in coda B-123-T04…</p></div>
     </section>
     <section class="cell">
       <p class="state">Confirmation, Italian</p>
-      <div class="dialog"><h3>Lasciare andare B-123-T04?</h3><p>Il lavoro finito resta sul ramo del job, ma non si aprirà nessuna PR. Al prossimo giro il passo può ripartire e il lavoro sarà rifatto.</p><div class="actions"><span class="btn sm danger">Lascia andare</span><span class="btn sm">Tienilo fermo</span></div></div>
+      <div class="dialog"><h3>Rimettere in coda B-123-T04?</h3><p>Il passo sarà rifatto dall'inizio. Il lavoro finito resta sul ramo del job, inutilizzato, e non si apre nessuna PR.</p><div class="actions"><span class="btn sm danger">Rimetti in coda</span><span class="btn sm">Tienilo fermo</span></div></div>
     </section>
   </div>
 
   <h2>4. After the owner confirms <span class="tag">(F-266's four states: busy, done, failed)</span></h2>
   <div class="row">
-    <section class="cell"><p class="state">Done</p><div class="step ok"><b>✓ B-123-T04 let go</b><span>The next pass can start it.</span></div></section>
-    <section class="cell"><p class="state">Done, Italian</p><div class="step ok"><b>✓ B-123-T04 lasciato andare</b><span>Il prossimo giro può avviarlo.</span></div></section>
-    <section class="cell"><p class="state">Failed</p><div class="step bad"><b>! B-123-T04 is still held: NERV did not answer.</b><div class="actions"><span class="btn sm">Try again</span></div></div></section>
+    <section class="cell"><p class="state">Done</p><div class="step ok"><b>✓ B-123-T04 is back in the queue</b><span>The next pass can start it.</span></div></section>
+    <section class="cell"><p class="state">Done, Italian</p><div class="step ok"><b>✓ B-123-T04 è di nuovo in coda</b><span>Il prossimo giro può avviarlo.</span></div></section>
+    <section class="cell"><p class="state">Failed</p><div class="step bad"><b>! B-123-T04 was not put back in the queue: NERV did not answer.</b><div class="actions"><span class="btn sm">Try again</span></div></div></section>
   </div>
   <p class="muted" style="margin-top:12px">At 390 px every row is one column, the line's buttons wrap under its words, and the dialog fills the width.</p>
 </main>

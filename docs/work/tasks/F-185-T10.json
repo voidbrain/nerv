@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Add a queue with its runner, model and start time: a button and form, the queue's menu, and Misato in chat",
   "goal": "The owner starts a queue with the agent and model they want, now or at a time",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"in the river, will i be able to say add a queue, with antigravity and will start (will pick? defualt? last model?)? will i be able to say add a queue wit antigravity, set gemini (will pick default?), set gemini neon 4? will i be able to say set a queue with gemini tonite at 1 am? right click? or button (and form?)\"",
     "Owner 2026-12-09 in chat: \"and in calendar? just tasks or queues too? finite (number of tasks, till this...) and \\\"infinite\\\" too? in both?\"",
@@ -20,7 +20,8 @@
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): only the part F-181-T17 needs is built (2026-12-12); the form, menu, chat, calendar lanes and queue length are not",
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms its assumed defaults (the runner's last model, now, without end) on the + Queue form; the rest of its acceptance is F-185-T24 and F-185-T31.",
     "2026-12-26, read on main: the step stays open. Left: The owner opens + Queue and confirms the assumed defaults: the runner's last model, start now, no end.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: a new queue starts with the last model used, now, and with no end. Are these starting values right? Yes or no."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: a new queue starts with the last model used, now, and with no end. Are these starting values right? Yes or no.",
+    "2026-12-30, closed: built and tested; the rest of its acceptance is in F-185-T24 and T31. A new queue starts with the last model used, now and without an end, and the form shows all three before it is added. 2026-12-30, the owner in chat: yes; other starting values are a small step"
   ],
   "dependsOn": [
     "F-185-T03",
@@ -41,11 +42,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",
@@ -64,6 +65,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "relates": [

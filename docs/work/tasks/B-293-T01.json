@@ -4,7 +4,7 @@
   "parent": "B-293",
   "title": "River blockers read like Blocked elsewhere: a folded group with reasons, red only for real problems",
   "goal": "Blocked band words readable in every theme",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-293-T01: a browser test committed failing first measures the blocker band's text contrast at 4.5:1 or more in every theme and mode; the fix sits where the colour comes from (NERV's --bx-* map in river-view.ts, or bx-river in Bricks, Bricks first); axe clean",
     "Owner 2026-12-09 in chat: \"after bricks reconciliation, will still be red? i mean, this is not standard on other pages\": fixing the contrast alone would leave red danger bands, unlike Your turn's folded Blocked group (STYLE-GUIDE, Your turn groups). The step now adopts 🧱 bricks:F-033-T06: blocked batches as one folded \"Blocked (N)\" group of rows, each naming what it waits on, in neutral tones; an unknown prerequisite (a reference that does not resolve, as bricks:F-039-T01 before its PR merged) is a graph problem, shown in the problems section (F-187) and passed to the river as kind 'problem', the only blocker still red",
@@ -16,7 +16,8 @@
     "2026-12-22 (sweep #2391), kept implemented: missing: a look at the River's Blocked group in a dark and a light theme; no picture in docs/design/river-v2 shows it with blockers.",
     "2026-12-26, read on main: the step stays open. Left: The promised contrast of 4.5:1 in every theme is tested in the default theme only, and the look at the group in a dark and a light theme is not recorded.",
     "2026-12-27, kept implemented: test/workshop-river-blockers.browser.mjs now measures the open Blocked group at 4.5:1 in Simple and EVA, dark and light, en and it. Seen in both themes and modes: docs/design/river-v2/built-2026-12-27-blocked-simple-1440.png and docs/design/river-v2/built-2026-12-27-blocked-eva-1440.png. Left: the unknown prerequisite, the only blocker that was to stay red, is drawn in amber by Bricks' card; either Bricks draws it red or the owner accepts amber.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the River, is amber right for a blocker whose prerequisite NERV does not know, or should it be red?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the River, is amber right for a blocker whose prerequisite NERV does not know, or should it be red?",
+    "2026-12-30, closed: joined into F-181-T58, which asks the owner once for everything on that page or device. Contrast and the folded group are proven in both themes and modes (test/workshop-river-blockers.browser.mjs); amber or red is asked there"
   ],
   "dependsOn": [
     "bricks:F-033-T06"
@@ -36,12 +37,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "estimateAgentHours": 1,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",
@@ -77,6 +78,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "joined and closed"
     }
   ],
   "areas": [

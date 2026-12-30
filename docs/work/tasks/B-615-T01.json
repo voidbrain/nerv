@@ -4,14 +4,15 @@
   "parent": "B-615",
   "title": "Failing tests first: bumper words, \"the new one\" and describing words in a print phrase, then the fix",
   "goal": "The owner's own words for a part find it, and anything unclear is asked back in Italian",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first, in test/blueprint-print.test.ts, Italian and English: the four points of B-615's Check.",
     "2026-12-24, review of #2637 (CHANGES at 6f95f49a8): one failing test for each group of the review first, then only a closed list of harmless words is ignored, a part named twice and a second drone ask, and a count belongs to its own part.",
     "The Gauntlet planner pack has a case for each kind of phrase, Italian and English.",
     "Still to see: a real print request on the live base once this is installed.",
     "2026-12-26, read on main: the step stays open. Left: Ask the live NERV for a real print in the owner's own words, such as 'stampa il paraurti posteriore di Smoke', and see that it names the right part.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the next print session, say to NERV \"stampa il paraurti posteriore di Smoke\": does one card come with exactly those parts, and does the print start after one yes?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the next print session, say to NERV \"stampa il paraurti posteriore di Smoke\": does one card come with exactly those parts, and does the print start after one yes?",
+    "2026-12-30, closed: proven by test/blueprint-print.test.ts, with the owner's own words in both languages. Read only in the Ledger of NERV-01, by a reader who did not build it: real requests of 2026-12-27 and 2026-12-28 found the right parts. \"paraurti posteriore\" itself was not said live"
   ],
   "dependsOn": [
     "B-481-T01"
@@ -35,11 +36,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 hours",
-    "basis": "Done 2026-12-24; not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Done 2026-12-24; not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",
@@ -50,6 +51,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "areas": [

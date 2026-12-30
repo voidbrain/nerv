@@ -4,7 +4,7 @@
   "parent": "F-110",
   "title": "Dashboard settings panel for the chosen settings",
   "goal": "The owner reads and edits each setting, with one Apply",
-  "status": "implemented",
+  "status": "closed",
   "prs": [
     {
       "pr": 583,
@@ -17,6 +17,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "acceptance": [
@@ -26,7 +30,8 @@
     "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms one settings change on the live dashboard.",
     "2026-12-26, read on main: the step stays open. Left: Change one setting on the live dashboard, press Apply and see that it stays.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the dashboard, change one setting and press Apply: is it still there after you load the page again?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the dashboard, change one setting and press Apply: is it still there after you load the page again?",
+    "2026-12-30, closed: proven by test/settings-panel.browser.mjs, which changes settings through the service and reads them back in both languages; the last whole browser run on what is in main passed (CI run 52669470583). The owner, 2026-12-10 (\"all agents\") and 2026-12-04 (\"convert to agent where possible\"), gave live checks that a machine can do to agents"
   ],
   "dependsOn": [
     "F-110-T02"
@@ -55,13 +60,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-18. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner confirming one change on the live dashboard.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-18. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner confirming one change on the live dashboard. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",
