@@ -64,7 +64,7 @@ type Shown = { id: string; how: 'turned' | 'same' };
 
 /**
  * The sign-in this browser shows with both halves, and its 30 days start again; undefined when it has none. With `next`
- * the page's half is replaced. One that was replaced before ends the sign-in: somebody else may hold it.
+ * the page's half is replaced. One that was replaced before ends the sign-in.
  */
 function shown(c: Shared, page: string, next?: string): Shown | 'old' | 'wrong' | undefined {
   const cookie = cookieHalf(c.req);
@@ -188,7 +188,7 @@ export async function handleBrowserRoutes(c: RouteContext): Promise<boolean> {
   }
   if (typeof page !== 'string') reply(400, { error: 'Invalid request.' });
   else if (path === '/api/session/remember') {
-    // Never a session: one that was stolen would last 30 days instead of 12 hours.
+    // Never a session: 12 hours do not become 30 days.
     if (!root) reply(403, { error: 'Only a login code or the admin token signs a browser in.' });
     else {
       const made = remember(c, page);
