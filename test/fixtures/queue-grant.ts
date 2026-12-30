@@ -95,6 +95,8 @@ export function setup(
     localModel?: string;
     /** The readings of the subscriptions' limits. */
     allowances?: AllowanceSnapshot[];
+    /** B-651-T05: what the fake agent does in its worktree instead of all this; NERV commits nothing of its own. */
+    agentDoes?: (worktree: string) => void;
     /** B-651-T05: what GitHub says of the repository (`visibility`) and of the open PRs of a branch; default: nothing. */
     github?: { visibility: string; drafts: readonly boolean[] };
     /** B-581: what the service answers a proposed card instead of making it (`made`: it made it, and answered late). */
@@ -133,6 +135,10 @@ export function setup(
       if (stop) {
         writeFileSync(join(worktree, 'half.txt'), 'half\n');
         return stop;
+      }
+      if (options.agentDoes) {
+        options.agentDoes(worktree);
+        return ok;
       }
       if (options.agentCommits) {
         for (const files of options.agentCommits) {
