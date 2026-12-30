@@ -4,13 +4,14 @@
   "parent": "F-174",
   "title": "Coding page: schema diagram of a database",
   "goal": "Coding page: schema diagram of a database",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
     "Owner 2026-12-15, asked whether \"visual (tables, lines)\" meant a schema diagram or line charts of query results: \"the diagram\". Tables as boxes with their columns, foreign keys as lines, laid out automatically, click a table to browse it; no result charts. Bricks first (diagram part); browser test with axe",
     "Owner 2026-12-15: \"also foreign keys, pk\": each box marks its primary key columns and foreign key columns; each foreign key draws a line from its column to the referenced primary key, with its name on hover",
     "Coordinator 2026-12-22, from the drawing of the whole page: the Diagram window has a close button like the terminals",
-    "2026-12-27, implemented: `schemaTables` in src/database-view.ts makes the boxes and the links from the tables already read, web/src/database-diagram.ts draws them with Bricks' `bx-schema-diagram` inside the Database window. Test committed failing first: test/database-diagram.browser.mjs. On a Mac at 8c78e3a8a it passes in English and Italian, with test/database-window.browser.mjs, 41 unit tests, check:fast and the web build; the pictures at 1440 px (English) and 390 px (Italian) were looked at. An earlier claim for this step was refused only because the step was still planned"
+    "2026-12-27, implemented: `schemaTables` in src/database-view.ts makes the boxes and the links from the tables already read, web/src/database-diagram.ts draws them with Bricks' `bx-schema-diagram` inside the Database window. Test committed failing first: test/database-diagram.browser.mjs. On a Mac at 8c78e3a8a it passes in English and Italian, with test/database-window.browser.mjs, 41 unit tests, check:fast and the web build; the pictures at 1440 px (English) and 390 px (Italian) were looked at. An earlier claim for this step was refused only because the step was still planned",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/database.test.ts (31) passes, run by this reader; test/database-diagram.browser.mjs draws the boxes with their keys and the lines with their names, opens a table by a click, and has axe; test/database-window.browser.mjs closes the window. Browser tests were read, not run; they are green in CI run 52652589620 of the same tree."
   ],
   "dependsOn": [
     "F-174-T18"
@@ -40,8 +41,8 @@
   "effort": {
     "size": "large",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -53,6 +54,10 @@
     {
       "pr": 2920,
       "note": "joined"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "areas": [

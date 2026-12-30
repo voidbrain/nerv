@@ -19,11 +19,12 @@
   "id": "F-278-T03",
   "title": "The rules still open in docs/rules-enforced.json get their check, one by one",
   "goal": "No rule here is only a sentence: \"open\" in docs/rules-enforced.json is 0",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each open rule has a check that refuses a breach and a test that shows the refusal, or is updated or removed; `note` in docs/rules-enforced.json says what the survey of 2026-12-29 found",
     "\"open\" is 0 and check:rules passes",
-    "Owner 2026-12-29: \"must be all green in the end. remove or update old rules. ask if in doubt\""
+    "Owner 2026-12-29: \"must be all green in the end. remove or update old rules. ask if in doubt\"",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: docs/rules-enforced.json says open 0; npm run check:rules, test/rules-boundaries.test.mjs and test/rules-source.test.mjs pass, run by this reader."
   ],
   "resources": [
     "docs/rules-enforced.json",
@@ -32,8 +33,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-29 at agent speed.",
-    "reviewed": "2026-12-29",
+    "basis": "Built 2026-12-29 at agent speed. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "prs": [
@@ -44,6 +45,10 @@
     {
       "pr": 3040,
       "note": "opened by NERV from coding/f-278-t03-419cdcc8"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ]
 }

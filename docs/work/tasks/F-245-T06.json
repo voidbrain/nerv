@@ -14,11 +14,12 @@
   "parent": "F-245",
   "title": "A rule that nothing checks is refused",
   "goal": "Every written rule of NERV names what checks it.",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner, 2026-12-29: \"what's the point of making rules if then nothing enforces them\", \"we must check that rules are enforced and applied\" and \"we must enforce that\".",
     "npm run check:rules reads AGENTS.md and docs/agents/areas: each rule has its answer in docs/rules-enforced.json or tools/rules-enforced.json: a check with the test that shows the refusal, a named reviewer, or an open step.",
-    "2026-12-29, implemented: written here first (tools/rules-checked.mjs, #3020, not merged), then moved into the harness; #3032 adopted it with harness 15, and NERV's own copy is gone. The rules still open get their check in F-278-T03. Left: a review by someone who did not build it."
+    "2026-12-29, implemented: written here first (tools/rules-checked.mjs, #3020, not merged), then moved into the harness; #3032 adopted it with harness 15, and NERV's own copy is gone. The rules still open get their check in F-278-T03. Left: a review by someone who did not build it.",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: npm run check:rules passes, run by this reader: 107 rules, none open, and test/rules-source.test.mjs passes; a rule without an answer is refused, in CI too."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,15 +28,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Built 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-29. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "prs": [
     {
       "pr": 3032,
       "note": "built"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "category": "code",

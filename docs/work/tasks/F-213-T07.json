@@ -8,7 +8,8 @@
   "acceptance": [
     "Split from F-213-T06 on 2026-12-20 (review of #2176): a browser test (test/*.browser.mjs, built app in Chrome) adds a claude-sdk queue with a total dollar cap through + Queue, and the Run block's queue line shows the cap and the spend against it in Italian and English; axe clean in every theme",
     "2026-12-28 (branch coding/f-213-t07-f93a9619): implemented as test/queue-cap-line.browser.mjs: + Queue adds a claude-sdk queue with a $5 cap (the cap field only for claude-sdk), the Run block's queue line reads cap $5.00 · spent $3.50 (the spend a stand-in, as the service reports it), Italian and English, axe clean in Simple and EVA, dark and light. Written in a job that cannot start a browser: not yet run, CI is its first run; a failure there is fixed in this test",
-    "2026-12-28, review of #2924: CI's first run failed because the line said spent $0.00 before the spend was read. The page now shows the cap alone until the service has said what was spent; the browser test holds that answer back once and checks it, in both languages."
+    "2026-12-28, review of #2924: CI's first run failed because the line said spent $0.00 before the spend was read. The page now shows the cap alone until the service has said what was spent; the browser test holds that answer back once and checks it, in both languages.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented. Left: someone other than its builder runs test/queue-cap-line.browser.mjs. Its record is P1 and that browser test is its only proof; this reader read it (the form, the line in both languages, axe in every theme; green in CI run 52652589620) and was not to run browser tests."
   ],
   "dependsOn": [
     "F-213-T06"
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
+    "estimate": "0.25 h agent remaining",
     "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Implemented 2026-12-28; CI runs the browser test.",
-    "reviewed": "2026-12-28",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [
@@ -42,6 +43,10 @@
     {
       "pr": 2931,
       "note": "joined in the thirteenth group"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
   ],
   "areas": [

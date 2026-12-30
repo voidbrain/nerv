@@ -4,11 +4,12 @@
   "parent": "F-174",
   "title": "The Coding page layout saved per screen",
   "goal": "The Coding page layout saved per screen",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 about 00:47 in chat: \"possibilities of multi windows / screens?\"; then, to the idea: \"ok all three, show me the pictures\"",
     "F-174-T03 saves one layout per device. Kept per device and per set of screen sizes instead, so the desk with two screens and the laptop alone each get their own back",
-    "Windows that were on a second screen come back in the page with \"Open it on the second screen\": a browser opens no windows by itself. Without a layout for this set, the last one is fitted in"
+    "Windows that were on a second screen come back in the page with \"Open it on the second screen\": a browser opens no windows by itself. Without a layout for this set, the last one is fitted in",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/coding-screens.test.ts (11) passes, run by this reader: a layout per set of screens, a second-screen window back in the page with its button, the last layout fitted in when the set is new."
   ],
   "dependsOn": [
     "F-174-T45",
@@ -41,10 +42,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -55,6 +56,10 @@
     {
       "pr": 3006,
       "note": "lands it"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "areas": [
