@@ -103,13 +103,16 @@ async function known(roots: FileRoots, place: string): Promise<Known> {
       throw e;
     });
   if (place === INSTALL_PLACE && roots.install) {
+    // Only the install folder itself opens, once in the list: every other denied folder keeps what it holds closed, and
+    // closes the whole place when it is the same folder or contains it.
+    const itself = roots.denied.indexOf(roots.install);
+    const others = roots.denied.filter((_, i) => i !== itself);
     const [home, only, denied] = await Promise.all([
       real(roots.home),
       real(roots.install),
-      Promise.all(roots.denied.map(real)),
+      Promise.all(others.map(real)),
     ]);
-    const other = (d: string) => !inside(d, only) && !inside(only, d);
-    return { home, projects: [], denied: [...roots.denied, ...denied].filter(other), only };
+    return { home, projects: [], denied: [...others, ...denied], only };
   }
   const [home, projects, denied] = await Promise.all([
     real(roots.home),

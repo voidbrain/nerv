@@ -135,11 +135,20 @@ export const mergeBase = async (gh: GhRun, repo: string, base: string, head: str
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('GitHub named no common commit');
   return sha;
 };
-/** The files that changed between two commits of a branch, as GitHub lists them; null when it does not list them whole. */
-export const filesBetween = async (gh: GhRun, repo: string, from: string, head: string): Promise<string[] | null> => {
-  const said = await gh(['api', compare(repo, from, head), '--jq', '.files[].filename']);
-  const files = said.split('\n').filter(Boolean);
-  return files.length && files.length < 300 ? files.sort() : null;
+/** How gh prints each file of a list: its name and, when it moved, its old one. */
+const NAMES = '[.filename, .previous_filename // empty] | @json';
+const namesOf = (said: string): string[][] =>
+  said
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as string[]);
+/**
+ * The files that changed between two commits of a branch, as GitHub lists them, one that moved at both its names; null
+ * when it does not list them whole.
+ */
+export const filesBetween = async (gh: GhRun, repo: string, from: string, head: string): Promise<string[][] | null> => {
+  const files = namesOf(await gh(['api', compare(repo, from, head), '--jq', `.files[] | ${NAMES}`]));
+  return files.length && files.length < 300 ? files.sort((a, b) => (a[0]! < b[0]! ? -1 : 1)) : null;
 };
 const compare = (repo: string, base: string, head: string) =>
   `repos/${OWNER}/${repo}/compare/${encodeURIComponent(base)}...${head}`;
@@ -178,14 +187,8 @@ export class ReviewReads {
     const kept = this.classes.get(key);
     if (kept) return kept;
     const api = `repos/${OWNER}/${pr.repo}/pulls/${pr.pr}`;
-    const said = await this.gh([
-      ...['api', '--paginate', `${api}/files?per_page=100`],
-      ...['--jq', '.[] | [.filename, .previous_filename // empty] | @json'],
-    ]);
-    const files = said
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as string[]);
+    const said = await this.gh([...['api', '--paginate', `${api}/files?per_page=100`], ...['--jq', `.[] | ${NAMES}`]]);
+    const files = namesOf(said);
     const verification = await this.verification(pr.repo, pr.base, now);
     const at = { repo: pr.repo, base: pr.base, head: pr.head };
     const many = (await newHours(this.gh, at, files as [string, string?][])) > MOST_NEW_HOURS;

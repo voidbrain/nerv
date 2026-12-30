@@ -318,7 +318,7 @@ export function movedLine(
   stall: Pick<Stall, 'key' | 'kind' | 'night'> & { since: string },
   language: DateLanguage,
   { now, timeZone }: { now: Date; timeZone: string },
-  /** F-185-T51: the job that started, named; an idle stall is told moving again only for one. */
+  /** F-185-T51: the job that started, by its step's title; an idle stall is told moving again only for one. */
   job?: string,
 ): string {
   const it = language === 'it';

@@ -527,13 +527,10 @@ export class ReviewJobs {
       // A second reading is only the difference; a first one of a large change is read in parts, unless its list of files
       // is not whole: then one reader gets the whole diff, or gives no verdict.
       // The files of a second reading are those changed since the first: when it passes its share they are split in halves.
-      const files = !pr
-        ? []
-        : since
-          ? ((await filesBetween(this.deps.gh, row.repo, since.head, row.head).catch(() => null)) ?? [])
-          : [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort();
+      const moved = pr && since && (await filesBetween(this.deps.gh, row.repo, since.head, row.head).catch(() => null));
+      const files = pr && !since ? [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort() : [];
       const parts = since ? null : partsOf(files);
-      const v = await readInParts(this.deps.read, this.share(), path, task, files, parts, {
+      const v = await readInParts(this.deps.read, this.share(), path, task, moved || files, parts, {
         signal,
         limitMs,
         onUse: (tokens) => void this.soFar.set(reader, tokens),

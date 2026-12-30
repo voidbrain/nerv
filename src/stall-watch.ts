@@ -16,7 +16,7 @@ import { promisify } from 'node:util';
 import type { DateLanguage } from './dates.ts';
 import type { ForecastSettings } from './forecast.ts';
 import type { LiveIndexGraphView } from './live-index.ts';
-import type { CodingJobSummary } from './coding-job-output.ts';
+import { wentOn, type CodingJobSummary } from './coding-job-output.ts';
 import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
 import {
@@ -142,6 +142,14 @@ export class StallLedger {
     return true;
   }
 
+  /** F-185-T51: the queue a job runs for, if any; a run that went on after a usage limit is its first job's. */
+  queueOf({ jobId, worktreeJob }: Job): number | undefined {
+    return (
+      this.db.prepare('SELECT queue FROM queue_jobs WHERE job_id = ?').get(wentOn(jobId) ? worktreeJob : jobId) as
+        { queue: number } | undefined
+    )?.queue;
+  }
+
   /** Every stall kept, oldest first: Your turn lists those said. */
   open(): StallRow[] {
     return (
@@ -168,7 +176,7 @@ export class StallLedger {
   }
 }
 
-type Job = Pick<CodingJobSummary, 'jobId' | 'stepId' | 'started' | 'state'>;
+type Job = Pick<CodingJobSummary, 'jobId' | 'worktreeJob' | 'title' | 'started' | 'state'>;
 
 export interface StallCheck {
   ledger: StallLedger;
@@ -224,13 +232,15 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   const speaks = (kind: StallKind) => !quiet || (covered && MOVES_AGAIN.has(kind));
   if (quiet) c.ledger.quietSeen = true;
   // A stall cleared by the stuck card is not moving: the card says why.
-  // F-185-T51: an idle stall is told moving again only when a job started after it began, and the line names that job;
-  // a wait that is only no longer seen says nothing. Without a job source the stall is told as before, unnamed.
+  // F-185-T51: an idle stall is told moving again only when a job started after it began, a queue's only when one of its
+  // own did, and the line names that job; a wait that is only no longer seen says nothing. Without a job source the
+  // stall is told as before, unnamed.
   const jobs = c.jobs && gone.some((r) => r.kind === 'idle') ? await c.jobs() : [];
-  const started = (r: StallRow): string | null | undefined => {
+  const started = (r: StallRow): Job | null | undefined => {
     if (r.kind !== 'idle' || !c.jobs) return undefined;
-    const job = jobs.find((j) => j.state !== 'not_started' && Date.parse(j.started) > Date.parse(r.since));
-    return job ? (job.stepId ?? job.jobId) : null;
+    const queue = r.key.startsWith('idle:queue:') ? Number(r.key.slice('idle:queue:'.length)) : null;
+    const after = jobs.filter((j) => j.state !== 'not_started' && Date.parse(j.started) > Date.parse(r.since));
+    return after.find((j) => queue === null || c.ledger.queueOf(j) === queue) ?? null;
   };
   const moved = gone
     .filter(
@@ -241,12 +251,12 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
         started(r) !== null &&
         c.ledger.tellsMoving(r),
     )
-    .map((r) => ({ r, job: started(r) ?? undefined }));
+    .map((r) => ({ r, title: started(r)?.title }));
   if (moved.length)
     await c
       .notify(
         movedMessage(
-          moved.map(({ r, job }) => movedLine(r, c.language, { now, timeZone: c.timeZone }, job)),
+          moved.map(({ r, title }) => movedLine(r, c.language, { now, timeZone: c.timeZone }, title && `“${title}”`)),
           c.language,
         ),
         'info',

@@ -27,6 +27,7 @@ import { RpcFault } from './rpc.ts';
 import { nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
+  PUT_ASIDE,
   queueName,
   runnerAgent,
   runRows,
@@ -255,7 +256,7 @@ const WORDS = {
     parked: 'parked',
     verification: 'awaiting verification',
     verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
-    putAside: (on: string) => `put aside: waits on ${on}`,
+    putAside: (on: string) => `${PUT_ASIDE.en}waits on ${on}`,
     // B-516-T01: a batch step the queue will not start now, said on the River.
     inPrWait: (step: string, pr: number) =>
       `${step} is already in PR #${pr}: it does not start again until that PR merges or its fix lands`,
@@ -390,7 +391,7 @@ const WORDS = {
     parked: 'parcheggiato',
     verification: 'in attesa di verifica',
     verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
-    putAside: (on: string) => `messo da parte: aspetta ${on}`,
+    putAside: (on: string) => `${PUT_ASIDE.it}aspetta ${on}`,
     // B-516-T01: un passo del lotto che la coda non avvia ora, detto sulla River.
     inPrWait: (step: string, pr: number) =>
       `${step} è già nella PR #${pr}: non riparte finché quella PR non è unita o non arriva la sua correzione`,
