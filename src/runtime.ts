@@ -2023,8 +2023,8 @@ export class Runtime implements StoreApi {
   async health() {
     return this.routesController.health();
   }
-  async doctor() {
-    return this.routesController.doctor();
+  async doctor(options?: { refresh?: boolean }) {
+    return this.routesController.doctor(options);
   }
   private healthDb?: DatabaseSync;
   /** B-111: the serving process's own connection for its health samples (the store itself lives in the nervous process). */

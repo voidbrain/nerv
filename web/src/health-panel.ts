@@ -364,7 +364,7 @@ export class HealthPanel {
     if (this.running()) return;
     this.running.set(true);
     try {
-      const result = await this.session.request('doctor');
+      const result = await this.session.request('doctor?refresh=1');
       this.doctor.set(result);
       this.run.set({ at: new Date().toISOString(), result });
     } catch (e) {

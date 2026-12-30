@@ -153,6 +153,18 @@ const SCROLLERS = `(() => {
       .map((e) => e.localName + '.' + e.className),
   };
 })()`;
+/** What lies on the bar, looked at every 8 px along it: the round chat button once covered its handle. */
+const OVER = `(() => {
+  const bar = document.querySelector('[data-testid="tm-screen"] .scrollbar.vertical');
+  const r = bar.getBoundingClientRect();
+  const over = new Set();
+  for (let y = Math.max(r.top, 0) + 4; y < Math.min(r.bottom, innerHeight); y += 8) {
+    const top = document.elementsFromPoint(r.x + r.width / 2, y).find((e) => !e.closest('[data-testid="tm-screen"]') || bar.contains(e));
+    // The window's own edge, 6 px to resize it, may end the bar.
+    if (top && !bar.contains(top) && !top.contains(bar) && !top.matches('.bx-wl-handle')) over.add(top.localName + '.' + top.className);
+  }
+  return [...over];
+})()`;
 const FIRST = `document.querySelector('.xterm-rows > div').textContent.trim()`;
 
 /** The wheel over the terminal and a drag of its bar both go through the conversation. */
@@ -165,6 +177,7 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
     3000,
   ).catch(() => {});
   assert.deepEqual(await evaluate(SCROLLERS), one, `one bar, ${where}`);
+  assert.deepEqual(await evaluate(OVER), [], `nothing lies on the bar, ${where}`);
   const at = (/** @type {string} */ part) =>
     evaluate(`(() => {
       const r = document.querySelector('[data-testid="tm-screen"] ${part}').getBoundingClientRect();
@@ -203,9 +216,13 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
     }
     await mouse('mouseReleased', end);
   };
-  /** Takes the bar until the page shows what it goes to; a hand that slipped takes it again. A dead bar never gets there. */
+  /**
+   * Takes the bar until the page shows what it goes to; a hand that slipped takes it again. While another view
+   * types the terminal is drawn smaller and the bar follows the hand only at that scale (B-647-T09), so it takes several
+   * pulls. A dead bar never gets there.
+   */
   const dragUntil = async (/** @type {number} */ by, /** @type {string} */ there) => {
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 8; k++) {
       await drag(by);
       if (
         await until(there, 2000).then(
@@ -235,6 +252,8 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
 test('B-647: one scroll bar moves the conversation, also while another view types', { timeout: 180000 }, async () => {
   await withPage('en', async (on) => {
     const { page, evaluate, until, show, open, say, other, id } = on;
+    // As low as a laptop's window: the handle ends beside the round chat button.
+    await page('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false });
     await show('/coding');
     await open();
     await say(TEXT);

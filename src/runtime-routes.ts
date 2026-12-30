@@ -13,6 +13,7 @@ import { writeModels } from './model-setup-store.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { McpHealth } from './runtime-tools.ts';
 import { FAILURES_FILE, failingReasons } from './failure-tracker.ts';
+import { readGhVersion, type GhVersionReport } from './gh-version.ts';
 import { githubLimit } from './github-limit.ts';
 import { degradedReasons, type RouteHealth } from './route-health.ts';
 import type { Method, ModelCall } from './rpc.ts';
@@ -36,6 +37,8 @@ export interface RuntimeRoutesHost {
   channelFreshMs(): number;
   /** B-148: each configured MCP server's tool count or why it cannot start. */
   mcpHealth(): Promise<McpHealth[]>;
+  /** B-516-T14: reads which gh NERV starts and whether a newer one sits elsewhere; tests pass a fake. */
+  readGh?: () => Promise<GhVersionReport>;
 }
 
 /**
@@ -44,6 +47,7 @@ export interface RuntimeRoutesHost {
  */
 export class RuntimeRoutes {
   private readonly host: RuntimeRoutesHost;
+  private gh?: Promise<GhVersionReport>;
 
   constructor(host: RuntimeRoutesHost) {
     this.host = host;
@@ -185,9 +189,14 @@ export class RuntimeRoutes {
     };
   }
 
-  async doctor() {
+  async doctor(options: { refresh?: boolean } = {}) {
     const channel = this.host.channelState();
-    const [r, s, mcp] = await Promise.all([this.routes(), this.host.scheduledHealth(), this.host.mcpHealth()]);
+    const [r, s, mcp, gh] = await Promise.all([
+      this.routes(),
+      this.host.scheduledHealth(),
+      this.host.mcpHealth(),
+      this.ghVersion(options.refresh === true),
+    ]);
     return {
       channel,
       channelFresh: channelIsFresh(channel, Date.now(), this.host.channelFreshMs()),
@@ -215,10 +224,17 @@ export class RuntimeRoutes {
       ],
       mcp,
       github: githubLimit.short(),
+      gh,
       localModels: await this.localModels(),
       ...(await this.coordinator()),
       agentLoop: 'not implemented',
     };
+  }
+
+  /** B-516-T14: read with the first report and again at Run doctor, never in each status read. */
+  private ghVersion(refresh: boolean): Promise<GhVersionReport> {
+    if (refresh || !this.gh) this.gh = (this.host.readGh ?? readGhVersion)();
+    return this.gh;
   }
 
   /** F-204-T01: the Coordinator's checkout against its origin/main (fetched now), when config.json names it. */
