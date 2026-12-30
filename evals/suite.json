@@ -857,12 +857,13 @@
     {
       "id": "browser-workshop-ag",
       "files": [
-        "test/terminal-links.browser.mjs"
+        "test/terminal-links.browser.mjs",
+        "test/file-page-network.browser.mjs"
       ],
       "families": [
         "dashboard-operator"
       ],
-      "minimumTests": 5
+      "minimumTests": 6
     },
     {
       "id": "script-plans",

@@ -57,6 +57,12 @@ export type FileLinked = { place: string; path: string } & ({ kind: 'folder' } |
 export type FilePicture = { name: string } & (
   { type: string; data: string } | { missing: 'binary' | 'large'; size?: number }
 );
+/** B-647-T06: a name or an address to show: a character that turns the direction of the text is written out. */
+export const shownName = (name: string): string =>
+  name.replace(
+    /\p{Bidi_Control}/gu,
+    (c) => `\u2039U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}\u203A`,
+  );
 /** B-647-T06: files that are shown as a page; by name, since the text of any file could be one. */
 export const isMarkdown = (path: string): boolean => /\.(?:md|markdown)$/i.test(path);
 export const isHtml = (path: string): boolean => /\.html?$/i.test(path);

@@ -190,7 +190,7 @@ test('a link of Markdown whose words are another address says where it leads', (
   );
   assert.equal(
     drawn('[b\u0430nk.example](https://b\u0430nk.example)'),
-    'b\u0430nk.example (https://xn--bnk-7cd.example)',
+    `b\u0430nk.example (${new URL('https://b\u0430nk.example').origin})`,
   );
   for (const plain of [
     '[away.example](https://away.example/x)',
@@ -277,7 +277,7 @@ test('over HTTP: only the owner’s own sign-in gets a page, and it comes with a
   const { ticket } = (await call('files/page', session, page)).body;
   const shown = await fetch(`${base}files/page?ticket=${ticket}`);
   assert.equal(shown.status, 200);
-  assert.equal(await shown.text(), '<p>[redacted]</p>');
+  assert.equal(await shown.text(), '<html><head></head><body><p>[redacted]</p></body></html>');
   const policy = shown.headers.get('content-security-policy')!.split('; ');
   for (const rule of ['sandbox', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"])
     assert.ok(policy.includes(rule), rule);

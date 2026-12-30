@@ -42,12 +42,19 @@ async function places() {
     at[hint] = await listen(server);
     servers.push(server);
   }
-  const html = `<!doctype html><title>Map</title><h1>Map</h1>
+  // What the policy does hold: no browser is known to reach these, so they prove nothing about this one.
+  let held = 0;
+  const quiet = createServer((socket) => void (held++, socket.destroy()));
+  const far = await listen(quiet);
+  servers.push(quiet);
+  const html = `<!doctype html><style>@import "${far}/a.css";@font-face{font-family:x;src:url(${far}/x.woff)}h1{font-family:x;background:url(${far}/b.png)}</style>
+<img src="${far}/c.png"><video poster="${far}/d.png" src="${far}/e.mp4" autoplay></video><svg><image href="${far}/f.png"/></svg>
+<title>Map</title><h1>Map</h1>
 <link rel="prerender" href="${at.prerender}/"><link rel="preconnect" href="${at.preconnect}">
 <link rel="preconnect" href="${at['preconnect-cors']}" crossorigin>
 <iframe srcdoc="&lt;link rel=preconnect href=${at['preconnect-in-a-frame']}&gt;"></iframe>
 <a href="${at.press}/" style="position:fixed;inset:0">Go</a>`;
-  return { count, html, close: () => servers.forEach((s) => s.close()) };
+  return { count, held: () => held, html, close: () => servers.forEach((s) => s.close()) };
 }
 
 test('an HTML page that NERV shows opens no connection, also when it is pressed', { timeout: 120_000 }, async (t) => {
@@ -119,6 +126,7 @@ test('an HTML page that NERV shows opens no connection, also when it is pressed'
     t.diagnostic(`as it stands: ${JSON.stringify(control.count)}`);
     t.diagnostic(`from NERV: ${JSON.stringify(there.count)}`);
     assert.deepEqual(there.count, Object.fromEntries(HINTS.map((hint) => [hint, 0])));
+    assert.equal(there.held(), 0, 'styles, pictures and films');
     const idle = HINTS.filter((hint) => !control.count[hint]);
     if (idle.length) unproven(t, `this browser does not act on: ${idle.join(', ')}`);
   } finally {

@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { BxDocumentView } from '@voidbrain/bricks/components';
-import { isHtml, isPicture, type FilePicture } from '../../src/files-view.ts';
+import { isHtml, isPicture, shownName, type FilePicture } from '../../src/files-view.ts';
 import { renderMarkdown } from '../../src/markdown.ts';
 import { hostOf } from '../../src/terminal-windows.ts';
 import { filesProblem, type FileAt } from './files-window.ts';
@@ -15,7 +15,7 @@ const AGAIN_MS = 2000;
 /**
  * B-647-T06: a file shown as what it is: Markdown as a page (the renderer of the step panel), a picture, and an HTML file
  * in a frame of its own. That one may do nothing here: the frame runs no script and has no origin of NERV's, and the base
- * serves it with a policy without network (src/file-page.ts).
+ * takes out what would reach the network and where its links lead (src/file-page.ts).
  */
 @Component({
   selector: 'nerv-file-page',
@@ -140,7 +140,7 @@ export class FilePage {
     this.said.set('');
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return this.said.set(this.to.web(href));
     const [path = '', part = ''] = href.split('#');
-    if (hostOf(this.place())) return this.said.set(this.t().tmLinkThere.replace('{name}', () => path));
+    if (hostOf(this.place())) return this.said.set(this.t().tmLinkThere.replace('{name}', () => shownName(path)));
     const line = /^L(\d+)/.exec(part)?.[1];
     const from = { place: this.place(), path: this.path() };
     const found = await this.to.find([{ target: decoded(path), ...(line && { line: Number(line) }) }], path, from);

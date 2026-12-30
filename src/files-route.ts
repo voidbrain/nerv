@@ -7,6 +7,7 @@ import { asked, filePlaces, filesApart, FilesRefused, type FileRoots } from './f
 import { isHtml, type FileRead, type FileSave } from './files-view.ts';
 import { recorded, type Recorder } from './joined-record.ts';
 import { linkTargets } from './linked-files.ts';
+import { cleanPage } from './page-clean.ts';
 import { isRemote, type RemoteFiles } from './remote-files.ts';
 
 /** The longest text, where JSON takes six bytes for one, and where it goes. */
@@ -57,7 +58,9 @@ export async function handleFilesRoute(
     } else if (path === FILE_PAGE_PATH && req.method === 'POST' && pages) {
       const read = await look('read');
       if (!isHtml(read.name) || !('text' in read)) throw new FilesRefused('not-shown');
-      reply(200, { ticket: pages.keep(read.text) });
+      const page = await cleanPage(read.text);
+      if (!who()) throw new FilesRefused('off');
+      reply(200, { ticket: pages.keep(page) });
     } else if (path === '/api/files/write' && req.method === 'POST' && saves) {
       const value = await input(WRITE_LIMIT);
       const device = who()!.device;

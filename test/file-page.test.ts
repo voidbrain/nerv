@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
@@ -109,18 +110,15 @@ async function base(t: { after: (f: () => unknown) => void }) {
 }
 
 /** The link elements in a page as a browser without scripts reads it. */
-async function links(html: string): Promise<number> {
-  const { parse } = await import('parse5');
+function links(html: string): number {
   let found = 0;
-  const waiting = [parse(html, { scriptingEnabled: false })] as {
-    nodeName: string;
-    childNodes?: never[];
-    content?: never;
-  }[];
-  for (let node = waiting.pop(); node; node = waiting.pop()) {
-    if (node.nodeName === 'link') found++;
-    waiting.push(...(node.childNodes ?? []), ...(node.content ? [node.content] : []));
-  }
+  const waiting: Tree.ParentNode[] = [parse(html, { scriptingEnabled: false })];
+  for (let node = waiting.pop(); node; node = waiting.pop())
+    for (const child of node.childNodes) {
+      if (child.nodeName === 'link') found++;
+      if ('childNodes' in child) waiting.push(child);
+      if ('content' in child) waiting.push(child.content);
+    }
   return found;
 }
 
@@ -141,7 +139,7 @@ test('what one reading of a page hides and the next one finds does not go out ei
   ]) {
     const page = await served(file);
     assert.ok(page.length, file);
-    assert.equal(await links(page), 0, file);
+    assert.equal(links(page), 0, file);
   }
 });
 
@@ -151,7 +149,7 @@ test('a page made to be slow or deep is answered, without its links', async (t) 
     const from = performance.now();
     const page = await served(`${file}<link rel="preconnect" href="${OUT}">`);
     assert.ok(page.length);
-    assert.equal(await links(page.slice(-200)), 0);
+    assert.equal(links(page.slice(-200)), 0);
     assert.ok(performance.now() - from < 20_000);
   }
 });

@@ -3,7 +3,7 @@ import { BxBadge, BxButton, BxTabs } from '@voidbrain/bricks/components';
 import { BxCodeView, type CodeSelection } from '@voidbrain/bricks/code-view';
 import { ofFile } from '../../src/code-selected.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { isHtml, isMarkdown, isPicture, jobWorksIn, type FileRead } from '../../src/files-view.ts';
+import { shownName, isHtml, isMarkdown, isPicture, jobWorksIn, type FileRead } from '../../src/files-view.ts';
 import { hostOf } from '../../src/terminal-windows.ts';
 import { FilePage } from './file-page.ts';
 import { filesProblem, type FileAt } from './files-window.ts';
@@ -41,7 +41,7 @@ const WHY: Partial<Record<string, WordKey>> = {
       @if (!editing()) {
         <bx-badge appearance="outline" tone="neutral">{{ t().tmReadOnly }}</bx-badge>
       }
-      <span class="path" data-testid="fv-path" [title]="path()">{{ path() }}</span>
+      <span class="path" data-testid="fv-path" [title]="named()">{{ named() }}</span>
       @if (paged() && !editing()) {
         <bx-tabs #how data-testid="fv-how" [tablistOnly]="true" [label]="t().fpHow" [tabs]="ways()" [selected]="way()" (selectedChange)="way.set($event)" />
       }
@@ -190,6 +190,7 @@ export class FileWindow {
   protected readonly paged = computed(
     () => !!this.text() && (isMarkdown(this.path()) || (isHtml(this.path()) && !hostOf(this.place()))),
   );
+  protected readonly named = computed(() => shownName(this.path()));
   protected readonly picture = computed(() => isPicture(this.path()) && !hostOf(this.place()));
   protected readonly way = linkedSignal<string>(() => (this.path() && this.line() === null ? 'page' : 'text'));
   protected readonly viewId = computed(() => `fv-as-${this.window()}`);
