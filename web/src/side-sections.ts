@@ -1,6 +1,6 @@
 /**
  * F-164-T69, F-164-T42: which of the Workshop's side column sections are open, kept on this device. Now and Areas
- * start open; Done, Runway, Arrange and Queues (F-164-T81) start folded. F-166-T31: the Summary tab's Charts, Projects and Areas too, open.
+ * start open; Done, Runway, Arrange and Queues (F-164-T81) start folded. F-166-T31: the Summary tab's Charts, Projects, Rules and Areas too, open.
  */
 export type SideSection =
   | 'now'
@@ -13,6 +13,7 @@ export type SideSection =
   | 'turnNow'
   | 'summaryCharts'
   | 'summaryProjects'
+  | 'summaryRules'
   | 'summaryAreas';
 
 const KEY = 'nerv.workshop.sections';
@@ -27,6 +28,7 @@ const DEFAULTS: Record<SideSection, boolean> = {
   turnNow: true,
   summaryCharts: true,
   summaryProjects: true,
+  summaryRules: true,
   summaryAreas: true,
 };
 
@@ -51,3 +53,20 @@ export function setSectionOpen(section: SideSection, open: boolean): void {
     /* Private mode: the choice lasts this page. */
   }
 }
+
+/** F-166-T31, F-256-T14: the Summary tab's sections, each with the name its fold is kept under. */
+export const SUMMARY_SECTIONS = {
+  charts: 'summaryCharts',
+  projects: 'summaryProjects',
+  rules: 'summaryRules',
+  areas: 'summaryAreas',
+} as const satisfies Record<string, SideSection>;
+export type SummarySection = keyof typeof SUMMARY_SECTIONS;
+
+/** Which of them are open on this device. */
+export const summaryFolds = (): Record<SummarySection, boolean> => ({
+  charts: sectionOpen('summaryCharts'),
+  projects: sectionOpen('summaryProjects'),
+  rules: sectionOpen('summaryRules'),
+  areas: sectionOpen('summaryAreas'),
+});

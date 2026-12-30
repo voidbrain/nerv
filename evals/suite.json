@@ -156,6 +156,7 @@
         "test/workshop-done.browser.mjs",
         "test/workshop-now.browser.mjs",
         "test/workshop-summary-layout.browser.mjs",
+        "test/workshop-summary-rules.browser.mjs",
         "test/workshop-sunburst-macro.browser.mjs",
         "test/workshop-step-fields.browser.mjs",
         "test/workshop-proposals.browser.mjs",

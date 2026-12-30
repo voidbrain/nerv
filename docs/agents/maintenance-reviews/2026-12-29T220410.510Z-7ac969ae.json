@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "reviewed": "2026-12-29T22:04:10.510Z",
+  "inputs": {
+    "docs/BACKLOG-RULES.md": "f19a3a0ec0aed62d2ea3968a1f37bd5e95f940d0687e00b7b30fe8425bd85224",
+    "docs/agents/audit-outputs.md": "665171cdd5cc672dfec7e6281b848394340b4c1eeaac716585c02048a5de40f5",
+    "docs/agents/maintenance.md": "346604412bcda34c37e7d2ac50b958e97967d151843dccf61c52fdb1ddc4491c",
+    "docs/agents/mcp.md": "ca4f11acfa11a62a196529207b611785ad3d86f433b5d02c1cd70faaf6ccac20",
+    "docs/agents/parallel-work-landing.md": "f78b41471eb0c0c59e1dacec0ce2f07fbe2cfe99f489908cd84ea76e4d3def92",
+    "docs/agents/parallel-work-plans.md": "49557bb1b2338158fc783e6dbb3053a44ee921bf90f0773d58cf0283ea8a420c",
+    "docs/agents/procedures.md": "988289866b65ac792dcffa58e559b5f7fc182f4c365115873d005ae413705d02",
+    "docs/agents/rule-review.md": "bbcb589010982e7808c53f0b97c6a1a5d8631debcb711b7dd06f28913fd4b794",
+    "docs/agents/skills.md": "edb19f2602599f203d961af265f639dc0df5af82cf78918ecbbac233415ecaa9",
+    "docs/agents/solution-profile.md": "91b2f3da4fa3d4fb795e732117f921833beb4601067704ef68dd772ebc4691d3",
+    "docs/agents/task-context.md": "6527c1806e1e37c495a9927a9116c8caea01389d405731dd0bcdac5b3db48505",
+    "docs/agents/work-usage-launch.md": "c0e5ef9686468f0fb43acd110abac326fda7e4f5b65c9274717fd9911274aa7c",
+    "docs/agents/work-usage.md": "6ae49a4788dda38023eac6cdfe35f4386c3b1f01a154b2cd4059be9df0c7bbfb",
+    "docs/backlog/documentation.md": "9d1ad2f60eb69483edb242431e3a9e3a3ee484d3ed9b37c79ff1ab2588e338af",
+    "docs/backlog/feature-plans.md": "51ec30070489fe19cb592c3bbff145f5f779cf6585885bc5f546c6a0cd42eae4",
+    "docs/backlog/ownership.md": "cdec0fed457c4cb007134408042ed1eeb1c0f7989ea71595b977db0e465cad09",
+    "docs/backlog/records.md": "4518f6b0b0dd0c3624feb7c9aedf24e8a7e80398cd7ea862f988daebfd91eb08",
+    "docs/backlog/review.md": "1b81ec936d71a1a3e28f53ba81c0f72340fbb95790c8709751fcfd01def2bf6c",
+    "docs/backlog/steps.md": "b437ff84e6c9e36d92313f3a44cbc5c353d2f94ddfd02971976c8ee19832e7ec",
+    "tools/work-items.mjs": "0f4d8fd46d90012fe0e1d33b0c020771d3402330f24068f984fc04cf165dc508"
+  },
+  "measurements": {
+    "samples": 30,
+    "latestAt": "2026-12-29T13:28:39.937Z",
+    "operations": {
+      "adoption": {
+        "samples": 0,
+        "durationMs": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "conflicts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "unnecessaryPrompts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "repeatedContextLoads": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        }
+      },
+      "reconciliation": {
+        "samples": 30,
+        "durationMs": {
+          "observed": 30,
+          "missing": 0,
+          "median": 275179
+        },
+        "conflicts": {
+          "observed": 15,
+          "missing": 15,
+          "median": 0
+        },
+        "unnecessaryPrompts": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0
+        },
+        "repeatedContextLoads": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0.5
+        }
+      }
+    }
+  },
+  "outcomes": [
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": ".harness.json",
+      "evidence": "Harness 18.0.1 (project-harness F-173): instructions of procedure pages and audit findings have answers, and heavy runs wait their turn"
+    }
+  ]
+}

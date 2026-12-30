@@ -4,11 +4,12 @@
   "parent": "B-598",
   "title": "More ways to type a secret are hidden",
   "goal": "What people type as a secret in a chat is hidden in more of the ways they write it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found by the reader who verified B-598-T02: a few more ways to write a secret in words are not recognised. The builder has the examples from the reader; they are not written here",
     "Each of them is hidden, in Italian and in English, and ordinary sentences with the same words stay readable",
-    "Failing tests first, with invented values, beside those of B-598-T02; a long text still takes no time"
+    "Failing tests first, with invented values, beside those of B-598-T02; a long text still takes no time",
+    "2026-12-29, closed (derived closing, F-034-T02): #2891 merged 2026-12-27 and #2918 merged 2026-12-27, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-598-T02"
@@ -43,6 +44,10 @@
     {
       "pr": 2918,
       "note": "joined"
+    },
+    {
+      "pr": 3033,
+      "note": "derived closing 2026-12-29"
     }
   ],
   "areas": [
