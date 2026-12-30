@@ -138,3 +138,21 @@ test('no finding, question or reason of the project keepers is without its Itali
   assert.equal(inItalian('Off: the audit check.'), 'Spento: il controllo delle revisioni.');
   assert.match(inItalian('The security review is late; none was done yet.'), /è in ritardo; non ne è ancora/);
 });
+
+test('the last sentences of the keepers that stood in English', () => {
+  for (const said of [
+    'It was tried twice.',
+    'It ended with nothing to show.',
+    'It changed nothing: the oven was off',
+    'Its work is done and the finding is still there.',
+    'Its pull request was closed and not merged.',
+    'It was interrupted three times.',
+    'Approved and in no step: docs/a.md.',
+    "#7 waits for the owner's answer: F-001-T01",
+    'A second model did not confirm that there is nothing to change.',
+    'The lander has not looked at this project yet.',
+    'Its proof is not on main: docs/a.md.',
+    'It names a step that is not open: alpha:F-001-T01.',
+  ])
+    assert.notEqual(inItalian(said), said, said);
+});

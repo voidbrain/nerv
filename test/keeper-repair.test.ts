@@ -121,7 +121,7 @@ test('F-256-T13: a repair that failed twice stops, is told once and starts no th
   s.work('alpha:K-001-T02', 'failed', '2030-03-13T04:00:00Z');
   await s.tick('2030-03-13T10:00:00Z');
   assert.deepEqual([s.outcome()[0]!.outcome, s.offered()], ['stopped', []]);
-  assert.match(s.told[0]!, /Tried twice and stopped:\n- alpha/);
+  assert.match(s.told[0]!, /Tried and stopped:\n- alpha/);
   await s.tick('2030-03-14T10:00:00Z');
   assert.deepEqual([s.told.length, s.offered()], [1, []]);
 });

@@ -7,12 +7,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { pushFlags } from '../src/coding-job-push.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { approveStartBatch } from '../src/queue-start.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
+import { checkRepairText } from '../src/repair-push.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
+import { at, keeperWorld, NIGHT, one } from './fixtures/keeper-round.ts';
 
 /** A queue whose job for `id` runs; `stops` are the queues whose job was told to end. */
 async function running(id: string) {
@@ -88,34 +89,87 @@ test('a step of the backlog is left to its end by both', async () => {
   assert.deepEqual(w.stops, []);
 });
 
-test('a push of a repair is refused when its texts, its commits or its records are not neutral', () => {
+test('only a repair that can touch a weakness is checked, and then all that others would read of it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-repair-push-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
-  const commit = (message: string, record: string) => {
-    mkdirSync(join(dir, 'docs'), { recursive: true });
-    writeFileSync(join(dir, 'docs', 'record.md'), record);
+  const commit = (message: string, file: string, words: string) => {
+    mkdirSync(join(dir, file, '..'), { recursive: true });
+    writeFileSync(join(dir, file), words);
     git('add', '-A');
     git('-c', 'user.name=One', '-c', 'user.email=one@example.com', 'commit', '-qm', message);
     return git('rev-parse', 'HEAD');
   };
+  const H = (h: number) => new Date(Date.parse(NIGHT) + h * 3_600_000).toISOString();
+  /** A repair of `kind` whose job is done, and the push of its branch. */
+  const repair = async (kind: 'main-ci' | 'rules-open' | 'security-alerts' | 'idle-prs', evidence: object = {}) => {
+    const s = keeperWorld({ evidence: async () => ({ text: 'Its end: exit 1.', ...evidence }) });
+    const found = [one('It is wrong.', kind === 'idle-prs' ? '#7' : 'x')];
+    s.look('alpha', kind, found);
+    await s.tick(NIGHT);
+    const { id } = s.offered()[0]!;
+    const note = s.round.repairs.note(id)!;
+    s.work(id, { state: 'done' }, H(1));
+    const branch = 'coding/k-001-t01-0a1b2c3d';
+    const push = (head: string, more = {}) =>
+      checkRepairText(
+        s.db,
+        { worktreePath: dir, branch, baseBranch: 'main', title: 'Update lodash', body: 'Newer.', head, ...more },
+        at(H(1)),
+      );
+    return { s, push, note, found };
+  };
   try {
     git('init', '-q');
-    const base = commit('start', 'Security is written here since long ago.\n');
+    const base = commit('start', 'docs/record.md', 'Security is written here since long ago.\n');
     git('update-ref', 'refs/remotes/origin/main', base);
-    const push = (head: string, more = {}, branch = 'coding/k-001-t01-0a1b2c3d') =>
-      pushFlags({ worktreePath: dir, branch, baseBranch: 'main', title: 'Update lodash', head, ...more });
-    const clean = commit('Update lodash to 4.17.21', 'Security is written here since long ago.\nUpdated.\n');
-    assert.deepEqual(push(clean, { body: 'Newer version.' }), { body: 'Newer version.' });
-    assert.throws(() => push(clean, { title: 'Fix a vulnerability' }), /^Error: Nothing was pushed/);
-    assert.throws(() => push(clean, { body: 'Closes CVE-2030-12345.' }), /Nothing was pushed/);
-    const told = commit('Close a security hole', 'Updated.\n');
-    assert.throws(() => push(told), /Nothing was pushed/);
-    git('reset', '-q', '--hard', clean);
-    const recorded = commit('Update the record', 'Updated.\nIt was exploitable.\n');
-    assert.throws(() => push(recorded), /Nothing was pushed/);
-    // A step of the backlog says what it says.
-    assert.deepEqual(push(told, {}, 'coding/f-001-t01-0a1b2c3d'), {});
+    const from = (message: string, file: string, words: string) => {
+      git('reset', '-q', '--hard', base);
+      return commit(message, file, words);
+    };
+    const clean = from('Update lodash to 4.17.21', 'package.json', '{}\n');
+    const review = from('docs: the security review of March', 'docs/reviews/security/march.md', '# Security review\n');
+    // Honest work whose finding has nothing to do with a weakness says what it says.
+    const honest = await repair('rules-open');
+    honest.push(review);
+    assert.doesNotMatch(honest.note, /NERV checks/);
+    for (const kind of ['main-ci', 'security-alerts'] as const) {
+      const r = await repair(kind);
+      assert.match(r.note, /NERV checks/, 'the job is told before');
+      r.push(clean);
+      for (const [head, more] of [
+        [clean, { title: 'Fix a vulnerability' }],
+        [clean, { body: 'Closes CVE-2030-12345.' }],
+        [from('Close a security hole', 'a.txt', 'x\n'), {}],
+        [from('fix: login', 'src/login.ts', '// an exploit is public\n'), {}],
+        [from('fix: login', 'test/login.test.ts', "test('the vulnerability of the login is closed')\n"), {}],
+        [from('fix: x', 'CHANGELOG.md', 'Closes a security hole\n'), {}],
+        [from('fix: x', 'src/security-hole.ts', 'x\n'), {}],
+      ] as const)
+        assert.throws(() => r.push(head, more), /Nothing was pushed/);
+    }
+    const [marked, plain] = [await repair('idle-prs', { delicate: true }), await repair('idle-prs')];
+    assert.throws(() => marked.push(review), /Nothing was pushed/);
+    plain.push(review);
+    // The owner is asked once, with the reason; no second job, and nothing is counted as repaired.
+    const { s, push, found } = await repair('main-ci');
+    assert.throws(() => push(from('fix: login', 'src/login.ts', '// an exploit is public\n')), /src\/login\.ts/);
+    assert.throws(() => push(clean, { title: 'An exploit' }), /Nothing was pushed/);
+    for (let h = 2; h < 100; h += 7) {
+      s.look('alpha', 'main-ci', h % 2 ? found : [one('Other words.')], H(h));
+      await s.tick(H(h));
+    }
+    const [o] = s.outcome();
+    assert.deepEqual([o!.outcome, s.offered(), s.told.length], ['owner', [], 1]);
+    assert.match(s.told[0]!, /src\/login\.ts/);
+    assert.match(s.told[0]!, /coding\/k-001-t01-0a1b2c3d/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a step of the backlog, and a repair nobody knows', () => {
+  const db = new DatabaseSync(':memory:');
+  const args = { worktreePath: '/nowhere', baseBranch: 'main', title: 'A security review', head: 'a'.repeat(40) };
+  checkRepairText(db, { ...args, branch: 'coding/f-001-t01-0a1b2c3d' }, at(NIGHT));
+  assert.throws(() => checkRepairText(db, { ...args, branch: 'coding/k-009-t01-0a1b2c3d' }, at(NIGHT)));
 });

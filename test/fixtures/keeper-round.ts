@@ -35,7 +35,7 @@ export function keeperWorld(over: Partial<RoundDeps> = {}) {
   const offered = () => round.repairs.nodes(ALL).filter((n) => n.state !== 'done');
   /** A queue of its own takes what is offered, and its job ends so. */
   let queue = 0;
-  const work = (step: string, end: Parameters<QueueStore['progress']>[2] | 'failed', iso: string, model = 'big') => {
+  const work = (step: string, end: Parameters<QueueStore['progress']>[2] | 'failed' | 'interrupted', iso: string, model = 'big') => {
     const batch = queues.freeze(++queue, [step], at(iso));
     db.prepare(
       'INSERT INTO queue_jobs(queue,batch,step,job_id,runner,model,state,round,started,ended,cause) VALUES(?,?,?,?,?,?,?,1,?,?,?)',
@@ -46,12 +46,12 @@ export function keeperWorld(over: Partial<RoundDeps> = {}) {
       `job-${queue}`,
       'claude',
       model,
-      end === 'failed' ? 'failed' : 'ended',
+      typeof end === 'string' ? end : 'ended',
       iso,
       iso,
       end === 'failed' ? 'crash' : null,
     );
-    queues.progress(queue, step, end === 'failed' ? { state: 'skipped', note: 'crashed' } : end, at(iso));
+    queues.progress(queue, step, typeof end === 'string' ? { state: 'skipped', note: 'crashed' } : end, at(iso));
   };
   const outcome = (project = 'alpha') => round.repairs.outcomes().filter((o) => o.project === project);
   return {

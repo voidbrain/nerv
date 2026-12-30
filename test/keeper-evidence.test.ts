@@ -29,6 +29,7 @@ const run = (id: number, name: string, conclusion: string | null, status = 'comp
   conclusion,
   status,
   headSha: HEAD,
+  event: 'push',
 });
 
 test('a red main: the end of the log of what failed last, without secrets', async () => {
