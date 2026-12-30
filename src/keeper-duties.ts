@@ -60,6 +60,11 @@ export const DUTIES: readonly Duty[] = [
   },
   look('security-alerts', 'security alerts are looked at', 'gli avvisi di sicurezza sono guardati'),
   look('folders-left', 'no finished folder stays on disk', 'nessuna cartella finita resta sul disco'),
+  look(
+    'branches-left',
+    'no finished work of an open step stays on a side branch',
+    'nessun lavoro finito di un passo aperto resta su un ramo laterale',
+  ),
   look('waits-on-done', 'no step waits for something already done', 'nessun passo aspetta qualcosa che è già fatto'),
   look('finding-outcomes', 'every review finding has its outcome', 'ogni rilievo di una revisione ha il suo esito'),
   {

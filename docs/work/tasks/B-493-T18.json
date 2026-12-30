@@ -8,7 +8,8 @@
   "acceptance": [
     "TMPDIR of an agy job is a new folder that only this job may write; /private/tmp, /private/var/tmp and the user temp folder are closed to its commands and file tools, and the self-check proves both (failing test first).",
     "The folder is removed after the job, also after a crash of NERV. NERV's own work in the temp folder (src/package-install.ts, src/coding-job.ts) cannot be reached by a job.",
-    "If agy's sandbox does not let a deny rule close its temp folders, that is recorded with the evidence, and the owner decides."
+    "If agy's sandbox does not let a deny rule close its temp folders, that is recorded with the evidence, and the owner decides.",
+    "2026-12-30 (F-256-T50): built by voidbrain on 2026-12-23 on the local branch work/b-493-t07-1223, under the name B-493-T07 (test 831625c12, then 0fcdfd80e), and not on main. Start from these two commits, after #3132, naming the author; the branch goes after that"
   ],
   "dependsOn": [
     "B-493-T06"
