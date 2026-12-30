@@ -197,7 +197,9 @@
         "test/workshop-queues-side.browser.mjs",
         "test/workshop-side-folds.browser.mjs",
         "test/workshop-side-sticky.browser.mjs",
-        "test/workshop-side-toggle.browser.mjs"
+        "test/workshop-side-toggle.browser.mjs",
+        "test/workshop-window.browser.mjs",
+        "test/workshop-place.browser.mjs"
       ],
       "families": [
         "workshop-search",
@@ -206,7 +208,7 @@
         "accessibility",
         "coding-jobs"
       ],
-      "minimumTests": 23
+      "minimumTests": 27
     },
     {
       "id": "browser-workshop-c",
@@ -336,9 +338,7 @@
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-counts.browser.mjs",
-        "test/workshop-window.browser.mjs",
         "test/workshop-fold-all.browser.mjs",
-        "test/workshop-place.browser.mjs",
         "test/plan-column-panel.browser.mjs",
         "test/comms-panel.browser.mjs"
       ],
@@ -349,7 +349,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 35
+      "minimumTests": 31
     },
     {
       "id": "browser-workshop-g",

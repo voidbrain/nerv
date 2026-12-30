@@ -59,9 +59,9 @@ export function writeReport(report,output){
  let parent=dirname(path);while(parent!==dirname(parent)){try{if(lstatSync(parent).isSymbolicLink())throw Error('Refusing symlink evidence parent');}catch(e){if(e.code!=='ENOENT')throw e;}parent=dirname(parent);}
  mkdirSync(dirname(path),{recursive:true,mode:0o700});writeFileSync(path,JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});return path;
 }
-// B-350: a group past half its time budget fails, so a growing group is split before CI cuts it off.
 /** A group that ran fewer tests than it must: its files moved to another group without their count, or tests are gone. */
 export function tooFewError(group,ran){return ran<group.minimumTests?`Group ${group.id} ran ${ran} tests; evals/suite.json asks for at least ${group.minimumTests}. When files moved to another group, move their number too.`:null;}
+// B-350: a group past half its time budget fails, so a growing group is split before CI cuts it off.
 function budgetError(id,durationMs,groupTimeoutMs){const half=Math.floor(groupTimeoutMs/2);return durationMs>half?`Group ${id} exceeded 50% of time budget (${durationMs}ms > ${half}ms)`:null;}
 // B-369: over 80% of that half still passes, and is said as a CI warning.
 function warnBudget(id,durationMs,groupTimeoutMs){const half=groupTimeoutMs/2;if(durationMs>half*0.8&&durationMs<=half)process.stderr.write(`::warning::Group ${id} took ${Math.round(durationMs/1000)} s, over 80% of its ${half/1000} s limit\n`);}
