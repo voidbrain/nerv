@@ -1,121 +1,146 @@
 /**
- * F-256-T12: who does what for a project, as data. The keepers look only at what this table gives to plain code, and
- * `dutyProblems` refuses a duty nobody does, one that does not say its cost, a repair reviewed by the one who made it
- * and a kind of finding no duty looks for (test/keeper-duties.test.ts, in CI). docs/design/F-256-who-does-what.md says
- * why. Plain TypeScript.
+ * F-256-T12, F-256-T15: who does what for a project, as data: the duties, and the roles that have them (src/keeper-roles.ts). The keepers look only at
+ * what this table gives to plain code, the Workshop's Summary draws it, and `dutyProblems` (src/duty-problems.ts) refuses a duty nobody does,
+ * one that does not say its cost, a repair reviewed by the one who made it, a kind of finding no duty looks for, and a
+ * role that nothing carries out and no open step will (test/keeper-duties.test.ts, in CI).
+ * docs/design/F-256-who-does-what.md says why. Plain TypeScript.
  */
-export const DOERS = [
-  'code',
-  'local-model',
-  'gemini',
-  'codex',
-  'claude',
-  'reviewer',
-  'project-checks',
-  'owner',
-] as const;
-export type Doer = (typeof DOERS)[number];
+import type { Duty, FindingKind } from './duty-types.ts';
 
-/** What a duty may cost: nothing, this Mac's time, a share of a subscription (90 % of its window at most), or the owner. */
-export const COSTS = ['nothing', 'local', 'subscription', 'owner'] as const;
-export type Cost = (typeof COSTS)[number];
+export * from './duty-types.ts';
+export * from './keeper-roles.ts';
 
-export const FINDING_KINDS = [
-  'main-ci',
-  'harness-version',
-  'checks-off',
-  'copied-files',
-  'rules-open',
-  'late-reviews',
-  'coverage',
-  'steps-not-closed',
-  'real-hours',
-  'idle-prs',
-  'security-alerts',
-  'folders-left',
-  'service-behind',
-  'waits-on-done',
-  'finding-outcomes',
-  'job-friction',
-] as const;
-export type FindingKind = (typeof FINDING_KINDS)[number];
-
-export interface Duty {
-  id: string;
-  what: string;
-  by: Doer;
-  cost: Cost;
-  /** A look: after a merge and every hour, or once a night. Another duty starts from a finding or an event. */
-  look?: 'hourly' | 'nightly';
-  /** The projects it is about; every project when absent. */
-  only?: readonly string[];
-  /** It changes something, so another agent reads the change. */
-  repair?: true;
-  reviewedBy?: Doer;
-}
-
-const look = (id: FindingKind, what: string): Duty => ({ id, what, by: 'code', cost: 'nothing', look: 'hourly' });
+const look = (id: FindingKind, en: string, it: string): Duty => ({
+  id,
+  role: 'project-keeper',
+  what: { en, it },
+  by: 'code',
+  cost: 'nothing',
+  look: 'hourly',
+});
 
 export const DUTIES: readonly Duty[] = [
-  look('main-ci', "main's CI is green"),
-  look('harness-version', 'the project is on the newest harness'),
-  look('checks-off', 'the checks a project can switch on are on'),
-  look('copied-files', "the files copied from the harness are the harness's"),
-  look('rules-open', 'every rule has a check or a person who judges'),
-  look('late-reviews', 'audits and reviews are done in time'),
-  look('coverage', 'test coverage is measured'),
-  look('steps-not-closed', 'finished steps are closed'),
-  look('real-hours', 'closed steps have their real hours, or say why not'),
-  look('idle-prs', 'no pull request stands still'),
-  look('security-alerts', 'security alerts are looked at'),
-  look('folders-left', 'no finished folder stays on disk'),
-  look('waits-on-done', 'no step waits for something already done'),
-  look('finding-outcomes', 'every review finding has its outcome'),
-  { ...look('service-behind', 'the service on this Mac runs the code of main'), only: ['coordinator', 'nerv'] },
-  { ...look('job-friction', 'coding jobs have what they need'), look: 'nightly', only: ['nerv'] },
-  { id: 'keep-rules', what: 'refuses a change that breaks a rule', by: 'project-checks', cost: 'nothing' },
-  { id: 'sort-text', what: 'reads and sorts short texts it has passed for', by: 'local-model', cost: 'local' },
-  { id: 'repair', what: 'repairs a finding', by: 'claude', cost: 'subscription', repair: true, reviewedBy: 'reviewer' },
+  look('main-ci', "main's CI is green", 'la CI di main è verde'),
+  look('harness-version', 'the project is on the newest harness', 'il progetto ha l’ultima versione dell’harness'),
+  look(
+    'checks-off',
+    'the checks a project can switch on are on',
+    'i controlli che un progetto può accendere sono accesi',
+  ),
+  look(
+    'copied-files',
+    "the files copied from the harness are the harness's",
+    'i file copiati dall’harness sono uguali',
+  ),
+  look(
+    'rules-open',
+    'every rule has a check or a person who judges',
+    'ogni regola ha un controllo o una persona che decide',
+  ),
+  look('late-reviews', 'audits and reviews are done in time', 'verifiche e revisioni sono fatte in tempo'),
+  look('coverage', 'test coverage is measured', 'la copertura dei test è misurata'),
+  look('steps-not-closed', 'finished steps are closed', 'i passi finiti sono chiusi'),
+  look(
+    'real-hours',
+    'closed steps have their real hours, or say why not',
+    'i passi chiusi hanno le ore vere, o dicono perché no',
+  ),
+  look('idle-prs', 'no pull request stands still', 'nessuna pull request resta ferma'),
+  look('security-alerts', 'security alerts are looked at', 'gli avvisi di sicurezza sono guardati'),
+  look('folders-left', 'no finished folder stays on disk', 'nessuna cartella finita resta sul disco'),
+  look('waits-on-done', 'no step waits for something already done', 'nessun passo aspetta qualcosa che è già fatto'),
+  look('finding-outcomes', 'every review finding has its outcome', 'ogni rilievo di una revisione ha il suo esito'),
   {
-    id: 'small-repair',
-    what: 'does a small job',
-    by: 'codex',
-    cost: 'subscription',
-    repair: true,
-    reviewedBy: 'claude',
+    ...look(
+      'service-behind',
+      'the service on this Mac runs the code of main',
+      'il servizio su questo Mac usa il codice di main',
+    ),
+    only: ['coordinator', 'nerv'],
   },
-  { id: 'second-pilot', what: 'does a job', by: 'gemini', cost: 'subscription', repair: true, reviewedBy: 'claude' },
   {
-    id: 'finding-outcome',
-    what: 'gives a review finding its outcome: fixed, a step, declined or nothing; money, taste and risk go to the owner',
+    ...look('job-friction', 'coding jobs have what they need', 'i lavori di codice hanno quello che serve'),
+    look: 'nightly',
+    only: ['nerv'],
+  },
+  {
+    id: 'keep-rules',
+    role: 'project',
+    what: { en: 'refuses a change that breaks a rule', it: 'rifiuta una modifica che viola una regola' },
+    by: 'project-checks',
+    cost: 'nothing',
+  },
+  {
+    id: 'sort-text',
+    role: 'misato',
+    what: {
+      en: 'reads and sorts short texts it has passed for',
+      it: 'legge e ordina testi brevi, dei tipi per cui ha superato la prova',
+    },
+    by: 'local-model',
+    cost: 'local',
+  },
+  {
+    id: 'repair',
+    role: 'coding-pilots',
+    what: { en: 'repairs a finding', it: 'ripara un rilievo' },
     by: 'claude',
     cost: 'subscription',
     repair: true,
     reviewedBy: 'reviewer',
   },
-  { id: 'review', what: "reads another agent's change, on another model", by: 'reviewer', cost: 'subscription' },
-  { id: 'decide', what: 'decides, pays, looks, tries on a real device', by: 'owner', cost: 'owner' },
+  {
+    id: 'small-repair',
+    role: 'coding-pilots',
+    what: { en: 'does a small job', it: 'fa un lavoro piccolo' },
+    by: 'codex',
+    cost: 'subscription',
+    repair: true,
+    reviewedBy: 'claude',
+  },
+  {
+    id: 'second-pilot',
+    role: 'coding-pilots',
+    what: { en: 'does a job', it: 'fa un lavoro' },
+    by: 'gemini',
+    cost: 'subscription',
+    repair: true,
+    reviewedBy: 'claude',
+  },
+  {
+    id: 'finding-outcome',
+    role: 'project-keeper',
+    what: {
+      en: 'gives a review finding its outcome: fixed, a step, declined or nothing; money, taste and risk go to the owner',
+      it: 'dà a un rilievo il suo esito: riparato, un passo, respinto o niente; soldi, gusto e rischio vanno al proprietario',
+    },
+    by: 'claude',
+    cost: 'subscription',
+    repair: true,
+    reviewedBy: 'reviewer',
+  },
+  {
+    id: 'review',
+    role: 'reviewer',
+    what: {
+      en: "reads another agent's change, on another model",
+      it: 'legge la modifica di un altro agente, con un altro modello',
+    },
+    by: 'reviewer',
+    cost: 'subscription',
+  },
+  {
+    id: 'decide',
+    role: 'owner',
+    what: {
+      en: 'decides, pays, looks, tries on a real device',
+      it: 'decide, paga, guarda, prova su un dispositivo vero',
+    },
+    by: 'owner',
+    cost: 'owner',
+  },
 ];
 
 /** What a keeper looks at in a project. */
 export const looksAt = (project: string): (Duty & { id: FindingKind; look: 'hourly' | 'nightly' })[] =>
   DUTIES.filter((d) => d.look && (!d.only || d.only.includes(project))) as ReturnType<typeof looksAt>;
-
-/** What is wrong with a table of duties; empty when it holds. */
-export function dutyProblems(duties: readonly Duty[]): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const d of duties) {
-    if (seen.has(d.id)) out.push(`${d.id}: named twice`);
-    seen.add(d.id);
-    if (!DOERS.includes(d.by)) out.push(`${d.id}: nobody does it`);
-    if (!COSTS.includes(d.cost)) out.push(`${d.id}: it does not say what it may cost`);
-    if (d.by === 'code' && d.cost !== 'nothing') out.push(`${d.id}: plain code costs nothing`);
-    if (d.look && d.by !== 'code') out.push(`${d.id}: only plain code looks`);
-    if (d.repair && !DOERS.includes(d.reviewedBy as Doer)) out.push(`${d.id}: nobody reviews the repair`);
-    if (d.repair && d.reviewedBy === d.by) out.push(`${d.id}: reviewed by the one who made it`);
-  }
-  for (const kind of FINDING_KINDS)
-    if (!duties.some((d) => d.id === kind && d.look)) out.push(`${kind}: no duty looks for it`);
-  return out;
-}

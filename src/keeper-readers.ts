@@ -4,8 +4,7 @@
  * and at night the count of the coding jobs. What fails is a reading that says so. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
-import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finishedFolders } from './finished-folders.ts';
 import type { GitFolder } from './git-panel.ts';
@@ -19,7 +18,7 @@ import {
   type ProjectReadings,
   type Reading,
 } from './keeper.ts';
-import { filesOf, inClone, mainOf, REPOSITORY } from './keeper-clones.ts';
+import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
 import { serviceReading } from './keeper-service.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
@@ -29,7 +28,6 @@ import { HOURS_LINES, hoursReading } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
-const CLONES = join(homedir(), '.coordinator-index', 'clones');
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
 const VERSION = /^\d+\.\d+\.\d+$/;
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
@@ -178,7 +176,7 @@ export interface KeeperSources {
 }
 
 export function keeperReaders(sources: KeeperSources): KeeperReaders {
-  const { clones = CLONES, gh = ghLater, now = () => new Date() } = sources;
+  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date() } = sources;
   const failed = (why: string) => ({ state: 'failed' as const, reason: why });
   let health: LiveIndexHealthView = failed('It was not asked yet.');
   let gaps: LiveIndexGapsView = health;

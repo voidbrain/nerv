@@ -8,6 +8,7 @@ import { applyFindingDecisions } from './finding-decisions.ts';
 import { servedTiers } from './step-tier.ts';
 import { readRulesMap } from './rules-map.ts';
 import { stepLandings } from './step-landing.ts';
+import type { RoleTimes } from './role-times.ts';
 import type { RouteContext } from './server-route-context.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
 
@@ -95,6 +96,15 @@ export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
     const home = (store as { home?: string }).home;
     const known = (home ? (readConfig(home).codingRepos ?? []) : []).map((r) => r.id);
     reply(200, await readRulesMap({ health, known, clones: options.indexClones }));
+  } else if (req.method === 'GET' && path === '/api/live-index/roles') {
+    // F-256-T15: when each role and duty of src/keeper-duties.ts was last seen done.
+    if (url.search) throw new Error('Unknown roles query.');
+    const { roleTimes } = store as { roleTimes?: () => Promise<RoleTimes> };
+    if (!roleTimes) {
+      reply(404, { error: 'The times of the roles are unavailable.' });
+      return true;
+    }
+    reply(200, await roleTimes());
   } else if (req.method === 'GET' && path === '/api/github/pr') {
     // F-191-T05: one PR's state for its buttons, from gh on a solution repository in the coding allowlist.
     const repo = url.searchParams.get('repo') ?? '';

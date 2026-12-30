@@ -25,6 +25,8 @@
     "When a step closes, plain code writes its real time from the coding runs and the pull requests: working time and time from start to merge, apart. `actualSource` says measured. Nothing known stays nothing known, never 0; work done outside the queues says so",
     "Closing jobs, stopped jobs and jobs of several steps are told apart, so a three-minute closing job is not the time of a build",
     "Once a week, and when enough steps closed, plain code compares by kind, size and project and proposes new hours for the open steps that resemble the samples: old hours, new hours, from how many steps. Not one ratio for all. The baseline stays",
+    "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". An idea or a new project has no samples of its own: its hours come from similar steps of all projects, and it says so and from how many",
+    "Owner 2026-12-30: \"btw i would always enforce by default\". No comparison for eight days is a finding with its date",
     "Another agent than the one that built a step checks the proposal; a rise that changes the owner's plan goes to the owner",
     "The forecast, the hours left per project and the dates use the new hours, and show how many samples stand behind them. Too few: it says so",
     "A project whose steps close without real hours is a finding of its keeper (F-256-T12)",

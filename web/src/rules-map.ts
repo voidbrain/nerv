@@ -2,16 +2,15 @@ import { Component, computed, effect, inject, input, model, signal } from '@angu
 import { BxAlert, BxDisclosure, BxSkeleton } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableCell, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { formatDate } from '../../src/dates.ts';
-import { liveIndexAgeMinutes } from '../../src/live-index.ts';
 import { BEHIND, notGreen, openRules, plainRule, type ProjectRules, type RulesMapView } from '../../src/rules-view.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
+import { ageCell } from './age-cell.ts';
 import { Language } from './language.ts';
 import { RULES_WORDS } from './rules-words.ts';
+import { SECTION_STYLES } from './section-styles.ts';
 import { Session } from './session.ts';
 
-/** Older than this, a reading is said by its day and time. */
-const MINUTES_UP_TO = 120;
 /** The rule is the table's one column that wraps: a longer answer is cut here, whole in its tip. */
 const BEHIND_UP_TO = 48;
 
@@ -67,23 +66,7 @@ const behindCell = (behind: string): TableCell =>
       </ng-template>
     </bx-disclosure>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-    p {
-      margin: var(--bx-space-2) 0;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-    bx-data-table {
-      display: block;
-      position: relative;
-      margin-block-start: var(--bx-space-2);
-      font-size: 0.85rem;
-    }
-  `,
+  styles: SECTION_STYLES,
 })
 export class RulesMap {
   /** The live index's project health: each new answer of it is a refresh, and the rules are read again. */
@@ -181,7 +164,7 @@ export class RulesMap {
           text: cell('text'),
           procedures: this.procedures(p),
           ci: this.ciCell(p),
-          read: this.age(p.readAt),
+          read: ageCell(p.readAt, this.now(), this.language.lang(), this.w()),
         },
         sort: { ...numbers, state: problems.length, read: p.readAt ? Date.parse(p.readAt) : 0 },
       };
@@ -219,15 +202,6 @@ export class RulesMap {
     return ci.evidence?.startsWith('https://github.com/')
       ? { kind: 'link', label, href: ci.evidence, external: true }
       : label;
-  }
-
-  private age(readAt: string | null): TableCell {
-    const minutes = liveIndexAgeMinutes(readAt, this.now().getTime());
-    if (!readAt || minutes === null) return this.w().noTime;
-    const at = formatDate(readAt, this.language.lang());
-    const label =
-      minutes <= MINUTES_UP_TO ? this.w().minutes.replace('{n}', String(minutes)) : `${at.short}, ${at.time}`;
-    return { kind: 'text', label, hint: at.full };
   }
 
   protected readAt(p: Extract<ProjectRules, { commit: string }>): string {
