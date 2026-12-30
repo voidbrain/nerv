@@ -81,6 +81,10 @@
     {
       "pr": 2974,
       "note": "its Telegram test no longer races"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "areas": [

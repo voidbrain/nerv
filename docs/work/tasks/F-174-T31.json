@@ -55,6 +55,10 @@
     {
       "pr": 2883,
       "note": "read again, kept open"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "areas": [

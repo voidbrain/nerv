@@ -44,6 +44,10 @@
     {
       "pr": 2905,
       "note": "joined"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ],
   "areas": [

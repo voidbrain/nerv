@@ -65,6 +65,10 @@
     {
       "pr": 3056,
       "note": "the dead index link removed"
+    },
+    {
+      "pr": 3096,
+      "note": "read and closed"
     }
   ]
 }
