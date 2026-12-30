@@ -2,6 +2,15 @@
   "version": 1,
   "parent": "F-256",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3141,
+      "train": 3145,
+      "commit": "ac1e5be3a43b81b6adab751914954262ee58a375"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -58,6 +67,10 @@
     {
       "pr": 3099,
       "note": "built"
+    },
+    {
+      "pr": 3141,
+      "note": "opened by NERV from coding/f-256-t18-440935f6"
     }
   ]
 }
