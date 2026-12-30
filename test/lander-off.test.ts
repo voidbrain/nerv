@@ -174,3 +174,41 @@ test('F-191-T11: a queue at its open-PR limit asks for none, and says why', asyn
   assert.deepEqual([asked, result.started, result.off], [[], [], true]);
   assert.match(landGreenText(1, 'alpha', 5, 5, result), /automatic landing is off \(config autoLand\)/);
 });
+
+test(
+  'F-256-T36: a config.json that cannot be read when a lander ends stops nothing: the landing waits for the next run',
+  { timeout: 20_000, skip: process.platform === 'win32' },
+  async () => {
+    let broken = false;
+    let refused = 0;
+    const w = world('setTimeout(() => process.exit(1), 300);', {
+      retryMs: 20,
+      language: () => {
+        if (!broken) return 'en';
+        refused++;
+        throw new Error('config.json cannot be read');
+      },
+    });
+    const loose: unknown[] = [];
+    const caught = (e: unknown) => void loose.push(e);
+    process.on('unhandledRejection', caught);
+    try {
+      w.ask(1, 'owner');
+      for (let i = 0; i < 200 && w.lander.rows()[0]!.state !== 'running'; i++)
+        await new Promise((r) => setTimeout(r, 10));
+      broken = true;
+      for (let i = 0; i < 200 && !refused; i++) await new Promise((r) => setTimeout(r, 20));
+      await new Promise((r) => setTimeout(r, 50));
+      assert.ok(refused, 'its end asked for the language');
+      assert.deepEqual(loose, []);
+      broken = false;
+      for (let i = 0; i < 200 && w.lander.rows()[0]!.exit_code === null; i++)
+        await new Promise((r) => setTimeout(r, 20));
+      assert.equal(w.lander.rows()[0]!.exit_code, 1, 'it ran again by itself');
+    } finally {
+      broken = false;
+      w.lander.stop();
+      process.off('unhandledRejection', caught);
+    }
+  },
+);

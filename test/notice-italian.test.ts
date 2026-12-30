@@ -42,8 +42,8 @@ test('what the lander says of a pull request, with where its repair is', () => {
     ['a check known to be unsteady runs once more', 'un controllo noto per essere instabile gira ancora una volta'],
     ['given to the lander', 'affidata al lander'],
     [
-      'check failed: build; its one repair is asked for',
-      'controllo fallito: build; la sua unica riparazione è chiesta',
+      'check failed: build; the project keeper has it repaired',
+      'controllo fallito: build; la fa riparare il custode del progetto',
     ],
   ] as const)
     assert.equal(inItalian(en), it);
@@ -108,4 +108,33 @@ test('no reason of those parts is without its Italian', () => {
     }
   assert.ok(read > 40, `only ${read} were read`);
   assert.deepEqual(missing, []);
+});
+
+test('no finding, question or reason of the project keepers is without its Italian', () => {
+  const missing: string[] = [];
+  let read = 0;
+  const sources = ['keeper', 'keeper-prs', 'keeper-readers', 'keeper-service', 'keeper-outcomes', 'landing-rounds'];
+  const places: [RegExp, string[]][] = [
+    [/\bwhat: (['"`])(.+?)\1,?$/gm, [...sources, 'step-actuals']],
+    [/\bconst what = (['"`])(.+?)\1;$/gm, sources],
+    [/\bowner: (['"`])(.+?)\1/g, ['keeper-evidence']],
+    [/\b(?:unread: |Unread\()(['"`])(.+?)\1/g, ['keeper-evidence']],
+    [/this\.miss\([^,]+, (['"`])(.+?)\1/g, ['keeper-round']],
+    [/^\s+\? '[^']+'\n\s+: (['"`])(.+?)\1/gm, ['keeper']],
+  ];
+  for (const [place, files] of places)
+    for (const file of files)
+      for (const [, , words] of readFileSync(`src/${file}.ts`, 'utf8').matchAll(place)) {
+        // The words of a gap; the end that a review has or has not is tried below.
+        if (!/ /.test(words!.replace(/\$\{[^}]*\}/g, '').trim()) || /^\$\{g\.kind\}|\$\{r\.last/.test(words!)) continue;
+        read++;
+        const said = words!
+          .replace(/\$\{[^}]*\? '(\w+)' : '\w+'\}/g, '$1')
+          .replace(/\$\{(?:[^{}`]|\{[^{}]*\}|`[^`]*`)*\}/g, 'x1');
+        if (inItalian(said) === said) missing.push(`${file}: ${words}`);
+      }
+  assert.ok(read > 15, `only ${read} were read`);
+  assert.deepEqual(missing, []);
+  assert.equal(inItalian('Off: the audit check.'), 'Spento: il controllo delle revisioni.');
+  assert.match(inItalian('The security review is late; none was done yet.'), /è in ritardo; non ne è ancora/);
 });

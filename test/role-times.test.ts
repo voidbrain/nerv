@@ -395,3 +395,21 @@ test('F-256-T19: the keeper of the machine counts by what each reading kept; the
   assert.equal(last().result, 'late');
   assert.deepEqual(read(db, []).roles['project-keeper'], NONE);
 });
+
+test('F-256-T13: what the keepers’ round could not read is said with its reason; after a day it is late', () => {
+  const { db, keeper } = base(
+    'CREATE TABLE keeper_unread(what TEXT PRIMARY KEY,why TEXT NOT NULL,since TEXT NOT NULL);',
+  );
+  keeper.keep('alpha', { 'main-ci': FINE }, at(11), MAIN);
+  const last = () => read(db, ['alpha']).roles['project-keeper']!;
+  assert.equal(last().result, 'done');
+  const say = (since: Date) =>
+    db
+      .prepare("INSERT OR REPLACE INTO keeper_unread VALUES('second-reader','nobody answers',?)")
+      .run(since.toISOString());
+  say(at(10));
+  assert.deepEqual([last().result, last().why, last().since], ['partly', 'nobody answers', at(10).toISOString()]);
+  const old = new Date(NOW.getTime() - 25 * HOUR);
+  say(old);
+  assert.deepEqual([last().result, last().since], ['late', old.toISOString()]);
+});
