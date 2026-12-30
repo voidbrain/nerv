@@ -8,6 +8,7 @@ import { ownerOnly, readSweepEvidence, sweepProposal, type StepEvidence, type Sw
 import type { QueueBatch, QueueStore } from './queue-store.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readLandingRows } from './landing-zone.ts';
+import { flakeReason } from './verify-checks.ts';
 
 export interface VerifyOutcome {
   step: string;
@@ -191,7 +192,10 @@ async function judge(
       else out.push({ ...base, outcome: 'open', line: `${deps.today}, kept implemented: ${item.reason}.` });
       continue;
     }
-    const problem = (await deps.flake(item.step)) ?? (await deps.wiring(item.step));
+    const problem =
+      flakeReason(evidence.get(item.step)?.runs ?? null, []) ??
+      (await deps.flake(item.step)) ??
+      (await deps.wiring(item.step));
     if (problem) out.push({ ...base, outcome: 'open', line: `${deps.today}, kept implemented: ${problem}.` });
     else out.push({ ...base, outcome: 'closed', line: `${deps.today}, closed with evidence: ${item.reason}.` });
   }

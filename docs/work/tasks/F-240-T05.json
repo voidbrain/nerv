@@ -16,7 +16,8 @@
     "2026-12-28, review of #2937, repaired with tests first: the supervisor's pass waited for the whole job, so waiting for CI would have held every queue. The job runs beside the pass now (VerifyJobs in src/verify-job.ts), one at a time per repository; its lander rows are marked when it ends, so a restart in the middle runs it again. It looks up to 12 times, 5 min apart, instead of every minute, to spare GitHub's limit. The step stays open: the flake-history and live-wiring checks have no source, and nothing is written into the records",
     "Left here: a source for the two checks in verifyWiring (src/verify-job.ts, `flake` and `wiring`, which today only say that they are not connected): the flakes from test records and reruns, the wiring from the exports nothing calls. Writing the outcome into the records is F-240-T06",
     "Failing tests first, in test/verify-checks.test.ts: a step with a rerun or an open flake record, one whose new export nobody calls, and one that is clean",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-240-T06"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-240-T06",
+    "2026-12-30, part done (branch coding/f-240-t05-ec648c01): src/verify-checks.ts (flakeReason, wiringReason), tests first in test/verify-checks.test.ts; the verify job now keeps a step open when CI on its merge commit was rerun. Left: reading open flake records and a step's added exports (gh pr diff, source files) into the two checks in verifyWiring; wiringReason has no caller in the service yet."
   ],
   "dependsOn": [
     "F-240-T02"
