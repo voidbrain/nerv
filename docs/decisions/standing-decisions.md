@@ -6,7 +6,7 @@ This page tells what was decided. It gives no permission by itself: an agent doe
 
 | Decided | What | Reaches | Enforced by |
 |---|---|---|---|
-| 2026-12-30 | **NERV first.** A decision, rule, document or plan about NERV or the whole solution is written here first, before anywhere else; one about a single project, in that project. An assistant's own notes hold at most a link to it | All projects | F-256-T23 |
+| 2026-12-30 | **NERV first.** A change of the plan (a step added, changed or moved) goes into the live index before the work. Analyses, findings, plans, roles, tables and the logic of the flow go into NERV: its database, its folder or its Git. Later agents work from there. What concerns a single project goes in that project. An assistant's own notes hold at most a link | All projects | F-256-T23, F-256-T46 |
 | 2026-12-30 | **Enforced by default.** A new rule, role, duty, check or setting starts enforced. An exception has a written reason and the step that will enforce it, or who judges when no machine can | All projects | `tools/check-rules.mjs`, F-256-T15 |
 | 2026-12-29 | **A repair closes the door.** It is done only when something automatic refuses the same mistake everywhere, not only where it was seen. It is finished before other work starts | All projects | `tools/check-rules.mjs`, F-192-T04 |
 | 2026-12-29 | **Every rule has an answer**: a check, a person who judges, or it goes. An outdated rule is changed or removed without a question; in doubt the owner is asked | All projects | `tools/check-rules.mjs` |
