@@ -28,6 +28,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "Opened in a browser at 1440 and 390 px, light and dark: every control of the picture answers, by mouse, by touch and by keyboard; no error in the console",
     "axe on the page finds nothing",

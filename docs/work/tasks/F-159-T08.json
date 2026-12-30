@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-159-T08",
   "parent": "F-159",
-  "title": "Owner: allow Blueprints' bom_check on NERV-01 and ask what the AOS 5 v5.1 still lacks",
+  "title": "Owner: allow Misato two read tools, one command each, and ask her one question with each, 10 minutes",
   "goal": "Misato answers what a build still lacks",
   "status": "ready",
   "acceptance": [
@@ -31,6 +31,13 @@
       "pr": 2516,
       "train": 2529,
       "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
     }
   ],
   "validation": [
@@ -61,6 +68,10 @@
     {
       "pr": 3115,
       "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "areas": [

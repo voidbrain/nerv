@@ -2,7 +2,7 @@
   "version": 1,
   "id": "B-099-T03",
   "parent": "B-099",
-  "title": "Owner setup on NERV-01: the _nervjob user, the shared folder and the sudo rule",
+  "title": "Owner: paste three blocks in Terminal, with your password, 15 minutes: a user account for NERV's jobs",
   "goal": "The owner runs a copy-paste procedure once, with admin rights, and its expected result shows",
   "status": "planned",
   "acceptance": [
@@ -22,6 +22,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral repository-owned fixtures only; no credentials, model calls or external effects in tests.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "npm run check:work"
   ],
@@ -43,6 +52,10 @@
     {
       "pr": 3115,
       "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "areas": [

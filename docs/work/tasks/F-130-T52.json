@@ -2,13 +2,14 @@
   "version": 1,
   "id": "F-130-T52",
   "parent": "F-130",
-  "title": "🧑 Owner: a look at the CRT effect and at the header on the phone",
+  "title": "Owner: look at the dashboard, 10 minutes: the old-screen effect, the pilots, a model list",
   "goal": "The owner says whether the effect and the phone's header are to their taste",
   "status": "planned",
   "acceptance": [
     "The owner follows docs/acceptance/f130-t52-crt-look.md: the CRT in Eva, dark and light, and the full dashboard's header on their phone; ok, or what to change",
     "A change gets a step of its own. The end of the old dashboard (F-130-T13) does not wait for it",
-    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-phone; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f130-t52-crt-look.md"
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-phone; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f130-t52-crt-look.md",
+    "2026-12-30, the one look at the dashboard: what other steps asked about it is here. On the Mac: (1) the old-screen effect. (2) A pilot's card: its silhouette, and that it saves the names while the Models panel saves the model (F-109-T03, F-109-T04). (3) A list of models: its rows and the third way to sort, As listed (F-130-T25). (4) The bar with Commit after a card is moved in the Workshop (F-130-T23). On the phone: (5) the header"
   ],
   "dependsOn": [
     "F-130-T12"
@@ -20,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,7 +40,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-28. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerKind": "procedure",
     "ownerHours": 0.25
@@ -44,10 +54,36 @@
     {
       "pr": 3115,
       "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "areas": [
     "old-dashboard-migration"
   ],
-  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-phone"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-dashboard",
+  "relates": [
+    {
+      "step": "F-130-T23",
+      "kind": "supersedes",
+      "why": "looked at in the same sitting"
+    },
+    {
+      "step": "F-130-T25",
+      "kind": "supersedes",
+      "why": "looked at in the same sitting"
+    },
+    {
+      "step": "F-109-T04",
+      "kind": "supersedes",
+      "why": "looked at in the same sitting"
+    },
+    {
+      "step": "F-109-T03",
+      "kind": "supersedes",
+      "why": "its one question is asked in the same sitting"
+    }
+  ]
 }

@@ -100,36 +100,57 @@ I recommend **yes, as drawn**. About ten minutes together.
 
 ## Sittings
 
-The times are estimates. Answer with the sitting's name and what was different, for example `phone ok, 4 jumped`.
+The times are estimates. Answer with the sitting's name and what was different, for example `phone ok, 4 jumped`. What other steps asked about the same page or device is in here once.
+
+### Sitting: river
+
+About 50 minutes, on the Mac with the phone beside it.
+
+1. **How it moves:** on the iPhone, flick through the River while a train lands. Does it ever jump away? Scroll up into the past: does the orange line stay until you move? Open one batch: do the other queues stay still? (bricks:B-096-T03)
+2. **The River beside its drawing,** the last word on it: [Part B](river-live-checks.md#part-b). (F-181-T58)
+3. **Its landing area:** [Part C](river-live-checks.md#part-c), with this [picture of the coloured lines](../design/river-v2/side-by-side-2026-12-27-four-queues-en-dark-1440.png). (F-238-T06, which you answer here)
+4. **The line for queues that wait at 90%,** with Go on anyway, when one is there.
+5. **Two questions:** a session of yours whose steps are all done leaves the calendar: fine, or shall it stay? A blocker with an unknown prerequisite is amber: fine, or red?
+
+### Sitting: coding
+
+About 30 minutes, on the Mac. (F-174-T06)
+
+1. Put two terminals side by side, drag a file onto one, reload. [Page](f174-t06-terminals.md).
+2. The [three tries](coding-owner-checks.md). You have worked without the guard and in an own window since 29 December, so say only what is wrong there.
+3. The rules of the terminals, [section 2](../decisions/web-terminals.md): ok, or what to change?
+4. **Coding → Database:** save and remove one invented password. [Page](f174-t97-keychain.md).
+5. Windows that move over the whole page: fine? [Picture](../design/F-174-T75/built-side-1440.png).
+6. **A permission:** may the Git window bring `main` up to date in a project's own folder, only when nothing there would be lost? Until you say yes it refuses.
+
+### Sitting: dashboard
+
+About 10 minutes, on the Mac, then one look on the phone. (F-130-T52)
+
+1. **Old-screen effect and header:** two pictures and one look, on [this page](f130-t52-crt-look.md).
+2. **A pilot's card:** is the silhouette fine? The card saves the names and the Models panel saves the model: fine, or one button for both?
+3. **A list of models:** are its rows and the third way to sort, As listed, fine?
+4. **Workshop:** move a card. Is the bar with Commit fine?
 
 ### Sitting: phone
 
-About 45 minutes, mostly waiting.
+About 30 minutes, and one wait of half an hour.
 
-An agent first makes FPVBuddy open on the phone and checks that Grover answers. NERV is opened in Safari here, not installed: on the Mac `nerv open --phone --qr`, then scan it. Nobody has tried this on your phone yet; if it does not open, leave 1 and 2.
+An agent first makes FPVBuddy open on the phone and checks that Grover answers. NERV is opened in Safari here, not installed: on the Mac `nerv open --phone --qr`, then scan it. Nobody has tried this on your phone yet; if it does not open, leave what needs NERV on the phone.
 
-1. **Header and old-screen effect:** two pictures and one look, on [this page](f130-t52-crt-look.md). (F-130-T52)
-2. **River:** flick through it while a train lands. Does it ever jump away? (bricks:B-096-T03)
-3. **FPVBuddy:** open Batteries, one battery, Drones and Warehouse, switch EN and IT, then open it once in airplane mode. [Its page](https://github.com/voidbrain/FPVBuddy/blob/main/docs/acceptance/f-008-t08-phone-look.md). (fpvbuddy:F-007-T04, fpvbuddy:F-008-T08)
-4. **Grover:** add it to the Home Screen and open it once in airplane mode. Is the timed switch under a light or fan fine? Then turn on Setup → Notifications. (grover:F-019-T03, grover:B-040-T01)
-5. **Last, with no terminal open in NERV:** close Grover, type `nerv service stop` on the Mac, wait 31 minutes, then `nerv service start`. Did one notification come? (grover:F-008-T07)
+1. **FPVBuddy:** open Batteries, one battery, Drones and Warehouse, switch EN and IT, then open it once in airplane mode. [Its page](https://github.com/voidbrain/FPVBuddy/blob/main/docs/acceptance/f-008-t08-phone-look.md). (fpvbuddy:F-008-T08)
+2. **Grover:** add it to the Home Screen and open it once in airplane mode. Is the timed switch under a light or fan fine? Then turn on Setup → Notifications. (grover:F-019-T03)
+3. **Last, with no terminal open in NERV:** close Grover, type `nerv service stop` on the Mac, wait 31 minutes, then `nerv service start`. Did one notification come? (grover:F-019-T03)
 
 **After the one iPhone app is there** (not your turn before): trying it (F-130-T46), the [reminders](owner-sessions-2026-12-23.md#phone) in the way they reach you then (F-004-T10), and how it goes through an update (B-190-T02).
 
 ### Sitting: browser
 
-About 90 minutes, on the Mac.
+About 35 minutes, on the Mac.
 
-1. **Coding:** put two terminals side by side, drag a file onto one, reload. [Page](f174-t06-terminals.md). (F-174-T06)
-2. **Coding:** the [three tries](coding-owner-checks.md). You have worked without the guard and in an own window since 29 December, so say only what is wrong there. (F-174-T90)
-3. **Coding → Database:** save and remove one invented password. [Page](f174-t97-keychain.md). (F-174-T97)
-4. **River:** scroll up into the past. Does the orange line stay until you move? (bricks:B-096-T02)
-5. **River:** open one batch. Do the other queues stay still? (bricks:F-033-T67)
-6. **River:** compare the landing area with its pictures. [Part C](river-live-checks.md#part-c). (F-238-T06) Then the whole River with its drawing, the last word on it, about 30 minutes: [Part B](river-live-checks.md#part-b). New since your answer to 2. (F-181-T58)
-7. **Apps:** open, stop and update the invented app, then remove it. [Page](f-265-t08-apps.md). (F-265-T08)
-8. **Safari, OpenBando:** save a bando and open Bandos. Does it name the seven days and "Back up all"? (openbando:F-100-T05)
-9. **OpenBando, demo flight:** pin three moments and correct one height. [Page](https://github.com/voidbrain/openbando/blob/main/docs/owner-checks.md#b-017-villetta-replay-pinned-to-the-video). (openbando:B-017-T01)
-10. **Grover → Setup → Nutrient colours:** give each tank its product's colour. (grover:F-017-T03)
+1. **Apps:** open, stop and update the invented app, then remove it. [Page](f-265-t08-apps.md). (F-265-T08)
+2. **OpenBando, demo flight:** pin three moments and correct one height. [Page](https://github.com/voidbrain/openbando/blob/main/docs/owner-checks.md#b-017-villetta-replay-pinned-to-the-video). (openbando:B-017-T01)
+3. **Grover → Setup → Nutrient colours:** give each tank its product's colour. (grover:F-017-T03)
 
 ### Sitting: terminal
 
@@ -146,10 +167,16 @@ About 60 minutes, on the Mac, with your password and an external disk.
 
 ### Sitting: mac app
 
-About 65 minutes, in a quiet room: the Mac app and your voice.
+About 45 minutes.
 
-1. **Mac app:** install the new build, then four checks. [Page](owner-sessions-2026-12-23.md#mac-app). Its log-out can be the one of sitting 3. (B-543-T02)
-2. **Voice:** say twelve sentences, press Review and never Confirm. [Page](f007-t05-voice-corpus-procedure.md). (F-007-T05)
+Install the new build, then four checks. [Page](owner-sessions-2026-12-23.md#mac-app). Its log-out can be the one of the terminal sitting. (B-543-T02)
+
+### Sitting: voice
+
+About 30 minutes, in a quiet room. (F-007-T05)
+
+1. Say twelve sentences, press Review and never Confirm. [Page](f007-t05-voice-corpus-procedure.md).
+2. On Home, cook one step by voice: "avanti", "ripeti" and a timer work with no tap. Any other sentence asks for your yes. Speak silences NERV's voice.
 
 ### Sitting: accounts
 
@@ -162,9 +189,9 @@ About 60 minutes: accounts and keys.
 
 ### Sitting: printer
 
-About 45 minutes: the printer and parts.
+About 35 minutes: the printer and parts.
 
-1. **Print one part** from chat. [Page](owner-sessions-2026-12-23.md#print-one). (F-121-T03)
+1. **At your next print from chat,** look at five things: the part is right and good; the checklist matches the printer; `stato stampante` gives the numbers on its screen; when NERV turned the part, the face it names lies on the plate; a print in PLA takes the spool that the card names. The last two may come at another print. [Page](owner-sessions-2026-12-23.md#print-one). (F-121-T03)
 2. **AOS 5 files:** tell an agent in Blueprints the folder with the soft parts you print for these drones. (blueprints:F-001-T09)
 3. **Spares:** tell an agent in FPVBuddy where your list is. It imports it and shows you the differences. (fpvbuddy:F-010-T09)
 
@@ -172,7 +199,7 @@ About 45 minutes: the printer and parts.
 
 About 15 minutes, one morning.
 
-Plan a session in the calendar's week, open Agenda, and ask Misato `cosa c'è oggi?`. [Page](forecast-and-agenda.md). (F-170-T05, F-171-T03)
+Plan a session in the calendar's week, open Agenda, and ask Misato `cosa c'è oggi?`. [Page](forecast-and-agenda.md). (F-170-T05)
 
 ## Not now
 
@@ -211,3 +238,12 @@ coordinator:F-056-T01 stood here by mistake. NERV's status first and a project o
 | blueprints:F-005-T06 | Looks up propellers, battery and board order in FPVBuddy, and motor positions in the frame's published data | A filled line with sources. You are asked only for what is missing |
 | openbando:F-025-T01 | Draws a proposal for the Fly checklist | One picture, and one yes or no |
 | bricks:F-050-T02 | Takes pictures of the trace draft, which nobody has seen in a browser yet | Pictures at two sizes, and one yes or no |
+
+### Read again on the same day
+
+98 were still marked as yours. Answered, proven by a test or a log, or overtaken: closed. Several looks at one page: one sitting above. Something a machine or another reader can do: an agent's step. 36 stay. Each step says in its own words why. New questions that are not in a sitting: [the iPhone app after seven days](../decisions/one-iphone-app.md#question-for-the-owner-the-seven-days) (F-130-T57), [Misato's daily work](../decisions/misato-daily-work.md#your-answer) (F-192-T10), and one night of 33 invented test questions on this Mac's own model ([F-120-T23](../work/tasks/F-120-T23.json)).
+
+Nine were first closed without your word, and you were asked about them the same day. Your answer: "yes, apart Linux in the browser / tell me".
+
+- **Yes, closed:** the size (F-164-T83) and the colours (F-164-T84) of the Workshop's cards, the starting values of a new queue (F-185-T10), its limit of drafts (F-185-T41), the notice for a new Claude model (F-259-T03), the swipe to approve (F-191-T10), two quick presses (B-599-T01) and the buttons of the Summary (F-166-T31). The last three were tried in a simulated phone only, and you were told so.
+- **Closed too:** Linux in the browser (F-174-T10). You heard what it is and said "close": it cannot reach your projects, and nothing is installed.

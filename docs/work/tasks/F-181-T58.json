@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-181-T58",
   "parent": "F-181",
-  "title": "Owner: final acceptance of the River against the approved mock (mock2-1440.png, mock2-390.png)",
+  "title": "Owner: compare the River with its drawings, on the Mac and the phone, 40 minutes",
   "goal": "Owner: final acceptance of the River against the approved mock (mock2-1440.png, mock2-390.png)",
   "status": "planned",
   "acceptance": [
@@ -12,7 +12,8 @@
     "Questions to answer at the same time: (a) the Workshop's icon row and the app header take about 115 px the mock has not (B-381, owner 2026-12-14): keep? (b) with done cards always folded on a stacked band, the River's Show done switch changes nothing there (F-181-T41): keep the switch, or hide it on the River? (c) the waiting PR chip shows a clock where the mock draws ⏳ (F-181-T46): fine?",
     "Answer in chat: \"River accepted\", or the zones that differ (each becomes a step)",
     "2026-12-22: two zones of mock2 are replaced by newer approved drawings and are not compared here: Landing by matrix-1440.png (F-238-T06), and the right column (Run, calendar, Planned, Unplanned) by panels-default-1440.png (F-261-T03)",
-    "2026-12-30: his turn now, because F-181-T56 is closed on his answer. Part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/river-live-checks.md#part-b"
+    "2026-12-30: his turn now, because F-181-T56 is closed on his answer. Part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/river-live-checks.md#part-b",
+    "2026-12-30, the one look at the River: what other steps asked about it is here. (1) The landers and trains beside matrix-1440.png, compact-1440.png and return-lines-1440.png (F-238-T06, docs/acceptance/river-live-checks.md, part C). (2) The coloured lines, in docs/design/river-v2/side-by-side-2026-12-27-four-queues-en-dark-1440.png (F-238-T11). (3) The line for queues that wait at 90%, with Go on anyway, when one is there (F-268-T08). (4) A session of the owner whose steps are all done leaves the calendar: fine, or shall it stay (F-181-T38)? (5) A blocker with an unknown prerequisite is amber: fine, or red as first written (B-293-T01)?"
   ],
   "dependsOn": [
     "F-181-T13",
@@ -34,6 +35,15 @@
     "owner-release"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The owner answers in chat; the answer and its date go in this step and in F-181 notes"
   ],
@@ -42,11 +52,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h owner",
+    "estimate": "0.75 h owner",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-21",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.5,
+    "ownerHours": 0.75,
     "ownerKind": "procedure",
     "baselineAgentHours": 0,
     "estimateAgentHours": 0
@@ -67,7 +77,33 @@
     {
       "pr": 3115,
       "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
-  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-browser"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-river",
+  "relates": [
+    {
+      "step": "F-238-T11",
+      "kind": "supersedes",
+      "why": "its picture is looked at in the same sitting"
+    },
+    {
+      "step": "F-268-T08",
+      "kind": "supersedes",
+      "why": "the line is looked at in the same sitting"
+    },
+    {
+      "step": "F-181-T38",
+      "kind": "supersedes",
+      "why": "its one question is asked in the same sitting"
+    },
+    {
+      "step": "B-293-T01",
+      "kind": "supersedes",
+      "why": "its one question is asked in the same sitting"
+    }
+  ]
 }

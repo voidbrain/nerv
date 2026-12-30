@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-265-T08",
   "parent": "F-265",
-  "title": "Owner: open, stop and look from the phone",
+  "title": "Owner: open, stop and update an app from NERV, on the Mac and the phone, 15 minutes",
   "goal": "The owner uses the page with the stand-in app of NERV's own tests and with OpenBando",
   "status": "planned",
   "acceptance": [
@@ -26,6 +26,15 @@
     "owner-release"
   ],
   "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "Recorded in the record"
   ],
@@ -63,6 +72,10 @@
     {
       "pr": 3115,
       "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-browser"

@@ -3,7 +3,7 @@
   "parent": "F-007",
   "id": "F-007-T05",
   "status": "planned",
-  "title": "Owner: say the voice corpus into push-to-talk",
+  "title": "Owner: speak to NERV for 30 minutes in a quiet room: twelve sentences, then one step of a recipe",
   "goal": "Voice corpus evaluation run and report.",
   "capabilities": [
     "bounded-edit",
@@ -16,7 +16,8 @@
   "acceptance": [
     "Voice corpus evaluation run and report",
     "2026-12-21 (owner-step triage): kept as the owner's: the corpus measures real speech through the Mac's microphone, which an agent cannot give; category night-run corrected to owner-check (it is a 20-minute daytime procedure). The text baseline and the report are the agent's, in F-007-T10",
-    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-mac-app; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f007-t05-voice-corpus-procedure.md"
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-mac-app; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f007-t05-voice-corpus-procedure.md",
+    "2026-12-30, the one sitting with a real voice: after the twelve sentences, on Home, cook one step by voice (F-083-T08, B-605-T01). \"avanti\", \"ripeti\" and a timer work with no tap; any other sentence asks for the yes; Speak silences NERV's voice"
   ],
   "dependsOn": [
     "F-007-T04"
@@ -30,6 +31,15 @@
     "docs/**",
     "generated:backlog-views"
   ],
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "Directed regressions or recorded evidence for this slice; final required CI"
   ],
@@ -41,14 +51,14 @@
     "size": "small",
     "estimate": "0.5 h owner",
     "basis": "Split 2026-11-13 into one-actor steps (harness 8.10.0); hours unchanged in total. 2026-12-21: category corrected (owner-step triage).",
-    "reviewed": "2026-12-21",
+    "reviewed": "2026-12-30",
     "baselineDays": 0.5,
     "ownerHours": 0.5,
     "agentHours": 0,
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-mac-app",
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-voice",
   "areas": [
     "voice"
   ],
@@ -60,6 +70,22 @@
     {
       "pr": 3115,
       "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
+    }
+  ],
+  "relates": [
+    {
+      "step": "B-605-T01",
+      "kind": "supersedes",
+      "why": "tried with a real voice in the same sitting"
+    },
+    {
+      "step": "F-083-T08",
+      "kind": "supersedes",
+      "why": "tried with a real voice in the same sitting"
     }
   ]
 }

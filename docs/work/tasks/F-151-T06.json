@@ -15,10 +15,12 @@
     "2026-12-22, kept implemented (closing sweep #2390): left: the 3 nerv-chronicle cases are built (#1208) and still pending: the next owner-approved Gauntlet campaign runs them.",
     "2026-12-26, verified on main, kept implemented. Left: The owner approves a Gauntlet campaign that runs the three nerv-chronicle cases on the live local model.",
     "2026-12-27, read on main by a reader who did not build it, kept implemented. The three nerv-chronicle cases are in evals/gauntlet/nerv-chronicle-v1.json; evals/gauntlet/ledger.json has no run of them. Left: the owner approves a Gauntlet campaign that runs them on the live local model.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: may the three test questions about grounding run once on the local model of this Mac? Yes or no."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: may the three test questions about grounding run once on the local model of this Mac? Yes or no.",
+    "2026-12-30, not the owner's step any more: the question is asked once, in F-120-T23, with two other sets. After a yes an agent runs the three nerv-chronicle cases in that night and writes the results in the test ledger; a failed case becomes a step"
   ],
   "dependsOn": [
-    "F-151-T03"
+    "F-151-T03",
+    "F-120-T23"
   ],
   "resources": [
     "test/**",
@@ -42,14 +44,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
+    "estimate": "0.25 h agent",
     "basis": "Estimated 2026-11-26: two cases and one thin-day case on the existing format. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0,
+    "agentHours": 0.25,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
-    "ownerHours": 0.25,
-    "ownerKind": "decision"
+    "ownerHours": 0
   },
   "category": "evaluation",
   "prs": [
@@ -70,10 +71,13 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "an agent's step now"
     }
   ],
   "areas": [
     "assistant-skills"
-  ],
-  "ownerLink": "docs/work/records/F-151.md"
+  ]
 }

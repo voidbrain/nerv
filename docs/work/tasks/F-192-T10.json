@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-192-T10",
   "parent": "F-192",
-  "title": "Owner: Misato for the daily work, with your subscription, and the terminal only when you want it",
+  "title": "Owner: read one page, 10 minutes: Misato does the daily work with your Claude subscription. Yes, or what to change",
   "goal": "The way from the terminal to Misato is decided before anything is built",
   "status": "planned",
   "acceptance": [
@@ -18,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -38,6 +47,10 @@
     {
       "pr": 3115,
       "note": "planned"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "areas": [
