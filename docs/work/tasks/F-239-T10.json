@@ -39,7 +39,12 @@
     "baselineAgentHours": 3
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3197,
+      "note": "the 28 steps of the clean-up name their files"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
