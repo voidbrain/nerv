@@ -4,7 +4,7 @@
   "parent": "F-142",
   "title": "Local vision route: send images to the local model only",
   "goal": "A chat turn with an image is answered by the local vision model, never by a cloud route",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
@@ -41,7 +41,7 @@
   "effort": {
     "size": "medium",
     "estimate": "1.25 h agent",
-    "basis": "Estimated 2026-11-26: one adapter change, a capability flag and provider-spy tests. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "basis": "Estimated 2026-11-26: one adapter change, a capability flag and provider-spy tests. Not a measurement. Closed 2026-12-30. No actual: verified on main by a records-only job, no build time measured. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
     "reviewed": "2026-12-10",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
