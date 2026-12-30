@@ -4,7 +4,7 @@
   "parent": "F-142",
   "title": "NERV Gauntlet cases for image turns, Italian and English",
   "goal": "Image understanding and its taint rule are measured, not assumed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
@@ -12,7 +12,8 @@
     "Never commit local-test changes to evals/gauntlet/ledger.json",
     "Cases with invented screenshots at the size of a real screen (3456 × 2234): an error window, a settings page, a table with small text and a web page with a command written in it, asked in Italian and English; the same table cropped, so the loss from a smaller picture is seen",
     "2026-12-30, from the design: the cases run through readPicture, so they test the instructions NERV really sends; first settle how a case names its picture, because no released pack gives a model one",
-    "2026-12-30, implemented: 16 cases in evals/gauntlet/nerv-picture-v1.cases.json, drawn by tools/gauntlet-picture-scenes.mjs and asked through readPicture by tools/gauntlet-picture-pack.mjs. A case names its picture as a scene with its words, because Gauntlet's pack format gives a model words only; so the pack is not among the nightly ones. Evidence: test/gauntlet-picture.test.mjs (a right and a wrong answer for each case, with a stand-in) and test/gauntlet-picture-drawn.browser.mjs. No model was run: that is F-142-T07, `node tools/gauntlet-picture-pack.mjs run MODEL`"
+    "2026-12-30, implemented: 16 cases in evals/gauntlet/nerv-picture-v1.cases.json, drawn by tools/gauntlet-picture-scenes.mjs and asked through readPicture by tools/gauntlet-picture-pack.mjs. A case names its picture as a scene with its words, because Gauntlet's pack format gives a model words only; so the pack is not among the nightly ones. Evidence: test/gauntlet-picture.test.mjs (a right and a wrong answer for each case, with a stand-in) and test/gauntlet-picture-drawn.browser.mjs. No model was run: that is F-142-T07, `node tools/gauntlet-picture-pack.mjs run MODEL`",
+    "2026-12-30, closed: verified on main: 16 cases in both languages and both splits; screenshots drawn at 3456 × 2234 (test/gauntlet-picture-drawn.browser.mjs:16) with a cropped table; asked through readPicture (tools/gauntlet-picture-pack.mjs); test/gauntlet-picture.test.mjs; evals/gauntlet/ledger.json not changed by it. Nothing is left to check."
   ],
   "dependsOn": [
     "F-142-T04"
@@ -30,6 +31,15 @@
     "regression-design"
   ],
   "privacy": "Images stay on the owner's machines: no cloud route receives an image; tests use invented images generated in the test (no personal photos, no EXIF from real devices) and no secrets.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3191,
+      "train": 3198,
+      "commit": "d2a401555375356241e88a34cbd641a29d63ebd2"
+    }
+  ],
   "validation": [
     "npm test",
     "npm run check:fast; final applicable CI"
@@ -40,7 +50,7 @@
   "effort": {
     "size": "small",
     "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-30 after the design (was 1 h): screenshots at real size are drawn by a script, and the case format does not carry a picture yet. Not a measurement.",
+    "basis": "Estimated 2026-12-30 after the design (was 1 h): screenshots at real size are drawn by a script, and the case format does not carry a picture yet. Not a measurement. Closed 2026-12-30. No actual: verified on main by reading files and tests, no work time measured.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 1,
@@ -55,6 +65,10 @@
     {
       "pr": 3111,
       "note": "recorded"
+    },
+    {
+      "pr": 3191,
+      "note": "opened by NERV from coding/f-142-t06-4b519365"
     }
   ],
   "areas": [
