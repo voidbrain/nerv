@@ -8,7 +8,8 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { KeeperStore, type Found, type KeeperScope, type Reading } from './keeper.ts';
-import { HourlyLook, KeeperProofs, type LookView } from './keeper-proofs.ts';
+import { HourlyLook, KeeperProofs } from './keeper-proofs.ts';
+import type { RunState, UnitView, UpdateRun } from './looks-view.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { DEFAULT_UPDATE_SCHEDULE, isQuietHour, type AutoUpdatePolicy } from './update-policy.ts';
 import { localParts } from './update-scheduler.ts';
@@ -58,34 +59,6 @@ export interface UpdaterSources {
   notify(message: string, level: NoticeLevel): void;
 }
 
-type RunState = 'updating' | 'looking' | 'back' | 'done' | 'undone' | 'failed';
-export interface UpdateRun {
-  id: number;
-  unit: string;
-  from: string;
-  to: string;
-  state: RunState;
-  at: string;
-  /** When the new commit was first seen to run. */
-  arrived: string | null;
-  ended: string | null;
-  /** What did not work. */
-  why: string | null;
-}
-export interface UnitView {
-  id: string;
-  name: string;
-  running: string | null;
-  newest: string | null;
-  /** Since when main has newer code that passed. */
-  behind: string | null;
-  allowed: boolean;
-  /** Whether the owner can start its update from the page. */
-  startable: boolean;
-  hold: string | null;
-  look: LookView;
-  last: (UpdateRun & { proven: boolean }) | null;
-}
 /** What a look read of a unit: the proof, read again at the next look. */
 interface Read {
   name: string;

@@ -1,4 +1,4 @@
-import type { UpdateRun } from '../../src/updater-role.ts';
+import type { UpdateRun } from '../../src/looks-view.ts';
 
 /** F-256-T18: the words of the versions that run, on the Health card. */
 export interface VersionsWords {

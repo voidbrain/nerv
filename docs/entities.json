@@ -4265,8 +4265,6 @@
       "file": "src/updater-role.ts",
       "names": [
         "Unit",
-        "UnitView",
-        "UpdateRun",
         "Updater"
       ]
     },
