@@ -195,12 +195,30 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
     const mouse = (/** @type {string} */ type, /** @type {number} */ y) =>
       page('Input.dispatchMouseEvent', { type, x: thumb.x, y, button: 'left', buttons: 1, clickCount: 1 });
     await mouse('mousePressed', thumb.y);
-    await mouse('mouseMoved', thumb.y + by / 10);
-    await mouse('mouseMoved', thumb.y + by);
-    await mouse('mouseReleased', thumb.y + by);
+    // In steps, a drawn frame between them, and inside the page: Chrome drops a jump, and what lies at the edge or past it.
+    const end = Math.min(Math.max(thumb.y + by, 8), (await evaluate('innerHeight')) - 8);
+    for (let step = 1; step <= 12; step++) {
+      await mouse('mouseMoved', thumb.y + ((end - thumb.y) * step) / 12);
+      await evaluate('new Promise((done) => requestAnimationFrame(() => done()))');
+    }
+    await mouse('mouseReleased', end);
   };
-  await drag(4000);
-  await until(`document.querySelector('.xterm-rows').textContent.includes('line ${LINES} ')`, 5000);
+  /** Takes the bar until the page shows what it goes to; a hand that slipped takes it again. A dead bar never gets there. */
+  const dragUntil = async (/** @type {number} */ by, /** @type {string} */ there) => {
+    for (let k = 0; k < 3; k++) {
+      await drag(by);
+      if (
+        await until(there, 2000).then(
+          () => true,
+          () => false,
+        )
+      )
+        return;
+    }
+  };
+  const atEnd = `document.querySelector('.xterm-rows').textContent.includes('line ${LINES} ')`;
+  await dragUntil(4000, atEnd);
+  assert.ok(await evaluate(atEnd), `the bar goes to the last line, ${where}`);
   const last = await evaluate(FIRST);
   await page('Input.dispatchMouseEvent', {
     type: 'mouseWheel',
@@ -209,8 +227,7 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
     deltaY: -300,
   });
   await until(`${FIRST} !== ${JSON.stringify(last)}`, 5000);
-  await drag(-4000);
-  await until(`${FIRST} === 'ready> line 1 of the talk'`, 5000).catch(() => {});
+  await dragUntil(-4000, `${FIRST} === 'ready> line 1 of the talk'`);
   assert.equal(await evaluate(FIRST), 'ready> line 1 of the talk', `the bar goes to the first line, ${where}`);
   assert.deepEqual(await evaluate(SCROLLERS), one, `one bar after scrolling, ${where}`);
 }
