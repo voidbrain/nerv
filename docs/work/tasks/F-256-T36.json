@@ -17,7 +17,7 @@
   "id": "F-256-T36",
   "title": "The end of a lander that cannot be written does not end the scheduler",
   "goal": "A file that cannot be read for a moment stops one landing, not NERV's timers",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Found by a fresh reader of the joined roles, 2026-12-30, and on main too: the end of a lander's process is handled with no catch, so a config.json that cannot be read at that moment ends the scheduler",
     "The error is caught and logged with the project's name, and the lander's next round goes on",
@@ -34,9 +34,9 @@
   "category": "code",
   "effort": {
     "size": "small",
-    "estimate": "0 h agent",
-    "basis": "Built on 2026-12-30. Not a measurement.",
+    "estimate": "0.25 h agent",
+    "basis": "Built on 2026-12-30; left: a second reader and its pull request, which sets it to implemented. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0
+    "agentHours": 0.25
   }
 }

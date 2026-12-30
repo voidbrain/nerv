@@ -17,7 +17,7 @@
   "id": "F-256-T34",
   "title": "A good update is not taken back for a queue that stood still before it",
   "goal": "NERV stays on a version that works",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Found by a fresh reader of the joined roles, 2026-12-30: the look after an update counts every queue that stands still for no known reason, also one that already did before the update, so a good version goes back. First of the four steps F-256-T34 to T37",
     "Only a queue that became idle without an explanation since the look before the update counts",
@@ -34,9 +34,9 @@
   "category": "code",
   "effort": {
     "size": "small",
-    "estimate": "0 h agent",
-    "basis": "Built on 2026-12-30. Not a measurement.",
+    "estimate": "0.25 h agent",
+    "basis": "Built on 2026-12-30; left: a second reader and its pull request, which sets it to implemented. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0
+    "agentHours": 0.25
   }
 }
