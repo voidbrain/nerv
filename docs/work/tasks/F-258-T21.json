@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-258-T21",
+  "parent": "F-258",
+  "title": "A job asks who uses a function and which tests touch it, and gets lines in place of whole files",
+  "goal": "A job asks who uses a function and which tests touch it, and gets lines in place of whole files",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30, with a link to Google's Spanner code graph (up to 50% fewer tokens, by Google's own tests). Not taken over: it needs a paid database at Google, and its free local edition ends after 90 days",
+    "Measured 2026-12-30 on 120 job records of the last 7 days: reading files is 20% of the calls and 54% of the text that tools give back; searching 17% and 8%. 50 of the 120 jobs used the code map",
+    "npm run code:map answers two more questions from the code as it stands, with the TypeScript that is already installed: who uses this name (file, line, the function around it), and which tests reach it. No service, no index that can be old, no new dependency; an answer in under 10 s on this repository",
+    "The answer is short: at most 60 lines, and it says how many it left out. A name it cannot find, or a dynamic use it cannot see, is said, never an empty list",
+    "The start text of a job names it in one line, for a change to a function that others use",
+    "Tried before it is kept: ten steps of like size with it and ten without, by the same model; the tokens of each, and whether the review found a forgotten caller. Without at least 15% fewer tokens it is taken out again",
+    "If it stays, it moves to the harness for every project"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/code-map.mjs",
+    "test/code-map.test.mjs",
+    "src/job-commands.ts",
+    "docs/work/records/F-258.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
