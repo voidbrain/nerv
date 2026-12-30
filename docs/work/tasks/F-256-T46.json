@@ -42,5 +42,10 @@
     "agentHours": 6,
     "ownerHours": 0
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 3122,
+      "note": "planned"
+    }
+  ]
 }
