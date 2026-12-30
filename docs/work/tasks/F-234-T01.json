@@ -4,10 +4,11 @@
   "parent": "F-234",
   "title": "Design note: sandbox and permission rules for MCP App pages, with a fresh-context review",
   "goal": "Design note: sandbox and permission rules for MCP App pages, with a fresh-context review",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "NERV shows an MCP App page a tool returns in a sandboxed frame in chat and in quick commands (F-131), with a permission and size policy; Bricks genUI surfaces stay for native cards, MCP Apps are for rich views Bricks lacks (the owner asked whether this connects to genUI: it complements it, one card per surface kind, no copy of either); tests across the renderer and the chat and quick-command wiring; a Gauntlet or browser check.",
-    "2026-12-28, Design note docs/design/F-234-T01.md with its fresh-context review docs/reviews/F-234-design-review.md: page served from a one-time NERV route with a CSP header and sandbox (opaque origin), postMessage and tool-gate rules, size limits, genUI complement rule, tests T02 to T04 build to. Two owner questions (per-server switch, read-only page calls) default to the safe side. 0 h remain on this step. Branch coding/job-f-234-t01-f3a5f0e9."
+    "2026-12-28, Design note docs/design/F-234-T01.md with its fresh-context review docs/reviews/F-234-design-review.md: page served from a one-time NERV route with a CSP header and sandbox (opaque origin), postMessage and tool-gate rules, size limits, genUI complement rule, tests T02 to T04 build to. Two owner questions (per-server switch, read-only page calls) default to the safe side. 0 h remain on this step. Branch coding/job-f-234-t01-f3a5f0e9.",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: docs/design/F-234-T01.md holds the rules (sandbox, policy, size, one card per kind) and docs/reviews/F-234-design-review.md the review in a fresh context. Building it is F-234-T02 to T04, the owner's reading F-234-T05."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

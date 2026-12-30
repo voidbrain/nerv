@@ -4,13 +4,14 @@
   "parent": "F-137",
   "title": "Prune each table to its agreed limit",
   "goal": "A daily prune keeps each table within its limit, with a test per table",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "A failing-first test per table with a fake clock",
     "A verified snapshot comes first, then the prune, every night (changed 2026-12-27, see the record: it was \"the prune runs before the nightly snapshot\")",
     "Rows a running job still needs are kept until the job ends",
     "2026-12-27, implemented on branch coding/f-137-t03-14e92c0b: src/retention.ts prunes the 20 rules of option A (test/retention.test.ts, fake clock, one test per table group); startSnapshots runs it after the snapshot (test/snapshots.test.ts). Not done, left open for a later step: worker_jobs and session_limit_targets (no end time to age them by), the log, recordings and print files (home folder files, not tables)",
-    "2026-12-27, reviewed with changes (#2882): every table that names a pruned row is handled and a test reads the schema for it; uncertain and running jobs and blocked runs stay; text from outside stays outside after blanking; a failed request without its values is not sent again; the Chronicle keeps its first entries; the first prune has its own snapshot and logs its counts; a standby base follows without a new seed; no hold of the service over about a second"
+    "2026-12-27, reviewed with changes (#2882): every table that names a pruned row is handled and a test reads the schema for it; uncertain and running jobs and blocked runs stay; text from outside stays outside after blanking; a failed request without its values is not sent again; the Chronicle keeps its first entries; the first prune has its own snapshot and logs its counts; a standby base follows without a new seed; no hold of the service over about a second",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: worker_jobs and session_limit_targets are not pruned at 30 days; the owner's option A of 2026-12-09 names both, and no other step has them. The rest passes (test/retention.test.ts, test/snapshots.test.ts, test/retention-effects.test.ts)."
   ],
   "dependsOn": [
     "F-137-T02"
@@ -47,10 +48,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-26: the report sizes prune and forget at 5 h together. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0,
+    "estimate": "1 h agent remaining",
+    "basis": "Estimated 2026-11-26: the report sizes prune and forget at 5 h together. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. What is left estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2
   },

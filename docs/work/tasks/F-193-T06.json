@@ -4,14 +4,15 @@
   "parent": "F-193",
   "title": "Blocked pieces reach the owner; resume or cancel the run",
   "goal": "Blocked pieces reach the owner; resume or cancel the run",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "owner_decision_required, review_budget_exhausted, uncertain_effect and interrupted_during_mutation each reach the owner once as a card with the piece, its last diff or output and the reviewer's notes; the owner resumes the piece, cancels it or cancels the run",
     "Tests failing first; Italian and English",
     "2026-12-22: built on #2368's branch after #2367 has landed with F-193-T04 and F-193-T13, and before F-193-T05; #2368 stays a draft until then. Resume continues the run through the service's runner, and resuming a piece blocked as uncertain_effect first clears its items' uncertain mark in the runner's lock manager, so it does not block again with a second card (tests failing first).",
     "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move.",
     "2026-12-28, implemented (#2368): a stopped part of a plan (also one stopped at a limit) is one inbox question with three choices, in the chat with Misato on Home and on the Dashboard, named in Needs you, and with buttons in Telegram, in the owner's language (src/plan-cards.ts). The table orchestration_owner_cards remembers what was asked and settled across a restart. The answer goes through OrchestrationRunner.decide. Left: a person sees one with a real plan, which F-193-T05 starts",
-    "2026-12-28, test only: the question the phone did not open was looked for after deleting a row that a slow bot had not caused yet; the test waits for that row now, and three tests of test/push-first.test.ts and test/push-first-briefs.test.ts wait for Telegram's record in the same way"
+    "2026-12-28, test only: the question the phone did not open was looked for after deleting a row that a slow bot had not caused yet; the test waits for that row now, and three tests of test/push-first.test.ts and test/push-first-briefs.test.ts wait for Telegram's record in the same way",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/orchestration-owner-cards.test.ts (9), orchestration-owner-decision, plan-cards (9), plan-answers (11) and telegram-question (5) pass, run by this reader: each reason reaches the owner once with its output and notes; resume, cancel the piece and cancel the run; both languages."
   ],
   "dependsOn": [
     "F-193-T03",
@@ -49,8 +50,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-28",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2

@@ -15,7 +15,8 @@
     "2026-12-06, kept implemented (batch closing sweep): the owner judges the new colours (taste), and the charts' part waits on F-164-T85",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
     "2026-12-26, read on main: the step stays open. Left: Look at the treemap on the live Workshop and judge the colours.",
-    "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: each project's box in its colour, inside a project each box in its area's colour, dark and light, as accepted. Left, the owner: are these colours right? Pictures: docs/evaluations/2026-12-27-look-checks/README.md"
+    "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: each project's box in its colour, inside a project each box in its area's colour, dark and light, as accepted. Left, the owner: are these colours right? Pictures: docs/evaluations/2026-12-27-look-checks/README.md",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: are the colours of the Treemap right? Yes or no."
   ],
   "dependsOn": [
     "F-164-T85"
@@ -42,13 +43,14 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-06",
-    "agentHours": 2,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
-    "ownerHours": 0
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "areas": [
@@ -63,5 +65,6 @@
       "pr": 2923,
       "note": "joined"
     }
-  ]
+  ],
+  "ownerLink": "docs/evaluations/2026-12-27-look-checks/README.md"
 }

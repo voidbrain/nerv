@@ -14,7 +14,8 @@
     "2026-12-06, kept implemented (batch closing sweep): the live coordinator does not serve review runs yet (its service needs the update), and there is no token data yet (F-166-T21)",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the live Coordinator serves no review runs yet and there is no token data (F-166-T21)",
     "2026-12-22, kept implemented (closing sweep #2390): left: a live look: whether the running Coordinator now serves review runs, so an accepted result shows its effect; token figures wait on F-166-T22.",
-    "2026-12-26, read on main: the step stays open. Left: Open a project's review on the live Summary, accept a finding with a measure and see that the next run shows worked, no change or worse."
+    "2026-12-26, read on main: the step stays open. Left: Open a project's review on the live Summary, accept a finding with a measure and see that the next run shows worked, no change or worse.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: open the review of a project on the Summary and accept one result with what it should improve. After that review runs again, does the page say worked, no change or worse? No result has been accepted yet, so nobody has seen it."
   ],
   "resources": [
     "src/**",
@@ -34,13 +35,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 2,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
-    "ownerHours": 0
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "dependsOn": [
@@ -62,5 +64,6 @@
   ],
   "areas": [
     "backlog-integration"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-166.md"
 }

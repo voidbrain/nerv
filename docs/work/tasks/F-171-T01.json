@@ -4,7 +4,7 @@
   "parent": "F-171",
   "title": "Agenda data: today's to-dos, done, in progress, next",
   "goal": "One answer for \"what about today\"",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners",
     "Built from the live index (work_stats, waiting_on_me, merged PRs today), NERV's jobs and nights, and the forecast when F-170 exists; a read tool for Misato; tests with invented data",
@@ -13,7 +13,8 @@
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live index; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): nights and the forecast now exist but do not feed the agenda yet; the read tool is F-171-T04",
     "2026-12-22, kept implemented (closing sweep #2390): left: nights and the forecast still do not feed the agenda (src/agenda.ts), though both exist now.",
-    "2026-12-26, read on main: the step stays open. Left: Nights and the forecast still do not feed the agenda."
+    "2026-12-26, read on main: the step stays open. Left: Nights and the forecast still do not feed the agenda.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: NERV's nights and the forecast do not feed the agenda (src/agenda.ts), which the second line asks for."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 2,
+    "estimate": "1 h agent remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. What is left estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

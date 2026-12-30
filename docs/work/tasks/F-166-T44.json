@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "An area several projects share is one card in the Workshop's areas panel",
   "goal": "The owner sees each area once, with its totals, and picks it whole",
-  "status": "implemented",
+  "status": "closed",
   "dependsOn": [],
   "areas": [
     "workshop-and-planning"
@@ -41,13 +41,14 @@
     "Areas with the same ID and title in several projects are one card with the projects' names and the summed counts and hours; hover, click and Shift act on all its parts",
     "An ID or a title that only looks the same stays apart",
     "Owner 2026-12-29, with a picture: the first area stood there twice, once for the harness and once for NERV",
-    "Test: test/workshop-areas.test.ts; in a browser test/workshop-area-pick.browser.mjs"
+    "Test: test/workshop-areas.test.ts; in a browser test/workshop-area-pick.browser.mjs",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/workshop-areas.test.ts (15) passes, run by this reader: one card for the same ID and title, apart when only one of them is the same; test/workshop-area-pick.browser.mjs shows the click on all its parts. Browser tests were read, not run; they are green in CI run 52652589620 of the same tree."
   ],
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-29 at agent speed.",
-    "reviewed": "2026-12-29",
+    "basis": "Built 2026-12-29 at agent speed. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "prs": [

@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 1 | 5 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 4 | 5 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -22399,6 +22399,116 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-28 |
 | Verification | Pending |
 | Reviewed | 2026-12-28 |
+
+</details>
+
+---
+
+## Closed 2026-12-30
+
+### F-205
+
+**Expand all and Collapse all act on groups in every view**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11 in chat: Collapse all hides results ('+ 1357 more' in the Graph) instead of folding groups; the owner wants groups folded and opened, the same in every view, disabled where it makes no sense |
+| **Reproduce** | Workshop, Graph, Collapse all: a window of 10 steps and a '+ N more' block; Timeline: area rows do not fold |
+| **Check** | Collapse all and Expand all fold and open the groups of every view; no result is hidden; disabled in place where a view has no groups |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree. 2026-12-10: opened; first step F-205-T01. 2026-12-15 (Queue W1, branch queue/w1-1215): F-205-T01 skipped: the Graph view is drawn by 🧱 Bricks bx-work-graph, which cannot fold an area (recorded as 🧱 Bricks:F-017-T28, branch records/f017-t28-graph-area-fold, PR left to the coordinator), and the Timeline's area rows are F-170-T11, still planned. F-205-T01 now depends on both; the other views (Tree, List, Summary, Backlog) wait with them so Collapse all and Expand all change in one step. 2026-12-27 (branch f-205-pages): F-205-T01 and F-205-T02 built together, since the window of 10 and its folded blocks were one mechanism. Every step has its place in the Graph, List and Kanban from the start and only the pages of 50 around the screen are drawn, so nothing jumps and the end of the order costs no more than its start. 2026-12-27, after the review of F-205-T02: the card with the focus stays drawn when the pointer passes over another; the line that says what is drawn is there in the Tree and the Backlog too, and counts folded steps apart; a link to a step that is not in the view says so and never jumps later; a refresh that takes steps away above leaves the cards where they were on screen; arrow keys walk over folded areas.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### F-226
+
+**nerv update drains coding jobs instead of refusing while any runs**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14 in chat, after nerv update refused with 'Coding-agent (EVA) jobs are running': "this means i can never update while agents running? this can be days potentially". Since B-270-T01 (owner 2026-12-09, "Wait for the jobs") an update is refused while any coding job runs; with API jobs started back to back, and lanes (F-223) and queue runners (F-185-T04) starting jobs by themselves, there may never be a moment with no job. |
+| **Reproduce** | Start a coding job, then run nerv update: it refuses at once and names the job; jobs started back to back leave no moment to update |
+| **Check** | nerv update puts NERV in draining: no new coding job starts (EvaJobs.begin refuses, an approval of a job card stays pending), the running ones finish within their time limit, then the update runs and NERV starts jobs again; it never kills running agent work; the CLI names the jobs and the latest time it waits, can run in the background (--background) and the drain can be cancelled (--cancel-drain); the Health page shows the drain as the updater's step; tests across the lifecycle and the job start gate |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree. 2026-12-14: opened; first step F-226-T01. 2026-12-14: F-226-T01 implemented in #1671; F-226-T02 recorded (Telegram notice; lifecycle stop, uninstall and nerv service stop drain). 2026-12-14, decision (owner, chat, on a card approved during a drain expiring after its usual hour): "leave 1h". Cards keep their 1-hour expiry while NERV drains. 2026-12-14: F-226-T02 implemented in #1684 (stacked on #1671); F-226-T03 recorded (nerv service move and kaji promote drain). 2026-12-14: F-226-T03 implemented in #1688 (stacked on #1671): nerv service move and kaji promote drain.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### F-231
+
+**Reconcile Harness 14.2.1 -> 14.2.2**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | Harness v14.2.2 (2026-12-14) is a patch, released at agent speed: the copied tools/merge-when-green.mjs regenerates the archive recap in a merge train (B-177, which broke Bricks train #384) and, in an Angular project, tools/check-conventions.mjs skips files git ignores (B-176). This repository is on 14.2.1 |
+| **Reproduce** | node tools/check-harness.mjs lists the copied files to update |
+| **Check** | check-harness --strict matches v14.2.2; checks and CI green |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test named in the step; CI run 52652589620 is green on the same tree. 2026-12-14: opened; first step F-231-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 

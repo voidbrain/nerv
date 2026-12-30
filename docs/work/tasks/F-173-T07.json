@@ -4,13 +4,14 @@
   "parent": "F-173",
   "title": "merge-when-green waits on PR thread events instead of polling GitHub",
   "goal": "One PR poller in NERV; the lander reads its events",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "tools/merge-when-green.mjs asks the service (an RPC or local endpoint) to watch its PRs and waits on their thread events; with the service down it falls back to its own poll and says so",
     "Found 2026-12-15 while implementing F-173-T03 (Queue CA): the threads exist, the lander still polls",
     "Tests committed failing first",
     "Owner 2026-12-21 in chat (option a): the service-event wait goes in the Harness template for every project, as an optional setting (🧰 Harness:F-160, landing.waitService); this step then turns it on for NERV through the harness reconcile and wires the service endpoint it needs, not a NERV-only fork of merge-when-green.mjs",
-    "2026-12-28, review of #2919: the lander reads GitHub itself after each wait, so the route can wake it and never land anything. Repaired, tests first: only a repository in codingRepos may be watched (the route takes no token, and each thread is read from GitHub until its PR ends), only JSON is taken, so no web page can ask (a text/plain POST was answered before), at most 8 waits at once, and a wait ends when the lander is gone; a refusal makes the lander poll. Known: the lander waits for --every (60 s) and NERV reads GitHub every 60 s, so it seldom lands sooner than by polling"
+    "2026-12-28, review of #2919: the lander reads GitHub itself after each wait, so the route can wake it and never land anything. Repaired, tests first: only a repository in codingRepos may be watched (the route takes no token, and each thread is read from GitHub until its PR ends), only JSON is taken, so no web page can ask (a text/plain POST was answered before), at most 8 waits at once, and a wait ends when the lander is gone; a refusal makes the lander poll. Known: the lander waits for --every (60 s) and NERV reads GitHub every 60 s, so it seldom lands sooner than by polling",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/pr-wait-service.test.ts (7) passes, run by this reader: the lander waits on the service, and falls back to its own poll and says so. landing.waitService is on in .harness.json."
   ],
   "dependsOn": [
     "F-173-T03",
@@ -38,9 +39,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. 2026-12-27: implemented (Queue Q-04): POST /api/pr-events/wait on the service, landing.waitService in .harness.json; tests first in test/pr-wait-service.test.ts.",
-    "reviewed": "2026-12-27",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. 2026-12-27: implemented (Queue Q-04): POST /api/pr-events/wait on the service, landing.waitService in .harness.json; tests first in test/pr-wait-service.test.ts. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",

@@ -15,7 +15,8 @@
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: look as, the owner accepts; manual: needs a live or visual check, or is a sweep/record step with open work",
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner accepts the Order tab and Arrange lists in Simple and Eva.",
     "2026-12-26, read on main: the step stays open. Left: Look at the Order tab and Arrange lists in Simple and Eva and accept how they look.",
-    "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: the Arrange lists and the Order tab take the theme's colours in Simple and Eva; how they looked before was not built again to compare. Left, the owner: do you accept how these lists look? Pictures: docs/evaluations/2026-12-27-look-checks/README.md"
+    "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: the Arrange lists and the Order tab take the theme's colours in Simple and Eva; how they looked before was not built again to compare. Left, the owner: do you accept how these lists look? Pictures: docs/evaluations/2026-12-27-look-checks/README.md",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: do you accept how the lists of Arrange and the Order tab look in these pictures? Yes or no."
   ],
   "dependsOn": [
     "F-130-T18",
@@ -47,12 +48,14 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-02 from F-130-T18: the bricks components differ in tokens and DOM from the local copies, so each needs a token map and a visual check. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 1,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 3
+    "estimateAgentHours": 3,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -81,5 +84,6 @@
   ],
   "externalMet": [
     "bricks:F-022-T02"
-  ]
+  ],
+  "ownerLink": "docs/evaluations/2026-12-27-look-checks/README.md"
 }

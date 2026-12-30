@@ -4,13 +4,14 @@
   "parent": "F-198",
   "title": "Summary areas table: sorted by a value or a name, the areas are one list over all macro-areas",
   "goal": "Sorted by Forecast end, the table reads from the first end to the last",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-28, with a picture of the table sorted by Forecast end that read February, mid Jan, mid Jan, late Jan, February, … March, early Jan, … Q2 2027: the areas were sorted inside each macro-area. This changes F-198-T05's acceptance",
     "Sorted by Forecast start, Forecast end, %, Hours left, Done or Area, the areas stand in one list over all macro-areas, in that order both ways, without the subtotal rows; the Macro-area column names each one's group. Sorted by Macro-area, or not sorted, the groups with their subtotals as before",
     "The sort goes by the day of the forecast, not by its coarse words; an area whose end nobody can tell goes last both ways",
     "A browser test failing first, in English and Italian",
-    "2026-12-28, implemented (src/area-sort.ts, web/src/summary-panel.ts). Assumption, cheap to undo: Project sorts as one list too, because the subtotal rows have no project and stood all together at one end. Order, going up or down, keeps the groups"
+    "2026-12-28, implemented (src/area-sort.ts, web/src/summary-panel.ts). Assumption, cheap to undo: Project sorts as one list too, because the subtotal rows have no project and stood all together at one end. Order, going up or down, keeps the groups",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: src/area-sort.ts sorts the areas as one list, by the day and with an unknown end last both ways; test/workshop-summary-areas.browser.mjs shows it in both languages. Browser tests were read, not run; they are green in CI run 52652589620 of the same tree."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,8 +30,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-28 at agent speed.",
-    "reviewed": "2026-12-28",
+    "basis": "Built 2026-12-28 at agent speed. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",

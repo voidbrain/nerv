@@ -4,10 +4,11 @@
   "parent": "F-174",
   "title": "Database window: the waiting resumes are shown without their session",
   "goal": "The same value is closed in every table that holds it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found in the review of #2895 (2026-12-27): `session_limit_targets` and `session_pauses` close the session's ID, and `resume_intents` holds it in four columns with ordinary names: target_id, target_fingerprint, permission_scope and outcome_json. The test of F-174-T86 goes by names and cannot find them",
-    "The four columns are in src/closed-columns.ts, listed by hand; the other columns of the table stay readable. Failing test first (test/database.test.ts)"
+    "The four columns are in src/closed-columns.ts, listed by hand; the other columns of the table stay readable. Failing test first (test/database.test.ts)",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/database.test.ts (31) passes, run by this reader: the four columns of resume_intents are closed by src/closed-columns.ts and the others stay readable."
   ],
   "dependsOn": [
     "F-272-T04"
@@ -30,8 +31,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Implemented 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "basis": "Implemented 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",

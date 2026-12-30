@@ -4,9 +4,10 @@
   "parent": "F-241",
   "title": "An APPROVE stays valid when the only later commits are merges from main",
   "goal": "An APPROVE stays valid when the only later commits are merges from main",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Owner decision F-241-T04: the review state of a PR counts an APPROVE on an earlier head as current when every later commit is a merge of main with no other change; any other commit makes it outdated; tests for both cases"
+    "Owner decision F-241-T04: the review state of a PR counts an APPROVE on an earlier head as current when every later commit is a merge of main with no other change; any other commit makes it outdated; tests for both cases",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/review-state.test.ts passes, run by this reader: an approval holds when every later commit is a merge of main and the PR changes the same lines; any other commit, a conflict solved by hand or no answer makes it out of date."
   ],
   "dependsOn": [
     "F-241-T02",
@@ -36,9 +37,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",

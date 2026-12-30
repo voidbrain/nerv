@@ -12,7 +12,8 @@
     "Below 720 px nothing changes. What Bricks' window layout lacks is built there first",
     "English and Italian, browser test with axe, a failing test first",
     "2026-12-26, read on main: the step stays open. Left: The drawing for the owner's look, asked for first, is not in the repository and no answer from the owner is recorded.",
-    "2026-12-27, kept implemented: the page as built, docs/design/F-174-T75/built-side-1440.png and built-dragged-1440.png, a window over the launch buttons. Left: the owner looks at them; the drawing he was to see first was never made."
+    "2026-12-27, kept implemented: the page as built, docs/design/F-174-T75/built-side-1440.png and built-dragged-1440.png, a window over the launch buttons. Left: the owner looks at them; the drawing he was to see first was never made.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: look at docs/design/F-174-T75/built-side-1440.png and built-dragged-1440.png: do you accept windows that move over the whole Coding page? Yes or no."
   ],
   "dependsOn": [
     "F-174-T03"
@@ -48,10 +49,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-25",
-    "agentHours": 3
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -70,5 +73,6 @@
   ],
   "areas": [
     "coding-agents"
-  ]
+  ],
+  "ownerLink": "docs/design/F-174-T75/built-side-1440.png"
 }

@@ -4,7 +4,7 @@
   "parent": "F-155",
   "title": "Run nerv-printer on the local candidates so the printer pilot has a choice",
   "goal": "Run nerv-printer on the local candidates so the printer pilot has a choice",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "One owner-approved run of nerv-printer/* (8 cases, Italian and English, built in F-155-T08) on the local candidates (gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini) with npm run gauntlet:model-run -- --pack=nerv-printer (heavy-test lock); the reports recorded in evals/gauntlet/ledger.json; then the owner sets nerv pilots set printer --pack nerv-printer and confirms the choice in F-155-T05's way; each failing case becomes a B- record",
     "Owner 2026-12-15 ~20:40 in chat: \"ok printer run\".",
@@ -13,7 +13,8 @@
     "2026-12-18 (closing sweep #1920), kept implemented: the run is recorded (#1786, green CI); left: the owner's pilot choice, F-155-T11.",
     "2026-12-22, kept implemented (closing sweep #2390): left: the acceptance asks a B- record per failing case; only the chosen model's has one (B-421), not the gemma4:26b and Qwen3.8 ones: record them, or the owner says the chosen model's is enough.",
     "2026-12-26, verified on main, kept implemented. Left: The failing gemma4:26b and Qwen3.8 cases have no B- record, and no owner word says that the chosen model's is enough; the pilot choice is F-155-T11.",
-    "2026-12-27, read on main by a reader who did not build it, kept implemented. The run is recorded. Left: a B- record for each failing case of gemma4:26b and Qwen3.8, or the owner's word that the chosen model's (B-421) is enough. On 2026-12-26 the owner said yes to inkling-2-mini as the pilot's model (F-155-T11), which does not answer that."
+    "2026-12-27, read on main by a reader who did not build it, kept implemented. The run is recorded. Left: a B- record for each failing case of gemma4:26b and Qwen3.8, or the owner's word that the chosen model's (B-421) is enough. On 2026-12-26 the owner said yes to inkling-2-mini as the pilot's model (F-155-T11), which does not answer that.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: a B- record for each case that gemma4:26b and Qwen3.8 fail, as the step asks; none exists."
   ],
   "dependsOn": [
     "F-155-T08"
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. 2026-12-15: run done; the owner's pack setting is F-155-T11.",
-    "reviewed": "2026-12-15",
-    "agentHours": 0,
+    "estimate": "0.5 h agent remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. 2026-12-15: run done; the owner's pack setting is F-155-T11. What is left estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5,
     "baselineAgentHours": 1
   },
   "category": "night-run",

@@ -14,7 +14,8 @@
     "2026-12-14: the owner's 2026-12-11 note is built: the Summary's forecast settings show the result only (\"8 h a day\" / \"8 h al giorno\", data-testid sm-total) with a 🧱 Bricks bx-icon-button info beside it whose name and tooltip are the basis sentence (data-testid sm-basis); no new Bricks part (the icon button's tooltip is its label). Tests failing first: test/workshop-summary-areas.browser.mjs (deliberate: the basis read from the button's name, the bar shows no basis sentence) and test/workshop-summary-layout.browser.mjs (the narrow-width check now on the result); STYLE-GUIDE Summary areas. One fact per line in the tooltip is F-170-T18's Timeline requirement, not taken here: Bricks' tooltip is one text. Review (fresh-context design-reviewer, 2026-12-14): Bricks' bx-icon-button shows its tooltip on hover and focus only, so on an iPhone (a tap does not focus a button) the basis may not open; a tap that toggles the tooltip is a 🧱 Bricks change, to record there (named in the PR).",
     "2026-12-19, kept implemented (verification sweep #2002): device: its acceptance names an iPhone and a screenshot check, not shown",
     "2026-12-26, read on main: the step stays open. Left: 'N steps merged and waiting for a check' with a link that opens them in the Workshop is not there; the basis button on an iPhone is unchecked too.",
-    "2026-12-27, the link is built, a test failing first (test/workshop-summary-layout.browser.mjs, en and it): 'N steps merged and waiting for a check' in Projects counts the implemented steps of the index and opens the Workshop's Kanban with its To verify column unfolded, Hide to verify off and no area picked (on a phone the Workshop opens on its Tree, as always). The count of review results ('To check: N', F-166-T10, F-166-T18) stays beside it: it counts other things. The basis button's tooltip opens with a tap in the browser test's touch emulation. Left: the same tap on a real iPhone, for the owner"
+    "2026-12-27, the link is built, a test failing first (test/workshop-summary-layout.browser.mjs, en and it): 'N steps merged and waiting for a check' in Projects counts the implemented steps of the index and opens the Workshop's Kanban with its To verify column unfolded, Hide to verify off and no area picked (on a phone the Workshop opens on its Tree, as always). The count of review results ('To check: N', F-166-T10, F-166-T18) stays beside it: it counts other things. The basis button's tooltip opens with a tap in the browser test's touch emulation. Left: the same tap on a real iPhone, for the owner",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: on the iPhone, tap the information button in the Summary's Projects: does its text open? Yes or no."
   ],
   "dependsOn": [],
   "resources": [
@@ -32,12 +33,14 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 2,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "prs": [
@@ -76,5 +79,6 @@
   ],
   "areas": [
     "workshop-and-planning"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-166.md"
 }

@@ -4,14 +4,15 @@
   "parent": "F-178",
   "title": "Tabs, switches and disclosures come from Bricks",
   "goal": "No hand-built tablist, switch or disclosure in NERV",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
     "The Workshop tabs use bx-tabs; the Show done, highlight and line switches and the modules switches bx-toggle; the coding jobs output, the unranked stack and the panel folds bx-disclosure; what Bricks lacks becomes a Bricks step first; the replaced markup, styles and tests are removed; Italian and English; axe clean",
     "Skipped 2026-12-11 (Queue A batch 18): the Workshop tabs sit on the panel's title line, apart from the views under them, while bx-tabs (Bricks 0.21.0) draws its tablist with its panels below it; 51 test files click the tabs by their data-testid, which bx-tabs' tabs do not carry. Owner question: move the tabs down to the views (bx-tabs as it is, the title line loses them), or keep them on the title line with a tablist-only bx-tabs added in Bricks first? The switches and folds follow in the same step once that is answered",
     "2026-12-15 (~22:30 CET), owner in chat: \"tabs on title, left / right\": the Workshop tabs stay on the panel's title line. Read as: the title on the left, the tabs on the right of the same line (an assumption, cheap to undo: if the owner meant otherwise, only the placement changes). The tabs use a tablist-only bx-tabs that 🧱 Bricks:F-003-T10 adds first (bricks#438), so this step depends on it; the tabs keep their data-testid through the variant's host test id. The switches and folds follow in the same step.",
     "2026-12-27, implemented (Q-03 batch 59, branch coding/f-178-t03-c5479fcf): the Workshop tabs are bx-tabs with tablistOnly on the title line, their data-testid kept; the modules switches bx-toggle (a refused change puts the switch back); the unranked stack, Arrange, Settings' Advanced, the Timeline's sections and Your turn's text to paste bx-disclosure; the old markup and styles are gone and the browser tests name the new parts. Show done was bx-toggle already. Left to F-178-T24, as Bricks lacks the part: a changed file's row (the coding jobs' files), the side column's rail button, the Summary's inline counts and Inspect, the Tree's rows. The browser tests (axe, English and Italian) run in CI, not in this job.",
-    "2026-12-28, joined with F-178-T09's card heads; a second reader read the merge and took out a colour the Timeline set by itself, which test/bricks-tokens.test.ts refuses"
+    "2026-12-28, joined with F-178-T09's card heads; a second reader read the merge and took out a colour the Timeline set by itself, which test/bricks-tokens.test.ts refuses",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: test/bricks-first.test.ts (6) and test/bricks-tokens.test.ts (2) pass, run by this reader; web/src has no hand-built tablist or switch left. The last disclosures are F-178-T24."
   ],
   "resources": [
     "web/src/**",
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h agent remaining",
-    "basis": "Implemented 2026-12-27; what remains is the check on main by a reader who did not build it. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0.25,
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-27; what remains is the check on main by a reader who did not build it. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },

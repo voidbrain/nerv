@@ -4,12 +4,13 @@
   "parent": "F-216",
   "title": "What the code editor loads carries the fixed library",
   "goal": "No known vulnerability in what the diff view loads",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "monaco-editor 0.58.0 carries dompurify 3.4.17 with GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (one high, one moderate). On 2026-12-21 no release had a fixed copy (Bricks B-092)",
     "Starts when `npm view monaco-editor@latest dependencies.dompurify` prints 3.5.0 or newer; the same version as Bricks builds with, Bricks first",
     "npm run deps:audit names neither notice any more; the diff view's browser tests pass unchanged",
-    "2026-12-29: no editor release has it yet, so the build puts the fixed version in the place of the inner copy with Bricks' own script (bricks:B-092-T02) and is refused when a built file carries another version. npm run deps:audit, now strict, is clean"
+    "2026-12-29: no editor release has it yet, so the build puts the fixed version in the place of the inner copy with Bricks' own script (bricks:B-092-T02) and is refused when a built file carries another version. npm run deps:audit, now strict, is clean",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: npm run deps:audit, run by this reader, names no high or critical finding; dompurify is 3.5.1 and test/lazy-editor.test.mjs passes, so the build carries no second copy."
   ],
   "dependsOn": [
     "F-216-T04"
@@ -30,9 +31,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left",
-    "basis": "Built 2026-12-29.",
-    "reviewed": "2026-12-29",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-29. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
