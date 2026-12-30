@@ -14,7 +14,7 @@ import { Store } from '../src/store.ts';
 import type { AllowanceBucket, AllowanceSnapshot } from '../src/usage-allowance.ts';
 import { AGY_USAGE_FILE } from '../src/agy-usage.ts';
 import { tryRunCliCommand, type CliCommandContext } from '../src/cli-commands.ts';
-import { sessionLimits, sessionLimitsText, subscriptionOf, windowUse } from '../src/window-hold.ts';
+import { limitName, sessionLimits, sessionLimitsText, subscriptionOf, windowUse } from '../src/window-hold.ts';
 import { ownerSession } from './fixtures/owner-session.ts';
 
 const HOUR = 3_600_000;
@@ -24,6 +24,12 @@ const session = (usedPercent: number, resetsAt: string | null): AllowanceBucket 
   bucket: 'five_hour',
   usedPercent,
   windowMinutes: 300,
+  resetsAt,
+});
+const week = (usedPercent: number, resetsAt: string | null): AllowanceBucket => ({
+  bucket: 'seven_day',
+  usedPercent,
+  windowMinutes: 10080,
   resetsAt,
 });
 const reading = (buckets: AllowanceBucket[], observedAt = iso(NOW), provider = 'claude'): AllowanceSnapshot => ({
@@ -67,11 +73,48 @@ describe('F-268-T07 the rule', () => {
     assert.deepEqual([ahead(60_000), ahead(HOUR), ahead(60 * 24 * HOUR)], ['held', 'unread', 'unread']);
   });
 
-  it('counts the five-hour window only, and only this provider’s', () => {
-    const week = { bucket: 'seven_day', usedPercent: 95, windowMinutes: 10080, resetsAt: iso(NOW + 48 * HOUR) };
-    // Review of #2546: it counted as free and nothing was said.
-    assert.deepEqual(windowUse('codex', [reading([week], iso(NOW), 'codex')], NOW), { state: 'unread' });
+  it('counts only this provider’s windows', () => {
     assert.deepEqual(windowUse('codex', [reading([session(95, until)])], NOW), { state: 'unread' });
+    assert.deepEqual(windowUse('codex', [reading([week(95, iso(NOW + 48 * HOUR))])], NOW), { state: 'unread' });
+  });
+
+  // F-272-T11: the week holds like the five hours, at the same 90%.
+  describe('F-272-T11 the weekly window', () => {
+    const renews = iso(NOW + 48 * HOUR);
+    const held = (percent: number, reset: string | null = renews) => ({
+      state: 'held',
+      percent,
+      until: reset,
+      read: iso(NOW),
+      week: true,
+    });
+
+    it('holds from 90% of the week until it renews, with the five hours free or unread', () => {
+      assert.deepEqual(windowUse('claude', [reading([session(10, until), week(90, renews)])], NOW), held(90));
+      assert.deepEqual(windowUse('claude', [reading([week(95, renews)])], NOW), held(95));
+      assert.deepEqual(windowUse('claude', [reading([session(10, until), week(89.9, renews)])], NOW), {
+        state: 'free',
+      });
+      assert.deepEqual(windowUse('claude', [reading([session(10, until), week(97, renews)])], NOW + 49 * HOUR), {
+        state: 'free',
+      });
+    });
+
+    it('with both windows full, one hold ends with the week, so one Go on anyway lifts both', () => {
+      assert.deepEqual(windowUse('claude', [reading([session(95, until), week(91, renews)])], NOW), held(91));
+    });
+
+    it('a week that is full holds this provider only, and an old reading holds nothing', () => {
+      const full = reading([session(10, until), week(95, renews)]);
+      assert.deepEqual(windowUse('codex', [full], NOW), { state: 'unread' });
+      const old = reading([session(10, until), week(95, renews)], iso(NOW - 25 * HOUR));
+      assert.deepEqual(windowUse('claude', [old], NOW), { state: 'unread' });
+    });
+
+    it('names the week, in English and Italian', () => {
+      assert.equal(limitName('claude', { week: true }, 'en'), 'Claude’s weekly limit');
+      assert.equal(limitName('codex', { week: true }, 'it'), 'limite settimanale di Codex');
+    });
   });
 
   it('B-439-T10: an account whose only window is 30 days is held by that one, never beside a shorter one', () => {
@@ -87,7 +130,9 @@ describe('F-268-T07 the rule', () => {
     assert.deepEqual(use(month(90)), { state: 'held', percent: 90, until: renews, read: iso(NOW), month: true });
     assert.deepEqual(use(month(95), { ...session(10, until), bucket: 'default:secondary' }), { state: 'free' });
     const week = { bucket: 'default:secondary', usedPercent: 95, windowMinutes: 10_080, resetsAt: until };
-    assert.deepEqual(use(month(95), week), { state: 'unread' });
+    // F-272-T11: a full week holds beside the month.
+    assert.equal(use(month(10), week).state, 'held');
+    assert.deepEqual(use(month(10), { ...week, usedPercent: 10 }), { state: 'unread' });
   });
 
   it('B-439-T10: another limit in the same reading, or a window with no length, does not hide the month', () => {
