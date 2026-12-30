@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { planStep, unbuiltApprovals, type PlanPage } from '../src/unbuilt-approvals.ts';
 import { approvalReading } from '../src/plan-reader.ts';
 import { rulesClones } from './fixtures/rules-clones.ts';
+import { orderReading, type OrderReader } from '../src/owner-orders.ts';
 
 const step = (id: string, more: Record<string, unknown> = {}) => ({
   id,
@@ -125,6 +126,41 @@ test('a yes written only in the step that asked for it is found too', () => {
   assert.match(f!.what, /F-030-T01\.json: agreed on 2026-12-09/);
   const next = step('F-030-T02', { status: 'planned' });
   assert.deepEqual(unbuiltApprovals('alpha', [], plan('alpha', only, next)), []);
+});
+
+// F-256-T47: what the owner told an agent in chat. The reader stands in for the local model, which a job cannot run.
+const talk = [
+  { day: '2026-12-20', text: 'Thanks. Also put the lamps in a table, please. Long talk about something else follows.' },
+  { day: '2026-12-21', text: 'Is the kite finished?' },
+];
+const reads: OrderReader = async (m, known) =>
+  m.text.startsWith('Is ')
+    ? []
+    : [{ order: 'Put the lamps in a table.', step: known.includes('F-020-T01') && m.day === '2026-12-20' ? 'F-020-T01' : null }];
+
+test('an order in chat with no step is a finding with its day and its one sentence', async () => {
+  const none = await orderReading('alpha', talk, plan('alpha', step('F-001-T01')), reads);
+  assert.ok('found' in none && none.found.length === 1, JSON.stringify(none));
+  const [f] = none.found;
+  assert.equal(f!.since, '2026-12-20T00:00:00.000Z');
+  assert.match(f!.what, /2026-12-20.*Put the lamps in a table\.$/);
+  assert.ok(!f!.what.includes('Long talk'), 'only the sentence is kept');
+});
+
+test('an order already in the plan, a question and a step that does not exist', async () => {
+  const has = plan('alpha', step('F-020-T01', { status: 'planned' }));
+  assert.deepEqual(await orderReading('alpha', talk, has, reads), { found: [] });
+  const lies: OrderReader = async () => [{ order: 'Paint the kite.', step: 'F-999-T01' }];
+  const r = await orderReading('alpha', [talk[0]!], has, lies);
+  assert.ok('found' in r && r.found.length === 1, 'a step the plan lacks does not clear an order');
+});
+
+test('a look that cannot read is said, never green', async () => {
+  const broken: OrderReader = async () => Promise.reject(new Error('the model is not there'));
+  const r = await orderReading('alpha', talk, [], broken);
+  assert.ok('unread' in r && /model is not there/.test(r.unread), JSON.stringify(r));
+  const noChat = await orderReading('alpha', null, [], reads);
+  assert.ok('unread' in noChat, 'no chat to read is not an empty one');
 });
 
 test('the pages and steps are read from the clones, in every project, and what cannot be read is said', async (t) => {
