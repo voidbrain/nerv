@@ -138,7 +138,7 @@ describe('the rules map', () => {
   });
 
   it('counts as open what the harness answers with a check that does not run here yet, on a rule and on a procedure', async () => {
-    const line = 'Wipe each lamp on Monday.';
+    const line = '- Wipe each lamp on Monday.';
     const checked = { by: 'check', check: 'check:lamps', proof: 'harness' };
     const pages = {
       ...files(
@@ -148,7 +148,7 @@ describe('the rules map', () => {
           procedures: { [instructionId(line)]: checked },
         },
       ),
-      'docs/agents/plan.md': `- ${line}\n`,
+      'docs/agents/plan.md': `${line}\n`,
     };
     fixture.commit('alpha', pages);
     const [p] = await read(health('alpha'));
