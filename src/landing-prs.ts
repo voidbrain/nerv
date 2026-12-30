@@ -2,8 +2,10 @@
  * F-192-T06: the open pull requests of a repository as the lander role reads them, through GitHub's REST interface: which
  * may land, and of every other one why it may not, in plain words. A derived closing (the branches of the coordinator's
  * daily closing and of NERV's own closing sweep) lands without a review while it changes only docs/work and docs/archive
- * (owner, 2026-12-30). The rows have the shape of `gh pr list --json`, so what reads those reads these. Plain TypeScript.
+ * (owner, 2026-12-30), but in the harness. The rows have the shape of `gh pr list --json`, so what reads those reads
+ * these. Plain TypeScript.
  */
+import { DRAFT, JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import { parsePrState } from './pr-state.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { isRecord } from './review-class.ts';
@@ -12,8 +14,11 @@ import { MOST_NEW_HOURS, newHours } from './step-texts.ts';
 import { SWEEP_BRANCH } from './sweep-pr.ts';
 
 const OWNER = 'voidbrain';
-/** Its changes reach every project, so its pull requests have a review of their own. */
-export const OWN_REVIEW: readonly string[] = ['project-harness'];
+/**
+ * Its changes, its documents too, are the rules of every project: each is read as a sensitive one, and none lands without
+ * an approval of its newest commit, records and closings included (docs/decisions/standing-decisions.md, 2026-12-30).
+ */
+export const ALWAYS_READ: readonly string[] = ['project-harness'];
 const PAGE = 100;
 
 type Raw = Record<string, unknown>;
@@ -30,6 +35,8 @@ export interface LandingPr {
   closing: boolean;
   /** Why it may not land, a missing review left out; null when nothing else holds it. */
   why: string | null;
+  /** The draft of a finished job that only its review holds: `why` is null, and it does not land as it is. */
+  draft?: true;
   row: Raw;
 }
 
@@ -47,6 +54,9 @@ async function pages(gh: GhRun, path: string, key?: string): Promise<Raw[]> {
   }
 }
 
+/** A draft of ours that somebody still works on is left alone; that of a finished job is read like the others. */
+const jobDraft = (pull: Raw) => pull.draft === true && JOB_BRANCH.test(text(of(pull.head, 'ref')));
+
 /** What the list alone says: a pull request that is not ours, a draft, one for another branch. */
 function heldAtSight(repo: string, pull: Raw, base: string): string | null {
   const from = text(of(of(pull.head, 'repo'), 'full_name'));
@@ -54,7 +64,7 @@ function heldAtSight(repo: string, pull: Raw, base: string): string | null {
     return 'not ours: it comes from another copy of the project';
   const by = text(of(pull.user, 'login'));
   if (by !== OWNER) return `not ours: ${by || 'somebody else'} opened it`;
-  if (pull.draft === true) return 'it is a draft';
+  if (pull.draft === true && !jobDraft(pull)) return 'it is a draft';
   if (text(of(pull.base, 'ref')) !== base)
     return `it goes to ${text(of(pull.base, 'ref')) || 'an unknown branch'}, not to ${base}`;
   return TRAIN.test(text(of(pull.head, 'ref'))) ? 'it is a train that a lander is landing' : null;
@@ -103,7 +113,6 @@ export function outsideBacklog(files: readonly Raw[]): string | null {
 
 /** Whether a pull request with a closing's branch changes the backlog only, at this head; else why it is no closing. */
 async function closingRefusal(gh: GhRun, repo: string, pull: Raw): Promise<string | null> {
-  if (OWN_REVIEW.includes(repo)) return `${repo} has its own review`;
   const files = await pages(gh, `repos/${OWNER}/${repo}/pulls/${pull.number as number}/files`);
   // GitHub lists 3,000 files at most: what is not listed is not known.
   if (!files.length || files.length !== pull.changed_files) return 'not all the files it changes could be read';
@@ -122,7 +131,8 @@ const RUNS = 'its checks still run';
 /** What holds a pull request apart from its review, from its own answer and its checks. */
 function heldByChecks(repo: string, row: Raw, base: string): string | null {
   const pr = parsePrState(repo, row.number as number, row);
-  if (pr.status === 'conflict') return `it conflicts with ${base}`;
+  // Of a draft the status says no more than that it is one.
+  if (pr.status === 'conflict' || row.mergeable === 'CONFLICTING') return `it conflicts with ${base}`;
   if (pr.checks === 'failed') return `a check is red: ${pr.failed.slice(0, 5).join(', ')}`;
   if (pr.checks === 'none') return NO_CHECK;
   if (pr.checks !== 'pending') return null;
@@ -142,7 +152,12 @@ async function readOne(gh: GhRun, repo: string, number: number, base: string): P
   if (sight) return { ...known, mine: false, closing: false, why: sight, row: rowOf(repo, pull) };
   const row = rowOf(repo, pull, await checksOf(gh, repo, head));
   const why = heldByChecks(repo, row, base);
-  if (!SWEEP_BRANCH.test(branch)) return { ...known, mine: true, closing: false, why, row };
+  if (jobDraft(pull)) {
+    const held = why ?? (text(pull.body).includes(MISFIT) ? 'the record of its step does not fit' : null);
+    return { ...known, mine: false, closing: false, why: held && DRAFT + held, draft: true, row };
+  }
+  if (!SWEEP_BRANCH.test(branch) || ALWAYS_READ.includes(repo))
+    return { ...known, mine: true, closing: false, why, row };
   const refusal = await closingRefusal(gh, repo, pull);
   if (text(of((await read()).head, 'sha')) !== head) throw new Error(`#${number} got a new commit while it was read`);
   return { ...known, mine: true, closing: refusal === null, why: why ?? refusal, row };
@@ -175,7 +190,8 @@ export class LandingPrs {
       const key = `${repo}#${number}`;
       const updated = `${head} ${text(pull.updated_at)}`;
       let kept = this.kept.get(key);
-      const held = kept?.pr.why && !SOON.includes(kept.pr.why);
+      const said = kept?.pr.why;
+      const held = said && !SOON.some((s) => said.endsWith(s));
       if (!kept || !held || SWEEP_BRANCH.test(branch) || kept.updated !== updated || now - kept.at >= AGAIN_MS)
         this.kept.set(key, (kept = { at: now, updated, pr: await readOne(this.gh, repo, number, base) }));
       out.push(kept.pr);

@@ -112,14 +112,23 @@ describe('switched off while a reader is at work', () => {
   });
 });
 
-it('the project with a review of its own is not read, and what was asked of it is given up', async () => {
-  const w = world(jobs(1), { repos: () => [{ id: 'project-harness', localPath: '/harness' }] });
-  const ask = { repo: 'project-harness', pr: 1, head: 'a'.repeat(40), base: 'main', class: 'design' } as const;
-  w.reviews.ask({ ...ask, builders: [] }, new Date(T0 - DAY));
+it('the harness is read as a sensitive change, its records too, by a strong model that did not build it', async () => {
+  const w = world(
+    [
+      {
+        ...jobs(1)[0]!,
+        files: ['docs/work/records/F-001.md'],
+        commits: [{ oid: jobs(1)[0]!.head, message: 'A change\n\nCo-Authored-By: Claude Opus 5.5' }],
+      },
+    ],
+    {
+      repos: () => [{ id: 'project-harness', localPath: '/harness' }],
+    },
+  );
   await w.look();
-  assert.deepEqual([w.tasks, w.calls, w.notices], [[], [], []]);
-  assert.equal(w.reviews.of('project-harness', 1)[0]!.state, 'gone');
-  assert.equal(w.reviews.lastLook()!.why, null);
+  const [row] = w.reviews.of('project-harness', 1);
+  assert.deepEqual([row!.class, row!.state, row!.model], ['security', 'approved', 'claude-opus-5-6']);
+  assert.equal(w.prs[0]!.draft, false, 'an approved draft is ready');
 });
 
 describe("the day's tokens", () => {

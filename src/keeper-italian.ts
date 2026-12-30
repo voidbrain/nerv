@@ -21,6 +21,8 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ['{0} waits on {1}.', '{0} aspetta {1}.'],
   ['Pull request {0} has not moved for three days.', 'La pull request {0} è ferma da tre giorni.'],
   ['It waits: {0}.', 'Aspetta: {0}.'],
+  ['No role takes pull request {0} next: {1}.', 'Nessun ruolo si occupa ora della pull request {0}: {1}.'],
+  ['Pull request {0} has had nobody for a day: {1}.', 'Da un giorno nessuno si occupa della pull request {0}: {1}.'],
   ['Pull request {0} does not land: {1}.', 'La pull request {0} non viene integrata: {1}.'],
   [
     'The review of pull request {0} asks for changes; they are in its comments.',
