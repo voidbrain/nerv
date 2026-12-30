@@ -222,6 +222,7 @@
         "test/timeline-rows.browser.mjs",
         "test/timeline-order.browser.mjs",
         "test/timeline-providers.browser.mjs",
+        "test/new-count.browser.mjs",
         "test/timeline-days-off.browser.mjs",
         "test/timeline-session-chips.browser.mjs",
         "test/timeline-landings.browser.mjs",

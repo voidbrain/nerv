@@ -1,0 +1,1 @@
+- **nerv-new-count**: once above the Summary's and the Timeline's figures (F-258-T10, `web/src/new-count-note.ts`): one Bricks bx-alert, info tone, saying from which day the hours left count the agents' real working time, the hours now and before of the same open work, and that the difference is not finished work. No step counted anew: nothing is shown.

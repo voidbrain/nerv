@@ -1,7 +1,8 @@
 // @ts-check
 // F-258-T10: what the estimator's tools read: a project's step files, the first hours each was planned with (from Git)
 // and, read-only, NERV's coding jobs and the merges the live index knows.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -36,6 +37,23 @@ export const projectOf = (repo) =>
       .split(/[/:]/)
       .at(-1),
   ).toLowerCase();
+
+/**
+ * Writes a project's files, unless its own backlog check refuses them: then every file is as it was.
+ * @param {string} repo @param {ReadonlyMap<string, string>} files
+ */
+export function writeChecked(repo, files) {
+  const before = new Map([...files.keys()].map((f) => [f, existsSync(f) ? readFileSync(f, 'utf8') : null]));
+  for (const [file, text] of files) writeFileSync(file, text);
+  const check = join(repo, 'tools/work-items.mjs');
+  if (!existsSync(check)) return;
+  const ran = spawnSync(process.execPath, [check, 'check'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (ran.status === 0) return;
+  for (const [file, text] of before)
+    if (text === null) rmSync(file);
+    else writeFileSync(file, text);
+  throw Error(`Nothing was written: the project's own check refuses these hours. ${ran.stderr.trim().slice(0, 300)}`);
+}
 
 /** The step files of a commit. @param {string} repo @param {string} commit @returns {any[]} */
 export function tasksAt(repo, commit) {

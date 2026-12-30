@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { isRise, propose } from '../src/new-hours.ts';
 import {
@@ -24,6 +25,7 @@ import {
   SOURCES,
   tasksAt,
   TASKS,
+  writeChecked,
 } from './step-evidence.mjs';
 
 const WEEK = 7 * 24 * 3_600_000;
@@ -98,7 +100,7 @@ function make(o, { at, commits }) {
       }));
     return { project, open: open.length, ...propose(project, open, measured, sizeOf) };
   });
-  const body = { version: 1, at, commits, samples: measured.length, projects };
+  const body = { version: 2, at, commits, samples: measured.length, projects };
   return { ...body, digest: createHash('sha256').update(JSON.stringify(body)).digest('hex') };
 }
 
@@ -132,12 +134,26 @@ function print(p, w) {
 /** @param {string} file @returns {ReturnType<typeof make>} */
 const saved = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
+/** Whether the live index in service reads the old figure from the basis. @param {string} index */
+function saysBefore(index) {
+  const ix = new DatabaseSync(index, { readOnly: true });
+  try {
+    return ix
+      .prepare('PRAGMA table_info(step_hours)')
+      .all()
+      .some((c) => c['name'] === 'hours_before');
+  } finally {
+    ix.close();
+  }
+}
+
 /** @param {string} repo @param {ReturnType<typeof make>} p @param {string} by @param {boolean} ownerSaidYes */
 function write(repo, p, by, ownerSaidYes) {
   const project = projectOf(repo);
   const own = p.projects.find((x) => x.project === project);
   if (!own) throw Error(`The proposal says nothing of ${project}.`);
-  let wrote = 0;
+  /** @type {Map<string, string>} */
+  const texts = new Map();
   for (const l of own.lines) {
     const file = join(repo, TASKS, `${l.id}.json`);
     if (!existsSync(file) || (isRise(l) && !ownerSaidYes)) continue;
@@ -156,10 +172,10 @@ function write(repo, p, by, ownerSaidYes) {
       estimateAgentHours: l.new,
       ...(e.baselineAgentHours || l.old === null ? {} : { baselineAgentHours: l.old }),
     };
-    writeFileSync(file, `${JSON.stringify({ ...task, effort }, null, 2)}\n`);
-    wrote += 1;
+    texts.set(file, `${JSON.stringify({ ...task, effort }, null, 2)}\n`);
   }
-  return { wrote, left: own.lines.length - wrote };
+  writeChecked(repo, texts);
+  return { wrote: texts.size, left: own.lines.length - texts.size };
 }
 
 /** @param {string[]} argv */
@@ -195,6 +211,10 @@ function main(argv) {
     const by = o['checked-by']?.trim();
     if (!by)
       throw Error('--checked-by names who checked the proposal: another agent than the one that built the steps.');
+    if (!saysBefore(o.index))
+      throw Error(
+        'Restart the live index first: this one cannot say what the hours were before, and queues would take more steps.',
+      );
     const { wrote, left } = write(o.repo, p, by, o['owner-said-yes']);
     return console.log(w.wrote(wrote, left));
   }

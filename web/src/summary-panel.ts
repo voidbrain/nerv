@@ -71,6 +71,7 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
+import { NewCountNote } from './new-count-note.ts';
 import { WorkshopStatus } from './workshop-status.ts';
 import {
   areaForecast,
@@ -140,6 +141,7 @@ export const underDialog = (html: string): string =>
     BxStackedBarChart,
     BxSunburstChart,
     BxToggle,
+    NewCountNote,
     RulesMap,
     SummaryToCheck,
   ],
@@ -151,6 +153,7 @@ export const underDialog = (html: string): string =>
           <button type="button" class="sm-jump" (click)="jump(s)">{{ sectionName(s) }}</button>
         }
       </nav>
+      <nerv-new-count [nodes]="nodes()" />
       @if (chain(); as c) {
         <!-- The longest chain and what it does not count yet, one muted sentence; a count lists its items. -->
         <p class="meta chain" data-testid="li-summary-chain">
