@@ -11,7 +11,8 @@
     "POST /api/voice/confirm asks the session again: the page's word is never enough.",
     "Speak stops the reading aloud before the microphone opens, and an answer that comes while it is open is not read (test/home-voice.browser.mjs). The old dashboard at /dashboard/ has no microphone and no voice.",
     "Not checked: a real microphone and a real voice.",
-    "2026-12-26, read on main: the step stays open. Left: The owner cooks a step by voice on Home: 'next step' runs with no yes, another sentence asks, and Speak silences NERV's voice."
+    "2026-12-26, read on main: the step stays open. Left: The owner cooks a step by voice on Home: 'next step' runs with no yes, another sentence asks, and Speak silences NERV's voice.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: while you cook on Home by voice: does \"next step\" run with no yes, does any other sentence ask, and does Speak silence the voice?"
   ],
   "dependsOn": [],
   "resources": [
@@ -48,8 +49,10 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "areas": [
@@ -60,5 +63,6 @@
       "pr": 2602,
       "note": "recorded"
     }
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-605.md#notes"
 }

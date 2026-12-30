@@ -10,7 +10,8 @@
     "The real run needs the _nervjob user, the shared folder and the sudo rule on the Mac (B-099-T03, owner setup, planned); until then the test across both parts settles it",
     "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the real run under _nervjob on the Mac (needs the owner setup of B-099-T03).",
     "2026-12-22 (sweep #2391), kept implemented: missing: the real run under _nervjob on the Mac, after the owner's setup B-099-T03.",
-    "2026-12-26, read on main: the step stays open. Left: After the owner's setup of the _nervjob user (B-099-T03), one real EVA-01 run on the Mac must show that it uses the proxy."
+    "2026-12-26, read on main: the step stays open. Left: After the owner's setup of the _nervjob user (B-099-T03), one real EVA-01 run on the Mac must show that it uses the proxy.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: one EVA-01 run on the Mac that uses the proxy, possible only after the setup of B-099-T03, which waits for the owner"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,8 +33,8 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 2
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [

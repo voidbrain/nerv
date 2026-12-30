@@ -4,7 +4,7 @@
   "parent": "B-436",
   "title": "Failing test, then fix: gh calls of an approved GitHub action hold the nervous process",
   "goal": "An approved GitHub action never holds up another answer of the nervous process",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-27 with B-436-T11: src/github-actions.ts (update_branch, rerun_failed, and the look at a PR before it) and CodingJobs.approvePr call gh with execFileSync on the nervous process's thread, 2 calls or more with a limit of 20 to 30 s each",
     "Failing test first: while a slow stand-in gh runs for each of them, approvals.pending is answered at once",
@@ -13,7 +13,8 @@
     "2026-12-27, built on what B-436-T03 made for pushes (ActionLine): src/github-turn.ts. The approval is recorded before the first gh call. While gh only reads, the action is in line: its grant is held and unused, a second press does nothing, a stop means it was never sent, and after a restart the owner is told that NERV has no record that it ran. The grant is used just before the first thing that is sent; a restart after that records its outcome as unknown, once, and nothing is sent again",
     "One at a time for each PR or job, as before. Reads and writes together have 90 s and 20 s for each call, a wait for the action before it 100 s, and the store's own bound is above both. A gh cut off before anything was sent is 'Not started', after it 'outcome unknown'. When one of several runs is refused, the answer says how many were started",
     "github.land_pr and github.train_add read the PR the same way, so they are repaired too. test/github-approved.test.ts: 14 tests, 13 of them failing first",
-    "Review 2026-12-27: these cards are decided by the service also from `nerv approve` (SERVICE_RUN), so one process sends them; an action another process started meanwhile says so here and records no failure (src/action-line.ts, for pushes too). A stop between two reruns stops the next. After the action started, only an answer of GitHub (HTTP 4xx, a GraphQL refusal) is a known failure: a cut-off call, also one where gh then ends well, a lost connection and a 5xx are 'outcome unknown'. Nothing starts when its time is over, and a rerun that ends half-way says how many had started. The web build reaches src/github-actions.ts, so that file imports nothing of the service's core (src/late-action.ts, test/web-reach.test.ts)"
+    "Review 2026-12-27: these cards are decided by the service also from `nerv approve` (SERVICE_RUN), so one process sends them; an action another process started meanwhile says so here and records no failure (src/action-line.ts, for pushes too). A stop between two reruns stops the next. After the action started, only an answer of GitHub (HTTP 4xx, a GraphQL refusal) is a known failure: a cut-off call, also one where gh then ends well, a lost connection and a 5xx are 'outcome unknown'. Nothing starts when its time is over, and a rerun that ends half-way says how many had started. The web build reaches src/github-actions.ts, so that file imports nothing of the service's core (src/late-action.ts, test/web-reach.test.ts)",
+    "2026-12-30, closed by a reader who did not build it: test/github-approved.test.ts (22 tests) passes, run by this reader on main 2cc6feba9: the service answers every other call while gh is slow in each of the four actions, a second press sends nothing twice, and a restart leaves the outcome as unknown"
   ],
   "dependsOn": [
     "B-436-T11"
@@ -39,8 +40,8 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 3
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

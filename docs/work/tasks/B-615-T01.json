@@ -10,7 +10,8 @@
     "2026-12-24, review of #2637 (CHANGES at 6f95f49a8): one failing test for each group of the review first, then only a closed list of harmless words is ignored, a part named twice and a second drone ask, and a count belongs to its own part.",
     "The Gauntlet planner pack has a case for each kind of phrase, Italian and English.",
     "Still to see: a real print request on the live base once this is installed.",
-    "2026-12-26, read on main: the step stays open. Left: Ask the live NERV for a real print in the owner's own words, such as 'stampa il paraurti posteriore di Smoke', and see that it names the right part."
+    "2026-12-26, read on main: the step stays open. Left: Ask the live NERV for a real print in the owner's own words, such as 'stampa il paraurti posteriore di Smoke', and see that it names the right part.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the next print session, say to NERV \"stampa il paraurti posteriore di Smoke\": does one card come with exactly those parts, and does the print start after one yes?"
   ],
   "dependsOn": [
     "B-481-T01"
@@ -36,8 +37,10 @@
     "size": "small",
     "estimate": "0 hours",
     "basis": "Done 2026-12-24; not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "prs": [
@@ -47,5 +50,6 @@
   ],
   "areas": [
     "fpv"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-615.md#notes"
 }

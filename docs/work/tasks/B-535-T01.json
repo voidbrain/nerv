@@ -17,7 +17,8 @@
     "2026-12-24, from the review of #2573 at 3347cb97a: in WebKit (Safari, an iPhone) a scroll while the past arrived threw the reader up. Measured in NERV's River with 120 trains, one wheel step of 25 px: about 6,400 px on the build next-754447d. 🧱 Bricks:B-096-T03 (bricks#664) mends it: with its build, in the Safari 18.5 and 27.2 engines at 1440 and 390 px, the River goes as far as the wheel or a mouse drag on the first load and on a refresh. test/workshop-river-steady.browser.mjs now scrolls while the past arrives, in Chrome; WebKit is tested in Bricks. Within about 130 px of the River's end a refresh in WebKit can still move it (bricks:B-096-T04). Not seen on a real iPhone",
     "2026-12-24, pinned next-1a68636, the 🧱 Bricks build that holds bricks#664. All workshop-river browser tests and workshop-landing-jobs pass on it in Chrome. Measured in NERV's built River with 120 trains at 1440 and 390 px, wheel up and down while the past arrives and on a refresh: in the Safari 27.2 engine no jump; in the 18.5 engine none in any animation frame, but a wheel step within about 5 ms of the drawing leaves a wrong place between two frames, put right by the next one, and whether a screen shows it is not known. A real touch gesture in Chrome goes as far as the finger, within 2 px. In WebKit the past is drawn only once the wheel or finger has rested 0.2 s, so until then a scroll up on the first load does not move, and a single step close to the drawing can be lost. Touch in WebKit was only made-up touch events",
     "2026-12-26, read on main: the step stays open. Left: Open the live River on the computer and on the iPhone: the past stands above now, and scrolling while it loads does not jump.",
-    "2026-12-27: the pinned 🧱 Bricks build holds B-096-T04, the refresh near the River's end that could still move it in WebKit; tested there, not in NERV. Left, unchanged: the owner's look at the live River on the computer and on the iPhone."
+    "2026-12-27: the pinned 🧱 Bricks build holds B-096-T04, the refresh near the River's end that could still move it in WebKit; tested there, not in NERV. Left, unchanged: the owner's look at the live River on the computer and on the iPhone.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the computer and on the iPhone, does the now line of the River stay where it is while the page refreshes: yes or no?"
   ],
   "dependsOn": [
     "F-238-T04",
@@ -51,8 +52,10 @@
     "size": "medium",
     "estimate": "0 h left: built",
     "basis": "Built 2026-12-23. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "prs": [
@@ -71,5 +74,6 @@
   ],
   "areas": [
     "workshop-and-planning"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-535.md#notes"
 }

@@ -13,7 +13,8 @@
     "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the owner decision on accepting the guard is pending, and the guard fails on 🧱 Bricks 0.30.0 (🧱 Bricks:B-053)",
     "2026-12-22 (sweep #2391), kept implemented: missing: the time the River takes to open on the live index, and the owner's call on the budget (note of 2026-12-15).",
-    "2026-12-26, read on main: the step stays open. Left: Open the live Workshop, switch from Timeline to River, and say whether it opens fast enough and whether the budget of three times the Timeline stays."
+    "2026-12-26, read on main: the step stays open. Left: Open the live Workshop, switch from Timeline to River, and say whether it opens fast enough and whether the budget of three times the Timeline stays.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the Workshop, press Timeline and then River: does the River open fast enough for you?"
   ],
   "dependsOn": [
     "bricks:B-049-T01"
@@ -35,8 +36,10 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 2
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -67,5 +70,6 @@
   ],
   "areas": [
     "workshop-and-planning"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-346.md#notes"
 }

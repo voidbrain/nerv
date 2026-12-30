@@ -4,7 +4,7 @@
   "parent": "B-608",
   "title": "A resumed session ends with everything it started, and its notice says what happened without the prompt",
   "goal": "No resumed session works on after its limit or after NERV has stopped, and the owner knows when work may be half done",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Failing tests first, stand-ins only (test/b608-resume-stop.test.ts, test/session-limit-resume.test.ts): a child that does not end by itself, a program that ignores SIGTERM with a second session waiting, an error exit with a private prompt and an invented token on both outputs, a signal from elsewhere, too much output, the usage limit again, a program that is not there.",
     "The program leads its own process group and is stopped as coding jobs are (endAgent, B-591): SIGTERM, five seconds, SIGKILL, with what it started.",
@@ -12,7 +12,8 @@
     "2026-12-24, review of d8ee7ce1: NERV's process was killed two seconds after the signal, before it had ended the session on a busy Mac. It has more time while a resumed session runs, and two seconds as before otherwise. How the session ended is kept, its lease given back and the owner told before NERV ends; a session still waiting keeps its attempt. How long a stop may take, and a NERV that is killed or crashes: B-608-T04.",
     "The reason kept in the database, told to the owner and printed by `nerv headless-resume` is made of fixed words with the exit code or the signal's name; NERV writes no log line of it.",
     "Not checked: the real Claude Code, and Windows, where only the program itself is ended, as before.",
-    "2026-12-26, read on main: the step stays open. Left: A live run: NERV resumes one real Claude Code session after its usage limit resets, and its notice says how it ended."
+    "2026-12-26, read on main: the step stays open. Left: A live run: NERV resumes one real Claude Code session after its usage limit resets, and its notice says how it ended.",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: one live run for B-608-T01 to T04: a real Claude Code session at its usage limit is read as waiting, goes on once after the reset, its notice says how it ended, and Ctrl-C and a stop of the service leave nothing of it running"
   ],
   "dependsOn": [],
   "resources": [
@@ -48,8 +49,8 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 1
   },
   "category": "code",
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "B-614",
   "title": "A coding job stopped at its usage limit goes on once after the reset, as a new run of the same job",
   "goal": "What the owner reads at the limit is what happens, and a job that goes on is as confined as any other",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Failing test first (test/b614-job-limit-resume.test.ts), with a real Git worktree and a stand-in program through a whole run, limit, restart of NERV and resume: no new run, and \"fingerprint mismatch\".",
     "The owner's coordinator decided on 2026-12-24: never plain `claude -p --resume` for a job, always a new run of the same job through the ordinary door. Why, and what was weighed: B-614's notes.",
@@ -20,7 +20,8 @@
     "Changed on purpose: test/queue-supervisor.test.ts asked that a queue leaves such a step to the session's own resume. The queue now starts it again after the reset.",
     "The coordinator decided on 2026-12-24: every claude job starts no MCP server but NERV's own (`--strict-mcp-config`) and has no tool to enter another worktree (`--disallowedTools EnterWorktree`). Tested on the arguments only.",
     "Not checked: the real Claude Code. B-614's notes say what its docs answer on three questions: a worktree the session had entered, a `.mcp.json` the job wrote, and what the budget and the reported cost count. What agy prints at its limit is still not known (B-492), so such a job says no more than that it failed.",
-    "2026-12-26, read on main: the step stays open. Left: Let one real Claude job stop at its usage limit and see that it goes on once after the reset, in its own folder and with its work on its branch."
+    "2026-12-26, read on main: the step stays open. Left: Let one real Claude job stop at its usage limit and see that it goes on once after the reset, in its own folder and with its work on its branch.",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: one real job that stops at its usage limit and goes on once after the reset, in its own folder, with its work on its branch"
   ],
   "dependsOn": [
     "B-608-T04"
@@ -80,8 +81,8 @@
     "size": "medium",
     "estimate": "0.25 h remaining: the review of the last change (Stop is for the job)",
     "basis": "Estimated 2026-12-24 at agent speed: 0.5 h for the check alone, 2 h once the resume became a run of the job, 1 h more for the review's findings. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 0.25
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
   },
   "category": "code",
   "areas": [

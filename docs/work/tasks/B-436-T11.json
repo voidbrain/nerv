@@ -4,7 +4,7 @@
   "parent": "B-436",
   "title": "Late answers of the nervous process: find what blocks it",
   "goal": "A call to the nervous process is answered within its 5 seconds, or NERV says what it waited for",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "2026-12-27, from the close-out reading: the queue no longer fills, but 'timed out after 5000 ms; outcome may be unknown' still comes, by service start, oldest first: 0, 1, 0, 3, 4, 8, 11, 0, 99, 28, 27, 1, 10, and 2 since that day's start; the last ones are nervous approvals.pending, late and tried once more",
     "Find what holds the nervous process: a late answer leaves one log line, at most one a minute, with what ran in it at that time and for how long, never a request's text; the causes found are written here with numbers",
@@ -14,7 +14,8 @@
     "approvals.pending beside the two queues: before, at load 12, 99 of 100 within 276 ms, the longest 408 ms; after (1) and (2), at load 23 to 28, within 11 and 33 ms, the longest 46 and 65 ms. No quiet Mac was measured: the lowest load that day was 12",
     "src/held-watch.ts: held for 2 s or more, the process writes one line, at most one a minute, with the calls and child processes that ran (a method or a command word, never an argument), how long each held it, its processor time and the Mac's load; time nobody accounts for is 'not known'. test/held-watch.test.ts (a real nervous process waits for a database another program holds) and test/coding-job-event-loop.test.ts (two real queues), both failing first",
     "Review 2026-12-27: a runner's start time is asked from ps in UTC and in English, so every process of NERV compares the same text whatever its time zone; a job or a drain that began before this version has local text and is compared with that too. It is asked once at the service's start and before begin's transaction, never inside it. A command given as one string is named by its program only, or 'a command'. test/eva-start-time.test.ts and test/held-watch.test.ts, failing first",
-    "Still to read after some days with this version: the lines 'answered nobody for' in the service's error log, which name what is left"
+    "Still to read after some days with this version: the lines 'answered nobody for' in the service's error log, which name what is left",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: the lines \"answered nobody for\" in the service log since 2026-12-27, read and written here with their causes"
   ],
   "dependsOn": [
     "B-564-T03"
@@ -39,8 +40,8 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 3
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
   },
   "category": "code",
   "areas": [

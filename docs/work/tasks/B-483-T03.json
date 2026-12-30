@@ -11,7 +11,8 @@
     "The requests that B-483-T02 leaves to the planner stay with it",
     "Failing tests first, with invented data",
     "Planned 2026-12-28 from the review of B-483-T02: with these words the planner's phrase stays, and only the card shows what is missing",
-    "2026-12-28, implemented on branch coding/b-483-t03-22081354 (PR #2947 only planned it; the code was not on main): printRequestRoute in src/print-route.ts strips a courtesy before or after the sentence (ok, puoi, can you, grazie, please) and a colour or revision wish, routes the cleaned sentence to fleet.print, and returns the wish as `told`; src/runtime-planning.ts puts that line over the reply. test/blueprint-print.test.ts, failing before (own commit). Left to check: a real print request with these words on the owner's Mac"
+    "2026-12-28, implemented on branch coding/b-483-t03-22081354 (PR #2947 only planned it; the code was not on main): printRequestRoute in src/print-route.ts strips a courtesy before or after the sentence (ok, puoi, can you, grazie, please) and a colour or revision wish, routes the cleaned sentence to fleet.print, and returns the wish as `told`; src/runtime-planning.ts puts that line over the reply. test/blueprint-print.test.ts, failing before (own commit). Left to check: a real print request with these words on the owner's Mac",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the next print session, say to NERV \"ok stampa la pinna di Smoke in nero, grazie\": does one card come with exactly those parts, and does the print start after one yes?"
   ],
   "dependsOn": [
     "B-483-T02"
@@ -52,8 +53,10 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-28 at agent speed, from the code: the print phrase parser, the route and their tests. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "prs": [
@@ -68,5 +71,6 @@
   ],
   "areas": [
     "fpv"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-483.md#notes"
 }

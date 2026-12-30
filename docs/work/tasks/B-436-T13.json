@@ -4,7 +4,7 @@
   "parent": "B-436",
   "title": "Failing test, then fix: a job's package check and a covered push's check hold the nervous process",
   "goal": "The nervous process answers while a remote is slow to say what a job may install or push",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-28 in the service's log: the process answered nobody for 16.9 s (node 14.8 s, git cat-file 1.1 s, git hash-object 1.0 s, load 29.6), and approvals.pending, kaji.bases and the Telegram cards timed out at 5 s. cat-file with hash-object is read only by src/package-request.ts: at the end of a job that asks for a package, every other repository was fetched and its lockfile read, one after the other, with a limit of 30 s for each remote call",
     "The same kind of hold, found by reading: standingPushRefusal (src/coding-job.ts), which asks the remote for the base when a queue's standing approval may cover a job's push (B-564-T03 had named it)",
@@ -12,7 +12,8 @@
     "Both now run off the event loop with the same time limits and git environment as before. A stop of the job, or the time limit of the git after a job (120 s), also ends them and what they started",
     "While the remote is asked, a queue can be stopped and the same branch proposed again: after the answer the grant and the branch's card are read again in the transaction that approves, so nothing is pushed on an ended grant and there is one card. Tests for both",
     "A check that was cut off goes to the owner's card; failing test first in test/coding-job-pr-proposal.test.ts",
-    "Remote calls that still wait, and why none holds the nervous process: the pushes and refuseOtherBranch (src/coding-job.ts, src/coding-job-push.ts) run in the PR worker, src/quarantine.ts only in the command line, and fetchOrigin (src/solution-order-job.ts) in the PR worker and in the web service: the last is B-436-T14. A lane job's count of commits (src/lane-jobs.ts) is still a synchronous git call, local only"
+    "Remote calls that still wait, and why none holds the nervous process: the pushes and refuseOtherBranch (src/coding-job.ts, src/coding-job-push.ts) run in the PR worker, src/quarantine.ts only in the command line, and fetchOrigin (src/solution-order-job.ts) in the PR worker and in the web service: the last is B-436-T14. A lane job's count of commits (src/lane-jobs.ts) is still a synchronous git call, local only",
+    "2026-12-30, closed by a reader who did not build it: test/coding-job-event-loop.test.ts (8 tests) and test/queue-standing-grant.test.ts (105 tests) passes, run by this reader on main 2cc6feba9: the package check and the check of a covered push no longer hold the nervous process"
   ],
   "dependsOn": [
     "B-436-T12",
@@ -50,8 +51,8 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 2
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

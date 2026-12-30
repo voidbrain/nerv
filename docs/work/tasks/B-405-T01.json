@@ -11,7 +11,8 @@
     "Owner 2026-12-23 on the old and new pictures: \"new page still missing japan text\", \"sizes seems fine\". Every Japanese and Hebrew text of the old page is on the new one, under Eva only, named as such and not read aloud; the header has the old words on one line at 1440 px, and what the old header did not have (connection, links, language) stands in the line above it",
     "2026-12-23, the review's small point: the MAGI's result word stays on one line at 1240, 1440 and 1600 px while its reason wraps (test/sortie-flow.browser.mjs)",
     "2026-12-26, verified on main, kept implemented. Left: Compare the old and the new dashboard under Eva, orange, at 1440 px, dark and light, now that the Japanese text is in.",
-    "2026-12-27, kept implemented: old beside new under Eva at 1440 px, dark and light, with the Japanese text: docs/design/B-405/old-new-dark-1440.png and old-new-light-1440.png. Left: the owner looks at them."
+    "2026-12-27, kept implemented: old beside new under Eva at 1440 px, dark and light, with the Japanese text: docs/design/B-405/old-new-dark-1440.png and old-new-light-1440.png. Left: the owner looks at them.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: look at docs/design/B-405/old-new-dark-1440.png and old-new-light-1440.png: is the new dashboard under Eva near enough to the old one?"
   ],
   "dependsOn": [],
   "resources": [
@@ -47,8 +48,10 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 3
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -75,5 +78,6 @@
   ],
   "areas": [
     "old-dashboard-migration"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-405.md#notes"
 }

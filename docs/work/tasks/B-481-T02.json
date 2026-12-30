@@ -12,7 +12,8 @@
     "2026-12-24: the digit part is done in B-615-T01 (PR #2637), with its tests.",
     "From the review of #2637: 'due copie della pinna e delle antenne' and 'two copies of the fin and the antennas' ask whether the number is for the first part or for all.",
     "Still to see: a real print request on the live base once this is installed.",
-    "2026-12-26, read on main: the step stays open. Left: On the updated live base, ask \"stampa entrambi i piedini di Smoke\" and see one left and one right foot on the card."
+    "2026-12-26, read on main: the step stays open. Left: On the updated live base, ask \"stampa entrambi i piedini di Smoke\" and see one left and one right foot on the card.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the next print session, say to NERV \"stampa entrambi i piedini di Smoke\": does one card come with exactly those parts, and does the print start after one yes?"
   ],
   "dependsOn": [
     "B-481-T01"
@@ -47,8 +48,10 @@
     "size": "small",
     "estimate": "0 hours",
     "basis": "Done 2026-12-24; not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "prs": [
@@ -62,5 +65,6 @@
   ],
   "areas": [
     "fpv"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-481.md#notes"
 }

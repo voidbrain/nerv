@@ -4,13 +4,14 @@
   "parent": "B-420",
   "title": "Shorter texts of the tools that exist: about 550 bytes back under both limits",
   "goal": "The next tool's text fits Misato's system message before B-420-T02 stops its growth",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "The largest system message is about 550 bytes smaller, with both limits of test/placement-campaign.test.ts unchanged.",
     "No text loses what protects something (approval, what is written outside, exact names, dates, limits) or what a test or a Gauntlet case reads to choose the tool.",
     "The planner, printer and injection packs are built again from the new texts.",
     "2026-12-27, implemented on the job branch: 20 texts in src/executors.ts give 554 bytes back; the largest message had 1,252 bytes free (2 over its margin) and has 1,806. Mostly types said once for several optional arguments, words that stood both in the text and in the arguments, and lists of what a result holds. docs.compute and docs.edit keep their old texts: shorter ones could mix up the ingredients or make a small model sum up a body. No model was run with the new texts.",
-    "Still to do: when the Mac is quiet, run the printer pack once on the local pilot's model, the print cases (fleet.print) first, and compare with the last run."
+    "Still to do: when the Mac is quiet, run the printer pack once on the local pilot's model, the print cases (fleet.print) first, and compare with the last run.",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: one run of the printer pack on the local pilot model, the fleet.print cases first, compared with the last run"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,7 +36,7 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 1
   },
   "category": "code",

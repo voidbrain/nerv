@@ -4,10 +4,11 @@
   "parent": "B-486",
   "title": "Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI",
   "goal": "Decide how coverage baselines are written now that CI merges shard LCOV. The merge errs both ways per file (branches found and hit, and lines, can be higher or lower than an unsharded run), and in total CI reads branches about 2.3 points below an unsharded run: a baseline written by an unsharded npm run coverage would sit above CI by more than drop: 2 and fail every PR",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A baseline refresh and CI's check measure coverage the same way (merged in both, or an exact merge), with the measured gap per metric recorded",
-    "2026-12-27: npm run coverage now runs the same four shards as CI one after another, merges them with tools/lcov-merge.mjs, writes the summary and the table (tools/coverage-run.mjs), so a refreshed baseline is a merged figure like CI's check. Gap, unsharded against merged on one tree, from the B-486 notes of 2026-12-20 (lines / branches / functions, points): 4 shards 0.18 / 3.25 / 0.01 below unsharded (94.74 / 86.78 / 91.20 against 94.56 / 83.53 / 91.19); CI's own run 50628301684, 0.26 / 2.69 / 0.19 below. The full coverage run was not repeated in this job: the whole-suite run is CI's"
+    "2026-12-27: npm run coverage now runs the same four shards as CI one after another, merges them with tools/lcov-merge.mjs, writes the summary and the table (tools/coverage-run.mjs), so a refreshed baseline is a merged figure like CI's check. Gap, unsharded against merged on one tree, from the B-486 notes of 2026-12-20 (lines / branches / functions, points): 4 shards 0.18 / 3.25 / 0.01 below unsharded (94.74 / 86.78 / 91.20 against 94.56 / 83.53 / 91.19); CI's own run 50628301684, 0.26 / 2.69 / 0.19 below. The full coverage run was not repeated in this job: the whole-suite run is CI's",
+    "2026-12-30, closed by a reader who did not build it: tools/coverage-run.mjs runs four shards, as the matrix of .github/workflows/ci.yml does, and merges them with tools/lcov-merge.mjs; test/lcov-merge.test.mjs passes, run by this reader on main 2cc6feba9"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Implemented 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",

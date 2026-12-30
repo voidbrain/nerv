@@ -8,7 +8,8 @@
   "acceptance": [
     "The card names the repository, the PR and the commit, as the other PR cards do, and NERV checks them like those.",
     "2026-12-27, built in src/approve-pr.ts with failing tests first (test/github-approved.test.ts, test/github-actions.test.ts). A card made before the update asks for a new one. Tested with a stand-in gh; left: one approval on the real GitHub after the update.",
-    "For the live look: a base that is not updated yet runs its own older version when the action is sent to it, so update every base first. GitHub refuses an approval by the account that opened the PR: try it on a PR that another account opened."
+    "For the live look: a base that is not updated yet runs its own older version when the action is sent to it, so update every base first. GitHub refuses an approval by the account that opened the PR: try it on a PR that another account opened.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: approve one job's PR that another account opened: does its card name the PR and the commit, and does GitHub show the approval?"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,8 +31,10 @@
     "size": "small",
     "estimate": "0 h",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "areas": [
@@ -42,5 +45,6 @@
       "pr": 2918,
       "note": "built"
     }
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-632.md#notes"
 }

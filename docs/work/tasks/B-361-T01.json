@@ -13,7 +13,8 @@
     "2026-12-22 (sweep #2391), kept implemented: missing: the phone picture still differs: at 390 x 667 (side by side of 2026-12-21) the running batch is below the first screen (F-181-T56, then the owner's F-181-T58).",
     "2026-12-26, read on main: the step stays open. Left: The phone River does not match the mock's first screen, and the check against the new drawing river-phone.png has not been made.",
     "2026-12-27, kept implemented: checked against docs/design/river-v2/river-phone.png at 390 px (docs/design/river-v2/side-by-side-2026-12-27-phone-en-dark-390.png). As drawn: Find, Now, Plan and ⋯ in one row, past, trains and lander above the now line, one queue at a time by tabs, the batch full width. Different: the app's and the Workshop's heads and the view row stand above it, so the first screen ends at the running batch's head (the owner's F-181-T61: \"First screen: keep the River's first screen as it is, or make the app's and Workshop's heads above it smaller?\"); a batch opens folded, its cards one press on Stack away; a waiting band counts \"0/10\" (🧱 Bricks:F-033-T70); the steps in no batch are open, not one line. Nothing to build here before that answer.",
-    "2026-12-27: a waiting band on the phone now says \"11:00 · 10 steps · 10 h left\" as drawn (🧱 Bricks:F-033-T70; docs/design/river-v2/side-by-side-2026-12-27-note-lead-en-dark-390.png). The other differences wait for the owner's F-181-T61."
+    "2026-12-27: a waiting band on the phone now says \"11:00 · 10 steps · 10 h left\" as drawn (🧱 Bricks:F-033-T70; docs/design/river-v2/side-by-side-2026-12-27-note-lead-en-dark-390.png). The other differences wait for the owner's F-181-T61.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: the same as F-181-T61: is the first screen of the River on the phone right as it is, or should the heads above it be smaller?"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,8 +34,10 @@
     "size": "medium",
     "estimate": "2 h agent, after F-181-T61",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 2
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -65,5 +68,6 @@
   ],
   "areas": [
     "workshop-and-planning"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-361.md#notes"
 }

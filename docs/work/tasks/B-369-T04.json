@@ -11,7 +11,8 @@
     "minimumTests is the real number of tests in every group touched; the evaluation says when a group took over 80% of the limit",
     "Still to see: the groups' times in CI on a slow runner",
     "2026-12-26, read on main: the step stays open. Left: Groups again pass 104 s by far and one still failed a pull request on time, so the goal does not hold.",
-    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. Left: not met. In the 18 full CI runs with the groups of B-369-T05 the slowest groups took 131, 124 and 120 s, over the 100 s asked here."
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. Left: not met. In the 18 full CI runs with the groups of B-369-T05 the slowest groups took 131, 124 and 120 s, over the 100 s asked here.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the goal, met by nobody yet, is carried by B-369-T08, which is planned again; nothing is left to do here"
   ],
   "dependsOn": [],
   "resources": [
@@ -45,8 +46,8 @@
     "size": "medium",
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1.5
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

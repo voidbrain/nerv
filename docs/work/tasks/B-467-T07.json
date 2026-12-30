@@ -4,7 +4,7 @@
   "parent": "B-467",
   "title": "A step that waits only in its own words is not given to a queue job",
   "goal": "The freeze leaves out a step whose task file says it waits, before a job is paid to find out",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-28: four of the five jobs that ended with no changes that morning (nerv F-277-T02, F-087-T27, F-131-T02, F-143-T04) skipped for a reason their task file already held in words, while dependsOn was met: \"Not before …\", a run \"with the … real model\", \"only through F-234's …\", and a part another open step builds. src/queue-undoable.ts reads owner questions, checks and packages, none of these",
     "undoableNeed also reads: a line that says not before or later with no notBefore day and no dependency for it; a run with a real model; a line that opens something only through, or only after, another record or step that is still open and not in dependsOn. The freeze note names the line's reason",
@@ -13,7 +13,8 @@
     "The number of planned steps the new rule holds is counted on the whole backlog before it lands and looked through by hand: no step a job can do is held",
     "Failing tests first",
     "2026-12-28, implemented (job branch coding/b-467-t07-f6dc5747): src/queue-undoable.ts reads the three cases (needs 'later', 'model', 'through'; undoableSteps takes an isOpen(repo, id) that src/runtime-tools.ts answers from the graph) tests in test/queue-undoable.test.ts, failing first. Left: the by-hand look at the steps `npm run check:work` lists as held (10 of 2,812 task files in nerv, 2026-12-28), beyond F-087-T29 (a real run, rightly held) and this step (its own words quote the phrases); the other repositories' backlogs are not counted. F-143-T04, whose wait stood only in what another step builds, is not read by any rule",
-    "2026-12-28, review of #2957: tools/work-items.mjs is copied from the Harness and may not differ here, so the warning is NERV's own tools/check-worded-waits.mjs, run by check:work, on the one rule of src/queue-undoable.ts (test/worded-waits.test.mjs, failing first). By hand, all 12 repositories: six planned steps held, all of nerv, each rightly (B-174-T01, F-087-T29, F-101-T11, F-146-T06, F-155-T09, F-193-T10). Nothing is left to do"
+    "2026-12-28, review of #2957: tools/work-items.mjs is copied from the Harness and may not differ here, so the warning is NERV's own tools/check-worded-waits.mjs, run by check:work, on the one rule of src/queue-undoable.ts (test/worded-waits.test.mjs, failing first). By hand, all 12 repositories: six planned steps held, all of nerv, each rightly (B-174-T01, F-087-T29, F-101-T11, F-146-T06, F-155-T09, F-193-T10). Nothing is left to do",
+    "2026-12-30, closed by a reader who did not build it: test/queue-undoable.test.ts (44 tests) and test/worded-waits.test.mjs pass, run by this reader on main 2cc6feba9: the four real task files of 2026-12-28 are held with their reason, and no longer once the wait is a dependency"
   ],
   "dependsOn": [],
   "resources": [
@@ -45,7 +46,7 @@
     "size": "small",
     "estimate": "2 h agent",
     "basis": "Implemented and looked through by hand 2026-12-28. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
