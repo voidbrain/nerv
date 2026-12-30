@@ -11,20 +11,12 @@ import { readConfig } from './config.ts';
 import { ghAsync } from './flaky-rerun.ts';
 import { waitsForOwner } from './owner-answer.ts';
 import { OWN_REVIEW } from './landing-prs.ts';
+import type { MayLand } from './may-land.ts';
 import { isOwnMachine } from './pr-wait.ts';
 import { reviewStand, REVIEW_TRIES, type PrReviews, type ReviewRow } from './pr-reviews.ts';
 import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { onlyBaseMergedAfter, readReviewPr, ReviewReads } from './review-reads.ts';
-
-export interface MayLand {
-  /** APPROVE: it may land. CHANGES: somebody asked for changes. NONE: it has no approval that counts. */
-  verdict: 'APPROVE' | 'CHANGES' | 'NONE';
-  /** The commit this was said of; null when it could not be read. */
-  head: string | null;
-  /** Why it may not land; null when it may. */
-  why?: string | null;
-}
 
 const at = (iso: string | null) => `${iso?.slice(0, 16).replace('T', ' ')} UTC`;
 

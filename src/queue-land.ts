@@ -17,7 +17,7 @@ import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState, type PrState } from './pr-state.ts';
 import type { ReviewClass } from './review-class.ts';
-import type { MayLand } from './review-gate.ts';
+import type { MayLand } from './may-land.ts';
 
 export interface LandGreenResult {
   /** The PRs this call asked the lander to land. */
@@ -259,7 +259,7 @@ export function partitionPrs(
     const closing = closings.has(number);
     if (!ready(state, closing)) continue;
     if (back || review?.verdict === 'CHANGES') failing.push({ pr: number, why: review?.why ?? 'changes requested' });
-    else if (review?.head === state.head && (closing || review.verdict === 'APPROVE'))
+    else if (review && review.head === state.head && (closing || review.verdict === 'APPROVE'))
       green.push({ pr: number, head: state.head, base: state.base });
     else unread.push({ pr: number, why: review ? (review.why ?? 'it has a new commit') : 'its review was not read' });
   }
