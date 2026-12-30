@@ -6782,7 +6782,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-250.md)
+[Full notes & evidence](work/records/F-250.md) · [Notes](work/notes/F-250/)
 
 | Field | Value |
 |---|---|
