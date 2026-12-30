@@ -164,8 +164,8 @@ F-249-T02 (47 to 50) and B-536-T02 (52) gave these the level of the closest noti
 | 63 | An update of an app or a service: one that waits for the owner's word (F-256-T18) | "… Update it, or allow its updates, in Health." | `updater-start.ts` | info | as 20, one for all |
 | 64 | An update that did not work or did not start, or was put back (F-256-T18); the result of NERV's own | "The update of … to abc1234 did not work…" | `updater-start.ts` | **important** | something is broken |
 
-Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
-38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53, 56. Debug: 21, 22, 32, 33, 41, 42, 46.
+Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58, 62 (when somebody must act), 64. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
+38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53, 56, 61, 62 (a review that only says so), 63. Debug: 21, 22, 32, 33, 41, 42, 46.
 
 ## The two changes
 
