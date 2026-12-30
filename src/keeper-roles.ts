@@ -448,7 +448,6 @@ export const ROLES: readonly ProjectRole[] = [
       },
       within: 1,
     },
-    step: 'F-192-T06',
   },
   {
     id: 'planner',
