@@ -4,10 +4,11 @@
   "parent": "F-130",
   "title": "One NERV app on the iPhone: security review of the plan",
   "goal": "One NERV app on the iPhone: security review of the plan",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A reviewer in a fresh context, not its author, reads docs/decisions/one-iphone-app.md: the inner view without a way to Bluetooth or position, the one address, the kept sign-in and how it is withdrawn, what the Mosaico may say to the app; verdict on the PR",
-    "Each finding is answered in the page before F-130-T55 starts"
+    "Each finding is answered in the page before F-130-T55 starts",
+    "2026-12-30, job branch coding/f-130-t54-fbcd9246: the page has a 'Security review' section with eight findings, each answered; verdict: the plan holds. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
@@ -37,7 +38,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "research",
   "prs": [
