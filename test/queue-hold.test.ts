@@ -175,6 +175,15 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     const status = () => supervisor.status()[0]!;
     assert.match(status().held!, /beta:F-009-T01/);
     assert.equal(status().state, 'paused');
+    // F-276-T08: the queue's history names who paused it; NERV's own hold is never the owner's pause.
+    const said = () => ({
+      ...db.prepare('SELECT state, reason_en, reason_it FROM queue_state_changes ORDER BY id DESC LIMIT 1').get(),
+    });
+    assert.deepEqual(said(), {
+      state: 'paused',
+      reason_en: 'paused by NERV: waits on beta:F-009-T01',
+      reason_it: 'in pausa da NERV: aspetta beta:F-009-T01',
+    });
     assert.deepEqual(notes, [], 'quiet hours hold the notice');
     clock = new Date('2030-01-09T01:00:00Z');
     await supervisor.tick();

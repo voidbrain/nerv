@@ -8,7 +8,8 @@
   "acceptance": [
     "Sections 2 and 3 of docs/decisions/coding-preview-window.md: the door holds its port on 127.0.0.1 and [::1] or there is no preview; NERV learns the job's address and port from the job's own processes, never from what a job writes, and checks again for each connection",
     "A failing test first for each of the attacks 3 to 5 and 8 to 17 of section 7, with an invented hostile server; each test fails when its protection is taken away",
-    "Its own sandbox: no files, no outside network, no NERV token, words with NERV only through a private pipe; only a short list of response headers passes, never the server's own policy or report addresses; limits on size and connections; it ends with the last preview"
+    "Its own sandbox: no files, no outside network, no NERV token, words with NERV only through a private pipe; only a short list of response headers passes, never the server's own policy or report addresses; limits on size and connections; it ends with the last preview",
+    "2026-12-30, still to show the owner before the window is switched on (F-174-T62): docs/design/F-174-T36/preview-390.png, and question 3 of docs/decisions/coding-preview-window.md (pages that load things from the internet show holes in the first version; it starts without them)"
   ],
   "dependsOn": [
     "F-174-T52",
@@ -24,6 +25,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -38,7 +48,12 @@
     "agentHours": 5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

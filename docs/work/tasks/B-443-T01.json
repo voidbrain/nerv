@@ -4,14 +4,15 @@
   "parent": "B-443",
   "title": "A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it",
   "goal": "A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A tainted recalled memory does not block a read the owner asked for in a trusted request, or the reply names the real cause and a way that works (owner decision on which: this is a safeguard, not removed without the owner); the planner picks fleet.print for an Italian print request (with F-120-T21); failing test first with the 2026-12-17 shape.",
     "Owner decision 2026-12-17: option 1. A tainted recalled memory adds context but does not block tools in a request the owner typed (trusted source); actions still pass the gate (Blue cards for physical effects); requests from untrusted sources (mail, web, documents) stay blocked by taint as today. Design review before merge.",
     "2026-12-18 (closing sweep #1920): #1915 merged on green CI with its review and is in the live install: marked implemented; left: a print request typed by the owner in chat that recalls the tainted memory reaches fleet.print.",
     "2026-12-22 (sweep #2391), kept implemented: missing: the owner asks for a print in chat with the tainted memory recalled, and it reaches fleet.print.",
     "2026-12-26, read on main: the step stays open. Left: Ask NERV in chat for a print while the tainted memory is recalled, and see that it reaches fleet.print and its card.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the next print session, say to NERV \"stampa la pinna gps e le antenne di Butter\": does one card come with exactly those parts, and does the print start after one yes?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: in the next print session, say to NERV \"stampa la pinna gps e le antenne di Butter\": does one card come with exactly those parts, and does the print start after one yes?",
+    "2026-12-30, closed: proven live. Read only in the Ledger of NERV-01, by a reader who did not build it: on 2026-12-27 \"stampa quattro piedini di Butter\" recalled two tainted memories, reached fleet.print and came back as one card for the printer. The fix was merged with its review (#1915)"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,11 +30,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "code",
@@ -61,6 +62,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "areas": [

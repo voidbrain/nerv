@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Your turn: items as cards, 3 or 4 per row",
   "goal": "Your turn uses the width without one card stretching across the row",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat: \"your turn. they went cards but dont need to occupy all the row. 3 or 4 per row?\"",
     "Assumption (cheap to undo, owner may change it): a grid of cards about 320 px wide, so 4 per row at 1440 px with the side column hidden, 3 with it open, 1 on the phone; the order stays most urgent first, row by row",
@@ -13,7 +13,8 @@
     "2026-12-06, kept implemented (batch closing sweep): the owner judges the card size and the cards per row (taste)",
     "2026-12-26, read on main: the step stays open. Left: Look at Your turn on the live Workshop and judge the card size and the cards per row.",
     "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: 3 cards per row at 1440 px with the side column, 4 without, 1 at 390 px, as accepted. Left, the owner: is this card size right, and are 3 or 4 cards per row right? Pictures: docs/evaluations/2026-12-27-look-checks/README.md",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: are the cards of Your turn the right size, 3 or 4 in a row? Yes or no."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: are the cards of Your turn the right size, 3 or 4 in a row? Yes or no.",
+    "2026-12-30, closed: built as the owner asked on 2026-12-06 (\"3 or 4 per row?\"): 3 with the side column, 4 without, 1 on a phone. Looked at by an agent that did not build it (docs/evaluations/2026-12-27-look-checks/README.md). 2026-12-30, the owner in chat: yes; a wish to change the size is a new step"
   ],
   "dependsOn": [
     "F-164-T76"
@@ -40,13 +41,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",
@@ -65,6 +66,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "ownerLink": "docs/evaluations/2026-12-27-look-checks/README.md"

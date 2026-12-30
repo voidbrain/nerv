@@ -52,7 +52,7 @@ export class KeeperWatch {
       },
       now,
     );
-    const due = this.schedules.runs().filter((r) => r.scheduleId === KEEPERS_SCHEDULE && r.state === 'pending');
+    const { due } = this.schedules.begin(KEEPERS_SCHEDULE);
     if (due.length) {
       const { projects: named, complete } = await this.readers.projects();
       if (complete) this.store.only(named);

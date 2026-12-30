@@ -6,7 +6,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { formatDate } from './dates.ts';
-import { RESEARCHER_CHECK, Schedules } from './schedules.ts';
+import { CUT_OFF, RESEARCHER_CHECK, Schedules } from './schedules.ts';
 import { whyOf as reason, type Find, type Note } from './research-round.ts';
 import { OWN_SCHEDULE } from './research-state.ts';
 import { rounds } from './watch-rounds.ts';
@@ -163,7 +163,10 @@ export class Researcher {
         now,
       );
     if (on) this.store.switched(false);
-    for (const run of this.schedules.runs().filter((r) => r.scheduleId === OWN_SCHEDULE && r.state === 'pending')) {
+    const { due, cut } = this.schedules.begin(OWN_SCHEDULE);
+    // Paid for already, and its note is lost: the next day looks again.
+    if (cut.length) this.store.failed(now, CUT_OFF);
+    for (const run of due) {
       const done = (state: 'done' | 'failed' | 'interrupted') =>
         this.schedules.finishRun(OWN_SCHEDULE, run.slot, state);
       if (!this.may()) {

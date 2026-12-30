@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NERV full dashboard: clickable drawing on invented data (F-130-T53)</title>
+<style>
+/* A drawing. Values are Bricks' Eva theme (dark, orange), written out so the file stands alone. Parts are imitated here; the real page uses Bricks. */
+:root{--bg:#050508;--raised:#0d0d12;--sunken:#09090d;--base:#ff6600;--text:#ffaa66;--muted:#a67c52;--border:rgba(255,102,0,.4);--ok:#22c55e;--warn:#ffcc00;--danger:#ff0033;--info:#00aaff;--violet:#9a6bff;
+ --font:'Share Tech Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;--lines:none;--barlines:none}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--font);color-scheme:dark}
+h1,h2,h3,p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ok{--t:var(--ok)}.warn{--t:var(--warn)}.danger{--t:var(--danger)}.neutral{--t:var(--muted)}.info{--t:var(--info)}
+.muted{color:var(--muted)}
+
+/* what belongs to the drawing */
+.drawing{background:#e8e8ea;color:#1b1b20;font:13px/1.45 system-ui,sans-serif;padding:10px 16px}
+.drawing>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.drawing :focus-visible{outline-color:#1b1b20}
+.drawing fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:0}
+.drawing legend{float:left;margin-right:8px;font-weight:600}
+.drawing label.seg{position:relative;border:1px solid #6b6b76;margin-left:-1px;padding:7px 12px;cursor:pointer;background:#fff}
+.drawing label.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.drawing label.seg:has(:checked){background:#1b1b20;color:#fff}
+.drawing label.seg:has(:focus-visible){outline:2px solid #1b1b20;outline-offset:2px}
+.drawing button{border:1px solid #6b6b76;background:#fff;padding:7px 12px}
+.drawing button[aria-pressed=true]{background:#1b1b20;color:#fff}
+
+/* page */
+.nerv{position:relative;isolation:isolate}
+.wrap{max-width:1272px;margin:auto;padding:12px 16px 28px;display:grid;gap:10px}
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--border);padding:8px 12px}
+.top .mark{height:34px}
+.brand{background:var(--base) var(--barlines);color:#000;font-weight:700;font-size:20px;letter-spacing:.12em;padding:3px 10px}
+.top h1{font-size:14px;letter-spacing:.12em;text-transform:uppercase}
+.top .end{margin-left:auto;display:flex;gap:12px;align-items:center}
+.btn{background:transparent;border:1px solid var(--base);padding:0 12px;min-height:34px}
+.btn:hover{background:rgba(255,102,0,.14)}
+.btn[aria-pressed=true],.btn.solid{background:var(--base) var(--barlines);color:#000;font-weight:700}
+.verdict{display:flex;gap:16px;align-items:center;border:1px solid var(--t);border-left:12px solid var(--t);padding:14px 16px;background:color-mix(in srgb,var(--t) 6%,transparent)}
+.verdict .g{width:40px;height:40px;flex:none}
+.verdict h2{font-size:26px;line-height:1.15;letter-spacing:.04em;text-transform:uppercase;color:var(--t)}
+.verdict p{margin-top:4px;font-size:14px}
+.verdict.danger{border-width:2px;border-left:0;padding-left:0;align-items:stretch}
+.verdict.danger::before{content:"";width:26px;flex:none;margin:-14px 0;background:repeating-linear-gradient(135deg,var(--danger) 0 10px,#000 10px 20px)}
+.verdict.danger .g{align-self:center}
+.figs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.fig{border:1px solid var(--border);border-left:4px solid var(--t);padding:8px 12px;min-width:0}
+.fig .l{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fig .v{font-size:28px;font-weight:700;line-height:1.2}
+.fig .v small{font-size:14px;font-weight:400}
+.word{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--t);color:var(--t);padding:1px 7px;font-size:12px;white-space:nowrap}
+.word svg{width:10px;height:10px;flex:none}
+.fig .d{font-size:12px;margin-top:3px}
+.card{border:1px solid var(--border);min-width:0;box-shadow:inset 0 0 14px rgba(255,102,0,.07);display:flex;flex-direction:column}
+.card>header{background:var(--base) var(--barlines);color:#000;padding:5px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.card>header h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase}
+.card>header span{background:#0d0d12;color:var(--text);padding:0 7px;font-size:12px}
+.body{padding:12px}
+.part{display:none;border:1px dashed var(--info);color:var(--info);font:12px/1.4 system-ui,sans-serif;padding:3px 8px;margin:0 0 10px;width:fit-content;max-width:100%}
+.parts .part{display:block}
+.verdict .part,.fig .part{margin:6px 0 0}
+
+/* jobs together */
+.jobs{display:grid;grid-template-columns:auto minmax(180px,420px) 1fr;gap:4px 16px;align-items:center;margin-bottom:12px}
+.jobs label{font-weight:700}
+.jobs output{display:block}
+.jobs .big{font-size:22px;font-weight:700;margin-right:8px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:36px;background:transparent;margin:0;cursor:pointer;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,var(--base) var(--p),#3a2413 var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:28px;margin-top:-10px;background:#ffe3c7;border:3px solid var(--base);border-radius:0}
+input[type=range]::-moz-range-track{height:8px;background:linear-gradient(90deg,var(--base) var(--p),#3a2413 var(--p))}
+input[type=range]::-moz-range-thumb{width:12px;height:22px;background:#ffe3c7;border:3px solid var(--base);border-radius:0}
+.scale{display:flex;justify-content:space-between;padding:0 5px;font-size:12px;color:var(--muted)}
+
+/* map */
+#map{position:relative}
+#map svg.lines{position:absolute;inset:0;pointer-events:none}
+.node{position:absolute;text-align:left;border:1px solid var(--t);background:#0b0b10;padding:3px 8px;display:flex;flex-direction:column;justify-content:center;line-height:1.3;overflow:hidden}
+.node b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node small{font-size:12px;color:var(--t);display:flex;gap:5px;align-items:center;white-space:nowrap}
+.node small svg{width:9px;height:9px;flex:none}
+.node.comp{border-width:2px}
+.node.hollow{border-style:dashed;background:transparent}
+.node.hollow b{font-weight:400;color:var(--muted)}
+.node[aria-pressed=true]{box-shadow:0 0 0 2px #ffe3c7}
+.node[aria-pressed=true] b{text-decoration:underline}
+.hub{position:absolute;background:var(--base) var(--barlines);color:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;border:0;padding:6px}
+.hub b{font-size:20px;letter-spacing:.12em}
+.hub img,.hub svg{height:40px}
+.readout{border-top:1px solid var(--border);margin:12px -12px -12px;padding:9px 12px;min-height:58px}
+.readout b{color:#ffe3c7}
+
+/* strips */
+.duo{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:10px}
+.strip{display:grid;grid-template-columns:150px minmax(0,1fr) 118px 128px;gap:4px 12px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,102,0,.18)}
+.sw{display:flex;gap:9px;align-items:center;min-height:36px;background:none;border:0;padding:0;text-align:left}
+.sw .tr{width:38px;height:20px;border:1px solid var(--base);padding:2px;flex:none;display:block}
+.sw .tr::before{content:"";display:block;width:14px;height:14px;border:2px solid var(--muted)}
+.sw[aria-checked=true] .tr{background:rgba(255,102,0,.25)}
+.sw[aria-checked=true] .tr::before{margin-left:18px;background:var(--base);border-color:var(--base)}
+.sw b{display:block;line-height:1.2}
+.sw small{font-size:12px;color:var(--muted)}
+.strip .plot{height:44px;min-width:0}
+.strip .plot svg{display:block}
+.strip .val{text-align:right;font-weight:700}
+.strip .val small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.strip .word{justify-self:start}
+.axis{border:0;padding:3px 0 0;font-size:12px;color:var(--muted)}
+.axis div{display:flex;justify-content:space-between}
+.keyrow{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted);margin-bottom:4px}
+.keyrow span{display:inline-flex;gap:6px;align-items:center}
+.keyrow i{width:22px;height:10px;background:rgba(34,197,94,.2);border-block:1px solid var(--ok)}
+
+/* limits */
+.digits{display:flex;gap:5px;align-items:center;margin:4px 0 6px}
+.digits svg{height:52px;display:block}
+.pay{display:grid;grid-template-columns:repeat(3,1fr);margin:10px 0}
+.pay li{border:1px solid var(--border);margin-left:-1px;padding:4px 6px;font-size:12px;color:var(--muted)}
+.pay li[aria-current]{background:var(--text);color:#000;font-weight:700}
+ul.plain{list-style:none;padding:0;margin:0}
+.meter{height:18px;border:1px solid var(--border);position:relative;margin:4px 0}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--base)}
+.meter u{position:absolute;top:0;bottom:0;border:1px dashed var(--t);background:color-mix(in srgb,var(--t) 22%,transparent)}
+.meter s{position:absolute;top:-4px;bottom:-4px;width:2px;background:#ffe3c7}
+.sec{border-top:1px solid var(--border);margin-top:12px;padding-top:10px}
+.sec h3,.body h3{font-size:13px}
+
+/* judges */
+.low{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}
+.magi{border-color:var(--violet);box-shadow:inset 0 0 16px rgba(154,107,255,.12)}
+.seats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.seat{position:relative;background:none;border:0;padding:12px 10px 16px;min-height:104px;text-align:center;color:var(--text);isolation:isolate}
+.seat svg.cut{position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible}
+.seat polygon{fill:color-mix(in srgb,var(--t) 6%,#0b0b10);stroke:var(--t);stroke-width:2;vector-effect:non-scaling-stroke}
+.seat[aria-pressed=true] polygon{stroke-width:4}
+.seat[aria-pressed=true] .n{text-decoration:underline}
+.seat .n{display:block;letter-spacing:.1em;font-weight:700}
+.seat .w{display:flex;gap:6px;justify-content:center;align-items:center;font-size:17px;font-weight:700;color:var(--t);text-transform:uppercase}
+.seat .w svg{width:12px;height:12px}
+.seat .r{font-size:12px;color:var(--muted)}
+.say{min-height:40px}
+.note{border-left:4px solid var(--info);padding:4px 10px;margin-top:8px}
+
+/* cover */
+.guard{position:relative;height:112px;margin:12px 0;border:1px solid var(--border);perspective:700px}
+.guard .act{position:absolute;inset:26px 16px 16px;background:var(--text);color:#000;border:0;font-weight:700;font-size:15px}
+.guard .act:disabled{opacity:.5}
+.guard .lid{position:absolute;inset:-1px;background:#1a120c;border:2px solid var(--base);transform-origin:top;transition:transform .35s;display:flex;align-items:center;justify-content:center;gap:10px;width:calc(100% + 2px);font-size:14px;font-weight:700;padding:0 12px}
+.guard .lid::before,.guard .lid::after{content:"";position:absolute;top:-6px;width:34px;height:10px;background:var(--base)}
+.guard .lid::before{left:18px}.guard .lid::after{right:18px}
+.guard.open .lid{transform:rotateX(-101deg);height:112px;pointer-events:none}
+.guard.open .lid span{visibility:hidden}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+details{border:1px solid var(--border);padding:8px 12px}
+summary{cursor:pointer;min-height:24px}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid rgba(255,102,0,.2);padding:5px 10px 5px 0}
+.tw{overflow-x:auto}
+.about{max-width:1240px;margin:auto;display:block!important}
+.about h2{font-size:16px;margin:6px 0}
+.about th,.about td{border-color:#c4c4cb}
+.about .new{font-weight:700}
+
+/* CRT: NERV's own (web/src/crt-overlay.ts): 4 px scanlines at 22 % and a dark rim. Drawn UNDER the text here, never over it. */
+.crt{--barlines:linear-gradient(rgba(0,0,0,0) 50%,rgba(0,0,0,.22) 50%) 0 0/100% 4px}
+.crtbg{display:none}
+.crt .crtbg{display:block;position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+ background:linear-gradient(rgba(255,140,60,.085) 50%,rgba(0,0,0,.22) 50%) 0 0/100% 4px,rgba(255,102,0,.035)}
+.crt .crtbg::before{content:"";position:absolute;inset:0;background:
+ radial-gradient(circle,rgba(255,170,102,.5) .7px,transparent 1px) 13px 29px/171px 233px,
+ radial-gradient(circle,rgba(255,170,102,.4) .7px,transparent 1px) 97px 141px/257px 199px,
+ radial-gradient(circle,rgba(255,170,102,.35) .7px,transparent 1px) 61px 83px/113px 307px}
+.crt .rim{position:sticky;top:0;height:100vh;box-shadow:inset 0 0 70px 22px rgba(0,0,0,.85)}
+.crt .band{position:absolute;left:0;right:0;top:0;height:60px;background:linear-gradient(transparent,rgba(255,140,60,.13),transparent);animation:pass 14s linear infinite}
+@keyframes pass{from{transform:translateY(-60px)}to{transform:translateY(100vh)}}
+.crt :is(.node:not(.hollow),.guard .lid){background-image:linear-gradient(rgba(255,140,60,.07) 50%,transparent 50%);background-size:100% 4px}
+.crt .meter i{background:var(--base) var(--barlines)}
+@media (prefers-reduced-motion:reduce){.crt .band{display:none}.guard .lid{transition:none}}
+
+@media (max-width:1000px){.duo,.low{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){
+ .wrap{padding:8px 8px 24px}.drawing{padding:10px 8px}
+ input[type=range],.btn,.sw{min-height:44px}
+ .top h1{order:3;width:100%}
+ .figs{grid-template-columns:1fr 1fr;gap:8px}.fig{padding:7px 8px}.fig .v{font-size:22px}
+ .verdict{gap:10px;padding:12px 10px}.verdict h2{font-size:20px}.verdict .g{width:28px;height:28px}
+ .verdict.danger::before{width:18px;margin:-12px 0}
+ .jobs{grid-template-columns:1fr}
+ .strip{grid-template-columns:minmax(0,1fr) auto}
+ .strip .plot{grid-column:1/-1;grid-row:2}
+ .strip .val{grid-row:3;text-align:left}.strip .val small{display:inline;margin-left:6px}
+ .strip .word{justify-self:end}
+ .strip .val{grid-column:1/-1}
+ .axis .pad{display:none}.axis div{grid-column:1/-1}
+ .seats{gap:6px}.seat{padding:10px 4px 14px}.seat .n{font-size:12px;letter-spacing:0}.seat .w{font-size:13px;gap:4px}
+}
+</style>
+</head>
+<body>
+<section class="drawing" aria-label="Controls of the drawing, not of NERV"><div>
+ <strong>Drawing only. Invented data.</strong>
+ <fieldset id="scen"><legend>Show the page when</legend>
+  <label class="seg"><input type="radio" name="s" value="calm" checked>calm</label>
+  <label class="seg"><input type="radio" name="s" value="drift">one project is drifting</label>
+  <label class="seg"><input type="radio" name="s" value="lost">one computer is lost</label>
+ </fieldset>
+ <button id="bparts" aria-pressed="false">Show the Bricks part names</button>
+ <button id="bskip">Jump to 5 seconds before the reset</button>
+</div></section>
+
+<div class="nerv" id="nerv">
+<div class="crtbg" aria-hidden="true"><div class="rim"><div class="band"></div></div></div>
+<main class="wrap">
+ <header class="top">
+  <svg class="mark" viewBox="0 0 32 48" role="img" aria-label="NERV mark"><path id="mk" fill="#d4002a" fill-rule="evenodd" d="M1 4 L31 4 L16 44 Z M6.1 10 a1.9 1.25 0 1 0 3.8 0 a1.9 1.25 0 1 0 -3.8 0 Z M11.43 10 a1.9 1.25 0 1 0 3.8 0 a1.9 1.25 0 1 0 -3.8 0 Z M16.77 10 a1.9 1.25 0 1 0 3.8 0 a1.9 1.25 0 1 0 -3.8 0 Z M22.1 10 a1.9 1.25 0 1 0 3.8 0 a1.9 1.25 0 1 0 -3.8 0 Z M10.6 19 a1.9 1.25 0 1 0 3.8 0 a1.9 1.25 0 1 0 -3.8 0 Z M17.6 19 a1.9 1.25 0 1 0 3.8 0 a1.9 1.25 0 1 0 -3.8 0 Z M14.1 28 a1.9 1.25 0 1 0 3.8 0 a1.9 1.25 0 1 0 -3.8 0 Z"/></svg>
+  <span class="brand">NERV</span><h1>Full dashboard</h1>
+  <div class="end"><span>16:12</span><button class="btn" id="crt" aria-pressed="false">CRT: off</button></div>
+ </header>
+ <p class="part">Header: bx-app-header. CRT button and effect: NERV's own nerv-crt-overlay, already built.</p>
+
+ <section id="verdict" aria-label="Verdict"></section>
+ <section class="figs" id="figs" aria-label="Four figures"></section>
+
+ <section class="card" aria-labelledby="h-map"><header><h2 id="h-map">Computers, agents, jobs</h2><span id="mapcount"></span></header><div class="body">
+  <p class="part">Map: bx-topology-map, with an addition: a line that breaks, hollow nodes, groups. Slider: bx-range.</p>
+  <div class="jobs"><label for="n">Jobs together</label>
+   <div><input type="range" id="n" min="1" max="8" step="1" value="5"><div class="scale" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div></div>
+   <div id="nsay"></div></div>
+  <div id="map" role="group" aria-label="System map. Arrow keys move between the parts, Enter chooses one."></div>
+  <ul class="sr" id="links" aria-label="Every line of the map in words"></ul>
+  <p class="readout" id="read"></p>
+ </div></section>
+
+ <div class="duo">
+ <section class="card" aria-labelledby="h-str"><header><h2 id="h-str">Projects against their plan</h2><span>last 24 hours</span></header><div class="body">
+  <p class="part">Strips: new part bx-band-strip (bx-sparkline has no band). Switches: bx-toggle. State words: bx-badge.</p>
+  <div class="keyrow"><span><i></i>allowed: up to 2 h from the plan</span><span>Up is behind, down is ahead</span><span>The switch turns a project's queue on or off</span></div>
+  <div id="strips"></div>
+  <details style="margin-top:10px"><summary>The same as a table</summary><div class="tw" id="table"></div></details>
+ </div></section>
+
+ <section class="card" aria-labelledby="h-lim"><header><h2 id="h-lim">Usage limits</h2><span>Claude plan</span></header><div class="body">
+  <p class="part">Digits: new part bx-countdown. Bars: bx-usage-meter, with an addition: the forecast at the reset.</p>
+  <h3>5-hour window: starts again in</h3>
+  <div class="digits" id="digits" aria-hidden="true"></div>
+  <p id="resetsay"></p>
+  <ul class="plain pay" aria-label="Who pays now" id="pay"></ul>
+  <div id="lim5"></div>
+  <div class="sec"><h3>Week</h3><div class="meter" role="meter" aria-label="Week" aria-valuemin="0" aria-valuemax="100" aria-valuenow="41" aria-valuetext="41 percent used, fine"><i style="width:41%"></i></div>
+  <p>41 % used. Starts again Friday at 09:00, in 1 day and 17 hours.</p></div>
+ </div></section>
+ </div>
+
+ <div class="low">
+ <section class="card magi" aria-labelledby="h-j"><header><h2 id="h-j">The three judges</h2><span id="jstate"></span></header><div class="body">
+  <p class="part">Judges: NERV has this in its Sephirot view; as a shared part it would be new: bx-vote-panel.</p>
+  <p id="jq"></p><div class="seats" id="seats"></div><p class="say" id="jsay"></p><p class="note" id="jnote"></p>
+ </div></section>
+ <section class="card" aria-labelledby="h-g"><header><h2 id="h-g">Stop every job</h2><span>two steps</span></header><div class="body">
+  <p class="part">Cover: new part bx-guarded-button. bx-swipe-confirm exists and does nearly the same.</p>
+  <p>Work not yet saved by the jobs would be lost. This only sends a request: nothing stops before your approval in Needs you.</p>
+  <div class="guard" id="guard"><button class="act" id="act" disabled>Step 2: ask to stop every job</button><button class="lid" id="lid" aria-expanded="false" aria-controls="act"><span>Step 1: lift the cover</span></button></div>
+  <div class="row"><button class="btn" id="close" hidden>Close the cover</button><p id="gsay" role="status">The cover is closed.</p></div>
+ </div></section>
+ </div>
+ <p class="sr" role="status" id="live"></p>
+</main></div>
+
+<section class="drawing" aria-label="About the drawing"><div class="about">
+<h2>Which part is which</h2>
+<div class="tw"><table><thead><tr><th>On the page</th><th>Bricks part</th><th>Exists?</th></tr></thead><tbody>
+<tr><td>Header; CRT effect</td><td>bx-app-header; NERV's nerv-crt-overlay</td><td>Yes. Here the lines run under the text, and the brightness dips and moving noise are left out so that nothing flickers.</td></tr>
+<tr><td>Verdict in words</td><td>bx-alert</td><td>Yes; <span class="new">stripes for the worst state are an addition</span></td></tr>
+<tr><td>Four figures</td><td>bx-stat in bx-grid</td><td>Yes</td></tr>
+<tr><td>System map</td><td>bx-topology-map</td><td>Yes; <span class="new">broken line, hollow nodes and groups are an addition</span></td></tr>
+<tr><td>Jobs together</td><td>bx-range</td><td>Yes. A slider, so no knob is needed.</td></tr>
+<tr><td>Strip with an allowed band</td><td>bx-band-strip</td><td class="new">New</td></tr>
+<tr><td>Queue switch; state word</td><td>bx-toggle; bx-badge</td><td>Yes</td></tr>
+<tr><td>Usage bars</td><td>bx-usage-meter</td><td>Yes; <span class="new">the forecast at the reset is an addition</span></td></tr>
+<tr><td>Countdown digits</td><td>bx-countdown</td><td class="new">New</td></tr>
+<tr><td>Three judges</td><td>bx-vote-panel</td><td class="new">New in Bricks; NERV draws its own today</td></tr>
+<tr><td>Cover over the stop button</td><td>bx-guarded-button</td><td class="new">New; bx-swipe-confirm is the ready alternative</td></tr>
+<tr><td>Panels, tables, details</td><td>bx-card, bx-data-table, bx-disclosure</td><td>Yes</td></tr>
+</tbody></table></div>
+<p style="margin-top:8px">There is no sound in this drawing. Nothing here is connected to NERV.</p>
+</div></section>
+
+<script>
+const $=s=>document.querySelector(s),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+// One shape per state, the same everywhere: disc fine, triangle drifting, cross lost, square off, ring free.
+const G={ok:'<circle cx="5" cy="5" r="4.5"/>',warn:'<path d="M5 0L10 9.5H0Z"/>',danger:'<path d="M1.6 0L5 3.4 8.4 0 10 1.6 6.6 5 10 8.4 8.4 10 5 6.6 1.6 10 0 8.4 3.4 5 0 1.6Z"/>',neutral:'<rect x=".5" y=".5" width="9" height="9"/>',free:'<circle cx="5" cy="5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.4"/>'};
+const glyph=(t,c='')=>`<svg class="${c}" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">${G[t]}</svg>`;
+const word=(t,w)=>`<span class="word ${t}">${glyph(t)}${w}</span>`;
+const COMP=['Desk','Attic','Garage','Studio'];
+const AG=['Builder 1','Reviewer 1','Builder 2','Builder 3','Builder 4','Reviewer 2','Builder 5','Tester'];
+const Q=['Bird log','Garden timer','Recipe box','Radio clock','Shelf finder'];
+const JOBS=[['Fix login form',0],['Check photo page',2],['Add rain pause',1],['Tune alarm tone',3],['Sort by season',2],['Check map colours',0],['Read bar codes',4],['Test small phone',4],['Write help page',0],['Shorten start-up',1],['Show next alarm',3]];
+const ORDER=[0,2,3,4,6,1,5,7],LOST=1;
+const BASE={calm:[.6,-.4,.9,.2,-.8],drift:[.6,4.6,.9,.2,-.8],lost:[.6,3.1,.9,1.7,-.8]};
+const wob=(i,k)=>Math.sin(k*.9+i*2)*.35+Math.sin(k*.37+i)*.3;
+const hist=(s,i)=>Array.from({length:25},(_,k)=>{const end=BASE[s][i];let v=BASE.calm[i]+wob(i,k)-wob(i,24);
+ if(s==='drift'&&i===1)v=-.4+wob(1,k)*.6-wob(1,24)*.6+5*Math.pow(Math.max(0,(k-9)/15),1.3);
+ if(s==='lost'&&end!==BASE.calm[i]&&k>21)v+=(end-BASE.calm[i])*(k-21)/3;
+ return k===24?end:v});
+let S='calm',N=5,on=[1,1,1,1,1],sel='c0',seat=0,asked=false,left=6440,used=52;
+const FULL=18000;
+const hrs=v=>Math.abs(v).toFixed(1)+' h '+(v<0?'ahead':'behind');
+const one=(n,w)=>n+' '+w+(n===1?'':'s');
+
+function plan(){ // which agent does which job
+ const run={},stop={},taken=new Set();
+ if(S==='lost')[2,3].forEach(a=>{if(on[JOBS[a][1]]){stop[a]=a;taken.add(a)}});
+ const live=ORDER.filter(a=>!(S==='lost'&&(a>>1)===LOST));
+ const pick=live.slice(0,N);
+ pick.forEach(a=>{if(on[JOBS[a][1]]){run[a]=a;taken.add(a)}});
+ pick.forEach(a=>{if(run[a]===undefined){const j=[8,9,10,0,1,2,3,4,5,6,7].find(j=>!taken.has(j)&&on[JOBS[j][1]]);if(j!==undefined){run[a]=j;taken.add(j)}}});
+ return{run,stop,live,waiting:JOBS.filter((j,i)=>on[j[1]]&&!taken.has(i)).length};
+}
+function qstate(i){const v=BASE[S][i];if(!on[i])return['neutral','off'];if(Math.abs(v)>2)return['warn','drifting'];if(Math.abs(v)>1.5)return['warn','near the edge'];return['ok','in step']}
+
+function draw(){
+ const P=plan(),nr=Object.keys(P.run).length,ns=Object.keys(P.stop).length;
+ const act=Q.map((_,i)=>i).filter(i=>on[i]),inb=act.filter(i=>Math.abs(BASE[S][i])<=2),off=Q.length-act.length;
+ const out=act.filter(i=>Math.abs(BASE[S][i])>2);
+ let V;
+ if(S==='lost')V=['danger','One computer does not answer',`Attic has been silent since 14:20. ${ns?one(ns,'job')+' stopped with it; the other three computers go on.':'No job was running there; the other three computers go on.'}`];
+ else if(out.length)V=['warn','One project is drifting',`${Q[out[0]]} is ${hrs(BASE[S][out[0]])} its plan, and the gap is growing. Everything else is in step.`];
+ else V=['ok','All in step',`Every computer answers and every project ${off?'that is on ':''}is within 2 hours of its plan.`];
+ if(off)V[2]+=` ${one(off,'project')} ${off===1?'is':'are'} off.`;
+ $('#verdict').className='verdict '+V[0];
+ $('#verdict').innerHTML=glyph(V[0],'g').replace('<svg','<svg style="color:var(--t)"')+`<div><h2>${V[1]}</h2><p>${V[2]}</p><p class="part">Verdict: bx-alert, with an addition: stripes for the worst state.</p></div>`;
+ const far=act.length?act.reduce((a,b)=>Math.abs(BASE[S][b])>Math.abs(BASE[S][a])?b:a):null,fv=far===null?0:BASE[S][far];
+ const need=(S==='calm'?0:1)+(asked?1:0),poss=Math.min(N,P.live.length);
+ const F=[
+  [act.length?(out.length?'warn':'ok'):'neutral','Projects in step',`${inb.length} <small>of ${act.length}</small>`,act.length?(out.length?Q[out[0]]+' is out':'all fine'):'all off',off?one(off,'project')+' off':'none is off'],
+  [far===null?'neutral':qstate(far)[0],'Furthest from its plan',far===null?'none':Math.abs(fv).toFixed(1)+' <small>h</small>',far===null?'all off':qstate(far)[1],far===null?'':`${Q[far]}, ${fv<0?'ahead':'behind'}; 2 h allowed`],
+  [ns?'danger':'ok','Jobs running',`${nr} <small>of ${N} allowed</small>`,ns?one(ns,'job')+' stopped':'running',one(P.waiting,'job')+' waiting'],
+  [need?'warn':'ok','Needs you',String(need),need?'waits for you':'nothing waits',asked?'Stop every job'+(need>1?', and one more':''):S==='calm'?'':'Move work: see the judges']];
+ $('#figs').innerHTML=F.map(f=>`<div class="fig ${f[0]}" role="group" aria-label="${f[1]}"><div class="l">${f[1]}</div><div class="v">${f[2]}</div>${word(f[0],f[3])}<div class="d">${f[4]}</div></div>`).join('')+'';
+ // slider
+ const r=$('#n');r.value=N;r.style.setProperty('--p',(N-1)/7*100+'%');
+ let say=nr<poss?`${one(nr,'job')} running: no more work is waiting in the queues that are on.`:poss<N?`${N} allowed, ${poss} possible: two agents do not answer.`:`${one(nr,'job')} running, ${P.waiting} waiting.`;
+ r.setAttribute('aria-valuetext',`${one(N,'job')} together. ${say}`);
+ $('#nsay').innerHTML=`<span class="big">${N}</span>${say}`;
+ $('#mapcount').textContent=S==='lost'?'3 of 4 computers answer':'4 of 4 computers answer';
+ map(P);strips();limit();judges();
+}
+
+function map(P){
+ const el=$('#map'),W=el.clientWidth;if(W<250)return;
+ const wide=W>=1000,nodes=[],L=[];let H,s='',hub;
+ const lost=c=>S==='lost'&&c===LOST;
+ const seg=(x1,y1,x2,y2,w,tone,mode,txt)=>{L.push(txt);
+  const col=`var(--${tone})`,dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l;
+  if(mode==='broken'){const g=w>4?15:7,mx=(x1+x2)/2,my=(y1+y2)/2,c=w>4?11:6;
+   for(const[a,b,d]of[[x1,y1,-1],[x2,y2,1]]){const ex=mx+ux*g*d,ey=my+uy*g*d;s+=`<path d="M${a} ${b}L${ex} ${ey}" stroke="${col}" stroke-width="${w}" ${w>4?'':'stroke-dasharray="4 3"'}/><path d="M${ex-uy*c} ${ey-ux*c}L${ex+uy*c} ${ey+ux*c}" stroke="${col}" stroke-width="2.5"/>`}
+   if(w>4)s+=`<path d="M${mx-5} ${my-5}l10 10m0-10l-10 10" stroke="${col}" stroke-width="2.5"/>`;
+  }else s+=`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${col}" stroke-width="${w}" ${mode==='free'?'stroke-dasharray="2 5"':mode==='slow'?'stroke-dasharray="9 5"':''}/>`};
+ const add=(id,x,y,w,h,cls,t,name,st,g,more)=>nodes.push({id,x,y,w,h,cls,t,name,st,g:g||t,more});
+ const info=(c)=>lost(c)?['danger','no answer']:['ok','answers'];
+ const agent=a=>{const c=a>>1;if(P.stop[a]!==undefined)return['danger','stopped','danger',1];if(lost(c))return['danger','no answer','danger',1];if(P.run[a]!==undefined)return S==='drift'&&P.run[a]===2?['warn','slow','warn']:['ok','working','ok'];return['neutral','free','free',1]};
+ const place=(c,cx,ys,dir)=>{const[t,st]=info(c);
+  const cw=wide?126:W-44,ch=wide?58:44;
+  const X=x=>dir>0?x:W-x; // mirror for the left side
+  return{t,st,cw,ch}};
+ if(wide){H=344;hub={x:W/2-62,y:14,w:124,h:H-28};
+  const G1=62,cw=124,g2=26,aw=112,g3=20,jw=W/2-62-G1-cw-g2-aw-g3-8;
+  COMP.forEach((name,c)=>{const right=c%2,y=c<2?88:H-88,[t,st]=info(c);
+   const box=(o,w)=>right?W/2+62+o:W/2-62-o-w,edge=o=>right?W/2+62+o:W/2-62-o;
+   seg(edge(0),y,edge(G1),y,9,t,lost(c)?'broken':'',`NERV to ${name}: ${lost(c)?'broken':'connected'}`);
+   const fw=cw+g2+aw+g3+jw+16;s+=`<rect x="${box(G1-8,fw)}" y="${y-68}" width="${fw}" height="136" fill="${lost(c)?'rgba(255,0,51,.06)':'none'}" stroke="var(--${lost(c)?'danger':'muted'})" stroke-dasharray="6 5" opacity="${lost(c)?1:.55}"/>`;
+   add('c'+c,box(G1,cw),y-29,cw,58,'comp',t,name,st);
+   [0,1].forEach(k=>{const a=c*2+k,ay=y+(k?33:-33),A=agent(a);kids(a,A,edge(G1+cw),y,edge(G1+cw+g2),ay,box(G1+cw+g2,aw),aw,edge(G1+cw+g2+aw),edge(G1+cw+g2+aw+g3),box(G1+cw+g2+aw+g3,jw),jw,52)})});
+ }else{const top=74,fh=172;H=top+4*fh-6;hub={x:0,y:0,w:W,h:58};
+  COMP.forEach((name,c)=>{const y=top+c*fh,[t,st]=info(c),cy=y+30;
+   // trunk piece down to this computer, then its arm
+   s+=`<path d="M10 ${c?y-fh+34:58}V${cy+4}" stroke="var(--ok)" stroke-width="8"/>`;
+   seg(10,cy,66,cy,8,t,lost(c)?'broken':'',`NERV to ${name}: ${lost(c)?'broken':'connected'}`);
+   s+=`<rect x="58" y="${y}" width="${W-59}" height="${fh-10}" fill="${lost(c)?'rgba(255,0,51,.06)':'none'}" stroke="var(--${lost(c)?'danger':'muted'})" stroke-dasharray="6 5" opacity="${lost(c)?1:.55}"/>`;
+   add('c'+c,66,y+8,W-75,44,'comp',t,name,st);
+   const ax=80,aw=100,jx=ax+aw+16,jw=W-9-jx;
+   [0,1].forEach(k=>{const a=c*2+k,ay=y+82+k*51,A=agent(a);kids(a,A,72,k?ay-51:y+52,ax,ay,ax,aw,ax+aw,jx,jx,jw,46,1)})});
+ }
+ function kids(a,A,x0,y0,x1,y1,ax,aw,x2,x3,jx,jw,h,el){
+  const c=a>>1,mode=A[0]==='danger'?'broken':A[1]==='free'?'free':A[0]==='warn'?'slow':'';
+  const txt=`${COMP[c]} to ${AG[a]}: ${A[1]}`;
+  if(el){s+=`<path d="M72 ${y0}V${y1}" stroke="var(--${A[0]})" stroke-width="2" ${mode?'stroke-dasharray="3 4"':''}/><path d="M72 ${y1}H${x1}" stroke="var(--${A[0]})" stroke-width="2"/>`;L.push(txt)}
+  else seg(x0,y0+(y1>y0?12:-12),x1,y1,3,A[0],mode,txt);
+  add('a'+a,ax,y1-h/2,aw,h,A[3]?'hollow':'',A[0],AG[a],A[1],A[2]);
+  const j=P.run[a]??P.stop[a];if(j===undefined)return;
+  const st=P.stop[a]!==undefined;
+  seg(x2,y1,x3,y1,2,A[0],mode,`${AG[a]} to ${JOBS[j][0]}: ${st?'broken, the job stopped':A[1]==='slow'?'slower than usual':'running'}`);
+  add('j'+a,jx,y1-h/2,jw,h,st?'hollow':'',A[0],JOBS[j][0],st?'stopped':A[1]==='slow'?'slow':'running',A[2],Q[JOBS[j][1]]);
+ }
+ el.style.height=H+'px';
+ if(!nodes.some(n=>n.id===sel))sel='c0';
+ const had=document.activeElement?.dataset?.id;
+ el.innerHTML=`<svg class="lines" width="${W}" height="${H}" fill="none" aria-hidden="true">${s}</svg><div class="hub" style="left:${hub.x}px;top:${hub.y}px;width:${hub.w}px;height:${hub.h}px;${wide?'':'flex-direction:row;gap:14px'}"><b>NERV</b><span>${one(Object.keys(P.run).length,'job')} running</span></div>`+
+  nodes.map(n=>`<button class="node ${n.cls} ${n.t}" data-id="${n.id}" tabindex="${n.id===sel?0:-1}" aria-pressed="${n.id===sel}" aria-label="${n.name}, ${n.st}${n.more?', '+n.more:''}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px"><b>${n.name}</b><small>${glyph(n.g)}${n.st}${n.more&&n.w>158?' · '+n.more:''}</small></button>`).join('');
+ $('#links').innerHTML=L.map(t=>`<li>${t}</li>`).join('');
+ if(had)el.querySelector(`[data-id="${had}"]`)?.focus();
+ el._n=nodes;
+ const n=nodes.find(n=>n.id===sel),k=+sel.slice(1),c=sel[0]==='c'?k:k>>1;
+ let T;
+ if(sel[0]==='c')T=lost(k)?'No answer since 14:20. NERV asks again every minute. What ran there is kept as it was; moving it needs your approval.':`Answered 4 seconds ago. ${[k*2,k*2+1].filter(a=>P.run[a]!==undefined).length} of 2 agents working.`;
+ else if(sel[0]==='a')T=n.st==='free'?`On ${COMP[c]}. Has no job: raise "Jobs together" to give it one.`:n.t==='danger'?`On ${COMP[c]}, which does not answer.`:`On ${COMP[c]}. Works on "${JOBS[P.run[k]][0]}".`;
+ else{const j=P.run[k]??P.stop[k];T=`${Q[JOBS[j][1]]}, by ${AG[k]} on ${COMP[c]}. `+(n.st==='stopped'?'Stopped at 14:20 with its computer, about half done.':n.st==='slow'?'Running for 3 h 10 min; a job like this usually takes 1 h.':`Running for ${12+k*7} min; a job like this usually takes 1 h.`)}
+ $('#read').innerHTML=`<b>${n.name}: ${n.st}.</b> ${T}`;
+}
+$('#map').addEventListener('click',e=>{const b=e.target.closest('.node');if(!b)return;sel=b.dataset.id;map(plan());$('#map [data-id="'+sel+'"]').focus();$('#live').textContent=$('#read').textContent});
+$('#map').addEventListener('keydown',e=>{const D={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],b=e.target.closest('.node');if(!D||!b)return;e.preventDefault();
+ const ns=$('#map')._n,m=ns.find(n=>n.id===b.dataset.id),cx=n=>n.x+n.w/2,cy=n=>n.y+n.h/2;let best,bd=1e9;
+ ns.forEach(n=>{const dx=cx(n)-cx(m),dy=cy(n)-cy(m),f=dx*D[0]+dy*D[1],o=Math.abs(dx*D[1])+Math.abs(dy*D[0]);if(n!==m&&f>4&&f>=o*.4&&f+o*2<bd){bd=f+o*2;best=n}});
+ if(best){const t=$('#map [data-id="'+best.id+'"]');b.tabIndex=-1;t.tabIndex=0;t.focus()}});
+
+function strips(){
+ const had=document.activeElement?.dataset?.q;
+ $('#strips').innerHTML=Q.map((q,i)=>{const[t,w]=qstate(i);return`<div class="strip ${t}"><button class="sw" role="switch" aria-checked="${!!on[i]}" data-q="${i}" aria-label="Queue of ${q}"><span class="tr"></span><span><b>${q}</b><small>queue ${on[i]?'on':'off'}</small></span></button><div class="plot" role="img" aria-label="${q}: ${hrs(BASE[S][i])} its plan, ${w}. Two hours are allowed."></div><div class="val">${Math.abs(BASE[S][i]).toFixed(1)} h<small>${BASE[S][i]<0?'ahead of':'behind'} plan</small></div>${word(t,w)}</div>`}).join('')+'<div class="strip axis"><span class="pad"></span><div aria-hidden="true"><span>24 h ago</span><span>12 h ago</span><span>now</span></div></div>';
+ document.querySelectorAll('.strip .plot').forEach((el,i)=>{const W=el.clientWidth;if(W<100)return;const h=44,x=k=>k/24*(W-14)+1,y=v=>h/2-Math.max(-5,Math.min(5,v))*4,d=hist(S,i);
+  let s=`<rect x=".5" y="${y(2)}" width="${W-1}" height="${y(-2)-y(2)}" fill="rgba(34,197,94,.16)"/><path d="M0 ${y(2)}H${W}M0 ${y(-2)}H${W}" stroke="var(--ok)" opacity=".7"/><path d="M0 ${y(0)}H${W}" stroke="var(--muted)" stroke-dasharray="2 5"/>`;
+  for(let k=0;k<24;k++){const parts=[];const a=d[k],b=d[k+1];const cr=(a-2)*(b-2)<0?(2-a)/(b-a):null;
+   const put=(k1,v1,k2,v2)=>{const o=Math.max(v1,v2)>2.001;s+=`<path d="M${x(k1)} ${y(v1)}L${x(k2)} ${y(v2)}" stroke="var(--${!on[i]?'muted':o?'warn':'ok'})" stroke-width="${o&&on[i]?4:2}" stroke-linecap="round"/>`};
+   cr===null?put(k,a,k+1,b):(put(k,a,k+cr,2),put(k+cr,2,k+1,b))}
+  const t=qstate(i)[0];s+=`<g transform="translate(${x(24)-6} ${y(d[24])-6}) scale(1.2)" style="color:var(--${t})" fill="currentColor" stroke="#050508" stroke-width=".6">${G[t]}</g>`;
+  el.innerHTML=`<svg width="${W}" height="${h}" fill="none" aria-hidden="true">${s}</svg>`});
+ if(had!==undefined)$(`[data-q="${had}"]`)?.focus();
+ $('#table').innerHTML=`<table><thead><tr><th>Project</th><th>Queue</th>${[24,18,12,6].map(h=>`<th>${h} h ago</th>`).join('')}<th>Now</th><th>State</th></tr></thead><tbody>${Q.map((q,i)=>`<tr><th>${q}</th><td>${on[i]?'on':'off'}</td>${[0,6,12,18,24].map(k=>`<td>${hrs(hist(S,i)[k])}</td>`).join('')}<td>${qstate(i)[1]}</td></tr>`).join('')}</tbody></table>`;
+}
+$('#strips').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;const i=+b.dataset.q;on[i]=on[i]?0:1;draw();$('#live').textContent=on[i]?`Queue of ${Q[i]} on.`:`Queue of ${Q[i]} off. In NERV its running job would finish first; the drawing skips ahead.`});
+
+// seven bars a digit, our own drawing
+const SEG=['5,2 27,2 22,8 10,8','29,4 29,25 23,22 23,10','29,29 29,50 23,44 23,32','5,52 27,52 22,46 10,46','3,29 3,50 9,44 9,32','3,4 3,25 9,22 9,10','6,27 10,24 22,24 26,27 22,30 10,30'];
+const ON=['012345','12','01346','01236','1256','02356','023456','012','0123456','012356'];
+const digit=n=>`<svg viewBox="0 0 32 54">${SEG.map((p,i)=>`<polygon points="${p}" fill="${ON[n].includes(i)?'var(--text)':'rgba(255,102,0,.09)'}"/>`).join('')}</svg>`;
+const colon='<svg viewBox="0 0 10 54"><path d="M2 17h6v6H2zM2 32h6v6H2z" fill="var(--text)"/></svg>';
+let shown='';
+function clock(){const h=Math.floor(left/3600),m=Math.floor(left%3600/60),s=left%60,p=n=>String(n).padStart(2,'0');
+ const calm=reduced.matches&&left>60,str=calm?h+':'+p(m):h+':'+p(m)+':'+p(s);
+ if(str!==shown){shown=str;$('#digits').innerHTML=[...str].map(c=>c===':'?colon:digit(+c)).join('')}
+ const at=new Date(2026,0,1,16,12,0);at.setSeconds(left0);
+ const w=(h?one(h,'hour')+' and ':'')+(h||m?one(m,'minute'):one(s,'second'))+`, at ${p(at.getHours())}:${p(at.getMinutes())}`;
+ if($('#resetsay').textContent!=='In '+w+'.')$('#resetsay').textContent='In '+w+'.'}
+let left0=left;
+function limit(){
+ const nr=Object.keys(plan().run).length,rate=4.6*nr,end=used+rate*left/3600,over=end>100,near=!over&&end>90;
+ const t=over||near?'warn':'ok',mins=over?Math.round((left-(100-used)/rate*3600)/60):0;
+ const dur=(mins>=60?Math.floor(mins/60)+' h ':'')+mins%60+' min';
+ const f=over?`At ${one(nr,'job')} together it is full about ${dur} before the reset. New jobs then wait.`:`At ${one(nr,'job')} together it reaches about ${Math.round(end)} % by the reset${near?': it just fits':''}.`;
+ $('#lim5').className=t;
+ $('#lim5').innerHTML=`<div class="meter" role="meter" aria-label="5-hour window" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${used}" aria-valuetext="${used} percent used. ${f}"><i style="width:${used}%"></i><u style="left:${used}%;width:${Math.min(100,end)-used}%"></u><s style="right:0"></s></div><p>${used} % used. ${f}</p><p style="margin-top:6px">${word(t,over?'runs out early':near?'just fits':'fits')}</p>`;
+ $('#pay').innerHTML=['The plan','Paid credit: off','Nothing runs'].map((w,i)=>`<li ${i?'':'aria-current="true"'}>${i?'':'Pays now: '}${w}</li>`).join('');
+}
+setInterval(()=>{if(document.hidden)return;left--;if(left<=0){left=FULL;left0=FULL+6440;used=0;limit();$('#live').textContent='The 5-hour window started again. 0 percent used.'}clock()},1000);
+
+const J={calm:{q:'Merge "Read bar codes" into Shelf finder, 15:40',v:[['ok','yes','Nothing private and nothing outside this project is touched.'],['ok','yes','You asked for it on Monday, in these words.'],['ok','yes','All checks passed; the rules allow it.']],s:'decided',n:'Three yes, and a rule you approved covers it, so it was done. Nothing waits for you.'},
+ drift:{q:'Give Garden timer one more agent, taken from Shelf finder',v:[['ok','yes','No data moves; it can be undone at once.'],['neutral','unsure','You did not say which of the two matters more.'],['ok','yes','The rules allow it.']],s:'waits for you',n:'Two yes and one unsure is advice, not an approval. It waits in Needs you; only your answer there starts it.'},
+ lost:{q:"Start Attic's two stopped jobs again on Desk and Studio",v:[['warn','no','Attic may still hold half-written files; the work could be done twice.'],['ok','yes','You want these two finished this week.'],['ok','yes','The rules allow it, if you approve.']],s:'waits for you',n:'Two yes and one no is advice, not an approval. It waits in Needs you; only your answer there starts it.'}};
+const SE=[['Balthasar','protection','0,0 100,0 100,78 82,100 18,100 0,78'],['Casper','intent','0,0 82,0 100,22 100,100 0,100'],['Melchior','rules','18,0 100,0 100,100 0,100 0,22']];
+function judges(){const j=J[S],had=document.activeElement?.dataset?.s;$('#jq').innerHTML='<span class="muted">Asked: </span>'+j.q;$('#jstate').textContent=j.s;
+ $('#seats').innerHTML=SE.map((x,i)=>`<button class="seat ${j.v[i][0]}" data-s="${i}" aria-pressed="${i===seat}" aria-label="${x[0]}, ${x[1]}: ${j.v[i][1]}. Show why."><svg class="cut" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${x[2]}"/></svg><span class="n">${x[0]}</span><span class="w">${glyph(j.v[i][1]==='no'?'danger':j.v[i][1]==='unsure'?'free':'ok')}${j.v[i][1]}</span><span class="r">${x[1]}</span></button>`).join('');
+ $('#jsay').innerHTML=`<b>${SE[seat][0]}: ${j.v[seat][1]}.</b> ${j.v[seat][2]}`;$('#jnote').textContent=j.n;
+ if(had!==undefined)$(`[data-s="${had}"]`)?.focus()}
+$('#seats').addEventListener('click',e=>{const b=e.target.closest('.seat');if(!b)return;seat=+b.dataset.s;judges();$('#live').textContent=$('#jsay').textContent});
+
+function cover(open,msg,focus){$('#guard').classList.toggle('open',open);$('#lid').setAttribute('aria-expanded',open);$('#lid').inert=open;$('#act').disabled=!open||asked;$('#close').hidden=!open;$('#gsay').textContent=msg;if(focus)$(focus).focus()}
+$('#lid').onclick=()=>asked?cover(false,'Already asked. It waits for your approval in Needs you.'):cover(true,'The cover is open. Nothing has been asked yet.','#act');
+$('#close').onclick=()=>cover(false,'The cover is closed. Nothing was asked.','#lid');
+$('#act').onclick=()=>{asked=true;draw();cover(false,'Asked. Every job still runs: it waits for your approval in Needs you.','#lid')};
+$('#guard').addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#guard').classList.contains('open'))$('#close').click()});
+
+$('#n').oninput=e=>{N=+e.target.value;draw()};
+$('#scen').onchange=e=>{S=e.target.value;asked=false;sel=S==='lost'?'c1':S==='drift'?'j2':'c0';seat=S==='drift'?1:0;cover(false,'The cover is closed.');draw();$('#live').textContent=$('#verdict h2').textContent};
+$('#crt').onclick=e=>{const b=e.currentTarget,v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);b.textContent='CRT: '+(v?'on':'off');$('#nerv').classList.toggle('crt',v)};
+$('#bparts').onclick=e=>{const v=document.body.classList.toggle('parts');e.currentTarget.setAttribute('aria-pressed',v)};
+$('#bskip').onclick=()=>{left0-=0;left=5;limit();clock();$('#digits').scrollIntoView({block:'center'})};
+let lw=0;new ResizeObserver(()=>{const w=$('#map').clientWidth;if(w!==lw){lw=w;draw()}}).observe($('#map'));
+draw();clock();
+</script>
+</body>
+</html>

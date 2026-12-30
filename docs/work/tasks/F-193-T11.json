@@ -4,9 +4,10 @@
   "parent": "F-193",
   "title": "Owner: review docs/decisions/specialist-orchestration.md",
   "goal": "Owner: review docs/decisions/specialist-orchestration.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/decisions/specialist-orchestration.md, written by F-193-T03 on branch coding/f-193-t03-b925d2f5, and answers ok, changes or no in chat; the answer and its date go in F-193's Notes."
+    "The owner reads docs/decisions/specialist-orchestration.md, written by F-193-T03 on branch coding/f-193-t03-b925d2f5, and answers ok, changes or no in chat; the answer and its date go in F-193's Notes.",
+    "2026-12-30, closed: answered before it was asked. docs/decisions/specialist-orchestration.md, Status: accepted by the owner on 2026-12-09 (\"approve design, plan\")"
   ],
   "dependsOn": [
     "F-193-T03"
@@ -18,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,12 +38,17 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-21",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "ownerLink": "docs/decisions/specialist-orchestration.md"
 }

@@ -11,8 +11,7 @@ export const NIGHT = '2030-03-10T01:00:00Z';
 export const ALL = ['alpha', 'beta', 'gamma', 'delta', 'nerv', 'project-harness'];
 export const one = (what: string, subject = 'x'): Found => ({ subject, what, clears: 'It is right.' });
 
-export function keeperWorld(over: Partial<RoundDeps> = {}) {
-  const db = new DatabaseSync(':memory:');
+export function keeperWorld(over: Partial<RoundDeps> = {}, db = new DatabaseSync(':memory:')) {
   const found = new KeeperStore(db);
   const told: string[] = [];
   const asked: string[] = [];

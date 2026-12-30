@@ -4,10 +4,12 @@
   "parent": "F-049",
   "title": "Owner: review docs/decisions/eva-action-classes.md",
   "goal": "Owner: review docs/decisions/eva-action-classes.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner reads docs/decisions/eva-action-classes.md, written by F-049-T15 on branch coding/f-049-t15-e389a4ef, and answers ok, changes or no in chat; the answer and its date go in F-049's Notes.",
-    "🧑 Owner question: may F-049-T16 run the eva-00 groups on macOS before the dedicated job user _nervjob is set (containment best effort), or does it wait for _nervjob? The answer and its date go in F-049's Notes; F-049-T16 depends on it."
+    "🧑 Owner question: may F-049-T16 run the eva-00 groups on macOS before the dedicated job user _nervjob is set (containment best effort), or does it wait for _nervjob? The answer and its date go in F-049's Notes; F-049-T16 depends on it.",
+    "2026-12-30, the owner in chat: \"groups 1 and 2 ok\" (question 3 of docs/acceptance/owner-list-2026-12-30.md, recommended: yes). The page called that group \"safe, and cheap to undo\" and did not say that this one loosens a protection: commands that only read or change local files run on this Mac under the owner's own account, in a box that contains them as far as it can and not surely, until the separate account exists. Found by the reviewer of #3115. So he is asked once more, by name, and nothing starts on this yes before that answer",
+    "2026-12-30, confirmed by name: the three were named to the owner in chat, each with what it loosens, and he answered \"ok\" (2026-12-30). F-049-T16 may start; containment is best effort until the job user is set (B-099-T03), and the page says so."
   ],
   "dependsOn": [
     "F-049-T15"
@@ -19,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,13 +40,18 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-20",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "ownerLink": "docs/decisions/eva-action-classes.md",
   "areas": [
     "coding-agents"

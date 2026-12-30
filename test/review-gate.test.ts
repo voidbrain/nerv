@@ -52,7 +52,7 @@ const comment = (verdict: string, head: string, minute = 0) => ({
   body: `Review verdict: ${verdict}\nhead ${head}\nReviewer: security\n`,
 });
 
-function world(more: Partial<FakeGhPr> = {}) {
+function world(more: Partial<FakeGhPr> = {}, repo = 'alpha') {
   const pr: FakeGhPr = {
     number: 1,
     state: 'OPEN',
@@ -76,7 +76,7 @@ function world(more: Partial<FakeGhPr> = {}) {
       if (state.down) throw new Error('Command failed: gh');
       return ghAnswer([pr], args);
     },
-    repos: () => ['alpha'],
+    repos: () => [repo],
     viewer: async () => 'voidbrain',
     ownerApproved: () => state.owner,
     now: () => state.now,
@@ -86,9 +86,9 @@ function world(more: Partial<FakeGhPr> = {}) {
     end: 'waiting' | 'running' | 'APPROVE' | 'CHANGES' | 'broke',
     head = HEAD,
     minute = 1,
-    kind: 'quick' | 'design' = 'design',
+    kind: 'quick' | 'design' | 'security' = 'design',
   ) => {
-    const row = reviews.ask({ repo: 'alpha', pr: 1, head, base: 'main', class: kind, builders: ['x'] }, T(minute));
+    const row = reviews.ask({ repo, pr: 1, head, base: 'main', class: kind, builders: ['x'] }, T(minute));
     if (end === 'waiting') return;
     reviews.begins(row.id, { reader: 'r', model: 'm', why: 'w' }, T(minute));
     if (end === 'broke') reviews.broke(row.id, 'r', 'it gave no verdict', 0, T(minute));
@@ -277,7 +277,7 @@ describe('F-241-T06 what may land', () => {
     assert.equal(await world(other).why(), "waits for the owner's answer: alpha:F-050-T02", 'named with its project');
   });
 
-  it("a lander that starts by itself takes only the owner's own, and none of the harness; his card still counts", async () => {
+  it("a lander that starts by itself takes only the owner's own; his card still counts", async () => {
     const lock = { files: ['package-lock.json'] };
     const w = world({ ...lock, author: { login: 'dependabot' } });
     const alone = () => w.gate.landing.mayLand('alpha', 1);
@@ -290,8 +290,22 @@ describe('F-241-T06 what may land', () => {
     assert.equal((await own.gate.landing.mayLand('alpha', 1)).verdict, 'NONE');
     own.read('APPROVE', HEAD, 1, 'quick');
     assert.equal((await own.gate.landing.mayLand('alpha', 1)).verdict, 'APPROVE');
-    const harness = await w.gate.landing.mayLand('project-harness', 1);
-    assert.deepEqual([harness.verdict, harness.why], ['NONE', 'project-harness has its own review']);
+  });
+
+  // Owner, 2026-12-30: the harness lands by itself too. Its documents are the rules of every project.
+  it('nothing of the harness lands without a strong approval of its newest commit, not even records', async () => {
+    for (const files of [['docs/work/records/F-001.md'], ['docs/a.md'], ['package-lock.json']]) {
+      const w = world({ files }, 'project-harness');
+      for (const said of [
+        await w.gate.mayLand('project-harness', 1),
+        await w.gate.landing.mayLand('project-harness', 1),
+      ])
+        assert.deepEqual([said.verdict, /no review yet/.test(said.why!)], ['NONE', true], files[0]);
+      w.read('APPROVE', HEAD, 1, 'quick');
+      assert.match((await w.gate.landing.mayLand('project-harness', 1)).why!, /more than that/);
+      w.read('APPROVE', HEAD, 1, 'security');
+      assert.equal((await w.gate.landing.mayLand('project-harness', 1)).verdict, 'APPROVE');
+    }
   });
 
   it('a fork, a closed one, another project and a GitHub that is silent do not land', async () => {
@@ -374,22 +388,32 @@ describe('F-241-T06 a lander outside NERV asks over HTTP', () => {
 
   it('says yes or the reason for each, to this machine alone', async () => {
     const seen: unknown[] = [];
-    const answer = async (repo: string, prs: { pr: number }[]) => {
+    const answer = async (repo: string, prs: { pr: number; head: string }[]) => {
       seen.push(repo);
-      return prs.map(({ pr }) => ({ pr, why: pr === 1 ? null : 'its review is running' }));
+      return prs.map(({ pr, head }) => ({ pr, head, why: pr === 1 ? null : 'its review is running' }));
     };
     const both = { ...good, prs: [...good.prs, { pr: 2, head: NEXT }] };
     assert.deepEqual(await ask(both, '127.0.0.1', answer), {
       status: 200,
       value: {
         prs: [
-          { pr: 1, ok: true, why: null },
-          { pr: 2, ok: false, why: 'its review is running' },
+          { pr: 1, head: HEAD, ok: true, why: null },
+          { pr: 2, head: NEXT, ok: false, why: 'its review is running' },
         ],
       },
     });
     assert.deepEqual(seen, ['alpha']);
     assert.equal((await ask(good, '192.0.2.7', answer)).status, 403);
+  });
+
+  it('names the commit it judged: a yes is for the commit that was asked, and no other', async () => {
+    const w = world();
+    w.read('APPROVE');
+    const said = (head: string) => w.gate.refusals('alpha', [{ pr: 1, head }]);
+    assert.deepEqual(await said(HEAD), [{ pr: 1, head: HEAD, why: null }]);
+    assert.deepEqual(await said(NEXT), [{ pr: 1, head: HEAD, why: `it has a new commit (${HEAD.slice(0, 8)})` }]);
+    w.state.down = true;
+    assert.deepEqual(await said(HEAD), [{ pr: 1, head: HEAD, why: 'its review could not be read' }]);
   });
 
   it('refuses what is no question, and says when it cannot answer', async () => {

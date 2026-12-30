@@ -4,12 +4,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CodingJobHistory } from '../src/coding-job-history.ts';
+
+/**
+ * A test that writes hours: that asks GitHub first, and its stand-in is a script, which Windows does not start.
+ * @param {string} name @param {(t: import('node:test').TestContext) => void} check
+ */
+const it = (name, check) =>
+  void test(name, { skip: process.platform === 'win32' && 'the stand-in for the GitHub CLI is a script' }, check);
 
 const tool = fileURLToPath(new URL('../tools/estimate-proposal.mjs', import.meta.url));
 
@@ -72,9 +79,23 @@ function world(t) {
   });
   publish('relay');
   const saved = join(root, 'proposal.json');
+  // A stand-in for the GitHub CLI: its open pull requests are in a file, and nobody claims a step.
+  const bin = join(root, 'bin');
+  const open = join(root, 'open.json');
+  mkdirSync(bin);
+  writeFileSync(open, '[]');
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!${process.execPath}
+if (process.argv[2] === 'pr') process.stdout.write(require('node:fs').readFileSync(${JSON.stringify(open)}, 'utf8'));
+else { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); }
+`,
+  );
+  chmodSync(join(bin, 'gh'), 0o755);
   const run = (/** @type {string[]} */ ...args) =>
     spawnSync(process.execPath, [tool, '--clones', clones, '--db', nerv, '--index', index, ...args], {
       encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` },
     });
   const read = (/** @type {string} */ p, /** @type {string} */ id) => JSON.parse(readFileSync(file(p, id), 'utf8'));
   /** A review of the saved proposal, as another agent leaves it. @param {object} [more] */
@@ -101,7 +122,7 @@ function world(t) {
     assert.deepEqual(more, []);
     return JSON.parse(readFileSync(join(at, /** @type {string} */ (name)), 'utf8'));
   };
-  return { run, saved, read, folder, put, publish, db, ix, review, write, kept };
+  return { run, open, saved, read, folder, put, publish, db, ix, review, write, kept };
 }
 
 test('F-258-T10: it says old and new hours for each project, from how many steps and where, with no record IDs', (t) => {
@@ -115,6 +136,15 @@ test('F-258-T10: it says old and new hours for each project, from how many steps
   assert.match(ran.stdout, /too few closed steps.*: 1\b/);
   assert.doesNotMatch(ran.stdout, /B-00|F-00/);
   assert.match(w.run('--lang', 'it').stdout, /relay: restano 4 h, 1 h con le ore nuove/);
+});
+
+test('F-258-T10: steps of the owner are not in it, as in the hours of the page', (t) => {
+  const w = world(t);
+  const file = join(w.folder('lamp'), 'docs/work/tasks/F-002-T01.json');
+  const effort = { size: 'medium', estimate: '6 h', basis: 'Invented.', reviewed: '2030-03-10', agentHours: 6 };
+  writeFileSync(file, JSON.stringify({ id: 'F-002-T01', status: 'planned', category: 'hardware', effort, prs: [] }));
+  w.publish('lamp');
+  assert.match(w.run().stdout, /lamp: 6 h left/);
 });
 
 test('F-258-T10: the saved proposal is its own proof: code makes it again and refuses one that was changed', (t) => {
@@ -143,7 +173,7 @@ test('F-258-T10: --weekly makes one a week, not one a run', (t) => {
   assert.notEqual(JSON.parse(readFileSync(w.saved, 'utf8')).at, old.at);
 });
 
-test('F-258-T10: it is written only with the review of somebody else, for steps that did not move, and keeps the baseline', (t) => {
+it('F-258-T10: it is written only with the review of somebody else, for steps that did not move, and keeps the baseline', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
   assert.equal(w.write('relay').status, 2, 'nobody checked it');
@@ -181,7 +211,7 @@ test('F-258-T10: it is written only with the review of somebody else, for steps 
   assert.equal(w.read('lamp', 'B-001-T01').effort.agentHours, 7, 'somebody estimated it again since');
 });
 
-test('F-258-T10: more than a quarter of the hours changes only when the review names both figures of that project', (t) => {
+it('F-258-T10: more than a quarter of the hours changes only when the review names both figures of that project', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
   for (const largest of [undefined, {}, { lamp: [6, 3.75] }, { relay: [4, 2] }]) {
@@ -193,7 +223,7 @@ test('F-258-T10: more than a quarter of the hours changes only when the review n
   assert.equal(w.write('relay', '--review', w.review()).status, 0);
 });
 
-test('F-258-T10: more hours than before wait for the owner', (t) => {
+it('F-258-T10: more hours than before wait for the owner', (t) => {
   const w = world(t);
   w.db.exec("UPDATE coding_runs SET started = '2020-03-10T08:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
   const ran = w.run('--save', w.saved);
@@ -241,7 +271,7 @@ function risesBesideCuts(w) {
   w.publish('relay');
 }
 
-test('F-258-T10: the limit measures what is written: a rise that waits for the owner does not hide a cut', (t) => {
+it('F-258-T10: the limit measures what is written: a rise that waits for the owner does not hide a cut', (t) => {
   const w = world(t);
   risesBesideCuts(w);
   w.run('--save', w.saved);
@@ -259,7 +289,7 @@ test('F-258-T10: the limit measures what is written: a rise that waits for the o
   assert.deepEqual([kept.before, kept.after, kept.less, kept.more], [6, 3, 3, 0]);
 });
 
-test('F-258-T10: with the yes of the owner cuts and rises are both counted, never one against the other', (t) => {
+it('F-258-T10: with the yes of the owner cuts and rises are both counted, never one against the other', (t) => {
   const w = world(t);
   risesBesideCuts(w);
   w.run('--save', w.saved);
@@ -279,11 +309,34 @@ test('F-258-T10: with the yes of the owner cuts and rises are both counted, neve
   );
 });
 
-test('F-258-T10: a step that moved since the proposal is not in the figures', (t) => {
+it('F-258-T10: a step that moved since the proposal is not in the figures', (t) => {
   const w = world(t);
   w.run('--save', w.saved);
   w.put('relay', 'B-002-T01', 'planned', 3);
   const ran = w.write('relay', '--review', w.review({ largest: undefined }));
   assert.equal(ran.status, 0, ran.stderr);
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 3);
+});
+
+it('F-258-T10: a step in work is not written, by a person either, and an unread GitHub writes nothing', (t) => {
+  const w = world(t);
+  w.run('--save', w.saved);
+  rmSync(w.open);
+  const unread = w.write('relay', '--review', w.review());
+  assert.equal(unread.status, 2);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
+  const pr = {
+    number: 7,
+    title: 'fix(B-002-T01): the lamp',
+    body: '',
+    headRefName: 'ada/lamp',
+    files: [],
+    changedFiles: 0,
+  };
+  writeFileSync(w.open, JSON.stringify([pr]));
+  const ran = w.write('relay', '--review', w.review());
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /0 step files were written.*1 in work/);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
+  assert.equal(w.run('--check', w.saved).status, 0, 'what is at work changes no proposal');
 });

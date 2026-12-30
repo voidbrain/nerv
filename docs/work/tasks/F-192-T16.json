@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-192-T16",
+  "parent": "F-192",
+  "title": "What the terminal does on a day, each done once by Misato, and a rescue without NERV",
+  "goal": "Closing the terminal is proven, not declared",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"next step in adoption (skipping herdr) is to move misato to claude subscription, close this terminal and speak only with misato for all this daily work?\"",
+    "After the clean-up: F-256-T14 is all green first",
+    "The list, made exact from one real week before the start: the situation in plain words; an answer of the owner written in every step; an order split into jobs; a red or conflicting pull request repaired; ready ones landed; what the keepers found decided; a page with a question prepared; the plan changed; our apps and NERV updated; a fault looked for in the logs; an agent stopped; limits watched",
+    "Each line is done once by Misato on a real case, with date and proof. What she cannot do gets a step; the line stays open and is never counted as done",
+    "Rescue: one page, tried once with NERV stopped: a plain terminal, Claude in a checkout of NERV, what to read first, what not to touch, and how what was done returns afterwards. The page is readable without NERV"
+  ],
+  "dependsOn": [
+    "F-192-T13",
+    "F-192-T15"
+  ],
+  "resources": [
+    "docs/decisions/misato-daily-work.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3.5
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

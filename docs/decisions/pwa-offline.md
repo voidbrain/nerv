@@ -1,6 +1,6 @@
 # What the installed PWA keeps and queues offline, and how a base re-checks an offline approval (F-254-T01)
 
-Status: **proposed** (reviewed), 2026-12-28. Owner scope, 2026-12-21 (chat): "Everything, approvals too": with no base reachable the PWA (a) shows the last saved dashboard and views, (b) queues chat messages and notes, (c) queues approvals, which the owning base re-checks on reconnect. Builds: F-254-T02 (read cache), T03 (outbox), T04 (base re-check), T05 (approval queue on the phone), T06 (sync status), T07 (owner check on a phone in airplane mode). Related: F-163 (`base-addresses.md`: the switch to another base is only ever offered), F-004 (the shell cache, closed), `native-approvals.md` (decision authority).
+Status: **accepted**, 2026-12-30 (reviewed 2026-12-28; the owner's answer to question 1 is under it). Owner scope, 2026-12-21 (chat): "Everything, approvals too": with no base reachable the PWA (a) shows the last saved dashboard and views, (b) queues chat messages and notes, (c) queues approvals, which the owning base re-checks on reconnect. Builds: F-254-T02 (read cache), T03 (outbox), T04 (base re-check), T05 (approval queue on the phone), T06 (sync status), T07 (owner check on a phone in airplane mode). Related: F-163 (`base-addresses.md`: the switch to another base is only ever offered), F-004 (the shell cache, closed), `native-approvals.md` (decision authority).
 
 Nothing here changes who may decide a card. The phone's session is the dashboard's session; an offline approval is a **request** that the base decides with the normal gate, never an approval by itself.
 
@@ -107,7 +107,7 @@ Across the join, not per side: a phone outbox replayed twice against a real base
 
 ## Open questions for the owner
 
-1. 🧑 A card lives one hour. Tapped offline and sent later than that, its yes is refused and the owner taps again on a new card. Is that right (proposed: yes, since a card says what is true when it is made), or should some cards wait longer, and which? F-254-T08 asks it; T04 and T05 wait for the answer, the saved views and the message queue (T02, T03) do not.
+1. 🧑 A card lives one hour. Tapped offline and sent later than that, its yes is refused and the owner taps again on a new card. Is that right (proposed: yes, since a card says what is true when it is made), or should some cards wait longer, and which? F-254-T08 asks it; T04 and T05 wait for the answer, the saved views and the message queue (T02, T03) do not. **Answered** 2026-12-30 in chat, "groups 1 and 2 ok": one hour, for every card.
 
 Assumptions, each cheap to undo, to be confirmed in T07: 14-day view retention and 7-day sent-item retention; no app-level encryption at rest; offline queue stays with the origin it was made on (no move between bases); a stale approval is refused whole, never partly applied; remote-owned cards are not decidable offline.
 

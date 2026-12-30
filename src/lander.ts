@@ -22,6 +22,7 @@ import { killChild } from './kill-child.ts';
 import { leftoverRuns, processSays } from './lander-leftover.ts';
 import { landingNotice, landingOutcome, runNotice, sentBackOnHead } from './lander-words.ts';
 export { exitWords, landingNotice, landingOutcome, runNotice, sentBackOnHead };
+import { JOB_BRANCH } from './pr-roles.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import type { MayLand } from './may-land.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
@@ -63,8 +64,7 @@ const NOTICES = `CREATE TABLE IF NOT EXISTS landing_notices(
 
 /** A coding job's branch is coding/<jobId> (coding-job.ts): that job owns the PR. */
 export function jobOfBranch(branch: string): string | null {
-  const m = /^coding\/([A-Za-z0-9._-]{1,80})$/.exec(branch);
-  return m ? m[1]! : null;
+  return JOB_BRANCH.exec(branch)?.[1] ?? null;
 }
 
 const OFF = 'automatic landing is off';

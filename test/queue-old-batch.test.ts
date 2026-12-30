@@ -338,17 +338,16 @@ describe('B-602-T02 what holds the old batch, and is said', () => {
     const h = queue({ 5: { state: 'available', status: 'planned', remainingHours: 1 } });
     h.save();
     await h.supervisor.tick();
-    assert.deepEqual(
-      h.starts.map((s) => [s.batch, s.step]),
-      [[1, id(5)]],
-    );
+    assert.equal(h.starts.map((s) => `${s.batch} ${s.step}`).join(), `1 ${id(5)}`);
   });
 
   it('a step planned with no hours left is not finished: the queue says what to do', async () => {
     const h = queue({ 4: { status: 'planned', remainingHours: 0 } });
     h.save();
     await h.supervisor.tick();
-    held(h, /T04.*done or skipped/);
+    // F-185-T48 (changed on purpose): T05, closed elsewhere, is marked done although T04 is not finished.
+    assert.equal(`${h.batch().steps.map((x) => x.state)} ${h.starts.length}`, 'skipped,skipped,skipped,open,done 0');
+    assert.match(h.status().wait!, /T04.*done or skipped/);
   });
 });
 

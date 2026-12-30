@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-650-T02",
+  "parent": "B-650",
+  "title": "The Tree, the search, the River's notices, the planner and Coding name a step by its title first",
+  "goal": "The owner reads what a step is on every page, its ID only beside it",
+  "status": "planned",
+  "acceptance": [
+    "Each place below shows the project's icon and name and the step's title; the ID, where it stays, follows them and never carries the repository's slug: a Tree row (web/src/work-graph.ts), a found record (web/src/live-index-search.ts), the reason a batch waits and the block lines of a step (blockText in web/src/runway-panel.ts, river-view.ts), Run now's answer (river-view.ts), the ID buttons of What comes next (web/src/planner-panel.ts), a queue's running line (stepName in src/running-agents.ts), a job's name in Coding (web/src/jobs-list.ts, web/src/job-panel.ts) and the agenda's running job (web/src/agenda-card.ts)",
+    "The Tree and the found record leave the list of allowed places in test/user-text-ids.test.ts"
+  ],
+  "dependsOn": [
+    "B-650-T01"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/live-index-search.ts",
+    "web/src/river-view.ts",
+    "web/src/planner-panel.ts",
+    "src/running-agents.ts",
+    "web/src/jobs-list.ts",
+    "web/src/job-panel.ts",
+    "web/src/agenda-card.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

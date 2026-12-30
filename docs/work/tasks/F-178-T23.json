@@ -4,10 +4,11 @@
   "parent": "F-178",
   "title": "Owner: which of the proposed UI merges 3, 4 and 5 does NERV adopt?",
   "goal": "The merges the owner picks become steps, the others stay as they are",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Moved word for word from F-178-T06 on 2026-12-27: \"Owner question: which of merges 3 (one Bricks step-group part for session, night, Your turn group, area and record), 4 (a Bricks side-panel part for the task panel and the river side panel) and 5 (problem lines, empty states, health rows and needs cards onto bx-alert, bx-empty-state, bx-status-row, bx-approval-card) to adopt? Each one picked becomes a step with an estimate in F-178 (Bricks first).\"",
-    "Also from F-178-T06: \"Each merge the owner picks becomes a step with an estimate in this record in the same change\""
+    "Also from F-178-T06: \"Each merge the owner picks becomes a step with an estimate in this record in the same change\"",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 17 of docs/acceptance/owner-list-2026-12-30.md: \"May NERV's hand-made step groups, side panels and messages become the shared parts?\"; recommended: yes). Merges 3, 4 and 5 of docs/design/ui-families.md, each a step of its own."
   ],
   "dependsOn": [],
   "resources": [
@@ -17,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -27,9 +37,9 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -37,6 +47,10 @@
     {
       "pr": 2844,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [

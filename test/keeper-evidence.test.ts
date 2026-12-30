@@ -32,11 +32,15 @@ const run = (id: number, name: string, conclusion: string | null, status = 'comp
   event: 'push',
 });
 
+/** Its job ran and failed. */
+const FAILED = { total_count: 1, jobs: [{ conclusion: 'failure', runner_id: 7, steps: [{ name: 'test' }] }] };
+
 test('a red main: the end of the log of what failed last, without secrets', async () => {
   const log = `${'early line\n'.repeat(5_000)}token ghp_${'a1B2'.repeat(9)}\nTypeError: the oven is off\n`;
   const gh = github({
     'run list': [run(3, 'Build', null, 'in_progress'), run(2, 'Build', 'failure'), run(1, 'Tests', 'success')],
     'run view 2': log,
+    'runs/2/jobs': FAILED,
   });
   const said = text(await evidenceOf(new DatabaseSync(':memory:'), gh, ask('main-ci', 'ci')));
   assert.match(said, /Build/);
@@ -45,7 +49,7 @@ test('a red main: the end of the log of what failed last, without secrets', asyn
   assert.ok(said.length < 7_000, String(said.length));
   const green = github({ 'run list': [run(1, 'Tests', 'success')] });
   assert.ok('unread' in (await evidenceOf(new DatabaseSync(':memory:'), green, ask('main-ci', 'ci'))));
-  const lost = github({ 'run list': [run(2, 'Build', 'failure')], 'run view 2': '' });
+  const lost = github({ 'run list': [run(2, 'Build', 'failure')], 'run view 2': '', 'runs/2/jobs': FAILED });
   assert.ok('unread' in (await evidenceOf(new DatabaseSync(':memory:'), lost, ask('main-ci', 'ci'))), 'no log, no job');
 });
 

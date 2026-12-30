@@ -155,6 +155,7 @@
         "test/workshop-verify-column.browser.mjs",
         "test/workshop-done.browser.mjs",
         "test/workshop-now.browser.mjs",
+        "test/workshop-side-names.browser.mjs",
         "test/workshop-summary-layout.browser.mjs",
         "test/workshop-summary-rules.browser.mjs",
         "test/workshop-sunburst-macro.browser.mjs",
@@ -193,27 +194,24 @@
         "test/workshop-new-record.browser.mjs",
         "test/workshop-placement.browser.mjs",
         "test/workshop-recap.browser.mjs",
-        "test/workshop-search-chips.browser.mjs",
         "test/workshop-list.browser.mjs",
-        "test/workshop-search-ideas.browser.mjs",
-        "test/workshop-search-popover.browser.mjs",
-        "test/workshop-search-id-hit.browser.mjs",
-        "test/workshop-search-tabs.browser.mjs",
         "test/workshop-queues-side.browser.mjs",
         "test/workshop-side-folds.browser.mjs",
         "test/workshop-side-sticky.browser.mjs",
         "test/workshop-side-toggle.browser.mjs",
         "test/workshop-timeline-goal.browser.mjs",
         "test/workshop-chain.browser.mjs",
-        "test/workshop-columns.browser.mjs"
+        "test/workshop-columns.browser.mjs",
+        "test/terminal-scroll.browser.mjs"
       ],
       "families": [
         "workshop-search",
         "workshop-turn",
         "workshop-treemap",
-        "accessibility"
+        "accessibility",
+        "coding-jobs"
       ],
-      "minimumTests": 40
+      "minimumTests": 33
     },
     {
       "id": "browser-workshop-c",
@@ -277,16 +275,21 @@
         "test/queue-pr-wait.browser.mjs",
         "test/queue-needs-save.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
-        "test/terminal-scroll.browser.mjs"
+        "test/workshop-search-chips.browser.mjs",
+        "test/workshop-search-ideas.browser.mjs",
+        "test/workshop-search-popover.browser.mjs",
+        "test/workshop-search-id-hit.browser.mjs",
+        "test/workshop-search-tabs.browser.mjs"
       ],
       "families": [
+        "workshop-search",
         "workshop-turn",
         "workshop-graph",
         "workshop-river",
         "waiting-state",
         "accessibility"
       ],
-      "minimumTests": 46
+      "minimumTests": 53
     },
     {
       "id": "browser-workshop-e",
