@@ -228,6 +228,22 @@ test('F-256-T13: the keepers are done only when each finding has its outcome, an
   assert.equal(last('misato')[0], null);
 });
 
+test('F-256-T13, F-256-T18: a finding of the updater or of the machine is not one the project keepers left open', () => {
+  const { db, keeper } = base();
+  keeper.keep('alpha', { 'main-ci': { found: [] } }, at(11), MAIN);
+  const unit = new KeeperStore<'unit-version'>(db, {
+    prefix: 'unit:',
+    looksAt: () => [{ id: 'unit-version', look: 'hourly' }],
+  });
+  unit.keep(
+    'unit:oven',
+    { 'unit-version': { found: [{ subject: 'behind', what: 'It is old.', clears: 'New.' }] } },
+    at(8),
+  );
+  new KeeperRepairs(db, keeper).settle(at(11));
+  assert.notEqual(read(db, ['alpha']).roles['project-keeper']!.result, 'partly');
+});
+
 test('F-256-T17: the planner is done when its newest proposals name something, late after three hours without any', () => {
   const { db } = base();
   const last = () => read(db).roles['planner']!;
