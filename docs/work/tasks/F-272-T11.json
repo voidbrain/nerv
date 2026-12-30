@@ -40,7 +40,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3160,
+      "note": "opened by NERV from coding/f-272-t11-7a207fde"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
