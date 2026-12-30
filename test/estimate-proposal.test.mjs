@@ -136,12 +136,12 @@ test('F-258-T10: it is written only when somebody checked it, for steps that did
 
 test('F-258-T10: more hours than before wait for the owner', (t) => {
   const w = world(t);
-  w.db.exec("UPDATE coding_runs SET started = '2020-03-10T05:00:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
+  w.db.exec("UPDATE coding_runs SET started = '2020-03-10T08:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
   const ran = w.run('--save', w.saved);
   assert.match(ran.stdout, /for the owner/i);
   const write = ['--write', w.saved, '--repo', w.folder('relay'), '--checked-by', 'Reviewer'];
   w.run(...write);
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
   w.run(...write, '--owner-said-yes');
-  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 12);
+  assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 5);
 });

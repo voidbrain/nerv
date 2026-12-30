@@ -111,13 +111,13 @@ export function stepActual(step: StepFile, runs: readonly StepRun[], evidence: E
 }
 
 export interface Sample {
-  id: string;
+  kind: string;
   estimate: number;
   workingHours: number;
   mergeHours: number;
 }
 export interface Ratio {
-  kind: 'bug' | 'feature';
+  kind: string;
   size: string;
   samples: number;
   /** The middle of real to estimated hours, start to merge and working time; null with too few samples. */
@@ -135,13 +135,13 @@ const middle = (values: number[]): number | null => {
 export function ratios(samples: readonly Sample[], sizeOf: (hours: number) => string): Ratio[] {
   const groups = new Map<string, Sample[]>();
   for (const s of samples) {
-    const key = `${s.id.startsWith('B') ? 'bug' : 'feature'} ${sizeOf(s.estimate)}`;
+    const key = `${s.kind} ${sizeOf(s.estimate)}`;
     groups.set(key, [...(groups.get(key) ?? []), s]);
   }
   return [...groups]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, own]) => ({
-      kind: key.split(' ')[0] as Ratio['kind'],
+      kind: key.slice(0, key.indexOf(' ')),
       size: key.slice(key.indexOf(' ') + 1),
       samples: own.length,
       merge: middle(own.map((s) => s.mergeHours / s.estimate)),
@@ -149,11 +149,17 @@ export function ratios(samples: readonly Sample[], sizeOf: (hours: number) => st
     }));
 }
 
+/** The project's own word on the steps whose real hours are not known: how many for each reason, up to a day. */
+export const REAL_HOURS = 'docs/work/real-hours.json';
+
 /** The lines of a project's step files that `hoursReading` needs, for `git grep -E`. */
 export const HOURS_LINES = '^  "(status|category)":|^    "(reviewed|actualAgentHours|actualDays)":|No actual:';
 
-/** What the lines `git grep` found say: whether the steps closed lately have their real hours, or why not. */
-export function hoursReading(lines: string, now: Date): Reading {
+/**
+ * What the lines `git grep` found say: whether the steps closed lately have their real hours, or why not. The project
+ * said why for the steps closed up to `through`.
+ */
+export function hoursReading(lines: string, now: Date, through = ''): Reading {
   const steps = new Map<string, Record<string, string>>();
   for (const line of lines.split('\n')) {
     const m = /\/([BF]-\d{3}-T\d{2})\.json:(.*)$/.exec(line);
@@ -169,7 +175,9 @@ export function hoursReading(lines: string, now: Date): Reading {
   const closed = [...steps.values()].filter(
     (s) => s['status'] === 'closed' && s['category'] !== 'owner-check' && Date.parse(s['reviewed'] ?? '') >= from,
   );
-  const silent = closed.filter((s) => !s['actualAgentHours'] && !s['actualDays'] && !s['said']);
+  const silent = closed.filter(
+    (s) => !s['actualAgentHours'] && !s['actualDays'] && !s['said'] && s['reviewed']! > through,
+  );
   if (closed.length < MIN_SAMPLES || silent.length * 2 <= closed.length) return { found: [] };
   return {
     found: [

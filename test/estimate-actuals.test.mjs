@@ -124,7 +124,7 @@ test('F-258-T10: --write fills only what was measured, by its working time, and 
     'no file of a step whose hours are not known',
   );
   const why = JSON.parse(readFileSync(join(w.repo, 'docs/work/real-hours.json'), 'utf8'));
-  assert.equal(why.measured, 1);
+  assert.equal(why.known, 2, 'the measured one and the one somebody stated');
   assert.deepEqual(why.unknown, { outside: 1, 'no-build': 1 });
   assert.match(why.through, /^\d{4}-\d{2}-\d{2}$/);
   const once = String(w.git('diff'));

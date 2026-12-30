@@ -4,10 +4,12 @@ import { HOLDS_UP_WORDS } from './holds-up-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
+import { measuredWords } from './measured-words.ts';
 
 export const messages = {
   it: {
     ...guardWords.it,
+    ...measuredWords.it,
     ...TERMINAL_DROP_WORDS.it,
     next: 'Pagina successiva',
     loading: 'Caricamento pagina…',
@@ -1334,14 +1336,12 @@ export const messages = {
     queuesMany: '{n} code',
     queuesWorking: '{n} al lavoro ora',
     queueRuns: 'esegue {step} ({runner})',
-    tlRatio: 'ore reali / stimate',
     // F-185-T17: each queue's batch budget and its basis, in the Timeline's info.
     tlBudget:
       'Lotto di {queue}: fino a {h} ore agente, la mediana delle ore fatte nei suoi ultimi lotti misurati ({list})',
     tlBudgetDefault:
       'Lotto di {queue}: fino a {h} ore agente, il valore predefinito finché un resoconto non registra le ore fatte',
     decimalMark: ',',
-    tlFewSamples: 'troppo pochi passi misurati',
     tlLast: 'Ultimo arrivo',
     tlReasonQueues: '{n} code: {d}, più code lo anticipano',
     tlReasonChain: '{n} code: lo stesso {d}, deciso dalla catena {chain} ({h} h)',
@@ -2297,6 +2297,7 @@ export const messages = {
   },
   en: {
     ...guardWords.en,
+    ...measuredWords.en,
     ...TERMINAL_DROP_WORDS.en,
     next: 'Next page',
     loading: 'Loading page…',
@@ -3610,12 +3611,10 @@ export const messages = {
     queuesMany: '{n} queues',
     queuesWorking: '{n} running now',
     queueRuns: 'runs {step} ({runner})',
-    tlRatio: 'actual / estimated hours',
     tlBudget:
       '{queue} batch: up to {h} agent hours, the median of the hours done in its last measured batches ({list})',
     tlBudgetDefault: '{queue} batch: up to {h} agent hours, the default until a batch report records its hours done',
     decimalMark: '.',
-    tlFewSamples: 'too few measured steps',
     tlLast: 'Last landing',
     tlReasonQueues: '{n} queues: {d}, more queues bring it in',
     tlReasonChain: '{n} queues: the same {d}, set by the chain {chain} ({h} h)',

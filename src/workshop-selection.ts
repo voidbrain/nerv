@@ -57,13 +57,13 @@ export function selectionTotals(
     ownerKind?: string | null;
   }[],
   picked: readonly string[],
-  forecastEnds: readonly { id: string; endHigh: number }[],
+  forecastEnds: readonly { id: string; endHigh: number; wait?: number }[],
 ): SelectionTotals {
   const ids = new Set(picked);
   const open = nodes.filter((n) => ids.has(n.id) && n.state !== 'done');
   const round = (h: number) => Math.round(h * 10) / 10;
   const owner = open.filter((n) => isOwnersStep(n));
-  const ends = forecastEnds.filter((f) => ids.has(f.id)).map((f) => f.endHigh);
+  const ends = forecastEnds.filter((f) => ids.has(f.id)).map((f) => f.endHigh + (f.wait ?? 0));
   return {
     steps: open.length,
     agentHours: round(open.filter((n) => !owner.includes(n)).reduce((t, n) => t + (n.remainingHours ?? 0), 0)),

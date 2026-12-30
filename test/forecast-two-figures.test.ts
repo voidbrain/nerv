@@ -1,7 +1,8 @@
 // F-258-T10: two figures for two questions: the jobs' working time for hours and batches, the wait to land for dates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forecast, landsAt, measuredSpeed, workHours } from '../src/forecast.ts';
+import { forecast, landsAt, measuredSpeed } from '../src/forecast.ts';
+import { workHours } from '../src/work-hours.ts';
 import { freezeBatch } from '../src/queues.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -83,4 +84,11 @@ test('F-258-T10: a date is the working time and then the wait to land, kept apar
   assert.equal(f.items[0]!.wait, 3 * HOUR);
   assert.equal(landsAt(f.items[0]!), now + 5 * HOUR);
   assert.equal(f.last, now + 5 * HOUR);
+});
+
+test('F-258-T10: what depends on a step starts once that step is on main', () => {
+  const speed = { hoursPerDay: 24, medianRatio: 1, highRatio: 1, samples: 5, landingHours: 3 };
+  const nodes = [node('A'), node('B', { dependsOn: ['alpha:A'], placement: 2 })];
+  const f = forecast(nodes, { queues: 2, hoursPerDay: 24 }, speed, now);
+  assert.equal(f.items.find((i) => i.id === 'alpha:B')!.start, now + 5 * HOUR);
 });

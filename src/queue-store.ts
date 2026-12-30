@@ -12,7 +12,7 @@ import {
   awaitsVerification,
   waitsOnPrerequisite,
   openPrerequisites,
-  stepAgentHours,
+  batchHours,
   freezeBatch,
   namedSteps,
   skipMark,
@@ -1099,7 +1099,7 @@ export class QueueStore {
     // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
     // named and wait for the next batch, out of this one's Workshop-order picks.
     const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
-    const hoursOf = (id: string) => (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio;
+    const hoursOf = (id: string) => batchHours(node.get(id), ratio);
     // F-185-T17: up to the queue's budget, measured from its past batches' reports.
     const budget = this.budget(queue).hours;
     const kept: string[] = [];
