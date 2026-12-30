@@ -13,7 +13,8 @@
     "Tests across the join: Telegram update with a photo, and with a file → stored picture → the brain's call to the stand-in for Ollama; oversize, wrong type and expired pictures; a drawn picture with a place, a comment and a thumbnail comes out without them and still draws the same",
     "2026-12-30, from the design (docs/decisions/vision-in-chat.md): the brain gets the picture's ID and reads the file itself (a message between processes takes 64 KB), then calls readPicture (src/picture-route.ts) through its own run(), so the picture waits for the model's turn; the picture turn is never passed to another base, and is stored as local and tainted",
     "2026-12-30, implemented: POST /api/chat/pictures and `picture` in POST /api/chat (src/server-routes-chat.ts), the store and its sweep (src/chat-pictures.ts), hidden data (src/picture-clean.ts), the turn (src/picture-turn.ts), Telegram photos and files (src/telegram-photos.ts). Evidence: test/chat-picture-stored.test.ts and test/chat-picture-turn.test.ts, committed failing before the code; a real brain process writes down every address it connects to, and a picture reaches only the stand-in for Ollama with Misato on the local and on the cloud route",
-    "2026-12-30, changed: the sha256 is in the request's event and the time is the file's own, so there is no new table; the sweep runs at start and every hour; the days are `chatPictureDays` in config.json (1 to 365). Not built: attaching a picture from the chat to an item. A JPEG sent on Telegram as a file keeps the way it was saved, because its turn is hidden data and the service has no picture library"
+    "2026-12-30, changed: the sha256 is in the request's event and the time is the file's own, so there is no new table; the sweep runs at start and every hour; the days are `chatPictureDays` in config.json (1 to 365). Not built: attaching a picture from the chat to an item. A JPEG sent on Telegram as a file keeps the way it was saved, because its turn is hidden data and the service has no picture library",
+    "2026-12-30, after the review: the size of the frame inside a WebP is checked too, against the limit and against what the file says of itself (src/picture-words.ts). Evidence: test/chat-picture-stored.test.ts, committed failing before the code"
   ],
   "dependsOn": [
     "F-142-T02"
@@ -32,6 +33,7 @@
     "src/picture-clean.ts",
     "src/picture-turn.ts",
     "src/telegram-photos.ts",
+    "src/picture-words.ts",
     "docs/work/records/F-142.md",
     "generated:backlog-views"
   ],

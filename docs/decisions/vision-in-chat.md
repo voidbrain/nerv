@@ -43,7 +43,37 @@ model needs no second load, and because it passed 4 of 6 cases of the Italian pa
   second line say?" needs the picture again.
 - **With Misato on a local route she does see them**, and then her own answer is kept here too, marked in the same way.
   For that request no cloud adviser is asked and there is no cloud fallback.
+- **Only when every model that may read the request is here** (`modelsHere`): Misato's, the adviser's, Casper's and each
+  pilot's. NERV reads the end of the model's name and what Ollama says of it, because a model with a name of the owner's
+  own shows it only there. If Ollama does not answer, or does not list one, the picture turns are taken out. A request
+  that waited for an answer or an approval is checked again; if a model has moved meanwhile it ends, and says why.
+- The judges on Claude, on another cloud and on the owner's other bases are not asked about such a request. If one of
+  them could have said no, the owner decides on a card that says so.
+- **Another base gets the record without the words** (`src/picture-blanks.ts`): the standby in its first copy and in each
+  later change, and a base that asks for the request. It sees which request, when and how it ended, with "not shown here"
+  for each text. On a standby the request counts as ended: nothing of it is run, approved or taken up again.
+- An answer that knows a picture is read aloud only by a voice of this computer; else a line says why it is not.
 - A picture turn is in no digest at all, whoever writes it (`src/digest-turn.ts`), so a summary cannot carry it out later.
+
+## Outside the promise
+
+The promise is about what NERV does by itself with a picture from the chat. These stay outside it:
+
+- **Telegram's own path.** A picture sent there, and the answer to it, pass through Telegram and are kept by Telegram. The
+  promise starts when the picture reaches this computer. For a private picture use the dashboard.
+- **Encrypted backups hold the answer.** A backup has NERV's whole database, the words of these answers with it. It is
+  encrypted for the owner's key, and its copies can be on his other bases.
+- **The 7 days are for the picture's file only.** The question and the answer stay in NERV's records as those of any
+  other request, and in the backups made meanwhile.
+- **The reads the owner opened for himself.** The exception in [tainted MCP reads](tainted-mcp-reads.md), accepted before
+  this work, holds here too: a read tool with `allowTainted` also runs in a conversation that knows a picture, and gets
+  what Misato asks it for. Without that setting it is refused.
+- **What the owner sends himself.** An answer he pastes, forwards or writes again is his own text: it goes where he sends
+  it, Claude too. The same holds for an action he approves on a card.
+- **What he asked NERV to save.** A reminder or a fact made from such an answer is a record of its own, so it is copied
+  to a standby like any other.
+- **After a move to another base** the new main base has these records without their words, and they do not come back from
+  it. Their whole text stays in the old base's store and in the backups.
 
 ## The way in
 
