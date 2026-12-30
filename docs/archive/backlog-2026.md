@@ -22414,7 +22414,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P1 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #1894, #1936, #1994, #2002, #2088, #2311, #2927 and others merged on green CI. Review: B-439-T10 was read on 2026-12-30 by somebody who did not build it, with test/codex-usage.test.ts run on main; the earlier steps were closed on their merged pull requests.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/codex-usage.test.ts; every step is closed; #1894, #1936, #1994, #2002, #2088, #2311, #2927 and others merged on green CI. Review: B-439-T10 was read on 2026-12-30 by somebody who did not build it, with test/codex-usage.test.ts run on main; the earlier steps were closed on their merged pull requests.
 
 | | |
 |---|---|
@@ -22425,7 +22425,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #1894, #1936, #1994, #2002, #2088, #2311, #2927 and others merged on green CI. Review: B-439-T10 was read on 2026-12-30 by somebody who did not build it, with test/codex-usage.test.ts run on main; the earlier steps were closed on their merged pull requests. 2026-12-28: opened again (coordinator): closed on 2026-12-23, but B-439-T10 (#2927) was added since and is implemented, not closed: its look on the live service is left. The archive keeps the closed copy with its evidence, [here](#b-439). Next: the look at B-439-T10 on the live service. 2026-12-17: opened; first step B-439-T01. 2026-12-18: B-439-T06 implemented in #1996 (test first fd6efd7a8; the served /api/usage through the Runtime's `runnerLastStarts()`, test first ccd583d3a): `nerv doctor` lists `usageSources` and the bar shows "source stopped" for a provider whose newest reading is over a day old while its runner started a queue job in the last day, naming the command (the statusLine's `claude-status`, `collect-codex`). Job starts come from `queue_jobs`; a provider run outside the queue is not seen. 2026-12-18: B-439-T04 implemented in #1995: /api/usage lists Antigravity ('no limit known': no source reports its limit) and local Qwen ('local, no quota') until a real allowance snapshot exists for them; the header shows both (browser test: test/usage-rings.browser.mjs, both languages, no sideways scroll at 390 px). 2026-12-19: B-439-T05 verified against main: #2072 had only recorded the owner's Ultra grant; the bar's per-grant entry did not exist, so it is built in #2089 (test first 32ad25ec3): config.json `apiCredit.grants` [{name, usd, expires, usedUsd?, asOf?}], /api/usage `apiCredit` (spent and left per grant, earliest expiry first, expired left out; recorded claude-sdk spend after `asOf` fills the earliest grant; a grant without `asOf` starts at the newest reading of any grant, since spend before it is inside that figure, test first 0adbb10f1), the header line "Claude API  API credit (Max): $99.49 spent, $0.51 left · expires 25 Dec". NERV cannot read the Console, so the owner sets the two grants in config.json (Max: usd 100, expires 2026-12-25, usedUsd 98.49, asOf 2026-12-19T12:45:00Z; Ultra: usd 167.65, expires 2027-01-13). The grant type lives in usage-allowance.ts, so the web bundle never imports config.ts (that chain pulled in the Agent SDK and broke `npm run build`). Unit tests pass; the browser case for the new line is not written (browsers run in CI only). 2026-12-19: the screenshot beside herdr's moved from B-439-T02 (#1994) into its own step, B-439-T08, so a sweep cannot close it on CI alone. 2026-12-19: B-439-T07 implemented in #2088 (failing tests first, b45cf9fda, kept unchanged): usage-allowance.ts exports isStaleBucket, the one rule usageView and the consumers share. providerAllowances (forecast-plan.ts, forecast cap) ignores a week the view marks stale, or whose reset passed since the read: hours null, 'allowance unknown', no cap; it no longer rolls a past-reset week forward on its old share (a deliberate change to F-170-T25's test, which now expects unknown). queue-health runnersWithRoom no longer treats a stale full window as full. quotaResetAt already ignored a past reset. 2026-12-21: B-439-T08 closed: the header's W ring beside Claude Code's /usage (herdr was not running and has no usage reading of its own; its pane showed Claude Code's): 65% used, resets 23 Dec 01:00, '↻ 1d 8h' and 81% expected all agree (#2311, docs/design/B-439-T08/side-by-side.png). No S ring because the reading has no five_hour window, which /usage also lists none of. The ring looks almost full though its arc is 65%: B-515. All B-439 steps are closed.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/codex-usage.test.ts; every step is closed; #1894, #1936, #1994, #2002, #2088, #2311, #2927 and others merged on green CI. Review: B-439-T10 was read on 2026-12-30 by somebody who did not build it, with test/codex-usage.test.ts run on main; the earlier steps were closed on their merged pull requests. 2026-12-28: opened again (coordinator): closed on 2026-12-23, but B-439-T10 (#2927) was added since and is implemented, not closed: its look on the live service is left. The archive keeps the closed copy with its evidence, [here](#b-439). Next: the look at B-439-T10 on the live service. 2026-12-17: opened; first step B-439-T01. 2026-12-18: B-439-T06 implemented in #1996 (test first fd6efd7a8; the served /api/usage through the Runtime's `runnerLastStarts()`, test first ccd583d3a): `nerv doctor` lists `usageSources` and the bar shows "source stopped" for a provider whose newest reading is over a day old while its runner started a queue job in the last day, naming the command (the statusLine's `claude-status`, `collect-codex`). Job starts come from `queue_jobs`; a provider run outside the queue is not seen. 2026-12-18: B-439-T04 implemented in #1995: /api/usage lists Antigravity ('no limit known': no source reports its limit) and local Qwen ('local, no quota') until a real allowance snapshot exists for them; the header shows both (browser test: test/usage-rings.browser.mjs, both languages, no sideways scroll at 390 px). 2026-12-19: B-439-T05 verified against main: #2072 had only recorded the owner's Ultra grant; the bar's per-grant entry did not exist, so it is built in #2089 (test first 32ad25ec3): config.json `apiCredit.grants` [{name, usd, expires, usedUsd?, asOf?}], /api/usage `apiCredit` (spent and left per grant, earliest expiry first, expired left out; recorded claude-sdk spend after `asOf` fills the earliest grant; a grant without `asOf` starts at the newest reading of any grant, since spend before it is inside that figure, test first 0adbb10f1), the header line "Claude API  API credit (Max): $99.49 spent, $0.51 left · expires 25 Dec". NERV cannot read the Console, so the owner sets the two grants in config.json (Max: usd 100, expires 2026-12-25, usedUsd 98.49, asOf 2026-12-19T12:45:00Z; Ultra: usd 167.65, expires 2027-01-13). The grant type lives in usage-allowance.ts, so the web bundle never imports config.ts (that chain pulled in the Agent SDK and broke `npm run build`). Unit tests pass; the browser case for the new line is not written (browsers run in CI only). 2026-12-19: the screenshot beside herdr's moved from B-439-T02 (#1994) into its own step, B-439-T08, so a sweep cannot close it on CI alone. 2026-12-19: B-439-T07 implemented in #2088 (failing tests first, b45cf9fda, kept unchanged): usage-allowance.ts exports isStaleBucket, the one rule usageView and the consumers share. providerAllowances (forecast-plan.ts, forecast cap) ignores a week the view marks stale, or whose reset passed since the read: hours null, 'allowance unknown', no cap; it no longer rolls a past-reset week forward on its old share (a deliberate change to F-170-T25's test, which now expects unknown). queue-health runnersWithRoom no longer treats a stale full window as full. quotaResetAt already ignored a past reset. 2026-12-21: B-439-T08 closed: the header's W ring beside Claude Code's /usage (herdr was not running and has no usage reading of its own; its pane showed Claude Code's): 65% used, resets 23 Dec 01:00, '↻ 1d 8h' and 81% expected all agree (#2311, docs/design/B-439-T08/side-by-side.png). No S ring because the reading has no five_hour window, which /usage also lists none of. The ring looks almost full though its arc is 65%: B-515. All B-439 steps are closed.
 
 **Estimates:** No remaining effort.
 
@@ -22450,7 +22450,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P1 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2188, #2228, #2906 and #2918 merged on green CI. Review: B-486-T02 was read on 2026-12-30 by somebody who did not build it; tools/coverage-run.mjs and ci.yml have the same four shards, and test/lcov-merge.test.mjs was run on main.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/lcov-merge.test.mjs; every step is closed; #2188, #2228, #2906 and #2918 merged on green CI. Review: B-486-T02 was read on 2026-12-30 by somebody who did not build it; tools/coverage-run.mjs and ci.yml have the same four shards, and test/lcov-merge.test.mjs was run on main.
 
 | | |
 |---|---|
@@ -22461,7 +22461,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2188, #2228, #2906 and #2918 merged on green CI. Review: B-486-T02 was read on 2026-12-30 by somebody who did not build it; tools/coverage-run.mjs and ci.yml have the same four shards, and test/lcov-merge.test.mjs was run on main. 2026-12-21: 2026-12-21 owner decision (chat, ~09:10), B-486-T02: no rewritten history on #2214; redo B-486-T02 on a fresh branch from main, failing test first, and close #2214 when the redo's PR opens. 2026-12-20: opened; first step B-486-T01. Recorded in [#2188](https://github.com/voidbrain/nerv/pull/2188). 2026-12-20 (B-486-T01, measured): no test hangs. In job 156203074825 the suite finished (4137 tests, fail 0, cancelled 0; duration 1160 s) and printed its coverage report; the job was cancelled 0.2 s later, at 20 minutes, before the timings step. Wall time equals the file time over the runner's three test workers: 547 files, 3477 s summed, 1180 s wall. On 2026-12-15 (B-416) a slow run summed 2719 s (wall 924 s): the suite grew about 28 % in five days with the same slowest files (test/gauntlet-ledger.test.mjs 304 s, test/gauntlet.test.mjs 266 s, test/misato.test.ts 103 s). Cause: the suite outgrew one runner, not a hang. 2026-12-20 (B-486-T01, fix, limit not raised): the suite runs as three parallel `tests-shard` jobs (checks `tests-1` to `tests-3`; one shard when the plan is not full, which runs the affected regressions as before) through tools/test-shard.mjs, which now also takes the test:coverage script (its `node --test` command, quotes removed) and deals the slowest files one per shard. Each shard uploads its LCOV; the `tests` job, still the one validate waits on, passes only when every shard did, merges the LCOV (tools/lcov-merge.mjs), writes the summary (tools/lcov-summary.mjs) and runs the coverage table check against main's baseline. Job names checked: `gh api repos/voidbrain/nerv/branches/main/protection/required_status_checks` lists only `validate` (the ruleset has deletion and non-fast-forward rules only); `validate`, `tests`, `checks`, `windows`, `browser-extended` and `full-suite` keep their names and needs. Local (12 cores): the three shards took 212, 213 and 151 s (1220 + 1341 + 1575 tests, fail 0) against 407 s for the unsharded run. Merged coverage against the unsharded run on the same tree: functions 91.19 % against 91.19 %, lines 94.70 % against 94.59 %, branches 84.40 % against 86.73 %; the coverage check passes against main's baseline (92.9 / 83.4 / 89.5). LCOV keeps no source offsets, so per-shard branch lists cannot be aligned exactly; recorded as B-486-T02. Tests: test/lcov-merge.test.mjs, test/windows-ci-script.test.ts and test/verification-policy.test.mjs (B-486-T01 tests, committed failing first; the B-416 test's suite assertion moved to tests-shard on purpose). Not yet seen: a green CI run with the shards (this PR's own CI). 2026-12-20 (B-486-T01, review CHANGES on #2188 at 7396cd439): the merge added a line's branch counts position by position, but V8 orders a line's branches differently per shard (src/process-client.ts:119: [111, 0] and [0, 13] merged to [111, 13], a branch no test took counted as hit). Fix: per line, tools/lcov-merge.mjs keeps one shard's whole branch list (and function list), the one with most hit, ties to the longest; lines stay keyed by number and summed. Tests first in bd181238a (the order-swapped pair; ties to the longest; a line-count case). Re-measured on one tree, unsharded against merged (lines / branches / functions): unsharded 94.74 / 86.78 / 91.20; 3 shards 94.74 / 83.94 / 91.20 (old rule 84.08); 4 shards 94.56 / 83.53 / 91.19; CI's own three shards of run 50628301684, merged with the new rule, 94.48 / 84.09 / 91.01. Per file against unsharded (3 shards): branches hit up in 4 files (old rule 22), down in 98; branches found up in 126, down in 36; lines hit up in 5, down in 14. Lines carry no order, so their remaining over-count is not this bug: a shard that never compiled an inner function counts its lines at the enclosing function's count. The error goes both ways (B-486-T02). 2026-12-20 (B-486-T01, CI run 50635926019 after the lander's update from main): tests-1 failed B-165 (test/gauntlet-ledger.test.mjs: its child `node --test test/gauntlet.test.mjs` passed the 280 s bound; file 322 s). Not a shard-isolation problem: the "cannot open the database file" and "Database schema is newer" lines are the expected error output of passing B-126 tests (test/process-client.test.ts, a child started on a newer database on purpose). Cause: the shards were unbalanced and tests-1 was the loaded one: file time 1390 s in 471 s wall, against 776 s and 969 s on tests-2 and tests-3; test/gauntlet.test.mjs alone on tests-2 took 184 s, but the same run as B-165's child, next to process-spawning files (model-setup, telegram, lifecycle-stop-descendants), took over 280 s. Fix, bound kept: four shards; tools/test-shard.mjs gains --alone=<file>, and test/gauntlet-ledger.test.mjs runs alone on tests-1 (the child then has the runner to itself); the other files are dealt over tests-2 to tests-4 as before (183, 182, 182 files). Tests first in 4ef6ad74e. browser-extended-2 failed in the same run on browser-workshop-h exceeding half its time budget (158.6 s > 150 s): not touched by this PR, the B-369-T02 family.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/lcov-merge.test.mjs; every step is closed; #2188, #2228, #2906 and #2918 merged on green CI. Review: B-486-T02 was read on 2026-12-30 by somebody who did not build it; tools/coverage-run.mjs and ci.yml have the same four shards, and test/lcov-merge.test.mjs was run on main. 2026-12-21: 2026-12-21 owner decision (chat, ~09:10), B-486-T02: no rewritten history on #2214; redo B-486-T02 on a fresh branch from main, failing test first, and close #2214 when the redo's PR opens. 2026-12-20: opened; first step B-486-T01. Recorded in [#2188](https://github.com/voidbrain/nerv/pull/2188). 2026-12-20 (B-486-T01, measured): no test hangs. In job 156203074825 the suite finished (4137 tests, fail 0, cancelled 0; duration 1160 s) and printed its coverage report; the job was cancelled 0.2 s later, at 20 minutes, before the timings step. Wall time equals the file time over the runner's three test workers: 547 files, 3477 s summed, 1180 s wall. On 2026-12-15 (B-416) a slow run summed 2719 s (wall 924 s): the suite grew about 28 % in five days with the same slowest files (test/gauntlet-ledger.test.mjs 304 s, test/gauntlet.test.mjs 266 s, test/misato.test.ts 103 s). Cause: the suite outgrew one runner, not a hang. 2026-12-20 (B-486-T01, fix, limit not raised): the suite runs as three parallel `tests-shard` jobs (checks `tests-1` to `tests-3`; one shard when the plan is not full, which runs the affected regressions as before) through tools/test-shard.mjs, which now also takes the test:coverage script (its `node --test` command, quotes removed) and deals the slowest files one per shard. Each shard uploads its LCOV; the `tests` job, still the one validate waits on, passes only when every shard did, merges the LCOV (tools/lcov-merge.mjs), writes the summary (tools/lcov-summary.mjs) and runs the coverage table check against main's baseline. Job names checked: `gh api repos/voidbrain/nerv/branches/main/protection/required_status_checks` lists only `validate` (the ruleset has deletion and non-fast-forward rules only); `validate`, `tests`, `checks`, `windows`, `browser-extended` and `full-suite` keep their names and needs. Local (12 cores): the three shards took 212, 213 and 151 s (1220 + 1341 + 1575 tests, fail 0) against 407 s for the unsharded run. Merged coverage against the unsharded run on the same tree: functions 91.19 % against 91.19 %, lines 94.70 % against 94.59 %, branches 84.40 % against 86.73 %; the coverage check passes against main's baseline (92.9 / 83.4 / 89.5). LCOV keeps no source offsets, so per-shard branch lists cannot be aligned exactly; recorded as B-486-T02. Tests: test/lcov-merge.test.mjs, test/windows-ci-script.test.ts and test/verification-policy.test.mjs (B-486-T01 tests, committed failing first; the B-416 test's suite assertion moved to tests-shard on purpose). Not yet seen: a green CI run with the shards (this PR's own CI). 2026-12-20 (B-486-T01, review CHANGES on #2188 at 7396cd439): the merge added a line's branch counts position by position, but V8 orders a line's branches differently per shard (src/process-client.ts:119: [111, 0] and [0, 13] merged to [111, 13], a branch no test took counted as hit). Fix: per line, tools/lcov-merge.mjs keeps one shard's whole branch list (and function list), the one with most hit, ties to the longest; lines stay keyed by number and summed. Tests first in bd181238a (the order-swapped pair; ties to the longest; a line-count case). Re-measured on one tree, unsharded against merged (lines / branches / functions): unsharded 94.74 / 86.78 / 91.20; 3 shards 94.74 / 83.94 / 91.20 (old rule 84.08); 4 shards 94.56 / 83.53 / 91.19; CI's own three shards of run 50628301684, merged with the new rule, 94.48 / 84.09 / 91.01. Per file against unsharded (3 shards): branches hit up in 4 files (old rule 22), down in 98; branches found up in 126, down in 36; lines hit up in 5, down in 14. Lines carry no order, so their remaining over-count is not this bug: a shard that never compiled an inner function counts its lines at the enclosing function's count. The error goes both ways (B-486-T02). 2026-12-20 (B-486-T01, CI run 50635926019 after the lander's update from main): tests-1 failed B-165 (test/gauntlet-ledger.test.mjs: its child `node --test test/gauntlet.test.mjs` passed the 280 s bound; file 322 s). Not a shard-isolation problem: the "cannot open the database file" and "Database schema is newer" lines are the expected error output of passing B-126 tests (test/process-client.test.ts, a child started on a newer database on purpose). Cause: the shards were unbalanced and tests-1 was the loaded one: file time 1390 s in 471 s wall, against 776 s and 969 s on tests-2 and tests-3; test/gauntlet.test.mjs alone on tests-2 took 184 s, but the same run as B-165's child, next to process-spawning files (model-setup, telegram, lifecycle-stop-descendants), took over 280 s. Fix, bound kept: four shards; tools/test-shard.mjs gains --alone=<file>, and test/gauntlet-ledger.test.mjs runs alone on tests-1 (the child then has the runner to itself); the other files are dealt over tests-2 to tests-4 as before (183, 182, 182 files). Tests first in 4ef6ad74e. browser-extended-2 failed in the same run on browser-workshop-h exceeding half its time budget (158.6 s > 150 s): not touched by this PR, the B-369-T02 family.
 
 **Estimates:** No remaining effort.
 
@@ -22486,7 +22486,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P1 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2931 merged on green CI. Review: read on 2026-12-30 by somebody who did not build it, with test/queue-taken-join.test.ts run on main.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/queue-taken-join.test.ts; every step is closed; #2931 merged on green CI. Review: read on 2026-12-30 by somebody who did not build it, with test/queue-taken-join.test.ts run on main.
 
 | | |
 |---|---|
@@ -22497,7 +22497,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2931 merged on green CI. Review: read on 2026-12-30 by somebody who did not build it, with test/queue-taken-join.test.ts run on main. 2026-12-28: no record covered this. B-516-T01 asks GitHub for open PRs and claims before a start; B-435-T06 is about the other repositories' prerequisites.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/queue-taken-join.test.ts; every step is closed; #2931 merged on green CI. Review: read on 2026-12-30 by somebody who did not build it, with test/queue-taken-join.test.ts run on main. 2026-12-28: no record covered this. B-516-T01 asks GitHub for open PRs and claims before a start; B-435-T06 is about the other repositories' prerequisites.
 
 **Estimates:** No remaining effort.
 
@@ -22522,7 +22522,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #1736, #1824, #1920, #2941 and #2953 merged on green CI; test/coding-job.test.ts and test/blueprint-print.test.ts hold the four repairs.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/coding-job.test.ts; every step is closed; #1736, #1824, #1920, #2941 and #2953 merged on green CI; test/coding-job.test.ts and test/blueprint-print.test.ts hold the four repairs.
 
 | | |
 |---|---|
@@ -22533,7 +22533,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #1736, #1824, #1920, #2941 and #2953 merged on green CI; test/coding-job.test.ts and test/blueprint-print.test.ts hold the four repairs. 2026-12-15: opened; first step B-412-T01. 2026-12-28: B-412-T03 implemented on branch coding/b-412-t03-f7ee73a7 (0 h remain): grantedRead names a reply cut at the text bound "too large to read", a small malformed one keeps "cannot read", and readPartFile reports "too large" only for the first and the IPC bound; tests for both. B-412-T03 awaits its PR's CI.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/coding-job.test.ts; every step is closed; #1736, #1824, #1920, #2941 and #2953 merged on green CI; test/coding-job.test.ts and test/blueprint-print.test.ts hold the four repairs. 2026-12-15: opened; first step B-412-T01. 2026-12-28: B-412-T03 implemented on branch coding/b-412-t03-f7ee73a7 (0 h remain): grantedRead names a reply cut at the text bound "too large to read", a small malformed one keeps "cannot read", and readPartFile reports "too large" only for the first and the IPC bound; tests for both. B-412-T03 awaits its PR's CI.
 
 **Estimates:** No remaining effort.
 
@@ -22558,7 +22558,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2896, #2905 and #2918 merged on green CI; the log and the notice say why a sweep failed, and the sweep goes on.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/worktree-sweep-why.test.ts; every step is closed; #2896, #2905 and #2918 merged on green CI; the log and the notice say why a sweep failed, and the sweep goes on.
 
 | | |
 |---|---|
@@ -22569,7 +22569,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2896, #2905 and #2918 merged on green CI; the log and the notice say why a sweep failed, and the sweep goes on. 2026-12-27: opened; first step B-628-T01. 2026-12-27, F-147 made this sweep; B-440, B-441-T14 and B-501 are its other faults. The cause above was reproduced with an invented repository; the live log cannot confirm it until T01 is installed, since it gives no reason. T01: the reason is in the log and in the notice (`src/queue-sweeps.ts`). T02 waits for the Harness template.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/worktree-sweep-why.test.ts; every step is closed; #2896, #2905 and #2918 merged on green CI; the log and the notice say why a sweep failed, and the sweep goes on. 2026-12-27: opened; first step B-628-T01. 2026-12-27, F-147 made this sweep; B-440, B-441-T14 and B-501 are its other faults. The cause above was reproduced with an invented repository; the live log cannot confirm it until T01 is installed, since it gives no reason. T01: the reason is in the log and in the notice (`src/queue-sweeps.ts`). T02 waits for the Harness template.
 
 **Estimates:** No remaining effort.
 
@@ -22594,7 +22594,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2953 merged on green CI; an answer that breaks off is a failed request.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/session-cut-answer.test.ts; every step is closed; #2953 merged on green CI; an answer that breaks off is a failed request.
 
 | | |
 |---|---|
@@ -22605,7 +22605,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2953 merged on green CI; an answer that breaks off is a failed request. 2026-12-28: no record covered this. B-639-T01 implemented, test failing first. The browser test failed once on GitHub, so the cause was read from the page's code; the new test reproduces it with a body that breaks off.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/session-cut-answer.test.ts; every step is closed; #2953 merged on green CI; an answer that breaks off is a failed request. 2026-12-28: no record covered this. B-639-T01 implemented, test failing first. The browser test failed once on GitHub, so the cause was read from the page's code; the new test reproduces it with a body that breaks off.
 
 **Estimates:** No remaining effort.
 
@@ -22630,7 +22630,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #1979, #2049, #2942 and #2953 merged on green CI; test/b455-t02-print-italian.test.ts and test/blueprint-print.test.ts pass; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/b455-t02-print-italian.test.ts; every step is closed; #1979, #2049, #2942 and #2953 merged on green CI; test/b455-t02-print-italian.test.ts and test/blueprint-print.test.ts pass; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22641,7 +22641,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #1979, #2049, #2942 and #2953 merged on green CI; test/b455-t02-print-italian.test.ts and test/blueprint-print.test.ts pass; read on 2026-12-30 by somebody who did not build it. 2026-12-19: B-455-T01 implemented (PR #2049): a plural part word with no side for a left/right part prepares one of each ('due copie' doubles both). B-455-T02 in part: blueprint-print questions (which part, several matches, no drone, profiles, too many) are in Italian for an Italian request; still English: the plate summary and card text in print-job.ts finishPrintPart, and the not-sliced errors. 2026-12-18: opened; first step B-455-T01.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/b455-t02-print-italian.test.ts; every step is closed; #1979, #2049, #2942 and #2953 merged on green CI; test/b455-t02-print-italian.test.ts and test/blueprint-print.test.ts pass; read on 2026-12-30 by somebody who did not build it. 2026-12-19: B-455-T01 implemented (PR #2049): a plural part word with no side for a left/right part prepares one of each ('due copie' doubles both). B-455-T02 in part: blueprint-print questions (which part, several matches, no drone, profiles, too many) are in Italian for an Italian request; still English: the plate summary and card text in print-job.ts finishPrintPart, and the not-sliced errors. 2026-12-18: opened; first step B-455-T01.
 
 **Estimates:** No remaining effort.
 
@@ -22666,7 +22666,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2098 and #2997 merged on green CI; the photo loads in test/recipe-card.browser.mjs, and the page policy was reviewed; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/recipe-card.browser.mjs; every step is closed; #2098 and #2997 merged on green CI; the photo loads in test/recipe-card.browser.mjs, and the page policy was reviewed; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22677,7 +22677,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2098 and #2997 merged on green CI; the photo loads in test/recipe-card.browser.mjs, and the page policy was reviewed; read on 2026-12-30 by somebody who did not build it. 2026-12-19: opened; first step B-468-T01. 2026-12-22: B-468-T01 waits on 🧱 Bricks:F-091-T01, from the security review of #2416 (a first version, not landed). No normal way to reach a recipe card on the page was found, only a test hook, so its priority may drop. 2026-12-22 (#2446): priority from P2 to P3, as no owner sees the broken photo today. #2416 stays a draft: its `blob:` address made `bx-surface` refuse the whole card, and the server's `img-src 'self' data:` would block the photo anyway. Its fetch with the token can be used again. 2026-12-28: the normal way to a recipe card is to ask Misato for a saved recipe: `docs.show` puts the card in its step, and Home and Comms now show it under the answer, as they do a checklist. Before, both left it out, so no owner saw the card at all. The page reads each `/api/photos/<id>` with the sign-in in the header and hands bx-surface an address of its own (`blob:`), which the page's policy allows for images only. 2026-12-28, limits: a step of more than 12,000 characters is recorded without its result, so a recipe longer than about 5,500 characters shows no card (its text is in the result twice). Bricks writes "Step 1" before a step's photo in English only. The old dashboard shows checklists only, as before.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/recipe-card.browser.mjs; every step is closed; #2098 and #2997 merged on green CI; the photo loads in test/recipe-card.browser.mjs, and the page policy was reviewed; read on 2026-12-30 by somebody who did not build it. 2026-12-19: opened; first step B-468-T01. 2026-12-22: B-468-T01 waits on 🧱 Bricks:F-091-T01, from the security review of #2416 (a first version, not landed). No normal way to reach a recipe card on the page was found, only a test hook, so its priority may drop. 2026-12-22 (#2446): priority from P2 to P3, as no owner sees the broken photo today. #2416 stays a draft: its `blob:` address made `bx-surface` refuse the whole card, and the server's `img-src 'self' data:` would block the photo anyway. Its fetch with the token can be used again. 2026-12-28: the normal way to a recipe card is to ask Misato for a saved recipe: `docs.show` puts the card in its step, and Home and Comms now show it under the answer, as they do a checklist. Before, both left it out, so no owner saw the card at all. The page reads each `/api/photos/<id>` with the sign-in in the header and hands bx-surface an address of its own (`blob:`), which the page's policy allows for images only. 2026-12-28, limits: a step of more than 12,000 characters is recorded without its result, so a recipe longer than about 5,500 characters shows no card (its text is in the result twice). Bricks writes "Step 1" before a step's photo in English only. The old dashboard shows checklists only, as before.
 
 **Estimates:** No remaining effort.
 
@@ -22702,7 +22702,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2281 and #2973 merged on green CI; test/decisions-index.test.ts keeps the index complete; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/decisions-index.test.ts; every step is closed; #2281 and #2973 merged on green CI; test/decisions-index.test.ts keeps the index complete; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22713,7 +22713,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2281 and #2973 merged on green CI; test/decisions-index.test.ts keeps the index complete; read on 2026-12-30 by somebody who did not build it. 2026-12-21: opened by the periodic architecture and token reviews; first step B-508-T01. Opened in [PR #2281](https://github.com/voidbrain/nerv/pull/2281).
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/decisions-index.test.ts; every step is closed; #2281 and #2973 merged on green CI; test/decisions-index.test.ts keeps the index complete; read on 2026-12-30 by somebody who did not build it. 2026-12-21: opened by the periodic architecture and token reviews; first step B-508-T01. Opened in [PR #2281](https://github.com/voidbrain/nerv/pull/2281).
 
 **Estimates:** No remaining effort.
 
@@ -22738,7 +22738,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2375 and #2929 merged on green CI; test/cloud-budget.test.ts passes; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/cloud-budget.test.ts; every step is closed; #2375 and #2929 merged on green CI; test/cloud-budget.test.ts passes; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22749,7 +22749,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2375 and #2929 merged on green CI; test/cloud-budget.test.ts passes; read on 2026-12-30 by somebody who did not build it. 2026-12-22: opened; first step B-532-T01. 2026-12-28: B-532-T01 implemented on branch coding/job-b-532-t01-d22dfb4a (0 h remain). `cloudSpend` prices a call recorded without a cost again with the snapshots as they are now (the nervous process reads model-prices.json for it), `unpricedCloudModels` names the models still missing a price, and the `models` spend line says which. A refusal of a cloud call still reads "cannot be estimated" without the model: the brain gets only the spend; naming it there needs the list passed with the spend over the RPC (not done).
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/cloud-budget.test.ts; every step is closed; #2375 and #2929 merged on green CI; test/cloud-budget.test.ts passes; read on 2026-12-30 by somebody who did not build it. 2026-12-22: opened; first step B-532-T01. 2026-12-28: B-532-T01 implemented on branch coding/job-b-532-t01-d22dfb4a (0 h remain). `cloudSpend` prices a call recorded without a cost again with the snapshots as they are now (the nervous process reads model-prices.json for it), `unpricedCloudModels` names the models still missing a price, and the `models` spend line says which. A refusal of a cloud call still reads "cannot be estimated" without the model: the brain gets only the spend; naming it there needs the list passed with the spend over the RPC (not done).
 
 **Estimates:** No remaining effort.
 
@@ -22774,7 +22774,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2901 and #2905 merged on green CI; test/now-done-pins.test.ts passes; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/now-done-pins.test.ts; every step is closed; #2901 and #2905 merged on green CI; test/now-done-pins.test.ts passes; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22785,7 +22785,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2901 and #2905 merged on green CI; test/now-done-pins.test.ts passes; read on 2026-12-30 by somebody who did not build it. 2026-12-27: Verify on the live Workshop after the update
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/now-done-pins.test.ts; every step is closed; #2901 and #2905 merged on green CI; test/now-done-pins.test.ts passes; read on 2026-12-30 by somebody who did not build it. 2026-12-27: Verify on the live Workshop after the update
 
 **Estimates:** No remaining effort.
 
@@ -22810,7 +22810,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2918 merged on green CI; test/page-language.test.ts and test/language-control.browser.mjs; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/language-control.browser.mjs; every step is closed; #2918 merged on green CI; test/page-language.test.ts and test/language-control.browser.mjs; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22821,7 +22821,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2918 merged on green CI; test/page-language.test.ts and test/language-control.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-27: 633
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/language-control.browser.mjs; every step is closed; #2918 merged on green CI; test/page-language.test.ts and test/language-control.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-27: 633
 
 **Estimates:** No remaining effort.
 
@@ -22846,7 +22846,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2927 merged on green CI; test/workshop-highlight.browser.mjs; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/workshop-highlight.browser.mjs; every step is closed; #2927 merged on green CI; test/workshop-highlight.browser.mjs; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22857,7 +22857,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2927 merged on green CI; test/workshop-highlight.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-27: opened; first step B-634-T01.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/workshop-highlight.browser.mjs; every step is closed; #2927 merged on green CI; test/workshop-highlight.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-27: opened; first step B-634-T01.
 
 **Estimates:** No remaining effort.
 
@@ -22882,7 +22882,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2927 and #2931 merged on green CI; test/look-flaws.browser.mjs; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/look-flaws.browser.mjs; every step is closed; #2927 and #2931 merged on green CI; test/look-flaws.browser.mjs; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22893,7 +22893,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2927 and #2931 merged on green CI; test/look-flaws.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-27: opened; first step B-635-T01.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/look-flaws.browser.mjs; every step is closed; #2927 and #2931 merged on green CI; test/look-flaws.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-27: opened; first step B-635-T01.
 
 **Estimates:** No remaining effort.
 
@@ -22918,7 +22918,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2927 merged on green CI; test/forecast-at-least.test.ts passes; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/forecast-at-least.test.ts; every step is closed; #2927 merged on green CI; test/forecast-at-least.test.ts passes; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22929,7 +22929,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2927 merged on green CI; test/forecast-at-least.test.ts passes; read on 2026-12-30 by somebody who did not build it. 2026-12-27: opened; first step B-636-T01. 2026-12-28: B-636-T01 is built. The same gap was in three more places, repaired with it: the owner's evenings, a night queue and a provider's weekly allowance.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/forecast-at-least.test.ts; every step is closed; #2927 merged on green CI; test/forecast-at-least.test.ts passes; read on 2026-12-30 by somebody who did not build it. 2026-12-27: opened; first step B-636-T01. 2026-12-28: B-636-T01 is built. The same gap was in three more places, repaired with it: the owner's evenings, a night queue and a provider's weekly allowance.
 
 **Estimates:** No remaining effort.
 
@@ -22954,7 +22954,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2943 merged on green CI; test/ended-job.test.ts, test/package-install.test.ts and test/package-request.test.ts pass; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/ended-job.test.ts; every step is closed; #2943 merged on green CI; test/ended-job.test.ts, test/package-install.test.ts and test/package-request.test.ts pass; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -22965,7 +22965,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2943 merged on green CI; test/ended-job.test.ts, test/package-install.test.ts and test/package-request.test.ts pass; read on 2026-12-30 by somebody who did not build it. 2026-12-28: no record covered this. F-228 made the package request and its card for new packages only; B-467 keeps steps that no job can finish out of a batch before it starts. 2026-12-28: B-640-T01 and B-640-T02 implemented, tests failing first. T01 stands by itself: without T02 the request is refused and the queue says so and goes on. 2026-12-28: B-640-T03 implemented, found in the review of T02 and older than it: whether a package is new or in use is read from main and the job's start commit, not from the job's branch. 2026-12-28, small limit seen in the review of T03: a request for another version of a package that only another package needs can still show a card that calls it new. The install then stops, because the lockfile entry already there would change, and nothing is installed.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/ended-job.test.ts; every step is closed; #2943 merged on green CI; test/ended-job.test.ts, test/package-install.test.ts and test/package-request.test.ts pass; read on 2026-12-30 by somebody who did not build it. 2026-12-28: no record covered this. F-228 made the package request and its card for new packages only; B-467 keeps steps that no job can finish out of a batch before it starts. 2026-12-28: B-640-T01 and B-640-T02 implemented, tests failing first. T01 stands by itself: without T02 the request is refused and the queue says so and goes on. 2026-12-28: B-640-T03 implemented, found in the review of T02 and older than it: whether a package is new or in use is read from main and the job's start commit, not from the job's branch. 2026-12-28, small limit seen in the review of T03: a request for another version of a package that only another package needs can still show a card that calls it new. The install then stops, because the lockfile entry already there would change, and nothing is installed.
 
 **Estimates:** No remaining effort.
 
@@ -22990,7 +22990,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2991 merged on green CI; test/read-tool-shapes.test.ts, test/panel-misato-route.test.ts and test/outside-text-writes.test.ts pass; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/read-tool-shapes.test.ts; every step is closed; #2991 merged on green CI; test/read-tool-shapes.test.ts, test/panel-misato-route.test.ts and test/outside-text-writes.test.ts pass; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -23001,7 +23001,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2991 merged on green CI; test/read-tool-shapes.test.ts, test/panel-misato-route.test.ts and test/outside-text-writes.test.ts pass; read on 2026-12-30 by somebody who did not build it. 2026-12-28: a second fault was behind the first. Twenty requests with long words were too large for one event of the ledger, and NERV said "it may have run". A title, a reason and a question are now cut to 160 characters in the list; the single request keeps them whole. 2026-12-28: all 21 reading tools were run with invented data, empty and filled. Only this one was refused.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/read-tool-shapes.test.ts; every step is closed; #2991 merged on green CI; test/read-tool-shapes.test.ts, test/panel-misato-route.test.ts and test/outside-text-writes.test.ts pass; read on 2026-12-30 by somebody who did not build it. 2026-12-28: a second fault was behind the first. Twenty requests with long words were too large for one event of the ledger, and NERV said "it may have run". A title, a reason and a question are now cut to 160 characters in the list; the single request keeps them whole. 2026-12-28: all 21 reading tools were run with invented data, empty and filled. Only this one was refused.
 
 **Estimates:** No remaining effort.
 
@@ -23026,7 +23026,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #2992 merged on green CI; test/workshop-turn-cards.browser.mjs; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/workshop-turn-cards.browser.mjs; every step is closed; #2992 merged on green CI; test/workshop-turn-cards.browser.mjs; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -23037,7 +23037,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #2992 merged on green CI; test/workshop-turn-cards.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-28: the rule of one height per row is B-296-T02's.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/workshop-turn-cards.browser.mjs; every step is closed; #2992 merged on green CI; test/workshop-turn-cards.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-28: the rule of one height per row is B-296-T02's.
 
 **Estimates:** No remaining effort.
 
@@ -23062,7 +23062,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: every step is closed; #3012 merged on green CI; test/terminal-keys.test.ts and test/terminal-unguarded.browser.mjs; read on 2026-12-30 by somebody who did not build it.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Test: test/terminal-unguarded.browser.mjs; every step is closed; #3012 merged on green CI; test/terminal-keys.test.ts and test/terminal-unguarded.browser.mjs; read on 2026-12-30 by somebody who did not build it.
 
 | | |
 |---|---|
@@ -23073,7 +23073,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: every step is closed; #3012 merged on green CI; test/terminal-keys.test.ts and test/terminal-unguarded.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-29: opened with its repair, B-646-T01.
+**Next action / closure evidence:** Closed 2026-12-30: Test: test/terminal-unguarded.browser.mjs; every step is closed; #3012 merged on green CI; test/terminal-keys.test.ts and test/terminal-unguarded.browser.mjs; read on 2026-12-30 by somebody who did not build it. 2026-12-29: opened with its repair, B-646-T01.
 
 **Estimates:** No remaining effort.
 
