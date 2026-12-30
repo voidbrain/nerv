@@ -23,7 +23,7 @@
   "parent": "F-245",
   "title": "The Summary never shows 0 for a project the index could not read",
   "goal": "A project whose last read failed keeps its last good numbers with a mark and the reason, or says that it cannot be read; it never shows 0",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The index names a failed read per project (coordinator B-055: `updated` with `error`); the Projects table, the areas and the hours left show a mark with the reason in plain words, English and Italian",
     "A project with no rows at all says \"cannot be read\", never 0",
@@ -40,10 +40,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 2
+    "estimate": "0 h left",
+    "basis": "No actual: built inside a larger round, without its own measure.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
