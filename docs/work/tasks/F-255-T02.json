@@ -45,6 +45,10 @@
     {
       "pr": 2229,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "ownerLink": "docs/decisions/telegram-group.md#owner-questions"

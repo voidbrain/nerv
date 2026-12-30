@@ -69,6 +69,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "ownerLink": "docs/evaluations/2026-12-27-look-checks/README.md"

@@ -67,6 +67,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "joined and closed"
     }
   ],
   "ownerLink": "docs/work/records/B-605.md#notes"
