@@ -2,21 +2,19 @@
   "version": 1,
   "id": "B-651-T04",
   "parent": "B-651",
-  "title": "An approval card says in five short lines who asks, what for and why, with the queue first",
-  "goal": "The owner sees at one look what they allow",
+  "title": "A picture of each kind of approval card in five short lines, for the owner before it is built",
+  "goal": "A picture of each kind of approval card in five short lines, for the owner before it is built",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30: \"it does not say in which queue, it is a wall of text, dont see what asking and want to change\". That card had 5,247 characters: the whole text of a pull request, the queue only inside it",
     "The same five lines for every card, in Telegram, the inbox, the River and on the phone: the queue or who asks, with the project and its icon; the step with its title; what is asked, as one sentence with a verb; why it asks and does not go on alone; what happens after yes and after no",
     "No more than 400 characters before the buttons. The files, the text of the pull request and the job's report are behind \"Details\", which opens the job in NERV",
     "No names of tools, seats or inner parts (coding.push_pr, Casper, write-external), and no words a model wrote as if NERV had checked them (B-497-T06)",
-    "A third button, Change…, takes the owner's own words back to the job; it goes on with them and asks again",
-    "What each kind of card shows and offers stands in one table in the code; a test refuses a kind without its five lines, in Italian and English. Parts from Bricks. Failing tests first; a picture of each kind for the owner before it is built (docs/design/B-651)"
+    "A picture of each kind for the owner before it is built (docs/design/B-651), with invented jobs, in Telegram and in NERV, made of Bricks' parts; also the button Change…",
+    "2026-12-30, split: the lines are B-651-T07, the button B-651-T08, the River and the phone B-651-T09"
   ],
   "dependsOn": [],
   "resources": [
-    "src/telegram.ts",
-    "test/telegram.test.ts",
     "docs/design/B-651/**"
   ],
   "capabilities": [
@@ -30,13 +28,14 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "medium",
-    "estimate": "6 h agent",
-    "basis": "By size. Not a measurement.",
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 6
+    "agentHours": 1.5,
+    "baselineAgentHours": 6
   },
-  "category": "code",
+  "category": "docs",
   "prs": [],
   "areas": [
     "coding-agents"
