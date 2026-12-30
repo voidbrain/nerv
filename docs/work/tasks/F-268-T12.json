@@ -4,9 +4,10 @@
   "parent": "F-268",
   "title": "Owner: review docs/decisions/queue-setting-approval.md",
   "goal": "Owner: review docs/decisions/queue-setting-approval.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/decisions/queue-setting-approval.md, written by F-268-T11 on branch coding/f-268-t11-db01a076, and answers ok, changes or no in chat; the answer and its date go in F-268's Notes."
+    "The owner reads docs/decisions/queue-setting-approval.md, written by F-268-T11 on branch coding/f-268-t11-db01a076, and answers ok, changes or no in chat; the answer and its date go in F-268's Notes.",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 26 of docs/acceptance/owner-list-2026-12-30.md: \"Shall two cards stay: for each batch of a local agent, and for moving a queue to another agent?\"; recommended: yes). Both stay."
   ],
   "dependsOn": [
     "F-268-T11"
@@ -28,7 +29,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"
@@ -42,6 +43,10 @@
     {
       "pr": 2931,
       "note": "recorded in the thirteenth group"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "ownerLink": "docs/decisions/queue-setting-approval.md"

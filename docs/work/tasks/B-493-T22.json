@@ -4,9 +4,11 @@
   "parent": "B-493",
   "title": "Owner: review docs/decisions/coding-jobs.md",
   "goal": "Owner: review docs/decisions/coding-jobs.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/decisions/coding-jobs.md, written by B-493-T10 on branch coding/b-493-t10-ba902b0d and by B-493-T14 on branch coding/b-493-t14-3d91e539, and answers ok, changes or no in chat; the answer and its date go in B-493's Notes."
+    "The owner reads docs/decisions/coding-jobs.md, written by B-493-T10 on branch coding/b-493-t10-ba902b0d and by B-493-T14 on branch coding/b-493-t14-3d91e539, and answers ok, changes or no in chat; the answer and its date go in B-493's Notes.",
+    "2026-12-30, closed: answered before it was asked. docs/decisions/coding-jobs.md, Status: accepted on 2026-11-27. Its one open point, F-090-T16, was answered on 2026-12-30",
+    "No test: it records the owner's answer and changes no code"
   ],
   "dependsOn": [
     "B-493-T10",
@@ -29,7 +31,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"
@@ -43,6 +45,10 @@
     {
       "pr": 2841,
       "note": "same review, joined"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "ownerLink": "docs/decisions/coding-jobs.md"

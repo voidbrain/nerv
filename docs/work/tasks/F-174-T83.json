@@ -2,12 +2,15 @@
   "version": 1,
   "id": "F-174-T83",
   "parent": "F-174",
-  "title": "Owner: may the Files window also show NERV's installed folder?",
-  "goal": "The Files window follows one answer about ~/.nerv-app",
+  "title": "The Files window shows NERV's installed folder, read-only, in a place of its own",
+  "goal": "The owner reads NERV's installed files in the Files window, and nothing there can be changed",
   "status": "planned",
   "acceptance": [
     "Moved word for word from F-174-T13 on 2026-12-27: \"Open question to the owner, 2026-12-24: this step said ~/.nerv-app is shown read-only, docs/decisions/coding-remote-hosts.md that the denied folders never are. Until the answer it is not shown. Proposal: its own read-only place, never reached through \"Open folder\"\"",
-    "The answer and its date are written in docs/decisions/coding-remote-hosts.md. A yes adds a step that builds it, with a failing test first and a security review; a no leaves the folder not shown, as src/files.ts does now"
+    "The answer and its date are written in docs/decisions/coding-remote-hosts.md. A yes adds a step that builds it, with a failing test first and a security review; a no leaves the folder not shown, as src/files.ts does now",
+    "2026-12-30, the owner in chat: \"groups 1 and 2 ok\" (question 18 of docs/acceptance/owner-list-2026-12-30.md, recommended: yes). The page called that group \"safe, and cheap to undo\" and did not say that this one loosens a protection: NERV's installed program, hidden in the Files window today, can be read there; nothing in it can be changed. Found by the reviewer of #3115. So he is asked once more, by name, and nothing starts on this yes before that answer",
+    "F-174 has no free step number, so after a yes this step itself becomes the one that builds it (about 1.5 h): failing test first, that its own place lists and opens ~/.nerv-app and nothing beside it, that \"Open folder\", an upload, a drag, a job and an agent's message cannot reach it or write there, that links are followed nowhere and that what src/files.ts hides elsewhere stays hidden; then a security review in a fresh context",
+    "2026-12-30, confirmed by name: the three were named to the owner in chat, each with what it loosens, and he answered \"ok\" (2026-12-30). So this step now builds it, as the line above says. It is switched on only after the security review in a fresh context"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,22 +28,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "decision"
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
   },
-  "category": "owner-check",
+  "category": "code",
   "prs": [
     {
       "pr": 2842,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [
     "coding-agents"
-  ],
-  "ownerLink": "docs/decisions/coding-remote-hosts.md#question-for-the-owner-nervs-installed-folder"
+  ]
 }

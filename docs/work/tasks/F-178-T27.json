@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-178-T27",
+  "parent": "F-178",
+  "title": "Problem lines, empty states, health rows and needs cards from Bricks",
+  "goal": "Problem lines, empty states, health rows and needs cards from Bricks",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"groups 1 and 2 ok\" (F-178-T23)",
+    "Merge 5 of docs/design/ui-families.md: bx-alert, bx-empty-state, bx-status-row and bx-approval-card replace NERV's own, one kind at a time",
+    "Browser tests in both languages at 1440 and 390 px, axe; docs/bricks-interims.json only gets shorter"
+  ],
+  "dependsOn": [
+    "F-178-T23"
+  ],
+  "resources": [
+    "docs/design/ui-families.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

@@ -6,11 +6,13 @@
   "goal": "Night run: a whole day of queues with no Claude Code session, compared with a keeper day",
   "status": "planned",
   "acceptance": [
-    "One day with only NERV keeping the queues; the B-467-T02 counts (merged, duplicate, no result, failed, closed) and credit per landed job compared with 2026-12-19, recorded in F-248.md"
+    "One day with only NERV keeping the queues; the B-467-T02 counts (merged, duplicate, no result, failed, closed) and credit per landed job compared with 2026-12-19, recorded in F-248.md",
+    "2026-12-30: this is the test day for closing the terminal (docs/decisions/misato-daily-work.md): every line of F-192-T16 is done first. The owner talks only with Misato; a terminal he opens from her chat counts as hers, the rescue does not and ends the test. After it he says whether the terminal closes"
   ],
   "dependsOn": [
     "F-192-T05",
-    "F-192-T06"
+    "F-192-T06",
+    "F-192-T16"
   ],
   "resources": [
     "AGENTS.md"
@@ -33,7 +35,12 @@
     "agentHours": 2
   },
   "category": "night-run",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the test day of the daily work"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

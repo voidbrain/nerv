@@ -81,7 +81,7 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 
 ## The two cards that remain
 
-Both came from an owner answer from before 2026-12-23; he is asked again whether they stay.
+Both came from an owner answer from before 2026-12-23; he was asked again, and both stay (2026-12-30 in chat, "groups 1 and 2 ok", F-268-T12).
 
 | Card | Why it asks | Without it |
 |---|---|---|

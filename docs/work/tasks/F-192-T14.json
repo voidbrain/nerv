@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-192-T14",
+  "parent": "F-192",
+  "title": "Go on in a terminal: Claude starts from a short note that NERV writes",
+  "goal": "The owner changes from chat to terminal without telling it all again",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"can misato chat handle all the situation you have in terminal? (will be able to switch to terminal claude subscription passing context?) misato - terminal - claude subcscription - nerv context - claude context. how to handle?\"",
+    "After the clean-up: F-256-T14 is all green first",
+    "A button and a sentence in her chat. The note is made from NERV's data: what was asked, what is decided with links, what runs, what waits for the owner; at most one screen, never the talk. It is shown before the terminal opens",
+    "What must stay on this Mac is left out, and the note says how many things are and where they are read; failing test first with an invented secret, a private message and text of another base",
+    "The note of a paused session (F-272-T03) and the first line of a job's terminal (F-174-T89) are reused, not written a second time. The order is marked \"in a terminal\", so Misato and it never work on the same piece"
+  ],
+  "dependsOn": [
+    "F-192-T12"
+  ],
+  "resources": [
+    "docs/decisions/misato-daily-work.md",
+    "src/session-pause.ts",
+    "src/terminal-first-line.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

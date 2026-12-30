@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-192-T12",
+  "parent": "F-192",
+  "title": "An order to Misato that lasts hours: one card, its jobs, a restart, one report",
+  "goal": "The owner gives one order and gets one report, whatever restarts meanwhile",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"next step in adoption (skipping herdr) is to move misato to claude subscription, close this terminal and speak only with misato for all this daily work?\"",
+    "After the clean-up: F-256-T14 is all green first",
+    "Failing tests first: an order is kept in NERV with the words, its jobs, what is decided and what waits; after a restart of NERV or the end of the Claude program it goes on, and no job runs twice",
+    "The plan and its card are F-193-T05's; its pieces can be coding jobs of any project, started by the queues' own code with their limits. The card names each job and covers only those: a job more is a new card; what the gate gives to the owner stays his",
+    "A question only he can answer is asked once with F-173-T02 and holds only what depends on it. Without an answer nothing is assumed",
+    "One message at the end, in the chat and on the phone: what came out, the proof of each job, what failed, what is left. At 90% of the subscription the order waits and says until when",
+    "Italian and English, 390 px, axe"
+  ],
+  "dependsOn": [
+    "F-192-T11",
+    "F-256-T14",
+    "F-193-T05",
+    "F-173-T02",
+    "F-192-T05"
+  ],
+  "resources": [
+    "docs/decisions/misato-daily-work.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
