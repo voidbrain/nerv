@@ -4,7 +4,7 @@
   "parent": "B-516",
   "title": "Health says which gh NERV uses, and that a newer one is on this Mac",
   "goal": "Two versions of gh on one Mac are seen before they cause a fault",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-28: NERV used Homebrew's gh 2.82.1 while a shell used 2.103.3 from ~/.local/bin; the two sent the same search differently (B-516-T12), and the same command in a shell looked right",
     "Failing test first: Health has one line with the version and folder of the gh that NERV starts; when another gh in the known tool folders (src/tool-path.ts) is newer, the line names it and warns; a gh that is missing or does not answer is said as today",
@@ -15,9 +15,19 @@
     "B-516-T12"
   ],
   "resources": [
-    "src/tool-path.ts",
+    "src/gh-version.ts",
+    "src/gh-version-view.ts",
+    "src/health-view.ts",
+    "src/runtime-api.ts",
+    "src/runtime-routes.ts",
     "src/runtime.ts",
-    "docs/work/records/B-516.md"
+    "src/server-routes-status.ts",
+    "src/tool-path.ts",
+    "web/src/health-panel.ts",
+    "test/gh-version.test.ts",
+    "test/health-view.test.ts",
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T14.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -33,8 +43,8 @@
     "size": "small",
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 0.75
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

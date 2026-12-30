@@ -484,7 +484,7 @@ export interface StoreApi extends ChatHistoryApi {
   listPushSubscriptions?(): Promise<PushSubscriptionRecord[]> | PushSubscriptionRecord[];
   pushStatus?(): Promise<{ subscribed: boolean; count: number }> | { subscribed: boolean; count: number };
   inbox(): unknown | Promise<unknown>;
-  doctor(): object | Promise<object>;
+  doctor(options?: { refresh?: boolean }): object | Promise<object>;
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
   approvals(limit?: number, offset?: number): Approval[] | Promise<Approval[]>;
