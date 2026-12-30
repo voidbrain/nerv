@@ -176,6 +176,25 @@ describe('F-192-T06 what lands by itself', () => {
     assert.deepEqual(w.repairs, [], 'a missing review is no failure to repair');
   });
 
+  it('new hours wait while their switch is off, asked for before it or not, and land when it is on again', async () => {
+    const w = world([pull(1, { branch: 'estimate/new-hours-2030-03-04' }), pull(2)]);
+    w.read(1, 'APPROVE');
+    w.read(2, 'APPROVE');
+    assert.equal(await w.deps.autoRefusal!('alpha', 1, sha(1), 'auto'), null);
+    w.now.hours = false;
+    // One that the lander had already been given.
+    assert.match(String(await w.deps.autoRefusal!('alpha', 1, sha(1), 'auto')), /switched off/);
+    await w.round([1, 2]);
+    assert.deepEqual(w.landed(), [[2, 'merged', 'auto']]);
+    assert.match(w.words()[1]!, /new hours are switched off/);
+    w.now.hours = true;
+    await w.round([1]);
+    assert.deepEqual(
+      w.landed().find((l) => l[0] === 1),
+      [1, 'merged', 'auto'],
+    );
+  });
+
   // Owner, 2026-12-30, "yes": the harness lands by itself once a second model approved the newest commit.
   it('a pull request of the harness lands on its approval, a closing of its backlog too, and never without one', async () => {
     const all = [pull(1), closing(2), closing(3), pull(4)];

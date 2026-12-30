@@ -1,9 +1,10 @@
 /**
- * F-256-T12, F-256-T13, F-256-T16, F-256-T17: what the running NERV does with the project keepers: their watches, one after a look
- * for what comes of each finding, the planner, and their repairs as the coding queues read them. Plain TypeScript.
+ * F-256-T12, F-256-T13, F-256-T16, F-256-T17, F-258-T10: what the running NERV does with the project keepers: their watches, one after a look
+ * for what comes of each finding, the planner, the estimator, and their repairs as the coding queues read them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { Switches } from './config-switches.ts';
+import { estimatorOf } from './estimator.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperRepairs } from './keeper-repair.ts';
@@ -32,7 +33,12 @@ export function keeperTasks(
   const readers = keeperReaders({ index: nerv, folders, known: allowed, db: () => db });
   const watch = new KeeperWatch(db, readers, () => nerv.scheduleSettings().timeZone);
   const round = keeperRoundOf(db, nerv);
-  return [{ tick: () => watch.tick().finally(() => round.tick()) }, researcherOf(db, nerv), plannerOf(db, nerv)];
+  return [
+    { tick: () => watch.tick().finally(() => round.tick()) },
+    researcherOf(db, nerv),
+    plannerOf(db, nerv),
+    estimatorOf(db, nerv, allowed),
+  ];
 }
 
 const known = new WeakMap<DatabaseSync, KeeperRepairs>();

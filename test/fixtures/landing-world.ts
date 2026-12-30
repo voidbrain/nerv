@@ -10,6 +10,7 @@ import { delimiter, join } from 'node:path';
 import { after } from 'node:test';
 import { Lander, type LanderDeps } from '../../src/lander.ts';
 import { LandingDuty } from '../../src/landing-duty.ts';
+import { heldHours } from '../../src/hours-doubts.ts';
 import { LandingPrs } from '../../src/landing-prs.ts';
 import { LandingRounds } from '../../src/landing-rounds.ts';
 import { PrReviews } from '../../src/pr-reviews.ts';
@@ -91,6 +92,8 @@ export function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } =
     main: new Set<string>(),
     merges: new Set<number>(),
     repairs: true,
+    /** The switch of the weekly new hours (config autoEstimate). */
+    hours: true,
     tool: 'process.exit(0);',
   };
   const raw = (p: Pull) => ({
@@ -208,6 +211,7 @@ export function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } =
     listed: async () => [],
     outside: () => null,
     viewer: async () => 'voidbrain',
+    held: (branch) => heldHours(branch, now.hours),
     flakes: [{ record: 'B-001', check: 'windows' }],
     aggregates: [],
     rerun: async (t) => {

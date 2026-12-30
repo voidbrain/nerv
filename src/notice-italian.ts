@@ -288,7 +288,33 @@ const EXITS: readonly Pair[] = [null, ...Array.from({ length: 150 }, (_, code) =
   return / with exit \d+$/.test(en) ? [] : [[en, it] as const];
 });
 
-export const PHRASES: readonly Pair[] = [...REVIEWS, ...LANDING, ...UPDATES, ...ROLES, ...KEEPERS, ...EXITS];
+/** F-258-T10: what the estimator's weekly run did not read (src/week-run.ts). */
+const ESTIMATES: readonly Pair[] = [
+  [
+    'It waits for the restart of the live index: the running one does not send the hours before yet.',
+    'Aspetta il riavvio dell’indice: quello in funzione non manda ancora le ore di prima.',
+  ],
+  ['Not finished in {0}: {1}', 'Non finito in {0}: {1}'],
+  ['its clone in the live index was not read', 'la sua copia nell’indice non è stata letta'],
+  ['It was cut off; not done: {0}', 'È stato interrotto; non fatti: {0}'],
+  ['The copy of {0} in the live index is {1} h old', 'La copia di {0} nell’indice ha {1} h'],
+  [
+    'Nobody knows how old the copy of {0} in the live index is',
+    'Non si sa quanto sia vecchia la copia di {0} nell’indice',
+  ],
+  ['NERV stopped while it worked', 'NERV si è fermato mentre lavorava'],
+  ['new hours are switched off (config autoEstimate)', 'le ore nuove sono spente (config autoEstimate)'],
+];
+
+export const PHRASES: readonly Pair[] = [
+  ...ESTIMATES,
+  ...REVIEWS,
+  ...LANDING,
+  ...UPDATES,
+  ...ROLES,
+  ...KEEPERS,
+  ...EXITS,
+];
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The most words of its own first, so a phrase is not taken for a wider one. */

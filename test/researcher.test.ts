@@ -12,6 +12,8 @@ import { OWN_SCHEDULE } from '../src/research-state.ts';
 import { Schedules } from '../src/schedules.ts';
 import { ticks } from '../src/watch-rounds.ts';
 import { validateWatch } from '../src/watch.ts';
+import { beginElsewhere, CONTEXT } from './fixtures/round-elsewhere.ts';
+import { databaseFile } from './fixtures/database-file.ts';
 
 const ROLE = ROLES.find((r) => r.id === 'researcher')!;
 const DAY = 86_400_000;
@@ -43,8 +45,7 @@ const note = (project: string, more: Partial<Note> = {}): Note => ({
 });
 
 type Round = (project: string, signal?: AbortSignal, used?: (tokens: number | null) => void) => Promise<Note>;
-function researcher(round: Round = async (p) => note(p)) {
-  const db = new DatabaseSync(':memory:');
+function researcher(round: Round = async (p) => note(p), db = new DatabaseSync(':memory:')) {
   const schedules = new Schedules(db);
   const settings = { ...RESEARCH_OFF, timeZone: 'UTC' };
   const rounds: [project: string, since: string, seen: string[]][] = [];
@@ -421,3 +422,20 @@ for (const [how, asked, want] of [
     assert.match(rows[0]!.failed!, want);
     assert.equal(r.state(after(1)).shown, 'off');
   });
+
+test('a round that NERV’s stop cut off is not paid again: it has failed, and the next day is a new one', async (t) => {
+  const r = researcher(undefined, databaseFile(t));
+  r.settings.on = true;
+  await r.day(START);
+  new Schedules(r.db).tick(after(1), CONTEXT);
+  const other = await beginElsewhere(r.db, OWN_SCHEDULE);
+  assert.equal(other.begun, 1);
+  await other.ends();
+  const soon = new Date(after(1).getTime() + 60_000);
+  await r.day(soon);
+  assert.equal(r.rounds.length, 0);
+  const { shown, why } = r.state(soon);
+  assert.deepEqual([shown, why], ['failed', 'NERV stopped while it worked']);
+  await r.day(after(2));
+  assert.equal(r.rounds.length, 1);
+});

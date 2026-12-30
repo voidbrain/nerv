@@ -23,6 +23,8 @@ export interface LandingDutyDeps {
   mayLand(repo: string, pr: number): Promise<MayLand>;
   /** The open pull requests with their comments, for the pushes the owner approved. */
   listed(repo: string): Promise<unknown>;
+  /** Why the pull request of this branch waits whatever its review says: a switch of the owner is off. */
+  held(branch: string): string | null;
   outside(repo: string): { pid: number; prs: number[] } | null;
   viewer(): Promise<string | null>;
   flakes: readonly { record: string; check: string }[];
@@ -56,7 +58,8 @@ export class LandingDuty {
     let open: LandingPr[] | null = null;
     let error: string | null = null;
     try {
-      open = await this.deps.prs.read(repo, base);
+      const read = await this.deps.prs.read(repo, base);
+      open = read.map((p) => ({ ...p, why: p.why ?? this.deps.held(p.branch) }));
     } catch (e) {
       error = `Its pull requests were not read: ${landFailure(e)}.`;
     }
@@ -223,6 +226,6 @@ export class LandingDuty {
     if (closing) return this.deps.prs.refusal(repo, pr, head, base);
     const now = await this.deps.prs.one(repo, pr, base);
     if (now.head !== head) return 'it has a new commit';
-    return now.why ?? (now.draft ? 'it is a draft' : null);
+    return now.why ?? (now.draft ? 'it is a draft' : this.deps.held(now.branch));
   }
 }
