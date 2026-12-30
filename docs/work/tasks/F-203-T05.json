@@ -4,12 +4,13 @@
   "parent": "F-203",
   "title": "Split web/src/terminals-panel.ts",
   "goal": "The Coding page's panel is in files of one purpose each, and its raised size ceiling goes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The sixth and the seventh group raised the file's ceiling from 1199 to 1321 lines when they joined F-174-T82, F-174-T92, F-174-T85 and F-174-T15, each of which adds to this one panel (tools/source-size-ceilings.json); a raised ceiling does not stay. The seventh group raised two more for the same reason, by 3 lines for src/terminals.ts and 1 for src/nervous-process.ts",
     "The part that knows where a new window starts (`recent`, `last`, `active`, `uses`, `start`) and the part about unsaved text are in files of their own, and the file is no longer than the 1199 lines it had before",
     "Nothing changes for the owner: the browser tests terminals, window-start, file-editor and files-window pass unchanged",
-    "2026-12-28, implemented on branch coding/job-f-203-t05-7d2dcf65: where a new window starts is web/src/window-start.ts, the unsaved text web/src/windows-text.ts, hiding the windows web/src/windows-hiding.ts; the panel has 1179 lines. The folders a terminal may open in are src/terminal-folders.ts (src/terminals.ts 1264 lines), the stand-ins of a test's Runtime src/test-drivers.ts (src/nervous-process.ts 877). The three ceilings are these sizes, each below the one before the sixth and the seventh group. The code moved with the same conditions and no test changed; the browser tests run in the CI of the PR. Nothing is left to check."
+    "2026-12-28, implemented on branch coding/job-f-203-t05-7d2dcf65: where a new window starts is web/src/window-start.ts, the unsaved text web/src/windows-text.ts, hiding the windows web/src/windows-hiding.ts; the panel has 1179 lines. The folders a terminal may open in are src/terminal-folders.ts (src/terminals.ts 1264 lines), the stand-ins of a test's Runtime src/test-drivers.ts (src/nervous-process.ts 877). The three ceilings are these sizes, each below the one before the sixth and the seventh group. The code moved with the same conditions and no test changed; the browser tests run in the CI of the PR. Nothing is left to check.",
+    "2026-12-30, closed by NERV (closing sweep): #2933 merged; CI on main passed on the first attempt"
   ],
   "dependsOn": [
     "F-174-T15",
