@@ -8,6 +8,7 @@ import { readConfig } from '../src/config.ts';
 import { startPictureSweep } from '../src/nightly-store.ts';
 import { cleanPicture } from '../src/picture-clean.ts';
 import { jpegTurn, MAX_PICTURE_BYTES } from '../src/picture-limits.ts';
+import { readPhoto } from '../src/telegram-photos.ts';
 import { drawnJpeg, drawnPng, drawnWebp, exif, HIDDEN } from './fixtures/drawn-pictures.ts';
 
 /**
@@ -155,4 +156,23 @@ test('the turn of a phone photo is read from its hidden data, which the page the
   assert.equal(jpegTurn(drawnJpeg(true, 6).subarray(0, 30)), 1);
   assert.equal(jpegTurn(new Uint8Array()), 1);
   assert.equal(exif(3).readUInt16LE(24), 3);
+});
+
+test('a photo saved on its side and sent on Telegram as a file is not read like that: the owner hears how to send it', async (t) => {
+  const pictures = new ChatPictures(folder(t));
+  const send = (bytes: Buffer, caption: string) =>
+    readPhoto(
+      { downloadFile: async () => bytes } as unknown as Parameters<typeof readPhoto>[0],
+      { pictures, language: () => 'it' } as unknown as Parameters<typeof readPhoto>[1],
+      { file_id: 'f', mime_type: 'image/jpeg' },
+      caption,
+      new AbortController().signal,
+    );
+  for (const turn of [3, 6, 8]) {
+    const said = await send(drawnJpeg(true, turn), 'Che cosa vedi qui?');
+    assert.match('said' in said ? said.said : 'it was kept', /girata.*come foto, non come file/);
+  }
+  const english = await send(drawnJpeg(true, 6), 'What do you see here?');
+  assert.match('said' in english ? english.said : 'it was kept', /as a photo, not as a file/);
+  assert.ok('id' in (await send(drawnJpeg(true, 1), 'Che cosa vedi qui?')), 'one that stands upright is read');
 });

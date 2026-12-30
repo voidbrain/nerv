@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { gatherBrief, composeBrief } from '../src/brief.ts';
 import { builtinTools } from '../src/executors.ts';
 import { rowsForBase } from '../src/picture-blanks.ts';
@@ -89,3 +90,29 @@ test("a result for another base has no words of such a request, and neither has 
   assert.equal(noticeOf(store.db, other, OTHER, 'it'), OTHER);
   assert.equal(store.ledger.trust(store.ledger.openSortie(OWNER_SOURCE, 'x', 'trusted')), 'trusted');
 });
+
+for (const [word, kept] of [
+  [CODE, true],
+  [OTHER, false],
+] as const)
+  test(`an action another base asked for, approved here on a card, goes back ${kept ? 'without its words' : 'whole'}`, async (t) => {
+    const { store } = keptStore(t);
+    // The authority check reads enrolled bases; this test is about what goes back.
+    const { sortiesController } = store as unknown as { sortiesController: { assertWorkerAuthority: () => void } };
+    sortiesController.assertWorkerAuthority = () => {};
+    Object.assign(store, { gmail: { send: () => Promise.reject(new Error(`No answer about ${word}.`)) } });
+    const session = randomUUID();
+    const { epoch } = store.workerJobs.open('NERV-01', session);
+    const item = { id: randomUUID(), request: 'Send it', tool: 'gmail.send', args: {} };
+    const context = { session, epoch, expires: Date.now() + 60_000 };
+    const { lease } = store.workerJobs.claim('NERV-01', item, context) as {
+      lease: Parameters<Store['workerJobs']['finish']>[0];
+    };
+    const card = waitingCard(store, asked(store, word, kept), word);
+    store.workerJobs.bindApproval(lease, card, { outcome: 'approval', approvalId: card });
+    const here = await settledOutcome(store.decide(card, 'approve', 'owner'));
+    assert.ok(JSON.stringify(here).includes(word), 'the owner reads it here');
+    const back = (store.workerJobs.claim('NERV-01', item, context) as { result?: { outcome?: string } }).result;
+    assert.match(back?.outcome ?? '', /^(reject|uncertain)$/, 'how it ended is said');
+    assert.equal(JSON.stringify(back).includes(word), !kept);
+  });

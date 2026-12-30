@@ -74,7 +74,7 @@ test('a cloud judge that can say no is not asked about a Local question: the own
   assert.equal(said.outcome, 'approval');
   assert.match(
     said.reason,
-    /^A judge on Claude or another cloud was not asked, because you chose Local\. You decide\./,
+    /^A judge on Claude or another cloud was not asked\. This request stays on this computer, because you chose Local or because it is about a picture\. You decide\./,
   );
   assert.equal(b.cloud(), 0);
 });
@@ -83,7 +83,7 @@ test('the card says it in Italian too', async (t) => {
   const b = await base(t, { shadow: false, language: 'it' });
   assert.match(
     (await b.judged('local')).reason,
-    /^Un giudice su Claude o un altro cloud non è stato consultato, perché hai scelto Locale\. Decidi tu\./,
+    /^Un giudice su Claude o un altro cloud non è stato consultato\. Questa richiesta resta su questo computer, perché hai scelto Locale o perché riguarda un'immagine\. Decidi tu\./,
   );
 });
 
@@ -120,7 +120,7 @@ test("the judge on another of the owner's bases is not asked about a Local quest
   assert.deepEqual([said.outcome, seen], ['approval', []]);
   assert.match(
     said.reason,
-    /^A judge on another of your bases was not asked, because this request stays on this computer\. You decide\./,
+    /^A judge on another of your bases was not asked\. This request stays on this computer, because you chose Local or because it is about a picture\. You decide\./,
   );
 });
 
@@ -130,7 +130,7 @@ test('the card says that in Italian too, and names both judges when both are lef
   const said = await b.judged('local');
   assert.match(
     said.reason,
-    /^Un giudice su Claude .+ hai scelto Locale\. Un giudice su un'altra tua base non è stato consultato, perché questa richiesta resta su questo computer\. Decidi tu\./,
+    /^Un giudice su Claude .+ consultato\. Un giudice su un'altra tua base non è stato consultato\. Questa richiesta resta su questo computer, perché hai scelto Locale o perché riguarda un'immagine\. Decidi tu\./,
   );
   assert.deepEqual([b.cloud(), seen], [0, []]);
 });
