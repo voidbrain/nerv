@@ -116,6 +116,21 @@ export function jobWaitText(w: JobWait, language: DateLanguage): string {
   return w.limit === 1 ? t.busy(w.repo) : t.full(w.repo, w.running, w.limit);
 }
 
+/** F-239-T06: the place in the line for a start that waits on the all-jobs limit (1 = next to start). */
+export const linePlaceText = (place: number, language: DateLanguage): string =>
+  language === 'it' ? `posto ${place} in coda` : `place ${place} in line`;
+
+/** The queues that wait on the all-jobs limit say their place in line, in queue order. */
+export function numberLine<T extends { wait: string | null; causes: readonly string[] }>(
+  statuses: T[],
+  language: DateLanguage,
+): T[] {
+  let place = 0;
+  for (const st of statuses)
+    if (st.wait && st.causes.includes('jobs-all')) st.wait = `${st.wait} (${linePlaceText(++place, language)})`;
+  return statuses;
+}
+
 /** That a job holds the repository, whichever it is. */
 export const busyText = (repo: string, language: DateLanguage): string => TEXT[language].busy(repo);
 

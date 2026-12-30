@@ -68,7 +68,7 @@ import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
 import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
-import { busyText, jobWaitText, prWaitText } from './job-rules.ts';
+import { busyText, jobWaitText, numberLine, prWaitText } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
@@ -823,7 +823,7 @@ export class QueueSupervisor {
         openSteps: 0,
       });
     }
-    this.statuses = out;
+    this.statuses = numberLine(out, this.deps.language());
     // F-268: at the first pass after a restart a queue stands since it last moved, not since the restart.
     const start = (queue: number) => {
       const frozen = this.store.current(queue)?.frozen ?? '';
