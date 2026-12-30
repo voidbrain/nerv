@@ -1614,16 +1614,14 @@
   window.addEventListener("pagehide", () => { streamPaused = true; clearTimeout(streamTimer); if (streamController) streamController.abort(); });
   window.addEventListener("pageshow", e => { if (e.persisted) { streamPaused = false; void watchChanges(); queueRefresh(); } });
   let started = false; const begin = () => { void watchChanges(); void api("commands").then(r => { if (r && Array.isArray(r.commands)) state.commands = r.commands; }).catch(() => {}); void loadDevices(); void loadPush(); if (started) { void poll(); return; } started = true; document.getElementById("chat-in").placeholder = LIVE_HINT; poll(); setInterval(poll, 3000); };
-  // F-039: the login code is swapped for a dashboard session (never the admin token), kept in this tab's sessionStorage so a
-  // reload stays signed in; it ends after 12 h, when the service restarts, with `sessions revoke`, or when the tab closes.
-  // A token pasted by hand is the admin token: it stays in memory only and is never stored.
+  // F-039: the login code is swapped for a dashboard session (12 h, never the admin token) in this tab's sessionStorage. F-130-T59: the
+  // browser stays signed in for 30 days and gives the next session, with a cookie and the half in localStorage (web/src/session.ts).
+  // A token pasted by hand is the admin token: it stays in memory only and is never stored; it signs the browser in.
   // F-118-T02: a typed pairing code (nerv open --phone) is swapped once for a device credential, only in the installed
-  // app (Home Screen): it is kept in the origin's localStorage so later launches sign in by themselves until it is
-  // revoked, lapses after 90 days unused or the admin token rotates. A browser tab refuses the code before any request
-  // (review of #707): it would hold a 90-day device it cannot sign out of.
+  // app (Home Screen): kept in localStorage until it is revoked, 90 days unused or the admin token rotates. A tab refuses it (review of #707).
   // F-163-T10: the same entry as the new pages keep (web/src/session.ts), so one sign-in serves every page of a tab.
-  const SESSION_KEY = "nerv.session"; const DEVICE_KEY = "nerv.device";
-  const SESSION_ENDED = "Your dashboard session ended (after 12 h, a service restart or sessions revoke).";
+  const SESSION_KEY = "nerv.session"; const DEVICE_KEY = "nerv.device"; const BROWSER_KEY = "nerv.browser";
+  const SESSION_ENDED = "Your sign-in ended (30 days unused, or revoked).";
   const DEVICE_ENDED = "This device's pairing ended (revoked, 90 days unused or a changed token).";
   const INSTALLED = (() => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch { return false; } })();
   let paired = false;
@@ -1634,10 +1632,12 @@
   function forgetSession() { try { store("session").removeItem(SESSION_KEY); } catch { /* nothing kept */ } if (paired) try { store("device").removeItem(DEVICE_KEY); } catch { /* nothing kept */ } }
   const ended = () => paired ? DEVICE_ENDED : SESSION_ENDED;
   const PAIRING_CODE = /^[A-Za-z0-9]{4}[\s-]?[A-Za-z0-9]{4}$/;
+  const half = () => { try { return store("device").getItem(BROWSER_KEY) || ""; } catch { return ""; } }, keepHalf = page => { try { if (page) store("device").setItem(BROWSER_KEY, page); else store("device").removeItem(BROWSER_KEY); } catch { /* storage blocked */ } };
+  const resumeBrowser = async () => { const page = half(); if (!page || paired) return false; const r = await fetch("/api/session/resume", { method:"POST", headers:{ "Content-Type":"application/json", "ngsw-bypass":"1" }, body:JSON.stringify({ page }) }); if (r.status === 401 && half() === page) keepHalf(""); const d = await r.json(); if (!r.ok || !d.token || half() !== page) return false; token = d.token; keepSession(token, d.expiresInMs); begin(); return true; };
   const deviceName = () => { const ua = navigator.userAgent; const kind = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Macintosh|Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Device"; return kind + " · dashboard app"; };
   // Not signed in: a clear bar with a pairing-code or token field, never the simulation's invented data.
-  const signIn = reason => {
-    clearTimeout(streamTimer); if (streamController) streamController.abort();
+  const signIn = async reason => {
+    clearTimeout(streamTimer); if (streamController) streamController.abort(); if (await resumeBrowser().catch(() => false)) return;
     setBanner("<b>LIVE · NOT SIGNED IN</b> <span class='muted'>— " + esc(reason) + " Run <code>nerv open dashboard</code>" + (INSTALLED ? ", or type the pairing code from <code>nerv open --phone</code> (this app then stays signed in)" : "; on a phone, open the installed NERV app from the Home Screen and type the pairing code from <code>nerv open --phone</code> there") + "; or paste the access token (kept in memory only):</span> " +
       "<form id='live-signin' style='display:inline-flex;gap:4px'><label class='sr-only' for='live-token'>Pairing code or access token</label><input id='live-token' type='password' autocomplete='off' placeholder='XXXX-XXXX' style='width:16em'/><button class='btn sm' type='submit'>Sign in</button></form>");
   };
@@ -1656,7 +1656,7 @@
     if (e.target.id !== "live-signin") return; e.preventDefault(); const input = document.getElementById("live-token"); const value = input.value.trim(); input.value = "";
     if (!value) return;
     if (PAIRING_CODE.test(value)) { if (INSTALLED) pair(value); else signIn("A pairing code works only in the installed NERV app: open it from the Home Screen and type the code there, or use the access token here."); return; }
-    paired = false; token = value; api("status").then(begin).catch(err => { token = ""; signIn("That token was refused (" + err.message + ")."); });
+    paired = false; token = value; api("status").then(() => { begin(); return api("session/remember", { method:"POST", body:JSON.stringify({ page:half() }) }).then(d => keepHalf(d.page), () => {}); }).catch(err => { token = ""; signIn("That token was refused (" + err.message + ")."); });
   });
   // An installed app that was paired: sign in with the kept credential. Only a refusal (401) forgets it; a 403 stops;
   // while the service cannot be reached it is kept and tried again after 5 s, doubling up to 5 minutes.
@@ -1681,8 +1681,8 @@
   if (pairFragment && !INSTALLED) showPairingCode(pairFragment[1], Number(pairFragment[2]));
   else if (code) {
     setBanner("<b>LIVE · SIGNING IN</b> <span class='muted'>— exchanging the one-use login code…</span>");
-    fetch("/api/session/exchange", { method:"POST", headers:{ "Content-Type":"application/json", "ngsw-bypass":"1" }, body:JSON.stringify({ code }) })
-      .then(r => r.json().then(d => { if (!r.ok || !d.token) throw new Error(d.error || "Login failed"); token = d.token; keepSession(token, d.expiresInMs); begin(); }))
+    fetch("/api/session/exchange", { method:"POST", headers:{ "Content-Type":"application/json", "ngsw-bypass":"1" }, body:JSON.stringify({ code, page:half() }) })
+      .then(r => r.json().then(d => { if (!r.ok || !d.token) throw new Error(d.error || "Login failed"); token = d.token; if (d.page) keepHalf(d.page); keepSession(token, d.expiresInMs); begin(); }))
       .catch(e => signIn(e.message + "."));
   } else if (keptDevice()) resumeDevice();
   else if (keptSession()) {

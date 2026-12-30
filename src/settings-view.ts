@@ -163,6 +163,7 @@ export function settingsProblem(draft: SettingsDraft, language: DateLanguage): s
 const WORDS = {
   en: {
     paired: 'paired',
+    signedIn: 'signed in',
     lastUsed: 'last used',
     lapses: 'lapses',
     min: 'min ago',
@@ -180,6 +181,7 @@ const WORDS = {
   },
   it: {
     paired: 'associato il',
+    signedIn: 'accesso del',
     lastUsed: 'ultimo uso',
     lapses: 'scade il',
     min: 'min fa',
@@ -197,15 +199,20 @@ const WORDS = {
   },
 } satisfies Record<DateLanguage, Record<string, string>>;
 
-/** One paired device's line under its name: paired day, last use, lapse day (live.js renderDevices). */
-export function deviceLine(device: unknown, language: DateLanguage, now = Date.now()): string {
+/** One paired device's, or signed-in browser's, line under its name: its day, last use, lapse day (live.js renderDevices). */
+export function deviceLine(
+  device: unknown,
+  language: DateLanguage,
+  now = Date.now(),
+  since: 'paired' | 'signedIn' = 'paired',
+): string {
   const w = WORDS[language],
     d = obj(device);
   const day = (t: unknown) => formatDate(new Date(Number(t)).toISOString(), language).short;
   const m = Math.max(0, Math.round((now - Number(d['lastUse'])) / 60000));
   const ago =
     m < 60 ? `${m} ${w.min}` : m < 2880 ? `${Math.round(m / 60)} ${w.hours}` : `${Math.round(m / 1440)} ${w.days}`;
-  return `${w.paired} ${day(d['created'])} · ${w.lastUsed} ${ago} · ${w.lapses} ${day(d['expires'])}`;
+  return `${w[since]} ${day(d['created'])} · ${w.lastUsed} ${ago} · ${w.lapses} ${day(d['expires'])}`;
 }
 
 const loopbackHost = (h: string) => /^(127\.|localhost$|\[::1\]$)/.test(h);

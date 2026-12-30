@@ -7,10 +7,12 @@ import { forgetRecent } from './recent-folders.ts';
  * F-130-T01: one sign-in for both workspace layouts, Home and the full dashboard, with the rules
  * Nodo already had (frontend area notes):
  * - `nerv open` lands with `#code=…`; main.ts takes it from the address before Angular starts and it is swapped once
- *   for a dashboard session (12 h). B-195: the dashboard session rides this tab's sessionStorage — a refresh keeps
- *   the sign-in, closing the tab ends it, and 12 h is the outer bound.
+ *   for a dashboard session (12 h). B-195: the dashboard session rides this tab's sessionStorage, for a refresh.
+ * - F-130-T59 (docs/decisions/browser-sign-in.md): the browser itself stays signed in for 30 days, renewed when it is
+ *   used. A new tab, and a tab whose session ended, asks for the next session with the browser's credential: a cookie no
+ *   script reads and the half in localStorage `nerv.browser`. Sign out ends it for every tab.
  * - A typed pairing code pairs only in the installed app, which keeps the device credential (localStorage `nerv.device`).
- * - A pasted admin token stays in memory only, never stored.
+ * - A pasted admin token stays in memory only, never stored; it signs the browser in.
  * - Each caller decides what a 401 means (`end()`): the dashboard shows the sign-in box; Nodo ends only a pairing.
  * Plain class (no decorator) so node tests construct it with fakes; app.ts provides it.
  */
@@ -20,6 +22,8 @@ export const SW_BYPASS = { 'ngsw-bypass': '1' };
 /** B-195: the dashboard session of this tab, and its 12 h bound (the server ends the session on its own clock too). */
 export const SESSION_KEY = 'nerv.session';
 const SESSION_MS = 12 * 3600 * 1000;
+/** F-130-T59: the page's half of the browser's sign-in. */
+export const BROWSER_KEY = 'nerv.browser';
 
 type KeptStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -42,6 +46,8 @@ export interface SessionDeps {
 /** Why a sign-in failed; the page turns it into its own words. */
 export type SignInFailure = 'installed-only' | 'limit' | 'full' | 'offline' | 'pair' | 'code';
 export type Ended = '' | 'session' | 'device';
+/** Who ended a sign-in: the service refused it, the owner pressed Sign out here, or did so in another tab. */
+export type EndedBy = 'service' | 'owner' | 'elsewhere';
 
 /** A failed call: `status` 0 when the service was not reached, otherwise the HTTP status with the server's message. */
 export class RequestError extends Error {
@@ -102,6 +108,9 @@ export class Session {
   readonly paired = signal(false);
   /** F-174-T45: true when the active token lives in memory only (pasted admin token or blocked tab storage). */
   readonly memoryOnly = signal(false);
+  /** F-130-T59: this tab asks for the session of a browser that is signed in: no box meanwhile. */
+  readonly resuming = signal(false);
+  private asking: Promise<'yes' | 'no' | 'later'> | null = null;
   /** Set when a caller ended the credential after a 401: which kind ended. */
   readonly ended = signal<Ended>('');
   /** B-436-T06: a read waits for a place in the service's full queue. */
@@ -130,7 +139,7 @@ export class Session {
   /** B-546-T01: reads asked again after any failure, by address; a new map for each sign-in. */
   private retryingReads = new Map<string, Promise<unknown>>();
   /** F-174-T45: listeners notified when this tab signs out, so own windows close and other tabs re-check their credential. */
-  private readonly signOutListeners = new Set<() => void>();
+  private readonly signOutListeners = new Set<(by: EndedBy) => void>();
 
   constructor(deps: SessionDeps) {
     this.deps = deps;
@@ -140,6 +149,8 @@ export class Session {
   async start(code: string | null): Promise<SignInFailure | null> {
     if (code) {
       const failure = await this.exchange(code);
+      // An old link in a browser that is signed in anyway.
+      if (failure && (await this.renew()) === 'yes') return null;
       this.startFailure.set(failure);
       return failure;
     }
@@ -150,7 +161,105 @@ export class Session {
     }
     const device = this.deps.installed ? keptDevice(this.deps.appStorage()) : '';
     if (device) this.use(device, true);
+    else if (this.half()) await this.resume();
     return null;
+  }
+
+  /** F-130-T59: a new tab of a signed-in browser. While NERV does not answer, the page says so and it asks again. */
+  private async resume(): Promise<void> {
+    this.resuming.set(true);
+    for (let ms = RETRY_START_MS; (await this.renew()) === 'later'; ms = Math.min(ms * 2, RETRY_MAX_MS)) {
+      this.startFailure.set('offline');
+      this.resuming.set(false);
+      await this.waitTurn(ms);
+    }
+    this.startFailure.set(null);
+    this.resuming.set(false);
+  }
+
+  /** The browser's next session: `no` when it is not signed in, `later` when NERV did not say. Asked once at a time. */
+  private renew(): Promise<'yes' | 'no' | 'later'> {
+    return (this.asking ??= this.askNext().finally(() => (this.asking = null)));
+  }
+
+  private async askNext(): Promise<'yes' | 'no' | 'later'> {
+    const page = this.half();
+    const before = this.token();
+    if (!page || this.paired()) return 'no';
+    let response: Response;
+    let next: unknown;
+    try {
+      response = await this.post('session/resume', { page });
+      next = ((await response.json()) as { token?: unknown }).token;
+    } catch {
+      return 'later';
+    }
+    // Signed in or out meanwhile, here or in another tab: that counts.
+    if (this.token() !== before) return this.token() ? 'yes' : 'no';
+    if (this.half() !== page) return 'no';
+    if (response.status === 401) this.keepHalf('');
+    if (response.status >= 500 || response.status === 429) return 'later';
+    if (!response.ok || typeof next !== 'string') return 'no';
+    this.memoryOnly.set(!this.keep(next));
+    this.ended.set('');
+    this.token.set(next);
+    return 'yes';
+  }
+
+  /** F-130-T59: after the admin token was pasted: this browser is signed in, and the token itself stays in memory. */
+  async remember(): Promise<void> {
+    if (!this.memoryOnly() || !this.token()) return;
+    try {
+      const response = await this.post('session/remember', { page: this.half() });
+      if (response.ok) this.keepHalf(((await response.json()) as { page?: unknown }).page);
+    } catch {
+      /* this tab is signed in all the same */
+    }
+  }
+
+  /** F-130-T59: ends the sign-in of this browser, in every tab. Here at once, also when NERV does not answer. */
+  async signOut(): Promise<void> {
+    const told = this.post('session/end', { page: this.half() }).catch(() => undefined);
+    this.keepHalf('');
+    this.end('owner');
+    await told;
+  }
+
+  private post(path: string, body: unknown): Promise<Response> {
+    const bearer: Record<string, string> = this.token() ? { Authorization: 'Bearer ' + this.token() } : {};
+    return this.deps.fetch('/api/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...bearer, ...SW_BYPASS },
+      body: JSON.stringify(body),
+    });
+  }
+
+  private half(): string {
+    try {
+      return this.deps.appStorage()?.getItem(BROWSER_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private keepHalf(page: unknown): void {
+    try {
+      if (typeof page === 'string' && page) this.deps.appStorage()?.setItem(BROWSER_KEY, page);
+      else this.deps.appStorage()?.removeItem(BROWSER_KEY);
+    } catch {
+      /* storage blocked: this tab only */
+    }
+  }
+
+  /** B-195: a dashboard session rides this tab until it closes or the 12 h pass. False where storage is blocked. */
+  private keep(token: string): boolean {
+    try {
+      const tab = this.deps.tabStorage();
+      tab?.setItem(SESSION_KEY, JSON.stringify({ token, expires: Date.now() + SESSION_MS }));
+      return !!tab;
+    } catch {
+      return false;
+    }
   }
 
   /** The sign-in box: a short code pairs this device (installed app only); anything else is the admin token. */
@@ -187,22 +296,12 @@ export class Session {
       const response = await this.deps.fetch('/api/session/exchange', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...SW_BYPASS },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code, page: this.half() }),
       });
-      const data = (await response.json()) as { token?: string };
+      const data = (await response.json()) as { token?: string; page?: string };
       if (!response.ok || !data.token) return 'code';
-      // B-195: a swapped dashboard session rides this tab until it closes or the 12 h pass.
-      let stored = false;
-      try {
-        const tab = this.deps.tabStorage();
-        if (tab) {
-          tab.setItem(SESSION_KEY, JSON.stringify({ token: data.token, expires: Date.now() + SESSION_MS }));
-          stored = true;
-        }
-      } catch {
-        /* storage blocked: this launch only, as before */
-      }
-      this.use(data.token, false, !stored);
+      if (data.page) this.keepHalf(data.page);
+      this.use(data.token, false, !this.keep(data.token));
       return null;
     } catch {
       return 'code';
@@ -332,15 +431,22 @@ export class Session {
     }
   }
 
-  private async send(path: string, init: RequestInit): Promise<unknown> {
+  private async send(path: string, init: RequestInit, again = false): Promise<unknown> {
+    const token = this.token();
     let response: Response;
     try {
       response = await this.deps.fetch('/api/' + path, {
         ...init,
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token(), ...SW_BYPASS },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...SW_BYPASS },
       });
     } catch (e) {
       throw this.unanswered(e);
+    }
+    // F-130-T59: the 12 hours are over, the browser's 30 days are not. A refused call did nothing: it is sent again.
+    if (response.status === 401 && token && !again) {
+      const next = this.token() === token ? await this.renew() : this.token() ? 'yes' : 'no';
+      if (next === 'yes') return this.send(path, init, true);
+      if (next === 'later') throw this.unanswered(new TypeError('No answer.'));
     }
     const data: unknown = await response.json().catch((e: unknown) => {
       // B-639: a good answer that breaks off is none; only a whole one without JSON is empty.
@@ -406,24 +512,25 @@ export class Session {
   }
 
   /** F-174-T45: registers a callback for sign-outs, so own windows close and other tabs can re-check their credential. */
-  onSignOut(listener: () => void): () => void {
+  onSignOut(listener: (by: EndedBy) => void): () => void {
     this.signOutListeners.add(listener);
     return () => void this.signOutListeners.delete(listener);
   }
 
   /** The credential stopped working (401): forget a kept device and this tab's session, so the next launch asks again. */
-  end(): void {
+  end(by: EndedBy = 'service'): void {
     const had = !!this.token();
     const device = this.paired();
     if (device) forgetDevice(this.deps.appStorage());
     forgetRecent(this.deps.appStorage());
     this.clearKept();
-    if (had || !this.ended()) this.ended.set(device ? 'device' : 'session');
+    if (by !== 'service') this.ended.set('');
+    else if (had || !this.ended()) this.ended.set(device ? 'device' : 'session');
     this.paired.set(false);
     this.memoryOnly.set(false);
     this.dropWaiting();
     this.token.set('');
-    if (had) for (const fn of [...this.signOutListeners]) fn();
+    if (had) for (const fn of [...this.signOutListeners]) fn(by);
   }
 
   /** B-195: this tab's unexpired dashboard session token, dropping an expired or broken entry. */

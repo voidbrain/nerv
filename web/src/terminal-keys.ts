@@ -9,7 +9,7 @@ export class TerminalKeys {
   private readonly kept = signal<Readonly<Record<string, string>>>({});
   readonly all = this.kept.asReadonly();
 
-  constructor(session: Pick<Session, 'onSignOut'>) {
+  constructor(session: { onSignOut(listener: () => void): unknown }) {
     session.onSignOut(() => this.kept.set({}));
   }
 

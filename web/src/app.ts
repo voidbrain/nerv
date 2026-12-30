@@ -135,7 +135,11 @@ export class App {
     router.events.subscribe((e) => {
       if (e instanceof NavigationStart && page(e.url) !== page(router.url)) session.leavePage();
     });
-    void session.start(inject(LOGIN_CODE));
+    void session.start(inject(LOGIN_CODE)).then(() => {
+      // F-130-T59: a browser signs in at 127.0.0.1, where nerv open leads; the same page typed as localhost goes there.
+      if (session.token() || location.hostname !== 'localhost' || isDevMode() || isInstalled(window)) return;
+      location.replace(location.href.replace('//localhost', '//127.0.0.1'));
+    });
   }
 }
 

@@ -29,6 +29,9 @@ export function savePrivateJson(file: string, value: unknown, revoking: boolean,
   }
 }
 
+/** When it ends, and the signed-in browser it is of (F-130-T59). */
+type Entry = { expires: number; browser: string | undefined };
+
 /**
  * Dashboard sessions (F-039, B-113). An update restarts the service, and sessions held only in memory signed every open
  * dashboard out mid-update. With a file, the book keeps only the SHA-256 of each session and its expiry, bound to a
@@ -37,7 +40,7 @@ export function savePrivateJson(file: string, value: unknown, revoking: boolean,
  * revoke that cannot be written removes the file, so a revoked session can never come back after a restart.
  */
 export class SessionBook {
-  private readonly entries = new Map<string, number>();
+  private readonly entries = new Map<string, Entry>();
   private readonly token: () => string;
   private readonly file: string | undefined;
   private readonly ttlMs: number;
@@ -55,7 +58,7 @@ export class SessionBook {
       const saved = JSON.parse(readFileSync(file, 'utf8')) as {
         version?: number;
         token?: string;
-        sessions?: [string, number][];
+        sessions?: [string, number, unknown?][];
       };
       const now = Date.now();
       if (saved.version === 1 && saved.token === this.boundTo && Array.isArray(saved.sessions)) {
@@ -65,10 +68,17 @@ export class SessionBook {
             ([hash, expires]) =>
               typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash) && Number.isFinite(expires) && expires > now,
           )
-          .map(([hash, expires]) => [hash, Math.min(expires, now + ttlMs)] as const)
+          .map(
+            ([hash, expires, browser]) =>
+              [
+                hash,
+                Math.min(expires, now + ttlMs),
+                typeof browser === 'string' && /^[a-f0-9]{16}$/.test(browser) ? browser : undefined,
+              ] as const,
+          )
           .sort((a, b) => a[1] - b[1])
           .slice(-max);
-        for (const [hash, expires] of valid) this.entries.set(hash, expires);
+        for (const [hash, expires, browser] of valid) this.entries.set(hash, { expires, browser });
       }
     } catch {
       /* an unreadable file starts empty; the next write replaces it */
@@ -77,7 +87,7 @@ export class SessionBook {
   }
 
   /** A rotated admin token ends every session, in memory and on disk. */
-  private current(): Map<string, number> {
+  private current(): Map<string, Entry> {
     const fp = sha256(this.token());
     if (fp !== this.boundTo) {
       this.boundTo = fp;
@@ -92,7 +102,16 @@ export class SessionBook {
     if (!this.file) return true;
     return savePrivateJson(
       this.file,
-      { version: 1, token: this.boundTo, sessions: [...this.entries] },
+      {
+        version: 1,
+        token: this.boundTo,
+        // An older NERV reads the first two.
+        sessions: [...this.entries].map(([hash, { expires, browser }]) => [
+          hash,
+          expires,
+          ...(browser ? [browser] : []),
+        ]),
+      },
       revoking,
       'Dashboard sessions',
     );
@@ -104,7 +123,7 @@ export class SessionBook {
 
   /** Expiry of a live session, or 0. */
   expiresAt(session: string): number {
-    const expires = this.current().get(sha256(session)) ?? 0;
+    const expires = this.current().get(sha256(session))?.expires ?? 0;
     return expires > Date.now() ? expires : 0;
   }
 
@@ -113,17 +132,33 @@ export class SessionBook {
   }
 
   /** Adds a session; when full, the oldest one goes first. */
-  add(session: string, expires: number, max = this.max): void {
+  add(session: string, expires: number, max = this.max, browser?: string): void {
     const book = this.current();
     while (book.size >= max) book.delete(book.keys().next().value!);
-    book.set(sha256(session), expires);
+    book.set(sha256(session), { expires, browser });
     this.save();
+  }
+
+  /** The signed-in browser a live session is of. */
+  browserOf(session: string): string | undefined {
+    return this.has(session) ? this.current().get(sha256(session))?.browser : undefined;
+  }
+
+  end(session: string): void {
+    if (this.current().delete(sha256(session))) this.save(true);
+  }
+
+  /** Ends every session of one signed-in browser. */
+  endOf(browser: string): void {
+    const book = this.current();
+    for (const [hash, entry] of book) if (entry.browser === browser) book.delete(hash);
+    this.save(true);
   }
 
   dropExpired(now = Date.now()): void {
     const book = this.current();
     let changed = false;
-    for (const [hash, expires] of book)
+    for (const [hash, { expires }] of book)
       if (expires <= now) {
         book.delete(hash);
         changed = true;

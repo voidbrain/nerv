@@ -826,6 +826,7 @@
         "test/file-upload.browser.mjs",
         "test/print-page.browser.mjs",
         "test/own-window.browser.mjs",
+        "test/browser-sign-in.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
         "test/workshop-late-step.browser.mjs",
         "test/panels-phone.browser.mjs"
@@ -835,7 +836,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 11
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-af",

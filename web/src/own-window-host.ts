@@ -13,7 +13,7 @@ import {
   type OwnWindowPageState,
   type PopupWindow,
 } from './own-window.ts';
-import { Session } from './session.ts';
+import { Session, type EndedBy } from './session.ts';
 
 /** How long Bring back waits for the own window's gone notice before restoring the place by itself. */
 const BRING_BACK_WAIT_MS = 150;
@@ -60,7 +60,7 @@ export class OwnWindowHost {
   private pollTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor() {
-    const offSignOut = this.session.onSignOut(() => this.onLocalSignOut());
+    const offSignOut = this.session.onSignOut((by) => this.onLocalSignOut(by));
     const onMessage = (event: MessageEvent<unknown>) => {
       this.handoff.handleMessage(event, () => (this.session.memoryOnly() ? this.session.token() || null : null));
     };
@@ -179,6 +179,11 @@ export class OwnWindowHost {
       void this.verifySignOut();
       return;
     }
+    if (message.kind === 'sign-out') {
+      // A paired app is a device of its own.
+      if (this.session.token() && !this.session.paired()) this.session.end('elsewhere');
+      return;
+    }
     const own = this.ownWindow;
     if (own) {
       const ownId = own.id();
@@ -238,8 +243,8 @@ export class OwnWindowHost {
     this.returning.set(id, setTimeout(look, RELOAD_LOOK_MS));
   }
 
-  private onLocalSignOut(): void {
-    this.channel.post({ kind: 'signed-out' });
+  private onLocalSignOut(by: EndedBy): void {
+    if (by !== 'elsewhere') this.channel.post({ kind: by === 'owner' ? 'sign-out' : 'signed-out' });
     this.resetPopups();
   }
 

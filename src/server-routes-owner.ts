@@ -3,6 +3,7 @@ import { isLoopbackBase, pairingBase, pairingLink, phoneBaseHint, qrEncoder, qrR
 import { toolListing } from './tool-listing.ts';
 import { randomBytes } from 'node:crypto';
 import { MODEL_TIMEOUT_MS } from './model.ts';
+import { endBrowser, handleBrowserRoutes, listBrowsers } from './browser-sign-in.ts';
 import type { RouteContext } from './server-route-context.ts';
 
 const MAX_LOGIN_CODES = 5;
@@ -26,6 +27,7 @@ export async function handleOwnerRoutes(c: RouteContext): Promise<boolean> {
     dropExpired,
     codeTtl,
   } = c;
+  if (await handleBrowserRoutes(c)) return true;
   // Stops this service the way Ctrl+C does (F-037: `service stop` on Windows, where ending the task leaves Node running). Admin token only.
   if (!options.native && root && req.method === 'POST' && path === '/api/stop') {
     if (!options.onStop) {
@@ -89,15 +91,21 @@ export async function handleOwnerRoutes(c: RouteContext): Promise<boolean> {
     // F-118-T03: Settings lists the paired devices for the owner (admin token, dashboard session or a paired
     // device) and marks the one asking; a device revoked here is refused (401) on its next request.
     const self = root ? undefined : devices.idOf(bearer);
-    reply(200, { devices: devices.list().map((d) => ({ ...d, current: d.id === self })) });
+    reply(200, { devices: devices.list().map((d) => ({ ...d, current: d.id === self })), browsers: listBrowsers(c) });
   } else if (!options.native && req.method === 'DELETE' && path.startsWith('/api/devices/')) {
     const id = decodeURIComponent(path.slice('/api/devices/'.length));
+    if (endBrowser(c, id)) {
+      reply(200, { revoked: true });
+      return true;
+    }
     const revoked = devices.revoke(id);
     // B-170: a revoked device gets no more pushes.
     if (revoked && store.forgetPushDevice) await store.forgetPushDevice(id);
     if (revoked) await options.terminals?.saveLayout(id, { windows: [] });
     reply(revoked ? 200 : 404, { revoked });
   } else if (!options.native && root && req.method === 'POST' && path === '/api/session/revoke') {
+    // F-130-T59: a browser that stays signed in would only open the next session.
+    for (const b of c.browsers.list()) c.browsers.revoke(b.id);
     reply(200, { revoked: sessions.clear() });
   } else if (!options.native && root && req.method === 'POST' && path === '/api/session/codes') {
     dropExpired();

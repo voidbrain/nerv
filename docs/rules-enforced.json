@@ -181,7 +181,7 @@
       "check": "check:bricks-pin",
       "proof": "test/bricks-pin.test.mjs"
     },
-    "c9014da0": {
+    "0056ebba": {
       "rule": "The admin token lives in a mode-0600 file under `NERV_HOME` and never reaches th",
       "by": "check",
       "check": "test/session.test.ts",
@@ -193,11 +193,11 @@
       "check": "test/device-pairing.test.ts",
       "proof": "test/device-pairing.test.ts"
     },
-    "dc596945": {
-      "rule": "Dashboard keeps the session in `sessionStorage`; the workspace keeps it in memor",
+    "2e54b346": {
+      "rule": "A browser stays signed in for 30 days, renewed when used (F-130-T59, [decision](",
       "by": "check",
-      "check": "test/live-feed.test.ts",
-      "proof": "test/live-feed.test.ts"
+      "check": "test/browser-sign-in.test.ts",
+      "proof": "test/browser-sign-in.test.ts"
     },
     "b6ae9148": {
       "rule": "Push in the dashboard (F-004-T08): Settings → Notifications asks for permission ",

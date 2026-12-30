@@ -9,6 +9,7 @@ import { Session, type SignInFailure } from './session.ts';
   imports: [BxButton],
   host: { class: 'nerv-sign-in' },
   template: `
+    @if (!session.resuming()) {
     <section aria-labelledby="signin-title">
       <h2 id="signin-title">{{ t().signInTitle }}</h2>
       <p>{{ t().signInHint }}</p>
@@ -21,6 +22,7 @@ import { Session, type SignInFailure } from './session.ts';
         <p role="alert" class="error">{{ message() }}</p>
       }
     </section>
+    }
   `,
   styles: `
     section {
@@ -74,7 +76,7 @@ import { Session, type SignInFailure } from './session.ts';
   `,
 })
 export class SignIn {
-  private readonly session = inject(Session);
+  protected readonly session = inject(Session);
   protected readonly t = inject(Language).t;
   private readonly failure = signal<SignInFailure | null>(null);
   /** The same words for the same failures everywhere (i18n.ts). */
@@ -96,5 +98,7 @@ export class SignIn {
 
   protected async submit(value: string) {
     this.failure.set(await this.session.signIn(value));
+    // F-130-T59: a pasted token signs the browser in.
+    void this.session.remember();
   }
 }

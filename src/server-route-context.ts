@@ -54,6 +54,8 @@ export type ServerOptions = {
   sessionFile?: string;
   /** F-118: where paired devices are kept (hashed); memory only when absent. */
   deviceFile?: string;
+  /** F-130-T59: the signed-in browsers; without it they last as long as the service runs. */
+  browserFile?: string;
   /** F-118: the clock for paired devices and pairing codes; tests move it. */
   clock?: () => number;
   /** F-118-T05: the QR encoder for pairing links; the vendored one by default (tests pass a double). */
@@ -110,6 +112,8 @@ export interface RouteContext {
   bearer: string;
   sessions: SessionBook;
   devices: DeviceBook;
+  /** F-130-T59: the browsers that stay signed in (src/browser-sign-in.ts). */
+  browsers: DeviceBook;
   pairing: PairingCodes;
   loginCodes: Map<string, number>;
   /** The owner's own sign-in, the dashboard or a paired device; none for the admin token that programs hold. */

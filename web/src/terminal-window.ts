@@ -29,7 +29,7 @@ const FRAME = 32 * 1024;
 /** F-174-T72: the pauses before each further try to join again; the last one repeats. */
 const JOIN_AFTER_MS = [1000, 2000, 4000, 8000, 15_000];
 /** The base closed the connection for a reason that trying again does not change: signed out, too many pages, bad input. */
-const REFUSED = [4401, 1013, 1003];
+const REFUSED = [1013, 1003];
 
 /**
  * F-174-T03: one terminal in its window: the emulator, its socket and what it says when the connection broke or the
@@ -439,8 +439,7 @@ export class TerminalWindow {
       this.live.set(false);
       this.joining.set('');
       if (!this.ended()) {
-        if (code === 4401) this.session.end();
-        else if (REFUSED.includes(code)) this.lost.set(true);
+        if (REFUSED.includes(code)) this.lost.set(true);
         else this.joinAgain();
       }
       this.dropped.emit();

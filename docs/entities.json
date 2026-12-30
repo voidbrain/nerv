@@ -4044,6 +4044,17 @@
       ]
     },
     {
+      "id": "open-browser",
+      "what": "which page and which browser `nerv open` opens",
+      "truth": "Written once, in src/open-browser.ts",
+      "module": "src/open-browser.ts",
+      "repeats": [],
+      "file": "src/open-browser.ts",
+      "names": [
+        "OpenPage"
+      ]
+    },
+    {
       "id": "web/session",
       "what": "one sign-in for both workspace layouts, Home and the full dashboard, with the rules Nodo already had (frontend area notes). A common word that other files use for other things, so not held here: Session",
       "truth": "Written once, in web/src/session.ts",
