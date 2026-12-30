@@ -471,7 +471,8 @@ export class ReviewJobs {
       .of(row.repo, row.pr)
       .filter((r) => r.id < row.id && r.base === row.base && (r.state === 'approved' || r.state === 'changes'))
       .at(-1);
-    if (!before) return undefined;
+    // What a lighter class read is read again once the change is a security one.
+    if (!before || (row.class === 'security' && before.class !== 'security')) return undefined;
     try {
       if ((await mergeBase(this.deps.gh, row.repo, row.base, before.head)) !== from) return undefined;
     } catch {
@@ -487,8 +488,6 @@ export class ReviewJobs {
     let said = false;
     /** Why NERV reviews nothing any more, once it says so. */
     let off: string | null = null;
-    // A reader that ignores its limit too is given up here, so none holds a place for ever.
-    let timer: NodeJS.Timeout | undefined;
     let found: readonly ReviewFinding[] = [];
     try {
       const from = await mergeBase(this.deps.gh, row.repo, row.base, row.head);
@@ -505,26 +504,19 @@ export class ReviewJobs {
       };
       const since = await this.earlier(row, from);
       const task = since ? { ...base, from: since.head, since } : base;
-      // A second reading is only the difference; a first one of a large change is read in parts.
-      const files = since || !pr ? [] : [...(await this.reads.filesOf(pr))].sort();
+      // A second reading is only the difference; a first one of a large change is read in parts, unless its list of files
+      // is not whole: then one reader gets the whole diff, or gives no verdict.
+      const files = since || !pr ? [] : [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort();
       const parts = partsOf(files);
-      const limit = new Promise<never>((_, fail) => {
-        const turns = parts ? parts.length * 2 + 1 : 1;
-        timer = setTimeout(
-          () => fail(new NoVerdict('the reader did not end at its limit', null)),
-          limitMs * turns + 60_000,
-        );
-        timer.unref();
-      });
-      const reading = readInParts(this.deps.read, this.share(), path, task, files, parts, {
+      const v = await readInParts(this.deps.read, this.share(), path, task, files, parts, {
         signal,
         limitMs,
         onUse: (tokens) => void this.soFar.set(reader, tokens),
+        onRead: () => this.stopped || reviews.reads(row.id, reader, this.now()),
       }).catch((e: unknown) => {
         if (e instanceof NoVerdict) found = e.found;
         throw e;
       });
-      const v = await Promise.race([reading, limit]);
       if (this.stopped) return;
       usage = v.usage;
       // Switched off, nothing is recorded or written, though it answered.
@@ -545,7 +537,6 @@ export class ReviewJobs {
       if (off) reviews.halted(row.id, reader, off, tokens, this.now());
       else reviews.broke(row.id, reader, short(e), tokens, this.now(), last, found);
     } finally {
-      clearTimeout(timer);
       this.soFar.delete(reader);
     }
     const now = reviews.of(row.repo, row.pr).find((r) => r.id === row.id)!;

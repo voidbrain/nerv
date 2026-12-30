@@ -57,6 +57,7 @@ export interface ReviewRow {
   state: ReviewState;
   tries: number;
   asked: string;
+  /** When the reading that runs, or the last one, began: a review in parts is given a new start with each part. */
   started: string | null;
   ended: string | null;
   /** Why it waits, or why it failed. */
@@ -201,6 +202,13 @@ export class PrReviews {
         .run(run.reader, id, now.toISOString(), share);
       return true;
     });
+  }
+
+  /** The next part of a run begins: the review is at work, so its limit counts from here. */
+  reads(id: number, reader: string, now: Date): void {
+    this.db
+      .prepare("UPDATE pr_reviews SET started=? WHERE id=? AND reader=? AND state='running'")
+      .run(now.toISOString(), id, reader);
   }
 
   /** The end of a run, once; what it used, or its whole share when nobody knows (null). Its tokens go to its review. */

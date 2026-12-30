@@ -1,7 +1,8 @@
 /**
  * F-192-T20: a large review is read in parts. A change of many files is split by directory before it starts, each part
  * read with its own share of tokens; a part that passes its share is split in halves and goes on, what the other parts
- * found is kept, and a file no reading could take is named, never taken as read. When the parts found nothing to mend,
+ * found is kept, and a file no reading could take is named, never taken as read. A finding that must be mended makes the
+ * review a no, whatever happens to the parts after it. When the parts found nothing to mend,
  * one last short look reads how they meet. Plain TypeScript.
  */
 import type { AgentUsage } from './coding-usage.ts';
@@ -46,7 +47,15 @@ export async function readInParts(
   task: ReviewTask,
   files: readonly string[],
   parts: string[][] | null,
-  o: { signal: AbortSignal; limitMs: number; onUse?: (tokens: number) => void },
+  o: {
+    signal: AbortSignal;
+    limitMs: number;
+    /** After its limit a reader has this long to stop; then it is given up. */
+    graceMs?: number;
+    onUse?: (tokens: number) => void;
+    /** A reading begins: the review is at work. */
+    onRead?: () => void;
+  },
 ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }> {
   const queue: (string[] | null)[] = parts ?? [null];
   const found: ReviewFinding[] = [];
@@ -55,17 +64,46 @@ export async function readInParts(
   let tokens = 0;
   let changes = false;
   let split = parts !== null;
-  const fail = (e: NoVerdict, last = e.last) => {
+  const blocks = () => changes || found.some((f) => f.blocking);
+  /** The end with a part unread: a no once something must be mended, since another try could lose it; else no verdict. */
+  const ends = (e: NoVerdict, last = e.last): ReviewVerdict & { usage: readonly AgentUsage[] } => {
+    if (blocks()) {
+      const what = `The change was not read whole: ${e.message}. What is named here was found in the parts that were.`;
+      found.push({ where: 'the review', what, blocking: false, security: false });
+      return { verdict: 'CHANGES', findings: found, tokens, usage };
+    }
     const out = new NoVerdict(e.message, tokens, usage, last);
     out.found = found;
-    return out;
+    throw out;
+  };
+  /** One reader within its limit; one that ignores it is stopped and given up, so none holds a place for ever. */
+  const within = async (t: ReviewTask, tokensOf: number, onUse: (n: number) => void) => {
+    const own = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_, giveUp) => {
+      timer = setTimeout(
+        () => {
+          own.abort();
+          giveUp(new NoVerdict('the reader did not end at its limit', null));
+        },
+        o.limitMs + (o.graceMs ?? 60_000),
+      );
+      timer.unref();
+    });
+    o.onRead?.();
+    const signal = AbortSignal.any([o.signal, own.signal]);
+    try {
+      return await Promise.race([read(path, t, { signal, limitMs: o.limitMs, tokens: tokensOf, onUse }), limit]);
+    } finally {
+      clearTimeout(timer);
+    }
   };
   /** One reading: true when it gave a verdict, else why it had none. */
   const attempt = async (t: ReviewTask, tokensOf: number) => {
     try {
       const before = tokens;
       const onUse = (n: number) => o.onUse?.(before + n);
-      const v = await read(path, t, { ...o, tokens: tokensOf, onUse });
+      const v = await within(t, tokensOf, onUse);
       tokens += v.tokens;
       usage.push(...v.usage);
       found.push(...v.findings);
@@ -76,28 +114,27 @@ export async function readInParts(
       if (!e.over && !split && !found.length) throw e; // nothing came before it: as it was
       usage.push(...e.usage);
       tokens += e.tokens ?? share;
-      if (!e.over) throw fail(e);
       return e;
     }
   };
   while (queue.length) {
     const only = queue.shift()!;
-    if (o.signal.aborted) throw fail(new NoVerdict('NERV stopped it', 0));
+    if (o.signal.aborted) return ends(new NoVerdict('NERV stopped it', 0));
     const said = await attempt(only ? { ...task, only } : task, share);
     if (said === true) continue;
+    if (!said.over) return ends(said);
     const left = only ?? files;
     if (left.length > 1) {
       const half = Math.ceil(left.length / 2);
       queue.unshift([...left.slice(0, half)], [...left.slice(half)]);
       split = true;
     } else if (left.length === 1) unread.push(left[0]!);
-    else throw fail(said);
+    else return ends(said);
   }
-  if (unread.length) throw fail(new NoVerdict(`not read: ${unread.join(', ')}`), true);
+  if (unread.length) return ends(new NoVerdict(`not read: ${unread.join(', ')}`), true);
   if (split && !changes) {
     const said = await attempt({ ...task, joins: true }, Math.floor(share / 5));
-    if (said !== true) throw fail(said);
+    if (said !== true) return ends(said);
   }
-  const blocking = changes || found.some((f) => f.blocking);
-  return { verdict: blocking ? 'CHANGES' : 'APPROVE', findings: found, tokens, usage };
+  return { verdict: blocks() ? 'CHANGES' : 'APPROVE', findings: found, tokens, usage };
 }

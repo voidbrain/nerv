@@ -56,6 +56,10 @@ export interface JobFacts {
 /** A step's record. */
 export const recordOf = (step: string) => step.replace(/-T\d+$/, '');
 
+/** Whether a step's `resources` hold a file that is compared: not only AGENTS.md, what is made by a tool, or added to. */
+export const namesFiles = (resources: readonly string[], addOnlyFiles: readonly string[]): boolean =>
+  resources.some((f) => f !== 'AGENTS.md' && !f.startsWith('generated:') && !addOnly(f, addOnlyFiles));
+
 const addOnly = (file: string, list: readonly string[]) =>
   list.some((p) => (p.endsWith('/**') ? file.startsWith(p.slice(0, -2)) : file === p));
 
@@ -93,7 +97,6 @@ export function jobWait(
   const same = running.find((r) => r.job === me.job || (r.step && r.step === me.step));
   if (same) return { cause: 'same-record', repo, on: name(same) };
   if (later) return null;
-  if (me.files && me.named && running.some((r) => !r.files)) return { cause: 'repo-held', repo, unread: true };
   const related = running.map((r) => ({ on: name(r), by: relation(me, r) }));
   const record = related.find((r) => r.by === true);
   if (record) return { cause: 'same-record', repo, on: record.on };

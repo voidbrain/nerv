@@ -12,7 +12,8 @@
     "The limits stay: three jobs in one project and five in all. A queue whose step waits takes its next step",
     "Tests failing first, in their own commit: test/job-neighbours.test.ts (the rule) and test/jobs-per-repo.test.ts (real queues over a real Git repository)",
     "Seen on the running NERV: two steps of one record work at the same time, or the queue names the file that both change",
-    "2026-12-30: built, tests first; what is left is the look at the running NERV once #3178 is installed there"
+    "2026-12-30: built, tests first; what is left is the look at the running NERV once #3178 is installed there",
+    "2026-12-30, after an independent reading, failing tests first: a step that names only its record, AGENTS.md, generated views or files that are only added to names no file, and files that were not read hold the start; they are never taken as none"
   ],
   "dependsOn": [
     "F-239-T02"
