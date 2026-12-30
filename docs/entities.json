@@ -2197,6 +2197,39 @@
       ]
     },
     {
+      "id": "landing-round",
+      "what": "what the lander role did in each project: its last round, why each open pull request waits, repairs, lander runs and the proof of each landing (F-192-T06)",
+      "truth": "Written once, in src/landing-rounds.ts",
+      "module": "src/landing-rounds.ts",
+      "repeats": [],
+      "file": "src/landing-rounds.ts",
+      "names": [
+        "LandingRounds"
+      ]
+    },
+    {
+      "id": "landing-pr",
+      "what": "an open pull request as the lander role reads it through GitHub's REST interface, and why it may not land (F-192-T06)",
+      "truth": "Written once, in src/landing-prs.ts",
+      "module": "src/landing-prs.ts",
+      "repeats": [],
+      "file": "src/landing-prs.ts",
+      "names": [
+        "LandingPrs"
+      ]
+    },
+    {
+      "id": "flake-rerun",
+      "what": "the known unsteady tests, and the one rerun of a check that failed on them (B-441-T13)",
+      "truth": "Written once, in src/flaky-rerun.ts",
+      "module": "src/flaky-rerun.ts",
+      "repeats": [],
+      "file": "src/flaky-rerun.ts",
+      "names": [
+        "FlakeRerunner"
+      ]
+    },
+    {
       "id": "pr-state",
       "what": "a PR's state for the PR buttons (docs/design/F-191-T02.md, build part 1), read from `gh pr view --json` on a repository that is both in the solution and in the owner's coding allowlist, cached 30 s",
       "truth": "Written once, in src/pr-state.ts",

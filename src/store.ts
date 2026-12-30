@@ -103,13 +103,11 @@ import {
 import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
-import { ghPr, Lander } from './lander.ts';
-import { parsePrState } from './pr-state.ts';
+import { Lander } from './lander.ts';
+import { LandingService } from './landing-service.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
-import { approvedPushes } from './auto-land.ts';
 import {
   ghViewer,
-  landFailure,
   landGreenPrs,
   outsideLander,
   readOpenPrList,
@@ -919,9 +917,10 @@ export class Store {
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: readPrVerdict,
-      autoRefusal: (repo, pr, head) => this.autoLandRefusal(repo, pr, head),
+      autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
-      proposeFollowup: (jobId, prompt) => this.proposeFollowupCard(jobId, prompt),
+      // F-192-T06: one repair for each pull request, then it is the owner's
+      proposeFollowup: (jobId, _prompt, target) => this.landing.sendBack(target, jobId),
     });
     return this.landerValue;
   }
@@ -2404,61 +2403,15 @@ export class Store {
       rerun: (target) => this.flakeRerunner.rerun(target),
     });
   }
-  /**
-   * F-191-T11: one pass of automatic landing: each repository's green, reviewed PRs whose push the owner approved, at
-   * that push's head, are asked for together. A push under a queue grant counts while the grant holds.
-   */
-  async autoLand(): Promise<void> {
-    const lander = this.lander;
-    if (!lander || !this.home) return;
-    const config = readConfig(this.home);
-    if (config.autoLand === false) return;
-    try {
-      this.assertActiveCoordinator();
-    } catch (e) {
-      if (e instanceof CoordinatorAuthorityError) return; // only the active main lands
-      throw e;
-    }
-    const pushes = approvedPushes(this.db).filter((p) => this.queueGrantHolds(p.approvalId));
-    for (const { id: repo, defaultBranch } of config.codingRepos ?? []) {
-      // Review of #2758: approved for the default branch and still going there; a PR moved to another base keeps its head.
-      const mine = pushes.filter((p) => p.repo === repo && p.base === defaultBranch);
-      if (!mine.length) continue;
-      try {
-        await landGreenPrs(repo, {
-          lander,
-          list: readOpenPrList,
-          outside: outsideLander,
-          viewer: ghViewer,
-          only: (g) => g.base === defaultBranch && mine.some((p) => p.pr === g.pr && p.heads.includes(g.head)),
-        });
-      } catch (e) {
-        if (this.stopping()) return;
-        console.error(`Automatic landing did not read ${repo}'s PRs: ${landFailure(e)}.`);
-      }
-    }
+  private landingValue?: LandingService;
+  /** F-192-T06: the lander role (src/landing-service.ts). */
+  private get landing(): LandingService {
+    return (this.landingValue ??= new LandingService(this, this.knownFlakes, this.flakeRerunner));
   }
-  /**
-   * Review of #2758: why a PR automatic landing asked for may not land any more, read just before its lander starts: a
-   * row may have waited for hours. A lander already at work is not stopped by the switch.
-   */
-  private async autoLandRefusal(repo: string, pr: number, head: string): Promise<string | null> {
-    const config = this.home ? readConfig(this.home) : undefined;
-    if (!config || config.autoLand === false) return 'automatic landing is off';
-    const base = config.codingRepos?.find((r) => r.id === repo)?.defaultBranch;
-    const approved = approvedPushes(this.db).some(
-      (p) =>
-        p.repo === repo &&
-        p.pr === pr &&
-        p.heads.includes(head) &&
-        p.base === base &&
-        this.queueGrantHolds(p.approvalId),
-    );
-    if (!base || !approved) return 'its approval no longer holds';
-    const raw = await ghPr(repo, pr);
-    const now = parsePrState(repo, pr, raw);
-    if (now.base !== base) return `it goes to ${now.base || 'an unknown branch'}, not to ${base}`;
-    return (raw as { reviewDecision?: unknown }).reviewDecision === 'CHANGES_REQUESTED' ? 'changes requested' : null;
+  /** One pass of the lander role over every project (F-191-T11, F-192-T06). */
+  autoLand = (): Promise<void> => this.landing.pass();
+  private autoLandRefusal(repo: string, pr: number, head: string, closing = false): Promise<string | null> {
+    return this.landing.refusal(repo, pr, head, closing);
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),

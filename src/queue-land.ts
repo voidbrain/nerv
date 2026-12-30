@@ -214,6 +214,8 @@ export function partitionPrs(
   repo: string,
   list: unknown,
   viewer: string | null = null,
+  /** F-192-T06: the derived closings, which need no review; one behind its base lands too, the tool updates it. */
+  closings: ReadonlySet<number> = new Set(),
 ): { green: { pr: number; head: string; base: string }[]; failing: { pr: number; why: string }[] } {
   const green: { pr: number; head: string; base: string }[] = [];
   const failing: { pr: number; why: string }[] = [];
@@ -228,11 +230,12 @@ export function partitionPrs(
     }
     if (state.state !== 'open') continue;
     const review = latestVerdict(raw.comments, viewer);
+    const closing = closings.has(number) && state.checks === 'passed' && ['green', 'behind'].includes(state.status);
+    const sentBack = review?.verdict === 'CHANGES' || raw.reviewDecision === 'CHANGES_REQUESTED';
     if (state.status === 'failed') failing.push({ pr: number, why: `check failed: ${state.failed.join(', ')}` });
     else if (state.status === 'conflict') failing.push({ pr: number, why: 'conflicts with its base' });
-    else if (state.status === 'green' && (review?.verdict === 'CHANGES' || raw.reviewDecision === 'CHANGES_REQUESTED'))
-      failing.push({ pr: number, why: 'changes requested' });
-    else if (state.status === 'green' && review?.verdict === 'APPROVE' && review.head === state.head)
+    else if ((state.status === 'green' || closing) && sentBack) failing.push({ pr: number, why: 'changes requested' });
+    else if (closing || (state.status === 'green' && review?.verdict === 'APPROVE' && review.head === state.head))
       green.push({ pr: number, head: state.head, base: state.base });
   }
   return { green, failing };
@@ -315,7 +318,7 @@ export interface LanderLike {
     exit_code?: number | null;
     reason?: string | null;
   }[];
-  request(target: { repo: string; pr: number; head: string }, mode: 'one', by: 'queue' | 'auto'): unknown;
+  request(target: { repo: string; pr: number; head: string }, mode: 'one', by: 'queue' | 'auto' | 'closing'): unknown;
   /** B-538-T02: the repository's open PRs, so one merged or closed outside NERV is no longer said to wait. */
   openPrs?(repo: string, open: readonly number[]): void;
   /** F-191-T23: tells the owner, once per head, that automatic landing does not ask for this PR again. */
@@ -377,6 +380,8 @@ export async function landGreenPrs(
     rerun?(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
     /** F-191-T11: automatic landing asks only for the PRs whose push, at this head and base, the owner approved. */
     only?(target: { pr: number; head: string; base: string }): boolean;
+    /** F-192-T06: of those, the derived closings that need no review. */
+    closings?: ReadonlySet<number>;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
@@ -386,7 +391,7 @@ export async function landGreenPrs(
       repo,
       (list as { number: number }[]).map((p) => p?.number),
     );
-  const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null);
+  const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null, deps.closings);
   // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; one it does not re-run stays failing.
   const reran: { pr: number; record: string }[] = [];
   for (const f of maybeFlaky(repo, list, allFailing, deps.flakes ?? [], deps.aggregates ?? [])) {
@@ -419,8 +424,9 @@ export async function landGreenPrs(
       failing.push({ pr: g.pr, why: back ?? `did not land in ${out!.tries} tries: ${exitWords(out!.code)}` });
       continue;
     }
+    const by = deps.closings?.has(g.pr) ? 'closing' : deps.only ? 'auto' : 'queue';
     try {
-      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one', deps.only ? 'auto' : 'queue');
+      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one', by);
       started.push(g.pr);
     } catch {
       // already waiting to land, or the repository left the allowlist: the next pass reads it again

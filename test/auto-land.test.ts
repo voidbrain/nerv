@@ -8,6 +8,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath, readConfig } from '../src/config.ts';
 import type { Lander } from '../src/lander.ts';
+import { LandingRounds } from '../src/landing-rounds.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 
@@ -264,6 +265,51 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     config({ autoLand: false });
     list([pr(1)]);
     assert.deepEqual(await pass((s) => push(s, 1)), []);
+  });
+
+  // F-192-T06 (owner, 2026-12-30): a derived closing lands with no card and no review; the round is written down.
+  it('asks for a derived closing that changes the backlog only, and writes the round of every project', async () => {
+    const rest = {
+      number: 5,
+      state: 'open',
+      draft: false,
+      user: { login: 'voidbrain' },
+      mergeable: true,
+      mergeable_state: 'clean',
+      changed_files: 1,
+      head: { sha: sha(5), ref: 'bot/close-steps-2026-12-30', repo: { full_name: 'voidbrain/alpha' } },
+      base: { ref: 'main' },
+    };
+    writeFileSync(
+      join(home, 'bin', 'gh'),
+      `#!/usr/bin/env node
+const at = (process.argv[3] ?? '').split('?')[0].replace('repos/voidbrain/alpha/', '');
+const answers = ${JSON.stringify({
+        user: 'voidbrain',
+        pulls: [rest],
+        'pulls/5': rest,
+        'pulls/5/files': [{ filename: 'docs/work/tasks/F-001-T01.json' }],
+        [`commits/${sha(5)}/check-runs`]: { check_runs: [{ name: 'c', status: 'completed', conclusion: 'success' }] },
+        [`commits/${sha(5)}/status`]: { statuses: [] },
+      })};
+if (!(at in answers)) process.exit(1);
+process.stdout.write(typeof answers[at] === 'string' ? answers[at] : JSON.stringify(answers[at]));
+`,
+    );
+    assert.deepEqual(await pass(() => undefined), [{ pr: 5, head: sha(5), mode: 'one' }]);
+    const db = new DatabaseSync(databasePath(home));
+    try {
+      const [round] = new LandingRounds(db).view();
+      assert.deepEqual([round?.repo, round?.state, round?.why], ['alpha', 'done', null]);
+      assert.deepEqual(
+        round?.prs.map((p) => p.pr),
+        [5],
+      );
+    } finally {
+      db.close();
+    }
+    config({ autoLand: false });
+    assert.deepEqual(await pass(() => undefined), []);
   });
 
   it(

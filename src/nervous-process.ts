@@ -108,17 +108,16 @@ try {
 // F-173-T03: the one PR poller inside NERV, never one per agent: it follows the PRs that have a thread.
 // B-438-T02: it also tries again to name, in its step's record, a PR NERV opened but could not name.
 const prPoller = startPrPoller(store);
-// F-191-T11: automatic landing, now and every few minutes, one pass at a time.
-let landing = false;
+// F-191-T11: automatic landing, now and every few minutes, one pass at a time; F-192-T06: one hung for long is left behind.
+let landing = 0;
 const autoLand = () => {
-  if (landing) return;
-  landing = true;
+  const began = Date.now();
+  if (began - landing < 6 * AUTO_LAND_MS) return;
+  landing = began;
   void store
     .autoLand()
     .catch((e: unknown) => console.error(`Automatic landing failed: ${e instanceof Error ? e.message : String(e)}`))
-    .finally(() => {
-      landing = false;
-    });
+    .finally(() => (landing = landing === began ? 0 : landing));
 };
 const landTimer = setInterval(autoLand, AUTO_LAND_MS);
 autoLand();
