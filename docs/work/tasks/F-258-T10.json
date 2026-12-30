@@ -63,6 +63,10 @@
     {
       "pr": 3082,
       "note": "joined with five others"
+    },
+    {
+      "pr": 3092,
+      "note": "new hours, the forecast and the smaller write built; the weekly run by NERV is left"
     }
   ]
 }
