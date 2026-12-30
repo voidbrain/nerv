@@ -4,7 +4,7 @@
   "parent": "B-467",
   "title": "When a queue job ends, NERV writes its PR's title and text and fills in the step's record; a job whose step does not fit its result opens a draft",
   "goal": "A queue job's PR reaches its reviewer with a true title, text and record, with no model spent on what the code knows",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first, one across the job's end, the PR and the step's file.",
     "Title: the step's ID and title, in place of \"<ID>: coding job <job>\" (src/coding-job-runner.ts, proposePr). Text: what changed (the job's own report), the files changed, the tests run, what is not done or not tried, and who acted. A part the job did not report reads \"not reported by the job\"; it is never guessed. The job's words pass the redaction and length limits its report has today, and an @name in them notifies nobody. The Open PR card shows the same title and text.",
@@ -13,7 +13,8 @@
     "No second run for the record (changed 2026-12-22 with the coordinator: the job sent back once was the costly part, and the draft tells the reviewer the same).",
     "The same for a job in another repository of the solution (Harness, Bricks), whose own checks stay as they are.",
     "Limit, said in the record: NERV cannot tell a wrong \"implemented\" from a right one; the review still does.",
-    "In two parts. Part 1, built 2026-12-22: a job gets a brief for its one step (src/batch-brief.ts), says the branch it is on and reports only that step; a card proposed before keeps the batch's brief. Part 2: the title, the text, the fit and the draft."
+    "In two parts. Part 1, built 2026-12-22: a job gets a brief for its one step (src/batch-brief.ts), says the branch it is on and reports only that step; a card proposed before keeps the batch's brief. Part 2: the title, the text, the fit and the draft.",
+    "2026-12-30, closed by a reader who did not build it: test/job-pr.test.ts (28), test/batch-brief.test.ts (3), test/coding-job-runner.test.ts (9) and test/queue-jobs-join.test.ts pass, run by this reader on main 2cc6feba9: title, text, the branch the job is on, the draft when it does not fit, and the step's file with the PR's number"
   ],
   "dependsOn": [],
   "resources": [
@@ -52,7 +53,7 @@
     "size": "medium",
     "estimate": "0 h left",
     "basis": "Part 1 built 2026-12-22, part 2 implemented 2026-12-27. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
@@ -72,6 +73,10 @@
     {
       "pr": 2903,
       "note": "joined"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ],
   "areas": [

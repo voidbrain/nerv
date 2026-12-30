@@ -81,7 +81,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.ok(carriedName.endsWith(`, ${w.from}`), carriedName);
         await evaluate(`${carried}.click()`);
         await until(`document.querySelector('#wg-panel-title')?.textContent.trim() === 'Invented step 5'`, 5000);
-        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
+        // F-261-T02 (deliberate change): beside the River the step is a panel of the dock, with the dock's Close.
+        await evaluate(`document.querySelector('[data-panel="step"] .bx-dock-bar > bx-icon-button button').click()`);
         await until(`!document.querySelector('#wg-panel-title')`, 5000);
 
         await evaluate(AXE_SOURCE);

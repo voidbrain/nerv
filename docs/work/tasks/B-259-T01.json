@@ -30,7 +30,8 @@
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): \"B-165: the Gauntlet tests on a slow host leave the tracked ledger byte-identical\" failed in 3 PR CI jobs on 2026-12-15/16, so \"B-165 passes with other jobs running\" is not shown",
     "2026-12-22 (sweep #2391), kept implemented: B-165 failed in none of 159 full Linux and 153 full Windows CI runs since 2026-12-20 18:00Z; missing: one full npm test on a loaded Mac (B-259-T02).",
     "2026-12-26, verified on main, kept implemented. Left: B-165 does not pass with other work running, and the full npm test on a loaded Mac (B-259-T02) is still to do.",
-    "2026-12-27, read on main by a reader who did not build it, kept implemented. test/gauntlet-ledger.test.mjs passed once on this Mac at a load of 33 with other agents at work: B-165 ran all of test/gauntlet.test.mjs at --test-timeout=10000 in 51 s. Left: the full npm test on a loaded Mac, B-259-T02, which closes this step; the two waited on each other, so B-259-T02 no longer depends on this one."
+    "2026-12-27, read on main by a reader who did not build it, kept implemented. test/gauntlet-ledger.test.mjs passed once on this Mac at a load of 33 with other agents at work: B-165 ran all of test/gauntlet.test.mjs at --test-timeout=10000 in 51 s. Left: the full npm test on a loaded Mac, B-259-T02, which closes this step; the two waited on each other, so B-259-T02 no longer depends on this one.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the full npm test on a loaded Mac, which is B-259-T02; nothing is left to do here"
   ],
   "dependsOn": [],
   "resources": [
@@ -42,8 +43,8 @@
     "size": "small",
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-07",
-    "agentHours": 1.5
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -57,6 +58,10 @@
     {
       "pr": 2844,
       "note": "recorded"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ]
 }

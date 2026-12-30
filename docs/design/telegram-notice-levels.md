@@ -98,6 +98,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 22 | NERV drains for an update; drain ended | "NERV is draining for an update…" | `drain-notices.ts:63`, `drain-notices.ts:47` | debug | a step on the way |
 | 22b | An app or service is behind main for a day and has no permission (F-256-T18), once while it lasts | "Hobo runs 4103fa115; 7ada5ec68 is on main…" | `updater-role.ts` | info | it still works |
 | 22c | After an update something does not work: it went back, waits to go back, or could not (F-256-T18) | "Coordinator is back at acb7dad18: …" | `updater-role.ts` | **important** | something may be down |
+| 22d | The day's message of the project keepers: what was repaired, answered or stopped, and each question once (F-256-T13) | "Alpha: CI on main was red, repaired in #12" | `keeper-round.ts` | info; **important** when it asks | a question waits for the owner |
 | 22e | What the researcher found, once a round (F-256-T16) | "Alpha: two ideas from outside…" | `research-runner.ts` | none | inbox only: nothing goes to the phone |
 | 22f | What the estimator's weekly run did, or why it kept new hours back (F-258-T10) | "New hours for the open steps, 4 Jan…" | `estimator.ts` | none | inbox only: nothing goes to the phone |
 
@@ -161,9 +162,13 @@ F-249-T02 (47 to 50) and B-536-T02 (52) gave these the level of the closest noti
 | 58 | A session paused at its limit was not taken up after the reset | "The session … did not go on" | `session-pauses.ts` | **important** | it waits for the owner |
 | 59 | A finished job's Open PR card could not be proposed | "Its Open PR card could not be proposed…" | `job-pr.ts` | as 38 | a kind of 38 |
 | 60 | The nightly copy or clean-up failed, or works again | the texts of 15 and 17 | `nightly-store.ts` | as 15 and 17 | the sender of 15 and 17 since the nightly work moved there |
+| 61 | A pull request that comes on the owner's list, or all of one day in one notice (F-192-T06) | "alpha#12 does not land and is on your list: …" | `landing-service.ts` | info | an outcome, as 44 |
+| 62 | A review: its findings, one kept from the page, late or failed three times, the day's tokens used up (F-192-T04) | "The review of alpha#12 is late…" | `review-jobs.ts`, `review-start.ts` | **important** when somebody must act; info for a review that only says so | as 43: nothing lands without a review |
+| 63 | An update of an app or a service: one that waits for the owner's word (F-256-T18) | "… Update it, or allow its updates, in Health." | `updater-start.ts` | info | as 20, one for all |
+| 64 | An update that did not work or did not start, or was put back (F-256-T18); the result of NERV's own | "The update of … to abc1234 did not work…" | `updater-start.ts` | **important** | something is broken |
 
-Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
-38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53, 56. Debug: 21, 22, 32, 33, 41, 42, 46.
+Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58, 62 (when somebody must act), 64. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
+38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53, 56, 61, 62 (a review that only says so), 63. Debug: 21, 22, 32, 33, 41, 42, 46.
 
 ## The two changes
 

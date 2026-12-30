@@ -4,7 +4,7 @@
   "parent": "B-559",
   "title": "The nightly clean-up also removes our own leftovers in the temporary folder, and says what it removed",
   "goal": "NERV's nightly clean-up keeps the temporary folder small without touching anything that is not ours",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "NERV has the harness release with project-harness:F-151-T03 (the sweep tool's fixed list and its rules: whose it is, how old, no program using it). NERV adds no clean-up code of its own and no general rule for old temporary files",
     ".harness.json (worktreeSweep.leftovers) names only folders NERV's own files make, each with that file and its hours, first `nerv-photos-` (src/photos.ts, B-558); every other start is added only after its maker is found in src/, test/ or tools/. A test fails when a listed start is no longer made by the file it names. Chrome's entries (its copies, its socket and its download folders) are the tool's own, off by default: NERV turns them on here, once project-harness:F-151-T03 has the owner's yes",
@@ -15,7 +15,8 @@
     "2026-12-27, the part before the harness release: sweepRepo gives the tool's lines about leftovers, also those of a run that failed or was stopped; sweeps that ended well are one line in the service log. The owner gets one notice (info, docs/design/telegram-notice-levels.md, 53) only when a sweep failed, a removal was refused, an entry was not looked at, or one was not reached for three nights in a row (src/queue-sweeps.ts, test/worktree-sweep-report.test.ts). Any other line only goes to the log. Still to do once the release with project-harness:F-151-T03 is here: its reconcile, the entries in .harness.json, the test that each listed start is made by the file it names, the test across the supervisor's sweep and the real tool, and the dry run",
     "2026-12-27, on Harness 14.16.0: NERV's own empty folders are on (worktreeSweep.leftovers: nerv-photos-, nerv-no-locks-, nerv-config-, nerv-queue-grant-, nerv-schema-, the kinds found empty in the temporary folder and the first one named above), and test/worktree-sweep-leftovers.test.ts holds each to the file that makes it and runs the real tool on an invented folder. Dry run on the Mac with Chrome's entries added for that run only, no Chrome running, nothing removed: 1,082 of 6,120 socket folders and 545 of 3,693 download folders would go, and 11 copies of Chrome (at most 24.2 GB); of NERV's own none yet: 18 empty ones are under 24 hours old and 15 hold something. chromeLeftovers stays off until the dry run with Chrome open",
     "2026-12-27, after a sweep ran for days from a folder far behind its main branch: the log line says when the copy of tools/worktree-sweep.mjs that ran is not the one on origin's main branch as last fetched (the two blobs compared; no fetch, no write), and the owner's notice says it when that sweep also failed. Worktrees the sweep kept because it could not judge them are counted in the log line with the reason, and are a notice after three days in a row (test/worktree-sweep-report.test.ts). Not compared: the .harness.json of that folder, whose worktreeSweep list can be old too",
-    "2026-12-29, Chrome's leftovers are on. Owner in chat, about the clean-up being automatic: \"should aready be\", and about these being off: \"the fuck, this too\". The trial with the owner's own Chrome open was not made: it was closed. The tool keeps a copy that a running program uses, tested in project-harness (tools/test-sweep-leftovers.mjs). Trial, then the real run on the Mac: 6,120 sockets, 3,675 download folders and 11 copies of Chrome removed; about 1 GB came back, since the copies share their blocks with the installed app. test/worktree-sweep-leftovers.test.ts fails when the setting goes. Left: a look at the service log after the first night, and once with the owner's Chrome open"
+    "2026-12-29, Chrome's leftovers are on. Owner in chat, about the clean-up being automatic: \"should aready be\", and about these being off: \"the fuck, this too\". The trial with the owner's own Chrome open was not made: it was closed. The tool keeps a copy that a running program uses, tested in project-harness (tools/test-sweep-leftovers.mjs). Trial, then the real run on the Mac: 6,120 sockets, 3,675 download folders and 11 copies of Chrome removed; about 1 GB came back, since the copies share their blocks with the installed app. test/worktree-sweep-leftovers.test.ts fails when the setting goes. Left: a look at the service log after the first night, and once with the owner's Chrome open",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: the first nights read in the service log (what went, what stayed and why), and once more with the owner's own Chrome open"
   ],
   "dependsOn": [
     "project-harness:F-151-T03",
@@ -45,8 +46,8 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 3
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [
@@ -57,6 +58,10 @@
     {
       "pr": 3024,
       "note": "Chrome's leftovers on"
+    },
+    {
+      "pr": 3097,
+      "note": "read, planned again"
     }
   ],
   "areas": [

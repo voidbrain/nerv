@@ -61,6 +61,8 @@ import {
   type StuckReason,
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
+import type { Switches } from './config-switches.ts';
+import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
 import { waitFor, waitForNothing, type QueueStatus } from './queue-status.ts';
@@ -69,7 +71,7 @@ import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
 import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
-import { busyText, jobWaitText, prWaitText } from './job-rules.ts';
+import { busyText, jobWaitText, prWaitText, type JobWait } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
@@ -140,6 +142,8 @@ export interface QueueSupervisorDeps {
   prLimit?: number;
   /** F-239-T02: how many coding jobs may run in one repository at once (absent: 1). */
   jobsPerRepo?(): number;
+  /** F-256-T13: the limits of a day of the keepers' repairs (config.json). */
+  limits?(): Switches;
   /** F-260-T01: the check jobs that wait on GitHub in these repositories; rejects when unknown (absent: not asked). */
   waitingChecks?(repos: readonly string[]): Promise<Waiting>;
   /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
@@ -568,6 +572,7 @@ export class QueueSupervisor {
       db: deps.db,
       repos: () => deps.repos(),
       jobsPerRepo: () => deps.jobsPerRepo?.() ?? 1,
+      limits: () => deps.limits?.() ?? {},
     });
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
@@ -740,7 +745,12 @@ export class QueueSupervisor {
       const running = this.store.grants.running(queue);
       if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
       // F-164-T93: a stopped queue's job that no Stop has reached yet (the nervous side marks it once it stops it).
-      if (st.control === 'stopped' && running && !running.stopped)
+      // F-256-T13: a repair is stopped too when the owner pauses its queue, or switches the repairs off.
+      if (
+        running &&
+        !running.stopped &&
+        (st.control === 'stopped' || this.beside.unwanted(running.step, st.control === 'paused'))
+      )
         await this.deps
           .stopJob?.(queue)
           .catch(() => console.error(`${queueName(queue)} stop failed; the next pass retries.`));
@@ -2097,6 +2107,16 @@ export class QueueSupervisor {
       st.waiting = waiting;
       this.sayBusy(busyGithub, ctx.now);
       return waitFor(st, busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()), 'github-busy');
+    }
+    // F-256-T13: a repair over the limit of the day would hold the batch until tomorrow: the queue lets it go.
+    const letGo: Partial<Record<JobWait['cause'], string>> = {
+      'repair-day': NEXT_DAY,
+      'repair-off': REPAIRS_OFF,
+      'repair-held': REPAIR_HELD,
+    };
+    for (const s of next.skipped) {
+      const note = s.wait && letGo[s.wait.cause];
+      if (note) this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
     }
     st.waiting = next.waiting;
     if (uncertain && !next.step) {

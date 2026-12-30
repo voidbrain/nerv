@@ -22,6 +22,10 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
     'disk': 'normal',
     'pr-limit': 'own',
     'repo-held': 'own',
+    'at-work': 'own',
+    'repair-day': 'own',
+    'repair-off': 'own',
+    'repair-held': 'own',
     'jobs-all': 'own',
     'same-record': 'own',
     'same-area': 'own',
@@ -71,3 +75,9 @@ for (const [cause, end] of [
   test(`F-256-T18: a queue that waits for "${cause}" after an update: the update is ${end}`, async () => {
     assert.deepEqual(await afterUpdate([cause]), end === 'done' ? [] : ['back a']);
   });
+
+test('F-256-T34: a queue that stood still before the update says nothing of it; one that stands since does', async () => {
+  const get = pages(['run-failed'], 26);
+  assert.deepEqual(await lookAfter(get, { ...BEFORE, idle: 1 }), []);
+  assert.deepEqual(await lookAfter(get, { ...BEFORE, idle: 0 }), ['No queue starts anything any more.']);
+});

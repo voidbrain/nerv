@@ -2,7 +2,7 @@
  * F-192-T06: what the lander role did, as NERV keeps it. A round looks at one project's open pull requests, asks the
  * lander for those that may land and writes why each other one may not. A round, or a lander, that began and has no end
  * inside its limit is stuck: what began is written before the work and what ended after it, so nothing can say that it
- * ran without having done so. A pull request that failed is sent back for one repair; after that it is the owner's.
+ * ran without having done so. A pull request that failed is the project keeper's to repair (F-192-T05).
  * Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -12,14 +12,17 @@ import type { Found } from './keeper.ts';
 export const ROUND_LIMIT_MS = 10 * 60_000;
 /** A round is due every five minutes: with none for this long, the role does not run. */
 const LATE_MS = 60 * 60_000;
-/** How long a repair may take before the pull request is the owner's. */
-const REPAIR_MS = 24 * 60 * 60_000;
+/** How long whoever opened a pull request that failed has to repair it before the keeper does. */
+const MAKER_MS = 24 * 60 * 60_000;
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS landing_rounds(repo TEXT PRIMARY KEY, started TEXT NOT NULL, ended TEXT, error TEXT, unread TEXT, prs TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS landing_repairs(repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, asked TEXT NOT NULL, job INTEGER NOT NULL, owner TEXT, told TEXT, why TEXT NOT NULL, PRIMARY KEY(repo, pr));
 CREATE TABLE IF NOT EXISTS landing_runs(repo TEXT PRIMARY KEY, pid INTEGER, born TEXT, prs TEXT NOT NULL, started TEXT NOT NULL, due TEXT NOT NULL, ended TEXT);
 CREATE TABLE IF NOT EXISTS landing_told(id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT NOT NULL);`;
+
+/** The word of one that a lander is at. */
+export const LANDS_NOW = 'a lander lands it now';
 
 /** One open pull request after a round. */
 export interface LandingWord {
@@ -43,8 +46,8 @@ export interface LandingProject {
   /** What is wrong, in words; null when nothing is. */
   why: string | null;
   prs: KeptWord[];
-  /** The pull requests that are the owner's now. */
-  owner: { pr: number; why: string; since: string }[];
+  /** The pull requests that failed and that the project keeper has repaired. */
+  back: { pr: number; why: string; since: string }[];
   /** Merged as NERV was told, but the main branch does not hold the commit. */
   unproved: number[];
   /** The newest landings, each with its commit; `proved` once the main branch was seen to hold it. */
@@ -96,41 +99,42 @@ export class LandingRounds {
   }
 
   /**
-   * A pull request that failed or conflicts goes back once: `ask` proposes the repair to the coding job that made it, or
-   * with none (false) whoever opened it has the day for it. When the job's repair failed too, or the day is over, it is
-   * the owner's, `fresh` the first time. Once it is green it may land, as any other; it never gets a second repair.
+   * F-192-T05: a pull request that failed or conflicts goes to the project keeper, whose repair the queues take
+   * (src/keeper-repair.ts): at once when a coding job of NERV made it (`job`), else after the day its maker has for it.
+   * The column `owner` holds since when it is the keeper's.
    */
   sendBack(
     repo: string,
     pr: number,
     head: string,
     why: string,
-    ask: () => boolean,
+    job: boolean,
     now = new Date(),
-  ): { to: 'job' | 'maker' | 'owner'; fresh: boolean } {
+  ): { to: 'keeper' | 'maker'; fresh: boolean } {
     const at = now.toISOString();
-    const known = this.db
-      .prepare('SELECT head,asked,job,owner FROM landing_repairs WHERE repo=? AND pr=?')
-      .get(repo, pr) as { head: string; asked: string; job: number; owner: string | null } | undefined;
-    if (!known) {
-      const job = ask();
-      this.db
-        .prepare('INSERT INTO landing_repairs(repo,pr,head,asked,job,why) VALUES(?,?,?,?,?,?)')
-        .run(repo, pr, head, at, Number(job), why);
-      return { to: job ? 'job' : 'maker', fresh: true };
-    }
-    const inTime = !known.owner && now.getTime() - Date.parse(known.asked) < REPAIR_MS;
-    if (inTime && (known.head === head || !known.job)) return { to: known.job ? 'job' : 'maker', fresh: false };
+    const known = this.db.prepare('SELECT asked,owner FROM landing_repairs WHERE repo=? AND pr=?').get(repo, pr) as
+      { asked: string; owner: string | null } | undefined;
+    const over = !!known && now.getTime() - Date.parse(known.asked) >= MAKER_MS;
+    const since = known?.owner ?? (job || over ? at : null);
     this.db
-      .prepare('UPDATE landing_repairs SET owner=coalesce(owner,?), why=? WHERE repo=? AND pr=?')
-      .run(at, why, repo, pr);
-    return { to: 'owner', fresh: !known.owner };
+      .prepare(
+        'INSERT INTO landing_repairs(repo,pr,head,asked,job,owner,why) VALUES(?,?,?,?,?,?,?) ON CONFLICT(repo,pr) DO UPDATE SET head=excluded.head,owner=excluded.owner,why=excluded.why',
+      )
+      .run(repo, pr, head, known?.asked ?? at, Number(job), since, why);
+    return { to: since ? 'keeper' : 'maker', fresh: !known || (!!since && !known.owner) };
+  }
+
+  /** It is right again: green with no conflict, on another commit when the landing itself had sent this one back. */
+  fixed(repo: string, pr: number, head: string): void {
+    this.db
+      .prepare("DELETE FROM landing_repairs WHERE repo=? AND pr=? AND (head<>? OR why NOT LIKE 'did not land%')")
+      .run(repo, pr, head);
   }
 
   /** Those of the owner's list to tell now, each once: one notice a day, so what comes after it waits for the next. */
   owed<T extends { repo: string; pr: number }>(red: readonly T[], now = new Date()): T[] {
     const last = this.db.prepare('SELECT at FROM landing_told WHERE id=1').get() as { at: string } | undefined;
-    if (last && now.getTime() - Date.parse(last.at) < REPAIR_MS) return [];
+    if (last && now.getTime() - Date.parse(last.at) < MAKER_MS) return [];
     const mark = this.db.prepare('UPDATE landing_repairs SET told=? WHERE repo=? AND pr=? AND told IS NULL');
     const due = red.filter((r) => Number(mark.run(now.toISOString(), r.repo, r.pr).changes) === 1);
     if (due.length)
@@ -203,6 +207,8 @@ export class LandingRounds {
 
   /** Every project, with what its last round said and what is stuck, late or not proved. */
   view(now = new Date()): LandingProject[] {
+    // The lander makes its table when it is first asked for: before that nothing was landed.
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='landings'").get()) return [];
     const rounds = this.db
       .prepare('SELECT repo,started,ended,error,unread,prs FROM landing_rounds ORDER BY repo')
       .all() as {
@@ -238,9 +244,9 @@ export class LandingRounds {
         unread: r.unread,
         why: stuck ?? r.error ?? late,
         prs: JSON.parse(r.prs) as KeptWord[],
-        owner: this.db
+        back: this.db
           .prepare('SELECT pr, why, owner AS since FROM landing_repairs WHERE repo=? AND owner IS NOT NULL ORDER BY pr')
-          .all(r.repo) as unknown as LandingProject['owner'],
+          .all(r.repo) as unknown as LandingProject['back'],
         unproved: landings.filter((l) => l.proof === 'missing').map((l) => l.pr),
         landed: landings
           .filter((l) => l.proof !== 'missing')
@@ -251,7 +257,7 @@ export class LandingRounds {
   }
 }
 
-/** What the project keeper finds wrong with the landing of a project. */
+/** What the project keeper finds wrong with the lander itself, in a project. What it is landing now is no finding. */
 export function landingFindings(p: LandingProject | undefined, now = new Date()): Found[] {
   if (!p) return [];
   return [
@@ -259,19 +265,13 @@ export function landingFindings(p: LandingProject | undefined, now = new Date())
       ? [{ subject: 'landing', what: `Landing does not go on. ${p.why}`, clears: 'A round of the lander ends.' }]
       : []),
     ...p.prs
-      .filter((w) => w.lands && now.getTime() - Date.parse(w.since) > LATE_MS)
+      .filter((w) => w.lands && w.why !== LANDS_NOW && now.getTime() - Date.parse(w.since) > LATE_MS)
       .map((w) => ({
         subject: `ready #${w.pr}`,
         what: `Pull request #${w.pr} may land and has not for over an hour: ${w.why}.`,
         clears: 'It is merged.',
         since: w.since,
       })),
-    ...p.owner.map((o) => ({
-      subject: `landing #${o.pr}`,
-      what: `Pull request #${o.pr} does not land and its repair is used up: ${o.why}.`,
-      clears: 'It is merged or closed.',
-      since: o.since,
-    })),
     ...p.unproved.map((pr) => ({
       subject: `proof #${pr}`,
       what: `Pull request #${pr} was said to have landed, but the main branch does not hold its commit.`,
@@ -288,7 +288,7 @@ export function landingText(projects: readonly LandingProject[]): string {
       [
         `${p.repo}: ${p.state}${p.why ? ` (${p.why})` : ''}; last round ${p.last ?? 'none'}`,
         ...p.prs.map((w) => `  #${w.pr} ${w.lands ? 'may land' : 'waits'}: ${w.why}`),
-        ...p.owner.map((o) => `  #${o.pr} is yours since ${o.since}: ${o.why}`),
+        ...p.back.map((o) => `  #${o.pr} is the project keeper's to repair since ${o.since}: ${o.why}`),
         ...p.unproved.map((pr) => `  #${pr} was said to have landed, but the main branch does not hold it`),
         ...p.landed.map(
           (l) => `  #${l.pr} landed as ${l.commit.slice(0, 9)}, ${l.at}${l.proved ? '' : ' (main was not asked yet)'}`,

@@ -12,7 +12,8 @@
     "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisite 🧱 Bricks:F-006-T20 (an option active as soon as the list opens) met: closed, shipped in Bricks v0.22.0; NERV pins ^0.38.0",
     "2026-12-21 (Queue 1, batch 240, branch queue/q1-b240, committed, not pushed by the agent): the four models-panel comboboxes are bx-combobox with a visible label (label for inputId) and the Bricks tokens mapped to the workspace tokens; (chosen) became (valueChange); the clear-filter word (mdlClearFilter) went because bx-combobox has no clear button; bx-combobox adds an 'As listed' sort button, so mdlSortGiven was added in English and Italian; web/src/combobox.ts and its ui.ts re-export are removed. Browser tests changed by selector only (.group-head, .opt-label, .opt-hint, .popup, .sort-btn to the Bricks classes; Strongest is now the third sort button). Browser tests and axe run in CI only; not run in the job, so the PR's CI is the evidence. Visible change for the owner to accept: the option rows and sort buttons now use the Bricks look (Bricks list styling, a third sort button) rather than the old local one",
     "2026-12-22, kept implemented (closing sweep #2390): left: #2331 merged on green CI; the owner accepts the new option rows and third sort button, and B-525-T01 (the Consultant picker no longer lists Off first) lands.",
-    "2026-12-26, read on main: the step stays open. Left: Open a model list in the Models panel and accept the new option rows and the third sort button, As listed."
+    "2026-12-26, read on main: the step stays open. Left: Open a model list in the Models panel and accept the new option rows and the third sort button, As listed.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: open a model list in the Models panel: do you accept its rows and the third way to sort, As listed? Yes or no."
   ],
   "dependsOn": [
     "bricks:F-006-T20"
@@ -43,12 +44,14 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 1.5
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "areas": [
@@ -73,6 +76,10 @@
     {
       "pr": 2390,
       "note": "closing sweep 2026-12-22: kept"
+    },
+    {
+      "pr": 3096,
+      "note": "recorded"
     }
   ],
   "relates": [
@@ -84,5 +91,6 @@
   ],
   "externalMet": [
     "bricks:F-006-T20"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-130.md"
 }

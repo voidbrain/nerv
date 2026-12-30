@@ -5,6 +5,7 @@
  * program stay as they are. test/notice-italian.test.ts refuses a phrase of those parts that is not here. No Node here:
  * the page reads it too.
  */
+import { KEEPERS } from './keeper-italian.ts';
 import { exitWords } from './lander-exit.ts';
 
 type Pair = readonly [en: string, it: string];
@@ -76,7 +77,6 @@ const LANDING: readonly Pair[] = [
     '{0} pull requests do not land and are on your list:',
     '{0} pull request non vengono integrate e sono nella tua lista:',
   ],
-  ['its one repair is asked for', 'la sua unica riparazione è chiesta'],
   ['whoever opened it has a day to repair it', 'chi l’ha aperta ha un giorno per ripararla'],
   ['it is on the owner’s list', 'è nella lista del proprietario'],
   ['a check known to be unsteady runs once more', 'un controllo noto per essere instabile gira ancora una volta'],
@@ -88,10 +88,7 @@ const LANDING: readonly Pair[] = [
   ['Landing {0} ({1}) did not land: {2}.', '{0} ({1}) non è stata integrata: {2}.'],
   ['coding job {0}', 'job di codice {0}'],
   ['no coding job owns it', 'di nessun job di codice'],
-  [
-    'A follow-up card for coding job {0} waits for your approval.',
-    'Una carta per far continuare il job di codice {0} aspetta la tua approvazione.',
-  ],
+  ['A repair starts by itself.', 'Una riparazione parte da sola.'],
   ['Lander for {0} ended with nothing landed ({1}).', 'Il lander per {0} è finito senza integrare niente ({1}).'],
   [
     'Lander for {0} landed {1}; not landed: {2} ({3}).',
@@ -307,7 +304,15 @@ const ESTIMATES: readonly Pair[] = [
   ['new hours are switched off (config autoEstimate)', 'le ore nuove sono spente (config autoEstimate)'],
 ];
 
-export const PHRASES: readonly Pair[] = [...ESTIMATES, ...REVIEWS, ...LANDING, ...UPDATES, ...ROLES, ...EXITS];
+export const PHRASES: readonly Pair[] = [
+  ...ESTIMATES,
+  ...REVIEWS,
+  ...LANDING,
+  ...UPDATES,
+  ...ROLES,
+  ...KEEPERS,
+  ...EXITS,
+];
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The most words of its own first, so a phrase is not taken for a wider one. */

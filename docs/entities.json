@@ -1333,6 +1333,17 @@
       ]
     },
     {
+      "id": "health-row",
+      "what": "One line of Health: its label, tone, words and hint",
+      "truth": "Written once, in src/health-view.ts",
+      "module": "src/health-view.ts",
+      "repeats": [],
+      "file": "src/health-view.ts",
+      "names": [
+        "HealthRow"
+      ]
+    },
+    {
       "id": "health-samples",
       "what": "Local-only bounded store for process health samples (memory, CPU, event-loop delay, poll counts)",
       "truth": "Written once, in src/health-samples.ts",
@@ -1753,6 +1764,17 @@
         "Price",
         "UsageObservation",
         "UsageRecord"
+      ]
+    },
+    {
+      "id": "route-decision",
+      "what": "What the router decided for one model call: route, model and a reason code per hop",
+      "truth": "Written once, in src/route-decision.ts",
+      "module": "src/route-decision.ts",
+      "repeats": [],
+      "file": "src/route-decision.ts",
+      "names": [
+        "RouteDecision"
       ]
     },
     {
@@ -4312,6 +4334,88 @@
       "names": [
         "Drill",
         "DataFolder"
+      ]
+    },
+    {
+      "id": "finding-outcome",
+      "what": "The one outcome of each finding of the project keepers, with its proof, and its repair",
+      "truth": "NERV SQLite keeper_outcomes, keeper_repairs, keeper_tries, keeper_evidence, keeper_asks and keeper_unread (F-256-T13)",
+      "module": "src/keeper-repair.ts (KeeperRepairs), src/keeper-round.ts (KeeperRound), src/keeper-tries.ts, src/repair-evidence.ts",
+      "repeats": [],
+      "file": "src/keeper-outcome.ts",
+      "names": [
+        "OutcomeRow",
+        "Repair"
+      ]
+    },
+    {
+      "id": "finding-repairs",
+      "what": "The repairs of the keepers' findings: offered, tried, ended, stopped or kept for the owner",
+      "truth": "The same tables as finding-outcome (F-256-T13)",
+      "module": "src/keeper-repair.ts (KeeperRepairs)",
+      "repeats": [],
+      "file": "src/keeper-repair.ts",
+      "names": [
+        "KeeperRepairs"
+      ]
+    },
+    {
+      "id": "repair-evidence",
+      "what": "What NERV read for a repair before its job starts, or why there is none",
+      "truth": "NERV SQLite keeper_evidence and keeper_asks (F-256-T13)",
+      "module": "src/repair-evidence.ts (RepairEvidence), read by src/keeper-evidence.ts",
+      "repeats": [],
+      "file": "src/repair-evidence.ts",
+      "names": [
+        "RepairRead"
+      ]
+    },
+    {
+      "id": "at-work",
+      "what": "Who has a pull request or a project now: a repair, the lander, a reader or an update; and the places for model work",
+      "truth": "Read from eva_jobs, pr_reviews, landing_rounds, updater_runs and keeper_repairs; kept nowhere",
+      "module": "src/at-work.ts",
+      "repeats": [],
+      "file": "src/at-work.ts",
+      "names": [
+        "AtWork",
+        "PlacesView",
+        "Worker"
+      ]
+    },
+    {
+      "id": "repair-day",
+      "what": "What the keepers' repairs of the last 24 hours took of their limit",
+      "truth": "Worked out from the coding jobs of the repairs; kept nowhere",
+      "module": "src/repair-day.ts",
+      "repeats": [],
+      "file": "src/repair-day.ts",
+      "names": [
+        "RepairDay"
+      ]
+    },
+    {
+      "id": "config-switches",
+      "what": "The switches and limits of the keepers' repairs in config.json",
+      "truth": "config.json, read by src/config.ts",
+      "module": "src/config-switches.ts",
+      "repeats": [],
+      "file": "src/config-switches.ts",
+      "names": [
+        "RepairLimits",
+        "Switches"
+      ]
+    },
+    {
+      "id": "solution-unowned",
+      "what": "Repositories and settings that belong to no project, by name",
+      "truth": "NERV SQLite solution_unowned (F-256-T13)",
+      "module": "src/solution-look.ts (SolutionLook)",
+      "repeats": [],
+      "file": "src/solution-look.ts",
+      "names": [
+        "Unowned",
+        "SolutionLook"
       ]
     },
     {

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { KeeperRepairs } from '../src/keeper-repair.ts';
 import { KeeperStore } from '../src/keeper.ts';
 import { ROLES } from '../src/keeper-duties.ts';
 import { KeeperProofs } from '../src/keeper-proofs.ts';
@@ -33,7 +34,7 @@ const read = (
 function base(sql = '') {
   const db = new DatabaseSync(':memory:');
   new Schedules(db);
-  db.exec(`CREATE TABLE coding_runs(run_id TEXT, started TEXT, ended TEXT, state TEXT, result TEXT, head TEXT, files_changed INTEGER);
+  db.exec(`CREATE TABLE coding_runs(run_id TEXT, started TEXT, ended TEXT, state TEXT, result TEXT, head TEXT, files_changed INTEGER, tokens INTEGER);
     CREATE TABLE eva_jobs(id TEXT, started TEXT, ended TEXT, state TEXT, lock_key TEXT);
     CREATE TABLE deliveries(created TEXT, read_at TEXT);
     CREATE TABLE approvals(decision TEXT, decided TEXT, source TEXT);
@@ -92,7 +93,7 @@ test('F-256-T15: a role that writes a start and an end and does nothing is not p
   assert.equal(times.roles['project-keeper']!.next, at(12, 30).toISOString());
   // A coding job that ended well and left no change; a message nobody read.
   const idle =
-    base(`INSERT INTO coding_runs VALUES('one','${at(10).toISOString()}','${at(11).toISOString()}','completed','finished',NULL,NULL);
+    base(`INSERT INTO coding_runs(run_id,started,ended,state,result,head,files_changed) VALUES('one','${at(10).toISOString()}','${at(11).toISOString()}','completed','finished',NULL,NULL);
     INSERT INTO deliveries VALUES('${at(10).toISOString()}',NULL);`);
   for (const id of ['coding-pilots', 'misato']) assert.equal(read(idle.db).roles[id]!.result, 'unproven', id);
 });
@@ -100,7 +101,7 @@ test('F-256-T15: a role that writes a start and an end and does nothing is not p
 test('F-256-T15: a run with no end after its limit is stuck; one that did not start in its time is late', () => {
   const hung = base(
     hourly(at(12, 30), started('pending', at(9, 30))) +
-      `INSERT INTO coding_runs VALUES('hangs','${at(8).toISOString()}',NULL,'running','running',NULL,NULL),
+      `INSERT INTO coding_runs(run_id,started,ended,state,result,head,files_changed) VALUES('hangs','${at(8).toISOString()}',NULL,'running','running',NULL,NULL),
         ('ended','${at(9).toISOString()}','${at(10).toISOString()}','completed','finished','${MAIN}',3);
       INSERT INTO eva_jobs(id,started,ended,state) VALUES('hangs','${at(9).toISOString()}',NULL,'running');`,
   );
@@ -150,7 +151,7 @@ test('F-256-T15: late, stuck and not proven are told by the stall watch, which i
 
 test('F-256-T15: jobs, machines, messages and answers of the owner are read from their own records', () => {
   const { db } = base(`
-    INSERT INTO coding_runs VALUES('a','${at(4).toISOString()}','${at(5).toISOString()}','completed','finished','${MAIN}',2);
+    INSERT INTO coding_runs(run_id,started,ended,state,result,head,files_changed) VALUES('a','${at(4).toISOString()}','${at(5).toISOString()}','completed','finished','${MAIN}',2);
     INSERT INTO eva_jobs(id,started,ended,state) VALUES('a','${at(5).toISOString()}','${at(6).toISOString()}','failed');
     INSERT INTO deliveries VALUES('${at(7).toISOString()}','${at(8).toISOString()}'),('${at(9).toISOString()}',NULL);
     INSERT INTO approvals VALUES('approve','${at(3).toISOString()}','telegram'),
@@ -208,6 +209,41 @@ test('F-192-T06: the lander is done only by a commit main holds; its rounds alon
     at(9).toISOString(),
   );
   assert.deepEqual(said(), ['late', at(9).toISOString()]);
+});
+
+test('F-256-T13: the keepers are done only when each finding has its outcome, and Misato when a question was brought in a day', () => {
+  const { db, keeper } = base();
+  const repairs = new KeeperRepairs(db, keeper);
+  const wrong = { found: [{ subject: 'ci', what: 'CI on main is red.', clears: 'Green.' }] };
+  keeper.keep('alpha', { 'main-ci': wrong }, at(8), MAIN);
+  keeper.keep('alpha', { 'main-ci': wrong }, at(11), MAIN);
+  const last = (id: string) => [read(db, ['alpha']).roles[id]!.result, read(db, ['alpha']).roles[id]!.since];
+  assert.deepEqual(last('project-keeper'), ['partly', at(8).toISOString()]);
+  repairs.settle(at(11));
+  assert.equal(last('project-keeper')[0], 'found');
+  assert.equal(last('misato')[0], null);
+  const asked = new Date(at(11).getTime() - 24 * HOUR);
+  const [r] = repairs.repairs();
+  repairs.answer(r!, { outcome: 'owner', matter: 'money', question: 'May it cost 5 dollars?' }, {}, asked);
+  assert.deepEqual(last('misato'), ['late', asked.toISOString()]);
+  repairs.told(repairs.untold(), at(11));
+  assert.equal(last('misato')[0], null);
+});
+
+test('F-256-T13, F-256-T18: a finding of the updater or of the machine is not one the project keepers left open', () => {
+  const { db, keeper } = base();
+  keeper.keep('alpha', { 'main-ci': { found: [] } }, at(11), MAIN);
+  const unit = new KeeperStore<'unit-version'>(db, {
+    prefix: 'unit:',
+    looksAt: () => [{ id: 'unit-version', look: 'hourly' }],
+  });
+  unit.keep(
+    'unit:oven',
+    { 'unit-version': { found: [{ subject: 'behind', what: 'It is old.', clears: 'New.' }] } },
+    at(8),
+  );
+  new KeeperRepairs(db, keeper).settle(at(11));
+  assert.notEqual(read(db, ['alpha']).roles['project-keeper']!.result, 'partly');
 });
 
 test('F-256-T17: the planner is done when its newest proposals name something, late after three hours without any', () => {
@@ -358,4 +394,22 @@ test('F-256-T19: the keeper of the machine counts by what each reading kept; the
   store.keep('base:NERV-12', { 'machine-load': { unread: 'Silent.' } }, at(2));
   assert.equal(last().result, 'late');
   assert.deepEqual(read(db, []).roles['project-keeper'], NONE);
+});
+
+test('F-256-T13: what the keepers’ round could not read is said with its reason; after a day it is late', () => {
+  const { db, keeper } = base(
+    'CREATE TABLE keeper_unread(what TEXT PRIMARY KEY,why TEXT NOT NULL,since TEXT NOT NULL);',
+  );
+  keeper.keep('alpha', { 'main-ci': FINE }, at(11), MAIN);
+  const last = () => read(db, ['alpha']).roles['project-keeper']!;
+  assert.equal(last().result, 'done');
+  const say = (since: Date) =>
+    db
+      .prepare("INSERT OR REPLACE INTO keeper_unread VALUES('second-reader','nobody answers',?)")
+      .run(since.toISOString());
+  say(at(10));
+  assert.deepEqual([last().result, last().why, last().since], ['partly', 'nobody answers', at(10).toISOString()]);
+  const old = new Date(NOW.getTime() - 25 * HOUR);
+  say(old);
+  assert.deepEqual([last().result, last().since], ['late', old.toISOString()]);
 });

@@ -21,6 +21,7 @@ import {
 } from './keeper.ts';
 import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
+import { updaterHas } from './at-work.ts';
 import { serviceReading } from './keeper-service.ts';
 import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
@@ -28,7 +29,8 @@ import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
-import { landingFindings, LandingRounds, type LandingProject } from './landing-rounds.ts';
+import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
+import { LandingRounds } from './landing-rounds.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
@@ -118,6 +120,10 @@ async function realHours(clones: string, project: string, main: string): Promise
   return hoursReading(lines, new Date(), 'through' in said ? String(said.through) : '');
 }
 
+/** What is found while somebody has it in hand. */
+const inHand = (r: Reading, has: boolean): Reading =>
+  has && 'found' in r && r.found.length ? { found: [], held: r.found.map((f) => f.subject) } : r;
+
 const cloneUnread = (unread: string): ProjectReadings => ({
   'finding-outcomes': { unread },
   'harness-version': { unread },
@@ -170,19 +176,6 @@ const friction = () =>
     ),
   );
 
-/** F-192-T06: an idle pull request with the lander's reason, and what the lander role itself has to say. */
-export function withLanding(idle: Reading, landing: readonly LandingProject[] | undefined, project: string): Reading {
-  const said = landing?.find((p) => p.repo === project);
-  if ('unread' in idle || !said) return idle;
-  const why = (subject: string) => said.prs.find((w) => `#${w.pr}` === subject)?.why;
-  return {
-    found: [
-      ...idle.found.map((f) => (why(f.subject) ? { ...f, what: `${f.what} It waits: ${why(f.subject)}.` } : f)),
-      ...landingFindings(said),
-    ],
-  };
-}
-
 export interface KeeperSources {
   index: { liveIndexHealth(): Promise<LiveIndexHealthView>; liveIndexGaps(): Promise<LiveIndexGapsView> };
   folders: () => readonly GitFolder[];
@@ -228,22 +221,32 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
           : await approvalReading(clones, project, health.state === 'ready' ? health.projects.map((x) => x.repo) : []),
         'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
         ...(looksAt(project).some((d) => d.id === 'service-behind')
-          ? { 'service-behind': old ? { unread: old } : await serviceReading(clones, project) }
+          ? {
+              'service-behind': old
+                ? { unread: old }
+                : inHand(
+                    await serviceReading(clones, project),
+                    !!sources.db && updaterHas(sources.db(), project, now()),
+                  ),
+            }
           : {}),
         'idle-prs': await gh([
           'api',
           `repos/voidbrain/${project}/pulls?state=open&sort=updated&direction=asc&per_page=100`,
           '--jq',
-          '[.[] | {number, updated_at}]',
+          PR_FIELDS,
         ]).then(
-          (out) =>
-            withLanding(
-              idlePrReading(JSON.parse(out), now()),
-              sources.db && new LandingRounds(sources.db()).view(),
-              project,
-            ),
+          (out) => {
+            const list: unknown = JSON.parse(out);
+            const idle = idlePrReading(list, now());
+            if (!sources.db || 'unread' in idle) return idle;
+            return prReading(idle, openPrs(list, project), sources.db(), project, now());
+          },
           (e: unknown): Reading => ({ unread: `GitHub did not answer: ${reason(e)}` }),
         ),
+        landing: sources.db
+          ? landerReading(new LandingRounds(sources.db()).view(now()), project, now())
+          : { unread: 'The rounds of the lander cannot be read here.' },
         'folders-left': await folderReading(sources.folders(), project),
         ...(night ? { 'job-friction': await friction() } : {}),
       };

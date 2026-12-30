@@ -46,6 +46,7 @@ export function nervUnit(from: {
   const { commit, target, main, evaluate } = from;
   return {
     id: NERV_UNIT,
+    project: NERV_UNIT,
     name: 'NERV',
     target,
     async running() {

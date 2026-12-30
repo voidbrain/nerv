@@ -322,29 +322,11 @@ interface Opens {
                 </ng-template>
                 <ng-template #actions>
                   @if (offersSecond(w)) {
-                    <bx-button
-                      size="sm"
-                      data-testid="tm-second-screen"
-                      [ariaLabel]="t().owSecond + ' · ' + title(w)"
-                      (pressed)="popOut(w)"
-                      >{{ t().owSecond }}</bx-button
-                    >
+                    <bx-button size="sm" data-testid="tm-second-screen" [ariaLabel]="t().owSecond + ' · ' + title(w)" (pressed)="popOut(w)">{{ t().owSecond }}</bx-button>
                   } @else if (!narrow() && !own.isAway(w.id)) {
-                    <bx-icon-button
-                      icon="arrow"
-                      size="sm"
-                      data-testid="tm-own-window"
-                      [label]="t().owOpen + ' · ' + title(w)"
-                      (pressed)="popOut(w)"
-                    />
+                    <bx-icon-button icon="arrow" size="sm" data-testid="tm-own-window" [label]="t().owOpen + ' · ' + title(w)" (pressed)="popOut(w)" />
                   }
-                  <bx-icon-button
-                    icon="close"
-                    size="sm"
-                    data-testid="tm-close"
-                    [label]="t().tmClose + ' · ' + title(w)"
-                    (pressed)="closes(w.id)"
-                  />
+                  <bx-icon-button icon="close" size="sm" data-testid="tm-close" [label]="t().tmClose + ' · ' + title(w)" (pressed)="closes(w.id)" />
                 </ng-template>
                 <ng-template
                   [bxWindow]="w.id"
@@ -368,7 +350,7 @@ interface Opens {
                       (database)="opensDatabase($event)"
                     />
                   } @else if (w.show === 'file') {
-                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" (asks)="bring(w.id)" (database)="opensDatabase($event)" />
+                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [line]="fileLines()[w.id] ?? null" [window]="w.id" (asks)="bring(w.id)" (database)="opensDatabase($event)" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="text.sql" (open)="picksDatabase($event)" />
                   } @else if (w.show === 'git') {
@@ -562,6 +544,8 @@ export class TerminalsPanel {
   /** Set while terminals can be opened here: the page then gives them the wide column. */
   protected readonly on = computed(() => (this.list()?.off === null ? '' : null));
   protected readonly windows = signal<SavedWindow[]>([]);
+  /** F-216-T15: line to reveal in each file window opened from a job place; null otherwise. */
+  protected readonly fileLines = signal<Readonly<Record<string, number | null>>>({});
   protected readonly maximized = computed(() => this.windows().find((w) => w.state === 'maximized')?.id ?? null);
   protected readonly minimized = computed(() =>
     this.windows()
@@ -738,7 +722,7 @@ export class TerminalsPanel {
       const ask = opener.file();
       if (!ask) return;
       opener.file.set(null);
-      untracked(() => this.file(ask, FILES_IDS[0]!));
+      untracked(() => this.file(ask, FILES_IDS[0]!, ask.line));
     });
     showPasted(this.host, this.fresh, (id) => this.bring(id));
     const every = computed(() =>
@@ -1000,13 +984,21 @@ export class TerminalsPanel {
     return w?.path ? { place: w.folder, path: w.path } : null;
   }
   /** Shows a file in the file window of the Files window it was picked in. */
-  protected file({ place, path }: FileAt, tree: string): void {
+  protected file({ place, path }: FileAt, tree: string, line: number | null = null): void {
     const id = fileWindowOf(tree);
     const before = this.windows().find((w) => w.id === id);
+    const mark = () => this.fileLines.update((all) => ((all[id] ?? null) === line ? all : { ...all, [id]: line }));
+    const show = () => {
+      mark();
+      this.change(this.windows().map((w) => (w.id === id ? { ...w, folder: place, path } : w)));
+    };
     if (before) {
-      const show = () => this.change(this.windows().map((w) => (w.id === id ? { ...w, folder: place, path } : w)));
       if (before.folder !== place || before.path !== path) this.text.leaves(id, show);
-    } else this.put({ id, show: 'file', folder: place, path }, tree);
+      else mark();
+    } else {
+      mark();
+      this.put({ id, show: 'file', folder: place, path }, tree);
+    }
     this.bring(id);
   }
   /** F-174-T18: shows the Database window, a new one or the one that is there. */
@@ -1066,6 +1058,7 @@ export class TerminalsPanel {
     if (this.runs(id) && !(await this.ending.end(id))) return;
     this.own.clearNotice(id);
     this.note.set('');
+    this.fileLines.update((all) => (id in all ? { ...all, [id]: null } : all));
     this.change(this.windows().filter((w) => w.id !== id));
     await this.refresh();
     // What a terminal moved is known once it has ended.

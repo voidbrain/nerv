@@ -2,7 +2,7 @@
 // ends that one and starts once more. A stand-in program plays Chrome; no browser runs here.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as any, type TestContext } from 'node:test';
@@ -116,4 +116,39 @@ test('B-559-T05: a browser whose test was killed is ended by the next browser te
   } finally {
     await stopBrowser(browser);
   }
+});
+
+const PROC = '(?:\\b(?:spawn|spawnSync|execFile|execFileSync|execSync)|(?<![.\\w/])exec)\\s*\\(\\s*';
+const HEADLESS_FLAG = new RegExp(`['"]--head${'less'}['"]|--remote-debugging-${'port='}`);
+const SPAWN_CALL = /\b(?:spawn|spawnSync|execFile|execFileSync|execSync)\s*\(/;
+const SPAWN_CHROME = new RegExp(`${PROC}[^,)]*(?:CHROME_BIN|testChrome|chrom(?:e|ium))`, 'i');
+const CHROME_VAR = /\b(?:const|let|var)\s+(\w+)\s*=[^\n;]*(?:CHROME_BIN|testChrome\s*\()/g;
+
+/** True when a test file spawns CHROME_BIN or a Chrome itself. */
+function spawnsChrome(source: string): boolean {
+  if (!source.includes('child_process')) return false;
+  if (SPAWN_CHROME.test(source)) return true;
+  if (SPAWN_CALL.test(source) && HEADLESS_FLAG.test(source)) return true;
+  for (const [, name] of source.matchAll(CHROME_VAR)) {
+    if (new RegExp(`${PROC}${name}\\b`).test(source)) return true;
+  }
+  return false;
+}
+
+any('B-559-T05: no test spawns CHROME_BIN or Chrome outside test/fixtures/browser-start.ts', () => {
+  assert.equal(spawnsChrome(readFileSync('test/fixtures/browser-start.ts', 'utf8')), true);
+  const cp = "import { spawn } from 'node:child_process';\n";
+  const run = 'spawn';
+  assert.equal(spawnsChrome(`${cp}${run}(process.env.CHROME_BIN, [])`), true);
+  assert.equal(spawnsChrome(`${cp}${run}(chrome, [])`), true);
+  assert.equal(spawnsChrome(`${cp}const bin = process.env.CHROME_BIN; ${run}(bin, [])`), true);
+  assert.equal(spawnsChrome(`${cp}${run}(process.execPath, ['a.mjs'], { env: { CHROME_BIN: '' } })`), false);
+
+  // The probe starts a stand-in program that test/held-pipe.test.ts gives it as CHROME_BIN, and ends it itself.
+  const own = ['test/fixtures/browser-start.ts', 'test/fixtures/held-pipe.probe.mjs'];
+  const files = [...globSync('test/**/*.mjs'), ...globSync('test/**/*.ts')].map((f) => f.replaceAll('\\', '/'));
+  files.sort();
+  assert.ok(files.length > 50, 'test files found');
+  const offenders = files.filter((f) => !own.includes(f) && spawnsChrome(readFileSync(f, 'utf8')));
+  assert.deepEqual(offenders, [], `start Chrome through startBrowser, not directly: ${offenders.join(', ')}`);
 });

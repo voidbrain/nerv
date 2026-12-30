@@ -16,19 +16,12 @@ import { LandingPrs } from './landing-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { parsePrState } from './pr-state.ts';
 import { ghViewer, landFailure, outsideLander, readOpenPrList } from './queue-land.ts';
+import { repairsOff } from './repair-day.ts';
 import type { Store } from './store.ts';
 
 type Host = Pick<
   Store,
-  | 'db'
-  | 'home'
-  | 'lander'
-  | 'queueGrantHolds'
-  | 'assertActiveCoordinator'
-  | 'proposeFollowupCard'
-  | 'reviewGate'
-  | 'addBrief'
-  | 'stopping'
+  'db' | 'home' | 'lander' | 'queueGrantHolds' | 'assertActiveCoordinator' | 'reviewGate' | 'addBrief' | 'stopping'
 >;
 
 export class LandingService {
@@ -59,7 +52,7 @@ export class LandingService {
       flakes: this.known.flakes,
       aggregates: Object.keys(this.known.aggregates),
       rerun: (target) => this.rerunner.rerun(target),
-      repair: (jobId, prompt) => host.proposeFollowupCard(jobId, prompt),
+      repairs: () => !host.home || !repairsOff(host.db, readConfig(host.home)),
       tell: (message) => {
         const language = host.home && readConfig(host.home).language === 'it' ? 'it' : 'en';
         void host.addBrief(inLanguage(message, language), new Date(), undefined, { level: 'info' });
@@ -67,9 +60,9 @@ export class LandingService {
     }));
   }
 
-  /** A landing failed: whether its coding job was asked for the one repair. */
+  /** A landing failed: whether the project keeper has it repaired now. */
   sendBack(target: { repo: string; pr: number; head: string; why: string }, job: string): boolean {
-    return this.duty()?.back(target, job) === 'job';
+    return this.duty()?.back(target, job) === 'keeper';
   }
 
   private pushes(repo: string, base: string | undefined) {

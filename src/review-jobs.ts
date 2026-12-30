@@ -18,6 +18,7 @@ import {
   type ReviewVerdict,
 } from './pr-reviews.ts';
 import { OWN_REVIEW } from './landing-prs.ts';
+import { REVIEWS_AT_ONCE } from './at-work.ts';
 import { waitsForOwner } from './owner-answer.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
@@ -26,8 +27,6 @@ import { budgetNotice, failedNotice, keptNotice, lateNotice, manyNotice, verdict
 import { rounds } from './watch-rounds.ts';
 
 export const REVIEW_EVERY_MS = 5 * 60_000;
-/** Readers at once. */
-const AT_ONCE = 2;
 /** A commit with no check at all by now has none coming. */
 const NO_CHECKS_MS = 15 * 60_000;
 
@@ -60,6 +59,8 @@ export interface ReviewJobsDeps {
   /** Why NERV reviews nothing at all: the owner switched it off, or another base works. It ends the readers at work too. */
   off?(): string | null;
   offEveryMs?: number;
+  /** Why this pull request cannot be read now: somebody has it, or every place is taken. Null: it can. */
+  room?(repo: string, pr: number, now: Date): string | null;
   /**
    * Why no look or reader may begin now, though those at work go on: GitHub's hourly limit is nearly used up. Null: one
    * may. Asked before each look and again before each start.
@@ -348,13 +349,15 @@ export class ReviewJobs {
         ? `no model of the needed strength is left that did not build it (${row.builders.join(', ')})`
         : (barred ??
           this.held() ??
-          (this.active.size >= AT_ONCE
+          (this.active.size >= REVIEWS_AT_ONCE
             ? 'other reviews run now'
             : path
               ? null
               : 'its project is not on this computer'));
       // Last, just before the start: the owner may have switched it off while others ran.
       if (!why) why = barred = await this.barred();
+      // Nothing is awaited between this and the start, so no other worker comes in between.
+      why ??= this.deps.room?.(row.repo, row.pr, this.now()) ?? null;
       if (this.stopped) return;
       if (why) {
         reviews.waits(row.id, why);

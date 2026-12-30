@@ -20,8 +20,8 @@ import { exitWords } from './lander-exit.ts';
 import type { PrTarget } from './github-actions.ts';
 import { killChild } from './kill-child.ts';
 import { leftoverRuns, processSays } from './lander-leftover.ts';
-import { followupPrompt, landingNotice, landingOutcome, runNotice, sentBackOnHead } from './lander-words.ts';
-export { exitWords, followupPrompt, landingNotice, landingOutcome, runNotice, sentBackOnHead };
+import { landingNotice, landingOutcome, runNotice, sentBackOnHead } from './lander-words.ts';
+export { exitWords, landingNotice, landingOutcome, runNotice, sentBackOnHead };
 import { LandingRounds } from './landing-rounds.ts';
 import type { MayLand } from './may-land.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
@@ -89,6 +89,7 @@ export interface LanderDeps {
   readVerdict?(repo: string, pr: number): Promise<MayLand | null>;
   /** F-256-T18: an update of NERV waits for what runs, so no lander starts. */
   updateWaits?(): boolean;
+  taken?(repo: string, pr: number): boolean; // F-256-T13: another worker has it or its project (src/at-work.ts)
   /**
    * F-191-T11: whether NERV may land by itself (config autoLand; absent: it may). When not, no row NERV asked for starts,
    * and its lander at work is stopped as for a verdict taken back; the owner's own Land stays his act.
@@ -100,10 +101,10 @@ export interface LanderDeps {
    */
   autoRefusal?(repo: string, pr: number, head: string, by: LandingRow['asked_by']): Promise<string | null>;
   /**
-   * F-191-T12: the owner's coding.followup_job card for the coding job whose PR did not land, with a fixed prompt. True
-   * when the card was proposed; false (or a throw) leaves the notice as it was.
+   * F-192-T05: a pull request of a coding job that did not land goes to the project keeper, whose repair needs no press.
+   * True when it did; false (or a throw) leaves the notice as it was.
    */
-  proposeFollowup?(jobId: string, prompt: string, target: PrTarget & { why: string }): boolean;
+  handBack?(jobId: string, target: PrTarget & { why: string }): boolean;
   tool?: string;
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
@@ -403,17 +404,19 @@ export class Lander {
     const go = (ids: Set<number>) => (this.checks.delete(repo), this.start(repo, ids));
     const check = this.dropSentBack(repo)
       .then(go, () => go(new Set()))
-      .catch((e: unknown) => {
-        // as while config.json cannot be read: the rows wait
-        console.error(`The lander of ${repo} did not start: ${e instanceof Error ? e.message : String(e)}`);
-        this.kickLater(repo);
-      });
+      .catch((e: unknown) => this.tryLater(repo, 'did not start', e));
     this.checks.set(repo, check);
   }
 
-  private kickLater(repo: string): void {
-    later(`The lander of ${repo}`, () => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+  /** An error of its own, as while config.json cannot be read, ends no timer: the rows wait for the next run. */
+  private tryLater(repo: string, what: string, e: unknown): void {
+    console.error(`The lander of ${repo} ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    this.deps.db.prepare("UPDATE landings SET state='waiting' WHERE repo=? AND state='running'").run(repo);
+    this.kickLater(repo);
   }
+
+  private kickLater = (repo: string): void =>
+    void later(`The lander of ${repo}`, () => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
 
   /**
    * B-441-T18: a waiting PR lands only when its newest verdict is APPROVE naming its head; the rest are left out, and said.
@@ -489,8 +492,9 @@ export class Lander {
       });
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
-    // F-256-T18: while an update waits nothing new starts; the rows go on after it.
-    if (this.leftover(repo) || this.deps.updateWaits?.()) return this.kickLater(repo);
+    // F-256-T13, F-256-T18: an update that waits, a keeper's repair and a pull request being read end first.
+    const taken = waiting.some((r) => this.deps.taken?.(repo, r.pr));
+    if (this.leftover(repo) || this.deps.updateWaits?.() || taken) return this.kickLater(repo);
     const ids = waiting.map((r) => r.id);
     const mark = this.deps.db.prepare("UPDATE landings SET state='running', updated=? WHERE id=?");
     for (const id of ids) mark.run(new Date().toISOString(), id);
@@ -584,11 +588,12 @@ export class Lander {
           if (!this.stopped && 'code' in end && end.code !== 10) this.kick(repo);
         }
       };
+      const over = (e: Parameters<typeof done>[0]) => void done(e).catch((x) => this.tryLater(repo, 'broke off', x));
       // an error after the child started (a failed kill) is not its end: its exit is
       child.on('error', (e) => {
-        if (child.pid === undefined) void done({ failed: e.message.slice(0, 300) });
+        if (child.pid === undefined) over({ failed: e.message.slice(0, 300) });
       });
-      child.once('exit', (code) => void done({ code }));
+      child.once('exit', (code) => over({ code }));
     });
     this.runs.set(repo, run);
   }
@@ -719,9 +724,9 @@ export class Lander {
         if (
           job &&
           (outcome.state === 'failed' || outcome.state === 'conflict') &&
-          this.proposeFollowup({ repo, pr: r.pr, head: r.head }, job, outcome.reason)
+          this.handBack({ repo, pr: r.pr, head: r.head }, job, outcome.reason)
         )
-          notice += ` A follow-up card for coding job ${job} waits for your approval.`;
+          notice += ' A repair starts by itself.';
         if (outcome.state === 'not-ready' && !sentBackOnHead(code, outcome.reason))
           this.sayWait(repo, [r], null, notice);
         else {
@@ -735,11 +740,9 @@ export class Lander {
       this.sayEnd(repo, landed, false, runNotice(repo, code, landed, back));
   }
 
-  /** F-191-T12: the owner's follow-up card for the job whose PR did not land; a refusal leaves the notice as it was. */
-  private proposeFollowup(target: PrTarget, job: string, reason: string): boolean {
+  private handBack(target: PrTarget, job: string, why: string): boolean {
     try {
-      const prompt = followupPrompt({ repo: target.repo, pr: target.pr, reason });
-      return this.deps.proposeFollowup?.(job, prompt, { ...target, why: reason }) ?? false;
+      return this.deps.handBack?.(job, { ...target, why }) ?? false;
     } catch {
       return false;
     }

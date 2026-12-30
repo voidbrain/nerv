@@ -1,3 +1,4 @@
+import { clash } from './at-work.ts';
 import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLevel } from './notice-levels.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
@@ -60,6 +61,7 @@ import {
   type ApplyReplicationBatchOptions,
   type ReplicationBatch,
 } from './coordinator-replication.ts';
+import { checkRepairText } from './repair-push.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
@@ -103,6 +105,7 @@ import {
 import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
+import { KeeperStore } from './keeper.ts';
 import { Lander } from './lander.ts';
 import { LandingService } from './landing-service.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
@@ -404,6 +407,7 @@ export class Store {
       allowlist: () => readConfig(home).codingRepos ?? [],
       dataDir: home,
       jobsPerRepo: () => this.jobsPerRepo(),
+      limits: () => readConfig(home),
       gitSettings: (repo) => this.gitSettings?.waits(repo) ?? false,
       addOnlyFiles: () => readConfig(home).codingAddOnlyFiles ?? ADD_ONLY_FILES,
       ...(this.codingGh ? { neighbourGh: this.codingGh } : {}),
@@ -499,6 +503,7 @@ export class Store {
   prNotNamed(naming: PrNaming, error: string): void {
     this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
   }
+  publicText = (args: Record<string, unknown>): void => checkRepairText(this.db, args);
   /** B-511-T01: the PR NERV opened on a queue job's branch names that job's step. */
   jobPrOpened(branch: string, prUrl: string): void {
     const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
@@ -631,30 +636,6 @@ export class Store {
   private pushCover({ jobId, args }: CodingPrProposal) {
     const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath(repo));
     return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
-  }
-  /**
-   * F-191-T12: the owner's card (coding.followup_job, owner: true) asking the coding job whose PR did not land to fix it.
-   * One card waits per job. False when the gate gives none, and it throws for a job that cannot be asked now; nothing
-   * runs before the owner approves it.
-   */
-  proposeFollowupCard(jobId: string, prompt: string): boolean {
-    this.assertActiveCoordinator();
-    if (!this.codingJobs) return false;
-    this.codingJobs.changeable(jobId);
-    const waiting = this.db
-      .prepare(
-        `SELECT 1 FROM approvals p JOIN actions a ON a.id = p.action_id
-         WHERE p.decision IS NULL AND p.expires > ? AND a.tool = 'coding.followup_job' AND json_extract(a.args, '$.jobId') = ?`,
-      )
-      .get(new Date().toISOString(), jobId);
-    if (waiting) return true;
-    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `NERV asks: follow up coding job ${jobId}`, 'trusted');
-    const result = this.runAction(sortieId, {
-      tool: 'coding.followup_job',
-      stage: 'production',
-      args: { jobId, prompt },
-    });
-    return result.outcome === 'approval' && !!result.approvalId;
   }
   /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
@@ -906,6 +887,7 @@ export class Store {
     this.landerValue = new Lander({
       db: this.db,
       updateWaits: () => activeDrain(this.db) !== undefined,
+      taken: (repo, pr) => !!clash(this.db, { who: 'lander', repo, pr }),
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       dataDir: home,
@@ -915,8 +897,7 @@ export class Store {
       automatic: () => readConfig(home).autoLand !== false,
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
-      // F-192-T06: one repair for each pull request, then it is the owner's
-      proposeFollowup: (jobId, _prompt, target) => this.landing.sendBack(target, jobId),
+      handBack: (jobId, target) => this.landing.sendBack(target, jobId),
     });
     return this.landerValue;
   }
@@ -1173,6 +1154,7 @@ export class Store {
     this.cooking = createCookingStoreSlice(this.db);
     this.watch = new Watch(this.db, this.ledger);
     this.db.exec(STALL_NOTICES_SCHEMA);
+    new KeeperStore(this.db); // its tables, before the roles that keep their readings there start (B-444-T11)
     this.policySource = scrolls.source;
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS worker_legacy_outbox(id TEXT PRIMARY KEY,state TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_cancels(id TEXT PRIMARY KEY,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_attempts(id TEXT PRIMARY KEY,attempted TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_reconciliations(id TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL)',

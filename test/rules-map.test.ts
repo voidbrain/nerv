@@ -247,7 +247,8 @@ describe('the rules map', () => {
 
 // The first call after NERV's update of 30 December 2026 was cut: a git call for each page of twelve projects took 26 s,
 // and the server closes a request after 15.
-it('F-256-T18: a project with many pages is read with as few git calls as one with a single page', async () => {
+const posix = { skip: process.platform === 'win32' && 'the git that counts is a shell script' };
+it('F-256-T18: a project with many pages is read with as few git calls as one with a single page', posix, async () => {
   const bin = mkdtempSync(join(tmpdir(), 'nerv-rules-git-'));
   const calls = join(bin, 'calls');
   const real = execFileSync('/usr/bin/which', ['git'], { encoding: 'utf8' }).trim();

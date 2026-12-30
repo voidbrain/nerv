@@ -284,6 +284,31 @@ sleep 10
   );
 
   it(
+    'with a grace git is asked to end first, and one that does not is ended all the same',
+    { skip: process.platform === 'win32', timeout: 15_000 },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-remote-git-grace-'));
+      dirs.push(dir);
+      const [tidy, stubborn] = [join(dir, 'tidied'), join(dir, 'outlived')];
+      const run = async (body: string) => {
+        const git = scriptedGit(body);
+        try {
+          return await runRemoteGitAsync(['fetch', 'origin'], { timeoutMs: 700, graceMs: 700 });
+        } finally {
+          git.restore();
+        }
+      };
+      const asked = await run(`trap ': > ${shQuote(tidy)}; exit 1' TERM\nwhile :; do sleep 0.1; done`);
+      assert.equal(asked.timedOut, true);
+      assert.equal(existsSync(tidy), true, 'git took its files away');
+      const forced = await run(`trap '' TERM\nsleep 3\n: > ${shQuote(stubborn)}`);
+      assert.equal(forced.timedOut, true);
+      await sleep(3_000);
+      assert.equal(existsSync(stubborn), false, 'one that does not listen is ended');
+    },
+  );
+
+  it(
     'stops the detached process group when the parent process dies inside the timeout window',
     { skip: process.platform === 'win32', timeout: 15_000 },
     async () => {

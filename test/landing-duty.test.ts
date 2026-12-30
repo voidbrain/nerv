@@ -123,8 +123,8 @@ describe('F-192-T06 what lands by itself', () => {
     assert.deepEqual(w.words(), {
       1: 'its newest commit has no review yet: NERV has it read once its checks are green',
       2: 'it is a draft',
-      3: 'check failed: build; its one repair is asked for',
-      4: 'it conflicts with main; its one repair is asked for',
+      3: 'check failed: build; the project keeper has it repaired',
+      4: 'it conflicts with main; the project keeper has it repaired',
       5: 'its checks still run',
       6: 'not ours: dependabot[bot] opened it',
       7: 'it goes to feature/x, not to main',
@@ -132,7 +132,7 @@ describe('F-192-T06 what lands by itself', () => {
       9: 'no check has run on it yet',
       10: 'it waits for GitHub’s runners',
     });
-    assert.deepEqual([w.landed(), w.repairs], [[], ['job-3', 'job-4']], 'only ours are repaired');
+    assert.deepEqual([w.landed(), w.rounds.view()[0]!.back.map((b) => b.pr)], [[], [3, 4]], 'only ours are repaired');
     const calls = w.asked.length;
     await w.round();
     const again = w.asked.slice(calls).join('\n');
@@ -262,46 +262,39 @@ describe('F-192-T06 what lands by itself', () => {
   });
 });
 
-describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
+describe('F-192-T05 a failure goes to the project keeper', () => {
   const red = (n: number) => pull(n, { checks: [['build', 'completed', 'failure']] });
+  const back = (w: ReturnType<typeof world>) => w.rounds.view()[0]!.back.map((b) => [b.pr, b.why]);
 
-  it('one repair for its coding job, never a second; the owner is told once', async () => {
+  it('that of a coding job at once, with no card and no message; once it is green it is nobody’s', async () => {
     const w = world([red(1)]);
     for (let i = 0; i < 3; i++) await w.round();
-    assert.deepEqual(w.repairs, ['job-1']);
-    assert.match(w.words()[1]!, /check failed: build; its one repair is asked for/);
+    assert.match(w.words()[1]!, /check failed: build; the project keeper has it repaired/);
+    assert.deepEqual([back(w), w.said], [[[1, 'check failed: build']], []]);
     w.pulls[0]!.head = sha(11);
-    for (let i = 0; i < 3; i++) await w.round();
-    w.pulls[0]!.head = sha(12);
+    w.pulls[0]!.checks = [['build', 'completed', 'success']];
     await w.round();
-    assert.deepEqual(w.repairs, ['job-1']);
-    assert.deepEqual(w.said, ['alpha#1 does not land and is on your list: check failed: build.']);
-    assert.deepEqual(
-      w.rounds.view()[0]!.owner.map((o) => o.pr),
-      [1],
-    );
-    w.pulls[0]!.state = 'closed';
-    await w.round();
-    assert.deepEqual(w.rounds.view()[0]!.owner, []);
+    assert.deepEqual(back(w), []);
   });
 
-  it('with no coding job to ask, or a refused card, whoever opened it has a day; what is not ours is left alone', async () => {
-    const w = world(
-      [pull(1, { branch: 'feat/x', mergeable: false }), red(2), { ...red(3), by: 'dependabot[bot]' }],
-      {},
-    );
-    w.now.repairs = false;
-    await w.round();
-    w.pulls[0]!.head = sha(11);
+  it('whoever opened it in a session of his own has a day first; what is not ours is left alone', async () => {
+    const w = world([pull(1, { branch: 'feat/x', mergeable: false }), { ...red(3), by: 'dependabot[bot]' }]);
     await w.round();
     assert.deepEqual(w.words(), {
       1: 'it conflicts with main; whoever opened it has a day to repair it',
-      2: 'check failed: build; whoever opened it has a day to repair it',
       3: 'not ours: dependabot[bot] opened it',
     });
-    assert.deepEqual(w.said, []);
+    assert.deepEqual(back(w), []);
     w.db.exec("UPDATE landing_repairs SET asked='2026-12-01T00:00:00.000Z'");
     for (let i = 0; i < 2; i++) await w.round();
+    assert.deepEqual([back(w), w.said], [[[1, 'it conflicts with main']], []]);
+  });
+
+  it('with the repairs switched off it is on the owner’s list, told in one notice', async () => {
+    const w = world([pull(1, { mergeable: false }), red(2)]);
+    w.now.repairs = false;
+    for (let i = 0; i < 2; i++) await w.round();
+    assert.equal(w.words()[1], 'it conflicts with main; it is on the owner’s list');
     const list = '\nalpha#1 · it conflicts with main\nalpha#2 · check failed: build';
     assert.deepEqual(w.said, [`2 pull requests do not land and are on your list:${list}`]);
     assert.equal(
@@ -322,12 +315,10 @@ describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
       await at(0);
       w.pulls.push(red(2), red(3), red(4));
       await at(1);
-      await at(24);
+      await at(23);
       assert.deepEqual(w.said, ['alpha#1 does not land and is on your list: check failed: build.']);
-      for (let h = 25; h < 48; h++) await at(h);
-      assert.equal(w.said.length, 1, 'the others of that day wait');
       w.pulls[3]!.checks = [['build', 'completed', 'success']];
-      await at(48);
+      await at(24);
       assert.deepEqual(w.said.slice(1), [
         '2 pull requests do not land and are on your list:\nalpha#2 · check failed: build\nalpha#3 · check failed: build',
       ]);
@@ -338,18 +329,13 @@ describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
     }
   });
 
-  it('a repair that takes over a day is the owner’s', () => {
+  it('that of a coding job is the keeper’s at once, another one after the day', () => {
     const { rounds } = world([]);
     const at = (h: number) => new Date(Date.UTC(2026, 11, 30, h));
-    const back = (h: number) => rounds.sendBack('alpha', 1, sha(1), 'red', () => true, at(h));
+    const to = (pr: number, job: boolean, h: number) => rounds.sendBack('alpha', pr, sha(pr), 'red', job, at(h)).to;
     assert.deepEqual(
-      [back(0), back(23), back(25), back(26)],
-      [
-        { to: 'job', fresh: true },
-        { to: 'job', fresh: false },
-        { to: 'owner', fresh: true },
-        { to: 'owner', fresh: false },
-      ],
+      [to(1, true, 0), to(2, false, 0), to(2, false, 23), to(2, false, 25)],
+      ['keeper', 'maker', 'maker', 'keeper'],
     );
   });
 
@@ -359,7 +345,8 @@ describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
     assert.deepEqual(w.repairs, ['rerun #1']);
     assert.equal(w.words()[1], 'a check known to be unsteady runs once more');
     await w.round();
-    assert.deepEqual(w.repairs, ['rerun #1', 'rerun #1', 'job-1']);
+    assert.deepEqual(w.repairs, ['rerun #1', 'rerun #1']);
+    assert.deepEqual(back(w), [[1, 'check failed: windows']]);
   });
 });
 

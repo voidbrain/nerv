@@ -294,8 +294,8 @@ describe('F-181-T38 run row summary', () => {
   });
 });
 
-// F-181-T32 (owner 2026-12-13, "2 ok"): while a batch panel takes the right column, one line keeps the runs and the
-// queues in parallel in words: "Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C".
+// F-181-T32 (owner 2026-12-13, "2 ok"): one line keeps the runs and the queues in parallel in words. Since F-261-T01 it is the
+// line of the folded Run panel, whose title says Run: "2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C".
 describe('F-181-T32 run line', () => {
   const words = (lang: 'en' | 'it') => {
     const w = messages[lang];
@@ -304,7 +304,6 @@ describe('F-181-T32 run line', () => {
       nowOne: w.rvRunNowOne,
       later: w.rvRunLater,
       queue: w.rvQueue,
-      title: w.rvRun,
       queues: w.rvRunQueues,
       queuesOne: w.rvRunQueuesOne,
     };
@@ -312,15 +311,12 @@ describe('F-181-T32 run line', () => {
   const when = () => 'tomorrow 01:00';
   it('says the queues in parallel, then each later run', () => {
     const rows = runRows({ queues: 2, runs: [{ runner: 'claude', model: 'default', start: AT + 3_600_000 }] }, AT);
-    assert.equal(
-      runLine(rows, words('en'), when),
-      'Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Q-03',
-    );
-    assert.equal(runLine(runRows({ queues: 1 }, AT), words('en'), when), 'Run · 1 queue');
-    assert.equal(runLine(runRows({ queues: 3 }, AT), words('it'), when), 'Esecuzione · 3 code in parallelo');
+    assert.equal(runLine(rows, words('en'), when), '2 queues in parallel · Start 1 agent at tomorrow 01:00 · Q-03');
+    assert.equal(runLine(runRows({ queues: 1 }, AT), words('en'), when), '1 queue');
+    assert.equal(runLine(runRows({ queues: 3 }, AT), words('it'), when), '3 code in parallelo');
   });
   it('B-435-T02: counts only the queues not stopped', () => {
-    assert.equal(runLine(runRows({ queues: 3 }, AT), words('en'), when, new Set([3])), 'Run · 2 queues in parallel');
+    assert.equal(runLine(runRows({ queues: 3 }, AT), words('en'), when, new Set([3])), '2 queues in parallel');
   });
 });
 

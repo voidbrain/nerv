@@ -20,6 +20,7 @@ import {
   settingsRebase,
   settingsToSend,
   settingsWrites,
+  SETTINGS_WORDS,
 } from '../src/settings-view.ts';
 
 test('F-130-T03: the default schedule and the form model match live.js', () => {
@@ -179,7 +180,7 @@ test('F-130-T03 join: the policy, schedule, devices and pairing APIs give the fo
   }
 });
 
-test('F-110-T05: each setting is marked common (issuer, seq, a revoked issuer named) or this base; nothing when not linked', () => {
+test('F-110-T05/T09: settings are marked common or this base (overridden), and clear uses Bricks', () => {
   const view = {
     main: false,
     settings: {
@@ -188,15 +189,36 @@ test('F-110-T05: each setting is marked common (issuer, seq, a revoked issuer na
       timeZone: { value: 'Europe/Rome', from: 'common', issuer: 'NERV-04', seq: 2, revokedIssuer: true },
     },
   };
-  assert.equal(
-    settingSources(view, 'en'),
-    'Update schedule: common · NERV-01 · seq 3 · Daily brief: this base · Time zone: common · from revoked base NERV-04 · seq 2',
+  assert.deepEqual(settingSources(view, 'en'), [
+    {
+      key: 'updatePolicy.schedule',
+      label: 'Update schedule',
+      text: 'Update schedule: common · NERV-01 · seq 3',
+      overridden: false,
+    },
+    { key: 'brief.at', label: 'Daily brief', text: 'Daily brief: this base', overridden: true },
+    {
+      key: 'timeZone',
+      label: 'Time zone',
+      text: 'Time zone: common · from revoked base NERV-04 · seq 2',
+      overridden: false,
+    },
+  ]);
+  assert.deepEqual(
+    settingSources(view, 'it').map((s) => [s.key, s.text, s.overridden]),
+    [
+      ['updatePolicy.schedule', 'Orario aggiornamenti: comune · NERV-01 · seq 3', false],
+      ['brief.at', 'Riepilogo quotidiano: questa base', true],
+      ['timeZone', 'Fuso orario: comune · da base revocata NERV-04 · seq 2', false],
+    ],
   );
-  assert.match(
-    settingSources(view, 'it'),
-    /^Orario aggiornamenti: comune · NERV-01 · seq 3 · Riepilogo quotidiano: questa base/,
-  );
-  assert.equal(settingSources(null, 'en'), '');
+  assert.deepEqual(settingSources(null, 'en'), []);
+  assert.equal(SETTINGS_WORDS.en.cleared('Time zone'), 'Time zone: this base has no value of its own any more.');
+  assert.equal(SETTINGS_WORDS.it.cleared('Fuso orario'), 'Fuso orario: questa base non ha più un valore proprio.');
+  const i18n = readFileSync('web/src/i18n.ts', 'utf8');
+  assert.equal(i18n.match(/\bstUseCommon:/g)?.length, 2, 'stUseCommon defined in both Italian and English');
+  const panel = readFileSync('web/src/settings-panel.ts', 'utf8');
+  assert.match(panel, /<bx-button[\s\S]*data-clear-override/);
   const schedule = { mode: 'apply', checkHour: 20, applyHour: 3, quietFrom: 8, quietUntil: 23 };
   assert.deepEqual(commonWrite({ policy: { enabled: true, schedule }, schedule: { brief: 'off' } }), {
     values: { 'updatePolicy.schedule': schedule, 'brief.at': 'off' },

@@ -4,6 +4,7 @@
  * stopped. NERV itself down stays unseen here (F-256-T13). Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import type { RepairLimits } from './config-switches.ts';
 import type { DateLanguage } from './dates.ts';
 import { inClone, INDEX_CLONES } from './keeper-clones.ts';
 import { ROLES } from './keeper-duties.ts';
@@ -51,6 +52,7 @@ export function roleLine([id, result, why]: readonly string[], when: string, lan
 export async function roleTimesNow(
   db: DatabaseSync,
   projects: readonly string[],
+  limits: RepairLimits = {},
   now = new Date(),
   clones = INDEX_CLONES,
 ): Promise<RoleTimes> {
@@ -65,5 +67,5 @@ export async function roleTimesNow(
       );
     }),
   );
-  return readRoleTimes(db, { now, projects, commit: (project, sha) => known.has(`${project} ${sha}`) });
+  return readRoleTimes(db, { now, projects, limits, commit: (project, sha) => known.has(`${project} ${sha}`) });
 }

@@ -4,7 +4,7 @@ import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import { slicedPlateRefusal } from './print-answer.ts';
 import type { PeerApproval } from './peer-approval.ts';
-import type { CommonSettingsView } from './common-settings.ts';
+import type { ClearedOverride, CommonSettingsView } from './common-settings.ts';
 import type { CodingJobView } from './coding-job-view.ts';
 import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
@@ -482,7 +482,7 @@ export interface StoreApi extends ChatHistoryApi, MergeCheckApi {
   listPushSubscriptions?(): Promise<PushSubscriptionRecord[]> | PushSubscriptionRecord[];
   pushStatus?(): Promise<{ subscribed: boolean; count: number }> | { subscribed: boolean; count: number };
   inbox(): unknown | Promise<unknown>;
-  doctor(): object | Promise<object>;
+  doctor(options?: { refresh?: boolean }): object | Promise<object>;
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
   approvals(limit?: number, offset?: number): Approval[] | Promise<Approval[]>;
@@ -599,10 +599,10 @@ export interface StoreApi extends ChatHistoryApi, MergeCheckApi {
   scheduleSettings?(): ScheduleSettings | Promise<ScheduleSettings>;
   /** F-110-T04: brief time, time zone and Telegram freshness; every given field is checked before any is saved. */
   setScheduleSettings?(patch: unknown): ScheduleSettings | Promise<ScheduleSettings>;
-  /** F-110-T05: whether this base is main and where each common setting's value comes from; none when not linked. */
+  /** F-110-T05/T09: common settings view, main-base edit, and clearing one base override (none when not linked). */
   commonSettings?(): Promise<CommonSettingsView | undefined>;
-  /** F-110-T05, main base only: the owner's edit of the values every base shares, signed and pushed. */
   setCommonSettings?(values: unknown): Promise<{ seq: number; took: number }>;
+  clearCommonOverride?(key: unknown): Promise<ClearedOverride>;
   languageSettings?(): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   setLanguage?(language: unknown): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   genericPilot?(): Pilot | Promise<Pilot>;

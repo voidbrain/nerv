@@ -60,7 +60,7 @@ import {
   type ScheduleSettings,
 } from './config.ts';
 import { ApiCreditSpend, creditBackAt } from './claude-sdk-runner.ts';
-import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
+import { CommonSettingsRefused, clearBaseOverride, type CommonSettingsService } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
@@ -147,14 +147,7 @@ import type {
   LiveIndexSearchView,
   LiveIndexView,
 } from './live-index.ts';
-import {
-  proposeAreaEditFromOrigin,
-  proposeFromOrigin,
-  proposePositionsFromOrigin,
-  proposeNotesFromOrigin,
-  proposeNewRecordFromOrigin,
-  showPositionsFromOrigin,
-} from './solution-order-job.ts';
+import { offLoop } from './off-loop.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
 import { suggestRunnersFromEvidence } from './step-runner.ts';
 import { parsePositionsRequest, withOpenPins, type PositionsProposal } from './workshop-positions.ts';
@@ -204,7 +197,7 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
-import { keeperTasks, lastPlan } from './keeper-tasks.ts';
+import { keeperTasks, lastPlan, repairSteps } from './keeper-tasks.ts';
 import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
 import { rounds, ticks, watchesHere } from './watch-rounds.ts';
@@ -687,9 +680,12 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return this.healthDb!;
   }
-  private codingRepoIds = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
+  askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
+  private settings = (): Partial<ReturnType<typeof readConfig>> => (this.home ? readConfig(this.home) : {});
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, () => ownerLanguage(this.home));
+  private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
-  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds()); // F-256-T15
+  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings()); // F-256-T15
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
@@ -1296,20 +1292,23 @@ export class Runtime implements StoreApi {
       throw new Error(
         'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
       );
-    return proposeFromOrigin({ checkout, ...parseReorderRequest(input) });
+    return await offLoop('proposeFromOrigin', { checkout, ...parseReorderRequest(input) });
   }
   /** F-164-T26: the pins (B-630: the closed ones left out), area positions and area order as origin has them now. */
   async liveIndexPositions() {
-    return withOpenPins(showPositionsFromOrigin({ checkout: this.solutionCheckout() }), await this.liveIndexGraph());
+    const view = await offLoop('showPositionsFromOrigin', { checkout: this.solutionCheckout() });
+    return withOpenPins(view, await this.liveIndexGraph());
   }
   async proposePositions(input: unknown): Promise<PositionsProposal> {
-    return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposePositionsFromOrigin', { checkout, ...parsePositionsRequest(input) });
   }
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
   async proposeNotes(
     input: unknown,
   ): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }> {
-    return proposeNotesFromOrigin({ checkout: this.solutionCheckout(), ...parseNotesPrRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeNotesFromOrigin', { checkout, ...parseNotesPrRequest(input) });
   }
   /**
    * F-185-T03: a runner proposed for steps from the Gauntlet coding pack (F-155 selector, the CLI's 0.9 threshold and
@@ -1322,10 +1321,12 @@ export class Runtime implements StoreApi {
   async proposeNewRecord(
     input: unknown,
   ): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }> {
-    return proposeNewRecordFromOrigin({ checkout: this.solutionCheckout(), ...parseNewRecordRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeNewRecordFromOrigin', { checkout, ...parseNewRecordRequest(input) });
   }
   async proposeAreaEdit(input: unknown): Promise<AreaEditProposal> {
-    return proposeAreaEditFromOrigin({ checkout: this.solutionCheckout(), ...parseAreaEditRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeAreaEditFromOrigin', { checkout, ...parseAreaEditRequest(input) });
   }
   private solutionCheckout(): string {
     const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
@@ -1770,17 +1771,16 @@ export class Runtime implements StoreApi {
     return this.scheduleSettings();
   }
   private common?: CommonSettingsService;
-  /** F-110-T05: set by `serve` on a linked base; without it the settings routes write config.json as before. */
+  /** F-110-T05/T09: common settings on a linked base (without it the settings routes write config.json as before). */
   useCommonSettings(service: CommonSettingsService): void {
     this.common = service;
   }
-  async commonSettings(): Promise<CommonSettingsView | undefined> {
-    return this.common?.view();
-  }
-  async setCommonSettings(values: unknown): Promise<{ seq: number; took: number }> {
+  commonSettings = async () => this.common?.view();
+  async setCommonSettings(values: unknown) {
     if (!this.common) throw new CommonSettingsRefused(404, 'not_linked', 'this base is not on the Kaji line.');
     return this.common.change(values);
   }
+  clearCommonOverride = (k: unknown) => clearBaseOverride(this.common, k, this.home, () => this.scheduleSettings());
   /** F-110-T05: a schedule saved from this base's dashboard is its override when it differs from the one in force. */
   overrideUpdateSchedule(schedule: UpdateSchedule | undefined): void {
     if (!this.home || !this.common || !schedule) return;
@@ -2026,8 +2026,8 @@ export class Runtime implements StoreApi {
   async health() {
     return this.routesController.health();
   }
-  async doctor() {
-    return this.routesController.doctor();
+  async doctor(options?: { refresh?: boolean }) {
+    return this.routesController.doctor(options);
   }
   private healthDb?: DatabaseSync;
   /** B-111: the serving process's own connection for its health samples (the store itself lives in the nervous process). */
@@ -2263,7 +2263,7 @@ export class Runtime implements StoreApi {
     const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
     // F-252-T01: a verify queue freezes only implemented steps whose work merged.
     return readQueueNext(
-      { home: this.home, toolsProcess: () => this.toolsProcess() },
+      { home: this.home, toolsProcess: () => this.toolsProcess(), first: () => this.repairs().first() },
       q,
       queue,
       run?.steps ?? [],
@@ -2309,7 +2309,7 @@ export class Runtime implements StoreApi {
       settings: () => this.forecastSettings().get(),
       nodes: async () => {
         const view = await this.liveIndexGraph();
-        return view.state === 'ready' ? view.graph.nodes : null;
+        return view.state === 'ready' ? [...this.repairs().first(), ...view.graph.nodes] : null;
       },
       repos: () => (config()?.codingRepos ?? []).map((r) => r.id),
       queueRunner: () => config()?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
@@ -2319,7 +2319,7 @@ export class Runtime implements StoreApi {
         const n = this.stepNotes()
           .list()
           .find((x) => x.ref === ref);
-        return n && `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}`;
+        return n ? `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}` : this.repairs().note(ref);
       },
       approval: (id) =>
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
@@ -2360,6 +2360,7 @@ export class Runtime implements StoreApi {
       // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
       branchPrs: (repo, branch) => branchPrs(repo, branch),
       jobsPerRepo: () => config()?.codingJobsPerRepo ?? DEFAULT_JOBS_PER_REPO,
+      limits: this.settings,
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
       notify: (message, level) => this.notice(message, { level }),
@@ -2449,8 +2450,7 @@ export class Runtime implements StoreApi {
   private machine?: ReturnType<typeof startMachineKeeper>;
   /** F-256-T19: what the keeper of the machine last read of each base; null: it does not run here. */
   machines = () => this.machine?.keeper.view() ?? null;
-  /** F-256-T18: what brings the apps and services to main; set by src/updater-start.ts. */
-  updater?: import('./updater-role.ts').Updater;
+  updater?: import('./updater-role.ts').Updater; // F-256-T18: set by src/updater-start.ts
   watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
   async checkStalls(now = new Date()): Promise<string[]> {

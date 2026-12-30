@@ -42,6 +42,9 @@ const plan = (nodes: WorkGraphNode[], more: Partial<PlanFacts> = {}) =>
       taken: new Set(),
       worked: new Map(),
       findings: [],
+      outcomes: [],
+      repairs: [],
+      unowned: [],
       usage: [],
       ...more,
     },
@@ -75,6 +78,15 @@ const usage = (usedPercent: number): UsageProvider[] => [
     ],
   },
 ];
+const outcome = {
+  project: 'alpha',
+  kind: 'main-ci',
+  subject: 'main',
+  what: 'CI on main is red.',
+  at: LONG_AGO,
+  cleared: null,
+};
+
 test('F-256-T17: first what is broken, then what is half done, then new work, each with its reason', () => {
   const p = plan(
     [
@@ -86,18 +98,21 @@ test('F-256-T17: first what is broken, then what is half done, then new work, ea
     {
       records: [{ id: 'alpha:F-002', steps: 2, stepsDone: 1 }],
       worked: new Map([['alpha:F-003-T01', '2030-03-09T10:00:00Z']]),
+      repairs: [{ n: 1, repo: 'alpha', state: 'open' } as never],
+      outcomes: [{ ...outcome, outcome: 'repair', repair: 1 } as never],
     },
   );
   assert.deepEqual(
     p.next.map((l) => [l.why, l.step ?? l.title]),
     [
+      ['repair', 'CI on main is red.'],
       ['bug', 'alpha:B-001-T01'],
       ['begun', 'alpha:F-003-T01'],
       ['record', 'alpha:F-002-T02'],
       ['new', 'alpha:F-001-T01'],
     ],
   );
-  assert.deepEqual([p.next[2]!.n, p.next[2]!.of], [1, 2]);
+  assert.deepEqual([p.next[3]!.n, p.next[3]!.of], [1, 2]);
 });
 
 test('F-256-T17: the areas keep the owner’s order; small steps go first only inside one, when little is left', () => {
@@ -152,16 +167,23 @@ test('F-256-T17: waits that are over, holders nobody works on, what stood still 
           since: LONG_AGO,
         },
       ] as never,
+      outcomes: [{ ...outcome, outcome: 'stopped', repair: 1 } as never],
+      unowned: [
+        { kind: 'repository', name: 'stray', since: LONG_AGO, told: null },
+        { kind: 'setting', name: 'x.plist', since: LONG_AGO, told: null },
+      ],
     },
   );
   assert.deepEqual(
     p.look.map((l) => [l.why, l.step ?? l.title, l.n]),
     [
+      ['stopped', 'CI on main is red.', undefined],
       ['wait-over', 'alpha:F-005-T01', undefined],
       ['still', 'alpha:F-003-T01', undefined],
       ['waits-for-owner', 'alpha:F-001-T01', 2],
       ['waits-for-nobody', 'alpha:F-002-T01', 1],
       ['approval', 'A yes (docs/x.md)', undefined],
+      ['repository', 'stray', undefined],
     ],
   );
 });

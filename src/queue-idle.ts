@@ -16,6 +16,14 @@ export type QueueCause =
   // F-256-T18: GitHub did not say which steps are taken: nothing starts on a guess.
   | 'github-unread'
   | 'repo-held'
+  // F-256-T13: the lander, a reader or an update has what the repair is for.
+  | 'at-work'
+  // F-256-T13: the repairs of the last 24 hours reached their limit.
+  | 'repair-day'
+  // F-256-T13: the repairs are switched off, or the keepers' look is paused.
+  | 'repair-off'
+  // F-256-T13: somebody has what the repair is for in hand.
+  | 'repair-held'
   // F-239-T06: five coding jobs run over all repositories.
   | 'jobs-all'
   // F-239-T02: a job of the same record or area, or one that changes the same file, runs in the repository.
@@ -153,6 +161,10 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   'github-busy': 'normal',
   'github-unread': 'normal',
   'repo-held': 'own',
+  'at-work': 'own',
+  'repair-day': 'own',
+  'repair-off': 'own',
+  'repair-held': 'own',
   'jobs-all': 'own',
   'same-record': 'own',
   'same-area': 'own',
@@ -203,7 +215,11 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'github-busy': 'starts again by itself once fewer checks wait',
     'github-unread': 'asks GitHub again every minute and goes on by itself once it answers',
     'repo-held': 'starts once a job or the lander of the repository ends',
-    'jobs-all': 'starts by itself once one of the running coding jobs ends',
+    'at-work': 'starts by itself once that work ends',
+    'repair-day': 'the queue lets it go, and it comes back by itself the next day',
+    'repair-off': 'the queue lets it go; it comes back when the repairs are on again',
+    'repair-held': 'the queue lets it go; it comes back when nobody has it in hand',
+    'jobs-all': 'starts by itself once a running coding job or review ends',
     'same-record': "starts once the record's running job ends",
     'same-area': "starts once the area's running job ends",
     'file-overlap': 'starts once the job that changes the same file ends',
@@ -247,7 +263,11 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'github-busy': 'riparte da sola quando i controlli in attesa calano',
     'github-unread': 'chiede di nuovo a GitHub ogni minuto e riparte da sola quando risponde',
     'repo-held': 'avvia quando un job o il lander del repository finisce',
-    'jobs-all': 'parte da sola quando uno dei job di codice in corso finisce',
+    'at-work': 'parte da sola quando quel lavoro finisce',
+    'repair-day': 'la coda la lascia, e torna da sola il giorno dopo',
+    'repair-off': 'la coda la lascia; torna quando le riparazioni sono di nuovo accese',
+    'repair-held': 'la coda la lascia; torna quando nessuno ci lavora più',
+    'jobs-all': 'parte da sola quando un job di codice o una revisione finisce',
     'same-record': 'avvia quando il job in corso dello stesso record finisce',
     'same-area': 'avvia quando il job in corso della stessa area finisce',
     'file-overlap': 'avvia quando il job che cambia lo stesso file finisce',
