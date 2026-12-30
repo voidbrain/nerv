@@ -9,7 +9,8 @@
     "`nerv tools grant blueprints/bom_check` on NERV-01 says it is granted as a read (Pattern Green), EVA-00. Checked in the code (src/cli-commands.ts), not run.",
     "In a new conversation \"Cosa manca ancora per completare l'AOS 5 v5.1?\" is answered with no card: each missing part with needed and owned counts, or nothing missing; what is missing also reaches the inbox once (F-159-T07).",
     "Assumed, not checked: the server is registered on NERV-01 as `blueprints` with FPVBuddy's address. The page says what to send back when it is not.",
-    "2026-12-23 (owner-step check): F-159-T10 is done in the same sitting, right after this one"
+    "2026-12-23 (owner-step check): F-159-T10 is done in the same sitting, right after this one",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-terminal; its result is recorded here from that one answer. The steps themselves: docs/acceptance/owner-sessions-2026-12-23.md#read-tools"
   ],
   "dependsOn": [
     "F-159-T06",
@@ -56,10 +57,14 @@
     {
       "pr": 2516,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [
     "assistant-skills"
   ],
-  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#read-tools"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-terminal"
 }

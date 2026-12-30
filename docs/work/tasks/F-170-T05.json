@@ -6,7 +6,8 @@
   "goal": "The forecast helps real planning",
   "status": "planned",
   "acceptance": [
-    "The owner plans one owner check session and reads the week view; recorded"
+    "The owner plans one owner check session and reads the week view; recorded",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-morning; its result is recorded here from that one answer. The steps themselves: docs/acceptance/forecast-and-agenda.md"
   ],
   "dependsOn": [
     "F-170-T03",
@@ -45,10 +46,14 @@
     {
       "pr": 940,
       "note": "plan"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [
     "workshop-and-planning"
   ],
-  "ownerLink": "docs/acceptance/forecast-and-agenda.md"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-morning"
 }

@@ -15,7 +15,8 @@
   "privacy": "Neutral voice and skill fixtures only in git; real recordings, transcripts and memories remain private.",
   "acceptance": [
     "Voice corpus evaluation run and report",
-    "2026-12-21 (owner-step triage): kept as the owner's: the corpus measures real speech through the Mac's microphone, which an agent cannot give; category night-run corrected to owner-check (it is a 20-minute daytime procedure). The text baseline and the report are the agent's, in F-007-T10"
+    "2026-12-21 (owner-step triage): kept as the owner's: the corpus measures real speech through the Mac's microphone, which an agent cannot give; category night-run corrected to owner-check (it is a 20-minute daytime procedure). The text baseline and the report are the agent's, in F-007-T10",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-mac-app; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f007-t05-voice-corpus-procedure.md"
   ],
   "dependsOn": [
     "F-007-T04"
@@ -47,7 +48,7 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "ownerLink": "docs/acceptance/f007-t05-voice-corpus-procedure.md",
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-mac-app",
   "areas": [
     "voice"
   ],
@@ -55,6 +56,10 @@
     {
       "pr": 2284,
       "note": "owner-step triage"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ]
 }

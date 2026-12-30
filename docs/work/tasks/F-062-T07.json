@@ -6,7 +6,8 @@
   "goal": "A real encrypted off-host copy restores into a new folder within the agreed bounds, with identities, grants, reminders and checkpoints intact",
   "status": "ready",
   "acceptance": [
-    "Steps 3–5 of the procedure pasted back: a copy exists, restore within 1 h, equal counts on every table"
+    "Steps 3–5 of the procedure pasted back: a copy exists, restore within 1 h, equal counts on every table",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-terminal; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f062-t07-restore-drill.md"
   ],
   "dependsOn": [
     "F-062-T04",
@@ -40,8 +41,13 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "ownerLink": "docs/acceptance/f062-t07-restore-drill.md",
-  "prs": [],
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-terminal",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

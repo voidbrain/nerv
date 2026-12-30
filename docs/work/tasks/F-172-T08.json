@@ -6,7 +6,8 @@
   "goal": "The agent can capture loopback traffic without sudo",
   "status": "planned",
   "acceptance": [
-    "Owner, on NERV-01, in Terminal: `brew install --cask wireshark-chmodbpf` (asks for your admin password), then log out and in. Expected: `id -Gn | tr ' ' '\\n' | grep access_bpf` prints access_bpf, and `tcpdump -i lo0 -c 1` captures one packet without sudo; reply ok. This is your approval for F-172-T06's capture"
+    "Owner, on NERV-01, in Terminal: `brew install --cask wireshark-chmodbpf` (asks for your admin password), then log out and in. Expected: `id -Gn | tr ' ' '\\n' | grep access_bpf` prints access_bpf, and `tcpdump -i lo0 -c 1` captures one packet without sudo; reply ok. This is your approval for F-172-T06's capture",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-terminal; its result is recorded here from that one answer. The steps themselves: docs/work/records/F-172.md"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,14 @@
     {
       "pr": 2284,
       "note": "owner-step triage"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [
     "security"
   ],
-  "ownerLink": "docs/work/records/F-172.md"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-terminal"
 }

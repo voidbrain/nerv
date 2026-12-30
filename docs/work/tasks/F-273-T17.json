@@ -7,10 +7,12 @@
   "status": "planned",
   "acceptance": [
     "For each provider with an API key in NERV the agent gives the page to open and the steps; the owner sets a limit of his choice there and turns off automatic top-up",
-    "Only that it is set, and the date, is written here: no amount of the account, no key"
+    "Only that it is set, and the date, is written here: no amount of the account, no key",
+    "2026-12-30: it waits for the review of the later part (F-273-T18), because only that part spends more, and no key can spend today; the agent then writes the page with the steps"
   ],
   "dependsOn": [
-    "F-273-T03"
+    "F-273-T03",
+    "F-273-T18"
   ],
   "resources": [
     "docs/decisions/usage-levels.md"
@@ -35,7 +37,12 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

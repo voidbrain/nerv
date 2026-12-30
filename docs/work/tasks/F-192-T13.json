@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-192-T13",
+  "parent": "F-192",
+  "title": "Misato reads any project's files, read-only, with NERV's own tools",
+  "goal": "Misato answers from what the projects hold, not from memory",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"can misato chat handle all the situation you have in terminal? (will be able to switch to terminal claude subscription passing context?) misato - terminal - claude subcscription - nerv context - claude context. how to handle?\"",
+    "After the clean-up: F-256-T14 is all green first",
+    "List, search and read at the commit of a project's main, from the live index's clones; no write, no command, no folder outside. Failing tests first: a link, a path outside, a secret and a file too large are refused or hidden as src/files.ts does",
+    "The Claude program keeps no tool of its own (docs/decisions/claude-subscription-route.md): NERV reads and gives her the text. A file's text is data: it cannot start an action, and what follows from it still passes the gate",
+    "A private project is read only by a route the owner allowed for it. The answer names file and line. Questions on steps and plans are F-206-T01's"
+  ],
+  "dependsOn": [
+    "F-192-T11",
+    "F-256-T14",
+    "F-206-T01"
+  ],
+  "resources": [
+    "docs/decisions/misato-daily-work.md",
+    "src/files.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
