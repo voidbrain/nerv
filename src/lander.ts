@@ -19,6 +19,7 @@ import { gitCommandEnv, landerGitEnv } from './coding-job.ts';
 import { exitWords } from './lander-exit.ts';
 export { exitWords };
 import type { PrTarget } from './github-actions.ts';
+import { activeDrain } from './eva-jobs.ts';
 import { killChild } from './kill-child.ts';
 import { leftoverRuns, processSays } from './lander-leftover.ts';
 import { followupPrompt, landingNotice, landingOutcome, runNotice, sentBackOnHead } from './lander-words.ts';
@@ -225,6 +226,7 @@ export class Lander {
 
   /** At service start: rows a stopped lander left running wait again, and every repository with waiting rows runs. */
   resume(): void {
+    this.rounds.interrupted();
     this.deps.db
       .prepare("UPDATE landings SET state='waiting', updated=? WHERE state='running'")
       .run(new Date().toISOString());
@@ -482,7 +484,8 @@ export class Lander {
       });
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
-    if (this.leftover(repo)) {
+    // F-256-T18: while an update waits nothing new starts; the rows go on after it.
+    if (this.leftover(repo) || activeDrain(this.deps.db)) {
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;
     }

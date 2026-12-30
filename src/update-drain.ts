@@ -9,7 +9,7 @@ import {
   drainFor,
   drainStopped,
   drainUpdating,
-  liveRunningJobs,
+  drainWaitsFor,
   requestDrain,
 } from './eva-jobs.ts';
 import { unfinishedActions } from './ledger-queries.ts';
@@ -219,7 +219,7 @@ async function wait(
   for (;;) {
     const state = using(open, (db) => ({
       mine: activeDrain(db)?.owner === process.pid,
-      jobs: liveRunningJobs(db),
+      jobs: drainWaitsFor(db),
     }));
     if (!state.mine) return cancelled(reason);
     if (!state.jobs.length) {
@@ -352,7 +352,7 @@ async function actionsEnded(
             if (last.phase === 'jobs')
               return [
                 agentJobsRunning(
-                  using(open, liveRunningJobs).map((j) => j.id),
+                  using(open, drainWaitsFor).map((j) => j.id),
                   language,
                 ),
               ];

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { liveHelpers } from './live-helpers.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { redactOutput } from './coding-job-output.ts';
 import type { Ledger } from './ledger.ts';
@@ -164,6 +165,9 @@ export function liveRunningJobs(db: DatabaseSync): { id: string; started: string
     .map((r) => ({ id: r.id, started: r.started }));
 }
 
+/** What a drain waits for: the coding jobs, and the landers and reviews at work. */
+export const drainWaitsFor = (db: DatabaseSync) => [...liveRunningJobs(db), ...liveHelpers(db)];
+
 /**
  * The wait is over when no job runs: read and marked in one write transaction, so a cancel lands either before (the
  * update stops) or after (it is refused). True when this owner's drain moved on to updating.
@@ -171,7 +175,7 @@ export function liveRunningJobs(db: DatabaseSync): { id: string; started: string
 export function drainUpdating(db: DatabaseSync, owner = process.pid, now = new Date()): 'updating' | 'jobs' | 'gone' {
   return transaction(db, () => {
     if (activeDrain(db)?.owner !== owner) return 'gone';
-    if (liveRunningJobs(db).length) return 'jobs';
+    if (drainWaitsFor(db).length) return 'jobs';
     db.prepare('UPDATE eva_drain SET phase=? WHERE owner=?').run('updating ' + now.toISOString(), owner);
     return 'updating';
   });

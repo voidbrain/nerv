@@ -4428,6 +4428,60 @@
       "names": [
         "MayLand"
       ]
+    },
+    {
+      "id": "keeper-looks-view",
+      "what": "How a look of the machine's keeper and the version of an app or service are shown on the Health card",
+      "truth": "Worked out by src/keeper-proofs.ts and src/updater-role.ts from their records",
+      "module": "src/looks-view.ts",
+      "repeats": [],
+      "proposal": "Keep: free of Node imports, so the server and the page share it.",
+      "file": "src/looks-view.ts",
+      "names": [
+        "LookState",
+        "LookView",
+        "MachineView",
+        "RunState",
+        "UpdateRun",
+        "UnitView"
+      ]
+    },
+    {
+      "id": "keeper-proofs",
+      "what": "The hourly look of a keeper with its recorded proof",
+      "truth": "NERV SQLite, the readings each look leaves (F-256-T19)",
+      "module": "src/keeper-proofs.ts",
+      "repeats": [],
+      "proposal": "Keep: the machine's keeper and the updater prove their looks alike.",
+      "file": "src/keeper-proofs.ts",
+      "names": [
+        "HourlyLook",
+        "KeeperProofs"
+      ]
+    },
+    {
+      "id": "queue-sweeps",
+      "what": "What a queue may clear away, and when it last did",
+      "truth": "src/queue-sweeps.ts",
+      "module": "src/queue-sweeps.ts",
+      "repeats": [],
+      "proposal": "Keep: the disk keeper and the queue supervisor share it.",
+      "file": "src/queue-sweeps.ts",
+      "names": [
+        "Sweeps"
+      ]
+    },
+    {
+      "id": "newest-green",
+      "what": "The newest commit of main whose checks passed",
+      "truth": "GitHub runs of main, read by src/update-green.ts",
+      "module": "src/update-green.ts",
+      "repeats": [],
+      "proposal": "Keep: NERV's own update and the updater read alike.",
+      "file": "src/update-green.ts",
+      "names": [
+        "NewestGreen"
+      ]
     }
   ],
   "overlaps": [
