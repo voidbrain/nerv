@@ -4,10 +4,11 @@
   "parent": "B-270",
   "title": "Live check: the next nerv update leaves the service running",
   "goal": "Live check: the next nerv update leaves the service running",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The next nerv update after #1373 (train #1394) completes with io.nerv.agent running and no unresolved lifecycle fence; evidence is nerv doctor's revision and the lifecycle log line",
-    "Read only; waits for an agent allowed to read the live service (queue agents may not, 2026-12-09 queue rules)"
+    "Read only; waits for an agent allowed to read the live service (queue agents may not, 2026-12-09 queue rules)",
+    "2026-12-30, closed: read only on NERV-01: the update log holds many completed updates since the fix, the newest of 2026-12-30; that day nerv doctor names revision 43219cbef as running, installed and checked out, and io.nerv.agent runs. No open lifecycle fence. The test that keeps the repair: test/lifecycle-stop-descendants.test.ts"
   ],
   "dependsOn": [
     "B-270-T01"
@@ -27,13 +28,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0.25
   },
   "category": "research",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
