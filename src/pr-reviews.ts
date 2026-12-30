@@ -191,6 +191,11 @@ export class PrReviews {
     this.db.prepare("UPDATE pr_reviews SET state='gone' WHERE id=? AND state IN ('waiting','running')").run(id);
   }
 
+  /** What a review that has its verdict still waits for. */
+  notes(id: number, note: string | null): void {
+    this.db.prepare("UPDATE pr_reviews SET note=? WHERE id=? AND state IN ('approved','changes')").run(note, id);
+  }
+
   mark(id: number, what: 'posted' | 'shown', now: Date): void {
     this.db.prepare(`UPDATE pr_reviews SET ${what}=? WHERE id=?`).run(now.toISOString(), id);
   }
