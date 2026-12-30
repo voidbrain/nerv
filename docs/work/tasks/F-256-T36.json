@@ -22,7 +22,8 @@
     "Found by a fresh reader of the joined roles, 2026-12-30, and on main too: the end of a lander's process is handled with no catch, so a config.json that cannot be read at that moment ends the scheduler",
     "The error is caught and logged with the project's name, and the lander's next round goes on",
     "Failing test first: a lander ends while its settings cannot be read",
-    "2026-12-30, built, test first: test/lander-off.test.ts"
+    "2026-12-30, built, test first: test/lander-off.test.ts",
+    "2026-12-30, verified on main: src/lander.ts:591 catches the end of the lander and calls tryLater (src/lander.ts:412), which logs with the project's name and kicks the next round; test/lander-off.test.ts, \"F-256-T36\", passes. Nothing is left to check."
   ],
   "dependsOn": [
     "F-192-T06"
@@ -43,6 +44,10 @@
     {
       "pr": 3114,
       "note": "built"
+    },
+    {
+      "pr": 3172,
+      "note": "opened by NERV from coding/f-256-t36-c8653017"
     }
   ]
 }
