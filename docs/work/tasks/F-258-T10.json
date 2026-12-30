@@ -42,6 +42,7 @@
     "2026-12-30, after the same reader: the hours of a step are compared as data, all five fields; estimate:actuals --write for more than five steps needs a reader too. Before the first real write of hours: F-258-T11 and F-258-T12",
     "2026-12-30, built, test first: NERV starts the weekly run itself, on Monday, in plain code (src/estimator.ts, tools/estimate-weekly.mjs). It keeps the proposal as its dated proof, made from commits that must exist, and opens a pull request with the numbers for each project without a doubt; any doubt keeps the hours back and the owner reads why. The first new hours of a project are never written by it. Late, stuck, failed or not proven is told",
     "2026-12-30: the line on the page and the proposal count the same steps now. They were 72 h apart: 71 h of the owner's own steps were in the line, which speaks of the agents' working time, and four hardware steps of the owner were in the proposal",
+    "2026-12-30: a weekly run says done only when it read everything. The running live index that does not send the hours before yet: partly, and it waits for the restart. GitHub or the clone of a project not read: partly, with the project's name. The live index not read at all: failed (test/estimator.test.ts, test/estimate-weekly.test.mjs)",
     "Left: the harness that accepts steps of 0.05 h (project-harness:B-237) in every project, the restart of the live index after coordinator:B-053-T03, on the owner's word, then the first checked write, which a person starts"
   ],
   "dependsOn": [

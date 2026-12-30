@@ -120,7 +120,7 @@ test('F-258-T10: a run that could not read everything never says done, and says 
     [
       { projects: [{ ...week(START).projects[0]!, pr: null, doubt: 'failed', why: 'no network' }] },
       /^Not finished in relay: no network/,
-      /^Non finito in relay: no network/,
+      /^Non finito in relay: nessuna rete/,
     ],
   ];
   for (const [more, en, it] of cases) {

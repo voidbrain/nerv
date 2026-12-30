@@ -4,7 +4,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { LastDone } from './role-times.ts';
-import type { WeekRun } from './week-run.ts';
+import { notRead, type WeekRun } from './week-run.ts';
 
 const HOUR = 3_600_000;
 
@@ -52,6 +52,8 @@ export function estimateState(
   const made = Object.entries(run.commits);
   const proven = made.length > 0 && made.every(([project, sha]) => commit(project, sha));
   const found = run.projects.filter((p) => p.doubt).length;
-  const result = proven ? (found ? 'found' : 'done') : 'unproven';
-  return { at, next, result, read: run.projects.length, found, since: at };
+  const why = notRead(run);
+  const unread = run.projects.filter((p) => p.doubt === 'failed').length;
+  const result = !proven ? 'unproven' : why ? 'partly' : found ? 'found' : 'done';
+  return { at, next, result, read: run.projects.length - unread, unread, found, since: at, ...(why ? { why } : {}) };
 }

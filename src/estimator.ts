@@ -12,9 +12,10 @@ import { promisify } from 'node:util';
 import { databasePath, ownerLanguage, readConfig } from './config.ts';
 import { formatDate } from './dates.ts';
 import { ESTIMATOR_SCHEDULE } from './estimate-state.ts';
+import { inLanguage } from './notice-italian.ts';
 import { ESTIMATOR_CHECK, Schedules } from './schedules.ts';
 import { gitCommandEnv } from './tool-path.ts';
-import type { WeekRun } from './week-run.ts';
+import { notRead, type WeekRun } from './week-run.ts';
 
 /** Monday, before the owner's day; a Mac that sleeps then does it when it wakes. */
 const WHEN = { weekly: { days: [1], time: '05:40' } };
@@ -58,8 +59,10 @@ export class Estimator {
       keep(null, (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200));
     }
     // Ended whatever happens: one left open would open its pull requests again.
-    for (const r of due) this.schedules.finishRun(ESTIMATOR_SCHEDULE, r.slot, run ? 'done' : 'failed');
-    if (run?.projects.some((p) => p.pr || p.doubt)) await this.tell(run);
+    const missing = run && notRead(run);
+    const state = !run ? 'failed' : missing ? 'interrupted' : 'done';
+    for (const r of due) this.schedules.finishRun(ESTIMATOR_SCHEDULE, r.slot, state);
+    if (run && (missing || run.projects.some((p) => p.pr || p.doubt))) await this.tell(run);
   }
 }
 
@@ -108,6 +111,7 @@ export function weekText(run: WeekRun, language: 'en' | 'it'): string {
     ].join(' ');
   return [
     w.head.replace('{day}', day).replace('{n}', String(run.samples)),
+    ...(run.index ? [] : [inLanguage(notRead(run)!, language)]),
     ...run.projects.filter((p) => p.pr || p.doubt).map(said),
   ].join('\n');
 }
