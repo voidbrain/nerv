@@ -1,0 +1,237 @@
+/** B-647-T06: what a path printed in a terminal opens, a picture's bytes, and an HTML file as a page. All of it invented. */
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { hostname, tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { FilePages } from '../src/file-page.ts';
+import { filesApart, FilesRefused, type FileRoots } from '../src/files.ts';
+import type { FileLinked } from '../src/files-view.ts';
+import { linkTargets, MAX_PICTURE } from '../src/linked-files.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+import { Terminals } from '../src/terminals.ts';
+
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+
+function mac(t: TestContext) {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'nerv-linked-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const home = join(root, 'home');
+  const put = (path: string, text: string | Buffer = 'invented') => {
+    const at = join(root, path);
+    mkdirSync(dirname(at), { recursive: true });
+    writeFileSync(at, text);
+    return at;
+  };
+  put('home/code/relay/docs/plan.md');
+  put('home/code/relay.worktrees/fix/docs/plan.md');
+  put('home/code/previews/rules map/index.html', '<h1>Rules</h1>');
+  put('home/.nerv/token');
+  put('home/.ssh/config');
+  put('home/code/relay/.env');
+  put('home/code/relay/server.pem');
+  put('outside/a.md');
+  const roots: FileRoots = {
+    home,
+    projects: [
+      { id: 'relay', label: 'relay', path: join(home, 'code/relay') },
+      { id: 'relay/fix', label: 'relay · fix', path: join(home, 'code/relay.worktrees/fix') },
+    ],
+    denied: [join(home, '.nerv')],
+  };
+  const find = (...targets: (string | { target: string; line: number })[]) =>
+    filesApart('find', roots, {
+      place: 'home',
+      path: '',
+      targets: linkTargets(targets.map((x) => (typeof x === 'string' ? { target: x } : x))),
+    }) as Promise<FileLinked>;
+  return { root, home, put, roots, find };
+}
+const refused = (code: FilesRefused['code']) => (e: unknown) => e instanceof FilesRefused && e.code === code;
+
+test('a printed path is found in the innermost project around it, else under home', async (t) => {
+  const { home, find } = mac(t);
+  assert.deepEqual(await find({ target: join(home, 'code/relay/docs/plan.md'), line: 12 }), {
+    place: 'project:relay',
+    path: 'docs/plan.md',
+    kind: 'file',
+    line: 12,
+  });
+  assert.deepEqual(await find('~/code/relay.worktrees/fix/docs/../docs/plan.md'), {
+    place: 'project:relay/fix',
+    path: 'docs/plan.md',
+    kind: 'file',
+  });
+  const page = { place: 'home', path: 'code/previews/rules map/index.html', kind: 'file' };
+  for (const host of ['', 'localhost', hostname()])
+    assert.deepEqual(await find(`file://${host}${home}/code/previews/rules%20map/index.html#two`), page, host);
+  assert.deepEqual(await find(`${home}/code/previews/`), { place: 'home', path: 'code/previews', kind: 'folder' });
+  assert.deepEqual(await find(join(home, 'code/relay')), { place: 'project:relay', path: '', kind: 'folder' });
+});
+
+test('a link in a file starts at that file, and leaves its folder by the same rules', async (t) => {
+  const { roots } = mac(t);
+  const from = { place: 'project:relay', path: 'docs/plan.md' };
+  const find = (target: string) =>
+    filesApart('find', roots, { place: 'home', path: '', targets: [{ target }], from }) as Promise<FileLinked>;
+  assert.deepEqual(await find('../../previews/rules map/index.html'), {
+    place: 'home',
+    path: 'code/previews/rules map/index.html',
+    kind: 'file',
+  });
+  assert.equal((await find('plan.md')).path, 'docs/plan.md');
+  for (const target of ['../.env', '../../../.ssh/config', '../../../../outside/a.md'])
+    await assert.rejects(find(target), refused('not-shown'), target);
+});
+
+test('of several readings the first that is there counts', async (t) => {
+  const { home, find } = mac(t);
+  const plan = join(home, 'code/relay/docs/plan.md');
+  assert.equal((await find(`${plan}See`, plan, join(home, 'code'))).path, 'docs/plan.md');
+  await assert.rejects(find(`${plan}See`, '/relay/docs/plan.md'), refused('gone'));
+});
+
+test('what the tree hides stays closed, whatever a program prints', async (t) => {
+  const { root, home, find } = mac(t);
+  symlinkSync(join(root, 'outside'), join(home, 'code/way-out'));
+  for (const target of [
+    join(home, '.nerv/token'),
+    '~/.ssh/config',
+    '~/.ssh/none',
+    '~/code/relay/.env',
+    '~/code/relay/server.pem',
+    '~/code/relay/not-there.pem',
+    '~/code/relay/../../.ssh/config',
+    '~/../outside/a.md',
+    '~/code/way-out/a.md',
+    join(root, 'outside/a.md'),
+    '/etc/hosts',
+    `file://elsewhere.example${home}/code/relay/docs/plan.md`,
+    `file://${home}/code/relay/docs%2Fplan.md`,
+    `file://${home}/%2e%2e/outside/a.md`,
+    'code/relay/docs/plan.md',
+    `${home}/code/relay/docs/plan.md\0`,
+  ])
+    await assert.rejects(find(target), refused('not-shown'), target);
+  await assert.rejects(find('~/code/relay/docs/none.md'), refused('gone'));
+  for (const bad of [
+    undefined,
+    [],
+    [{}],
+    [{ target: 7 }],
+    [{ target: 'x'.repeat(5000) }],
+    Array(25).fill({ target: '/a' }),
+  ])
+    assert.throws(() => linkTargets(bad), refused('not-shown'));
+});
+
+test('a picture comes by its bytes, not by its name, and by the same rules', async (t) => {
+  const { put, roots } = mac(t);
+  const picture = (path: string) => filesApart('picture', roots, { place: 'home', path });
+  put('home/code/shot.png', PNG);
+  put('home/code/page.png', '<script>alert(1)</script>');
+  put('home/code/huge.png', Buffer.concat([PNG, Buffer.alloc(MAX_PICTURE)]));
+  put('home/.ssh/shot.png', PNG);
+  assert.deepEqual(await picture('code/shot.png'), {
+    name: 'shot.png',
+    type: 'image/png',
+    data: PNG.toString('base64'),
+  });
+  assert.deepEqual(await picture('code/page.png'), { name: 'page.png', missing: 'binary', size: 25 });
+  assert.deepEqual(await picture('code/huge.png'), {
+    name: 'huge.png',
+    missing: 'large',
+    size: PNG.length + MAX_PICTURE,
+  });
+  await assert.rejects(picture('.ssh/shot.png'), refused('not-shown'));
+});
+
+test('an address of a page opens once, and not for long', () => {
+  let now = 0;
+  const pages = new FilePages(() => now);
+  const ask = (ticket: string) => {
+    let said: [number, string] = [0, ''];
+    const res = { writeHead: (status: number) => (said = [status, '']), end: (html: string) => (said[1] = html) };
+    const url = new URL(`http://x/api/files/page?ticket=${ticket}`);
+    assert.equal(pages.serve({ method: 'GET' } as never, res as never, url), true);
+    return said;
+  };
+  const ticket = pages.keep('<p>one');
+  assert.match(ticket, /^[0-9a-f]{64}$/);
+  assert.deepEqual(
+    [ask(ticket), ask(ticket), ask('')],
+    [
+      [200, '<p>one'],
+      [404, ''],
+      [404, ''],
+    ],
+  );
+  const late = pages.keep('<p>late');
+  now = 30_000;
+  assert.deepEqual(ask(late), [404, '']);
+  const first = pages.keep('<p>first');
+  for (let i = 0; i < 16; i++) pages.keep('<p>more');
+  assert.deepEqual(ask(first), [404, ''], 'no more than 16 wait');
+});
+
+test('over HTTP: only the owner’s own sign-in gets a page, and it comes with a policy that shuts it in', async (t) => {
+  const m = mac(t);
+  const key = 'sk-ant-api03-' + 'a1B2'.repeat(12);
+  m.put('home/code/previews/key.html', `<p>${key}</p>`);
+  const token = 't'.repeat(32);
+  const store = new Store(':memory:', undefined, { home: m.home });
+  const terminals = new Terminals({
+    folders: () => [],
+    record: { open: async () => '', close: async () => {} },
+    startHost: () => ({ send: () => {}, stop: async () => {} }),
+    guard: (command) => command,
+  });
+  const server = makeServer(store, token, { terminals, files: () => m.roots });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+  });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/`;
+  const call = async (path: string, bearer: string, value: unknown) => {
+    const r = await fetch(base + path, {
+      method: 'POST',
+      body: JSON.stringify(value),
+      headers: { ...(bearer && { authorization: `Bearer ${bearer}` }), 'content-type': 'application/json' },
+    });
+    return { status: r.status, body: (await r.json()) as Record<string, string> };
+  };
+  const code = (await call('session/codes', token, {})).body.code;
+  const session = (await call('session/exchange', '', { code })).body.token!;
+  const page = { place: 'home', path: 'code/previews/key.html' };
+  const asks: [string, unknown][] = [
+    ['files/page', page],
+    ['files/find', { targets: [{ target: '~/code/previews/key.html' }] }],
+    ['files/picture', page],
+  ];
+  for (const [path, value] of asks) {
+    assert.equal((await call(path, '', value)).status, 401, path);
+    assert.equal((await call(path, token, value)).status, 403, path);
+    assert.equal((await call(path, session, value)).status, 200, path);
+  }
+  assert.equal((await call('files/page', session, { place: 'home', path: 'code/relay/docs/plan.md' })).status, 403);
+  assert.equal((await call('files/page', session, { place: 'home', path: '.ssh/config' })).status, 403);
+
+  const { ticket } = (await call('files/page', session, page)).body;
+  const shown = await fetch(`${base}files/page?ticket=${ticket}`);
+  assert.equal(shown.status, 200);
+  assert.equal(await shown.text(), '<p>[redacted]</p>');
+  const policy = shown.headers.get('content-security-policy')!.split('; ');
+  for (const rule of ['sandbox allow-scripts', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"])
+    assert.ok(policy.includes(rule), rule);
+  assert.ok(
+    !/https?:|\*|allow-same-origin|allow-top|allow-popups|connect-src/.test(policy.join()),
+    'nothing from outside',
+  );
+  assert.equal(shown.headers.get('cache-control'), 'no-store');
+  assert.equal(shown.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal((await fetch(`${base}files/page?ticket=${ticket}`)).status, 404);
+});
