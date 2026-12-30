@@ -10,6 +10,7 @@ import type { HeardUsage } from './kaji-link.ts';
 import { KeeperStore, type Found, type KeeperScope, type Reading } from './keeper.ts';
 import { HourlyLook, KeeperProofs } from './keeper-proofs.ts';
 import type { MachineView } from './looks-view.ts';
+import { diskOf, sayObserved } from './reading.ts';
 import { drillDue, drillTrouble, goodBackup, OFF_HOST, type DataFolder, type Drill } from './restore-drill.ts';
 import { whyFailed } from './why-failed.ts';
 
@@ -104,9 +105,10 @@ export function loadReading(list: readonly MachineSample[]): Reading {
   };
 }
 
-export function diskReading(last: MachineSample | undefined, minFreeGB: number): Reading {
-  if (!last || last.free === null) return { unread: 'The free disk space was not read.' };
-  const free = last.free / GB;
+export function diskReading(last: MachineSample | undefined, minFreeGB: number, base?: string, now?: Date): Reading {
+  const seen = diskOf(last, base ?? 'this base', now ?? new Date(last?.at ?? 0));
+  if (seen.state !== 'read') return { unread: sayObserved(seen) };
+  const free = seen.value / GB;
   if (free >= minFreeGB) return ok;
   return {
     found: [
@@ -298,7 +300,7 @@ export class MachineKeeper {
     const notes = { from: list[0]?.at ?? null, to: last?.at ?? null, notes: list.length };
     const readings: Readings = {
       'machine-load': silent ? { unread: silent } : loadReading(list),
-      'machine-disk': silent ? { unread: silent } : diskReading(last, this.sources.minFreeGB),
+      'machine-disk': silent ? { unread: silent } : diskReading(last, this.sources.minFreeGB, id, now),
       ...(id === this.sources.here
         ? await this.kept(now)
         : {
