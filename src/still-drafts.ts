@@ -21,10 +21,10 @@ const has = (db: DatabaseSync, table: string) =>
 export function stillDrafts(db: DatabaseSync, repo: string, now = new Date()): Map<number, StillDraft['who']> {
   const still = new Map<number, StillDraft['who']>();
   if (!has(db, 'landing_rounds')) return still;
-  const row = db.prepare('SELECT started, unread, prs FROM landing_rounds WHERE repo=?').get(repo) as
-    { started: string; unread: string | null; prs: string } | undefined;
-  const old = (at: string) => now.getTime() - Date.parse(at) > FRESH_MS;
-  if (!row || old(row.started) || (row.unread && old(row.unread))) return still;
+  const row = db.prepare('SELECT * FROM landing_rounds WHERE repo=?').get(repo) as
+    { said?: string | null; prs: string } | undefined;
+  // What nobody dated is old: `said` is written with the words, so a round that hangs or is cut makes none new.
+  if (!row?.said || !(now.getTime() - Date.parse(row.said) <= FRESH_MS)) return still;
   const secret = securityFindings(db, repo);
   for (const { pr, lands, why } of JSON.parse(row.prs) as KeptWord[]) {
     if (lands) continue;

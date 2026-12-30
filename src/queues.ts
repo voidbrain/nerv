@@ -27,6 +27,8 @@ export const OPEN_PR_LIMIT = 10;
 
 /** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
 export const DRAFT_PR_CAP = 10;
+/** F-185-T48: the drafts of a repository in all, those that cannot move too: jobs that all end red do not go on for ever. */
+export const DRAFTS_IN_ALL = 30;
 
 /**
  * A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts that still move (none when absent),
@@ -54,7 +56,9 @@ export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT):
   if (count.open === null) return { repo, open: null, limit, why: count.why };
   if (count.open > limit) return { repo, open: count.open, limit };
   const drafts = count.drafts ?? 0;
-  if (drafts < DRAFT_PR_CAP) return null;
+  const all = drafts + (count.still?.length ?? 0);
+  if (drafts < DRAFT_PR_CAP)
+    return all < DRAFTS_IN_ALL ? null : { repo, open: count.open, limit, drafts: all, draftCap: DRAFTS_IN_ALL };
   const still = count.still ? { still: count.still } : {};
   return { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP, ...still };
 }

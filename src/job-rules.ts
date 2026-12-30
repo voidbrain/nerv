@@ -203,6 +203,9 @@ export interface StillDraft {
   who: 'owner' | 'project-keeper';
 }
 
+/** More drafts than this are counted, not named. */
+const NAMED_DRAFTS = 5;
+
 /** F-185-T48: the drafts that the limit leaves out, each with who has to act, after the wait's own words; '' for none. */
 export function stillText(w: PrWait, language: DateLanguage): string {
   if (!w.still?.length) return '';
@@ -210,7 +213,10 @@ export function stillText(w: PrWait, language: DateLanguage): string {
   const who = it
     ? { owner: 'tocca a te', 'project-keeper': 'tocca al custode del progetto' }
     : { owner: 'needs you', 'project-keeper': 'needs the project keeper' };
-  return `; ${it ? 'fuori dal conto' : 'not counted'}: ${w.still.map((s) => `#${s.pr} ${who[s.who]}`).join(', ')}`;
+  const more = w.still.length - NAMED_DRAFTS;
+  const named = w.still.slice(0, more > 0 ? NAMED_DRAFTS : undefined).map((s) => `#${s.pr} ${who[s.who]}`);
+  const rest = more > 0 ? (it ? ` e altre ${more}` : ` and ${more} more`) : '';
+  return `; ${it ? 'fuori dal conto' : 'not counted'}: ${named.join(', ')}${rest}`;
 }
 
 /** The wait for open PRs to land or drafts to close, for the queue's line. */

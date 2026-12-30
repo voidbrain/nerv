@@ -4,7 +4,7 @@
   "parent": "B-537",
   "title": "Background work with no role check: brief, watch, alerts, night run, queues, landings",
   "goal": "Nothing starts by itself on a base under another main",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Each timer and start-up job in B-537's list is read once more; one that acts on a base under another main gets a failing test, then its own check, not the store's shared one",
     "2026-12-30, implemented on branch coding/job-b-537-t04-86622394: the brief, the proactive watch and Instrumentality ticks (src/runtime-instrumentality.ts) do nothing while the registry names another base as main, by the local answer's own check (alone()), not the store's. test/background-alone.test.ts failed first, in its own commit; a NERV never enrolled and the main base start them as before; the notice for the main base being off, snapshots, log rotation and the updater are untouched. Still to read once more: alert producers, lanes, queues, landings, grant pushes, PR naming and session resumes (most do nothing unless set up on that base)",
