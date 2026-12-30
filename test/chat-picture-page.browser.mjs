@@ -131,7 +131,10 @@ test('dropped anywhere on the chat it is taken, and a drop beside it never opens
     // Beside the chat: the browser must not open it, and the chat takes nothing.
     const beside = `document.querySelector('nerv-home header')`;
     assert.equal(await evaluate(give('dragover', beside, [drawn({ name: 'fuori.png' })])), true);
-    assert.equal(await evaluate(give('drop', beside, [drawn({ name: 'fuori.png' })])), true);
+    for (const target of [beside, 'document.body'])
+      assert.equal(await evaluate(give('drop', target, [drawn({ name: 'fuori.png' })])), true);
+    // Time enough to draw it, had the chat taken it.
+    await new Promise((done) => setTimeout(done, 500));
     assert.equal(await evaluate(`${shown}.alt.endsWith('altra.png')`), true);
     // What is no picture is said.
     const text = `new File(['x'], 'note.txt', { type: 'text/plain' })`;
@@ -267,7 +270,7 @@ test(
         mobile: false,
       });
       await page('Emulation.setTouchEmulationEnabled', { enabled: false });
-      await page('Page.navigate', { url: origin + '/print' });
+      await page('Page.navigate', { url: origin + '/full' });
       const floating = `document.querySelector('nerv-workshop-chat')`;
       const round = `[...document.querySelectorAll('nerv-workshop-chat button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent).trim() === 'Parla con Misato')`;
       await until(`!!${round}`, 30000);
@@ -278,6 +281,29 @@ test(
       await until(`!!${floating}.querySelector('nerv-chat-picture img')`);
       assert.equal(await evaluate(`${field}.value`), WORDS.it.ask);
       await shot('floating-it-1-chosen');
+      // Comms is on this page too: each chat takes what is given to it, and only its own box gets the question.
+      const comms = `document.querySelector('nerv-comms-panel')`;
+      const other = `${comms}.querySelector('.bx-composer-input')`;
+      assert.equal(await evaluate(`${other}.value`), '');
+      await evaluate(
+        `[...${floating}.querySelectorAll('nerv-chat-picture button')].find((b) => b.textContent.trim() === 'Togli').click()`,
+      );
+      await until(`!${floating}.querySelector('nerv-chat-picture img')`);
+      assert.equal(await evaluate(give('dragover', `${comms}.querySelector('bx-message-log')`, [drawn()])), true);
+      await until(`!!${comms}.querySelector('nerv-chat-picture.dragging')`);
+      assert.equal(await evaluate(`!!${floating}.querySelector('nerv-chat-picture.dragging')`), false);
+      await evaluate(give('drop', `${comms}.querySelector('bx-message-log')`, [drawn({ name: 'comms.png' })]));
+      await until(`${other}.value === ${JSON.stringify(WORDS.it.ask)}`);
+      assert.equal(await evaluate(`${field}.value`), '');
+      await evaluate(
+        `[...${comms}.querySelectorAll('nerv-chat-picture button')].find((b) => b.textContent.trim() === 'Togli').click()`,
+      );
+      await until(`!${comms}.querySelector('nerv-chat-picture img')`);
+      // With no field in focus the page's own chat takes a paste, once.
+      await evaluate(give('paste', 'document.body', [drawn()]));
+      await until(`${other}.value === ${JSON.stringify(WORDS.it.ask)}`);
+      assert.equal(await evaluate(`${field}.value`), '');
+      await evaluate(`(${field}.value = 'E qui?', ${field}.dispatchEvent(new Event('input', { bubbles: true })))`);
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(axeRun('nerv-workshop-chat')), { violations: [], undecided: [] });
       await evaluate(`${floating}.querySelector('form').requestSubmit()`);

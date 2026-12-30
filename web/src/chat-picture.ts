@@ -9,7 +9,7 @@ const CHATS = 'nerv-home-chat, nerv-workshop-chat, nerv-comms-panel';
 
 /**
  * F-142-T05: a picture for Misato: pasted, dropped anywhere on the chat, or chosen with the button (a phone offers its
- * camera there too). It is shown before it goes, with Remove, and goes only with Send. Stands above a chat's message box.
+ * camera there too). It is shown before it goes, with Remove, and goes only with Send. Stands beside a chat's message box.
  */
 @Component({
   selector: 'nerv-chat-picture',
@@ -109,27 +109,36 @@ export class ChatPicture {
     if (event.defaultPrevented) return;
     const data = event.clipboardData;
     const pictures = this.pictures(data);
-    if (!pictures.length || data?.getData('text/plain') || !this.isHere(event.target)) return;
+    if (!pictures.length || data?.getData('text/plain') || !this.pastedHere(event.target)) return;
     event.preventDefault();
     void this.take(pictures);
   }
 
-  /** The browser would open a file dropped beside the drop field and the chat would be gone. */
+  /** The browser would open a file dropped beside the chat, and the chat would be gone. */
   protected over(event: DragEvent): void {
-    if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
+    const here = this.isHere(event.target);
+    if (!this.handles(event, here)) return;
     event.preventDefault();
-    this.dragging.set(this.isHere(event.target));
-    event.dataTransfer.dropEffect = this.dragging() ? 'copy' : 'none';
+    this.dragging.set(here);
+    event.dataTransfer!.dropEffect = here ? 'copy' : 'none';
   }
 
   protected drop(event: DragEvent): void {
     this.dragging.set(false);
-    if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
+    const here = this.isHere(event.target);
+    if (!this.handles(event, here)) return;
     event.preventDefault();
-    if (!this.isHere(event.target)) return;
+    if (!here) return;
     const pictures = this.pictures(event.dataTransfer);
     if (pictures.length) void this.take(pictures);
     else this.draft.problem.set('unreadable');
+  }
+
+  /** Files that no drop field and no other chat of the page takes. */
+  private handles(event: DragEvent, here: boolean): boolean {
+    const at = event.target instanceof Element ? event.target : null;
+    if (!event.dataTransfer?.types.includes('Files') || at?.closest('bx-file-drop')) return false;
+    return here || (!event.defaultPrevented && !at?.closest(CHATS));
   }
 
   private pictures(data: DataTransfer | null): File[] {
@@ -137,7 +146,12 @@ export class ChatPicture {
   }
 
   private isHere(target: EventTarget | null): boolean {
-    return target === document.body || !!this.host.closest(CHATS)?.contains(target as Node | null);
+    return !!this.host.closest(CHATS)?.contains(target as Node | null);
+  }
+
+  /** With no field in focus a paste is for the page's own chat, which comes before the floating one. */
+  private pastedHere(target: EventTarget | null): boolean {
+    return target === document.body ? document.querySelector('nerv-chat-picture') === this.host : this.isHere(target);
   }
 
   private box(): HTMLInputElement | null {

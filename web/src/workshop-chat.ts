@@ -77,6 +77,9 @@ import { showOlder } from './older-scroll.ts';
         margin-inline-end: clamp(0px, var(--wg-sheet-room, 0px), 100vw - 26rem);
       }
     }
+    nerv-chat-picture {
+      margin-block-start: 12px;
+    }
     .wc-start {
       margin: 0;
       color: var(--muted);
