@@ -400,10 +400,12 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(second!.since?.head, sha('a'));
     assert.equal(parts.length, 3); // the two halves, then the look at the joins
     assert.ok(parts.every((t) => t.since?.head === sha('a')));
-    assert.deepEqual(
-      [...parts.slice(0, 2).flatMap((t) => t.only!)].sort(),
-      ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts'],
-    );
+    assert.deepEqual([...parts.slice(0, 2).flatMap((t) => t.only!)].sort(), [
+      'src/a.ts',
+      'src/b.ts',
+      'src/c.ts',
+      'src/d.ts',
+    ]);
     assert.equal(w.row(1)!.state, 'approved');
   });
 });

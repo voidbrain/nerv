@@ -24,7 +24,15 @@ import { REVIEWS_AT_ONCE } from './at-work.ts';
 import { waitsForOwner } from './owner-answer.ts';
 import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { GhRun } from './released-prerequisites.ts';
-import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
+import {
+  buildersOf,
+  filesBetween,
+  mergeBase,
+  openReviewPrs,
+  readerFor,
+  ReviewReads,
+  type ReviewPr,
+} from './review-reads.ts';
 import { partsOf, readInParts, short } from './review-parts.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
 import {
@@ -518,8 +526,13 @@ export class ReviewJobs {
       const task = { ...base, ...(known ? { known } : {}), ...(since ? { from: since.head, since } : {}) };
       // A second reading is only the difference; a first one of a large change is read in parts, unless its list of files
       // is not whole: then one reader gets the whole diff, or gives no verdict.
-      const files = since || !pr ? [] : [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort();
-      const parts = partsOf(files);
+      // The files of a second reading are those changed since the first: when it passes its share they are split in halves.
+      const files = !pr
+        ? []
+        : since
+          ? ((await filesBetween(this.deps.gh, row.repo, since.head, row.head).catch(() => null)) ?? [])
+          : [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort();
+      const parts = since ? null : partsOf(files);
       const v = await readInParts(this.deps.read, this.share(), path, task, files, parts, {
         signal,
         limitMs,
