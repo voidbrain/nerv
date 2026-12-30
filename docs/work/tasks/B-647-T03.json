@@ -9,7 +9,8 @@
     "Failing tests first: pieces of one size form a run, trimming keeps the newest bytes with their size, and a new view hears each run's size before it",
     "While kept output is drawn the page sends none of those sizes to the base",
     "A page or a base of before keeps working",
-    "2026-12-29, implemented (src/terminal-kept.ts). The page says when it asks for its ticket that it knows the sizes, so a page of before gets plain bytes. In Chrome a line redrawn three times showed 4 times before and once after (test/terminals-rejoin.browser.mjs). Limit: after a restart of NERV, what the terminal host kept has only the size of now. Left: CI, and a review by someone who did not build it"
+    "2026-12-29, implemented (src/terminal-kept.ts). The page says when it asks for its ticket that it knows the sizes, so a page of before gets plain bytes. In Chrome a line redrawn three times showed 4 times before and once after (test/terminals-rejoin.browser.mjs). Limit: after a restart of NERV, what the terminal host kept has only the size of now. Left: CI, and a review by someone who did not build it",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: somebody who did not build it runs test/terminals-rejoin.browser.mjs (P1; this reader ran no browser test). Its code and test were read and fit the acceptance, and the test is green in the merge train's CI (run 52652589620). test/terminal-kept.test.ts (3 tests) passes, run by this reader on main 2cc6feba9"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,8 +36,8 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
   },
   "category": "code",
   "areas": [
@@ -46,6 +47,10 @@
     {
       "pr": 3015,
       "note": "built"
+    },
+    {
+      "pr": 3097,
+      "note": "read, stays open"
     }
   ]
 }
