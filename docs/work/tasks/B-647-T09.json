@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "parent": "B-647",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "category": "code",
+  "id": "B-647-T09",
+  "title": "The terminal's bar stays under the hand while another device types",
+  "goal": "A drag of the scroll bar goes as far as the hand, also when the terminal is drawn smaller to fit another device's size",
+  "status": "planned",
+  "acceptance": [
+    "Measured 2026-12-30 in test/terminal-scroll.browser.mjs: with a terminal of 260 by 90 of another view, drawn at about half size, a drag over the whole height moved the conversation about half way; three to four pulls were needed. At its own size one pull goes all the way",
+    "Cause, read in xterm.js 6.0.0: the bar takes the pointer's way in screen pixels as its own, and the drawing is scaled",
+    "Failing test first: one pull reaches the first and the last line while another view types, in the page, in its own window and at 390 px; the test then takes the bar once, not up to eight times",
+    "Test: test/terminal-scroll.browser.mjs"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/terminal-window.ts",
+    "test/terminal-scroll.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "prs": [
+    {
+      "pr": 3112,
+      "note": "recorded"
+    }
+  ]
+}

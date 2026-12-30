@@ -160,7 +160,8 @@ const OVER = `(() => {
   const over = new Set();
   for (let y = Math.max(r.top, 0) + 4; y < Math.min(r.bottom, innerHeight); y += 8) {
     const top = document.elementsFromPoint(r.x + r.width / 2, y).find((e) => !e.closest('[data-testid="tm-screen"]') || bar.contains(e));
-    if (top && !bar.contains(top) && !top.contains(bar)) over.add(top.localName + '.' + top.className);
+    // The window's own edge, 6 px to resize it, may end the bar.
+    if (top && !bar.contains(top) && !top.contains(bar) && !top.matches('.bx-wl-handle')) over.add(top.localName + '.' + top.className);
   }
   return [...over];
 })()`;
@@ -215,9 +216,13 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
     }
     await mouse('mouseReleased', end);
   };
-  /** Takes the bar until the page shows what it goes to; a hand that slipped takes it again. A dead bar never gets there. */
+  /**
+   * Takes the bar until the page shows what it goes to; a hand that slipped takes it again. While another view
+   * types the terminal is drawn smaller and the bar follows the hand only at that scale (B-647-T09), so it takes several
+   * pulls. A dead bar never gets there.
+   */
   const dragUntil = async (/** @type {number} */ by, /** @type {string} */ there) => {
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 8; k++) {
       await drag(by);
       if (
         await until(there, 2000).then(
