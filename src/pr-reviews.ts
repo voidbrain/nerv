@@ -114,6 +114,9 @@ export interface ReviewLook {
   since: string | null;
 }
 
+/** How strict each class is. */
+export const REVIEW_RANK = { quick: 0, design: 1, security: 2 } as const;
+
 type Key = Pick<ReviewRow, 'repo' | 'pr' | 'head' | 'base'>;
 
 export class PrReviews {
@@ -154,12 +157,12 @@ export class PrReviews {
 
   /**
    * Asks for the review of a commit. One that was asked stays as it is, unless the PR now needs a stricter one than it
-   * got, or it was given up because the PR had moved on or was closed.
+   * got, or it was given up because the PR had moved on or was closed. What must be mended stays known.
    */
   ask(pr: Key & { class: ReviewRow['class']; builders: readonly string[] }, now: Date): ReviewRow {
     const { repo, head, base } = pr;
     const key = [repo, pr.pr, head, base] as const;
-    const rank = { quick: 0, design: 1, security: 2 };
+    const rank = REVIEW_RANK;
     return transaction(this.db, () => {
       this.db
         .prepare(
@@ -171,7 +174,7 @@ export class PrReviews {
       if (row.state === 'running') return row; // its class is raised once it ended
       this.db
         .prepare(
-          "UPDATE pr_reviews SET class=?, builders=?, state='waiting', tries=0, asked=?, started=NULL, ended=NULL, reader=NULL, model=NULL, why=NULL, note=NULL, findings=NULL, posted=NULL, shown=NULL, told=NULL WHERE id=?",
+          "UPDATE pr_reviews SET class=?, builders=?, state='waiting', tries=0, asked=?, started=NULL, ended=NULL, reader=NULL, model=NULL, why=NULL, note=NULL, posted=NULL, shown=NULL, told=NULL WHERE id=?",
         )
         .run(pr.class, JSON.stringify(pr.builders), now.toISOString(), row.id);
       return this.read('WHERE id=?', row.id)[0]!;
@@ -209,6 +212,13 @@ export class PrReviews {
     this.db
       .prepare("UPDATE pr_reviews SET started=? WHERE id=? AND reader=? AND state='running'")
       .run(now.toISOString(), id, reader);
+  }
+
+  /** What a run found so far, kept at once: a stop, a switch-off or a later try of this commit never loses it. */
+  finds(id: number, reader: string, found: readonly ReviewFinding[]): void {
+    this.db
+      .prepare("UPDATE pr_reviews SET findings=? WHERE id=? AND reader=? AND state='running'")
+      .run(JSON.stringify(found), id, reader);
   }
 
   /** The end of a run, once; what it used, or its whole share when nobody knows (null). Its tokens go to its review. */
@@ -259,10 +269,7 @@ export class PrReviews {
     transaction(this.db, () => {
       this.ends(id, reader, tokens, now);
       // F-192-T20: what the parts that were read found is kept, never lost with the part that was not.
-      if (found.length)
-        this.db
-          .prepare("UPDATE pr_reviews SET findings=? WHERE id=? AND reader=? AND state='running'")
-          .run(JSON.stringify(found), id, reader);
+      if (found.length) this.finds(id, reader, found);
       this.db
         .prepare(
           "UPDATE pr_reviews SET state=CASE WHEN ? OR tries>=? THEN 'failed' ELSE 'waiting' END, ended=?, note=? WHERE id=? AND reader=? AND state='running'",

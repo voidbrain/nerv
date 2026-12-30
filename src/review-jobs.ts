@@ -12,6 +12,7 @@ import {
   REVIEW_DAY_TOKENS,
   REVIEW_LARGE_TOKENS,
   REVIEW_LIMIT_MS,
+  REVIEW_RANK,
   REVIEW_RUN_TOKENS,
   reviewStand,
   type PrReviews,
@@ -24,7 +25,7 @@ import { waitsForOwner } from './owner-answer.ts';
 import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
-import { partsOf, readInParts } from './review-parts.ts';
+import { partsOf, readInParts, short } from './review-parts.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
 import {
   budgetNotice,
@@ -471,8 +472,8 @@ export class ReviewJobs {
       .of(row.repo, row.pr)
       .filter((r) => r.id < row.id && r.base === row.base && (r.state === 'approved' || r.state === 'changes'))
       .at(-1);
-    // What a lighter class read is read again once the change is a security one.
-    if (!before || (row.class === 'security' && before.class !== 'security')) return undefined;
+    // What a lighter class read is read again once the change is of a stricter one.
+    if (!before || REVIEW_RANK[before.class] < REVIEW_RANK[row.class]) return undefined;
     try {
       if ((await mergeBase(this.deps.gh, row.repo, row.base, before.head)) !== from) return undefined;
     } catch {
@@ -512,6 +513,8 @@ export class ReviewJobs {
         signal,
         limitMs,
         onUse: (tokens) => void this.soFar.set(reader, tokens),
+        before: reviews.of(row.repo, row.pr).find((r) => r.id === row.id)?.findings ?? [],
+        onFound: (now) => this.stopped || reviews.finds(row.id, reader, now),
         onRead: () => this.stopped || reviews.reads(row.id, reader, this.now()),
       }).catch((e: unknown) => {
         if (e instanceof NoVerdict) found = e.found;
@@ -523,7 +526,7 @@ export class ReviewJobs {
       off = this.off();
       if (off) throw new NoVerdict(off, v.tokens || null, usage);
       said = reviews.says(row.id, reader, v, this.now());
-      this.pause = { until: 0, runs: 0 };
+      if (!v.broken) this.pause = { until: 0, runs: 0 };
     } catch (e) {
       if (this.stopped) return; // the database may be closed; `recover` counts the try at the next start
       if (e instanceof NoVerdict) usage = e.usage;
@@ -545,10 +548,4 @@ export class ReviewJobs {
     if (said) await this.showOne(now);
     else if (now.state === 'failed') this.tell();
   }
-}
-
-/** The first line of what went wrong; gh's own words may hold a path, so only its kind is kept. */
-function short(e: unknown): string {
-  const words = e instanceof Error ? e.message : String(e);
-  return /^Command failed/.test(words) ? 'a command did not answer' : words.split('\n')[0]!.slice(0, 200);
 }

@@ -55,22 +55,27 @@ export async function readInParts(
     onUse?: (tokens: number) => void;
     /** A reading begins: the review is at work. */
     onRead?: () => void;
+    /** What an earlier try of this commit found that must be mended: no later try drops it. */
+    before?: readonly ReviewFinding[];
+    /** A part found something: all that was found so far, to keep at once. */
+    onFound?: (found: readonly ReviewFinding[]) => void;
   },
-): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }> {
+): Promise<ReviewVerdict & { usage: readonly AgentUsage[]; broken?: string }> {
   const queue: (string[] | null)[] = parts ?? [null];
-  const found: ReviewFinding[] = [];
+  const found: ReviewFinding[] = (o.before ?? []).filter((f) => f.blocking);
   const usage: AgentUsage[] = [];
   const unread: string[] = [];
   let tokens = 0;
   let changes = false;
+  let heard = false;
   let split = parts !== null;
   const blocks = () => changes || found.some((f) => f.blocking);
   /** The end with a part unread: a no once something must be mended, since another try could lose it; else no verdict. */
-  const ends = (e: NoVerdict, last = e.last): ReviewVerdict & { usage: readonly AgentUsage[] } => {
+  const ends = (e: NoVerdict, last = e.last): ReviewVerdict & { usage: readonly AgentUsage[]; broken: string } => {
     if (blocks()) {
       const what = `The change was not read whole: ${e.message}. What is named here was found in the parts that were.`;
       found.push({ where: 'the review', what, blocking: false, security: false });
-      return { verdict: 'CHANGES', findings: found, tokens, usage };
+      return { verdict: 'CHANGES', findings: found, tokens, usage, broken: e.message };
     }
     const out = new NoVerdict(e.message, tokens, usage, last);
     out.found = found;
@@ -90,9 +95,9 @@ export async function readInParts(
       );
       timer.unref();
     });
-    o.onRead?.();
     const signal = AbortSignal.any([o.signal, own.signal]);
     try {
+      o.onRead?.();
       return await Promise.race([read(path, t, { signal, limitMs: o.limitMs, tokens: tokensOf, onUse }), limit]);
     } finally {
       clearTimeout(timer);
@@ -106,14 +111,20 @@ export async function readInParts(
       const v = await within(t, tokensOf, onUse);
       tokens += v.tokens;
       usage.push(...v.usage);
-      found.push(...v.findings);
+      heard = true;
       changes ||= v.verdict === 'CHANGES';
+      // A no whose findings are all small still is one, for a later try too.
+      const no = v.verdict === 'CHANGES' && !v.findings.some((f) => f.blocking);
+      const news = no ? v.findings.map((f) => ({ ...f, blocking: true })) : v.findings;
+      found.push(...news.filter((f) => !found.some((k) => k.where === f.where && k.what === f.what)));
+      if (found.length) o.onFound?.(found);
       return true;
     } catch (e) {
-      if (!(e instanceof NoVerdict)) throw e;
-      if (!e.over && !split && !found.length) throw e; // nothing came before it: as it was
+      if (!heard && !found.length && !(e instanceof NoVerdict && (e.over || split))) throw e; // nothing came before it
+      // Another error came before this part's reader began: it used nothing, and what was read before it stays.
+      if (!(e instanceof NoVerdict)) return new NoVerdict(short(e), 0);
       usage.push(...e.usage);
-      tokens += e.tokens ?? share;
+      tokens += e.tokens ?? tokensOf;
       return e;
     }
   };
@@ -137,4 +148,10 @@ export async function readInParts(
     if (said !== true) return ends(said);
   }
   return { verdict: blocks() ? 'CHANGES' : 'APPROVE', findings: found, tokens, usage };
+}
+
+/** The first line of what went wrong; gh's own words may hold a path, so only its kind is kept. */
+export function short(e: unknown): string {
+  const words = e instanceof Error ? e.message : String(e);
+  return /^Command failed/.test(words) ? 'a command did not answer' : words.split('\n')[0]!.slice(0, 200);
 }
