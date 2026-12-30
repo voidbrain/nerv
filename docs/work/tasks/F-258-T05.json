@@ -17,7 +17,7 @@
   "id": "F-258-T05",
   "title": "A coding job starts with only what it needs: 33,500 tokens before the first word, 20,000 with the earlier runner",
   "goal": "Every turn of a job reads its start again, so a smaller start makes each job cheaper without taking a rule away",
-  "status": "implemented",
+  "status": "planned",
   "dependsOn": [],
   "category": "code",
   "resources": [
@@ -32,14 +32,15 @@
     "Owner 2026-12-29: \"per-job tool selection now. im sure was already planned / running\". Searched the backlog and the open pull requests: only the measuring was there (B-523, F-258-T01..T04). NERV's own pilots hold only the tools granted to them; the Coder pilot is a prototype on a local model and no queue runs through it, so a queue's job never had such a choice",
     "2026-12-29, implemented, test first (test/job-tools.test.ts): src/job-tools.ts gives a claude job six tools (Read, Edit, Write, Glob, Grep, Bash) and the queue's own; the search helper (Agent, Explore only) when the step is large or an architecture, evidence or security review; the helper too when no task file can be read. The web is not named (F-258-T06). It comes from the step as committed at the job's start, never from what the job writes. Rules, sandbox and command list are as before",
     "Measured with Claude Code and claude-sonnet-5-5 on an empty folder: 22,614 tokens with every tool, 8,418 with the six; the helper adds 2,111, the web 775. Part of the growth of 22 December is wanted and stays: AGENTS.md in each job's start (B-523-T01, about 12 KB)",
-    "Left: tokens per session and per finished step, and how many jobs finish, compared after a week of queue jobs with it (first look 2026-12-31)"
+    "Left: tokens per session and per finished step, and how many jobs finish, compared after a week of queue jobs with it (first look 2026-12-31)",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: the comparison after a week of queue jobs with the shorter tool list: tokens per session and per finished step, and how many jobs finish."
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 3
+    "estimate": "0.5 h agent remaining",
+    "basis": "Estimated 2026-12-29. Not a measurement. What is left estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
   },
   "prs": [
     {
@@ -50,5 +51,6 @@
       "pr": 3028,
       "note": "built"
     }
-  ]
+  ],
+  "notBefore": "2027-01-05"
 }

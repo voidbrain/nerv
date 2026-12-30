@@ -4,10 +4,11 @@
   "parent": "F-250",
   "title": "Misato's chat history sized by the model's context, with a local rolling summary of older turns",
   "goal": "Misato's chat history sized by the model's context, with a local rolling summary of older turns",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Today each turn carries only the last 3 exchanges of the conversation from the last 30 minutes (ledger.conversation), whatever the model. Owner approved 2026-12-19 (chat: \"ok\"): fill the history up to a token budget from the route's real window (num_ctx for Ollama, the known window for cloud) minus the cached prefix and room for the reply; when older turns no longer fit, a local model writes a short rolling summary kept with the conversation (local-only, never sent to a cloud model unless the conversation share setting allows); the cached prefix stays byte-identical; a test with a small window shows old turns summarised, not silently dropped, and a large window keeps more than 3.",
-    "2026-12-28, implemented (PR #2948): a conversation gives up to 40 exchanges; the brain sizes them by the route's window (src/chat-summary.ts, src/misato-input.ts), older ones become a local rolling summary (earlierSummary in the prompt, not the system text; to the cloud only when the conversation category is allowed, and outside text too when it holds some). Reviewed and repaired the same day: docs/work/records/F-250.md. Left: a person looks at one long chat with the real local model, the summary's words and the wait before an answer"
+    "2026-12-28, implemented (PR #2948): a conversation gives up to 40 exchanges; the brain sizes them by the route's window (src/chat-summary.ts, src/misato-input.ts), older ones become a local rolling summary (earlierSummary in the prompt, not the system text; to the cloud only when the conversation category is allowed, and outside text too when it holds some). Reviewed and repaired the same day: docs/work/records/F-250.md. Left: a person looks at one long chat with the real local model, the summary's words and the wait before an answer",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: one long conversation with the real local model, looked at; the tests use stand-ins (test/chat-history-join.test.ts, test/chat-history-window.test.ts pass)."
   ],
   "dependsOn": [
     "F-250-T01"
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 0
+    "estimate": "0.5 h agent remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. What is left estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [

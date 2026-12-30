@@ -14,12 +14,13 @@
   "parent": "F-245",
   "title": "A check that refuses every hand-built or copied piece of interface, not only those of a list",
   "goal": "A page takes its parts and its look from Bricks; the first copy is refused, whatever the part.",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner, 2026-12-29 in chat: \"dont duplicate things, use bricks, dont repeat\", and on a list of known parts: \"so you will fail on footer, or another panel! NO!\". The rule itself is from 2026-12-04 or before (F-178-T02), whose test knows only the parts it lists.",
     "Owner, the same day: \"this must be checked when something new is built\".",
     "npm run check:conventions counts, per file of web/src, the parts built by hand, the looks, the copied pieces, the global rules for a plain element and the --bx- tokens set outside the token map. More than docs/ui-baseline.json counts fails, a file not in it has none, and --baseline only lowers.",
-    "2026-12-29, implemented: written here first (tools/ui-own.mjs, #3020, not merged), then moved into the harness for every project; #3032 adopted it with harness 15, and NERV's own copy is gone. It runs in check:fast and CI, no longer at the start of npm run build. Left: a review by someone who did not build it."
+    "2026-12-29, implemented: written here first (tools/ui-own.mjs, #3020, not merged), then moved into the harness for every project; #3032 adopted it with harness 15, and NERV's own copy is gone. It runs in check:fast and CI, no longer at the start of npm run build. Left: a review by someone who did not build it.",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: npm run check:conventions passes, run by this reader, reads every file of web/src against docs/ui-baseline.json and runs in CI; its refusals are tested in the harness, and test/bricks-first.test.ts (6) passes."
   ],
   "dependsOn": [],
   "resources": [
@@ -28,9 +29,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Built 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-29. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",

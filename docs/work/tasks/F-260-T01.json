@@ -14,7 +14,8 @@
     "Unknown count: a part GitHub does not answer for keeps its last good count for 10 minutes, so one failed call never frees a hold at once; then its repositories are not counted and the log names them. With every part unread for 10 minutes the queues do not wait and the log says so. This differs from the open PR count, which waits while unread, on purpose: this rule only spares GitHub, and when GitHub is down the PR count and the claims (B-516-T01) already stop every start.",
     "River: 'GitHub is busy: 63 checks waiting · starts again by itself once fewer checks wait' / 'GitHub è occupato: 63 controlli in attesa · riparte da sola quando i controlli in attesa calano', state waiting, never stuck however long. One info notice after 60 minutes of one continuous hold and one important notice after 2 hours (F-249-T02, the rule of NERV's own queue hold; quiet hours hold both, and a hold already over 2 hours is said once, as important), with the count and since when the oldest run that waits; again only for a new hold (the count was released, or no queue waited for 10 minutes; a service restart also starts a new one). The held queue's own idle and night stalls and the general idle one are not said meanwhile; another queue's night, and a queue set for a time, are. Open: review, live check after the service update.",
     "2026-12-26, verified on main, kept implemented. Left: The live check after the service update is still open in the record: see the River say that GitHub is busy during a real hold and the queues start again.",
-    "2026-12-27, read on main by a reader who did not build it, kept implemented. test/queue-github-busy.test.ts passes (32 tests). The live database (read only) holds no notice of such a hold and none runs now, so it has not been seen live. Left: see the River say that GitHub is busy during a real hold, and the queues start again."
+    "2026-12-27, read on main by a reader who did not build it, kept implemented. test/queue-github-busy.test.ts passes (32 tests). The live database (read only) holds no notice of such a hold and none runs now, so it has not been seen live. Left: see the River say that GitHub is busy during a real hold, and the queues start again.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented. Left: the River seen to say that GitHub is busy during a real hold, and a queue starting again after it. test/queue-github-busy.test.ts passes, run by this reader, and the live database held its first such hold on 2026-12-30 from 01:57 to 02:03 UTC, then let it go; no queue had a step to start in those minutes, so neither was seen."
   ],
   "dependsOn": [],
   "resources": [
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0.25 h agent remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 3
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [

@@ -4,14 +4,15 @@
   "parent": "F-278",
   "title": "Copy the changed files from v14.16.0 and move the stamp",
   "goal": "Copy the changed files from v14.16.0 and move the stamp",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check-harness matches v14.16.0 for the copied files; a dry run of the sweep ends with 0 and frees no install that another worktree links to.",
     "2026-12-27, implemented: 14.15.0 -> 14.16.0. Two copied files byte for byte (tools/worktree-sweep.mjs, docs/agents/parallel-work.md) and two lines of AGENTS.md's safety block word for word. No worktreeSweep.chromeLeftovers and no leftovers list: they belong to B-559-T02, after a dry run with the owner's Chrome open",
     "2026-12-27, dry run on the Mac: exit 0, 207 worktrees, 14.4 GB of installs and build output, nothing to free. The shared install (third-group) is kept because it is locked, so no line names a link; the case with a link is covered by the template's own tests (project-harness:B-235-T01)",
     "2026-12-27, not taken: three forked files whose template changed before 14.16.0 stay as they are (tools/check-pr-record.mjs and docs/agents/angular.md with conflicts, tools/check-conventions.mjs without)",
     "2026-12-27, when it starts to work: the nightly sweep runs the copy of the tool inside the repository folder that NERV's settings name. While that folder is an older checkout, the older sweep runs; the repair starts when the folder is updated",
-    "2026-12-27, limits: the sweep does not see a link deeper than two folders below a worktree's top, nor one inside dist. In a trial an install linked from four folders down was freed. Lock such a worktree (git worktree lock)"
+    "2026-12-27, limits: the sweep does not see a link deeper than two folders below a worktree's top, nor one inside dist. In a trial an install linked from four folders down was freed. Lock such a worktree (git worktree lock)",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: node tools/check-harness.mjs --strict passes, and a dry run of node tools/worktree-sweep.mjs by this reader ended with 0 and would free no install that another worktree links to (three link to one today, which it keeps)."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "marks": {

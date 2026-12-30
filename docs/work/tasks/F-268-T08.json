@@ -10,7 +10,8 @@
     "The line says in one plain sentence, in English and Italian, that going on can run past 100% and cost money if paid extra use is on in the subscription account, which NERV cannot see for sure",
     "The owner sees the picture before this lands",
     "2026-12-26, verified on main, kept implemented. Left: Look at the River's line for queues waiting at 90%, with its Go on anyway buttons and the cost sentence.",
-    "2026-12-27, verified on main by a reader who did not build it, kept implemented. Checked again: test/window-hold.test.ts, test/queue-supervisor.test.ts and test/queue-window.browser.mjs (English and Italian, 1440 and 390 px, axe) pass, and the line reads as asked. Left, for the owner: look at the River's line for queues waiting at 90%, with its Go on anyway buttons and the cost sentence."
+    "2026-12-27, verified on main by a reader who did not build it, kept implemented. Checked again: test/window-hold.test.ts, test/queue-supervisor.test.ts and test/queue-window.browser.mjs (English and Italian, 1440 and 390 px, axe) pass, and the line reads as asked. Left, for the owner: look at the River's line for queues waiting at 90%, with its Go on anyway buttons and the cost sentence.",
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: look at the River's line for queues that wait at 90%, with Go on anyway: do you accept it? Yes or no."
   ],
   "dependsOn": [
     "F-268-T07"
@@ -39,10 +40,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -71,5 +74,6 @@
       "date": "2026-12-24",
       "text": "The queue's waits (the provider's reset, the day's credit, a session that resumes) and the card that offers another agent showed raw UTC; they name the owner's time, and the day when it is not today, as the 5-hour line now does. Failing tests first (test/queue-supervisor.test.ts, test/dates.test.ts). Requirement changed in older tests that expected the raw time."
     }
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-268.md"
 }

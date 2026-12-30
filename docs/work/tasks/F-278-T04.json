@@ -19,10 +19,11 @@
   "id": "F-278-T04",
   "title": "Harness 16.0.1: dead code, literal colours and private data stop the pull request",
   "goal": "An export nothing uses, a colour outside the token files and a real address or place in Git are refused here",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check:unused, check:private and check:conventions pass and run in CI; each allowance has its count and reason",
-    "Owner 2026-12-29: \"update harness, roll all projects\""
+    "Owner 2026-12-29: \"update harness, roll all projects\"",
+    "2026-12-30, closed by a reader who did not build it, on main 2cc6feba9: npm run check:unused, check:private and check:conventions pass, run by this reader, and .github/workflows/ci.yml runs the three."
   ],
   "resources": [
     ".harness.json",
@@ -34,8 +35,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-29 at agent speed.",
-    "reviewed": "2026-12-29",
+    "basis": "Built 2026-12-29 at agent speed. Closed 2026-12-30 (verification). No actual: the time was not recorded.",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "prs": [

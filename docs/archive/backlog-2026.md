@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 4 | 5 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 6 | 5 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -22467,7 +22467,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | #1671, #1684, #1688. Review: a fresh context read each of the three before its merge and found no blockers; what it asked for was fixed with tests |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
@@ -22509,6 +22509,78 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### F-247
+
+**Agent screenshot checks for implemented steps that wait only on a look**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test or page named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | About 113 steps are implemented but not verified (2026-12-19 sweep, #2002): most wait on a visual check an agent can make in a browser. Owner 2026-12-19 OK to a queue of agent screenshot checks. |
+| **Reproduce** | The live index lists the implemented steps; #2002 closed 28 and left the rest waiting on visual, device, owner or live checks |
+| **Check** | Each checked step closes with a screenshot compared to its acceptance (and approved mock where one exists), or reopens with what differs; device, owner and live-service checks stay out |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test or page named in the step; CI run 52652589620 is green on the same tree. 2026-12-27: F-247-T01 implemented: the list is docs/evaluations/2026-12-27-implemented-steps.md. 15 of the 98 implemented steps can be checked by an agent's screenshot; its first ten are F-247-T03's batch. Next: F-247-T02, the brief. 2026-12-19: relates distinct to F-195 (verify and close records whose steps were all implemented on 2026-12-09): F-247 checks the current implemented steps by screenshot, through queue batches. 2026-12-19: opened; first step F-247-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### F-275
+
+**The Workshop says what a picked step holds up, and which closing dates move when it is late**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test or page named in the step; CI run 52652589620 is green on the same tree.
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-27 in chat, about a site whose graph lights only what a change touches, then after a clickable preview of the same idea for the Workshop: "ok plan". The Workshop lights a step's chain on hover and shows each step's slack, but does not say in words what a step holds up, which areas cannot close without it, or what moves when it is late. |
+| **Reproduce** | Workshop, Graph: point at a step. Its chain lights up; the areas that wait for it and their closing dates are not named, and the light goes when the pointer leaves. |
+| **Check** | Pick a step: a sentence names how many steps wait for it and which areas, with the dates the Summary shows; make it longer: the dates that move are shown with how much, and nothing is saved. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-30: 2026-12-30: every step read on main 2cc6feba9 by a reader who did not build it and closed with its test or page named in the step; CI run 52652589620 is green on the same tree. 2026-12-27: opened with F-275-T01 (the answer and the chain alone) and F-275-T02 (what if it takes longer). 2026-12-27, what exists and is used, not repeated: F-164-T19 (the chain's highlight), F-164-T77 (the wait on a card), F-166-T28 (an area's closing date), F-205-T02 (pages of 50). 2026-12-28: F-275-T01 closed on main after a check.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
 
 </details>
 
