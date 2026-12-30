@@ -133,6 +133,27 @@ test('dropped anywhere on the chat it is taken, and a drop beside it never opens
     assert.equal(await evaluate(give('dragover', beside, [drawn({ name: 'fuori.png' })])), true);
     for (const target of [beside, 'document.body'])
       assert.equal(await evaluate(give('drop', target, [drawn({ name: 'fuori.png' })])), true);
+    // A picture without its extension has an empty type; a text says what it is and is left alone.
+    const unnamed = `new File(['x'], 'schermata', { type: '' })`;
+    for (const what of /** @type {const} */ (['dragover', 'drop'])) {
+      assert.equal(await evaluate(give(what, beside, [unnamed])), true, `${what}, an empty type`);
+      assert.equal(await evaluate(give(what, beside, [`new File(['x'], 'a.txt', { type: 'text/plain' })`])), false);
+    }
+    // A model for the printer has an empty type too: a place that takes files itself keeps it, and says so by its cursor.
+    assert.equal(
+      await evaluate(`(() => {
+        const place = document.querySelector('nerv-home header').appendChild(document.createElement('div'));
+        place.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(['x'], 'pezzo.stl', { type: '' }));
+        // Chrome ignores this field on a transfer made by a script.
+        Object.defineProperty(dataTransfer, 'dropEffect', { value: 'none', writable: true });
+        place.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+        place.remove();
+        return dataTransfer.dropEffect;
+      })()`),
+      'copy',
+    );
     // Time enough to draw it, had the chat taken it.
     await new Promise((done) => setTimeout(done, 500));
     assert.equal(await evaluate(`${shown}.alt.endsWith('altra.png')`), true);
