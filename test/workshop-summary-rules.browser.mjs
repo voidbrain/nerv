@@ -72,7 +72,7 @@ for (const [language, words] of /** @type {const} */ ([
           kaji: 'Not built',
         },
         places: 'At work now: 3 of 5 places. Coding jobs 2, of which repairs 1 (at most 3); reviews 1 (at most 2).',
-        count: 'Open: 6 · Part open: 4 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 6',
+        count: 'Open: 4 · Part open: 6 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 6',
         outside: 'With what belongs to no project:',
       },
     },
@@ -125,7 +125,7 @@ for (const [language, words] of /** @type {const} */ ([
         places:
           'Al lavoro ora: 3 posti su 5. Job di codice 2, di cui riparazioni 1 (al massimo 3); revisioni 1 (al massimo 2).',
         count:
-          'Aperto: 6 · Aperto in parte: 4 · Bloccato: 1 · Non provato: 1 · In parte: 1 · In ritardo: 1 · Non noto: 1 · Coperto: 6',
+          'Aperto: 4 · Aperto in parte: 6 · Bloccato: 1 · Non provato: 1 · In parte: 1 · In ritardo: 1 · Non noto: 1 · Coperto: 6',
         outside: 'Con quello che non è di nessun progetto:',
       },
     },
