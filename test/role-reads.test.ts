@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.ts';
 import { looksAt, ROLES, type FindingKind } from '../src/keeper-duties.ts';
-import type { ProjectReadings } from '../src/keeper.ts';
+import { KeeperStore, type ProjectReadings } from '../src/keeper.ts';
 import { keeperReaders } from '../src/keeper-readers.ts';
 import { KeeperWatch } from '../src/keeper-watch.ts';
 import { MachineKeeper, type MachineSources } from '../src/machine-keeper.ts';
@@ -272,8 +272,15 @@ const planner: Rounds = () =>
       db,
       refusing(sources, (name) => name === refuse, seen),
     );
+    // The two kinds of finding that a plan is made of, as the keepers leave them.
+    const found = (kind: string) => {
+      seen.add(kind);
+      return kind === refuse ? { unread: 'No answer.' } : { found: [] };
+    };
     for (let i = 0; i < 12 * 7; i++, now += 5 * MINUTE) {
       if (i === 12) refuse = refused;
+      const looks = Object.fromEntries(['approvals-open', 'waits-on-done'].map((k) => [k, found(k)]));
+      new KeeperStore(db).keep('alpha', looks as never, new Date(now), 'main');
       await role.tick(new Date(now)).catch(() => undefined);
     }
     return { times: readRoleTimes(db, { now: new Date(now), projects: [], commit: () => true }) };

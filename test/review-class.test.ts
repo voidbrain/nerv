@@ -2,7 +2,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { prReviewClass, reviewClass, reviewGlobs, type ReviewClass } from '../src/review-class.ts';
+import {
+  hoursChanged,
+  isRecord,
+  prReviewClass,
+  reviewClass,
+  reviewGlobs,
+  type ChangedFile,
+  type ReviewClass,
+} from '../src/review-class.ts';
 
 const verification = JSON.parse(readFileSync('.harness.json', 'utf8')).verification;
 const globs = reviewGlobs(verification)!;
@@ -60,5 +68,33 @@ describe('reviewClass (F-241-T01)', () => {
     assert.equal(prReviewClass(['docs/work/a.md']), 'none');
     assert.equal(prReviewClass(['src/telegram.ts']), 'security');
     assert.equal(prReviewClass(null), 'security');
+  });
+});
+
+describe('the hours of a backlog are read before they land (F-258-T10)', () => {
+  const patch = (from: number, to: number, more = '') =>
+    `@@ -9,7 +9,7 @@\n${more}   "effort": {\n-    "agentHours": ${from}\n+    "agentHours": ${to}\n   },`;
+  const closes = '-  "status": "implemented",\n+  "status": "closed",\n';
+  const steps = (n: number, one: Partial<ChangedFile>): ChangedFile[] =>
+    Array.from({ length: n }, (_, i) => ({ filename: `docs/work/tasks/F-001-T${i}.json`, status: 'modified', ...one }));
+
+  it('an estimate proposal and its review are no records, wherever a closing asks', () => {
+    for (const file of ['docs/work/hours-reviews/0a1b.json', 'docs/work/hours-proposals/0a1b.json']) {
+      assert.equal(isRecord(file), false);
+      assert.equal(reviewClass(['docs/work/tasks/F-001-T01.json', file], globs), 'design');
+    }
+  });
+
+  it('counts the steps whose hours change, and not a closing or a new step', () => {
+    assert.equal(hoursChanged(steps(6, { patch: patch(4, 1) })), 6);
+    assert.equal(hoursChanged(steps(6, { patch: patch(4, 0) })), 6, 'to nothing, with no closing');
+    assert.equal(hoursChanged(steps(6, { patch: patch(4, 0, closes) })), 0);
+    assert.equal(hoursChanged(steps(6, { patch: patch(4, 1, closes) })), 6, 'a closing leaves none');
+    assert.equal(hoursChanged(steps(6, { patch: '@@ -1 +1 @@\n-  "title": "a"\n+  "title": "b"' })), 0);
+    assert.equal(hoursChanged(steps(6, { patch: patch(2, 2) })), 0);
+    assert.equal(hoursChanged(steps(6, { status: 'added', patch: '@@ -0,0 +1 @@\n+  "agentHours": 2' })), 0);
+    assert.equal(hoursChanged(steps(6, { status: 'renamed', changes: 0 })), 0);
+    assert.equal(hoursChanged(steps(6, {})), 6, 'a change GitHub does not show may be one');
+    assert.equal(hoursChanged([{ filename: 'docs/work/records/F-001.md', patch: patch(4, 1) }]), 0);
   });
 });

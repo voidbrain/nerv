@@ -227,3 +227,26 @@ test('the round knows what every clone holds, and stops when a backlog cannot be
   c.commit('hobo', { 'x.md': 'a project without packages' });
   await round();
 });
+
+test('a read that GitHub refused is named by its answer, not by the command', async () => {
+  const o = outside([repo('maps/one', 'MIT')], () => []);
+  const limit = 'gh: API rate limit exceeded (HTTP 403)\n';
+  const failed = (path: string) =>
+    Object.assign(new Error(`Command failed: gh api -X GET ${path}\n${limit}`), { stderr: limit });
+  for (const part of ['/readme', 'search/repositories', '/releases/latest'])
+    await assert.rejects(
+      researchRound(base, {
+        ...o.readers,
+        gh: async (args) => (args[3]!.endsWith(part) ? Promise.reject(failed(args[3]!)) : o.readers.gh(args)),
+      }),
+      (e: Error) => /rate limit/.test(e.message) && !/Command failed/.test(e.message),
+      part,
+    );
+});
+
+test('the round says what it used: nothing known while it asks, then the count', async () => {
+  const o = outside([repo('maps/one', 'MIT')], () => []);
+  const used: (number | null)[] = [];
+  await researchRound(base, o.readers, undefined, (n) => used.push(n));
+  assert.deepEqual(used, [null, 2_000]);
+});

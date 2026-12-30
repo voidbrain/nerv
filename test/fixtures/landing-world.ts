@@ -48,7 +48,7 @@ export interface Pull {
   mergeable: boolean;
   state: 'open' | 'closed';
   checks: [name: string, status: string, conclusion: string | null][];
-  files: { filename: string; previous_filename?: string }[];
+  files: { filename: string; previous_filename?: string; status?: string; patch?: string }[];
   comments: unknown[];
   body?: string;
 }
