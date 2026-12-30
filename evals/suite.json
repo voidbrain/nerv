@@ -400,6 +400,7 @@
       "id": "browser-workshop-i",
       "files": [
         "test/terminals-hide.browser.mjs",
+        "test/agent-names.browser.mjs",
         "test/terminal-unguarded.browser.mjs",
         "test/terminals-over-page.browser.mjs",
         "test/adoption-effect.browser.mjs",
