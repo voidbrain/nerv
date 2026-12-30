@@ -20,11 +20,122 @@ test('each renewal replaces the half of the page; an older one ends the sign-in,
   assert.notEqual(chrome.page, kept.page);
   assert.ok(!readFileSync(join(dir, 'browsers.json'), 'utf8').includes(chrome.page.slice(40)));
   now += LATER;
+  assert.equal((await chrome.resume()).status, 200, 'the new one is in use');
   const old = await kept.resume();
   assert.deepEqual([old.status, old.value.old, old.value.token], [401, true, undefined]);
   assert.equal((await api(at, session)).status, 401, 'its sessions end');
   assert.equal((await chrome.resume()).status, 401, 'for whoever holds the newer one too');
   assert.deepEqual([await listed(at), at.copies], [[], ['Chrome · Mac']]);
+});
+
+test('a browser that lost its new half before it was used goes on with the one before, and nobody is alarmed', async (t) => {
+  let now = Date.now();
+  const at = await nerv(folder(t), () => now);
+  const chrome = new Browser(at);
+  await chrome.open();
+  for (let i = 0; i < 3; i++) {
+    const before = chrome.copy();
+    now += LATER;
+    assert.equal((await chrome.resume()).status, 200);
+    Object.assign(chrome, { page: before.page }); // it crashed: what it wrote last is gone
+    now += 3 * LATER;
+    const back = await chrome.resume();
+    assert.deepEqual([back.status, back.value.turned], [200, true]);
+  }
+  now += LATER;
+  assert.equal((await chrome.resume()).status, 200);
+  assert.deepEqual([(await listed(at)).length, at.copies], [1, []]);
+});
+
+test('nerv open after such a loss signs in as ever', async (t) => {
+  let now = Date.now();
+  const at = await nerv(folder(t), () => now);
+  const chrome = new Browser(at);
+  await chrome.open();
+  const before = chrome.copy();
+  await chrome.resume();
+  now += LATER;
+  await before.open();
+  assert.equal((await before.resume()).value.turned, true);
+  assert.deepEqual([(await listed(at)).length, at.copies], [1, []]);
+});
+
+test('of two that hold the half before and the new one, whoever renews second ends both', async (t) => {
+  let now = Date.now();
+  const at = await nerv(folder(t), () => now);
+  const chrome = new Browser(at);
+  await chrome.open();
+  const before = chrome.copy();
+  await chrome.resume();
+  now += LATER;
+  const session = (await before.resume()).value.token as string;
+  const second = await chrome.resume();
+  assert.deepEqual([second.status, second.value.old], [401, true]);
+  assert.equal((await before.resume()).status, 401);
+  assert.equal((await api(at, session)).status, 401);
+  assert.deepEqual([await listed(at), at.copies.length], [[], 1]);
+});
+
+test('once the browser says that it keeps the new half, the one before is over; an outdated word changes nothing', async (t) => {
+  let now = Date.now();
+  const at = await nerv(folder(t), () => now);
+  const chrome = new Browser(at);
+  await chrome.open();
+  const before = chrome.copy();
+  const session = (await chrome.resume()).value.token as string;
+  const kept = async (page: string, bearer = session) =>
+    (await chrome.ask('kept', { page }, { authorization: 'Bearer ' + bearer })).status;
+  assert.equal(await kept(before.page), 200);
+  assert.equal(await kept(chrome.page, 'x'), 401);
+  assert.deepEqual(at.copies, []);
+  assert.equal(await kept(chrome.page), 200);
+  now += LATER;
+  assert.equal((await before.resume()).value.old, true);
+  assert.deepEqual(await listed(at), []);
+});
+
+test('a new sign-in names the older one with the same browser name, and its address', async (t) => {
+  const at = await nerv(folder(t));
+  const first = new Browser(at);
+  await first.open();
+  const same = async (one: Browser, page = one.page) => {
+    const made = await one.ask('remember', { page }, { authorization: 'Bearer ' + ADMIN });
+    assert.equal(made.status, 201);
+    return ((made.value.others ?? []) as { id: string; name: string; address: string }[]).map((o) => [
+      o.name,
+      o.address,
+    ]);
+  };
+  const host = `127.0.0.1:${at.port}`;
+  assert.deepEqual(await same(first), [], 'it is signed in already');
+  const second = new Browser({ ...at, url: `http://localhost:${at.port}` });
+  assert.deepEqual(await same(second), [['Chrome · Mac', host]]);
+  assert.deepEqual(
+    (await listed(at)).map((b) => (b as unknown as { address: string }).address),
+    [host, `localhost:${at.port}`],
+  );
+});
+
+test('a browser that comes back after Sign out, Revoke, 30 days or a lost half names no older one', async (t) => {
+  let now = Date.now();
+  const at = await nerv(folder(t), () => now);
+  const chrome = new Browser(at);
+  const back = async () => {
+    const made = await chrome.ask('remember', { page: chrome.page }, { authorization: 'Bearer ' + ADMIN });
+    assert.deepEqual([made.status, made.value.others], [201, undefined]);
+    assert.equal((await listed(at)).length, 1);
+    return made.value.token as string;
+  };
+  const session = await back();
+  await chrome.ask('end', { page: chrome.page }, { authorization: 'Bearer ' + session });
+  chrome.page = '';
+  await back();
+  await api(at, ADMIN, 'devices/' + (await listed(at))[0]!.id, 'DELETE');
+  await back();
+  now += 31 * 24 * 3600_000;
+  await back();
+  chrome.page = '';
+  await back();
 });
 
 test('whoever renews second is found out, also when the copy was used first', async (t) => {
@@ -211,4 +322,61 @@ test('a login code that was used before is said, also in a browser that is signe
   assert.deepEqual([session.token(), session.startFailure()], ['s1', 'code']);
   session.leavePage();
   assert.equal(session.startFailure(), null, 'until the next page');
+});
+
+test('two minutes after a renewal the page says that it keeps the new half, unless it has another one by then', async () => {
+  const run = async (meanwhile: (shared: ReturnType<typeof storage>) => void) => {
+    const shared = storage();
+    shared.setItem('nerv.browser', HALF + '00000001' + 'd'.repeat(32));
+    const waits: [number, () => void][] = [];
+    const told: unknown[] = [];
+    const one = tab(
+      shared,
+      (path, body, bearer) => {
+        if (path === 'session/kept') told.push([body.page, bearer]);
+        return [200, { token: 's1', turned: true }];
+      },
+      { later: (ms, run) => void waits.push([ms, run]) },
+    );
+    await one.session.start(null);
+    const page = shared.map.get('nerv.browser');
+    meanwhile(shared);
+    assert.deepEqual(
+      waits.map(([ms]) => ms),
+      [120_000],
+    );
+    waits[0]![1]();
+    return { told, page };
+  };
+  const stayed = await run(() => {});
+  assert.deepEqual(stayed.told, [[stayed.page, 's1']]);
+  assert.deepEqual((await run((shared) => shared.setItem('nerv.browser', HALF))).told, []);
+  assert.deepEqual((await run((shared) => shared.removeItem('nerv.browser'))).told, []);
+});
+
+test('a slow answer never puts an older half over a newer one', async () => {
+  const page = (n: number, c: string) => HALF + n.toString(16).padStart(8, '0') + c.repeat(32);
+  const after = async (meanwhile: string) => {
+    const shared = storage();
+    shared.setItem('nerv.browser', page(1, 'a'));
+    let next = '';
+    const slow = tab(shared, (_path, body) => {
+      next = body.next as string;
+      shared.setItem('nerv.browser', meanwhile);
+      return [200, { token: 's1', turned: true }];
+    });
+    await slow.session.start(null);
+    return shared.map.get('nerv.browser') === HALF + next ? 'its own' : shared.map.get('nerv.browser');
+  };
+  assert.equal(await after(page(3, 'b')), page(3, 'b'));
+  assert.equal(await after(page(2, 'b')), 'its own', 'NERV counts the one it answered with');
+});
+
+test('the page keeps what a new sign-in says of an older one until the next page', async () => {
+  const other = { id: '0'.repeat(16), name: 'Chrome · Mac', address: '127.0.0.1:1', created: 0 };
+  const { session } = tab(storage(), () => [200, { token: 's1', page: HALF, others: [other] }]);
+  await session.start('f'.repeat(32));
+  assert.deepEqual(session.others(), [other]);
+  await session.revokeOther(other.id);
+  assert.deepEqual(session.others(), []);
 });

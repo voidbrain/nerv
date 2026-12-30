@@ -245,3 +245,31 @@ test('F-130-T59: closing the browser right after a renewal keeps the new half', 
     { starts: 3 },
   );
 });
+
+test(
+  'F-130-T59: a second sign-in with the same browser name is said in one line, with Revoke',
+  { timeout: 120000 },
+  () =>
+    withNerv(async ({ page, evaluate, until, code, origin, port }) => {
+      const note = `document.querySelector('[data-testid="other-sign-in"]')`;
+      const signIn = async () => {
+        await page('Page.navigate', { url: 'about:blank' });
+        await page('Page.navigate', { url: `${origin}/#code=${await code()}` });
+        await until(SIGNED_IN, 30000);
+      };
+      await signIn();
+      assert.equal(await evaluate(`!!${note}`), false);
+      await evaluate(`localStorage.clear(), sessionStorage.clear()`);
+      await page('Network.clearBrowserCookies');
+      await signIn();
+      await until(`!!${note}`, 10000);
+      assert.ok((await evaluate(`${note}.textContent`)).includes(`127.0.0.1:${port}`));
+      await evaluate(`${note}.querySelector('button').click()`);
+      await until(`!${note}`, 10000);
+      const list = await (
+        await fetch(`${origin}/api/devices`, { headers: { authorization: 'Bearer ' + TOKEN } })
+      ).json();
+      assert.equal(list.browsers.length, 1);
+      assert.equal(await evaluate(SIGNED_IN), true, 'the older one was revoked, not this one');
+    }),
+);
