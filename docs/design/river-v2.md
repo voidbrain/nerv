@@ -357,7 +357,7 @@ Differences left, drawing → built:
 - The step's panel holds the whole step details, not the drawing's five lines; the batch's lists its steps, not Done, Now, Next and Lands via.
 - The calendar's Week | Month, Nights and Me stay a row inside its panel; Bricks' calendar has no such control for the dock's bar (🧱 Bricks:F-107-T02).
 
-2026-12-30: a batch's, a landing's and a slot's panel has one title, one frame and one Close, the dock's (🧱 Bricks:F-107-T01); the step's says its ID in the bar alone, with Copy ID in its head.
+2026-12-30: a batch's, a landing's and a slot's panel has one title, one frame and one Close, the dock's (🧱 Bricks:F-107-T01); the step's says its ID in the bar alone, with Copy ID in its head. Before, with a title, a frame and a Close of their own inside the dock's: [the River](river-v2/side-by-side-2026-12-29-dock-en-dark-1440.png), a batch and its step in [English](river-v2/side-by-side-2026-12-29-dock-open-en-dark-1440.png) and [Italian](river-v2/side-by-side-2026-12-29-dock-open-it-dark-1440.png), and [the phone](river-v2/built-2026-12-29-dock-390.png), which did not change.
 
 <a id="first-screen-decision"></a>
 

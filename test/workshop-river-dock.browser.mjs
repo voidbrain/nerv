@@ -315,18 +315,34 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
             assert.equal(await evaluate(`document.querySelectorAll('bx-dock').length`), 0);
           };
+          // With no dock over it, a sheet's own head has its title and Close, each once.
+          const once = async (/** @type {string} */ shows, /** @type {RegExp} */ title) => {
+            const sheet = `document.querySelector('[data-testid="${shows}"]').closest('dialog')`;
+            const seen = await evaluate(`({
+              titles: [...${sheet}.querySelectorAll('h1, h2, h3, strong')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim()),
+              closes: [...${sheet}.querySelectorAll('button')].filter((e) => e.checkVisibility() && /^(close|chiudi)/i.test(e.getAttribute('aria-label') ?? e.textContent.trim())).length,
+            })`);
+            assert.equal(seen.closes, 1, `${shows}: one Close`);
+            assert.equal(
+              seen.titles.filter((/** @type {string} */ t) => title.test(t)).length,
+              1,
+              JSON.stringify(seen),
+            );
+          };
           await evaluate(`document.querySelector('[data-testid="rv-plan-open"]').click()`);
           await full(`document.querySelector('[data-testid="rv-plan"]')`);
           await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);
           await stackAll(b);
           await evaluate(`${RIVER}.querySelector('[data-batch-id="q1-b1"] button.bx-bb').click()`);
           await full(`document.querySelector('[data-testid="rv-panel"]')?.closest('dialog')`);
+          await once('rv-panel', /^Q-01·1$/);
           await evaluate(
             `document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`,
           );
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${RIVER}.querySelector('[data-batch-id="q1-b1"] bx-step-card button').click()`);
           await full(`document.querySelector('[data-testid="wg-detail"]')?.closest('dialog')`);
+          await once('wg-detail', /^alpha:F-001-T\d\d$/);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
