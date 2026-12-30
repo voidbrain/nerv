@@ -1,4 +1,5 @@
 import { ACCENTS, isAccent, type Accent } from './dashboard-theme.ts';
+import { validateSwitches } from './config-switches.ts';
 import { keyIdentity } from './kaji.ts';
 import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
@@ -105,8 +106,7 @@ export interface Config extends QueueLimits {
   /** F-131-T01: buttons that each run one granted MCP read with fixed arguments, through the gate. */
   quickCommands?: QuickCommand[];
   /**
-   * F-191-T11: green, reviewed PRs whose push the owner approved land on their own (default true). False stops only this:
-   * a queue that waits on its limit of open PRs (`queueOpenPrLimit`) still lands the green, reviewed ones.
+   * F-192-T06: what may land lands on its own (default true). False: only a queue at its `queueOpenPrLimit` still lands.
    */
   autoLand?: boolean;
   /** F-192-T04: NERV reviews the open pull requests by itself; on when absent. Off, what needs a review does not land. */
@@ -275,14 +275,7 @@ export function readConfig(home: string): Config {
   if ('quickCommands' in raw) config.quickCommands = validateQuickCommands(raw.quickCommands);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
   Object.assign(config, validateQueueLimits(raw as Record<string, unknown>));
-  if ('autoReview' in raw) {
-    if (typeof raw.autoReview !== 'boolean') throw new Error('Invalid autoReview: true or false.');
-    config.autoReview = raw.autoReview;
-  }
-  if ('autoLand' in raw) {
-    if (typeof raw.autoLand !== 'boolean') throw new Error('Invalid autoLand: true or false.');
-    config.autoLand = raw.autoLand;
-  }
+  Object.assign(config, validateSwitches(raw as Record<string, unknown>));
   if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;

@@ -14,8 +14,43 @@ export interface FakeGhPr {
   [field: string]: unknown;
 }
 
+/** GitHub's REST answers that src/landing-prs.ts reads; undefined for any other path. */
+function restAnswer(prs: readonly FakeGhPr[], path: string): unknown {
+  const at = path.split('?')[0]!.replace(/^repos\/[^/]+\/[^/]+\//, '');
+  const repository = path.split('/').slice(1, 3).join('/');
+  const whole = (p: FakeGhPr) => ({
+    number: p.number,
+    title: p.title ?? 'A change',
+    state: String(p.state ?? 'OPEN').toLowerCase(),
+    draft: p.isDraft === true,
+    user: p.author ?? { login: 'voidbrain' },
+    mergeable: p.mergeable !== 'CONFLICTING',
+    mergeable_state: String(p.mergeStateStatus ?? 'CLEAN').toLowerCase(),
+    changed_files: (p.files ?? ['src/a.ts']).length,
+    head: {
+      sha: p.headRefOid,
+      ref: p.headRefName,
+      repo: { full_name: p.isCrossRepository ? 'other/copy' : repository, owner: { login: repository.split('/')[0] } },
+    },
+    base: { ref: p.baseRefName ?? 'main' },
+  });
+  if (at === 'pulls') return prs.filter((p) => (p.state ?? 'OPEN') === 'OPEN').map(whole);
+  const pull = prs.find((p) => at === `pulls/${p.number}` || at === `pulls/${p.number}/files`);
+  if (pull) return at.endsWith('/files') ? (pull.files ?? ['src/a.ts']).map((filename) => ({ filename })) : whole(pull);
+  const commit = prs.find((p) => at.startsWith(`commits/${p.headRefOid}/`));
+  if (!commit) return undefined;
+  if (at.endsWith('/status')) return { statuses: [] };
+  const checks = (commit.statusCheckRollup ?? []) as { name: string; status: string; conclusion: string }[];
+  const lower = (s?: string) => (s ?? '').toLowerCase();
+  return {
+    check_runs: checks.map((c) => ({ name: c.name, status: lower(c.status), conclusion: lower(c.conclusion) })),
+  };
+}
+
 export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): string {
   const all = args.join(' ');
+  const rest = args.length === 2 && args[0] === 'api' ? restAnswer(prs, args[1]!) : undefined;
+  if (rest !== undefined) return JSON.stringify(rest);
   if (args[1] === 'user') return 'voidbrain\n';
   if (args[1] === 'graphql') {
     const pr = prs.find((p) => args.includes(`number=${p.number}`))!;

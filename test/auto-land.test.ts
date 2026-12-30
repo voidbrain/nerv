@@ -7,6 +7,7 @@ import { delimiter, join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath, readConfig } from '../src/config.ts';
+import { validateSwitches } from '../src/config-switches.ts';
 import type { Lander } from '../src/lander.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
 import { Runtime } from '../src/runtime.ts';
@@ -79,8 +80,10 @@ describe('F-191-T11 automatic landing', { skip: process.platform === 'win32' }, 
   let home: string;
   let saved: NodeJS.ProcessEnv;
   let listed: ReturnType<typeof pr>[] = [];
-  const list = (prs: typeof listed) => {
+  /** `whole`: GitHub answers the role's own list too; without it only the pushes the owner approved are looked at. */
+  const list = (prs: typeof listed, whole = false) => {
     listed = prs;
+    writeFileSync(join(home, 'whole.json'), String(whole));
     writeFileSync(join(home, 'prs.json'), JSON.stringify(prs));
   };
   const config = (extra: Record<string, unknown> = {}) =>
@@ -106,6 +109,7 @@ describe('F-191-T11 automatic landing', { skip: process.platform === 'win32' }, 
 const a = process.argv.slice(2);
 const prs = JSON.parse(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8'));
 if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(JSON.stringify(prs));
+else if (/pulls\\?/.test(a[1]) && require('node:fs').readFileSync(${JSON.stringify(join(home, 'whole.json'))}, 'utf8') !== 'true') process.exit(1);
 else if (a[0] === 'pr' && a[1] === 'view') process.stdout.write(JSON.stringify(prs.find((p) => p.number === Number(a[2]))));
 else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).href)}).then((gh) => process.stdout.write(gh.ghAnswer(prs, a)));
 `,
@@ -163,7 +167,7 @@ else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).hr
     ]);
   });
 
-  it('leaves every other PR to Land: no card, a waiting card, a failed push, a head pushed after the approval', async () => {
+  it('when the list cannot be read, leaves every other PR to Land: no card, a waiting card, a failed push, a head pushed after the approval', async () => {
     list([pr(1), pr(2), pr(3), pr(4, { headRefOid: 'a'.repeat(40) })]);
     const asked = await pass((s) => {
       push(s, 2, { source: null });
@@ -171,6 +175,12 @@ else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).hr
       push(s, 4);
     });
     assert.deepEqual(asked, []);
+  });
+
+  // F-192-T06 (owner, 2026-12-30): green and reviewed is enough, with no card of his for the push.
+  it('asks for a PR of ours that a review approved with no card for its push, never for one without it', async () => {
+    list([pr(1), pr(2), pr(3, { author: { login: 'someone' } })], true);
+    assert.deepEqual(await pass(() => undefined, [], [2]), [{ pr: 1, head: sha(1), mode: 'one' }]);
   });
 
   it('leaves an approved PR that is a draft, not green or not reviewed', async () => {
@@ -257,19 +267,27 @@ else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).hr
     try {
       push(store, 1);
       assert.equal(await refusal(), null);
-      assert.match((await refusal('d'.repeat(40)))!, /approval no longer holds/);
+      assert.equal(await refusal('d'.repeat(40)), 'it has a new commit');
       list([pr(1, { baseRefName: 'feature/x' })]);
       assert.equal(await refusal(), 'it goes to feature/x, not to main');
       list([pr(1, { reviewDecision: 'CHANGES_REQUESTED' })]);
       assert.equal(await refusal(), 'changes requested');
-      list([pr(1)]);
+      list([pr(1), pr(2, { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' })]);
       push(store, 2, { source: 'api' });
-      assert.match((await refusal(sha(2), 2))!, /approval no longer holds/);
+      assert.equal(await refusal(sha(2), 2), 'it conflicts with main');
       config({ autoLand: false });
       assert.equal(await refusal(), 'automatic landing is off');
     } finally {
       store.close();
     }
+  });
+
+  it('each switch of config.json is true or false', () => {
+    for (const key of ['autoLand', 'autoReview'] as const) {
+      assert.equal(validateSwitches({ [key]: false })[key], false);
+      assert.throws(() => validateSwitches({ [key]: 'no' }), new RegExp(`Invalid ${key}`));
+    }
+    assert.deepEqual(validateSwitches({}), {});
   });
 
   it('is on by default, and config.json autoLand false turns it off', async () => {
@@ -283,41 +301,16 @@ else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).hr
 
   // F-192-T06 (owner, 2026-12-30): a derived closing lands with no card and no review; the round is written down.
   it('asks for a derived closing that changes the backlog only, and writes the round of every project', async () => {
-    const rest = {
-      number: 5,
-      state: 'open',
-      draft: false,
-      user: { login: 'voidbrain' },
-      mergeable: true,
-      mergeable_state: 'clean',
-      changed_files: 1,
-      head: { sha: sha(5), ref: 'bot/close-steps-2026-12-30', repo: { full_name: 'voidbrain/alpha' } },
-      base: { ref: 'main' },
-    };
-    writeFileSync(
-      join(home, 'bin', 'gh'),
-      `#!/usr/bin/env node
-const at = (process.argv[3] ?? '').split('?')[0].replace('repos/voidbrain/alpha/', '');
-const answers = ${JSON.stringify({
-        user: 'voidbrain',
-        pulls: [rest],
-        'pulls/5': rest,
-        'pulls/5/files': [{ filename: 'docs/work/tasks/F-001-T01.json' }],
-        [`commits/${sha(5)}/check-runs`]: { check_runs: [{ name: 'c', status: 'completed', conclusion: 'success' }] },
-        [`commits/${sha(5)}/status`]: { statuses: [] },
-      })};
-if (!(at in answers)) process.exit(1);
-process.stdout.write(typeof answers[at] === 'string' ? answers[at] : JSON.stringify(answers[at]));
-`,
-    );
-    assert.deepEqual(await pass(() => undefined), [{ pr: 5, head: sha(5), mode: 'one' }]);
+    const closing = { headRefName: 'bot/close-steps-2026-12-30', files: ['docs/work/tasks/F-001-T01.json'] };
+    list([pr(5, closing), pr(6, { ...closing, files: ['docs/work/tasks/F-001-T02.json', 'src/a.ts'] })], true);
+    assert.deepEqual(await pass(() => undefined, [], [5, 6]), [{ pr: 5, head: sha(5), mode: 'one' }]);
     const db = new DatabaseSync(databasePath(home));
     try {
       const [round] = new LandingRounds(db).view();
       assert.deepEqual([round?.repo, round?.state, round?.why], ['alpha', 'done', null]);
       assert.deepEqual(
         round?.prs.map((p) => p.pr),
-        [5],
+        [5, 6],
       );
     } finally {
       db.close();

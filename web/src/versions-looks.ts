@@ -6,6 +6,7 @@ import { ageCell } from './age-cell.ts';
 import { Language } from './language.ts';
 import { lookCell } from './looks-cells.ts';
 import { LOOKS_WORDS } from './looks-words.ts';
+import { LOOKS_STYLES } from './section-styles.ts';
 import { Session } from './session.ts';
 import { VERSIONS_WORDS } from './versions-words.ts';
 
@@ -37,18 +38,7 @@ const short = (commit: string | null) => commit?.slice(0, 9) ?? '–';
       }
     </bx-disclosure>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-      margin-block-start: var(--bx-space-2);
-    }
-    bx-data-table {
-      display: block;
-      position: relative;
-      margin-block-start: var(--bx-space-2);
-    }
-  `,
+  styles: LOOKS_STYLES,
 })
 export class VersionsLooks {
   private readonly session = inject(Session);

@@ -127,10 +127,10 @@ test('F-256-T18: while an update waits no lander starts; its pull request goes o
 test('F-192-T06: a round that an update cut short is not stuck: NERV says so at its start and looks again', () => {
   const w = base();
   try {
+    const lander = new Lander({ db: w.db, checkout: () => w.dir, notify: () => undefined });
     const rounds = new LandingRounds(w.db);
     rounds.begin('alpha', new Date(Date.now() - 2 * ROUND_LIMIT_MS));
     assert.equal(rounds.view()[0]!.state, 'stuck');
-    const lander = new Lander({ db: w.db, checkout: () => w.dir, notify: () => undefined });
     lander.resume();
     lander.stop();
     const view = rounds.view()[0]!;

@@ -16,3 +16,17 @@ export const SECTION_STYLES = `
     font-size: 0.85rem;
   }
 `;
+
+/** F-256-T18, F-256-T19: the Health card's folds with the looks and the versions. */
+export const LOOKS_STYLES = `
+  :host {
+    display: block;
+    min-width: 0;
+    margin-block-start: var(--bx-space-2);
+  }
+  bx-data-table {
+    display: block;
+    position: relative;
+    margin-block-start: var(--bx-space-2);
+  }
+`;

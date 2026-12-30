@@ -103,7 +103,7 @@ export function coordinatorUnit(main: MainReader, tools: CoordinatorTools = COOR
   };
 }
 
-type Runner = Pick<AppRunner, 'place' | 'row' | 'update'>;
+type AppsAtHand = Pick<AppRunner, 'place' | 'row' | 'update'>;
 
 /** Why an app is not updated by itself, from its row on the Apps page. */
 export function appHold(row: AppRow | undefined, to: string): string | null {
@@ -120,7 +120,7 @@ export function appHold(row: AppRow | undefined, to: string): string | null {
 
 /** Each registered Mac app, with the Update of its page: that one tries the new version and puts the old one back. */
 export function appUnits(
-  runner: Runner,
+  runner: AppsAtHand,
   main: MainReader,
   repos: () => readonly { id: string; localPath: string }[],
 ): Unit[] {

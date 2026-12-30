@@ -76,6 +76,13 @@ export class LandingRounds {
       .run(now.toISOString(), error, prs, repo);
   }
 
+  /** At NERV's start: a round without an end was cut short by its stop. It did not end well, and it does not hang. */
+  interrupted(now = new Date()): void {
+    this.db
+      .prepare('UPDATE landing_rounds SET ended=?, error=? WHERE ended IS NULL')
+      .run(now.toISOString(), 'NERV stopped during its round; it looks again now.');
+  }
+
   /** The projects the lander looks at: what is kept of another one goes. */
   only(repos: readonly string[]): void {
     this.db

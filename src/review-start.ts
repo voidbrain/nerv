@@ -4,6 +4,7 @@ import { allowanceReadings } from './agy-usage.ts';
 import { beginUsage, finishUsage } from './coding-usage.ts';
 import { readConfig } from './config.ts';
 import { CoordinatorAuthorityError } from './coordinator-authority.ts';
+import { activeDrain } from './eva-jobs.ts';
 import { githubLimit } from './github-limit.ts';
 import { ghAsync } from './flaky-rerun.ts';
 import { REVIEW_EVERY_MS, ReviewJobs } from './review-jobs.ts';
@@ -47,9 +48,11 @@ export function startReviews(store: Store): () => void {
       ).map((r) => r.model),
     read: review,
     held: (now) =>
-      subscriptionHeld(allowanceReadings(home), now.getTime())
-        ? "the Claude subscription's limit is nearly used up"
-        : null,
+      activeDrain(store.db)
+        ? 'NERV waits for an update'
+        : subscriptionHeld(allowanceReadings(home), now.getTime())
+          ? "the Claude subscription's limit is nearly used up"
+          : null,
     here: () => {
       if (readConfig(home).autoReview === false) return false;
       try {
