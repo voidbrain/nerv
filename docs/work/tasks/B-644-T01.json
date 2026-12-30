@@ -10,7 +10,8 @@
     "Every call to Tailscale's own program sets TAILSCALE_BE_CLI=1.",
     "A base announces its tailnet name only while tailscale serve answers for NERV's port; phone.url wins. Its heartbeat says why it announces none, and a base that hears that https is off drops the address it kept.",
     "The menu says the reason in plain words, in English and Italian, never the address: test/bases-https.test.ts and test/base-switcher.browser.mjs.",
-    "2026-12-28, implemented. Left: CI, a review by someone who did not build it, and the owner's look at the menu once the bases run this version"
+    "2026-12-28, implemented. Left: CI, a review by someone who did not build it, and the owner's look at the menu once the bases run this version",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: once your bases run this version, open the Bases menu: does each base open, or say in plain words why it does not?"
   ],
   "dependsOn": [],
   "resources": [
@@ -53,8 +54,10 @@
     "size": "small",
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "areas": [
@@ -65,5 +68,6 @@
       "pr": 2989,
       "note": "built"
     }
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-644.md#notes"
 }

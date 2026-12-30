@@ -4,14 +4,15 @@
   "parent": "F-121",
   "title": "A Print window: drop a file, see it, choose material and count, then print",
   "goal": "The owner drops a file in NERV, sees it and prints it without writing a sentence",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-28 in chat: \"i need to be able to say nerv / blueprint such this: print this, material, etc. maybe a drop zone with viewer\". That day they gave a 3MF from their downloads and \"pla ready on n1\" (AMS spool 1), and it was printed by hand",
     "A Print window on NERV's page: drop a STL or 3MF or choose it, see it in Bricks' bx-model-viewer with its size and its parts. A file that is refused says why in one sentence",
     "Material and count are chosen there; the materials are the spools the printer reports now (F-087-T21: \"AMS spool 1, green PLA\"), and the spool can be named. Printer off or not readable: the window says so and offers the materials of the profile list",
     "What F-121-T12 found is shown before the button: made for another printer and sliced anew, the designer's settings kept and not kept",
     "\"Print\" goes the same way as the chat: slicing check, then the approval card. The window starts nothing itself. The camera picture of the plate on the card is F-087-T22",
-    "Bricks components and tokens only; Italian and English, keyboard, screen reader, dark and light, 390 px. Failing tests first, with a browser test of drop, choice, refusal and card"
+    "Bricks components and tokens only; Italian and English, keyboard, screen reader, dark and light, 390 px. Failing tests first, with a browser test of drop, choice, refusal and card",
+    "2026-12-30, closed by a reader who did not build it: test/print-page.browser.mjs was read against every line of the acceptance and is green in the merge train's CI (run 52652589620); this reader ran no browser test: drop, choice, refusal and the request it sends to the same check and card as the chat, in English and Italian, at 390 px"
   ],
   "dependsOn": [
     "F-121-T12"
@@ -57,8 +58,8 @@
     "size": "medium",
     "estimate": "4 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
-    "agentHours": 4
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

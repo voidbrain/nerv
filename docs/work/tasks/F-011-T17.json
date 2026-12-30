@@ -4,12 +4,13 @@
   "parent": "F-011",
   "title": "A panel order counts once",
   "goal": "NERV itself refuses a Pause or Stop that arrives a second time",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "From the security review of F-011-T09 (#2869), 2026-12-27: a panel's order carries the panel's key inside TLS, and the control and its time as the panel showed them. A running queue has no such time, so an old Pause or Stop could be repeated; it never starts work, and TLS keeps others from reading or repeating it",
     "Each queue order carries a number NERV gave that panel, good for one order and a short time; a second use, one of another panel or an ended one is refused with 409 and changes nothing",
     "A panel's own program from before gets a clear answer, and still shows its numbers; a test over real TLS, failing first",
-    "2026-12-27, built: `order` in GET /api/panel/queues and in each order; random, for one panel, one order and one minute, kept in memory. Tests in test/panel-server.test.ts over real TLS, seen failing first. The desk panel's own program must send `order` (its own repository): until then its Pause, Stop and Resume get a 400 that says so. Not tried: a real panel"
+    "2026-12-27, built: `order` in GET /api/panel/queues and in each order; random, for one panel, one order and one minute, kept in memory. Tests in test/panel-server.test.ts over real TLS, seen failing first. The desk panel's own program must send `order` (its own repository): until then its Pause, Stop and Resume get a 400 that says so. Not tried: a real panel",
+    "2026-12-30, closed by a reader who did not build it: test/panel-server.test.ts (30 tests, over real TLS) passes, run by this reader on main 2cc6feba9: a number counts once, for one panel, one order and one minute. The Mosaico's own program sends it on its main (core/nerv_link.c). The try on a real panel is F-011-T19"
   ],
   "dependsOn": [
     "F-011-T09"
@@ -33,7 +34,7 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed: a number per panel in memory, one check, one test. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",

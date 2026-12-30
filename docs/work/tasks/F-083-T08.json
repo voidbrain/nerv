@@ -12,7 +12,8 @@
     "2026-12-18 (closing sweep #1920), kept implemented: #1782 (train #1820) merged on green CI; left: a spoken cooking session on the device with no confirmation tap.",
     "2026-12-22, kept implemented (closing sweep #2390): left: a spoken cooking session on the device (owner step F-083-T09).",
     "2026-12-24, narrowed by B-605: only a whole command of the cooking session open in that conversation runs with no yes. The assumption above (the words run hands-free outside a session too) let any sentence with such a word through; starting a recipe by voice asks for the yes.",
-    "2026-12-26, read on main: the step stays open. Left: Cook a recipe by voice on the device: say avanti, ripeti and a timer, and see that they work with no confirmation tap."
+    "2026-12-26, read on main: the step stays open. Left: Cook a recipe by voice on the device: say avanti, ripeti and a timer, and see that they work with no confirmation tap.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: the same try as B-605-T01: while you cook by voice, do \"avanti\", \"ripeti\" and a timer work with no tap?"
   ],
   "dependsOn": [
     "F-083-T07",
@@ -39,10 +40,12 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-11-14 from the owner request at agent speed (harness 8.14.3: implementation steps 0.75 h). Not a measurement.",
-    "reviewed": "2026-11-14",
-    "agentHours": 0.5,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "areas": [
@@ -64,5 +67,6 @@
       "pr": 2390,
       "note": "closing sweep 2026-12-22: kept"
     }
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-083.md#notes"
 }

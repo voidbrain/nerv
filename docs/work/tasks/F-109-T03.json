@@ -11,7 +11,8 @@
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
     "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms the card and its one Apply on the live dashboard (the cards are now the Pilots panel on /full, F-130-T29).",
-    "2026-12-26, read on main: the step stays open. Left: Edit a pilot in the live dashboard and say whether it is right that on /full its card saves the names and the Models panel saves the model."
+    "2026-12-26, read on main: the step stays open. Left: Edit a pilot in the live dashboard and say whether it is right that on /full its card saves the names and the Models panel saves the model.",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on /full a pilot's card saves the names and the Models panel saves the model: is that fine, or do you want one Apply for both?"
   ],
   "dependsOn": [
     "F-109-T02"
@@ -42,10 +43,12 @@
     "size": "small",
     "estimate": "1.5 h",
     "basis": "Estimated 2026-11-18. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner confirming on the live dashboard.",
-    "reviewed": "2026-12-04",
-    "agentHours": 1.5,
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
-    "estimateAgentHours": 1.5
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
   },
   "category": "code",
   "prs": [
@@ -60,5 +63,6 @@
   ],
   "areas": [
     "models-and-pilots"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-109.md#notes"
 }

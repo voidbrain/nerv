@@ -4,7 +4,7 @@
   "parent": "F-121",
   "title": "A print request names parts in Italian and may ask for several: \"stampa un piedino sx e uno dx per Smoke\"",
   "goal": "A print request names parts in Italian and may ask for several: \"stampa un piedino sx e uno dx per Smoke\"",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-17: \"stampa un piedino sx e uno dx per Smoke\". Today src/blueprint-print.ts matches the part words literally against Blueprints' English part ids and names (piede/piedino never matches 'AOS 5 foot'), and one request prints one part. Fix: Italian part words (piede, piedino, piedini, bumper/paraurti, antenne, pinna) resolve through a Blueprints part alias list or a small fixed dictionary; a request naming several parts (and, e, plus counts: 'un ... e uno ...', 'due piedini') prepares each part as its own slice on one plate where the profile matches (or one card per part), every part named on the card; failing tests first with Italian and English cases; Gauntlet cases in nerv-planner-v1 (with F-120-T21).",
     "Owner 2026-12-17: \"Several parts in one request will auto arrange and position\": the parts of one request go on one plate, arranged and oriented automatically (each part in the orientation F-087-T05's printability check chose, then the slicer's own arrange for spacing on the A1's 256 x 256 bed); when they do not fit on one plate, the reply says so and offers one plate per part; the card shows the plate's part list; a test across the join with the slicing base.",
@@ -12,7 +12,8 @@
     "Owner 2026-12-18 in chat: \"stampa una coppia di piedini per Smoke\" (also \"un paio di …\") asks for the pair, left and right, as \"stampa i piedini di Smoke\" does; today the phrase parses as one piece of a part named \"coppia di piedini\" (parsePrintPartPhrase in src/print-job.ts: ONE matches \"una\", the part keeps \"coppia di\"). A test for both words, en and it",
     "2026-12-21 (closing sweep #2282): its status was still planned though #1919 and #2049 merged on green CI: marked implemented; left: the real Bambu Studio plate run on the slicing base and the Gauntlet cases in nerv-planner-v1 (#1919's own open items).",
     "2026-12-26, read on main: the step stays open. Left: When the parts do not fit on one plate, the reply does not offer one plate per part, as the owner asked.",
-    "2026-12-27, parts that do not fit on one plate are offered one plate per part, tests failing first (test/print-one-by-one.test.ts, en and it): the reply names each part with the request that prints it alone, one at a time, and asks which first; also for more pieces than a plate takes. One part with too many copies still gets 'fewer copies'. Left: a real Bambu Studio plate run on the slicing base; the planner's Gauntlet cases are F-120-T21's"
+    "2026-12-27, parts that do not fit on one plate are offered one plate per part, tests failing first (test/print-one-by-one.test.ts, en and it): the reply names each part with the request that prints it alone, one at a time, and asks which first; also for more pieces than a plate takes. One part with too many copies still gets 'fewer copies'. Left: a real Bambu Studio plate run on the slicing base; the planner's Gauntlet cases are F-120-T21's",
+    "2026-12-30, closed by a reader who did not build it: test/print-one-by-one.test.ts and test/blueprint-print.test.ts pass, run by this reader on main 2cc6feba9: Italian part words, counts, pairs, one plate, and one plate for each part when they do not fit. The slice on the printing base was seen on 2026-12-24: B-497-T08 records two rightly sliced plates with several parts, from the owner's own requests. The planner's cases are F-120-T21"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,8 +33,8 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 3
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

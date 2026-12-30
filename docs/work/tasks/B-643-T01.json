@@ -4,14 +4,15 @@
   "parent": "B-643",
   "title": "Failing test first: the list of recent requests passes the check of tool results",
   "goal": "The owner can ask Misato what he asked before and what is still open",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first in test/read-tool-shapes.test.ts and test/panel-misato-route.test.ts.",
     "The declared shape of sorties.explain is one request or the list; the planner reads \"Returns: object or array\", and the planner pack of the Gauntlet is built again.",
     "In the list a title, a reason and a question are cut to 160 characters, so twenty requests fit into one step.",
     "A cloud model reads no words of a Local request or of one from another base in the list.",
     "test/outside-text-writes.test.ts, which runs every reading tool, now fails when the check refuses a result.",
-    "2026-12-28, implemented in src/executors.ts and src/why.ts. Left: CI, and a review by someone who did not build it"
+    "2026-12-28, implemented in src/executors.ts and src/why.ts. Left: CI, and a review by someone who did not build it",
+    "2026-12-30, closed by a reader who did not build it: test/read-tool-shapes.test.ts (7), test/panel-misato-route.test.ts (34) and test/outside-text-writes.test.ts pass, run by this reader on main 2cc6feba9"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,7 +37,7 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",

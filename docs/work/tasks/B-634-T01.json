@@ -4,10 +4,11 @@
   "parent": "B-634",
   "title": "The tags stand where a card has no words",
   "goal": "The tags stand where a card has no words",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "In the Graph, Kanban and List, at 1440 and 390 px, a tag covers no word of any card and shows whole, also under a card that stands close above it",
-    "2026-12-27, implemented: the tag stands on the bottom edge of its card, or on the top edge of its list row, small enough for the free space there, so it covers no word, button or rank. The check failed first (test/workshop-highlight.browser.mjs)"
+    "2026-12-27, implemented: the tag stands on the bottom edge of its card, or on the top edge of its list row, small enough for the free space there, so it covers no word, button or rank. The check failed first (test/workshop-highlight.browser.mjs)",
+    "2026-12-30, closed by a reader who did not build it: test/workshop-highlight.browser.mjs was read against every line of the acceptance and is green in the merge train's CI (run 52652589620); this reader ran no browser test"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,8 +29,8 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

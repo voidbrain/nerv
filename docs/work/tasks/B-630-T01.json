@@ -4,13 +4,14 @@
   "parent": "B-630",
   "title": "NERV drops a closed step's pin where it reads the positions; the button goes",
   "goal": "A closed step leaves Pinned with no press, everywhere NERV shows or saves the pins",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A closed step, or a pinned record with no step left open, is not in the positions NERV reads; the base stays the file's, so the next save writes the clean list. test/now-done-pins.test.ts, seen failing first",
     "An implemented step stays pinned until it is verified; a pinned record stays while one of its steps is open; nothing is dropped when the live index, or a pin's repository or record, was not read",
     "The button of B-284-T01, its words and its test are gone",
     "Under Pinned one sentence says what the number counts: a pinned record counts all its open steps (owner's question 2026-12-27: \"100 tasks pinned?\"). The split (steps by name, records) is not shown: this list comes from the index, which does not tell a step's own pin from its record's",
-    "2026-12-27, built: withOpenPins (src/workshop-positions.ts) in Runtime.liveIndexPositions. The other readers (River, Timeline, forecasts, queue suggestions) take `pinned` from the index and only for open steps, unchanged. A page left open keeps a pin that closes meanwhile until it reads the positions again. Nothing is written until the next save: NERV opens no PR of its own for this. The number beside Pinned counts steps: a pinned record counts each of its open ones (2026-12-27: 36 steps pinned by name and 64 of six records, 100)"
+    "2026-12-27, built: withOpenPins (src/workshop-positions.ts) in Runtime.liveIndexPositions. The other readers (River, Timeline, forecasts, queue suggestions) take `pinned` from the index and only for open steps, unchanged. A page left open keeps a pin that closes meanwhile until it reads the positions again. Nothing is written until the next save: NERV opens no PR of its own for this. The number beside Pinned counts steps: a pinned record counts each of its open ones (2026-12-27: 36 steps pinned by name and 64 of six records, 100)",
+    "2026-12-30, closed by a reader who did not build it: test/now-done-pins.test.ts (8 tests) passes, run by this reader on main 2cc6feba9; the button of B-284-T01 and its words are gone"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,7 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0
   },
   "category": "code",
