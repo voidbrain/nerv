@@ -14,6 +14,8 @@ export type QueueCause =
   // F-260-T01: too many check jobs wait on GitHub.
   | 'github-busy'
   | 'repo-held'
+  // F-239-T06: five coding jobs run over all repositories.
+  | 'jobs-all'
   // F-239-T02: a job of the same record or area, or one that changes the same file, runs in the repository.
   | 'same-record'
   | 'same-area'
@@ -114,6 +116,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
     'github-busy': 'starts again by itself once fewer checks wait',
     'repo-held': 'starts once a job or the lander of the repository ends',
+    'jobs-all': 'starts by itself once one of the running coding jobs ends',
     'same-record': "starts once the record's running job ends",
     'same-area': "starts once the area's running job ends",
     'file-overlap': 'starts once the job that changes the same file ends',
@@ -140,6 +143,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'pr-limit': 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
     'github-busy': 'riparte da sola quando i controlli in attesa calano',
     'repo-held': 'avvia quando un job o il lander del repository finisce',
+    'jobs-all': 'parte da sola quando uno dei job di codice in corso finisce',
     'same-record': 'avvia quando il job in corso dello stesso record finisce',
     'same-area': 'avvia quando il job in corso della stessa area finisce',
     'file-overlap': 'avvia quando il job che cambia lo stesso file finisce',
