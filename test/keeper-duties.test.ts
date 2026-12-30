@@ -156,8 +156,7 @@ test('F-256-T15: every role is enforced: one nothing holds needs an open step th
   const of = (id: string) => enforcement(ROLES.find((r) => r.id === id)!);
   for (const id of ['harness', 'project', 'bricks', 'dispatcher', 'eva-machines', 'owner', 'reviewer'])
     assert.equal(of(id), 'refused');
-  for (const id of ['coordinator', 'coding-pilots', 'scheduler', 'project-keeper'])
-    assert.equal(of(id), 'late');
+  for (const id of ['coordinator', 'coding-pilots', 'scheduler', 'project-keeper']) assert.equal(of(id), 'late');
   // Honest exceptions, each with its open step: nobody is told when one of them stops.
   const none = ROLES.filter((r) => enforcement(r) === 'no').map((r) => r.id);
   assert.deepEqual(none, ['misato']);
