@@ -9,6 +9,8 @@ export interface FakeGhPr {
   files?: string[];
   commits?: { oid: string; title: string }[];
   diffs?: Record<string, string>;
+  /** The steps in its project's backlog, on main. */
+  steps?: Record<string, object>;
   [field: string]: unknown;
 }
 
@@ -23,8 +25,8 @@ export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): str
     });
     const pullRequest = {
       ...pr,
-      title: 'A change',
-      body: '',
+      title: pr.title ?? 'A change',
+      body: pr.body ?? '',
       author: { login: 'voidbrain' },
       changedFiles: (pr.files ?? ['src/a.ts']).length,
       commits: { totalCount: commits.length, nodes: commits.map(commit) },
@@ -35,6 +37,12 @@ export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): str
   }
   if (all.includes('/contents/.harness.json'))
     return JSON.stringify({ verification: { risk: ['src/gate.ts'], documentation: ['docs/**'] } });
+  const step = /\/tasks\/([^.]+)\.json/.exec(all)?.[1];
+  if (step) {
+    const kept = prs.map((p) => p.steps?.[step]).find(Boolean);
+    if (!kept) throw Object.assign(new Error('Command failed: gh'), { stderr: 'gh: Not Found (HTTP 404)' });
+    return JSON.stringify(kept);
+  }
   const compared = /\/compare\/[^.]+\.\.\.([0-9a-f]{40})/.exec(all);
   if (compared) return prs.map((p) => p.diffs?.[compared[1]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
   const pr = prs.find((p) => p.number === Number(/\/pulls\/(\d+)/.exec(all)?.[1]));

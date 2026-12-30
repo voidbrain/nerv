@@ -185,6 +185,33 @@ describe('F-241-T06 what may land', () => {
     assert.equal(await w.why(), null);
   });
 
+  // bricks #787 and nerv #2977, 2026-12-30.
+  it("what waits for the owner's answer does not land on a model's approval, only on his own", async () => {
+    const his = { status: 'planned', dependsOn: [], effort: { ownerKind: 'decision' } };
+    const branch = { headRefName: 'coding/f-050-t01-d5fbc99d' };
+    const steps = { 'F-050-T01': { status: 'planned', dependsOn: ['F-050-T02'], effort: {} }, 'F-050-T02': his };
+    const marked = { body: 'Invented.\n\nWaits for the owner: is the draft right?' };
+    for (const more of [{ ...branch, steps }, marked, { ...marked, files: ['test/a.test.ts'] }]) {
+      const w = world(more);
+      w.read('APPROVE');
+      assert.match((await w.why())!, /^waits for the owner's answer: /);
+      w.state.owner = [{ head: HEAD, at: T(2).getTime() }];
+      assert.equal(await w.why(), null);
+    }
+    const after = {
+      'F-050-T01': { status: 'planned', dependsOn: [], effort: {} },
+      'F-050-T02': { ...his, dependsOn: ['F-050-T01'] },
+    };
+    const seenLater = world({ ...branch, steps: after });
+    seenLater.read('APPROVE');
+    assert.equal(await seenLater.why(), null, 'he looks at it after the merge');
+    assert.equal(
+      await world({ ...marked, files: ['docs/work/a.md'] }).why(),
+      null,
+      'records alone, such as his answer',
+    );
+  });
+
   it('a fork, a closed one, another project and a GitHub that is silent do not land', async () => {
     assert.match((await world({ isCrossRepository: true }).why())!, /another copy/);
     assert.match((await world({ state: 'CLOSED' }).why())!, /no longer open/);
