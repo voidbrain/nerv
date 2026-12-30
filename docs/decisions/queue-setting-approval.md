@@ -21,7 +21,10 @@ River).
 3. The limits stop the work: the time per job, a use limit per job for every runner that can have one, the daily and
    per-job API credit (`apiCredit.dayUsd`, `apiCredit.jobUsd`), a subscription's own limits, the open-PR limit and free
    disk space. A queue needs no dollar cap of its own; one that is set still holds (F-213-T06).
-4. Still asking, by day, and only that step waits: a push that touches `.github/` or guard files (B-447-T01) and an
+4. Still asking, by day, and only that step waits: a push that touches `.github/` or guard files (B-447-T01; since
+   2026-12-30 a new draft with files that the harness only lists goes out, B-651-T05, `src/draft-push.ts`, but not with
+   package files and lockfiles, settings that load code or plugins,
+   Git's own settings and hooks, and what an agent or an editor starts) and an
    opencode-local job (B-447-T06). Nothing merges without CI and review. Cards of other actions do not change.
 
 ## What it replaces

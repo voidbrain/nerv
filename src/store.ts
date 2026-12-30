@@ -129,6 +129,8 @@ import { ADD_ONLY_FILES, DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { laneCardArgs, Lanes, stepSnapshot, type LaneStart } from './lanes.ts';
 import { LaneJobs, type LaneInput } from './lane-jobs.ts';
 import type { GhRun } from './released-prerequisites.ts';
+import { draftCovers } from './draft-push.ts';
+import { ghAsync } from './flaky-rerun.ts';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { GmailClient } from './gmail.ts';
@@ -377,6 +379,7 @@ export class Store {
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
   codingPrOpener?: CodingJobPrOpener;
+  draftGh: GhRun = ghAsync; // B-651-T05: tests replace gh here
   sweepGh?: (args: string[]) => Promise<string>; // tests replace gh here
   openSweepPr = (repo: string, now?: Date) => openSweepPr(this, repo, now); // F-185-T39
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
@@ -571,9 +574,17 @@ export class Store {
     if (this.prProposed(proposal)) return undefined;
     // B-447-T01: a standing approval never covers guard or harness files, or files that cannot be checked: the owner's
     // card says why. Read before the transaction, and only when a grant might cover the push (B-447-T07: else no git).
-    if (!this.pushCover(proposal)) return this.writePrCard(proposal);
-    return standingPushRefusal(proposal.args, undefined, signal).then((refusal) =>
-      this.prProposed(proposal) /* meanwhile, by another call */ ? undefined : this.writePrCard(proposal, { refusal }),
+    // B-651-T05: but a draft with files that the harness only lists; the approved push itself then says draft.
+    const cover = this.pushCover(proposal);
+    if (!cover) return this.writePrCard(proposal);
+    const { args } = proposal;
+    let draft = false;
+    const asDraft = async (guarded: string[], files: string[]) =>
+      (draft = await draftCovers(this.draftGh, cover.repo, args, guarded, files));
+    return standingPushRefusal(args, undefined, signal, asDraft).then((refusal) =>
+      this.prProposed(proposal) /* meanwhile, by another call */
+        ? undefined
+        : this.writePrCard(draft ? { ...proposal, args: { ...args, draft: true } } : proposal, { refusal }),
     );
   }
   /** Whether the branch has its card (the job's line is then written). Throws on a standby base: nothing is left behind. */
@@ -634,8 +645,9 @@ export class Store {
   }
   /** F-268-T04: the queue grant that covers a job's push; a stopped queue's asks, a paused one's opens its PR. */
   private pushCover({ jobId, args }: CodingPrProposal) {
-    const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath(repo));
-    return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
+    let of = '';
+    const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath((of = repo)));
+    return s && this.queues().control(s.queue) !== 'stopped' ? { id: s.id, repo: of } : null;
   }
   /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
