@@ -1,7 +1,8 @@
 /**
  * F-239-T02 (docs/decisions/lane-approval.md, "Per-repository job limit"): when a coding job may start beside the ones
  * that run in its repository: fewer than the limit run, and none changes a file the new one is expected to change. Two
- * steps of one record or area also wait for each other, unless both name their files (owner 2026-12-30, F-239-T08). Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
+ * steps of one record or area also wait for each other, unless both name their files (owner 2026-12-30, F-239-T08).
+ * Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
  */
 import type { AtWork } from './at-work.ts';
 import type { RepairDay } from './repair-day.ts';
