@@ -22,9 +22,9 @@ import { promisify } from 'node:util';
 import { canaryMark, canaryScript } from './agy-canary.ts';
 import { notedStart, type JobMark } from './agy-leftovers.ts';
 import { agyUsageOutput, findAgy, isScript, SIGN_IN, type AgySandbox } from './agy-program.ts';
-import { refuseSavedRules, some } from './agy-rules.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
 import { CodingAgentError, isAgyFolder } from './coding-job.ts';
+import { refuseSavedRules, some } from './agy-rules.ts';
 import { killChild } from './kill-child.ts';
 
 /**
