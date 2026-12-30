@@ -44,14 +44,14 @@ const CHATS = 'nerv-home-chat, nerv-workshop-chat, nerv-comms-panel';
   styles: `
     :host {
       display: grid;
-      gap: 6px;
+      gap: var(--bx-space-2);
       min-width: 0;
       font-size: 13px;
       line-height: 1.5;
     }
     :host(.dragging) {
       outline: 2px dashed var(--accent);
-      outline-offset: 4px;
+      outline-offset: var(--bx-space-1);
     }
     p {
       margin: 0;
