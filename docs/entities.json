@@ -4252,7 +4252,6 @@
       "file": "src/machine-keeper.ts",
       "names": [
         "MachineSample",
-        "MachineView",
         "MachineKeeper"
       ]
     },

@@ -5,6 +5,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { KeeperStore } from './keeper.ts';
+import type { LookState, LookView } from './looks-view.ts';
 import { KEEPER_CHECK, Schedules, type ScheduleRun } from './schedules.ts';
 
 export interface Proof {
@@ -33,19 +34,6 @@ export class KeeperProofs {
       { at: string; read: string } | undefined;
     return row ? { at: row.at, read: JSON.parse(row.read) as unknown } : null;
   }
-}
-
-export type LookState = 'ok' | 'found' | 'unread' | 'late' | 'stuck' | 'off' | 'unproven';
-/** One look as a page shows it; only `ok` is green. */
-export interface LookView {
-  kind: string;
-  state: LookState;
-  /** When it was last made. */
-  at: string | null;
-  since: string | null;
-  /** Why it could not be read, or what is wrong with the look itself. */
-  why?: string;
-  findings: { what: string; clears: string; since: string }[];
 }
 
 const HOUR = 3_600_000;
