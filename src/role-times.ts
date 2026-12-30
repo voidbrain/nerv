@@ -70,6 +70,8 @@ interface ReadingRow {
   at: string;
   main: string | null;
 }
+/** Read at night only: a day more before one that was not read is late. */
+const NIGHTLY = new Set<string>(DUTIES.filter((d) => d.look === 'nightly').map((d) => d.id));
 
 const hasTable = (db: DatabaseSync, table: string) =>
   db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
@@ -110,10 +112,15 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     : null;
 
   /** What could not be read for longer than `within`: a try is no look, however new it is. */
-  const failing = (rows: readonly { unread: string | null; since: string }[], within?: number): Partial<LastDone> => {
-    const first = rows.filter((r) => r.unread !== null).sort((a, b) => (a.since < b.since ? -1 : 1))[0];
-    if (!first || within === undefined || !old(first.since, within * HOUR)) return {};
-    return { result: 'late', since: iso(Date.parse(first.since) + within * HOUR), why: first.unread! };
+  const failing = (
+    rows: readonly { unread: string | null; since: string; kind?: string }[],
+    within?: number,
+  ): Partial<LastDone> => {
+    if (within === undefined) return {};
+    const due = (r: { since: string; kind?: string }) =>
+      Date.parse(r.since) + (within + (r.kind && NIGHTLY.has(r.kind) ? 24 : 0)) * HOUR;
+    const first = rows.filter((r) => r.unread !== null && due(r) < now.getTime()).sort((a, b) => due(a) - due(b))[0];
+    return first ? { result: 'late', since: iso(due(first)), why: first.unread! } : {};
   };
 
   /** A look of every project, or of one: as old as the project read longest ago, so none speaks for the others. */
@@ -128,10 +135,14 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     const found = wrong.filter((f) => (!kind || f.kind === kind) && (!project || f.project === project)).length;
     const at = newest.sort()[0] ?? rows.map((r) => r.at).sort()[0]!;
     const unproven = rows.some((r) => r.unread === null && !real(r));
-    const count = { read: newest.length, unread: names.length - newest.length, found };
+    // A project is read only when everything that is looked at in it was: one kind never speaks for another.
+    const unread = rows.filter((r) => !real(r));
+    const missed = names.filter(
+      (n) => !rows.some((r) => r.project === n) || unread.some((r) => r.project === n),
+    ).length;
+    const count = { read: names.length - missed, unread: missed, found };
     const late = within !== undefined && old(at, within * HOUR);
     const result = late ? 'late' : unproven ? 'unproven' : count.unread ? 'partly' : found ? 'found' : 'done';
-    const unread = rows.filter((r) => !rows.some((x) => x.project === r.project && real(x)));
     const since = late ? iso(Date.parse(at) + within * HOUR) : at;
     return { ...NONE, ...count, at, result, since, ...(late ? {} : failing(unread, within)) };
   };
@@ -258,7 +269,10 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
           ...why(waits.note),
         };
       if (!at) return NONE;
-      return last.result && last.result !== 'done' ? { ...last, at } : { ...NONE, at, result: 'done', since: at };
+      if (last.result && last.result !== 'done') return { ...last, at };
+      // The last look was not whole: what it left out is not done.
+      if (looks?.why) return { ...NONE, at, result: 'partly', since: looks.since, why: looks.why };
+      return { ...NONE, at, result: 'done', since: at };
     },
     // NERV writes the receipt, not the program that ran.
     'eva-jobs': () =>

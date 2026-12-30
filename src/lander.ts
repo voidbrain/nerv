@@ -244,7 +244,7 @@ export class Lander {
 
   /** F-192-T06: whether a lander that an earlier NERV started still holds the repository (src/lander-leftover.ts). */
   private leftover = (repo: string): boolean =>
-    !this.children.has(repo) && leftoverRuns(this.rounds, repo, this.deps.tool ?? INSTALLED_TOOL);
+    !this.children.has(repo) && leftoverRuns(this.rounds, repo, this.deps.tool ?? INSTALLED_TOOL, this.deps.automatic);
 
   /** F-192-T06: the end of each lander that has none is looked for, and one past its limit is stopped. */
   private freeStuck(): void {

@@ -136,7 +136,7 @@ describe("the day's tokens", () => {
     }
     assert.equal(w.tasks.length, 2, 'the next morning too');
     assert.match(w.row(6)!.note!, /tokens of the last 24 hours' reviews are used up/);
-    assert.equal(w.notices.filter((n) => /last 24 hours/.test(n)).length, 1);
+    assert.equal(w.notices.filter((n) => /^The reviews of the last 24 hours/.test(n)).length, 1);
     w.state.now = evening.getTime() + 25 * 60 * 60_000;
     await w.look();
     assert.equal(w.tasks.length, 4);

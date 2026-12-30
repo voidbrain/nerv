@@ -1,7 +1,7 @@
 /**
  * F-256-T18: the nights an update of NERV gave up, counted in the data folder: the schedule in the service and the
  * updater outside it both write here. On the third night in a row the owner hears it once; an update that works ends
- * the count. Plain TypeScript.
+ * the count, and so does a night on which none gave up. Plain TypeScript.
  */
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,6 +34,8 @@ export function nightsWithout(
     /* counted from now */
   }
   const { day } = localParts(night.now, night.timeZone);
+  const before = new Date(Date.parse(day) - 24 * 60 * 60_000).toISOString().slice(0, 10);
+  if (kept.days.length && !kept.days.includes(day) && kept.days.at(-1) !== before) kept = { days: [], told: false };
   const days = [...new Set([...kept.days, day])].slice(-60);
   const tell = days.length >= NIGHTS && !kept.told;
   writeFileSync(`${path}.tmp`, JSON.stringify({ days, told: kept.told || tell }) + '\n', { mode: 0o600 });

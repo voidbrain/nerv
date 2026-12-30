@@ -15,6 +15,8 @@ const REVIEWS: readonly Pair[] = [
   ["GitHub's hourly limit is nearly used up", 'il limite orario di GitHub è quasi finito'],
   ['whether NERV may review now is not known ({0})', 'non si sa se NERV può rivedere adesso ({0})'],
   ['these projects were not read: {0}', 'questi progetti non sono stati letti: {0}'],
+  ['these pull requests were not read: {0}', 'queste pull request non sono state lette: {0}'],
+  ['these verdicts were not written: {0}', 'questi giudizi non sono stati scritti: {0}'],
   ['NERV waits for an update', 'NERV aspetta un aggiornamento'],
   ["the Claude subscription's limit is nearly used up", 'il limite dell’abbonamento Claude è quasi finito'],
   [
@@ -24,7 +26,7 @@ const REVIEWS: readonly Pair[] = [
   ['other reviews run now', 'altre revisioni sono in corso'],
   ['its project is not on this computer', 'il suo progetto non è su questo computer'],
   ['the last review broke off; NERV waits a little', 'l’ultima revisione si è interrotta; NERV aspetta un poco'],
-  ["the tokens of today's reviews are used up", 'i token delle revisioni di oggi sono finiti'],
+  ["the tokens of the last 24 hours' reviews are used up", 'i token delle revisioni delle ultime 24 ore sono finiti'],
   ['NERV stopped while it was read', 'NERV si è fermato durante la lettura'],
   ['NERV stopped it', 'NERV l’ha fermata'],
   ['a command did not answer', 'un comando non ha risposto'],
@@ -56,6 +58,7 @@ const LANDING: readonly Pair[] = [
     'NERV non ha una copia di questo progetto da cui integrare (config codingRepos).',
   ],
   ['Its pull requests were not read: {0}.', 'Le sue pull request non sono state lette: {0}.'],
+  ['The reviews of {0} could not be read.', 'Le revisioni di {0} non si sono potute leggere.'],
   ['The round did not finish: {0}.', 'Il giro non è finito: {0}.'],
   ['NERV stopped during its round; it looks again now.', 'NERV si è fermato durante il giro; ora guarda di nuovo.'],
   ['No round since {0}.', 'Nessun giro da {0}.'],
@@ -69,6 +72,19 @@ const LANDING: readonly Pair[] = [
   ['no network', 'nessuna rete'],
   ['other error', 'altro errore'],
   ['{0} does not land and is on your list: {1}.', '{0} non viene integrata ed è nella tua lista: {1}.'],
+  [
+    '{0} pull requests do not land and are on your list:',
+    '{0} pull request non vengono integrate e sono nella tua lista:',
+  ],
+  ['its one repair is asked for', 'la sua unica riparazione è chiesta'],
+  ['whoever opened it has a day to repair it', 'chi l’ha aperta ha un giorno per ripararla'],
+  ['it is on the owner’s list', 'è nella lista del proprietario'],
+  ['a check known to be unsteady runs once more', 'un controllo noto per essere instabile gira ancora una volta'],
+  ['a lander lands it now', 'un lander la sta integrando'],
+  ['given to the lander', 'affidata al lander'],
+  ['another lander (process {0}) works on this project', 'un altro lander (processo {0}) lavora su questo progetto'],
+  ['the lander works on others of this project first', 'il lander si occupa prima di altre di questo progetto'],
+  ['it is asked for in the next round', 'viene chiesta al prossimo giro'],
   ['Landing {0} ({1}) did not land: {2}.', '{0} ({1}) non è stata integrata: {2}.'],
   ['coding job {0}', 'job di codice {0}'],
   ['no coding job owns it', 'di nessun job di codice'],
@@ -157,6 +173,8 @@ const LANDING: readonly Pair[] = [
   ['its review is late, asked {0} UTC: {1}', 'la sua revisione è in ritardo, chiesta {0} UTC: {1}'],
   ['its review is running since {0}', 'la sua revisione è in corso da {0}'],
   ['its review is stuck since {0}', 'la sua revisione è bloccata da {0}'],
+  ['its review failed', 'la sua revisione non è riuscita'],
+  ['its review failed: {0}', 'la sua revisione non è riuscita: {0}'],
   ['its review failed {0} times', 'la sua revisione non è riuscita {0} volte'],
   ['its review failed {0} times: {1}', 'la sua revisione non è riuscita {0} volte: {1}'],
   [
@@ -185,6 +203,8 @@ const UPDATES: readonly Pair[] = [
   ['The update of {0} to {1} did not start: {2}', 'L’aggiornamento di {0} a {1} non è partito: {2}'],
   ['{0} at {1}: {2} It goes back once it can: {3}', '{0} a {1}: {2} Torna indietro appena può: {3}'],
   ['{0} runs {1}; {2} is on main and passed every check.', '{0} usa {1}; {2} è su main e ha superato ogni controllo.'],
+  ['Update it, or allow its updates, in Health.', 'Aggiornalo, o permetti i suoi aggiornamenti, in Salute.'],
+  ["NERV's own pages were not read: {0}", 'Le pagine di NERV non sono state lette: {0}'],
   ['Update them, or allow their updates, in Health.', 'Aggiornali, o permetti i loro aggiornamenti, in Salute.'],
   ['it is not registered any more.', 'non è più registrata.'],
   ['It is not registered any more.', 'Non è più registrata.'],
@@ -269,16 +289,21 @@ function phrase(text: string, may: (gaps: string[], whole: boolean) => boolean):
 
 /** The text in Italian; what no phrase is stays as it is. */
 export function inItalian(text: string): string {
+  if (text.includes('\n')) return text.split('\n').map(inItalian).join('\n');
   const many = /[.!?] /;
   // First a phrase whose gaps hold no second sentence, so the first one does not swallow the others.
   const said =
     phrase(text, (gaps) => !gaps.some((g) => many.test(g))) ?? phrase(text, (_, whole) => whole || !many.test(text));
   if (said !== null) return said;
   // Several sentences or several names, one after the other.
-  for (const at of [/(?<=[.!?]) /, / · /, /, /]) {
+  for (const [at, between] of [
+    [/(?<=[.!?]) /, ' '],
+    [/ · /, ' · '],
+    [/; /, '; '],
+    [/, /, ', '],
+  ] as const) {
     const parts = text.split(at);
-    if (parts.length > 1)
-      return parts.map(inItalian).join(at.source === ' · ' ? ' · ' : at.source === ', ' ? ', ' : ' ');
+    if (parts.length > 1) return parts.map(inItalian).join(between);
   }
   return text;
 }

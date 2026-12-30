@@ -13,7 +13,7 @@ import { waitsForOwner } from './owner-answer.ts';
 import { OWN_REVIEW } from './landing-prs.ts';
 import type { MayLand } from './may-land.ts';
 import { isOwnMachine } from './pr-wait.ts';
-import { reviewStand, REVIEW_TRIES, type PrReviews, type ReviewRow } from './pr-reviews.ts';
+import { reviewStand, type PrReviews, type ReviewRow } from './pr-reviews.ts';
 import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { onlyBaseMergedAfter, readReviewPr, ReviewReads } from './review-reads.ts';
@@ -32,7 +32,8 @@ export function missingReview(row: ReviewRow | undefined, older: ReviewRow | und
   if (stand === 'late') return `its review is late, asked ${at(row.asked)}${note}`;
   if (stand === 'running') return `its review is running since ${at(row.started)}`;
   if (stand === 'stuck') return `its review is stuck since ${at(row.started)}`;
-  if (stand === 'failed') return `its review failed ${REVIEW_TRIES} times${note}`;
+  if (stand === 'failed')
+    return row.tries > 1 ? `its review failed ${row.tries} times${note}` : `its review failed${note}`;
   return stand === 'changes' ? 'changes requested' : `it was read as a ${row.class} change and is more than that`;
 }
 
@@ -93,9 +94,9 @@ export class ReviewGate {
     if (this.deps.ownerApproved(repo, n).some((o) => o.head === head && !later(o.at)))
       return { verdict: 'APPROVE', head, why: null };
     if (alone && `${pr.author}/` !== OWNER) return no(`not ours: ${pr.author || 'somebody else'} opened it`);
-    // No model's approval, and no small change, stands in for the owner's own answer. His answer is his card on this very
-    // commit, above, or the record that brings it.
-    const owner = await waitsForOwner(this.deps.gh, pr, kind === 'none');
+    // No model's approval, and no change of records alone, stands in for the owner's own answer: only his card on this
+    // very commit, above.
+    const owner = await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr));
     if (owner) return no(owner);
     if (kind === 'none') return { verdict: 'APPROVE', head, why: null };
     const rows = this.deps

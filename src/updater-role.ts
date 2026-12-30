@@ -217,10 +217,19 @@ export class Updater {
   private async look(units: readonly Unit[], now: Date): Promise<void> {
     this.store.only(units.map((u) => PREFIX + u.id));
     const asked: string[] = [];
+    // The state to compare with after an update. Without it nothing is known of what an update of these could break.
+    let lost: string | null = null;
+    if (!this.runs('ended IS NULL').length)
+      try {
+        this.proofs.keep(BEFORE, 'before', now, await this.sources.now());
+      } catch (e) {
+        lost = `NERV's own pages were not read: ${reason(e)}`;
+      }
     for (const unit of units) {
       let reading: Reading;
       let read: Read | null = null;
       try {
+        this.allowed(unit); // what it may update cannot be read: then it updates nothing, and says so
         const running = await unit.running();
         const { commit, since } = await unit.newest(running);
         read = {
@@ -230,7 +239,7 @@ export class Updater {
           behind: since,
           hold: since ? await unit.hold(commit) : null,
         };
-        reading = { found: this.found(unit, read, now) };
+        reading = lost && !unit.look ? { unread: lost } : { found: this.found(unit, read, now) };
       } catch (e) {
         reading = { unread: `${unit.name}: ${reason(e)}` };
       }
@@ -240,11 +249,9 @@ export class Updater {
       if (read) this.proofs.keep(PREFIX + unit.id, KIND, now, read);
     }
     // Asked once while it lasts, all together: without the permission nothing restarts them.
-    if (asked.length) this.sources.notify(`${asked.join(' ')} Update them, or allow their updates, in Health.`, 'info');
-    if (!this.runs('ended IS NULL').length) {
-      const before = await this.sources.now().catch(() => null);
-      if (before) this.proofs.keep(BEFORE, 'before', now, before);
-    }
+    if (asked.length === 1) this.sources.notify(`${asked[0]} Update it, or allow its updates, in Health.`, 'info');
+    else if (asked.length)
+      this.sources.notify(`${asked.join(' ')} Update them, or allow their updates, in Health.`, 'info');
   }
 
   private found(unit: Unit, { running, newest, behind }: Read, now: Date): Found[] {
