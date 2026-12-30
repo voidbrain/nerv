@@ -17,7 +17,7 @@
   "id": "F-185-T51",
   "title": "\"Runs again\" is said when a job has started, and names it",
   "goal": "A queue that is said to run does run",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read in the database on 2026-12-30: \"runs again\" was sent when the wait was only no longer seen, and no job started; summed over the queues about 388 hours followed.",
     "\"Runs again\" is said when a job has started, and names it",
@@ -37,7 +37,7 @@
     "estimate": "1.5 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 5,
     "estimateAgentHours": 1.5
   },
@@ -45,6 +45,10 @@
     {
       "pr": 3144,
       "note": "recorded"
+    },
+    {
+      "pr": 3200,
+      "note": "opened by NERV from coding/f-185-t51-4dd63a0c"
     }
   ],
   "relates": [

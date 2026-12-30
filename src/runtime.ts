@@ -2483,6 +2483,7 @@ export class Runtime implements StoreApi {
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
       nightCovers: (at) => this.queues().nightCovers(at),
       stuckCard: () => this.queues().anyStuck(),
+      jobs: () => this.codingJobList(),
       // B-454-T03: the repositories of the open steps of the queues' batches.
       queueRepos: () =>
         new Set(
