@@ -1,79 +1,14 @@
 // F-256-T13: each finding of the keepers gets one outcome with a proof, and a repair is a step of the queues. Invented projects.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { KeeperStore, type Found, type Reading } from '../src/keeper.ts';
-import type { FindingKind } from '../src/keeper-duties.ts';
 import { readAnswer } from '../src/keeper-answer.ts';
 import { REPAIRS_AT_ONCE } from '../src/at-work.ts';
-import { KeeperRound, proofOnMain, type RoundDeps } from '../src/keeper-round.ts';
-import { QueueStore } from '../src/queue-store.ts';
+import { proofOnMain, type RoundDeps } from '../src/keeper-round.ts';
 import { stepPrompt, parseStartBatchCard, QUEUE_PROMPT } from '../src/queue-start.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { ALL, at, keeperWorld as setup, NIGHT, one } from './fixtures/keeper-round.ts';
 import { rulesClones } from './fixtures/rules-clones.ts';
 import { unlistedRepos, unownedSettings } from '../src/solution-look.ts';
-
-const at = (iso: string) => new Date(iso);
-const NIGHT = '2030-03-10T01:00:00Z';
-const ALL = ['alpha', 'beta', 'gamma', 'delta', 'nerv', 'project-harness'];
-const one = (what: string, subject = 'x'): Found => ({ subject, what, clears: 'It is right.' });
-
-function setup(over: Partial<RoundDeps> = {}) {
-  const db = new DatabaseSync(':memory:');
-  const found = new KeeperStore(db);
-  const told: string[] = [];
-  const asked: string[] = [];
-  const deps: RoundDeps = {
-    graph: async () => ({ nodes: [], projects: ['alpha'] }),
-    proof: async () => 'what the proof holds',
-    read: async ({ prompt }) => (asked.push(prompt), { model: 'small-local', text: 'CONFIRM It is so.' }),
-    merged: async () => true,
-    solution: { repositories: async () => ({ names: [] }), settings: async () => ({ names: [] }) },
-    tell: async (message) => void told.push(message),
-    timeZone: () => 'UTC',
-    language: () => 'en',
-    ...over,
-  };
-  const round = new KeeperRound(db, deps);
-  const queues = new QueueStore(db);
-  const look = (project: string, kind: FindingKind, reading: Found[] | Reading, iso = NIGHT) =>
-    found.keep(project, { [kind]: Array.isArray(reading) ? { found: reading } : reading }, at(iso));
-  const offered = () => round.repairs.nodes(ALL).filter((n) => n.state !== 'done');
-  /** A queue of its own takes what is offered, and its job ends so. */
-  let queue = 0;
-  const work = (step: string, end: Parameters<QueueStore['progress']>[2] | 'failed', iso: string, model = 'big') => {
-    const batch = queues.freeze(++queue, [step], at(iso));
-    db.prepare(
-      'INSERT INTO queue_jobs(queue,batch,step,job_id,runner,model,state,round,started,ended,cause) VALUES(?,?,?,?,?,?,?,1,?,?,?)',
-    ).run(
-      queue,
-      batch.batch,
-      step,
-      `job-${queue}`,
-      'claude',
-      model,
-      end === 'failed' ? 'failed' : 'ended',
-      iso,
-      iso,
-      end === 'failed' ? 'crash' : null,
-    );
-    queues.progress(queue, step, end === 'failed' ? { state: 'skipped', note: 'crashed' } : end, at(iso));
-  };
-  const outcome = (project = 'alpha') => round.repairs.outcomes().filter((o) => o.project === project);
-  return {
-    db,
-    found,
-    round,
-    queues,
-    look,
-    offered,
-    work,
-    outcome,
-    told,
-    asked,
-    tick: (iso: string) => round.tick(at(iso)),
-  };
-}
 
 test('F-256-T13: a day without findings asks no model, starts nothing and says nothing', async () => {
   const s = setup();
@@ -288,14 +223,14 @@ test('F-256-T13: a message that did not go out is sent again', async () => {
 });
 
 test('F-256-T13: a pull request that was replaced is asked about once the new one is merged', async () => {
-  let merged = false;
+  let merged: string | null = null;
   const s = setup({ merged: async () => merged });
   s.look('alpha', 'idle-prs', [one('Pull request #4 has not moved.', '#4')]);
   await s.tick(NIGHT);
   s.work('alpha:K-001-T01', { state: 'done', pr: 9 }, NIGHT);
   await s.tick('2030-03-10T03:00:00Z');
   assert.equal(s.outcome()[0]!.outcome, 'repair');
-  merged = true;
+  merged = '2030-03-10T03:30:00Z';
   await s.tick('2030-03-10T04:00:00Z');
   assert.deepEqual([s.outcome()[0]!.outcome, s.outcome()[0]!.proof], ['owner', 'risk']);
   assert.match(s.outcome()[0]!.why!, /#4 is replaced by #9/);

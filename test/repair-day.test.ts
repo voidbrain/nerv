@@ -19,6 +19,7 @@ import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { NEXT_DAY, REPAIR_SHARE, repairDay } from '../src/repair-day.ts';
 import { readRoleTimes } from '../src/role-times.ts';
 import { Store } from '../src/store.ts';
+import { handAll } from './fixtures/keeper-round.ts';
 
 const HOUR = 3_600_000;
 const NOW = new Date();
@@ -117,6 +118,7 @@ test('the queues are offered no more than the day has room for', () => {
   const all = ['alpha', 'beta', 'gamma', 'delta'];
   for (const project of all) w.found.keep(project, red, NOW);
   w.repairs.settle(NOW);
+  handAll(w.repairs, NOW);
   const offered = (limits: object) =>
     repairSteps(
       w.db,
@@ -136,12 +138,14 @@ test('one a queue let go for the day is no failed try: it comes back under a new
   w.found.keep('alpha', red, NOW);
   w.repairs.settle(NOW);
   for (let day = 1; day <= 3; day++) {
+    handAll(w.repairs, NOW);
     const [node] = w.repairs.nodes(['alpha']);
     assert.equal(node!.id, `alpha:K-001-T0${day}`);
     w.queues.freeze(day, [node!.id], NOW);
     w.queues.progress(day, node!.id, { state: 'skipped', note: NEXT_DAY }, NOW);
     w.repairs.settle(NOW);
   }
+  handAll(w.repairs, NOW);
   const [node] = w.repairs.nodes(['alpha']);
   assert.equal(node!.id, 'alpha:K-001-T04');
   assert.doesNotMatch(w.repairs.note(node!.id)!, /earlier try/);

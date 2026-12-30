@@ -9,7 +9,10 @@ import { EvaJobs, EvaLockedError } from '../src/eva-jobs.ts';
 import { neighboursOf } from '../src/job-neighbours.ts';
 import { jobWaitText } from '../src/job-rules.ts';
 import { KeeperRepairs } from '../src/keeper-repair.ts';
-import { landerReading, prReading } from '../src/keeper-prs.ts';
+import { landerReading, openPrs, prReading } from '../src/keeper-prs.ts';
+import { KEEPER_CHECK, Schedules } from '../src/schedules.ts';
+import { KEEPERS_SCHEDULE } from '../src/keeper-duties.ts';
+import { REPAIRS_OFF, repairsOff } from '../src/repair-day.ts';
 import { KeeperStore, idlePrReading } from '../src/keeper.ts';
 import { Lander } from '../src/lander.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
@@ -25,6 +28,7 @@ import { ReviewGate } from '../src/review-gate.ts';
 import { defaultAutoUpdatePolicy } from '../src/update-policy.ts';
 import { Updater, type Unit } from '../src/updater-role.ts';
 import { ghAnswer } from './fixtures/gh-prs.ts';
+import { handAll } from './fixtures/keeper-round.ts';
 
 const HOUR = 3_600_000;
 const sha = (n: number) => String(n).padStart(40, '0');
@@ -60,14 +64,18 @@ function world() {
       return asked.id;
     },
     /** What the keeper finds among open pull requests that moved three days ago, or just now. */
-    prs: (branches: Record<number, string>, idle = true) => {
+    prs: (branches: Record<number, string>, idle = true, strange: number[] = []) => {
       const list = Object.keys(branches).map((n) => ({
         number: Number(n),
         updated_at: ago(idle ? 80 : 0).toISOString(),
       }));
-      const open = new Map(Object.entries(branches).map(([n, b]) => [Number(n), b]));
+      const open = new Map(
+        Object.entries(branches).map(([n, ref]) => [Number(n), { ref, ours: !strange.includes(Number(n)) }]),
+      );
       return prReading(idlePrReading(list, new Date()), open, db, 'alpha', new Date());
     },
+    /** NERV read what each waiting repair is told. */
+    hand: () => handAll(w.repairs, new Date()),
     subjects: (reading: ReturnType<typeof prReading>) =>
       'found' in reading ? reading.found.map((f) => f.subject) : null,
   };
@@ -99,6 +107,7 @@ test('one pull request has one of them at a time, whoever comes second', () => {
     const w = world();
     w.found.keep('alpha', { 'idle-prs': { found: [{ subject: '#7', what: 'It stands.', clears: 'x' }] } }, new Date());
     w.repairs.settle(new Date());
+    w.hand();
     const step = w.repairs.nodes(['alpha'])[0]!.stepId;
     assert.equal(repairClash(w.db, 'alpha', step), null);
     w[first]('alpha', 7);
@@ -108,6 +117,7 @@ test('one pull request has one of them at a time, whoever comes second', () => {
   const w = world();
   w.found.keep('alpha', { 'idle-prs': { found: [{ subject: '#7', what: 'It stands.', clears: 'x' }] } }, new Date());
   w.repairs.settle(new Date());
+  w.hand();
   w.job('alpha', w.repairs.nodes(['alpha'])[0]!.stepId);
   assert.deepEqual(atWork(w.db), [{ who: 'repair', repo: 'alpha', pr: 7 }]);
   assert.equal(reviewRoom(w.db, 'alpha', 7), 'a repair works in alpha on #7');
@@ -276,6 +286,7 @@ test('one the lander hands back, or whose review asks for changes, is a repair w
       ['#8', 'repair'],
     ],
   );
+  w.hand();
   const [node] = w.repairs.nodes(['alpha']);
   assert.match(w.repairs.note(node!.id)!, /#7 does not land: check failed: build/);
   assert.equal((w.db.prepare('SELECT count(*) AS n FROM approvals').get() as { n: number }).n, 0, 'no card');
@@ -299,6 +310,7 @@ test('a repair’s own pull request gets no repair: the try failed, the second s
   w.repairs.settle(ago(2.8));
   w.found.keep('alpha', red(21), ago(2.7));
   w.repairs.settle(ago(2.7));
+  w.hand();
   assert.deepEqual(
     w.repairs.nodes(['alpha']).map((n) => n.id),
     ['alpha:K-001-T02'],
@@ -369,11 +381,12 @@ test('a service that the updater looks after is no finding; one whose update fai
   assert.equal(updaterHas(w.db, 'oven'), false);
 });
 
-test('with repairs switched off none is offered; one a queue holds goes on', () => {
+test('with repairs switched off none is offered, and one a queue holds goes too', () => {
   const w = world();
   const red = { 'main-ci': { found: [{ subject: 'ci', what: 'CI is red.', clears: 'x' }] } };
   for (const project of ['alpha', 'beta']) w.found.keep(project, red, new Date());
   w.repairs.settle(new Date());
+  w.hand();
   const offered = (on: boolean) =>
     repairSteps(
       w.db,
@@ -385,5 +398,74 @@ test('with repairs switched off none is offered; one a queue holds goes on', () 
   assert.deepEqual(offered(true), ['alpha:K-001-T01', 'beta:K-002-T01']);
   assert.deepEqual(offered(false), []);
   w.queues.freeze(1, ['alpha:K-001-T01'], new Date());
-  assert.deepEqual(offered(false), ['alpha:K-001-T01']);
+  const beside = (on: boolean) =>
+    new BesideJobs({
+      db: w.db,
+      repos: () => ['alpha'],
+      jobsPerRepo: () => 3,
+      limits: () => ({ autoRepair: on }),
+    }).held({ repo: 'alpha', stepId: 'K-001-T01', areas: [] } as unknown as WorkGraphNode, [], new Date());
+  assert.equal(beside(true), null);
+  assert.equal(beside(false)?.cause, 'repair-off');
+  assert.match(jobWaitText(beside(false)!, 'it'), /riparazioni/);
+  // The queue let it go: no failed try, and it comes back when the repairs are on again.
+  w.queues.progress(1, 'alpha:K-001-T01', { state: 'skipped', note: REPAIRS_OFF }, new Date());
+  w.repairs.settle(new Date());
+  w.hand();
+  assert.deepEqual(offered(true), ['alpha:K-001-T02', 'beta:K-002-T01']);
+  assert.equal(w.repairs.repairs()[0]!.misses, 0);
+});
+
+test('the owner’s pause of the keepers’ look stops their repairs too', () => {
+  const w = world();
+  assert.equal(repairsOff(w.db, {}), false);
+  const schedules = new Schedules(w.db);
+  const own = {
+    name: 'Project keepers',
+    job: { kind: 'check' as const, check: KEEPER_CHECK },
+    when: { hourly: { minute: 30 } },
+    timeZone: 'UTC',
+  };
+  schedules.keepOwn(KEEPERS_SCHEDULE, own, new Date());
+  assert.equal(repairsOff(w.db, {}), false);
+  w.db.prepare("UPDATE schedules SET state='paused' WHERE id=?").run(KEEPERS_SCHEDULE);
+  assert.equal(repairsOff(w.db, {}), true);
+  assert.equal(repairsOff(w.db, { autoRepair: false }), true);
+});
+
+test('one that somebody has is in hand, not gone; one that is not ours is never made a repair', () => {
+  const w = world();
+  const held = (r: ReturnType<typeof prReading>) => ('held' in r ? [...(r.held ?? [])].sort() : null);
+  const mine = { 1: 'coding/a', 2: 'coding/b' };
+  w.lands('alpha', 1);
+  assert.deepEqual([w.subjects(w.prs(mine)), held(w.prs(mine))], [['#2'], ['#1']]);
+  assert.deepEqual([w.subjects(w.prs(mine, true, [2])), held(w.prs(mine, true, [2]))], [[], ['#1', '#2']]);
+  assert.deepEqual(w.subjects(w.prs({ 3: 'coding/c' })), ['#3'], 'a closed one is held by nobody');
+});
+
+test('ours are the pull requests of our own account, from our own branch, that wait for nobody', () => {
+  const pr = (over: object) => ({
+    number: 1,
+    updated_at: ago(80).toISOString(),
+    ref: 'coding/a',
+    login: 'voidbrain',
+    bot: false,
+    draft: false,
+    head: 'voidbrain/alpha',
+    asks: false,
+    ...over,
+  });
+  const ours = (over: object) => openPrs([pr(over)], 'alpha').get(1)!.ours;
+  assert.equal(ours({}), true);
+  for (const over of [
+    { login: 'stranger' },
+    { bot: true },
+    { draft: true },
+    { head: 'stranger/alpha' },
+    { head: null },
+    { asks: true },
+    { login: undefined },
+    { draft: undefined },
+  ])
+    assert.equal(ours(over), false, JSON.stringify(over));
 });
