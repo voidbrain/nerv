@@ -4,10 +4,11 @@
   "parent": "B-491",
   "title": "Sandbox an opencode job so its code cannot write the repository's .git",
   "goal": "Sandbox an opencode job so its code cannot write the repository's .git",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "An opencode job runs under an OS sandbox that denies writes to <repo>/.git (hooks, refs, packed-refs, info, objects/info), with a test whose fake opencode plants ../../<repo>/.git/hooks/pre-push by path and the file does not appear",
-    "2026-12-28, review: the folders above the repository's .git keep their names during the job, a job folder without its own .git file is guarded too, and a missing opencode is again named as not installed. The guard covers this repository's .git only; the rest is B-491-T03."
+    "2026-12-28, review: the folders above the repository's .git keep their names during the job, a job folder without its own .git file is guarded too, and a missing opencode is again named as not installed. The guard covers this repository's .git only; the rest is B-491-T03.",
+    "2026-12-29, closed (derived closing, F-034-T02): #2953 merged 2026-12-28, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,10 @@
     {
       "pr": 2953,
       "note": "eighteenth and nineteenth groups"
+    },
+    {
+      "pr": 3033,
+      "note": "derived closing 2026-12-29"
     }
   ],
   "areas": [
