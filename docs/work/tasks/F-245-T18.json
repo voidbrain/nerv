@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-245-T18",
+  "parent": "F-245",
+  "title": "Windows, files, databases, bases, terminals and the update notice are built from Bricks",
+  "goal": "The windows build nothing by hand",
+  "status": "planned",
+  "acceptance": [
+    "By the rules of F-245-T05: the parts and looks of the windows from Bricks, the counts of these files at zero or the reason beside each, the browser tests of these pages passing, a picture before and after where a page looks different",
+    "Test: npm run check:conventions refuses a higher count, with docs/ui-baseline.json lowered in the same pull request"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/own-window-page.ts",
+    "web/src/update-prompt.ts",
+    "web/src/database-window.ts",
+    "web/src/database-connections.ts",
+    "web/src/database-diagram.ts",
+    "web/src/database-write-card.ts",
+    "web/src/files-window.ts",
+    "web/src/file-view.ts",
+    "web/src/file-window.ts",
+    "web/src/bases-panel.ts",
+    "web/src/base-switcher.ts",
+    "web/src/base-offer.ts",
+    "web/src/away-window.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/dashboard/page-header.ts",
+    "web/src/terminals-panel.ts",
+    "web/src/held-terminals.ts",
+    "web/src/ssh-hosts-panel.ts",
+    "web/src/terminal-closing.ts",
+    "web/src/terminal-unguard.ts",
+    "web/src/terminal-unguarded.ts",
+    "web/src/terminal-window.ts",
+    "web/src/selection-send.ts",
+    "docs/ui-baseline.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "one-version"
+  ]
+}

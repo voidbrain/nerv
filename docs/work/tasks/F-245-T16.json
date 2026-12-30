@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-245-T16",
+  "parent": "F-245",
+  "title": "Jobs, Git and compare are built from Bricks",
+  "goal": "The pages of the coding work build nothing by hand",
+  "status": "planned",
+  "acceptance": [
+    "By the rules of F-245-T05: the parts and looks of the job, Git and compare pages from Bricks, the counts of these files at zero or the reason beside each, the browser tests of these pages passing, a picture before and after where a page looks different",
+    "Test: npm run check:conventions refuses a higher count, with docs/ui-baseline.json lowered in the same pull request"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/job-panel.ts",
+    "web/src/job-changes.ts",
+    "web/src/job-page.ts",
+    "web/src/job-form.ts",
+    "web/src/jobs-list.ts",
+    "web/src/run-block.ts",
+    "web/src/changed-file.ts",
+    "web/src/git-window.ts",
+    "web/src/git-settings-line.ts",
+    "web/src/compare-view.ts",
+    "web/src/compare-panel.ts",
+    "web/src/mock-compare.ts",
+    "docs/ui-baseline.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "one-version"
+  ]
+}

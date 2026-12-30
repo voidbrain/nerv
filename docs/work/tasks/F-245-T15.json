@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-245-T15",
+  "parent": "F-245",
+  "title": "Sorties, your turn, reminders and Misato's cards are built from Bricks",
+  "goal": "What asks the owner something builds nothing by hand",
+  "status": "planned",
+  "acceptance": [
+    "By the rules of F-245-T05: the cards and looks of these panels from Bricks, the counts of these files at zero or the reason beside each, the browser tests of these pages passing, a picture before and after where a page looks different",
+    "Test: npm run check:conventions refuses a higher count, with docs/ui-baseline.json lowered in the same pull request"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/sorties-panel.ts",
+    "web/src/sortie-detail.ts",
+    "web/src/sortie-flow.ts",
+    "web/src/needs-panel.ts",
+    "web/src/owner-questions.ts",
+    "web/src/reminders-panel.ts",
+    "web/src/inbox-panel.ts",
+    "web/src/lilith-panel.ts",
+    "web/src/coming-up-panel.ts",
+    "web/src/agenda-card.ts",
+    "web/src/comms-panel.ts",
+    "docs/ui-baseline.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.25 h agent",
+    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.25
+  },
+  "prs": [],
+  "areas": [
+    "one-version"
+  ]
+}
