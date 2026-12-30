@@ -161,24 +161,57 @@ test('a request noted before NERV knows what it is about goes without its title 
   assert.ok(JSON.stringify(captureReplicationBatch(store.db, source)).includes(CODE), 'it was about no picture');
 });
 
+/** The answers to another base, over the real store: its limits are the ones a stand-in could hide. */
+const peer = (store: Store, more: object = {}) =>
+  createPeerHandlers({
+    base: { id: 'NERV-01', name: 'Main' },
+    getAoba: () => undefined,
+    bases: async () => [],
+    decide: async () => ({ decision: 'approve', result: { title: CODE } }),
+    chat: async () => ({ sortieId: 'pic', reply: `Dice ${CODE}.`, steps: [{ result: CODE }], waiting: [{ reason: CODE }] }),
+    sortie: async (id: string) => store.sortie(id) ?? null,
+    events: async (id: string, after: number, limit: number) => store.events(id, after, limit),
+    kept: async (ids: string[]) => store.keptHere(ids),
+    ...more,
+  });
+
 test('another base that asks for the record of a request about a picture gets it without its words', async (t) => {
   const store = main(t);
   request(store, 'pic', true, CODE);
   request(store, 'other', false, 'PAROLE-7');
-  const handlers = createPeerHandlers({
-    base: { id: 'NERV-01', name: 'Main' },
-    getAoba: () => undefined,
-    bases: async () => [],
-    decide: async () => ({}) as never,
-    chat: async () => ({ reply: 'ok' }),
-    sortie: async (id: string) => store.sortie(id) ?? null,
-    events: async (id: string) => store.events(id, 0, 50),
-  });
-  const pic = await handlers.onSortie('NERV-02', 'pic');
+  const pic = await peer(store).onSortie('NERV-02', 'pic');
   assert.equal(pic?.events.length, 8);
   assert.ok(!JSON.stringify(pic).includes(CODE));
   assert.equal(pic?.sortie.id, 'pic');
   assert.equal(pic?.sortie.status, 'open');
-  const other = await handlers.onSortie('NERV-02', 'other');
+  const other = await peer(store).onSortie('NERV-02', 'other');
   assert.deepEqual(other, { sortie: store.sortie('other'), events: store.events('other', 0, 50) });
+});
+
+test('so it does when the page it gets does not say what the request is about', async (t) => {
+  const store = main(t);
+  request(store, 'pic', true, CODE);
+  for (const events of [async () => [], async (id: string) => store.events(id, 3, 50)]) {
+    const pic = await peer(store, { events }).onSortie('NERV-02', 'pic');
+    assert.ok(!JSON.stringify(pic).includes(CODE));
+  }
+});
+
+test('an answer and a decision that know a picture are one line for another base', async (t) => {
+  const store = main(t);
+  request(store, 'pic', true, CODE);
+  request(store, 'other', false, 'PAROLE-7');
+  const base = { id: 'NERV-01', name: 'Main' };
+  assert.deepEqual(await peer(store).onChat('NERV-02', 'Perché S-1A2B?'), {
+    ...{ sortieId: 'pic', reply: 'Leggilo sulla base principale.', steps: [], waiting: [], base },
+  });
+  const command = { sortieId: '', about: ['pic'], command: true, reply: CODE, confirmSpear: { goal: CODE } };
+  const said = await peer(store, { chat: async () => command }).onChat('NERV-02', '/why S-1A2B');
+  assert.ok(!JSON.stringify(said).includes(CODE));
+  const plain = { sortieId: 'other', reply: 'PAROLE-7', steps: [], waiting: [] };
+  assert.deepEqual(await peer(store, { chat: async () => plain }).onChat('NERV-02', 'x'), { ...plain, base });
+  assert.equal(await peer(store).onDecide('pic-a', 'approve', 'NERV-02'), 'Approved.');
+  assert.match(await peer(store).onDecide('other-a', 'approve', 'NERV-02'), /ZAFFERANO/);
+  const unread = peer(store, { chat: async () => plain, kept: () => Promise.reject(new Error('busy')) });
+  assert.ok(!JSON.stringify(await unread.onChat('NERV-02', 'x')).includes('PAROLE-7'));
 });

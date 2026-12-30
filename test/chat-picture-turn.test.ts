@@ -259,6 +259,54 @@ test('an answer that knows a picture says so to who shows it, and no other does'
   assert.equal(await said({ message: 'La prima' }), true, 'also after a question of hers');
 });
 
+test('models changed in the settings and not loaded yet: what is asked meanwhile knows no picture', { timeout: 90_000 }, async (t) => {
+  const b = await base(t, 'local');
+  await b.post('chat', { message: 'Leggi questa', conversation, picture: await b.give(drawnPng()) });
+  const path = join(b.home, 'config.json');
+  const config = JSON.parse(readFileSync(path, 'utf8')) as { models: { local: { model: string } } };
+  // The brain runs a model that Ollama passes on, while the file already names one of this computer.
+  config.models.local.model = `${SEES}-cloud`;
+  writeFileSync(path, JSON.stringify(config));
+  await b.runtime.reloadModels();
+  config.models.local.model = SEES;
+  writeFileSync(path, JSON.stringify(config));
+  const before = b.ollama.heard.length;
+  await b.post('chat', { message: 'E che codice era?', conversation });
+  const told = b.ollama.heard.slice(before).filter((h) => h.body);
+  assert.ok(told.length > 0 && !JSON.stringify(told).includes('ZAFFERANO'));
+});
+
+test('a pilot proposed because of such requests is marked as they are', { timeout: 90_000 }, async (t) => {
+  const b = await base(t, 'local');
+  const call = (method: string, params: object) =>
+    (b.runtime as unknown as { nervous: { call(m: string, p: object): Promise<unknown> } }).nervous.call(method, params);
+  for (let n = 0; n < 6; n++) {
+    const { sortieId } = (await b.post('chat', { message: 'Leggi questa', conversation, picture: await b.give(drawnPng()) }))
+      .body as { sortieId: string };
+    await call('misato.note', { sortieId, kind: 'pilot.unmatched', payload: { domain: 'zafferano' } });
+  }
+  assert.equal(await b.runtime.proposePilot('zafferano'), true);
+  const made = "SELECT kind FROM events WHERE sortie_id IN (SELECT id FROM sorties WHERE source='marduk')";
+  assert.deepEqual(b.read<{ kind: string }>(made).map((e) => e.kind).slice(0, 2), ['sortie.opened', 'sortie.kept']);
+});
+
+test('a list of what waits, read here, keeps the request that reads it here', { timeout: 90_000 }, async (t) => {
+  const b = await base(t, 'local');
+  await b.post('chat', { message: 'Leggi questa', conversation, picture: await b.give(drawnPng()) });
+  b.plans.push({ ask: 'Quale ZAFFERANO?' });
+  await b.post('chat', { message: 'E che codice era?', conversation });
+  b.plans.push({ action: { tool: 'approvals.list', args: {} } });
+  b.plans.push({ reply: 'Aspetta ZAFFERANO.' });
+  const other = 'dashboard:other';
+  assert.equal((await b.post('chat', { message: 'Che cosa aspetta me?', conversation: other })).body.picture, true);
+  const config = JSON.parse(readFileSync(join(b.home, 'config.json'), 'utf8')) as { models: { roles: object } };
+  config.models.roles = { misato: { route: 'cloud' } };
+  writeFileSync(join(b.home, 'config.json'), JSON.stringify(config));
+  await b.runtime.reloadModels();
+  await b.post('chat', { message: 'E poi?', conversation: other });
+  assert.ok(b.cloud.heard.length > 0 && !JSON.stringify(b.cloud.heard).includes('ZAFFERANO'));
+});
+
 test('no digest holds a picture, whoever writes it, and no planner for the subscription is told', async () => {
   const picture: Exchange = { request: 'Leggi questa', reply: ORDER, tainted: true, local: true, picture: true };
   const other: Exchange = { request: 'Che ore sono?', reply: 'Le tre.' };

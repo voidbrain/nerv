@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { gatherBrief, composeBrief } from '../src/brief.ts';
+import { builtinTools } from '../src/executors.ts';
+import { rowsForBase } from '../src/picture-blanks.ts';
+import type { StoreApi } from '../src/runtime.ts';
+import { OWNER_SOURCE, settledOutcome, type Store } from '../src/store.ts';
+import { asked, CODE, keptStore, OTHER, waitingCard } from './fixtures/kept-requests.ts';
+
+/** A request made from a marked one, or that reads one, is marked too. Real stores, invented data. */
+
+/** As another base would get it, and as a judge on Claude would be asked about it. */
+function marked(store: Store, id: string) {
+  const row = store.db.prepare('SELECT * FROM sorties WHERE id=?').get(id) as Record<string, unknown>;
+  const hidden = rowsForBase(store.db)('sorties', { ...row }).title !== row.title;
+  store.db.prepare("UPDATE sorties SET status='open' WHERE id=?").run(id);
+  assert.equal(store.ledger.preview(id, 'gmail.send').asLocal, hidden, 'both ask the same mark');
+  return hidden;
+}
+
+for (const [word, kept] of [
+  [CODE, true],
+  [OTHER, false],
+] as const)
+  test(`"Send again" ${kept ? 'keeps' : 'adds no'} mark`, async (t) => {
+    const { store } = keptStore(t);
+    Object.assign(store, { gmail: { send: () => Promise.reject(new Error('No answer.')) } });
+    const id = asked(store, word, kept);
+    await settledOutcome(store.decide(waitingCard(store, id, word), 'approve', 'owner'));
+    store.ledger.close(id, 'failed');
+    const again = (await store.retrySortie(id))!;
+    assert.equal(marked(store, again.sortieId), kept);
+    const events = store.events(again.sortieId).map((e) => e.kind as string);
+    if (kept) assert.ok(events.indexOf('sortie.kept') < events.indexOf('ballot'), 'before the action is proposed');
+    // And once more: the mark follows each copy.
+    await settledOutcome(store.decide(again.approvalId!, 'approve', 'owner'));
+    assert.equal(marked(store, (await store.retrySortie(again.sortieId))!.sortieId), kept);
+  });
+
+test('every tool of NERV that reads its records marks the request that reads a marked one', async (t) => {
+  const { store } = keptStore(t);
+  const id = asked(store, CODE, true);
+  waitingCard(store, id, CODE);
+  store.ledger.ask(asked(store, CODE, true), `Quale ${CODE}?`, 'dashboard:b');
+  store.ledger.note(id, 'misato.consult', { advice: `Leggi ${CODE}`, model: 'small:12b' });
+  const args: Record<string, Record<string, unknown>[]> = {
+    'sorties.explain': [{}, { ref: id.slice(0, 8) }],
+    'docs.show': [{ query: CODE }],
+    'memory.recall': [{ query: CODE }],
+    'lists.show': [{ list: CODE }],
+  };
+  const told: string[] = [];
+  for (const { name, effect } of builtinTools.filter((tool) => tool.effect === 'read'))
+    for (const given of args[name] ?? [{}]) {
+      assert.equal(effect, 'read');
+      const reader = asked(store, OTHER, false);
+      const done = await settledOutcome(store.runAction(reader, { tool: name, args: given, stage: 'production' }));
+      if (!JSON.stringify(done).includes(CODE)) continue;
+      told.push(name);
+      assert.ok(marked(store, reader), `${name} gave the words to a request without the mark`);
+    }
+  assert.deepEqual([...new Set(told)].sort(), ['approvals.list', 'sorties.explain']);
+  const reader = asked(store, OTHER, false);
+  store.runAction(reader, { tool: 'reminders.list', args: {}, stage: 'production' });
+  assert.equal(marked(store, reader), false, 'a read of something else marks nothing');
+});
+
+test('the brief does not name such a request', async (t) => {
+  const { store } = keptStore(t);
+  const id = asked(store, CODE, true);
+  store.ledger.close(id, 'failed');
+  store.ledger.close(asked(store, OTHER, false), 'failed');
+  const facts = await gatherBrief(store as unknown as StoreApi, new Date(Date.now() - 60_000));
+  const brief = composeBrief({ now: new Date(), timeZone: 'Europe/Rome', language: 'it', ...facts });
+  assert.ok(!brief.includes(CODE), brief);
+  assert.ok(brief.includes(OTHER) && brief.includes(`S-${id.slice(0, 4).toUpperCase()}`));
+});
+
+test("a result for another base has no words of such a request, and neither has an automatic check's line", async (t) => {
+  const { store } = keptStore(t);
+  const id = asked(store, CODE, true);
+  const { forBase } = await import('../src/picture-blanks.ts');
+  const { noticeOf } = await import('../src/kept-here.ts');
+  const result = { sortieId: id, outcome: 'grant', result: [{ title: CODE }] };
+  assert.ok(!JSON.stringify(forBase(store.db, id, result)).includes(CODE));
+  const other = asked(store, OTHER, false);
+  assert.equal(forBase(store.db, other, result), result);
+  assert.equal(noticeOf(store.db, id, CODE, 'it'), 'Un controllo automatico ha una risposta per te sulla dashboard.');
+  assert.equal(noticeOf(store.db, other, OTHER, 'it'), OTHER);
+  assert.equal(store.ledger.trust(store.ledger.openSortie(OWNER_SOURCE, 'x', 'trusted')), 'trusted');
+});
