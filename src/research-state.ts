@@ -3,6 +3,7 @@
  * when. The Roles section shows it, so this file has nothing that a page cannot load. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import type { Note } from './research-round.ts';
 import type { LastDone, RunResult } from './role-times.ts';
 
 const HOUR = 3_600_000;
@@ -28,6 +29,8 @@ export function researchState(db: DatabaseSync, now: Date): State {
   const at = ended.at(-1)?.created ?? null;
   if (own?.state !== 'on') return { at, result: 'off' };
   const { next } = own;
+  const open = runs.find((r) => r.state === 'pending' && now.getTime() - Date.parse(r.created) > HOUR);
+  if (open) return { at: open.created, next, result: 'stuck', since: open.created };
   // Before it failed: a clock that stopped is late whatever its last run was.
   const last = at ?? own.created;
   if (now.getTime() - Date.parse(last) > RESEARCH_WITHIN_HOURS * HOUR)
@@ -47,5 +50,20 @@ export function researchState(db: DatabaseSync, now: Date): State {
       : undefined;
     return { at, next, result: 'failed', since, ...(said ? { why: said.failed } : {}) };
   }
-  return { at, next, result: 'done', since: at };
+  return { at, next, result: at === null || proven(db, at) ? 'done' : 'unproven', since: at };
+}
+
+/** The note of that day says what GitHub showed; without one, every project has its note and none was due. */
+function proven(db: DatabaseSync, day: string): boolean {
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'research_rounds'").get() === undefined) return false;
+  const rows = db
+    .prepare('SELECT max(at) AS at,note,every FROM research_rounds WHERE note IS NOT NULL GROUP BY project')
+    .all() as { at: string; note: string; every: number | null }[];
+  const showed = (row: { note: string }) => {
+    const { looked, known } = JSON.parse(row.note) as Pick<Note, 'looked' | 'known'>;
+    return looked.length + known > 0;
+  };
+  const today = rows.filter((r) => r.at >= day);
+  if (today.length) return today.every(showed);
+  return rows.length > 0 && rows.every((r) => Date.parse(day) - Date.parse(r.at) < (r.every ?? 0) * 24 * HOUR);
 }
