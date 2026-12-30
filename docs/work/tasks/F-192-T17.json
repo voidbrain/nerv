@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "F-192-T10",
+  "id": "F-192-T17",
   "parent": "F-192",
   "title": "Every open pull request has a role that takes it next: the drafts of finished jobs, and the harness",
   "goal": "No finished work of ours lies open without anybody",

@@ -1,4 +1,4 @@
-// F-192-T10: every open pull request of ours has a role that takes it next, or the keeper has a finding that says it has
+// F-192-T17: every open pull request of ours has a role that takes it next, or the keeper has a finding that says it has
 // none. The reasons are read out of the code that gives them, so a new one without a role fails here. Invented data.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
