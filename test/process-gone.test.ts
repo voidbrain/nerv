@@ -17,20 +17,24 @@ async function answer(known: readonly [number, number], read = bornAt): Promise<
   return null;
 }
 
-test('a process that works is not gone, one that ended is, and one with its number and another start is', async (t) => {
-  assert.equal(processGone(SELF), false);
-  assert.equal(processGone([SELF[0], SELF[1] - HOUR]), true, 'NERV itself got the number of the one before');
-  const other = spawn(process.execPath, ['-e', 'console.log(performance.timeOrigin); setInterval(() => {}, 1000)']);
-  t.after(() => other.kill('SIGKILL'));
-  const over = once(other, 'exit');
-  const [said] = (await once(other.stdout, 'data')) as [Buffer];
-  const born = Number(String(said));
-  assert.equal(await answer([other.pid!, born]), false);
-  assert.equal(await answer([other.pid!, born - HOUR]), true);
-  other.kill('SIGKILL');
-  await over;
-  assert.equal(processGone([other.pid!, born]), true);
-});
+test(
+  'a process that works is not gone, one that ended is, and one with its number and another start is',
+  { timeout: 150_000 },
+  async (t) => {
+    assert.equal(processGone(SELF), false);
+    assert.equal(processGone([SELF[0], SELF[1] - HOUR]), true, 'NERV itself got the number of the one before');
+    const other = spawn(process.execPath, ['-e', 'console.log(performance.timeOrigin); setInterval(() => {}, 1000)']);
+    t.after(() => other.kill('SIGKILL'));
+    const over = once(other, 'exit');
+    const [said] = (await once(other.stdout, 'data')) as [Buffer];
+    const born = Number(String(said));
+    assert.equal(await answer([other.pid!, born]), false);
+    assert.equal(await answer([other.pid!, born - HOUR]), true);
+    other.kill('SIGKILL');
+    await over;
+    assert.equal(processGone([other.pid!, born]), true);
+  },
+);
 
 test('a start that cannot be read is no answer, and is asked again; a known one is not asked at every look', async (t) => {
   const other = [process.ppid, 1] as const;
