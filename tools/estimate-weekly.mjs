@@ -59,6 +59,11 @@ function openPullRequest(p, own, clone) {
       return { pr: null, doubt: 'refused', why: reason(e) };
     }
     if (!wrote) return { pr: null, doubt: null, why: null };
+    // Records of few steps land unread; with this file (src/review-class.ts) new hours always wait for a reader. It names
+    // this project only, and each week writes it anew.
+    const { project, before, after, lines } = own;
+    const proof = { at: p.at, digest: p.digest, commit: p.commits[project], project, before, after, lines };
+    writeFileSync(join(repo, 'docs/work/hours-proposal.json'), `${JSON.stringify(proof, null, 2)}\n`);
     const title = `docs: new hours for ${wrote} open steps, from the real hours of closed ones`;
     const commit = (/** @type {string} */ message) => {
       git(repo, ['add', '-A']);
