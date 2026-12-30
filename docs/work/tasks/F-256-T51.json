@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T51",
+  "title": "Each role is measured by its purpose, and each thing that goes wrong has a role that sees it",
+  "goal": "A role that runs on time and does not reach its purpose is red, and a hole is found by NERV and not by the owner",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"do we still have holes in the architecture? It's 2 days I ask you if roles cover all and if we need other\"",
+    "Each role has a purpose with a number read from live data and its limit, beside its last run: the dispatcher that a queue with work moves, the lander the age of a green pull request, the planner that nothing overtaken is in the order, the updater the age of what runs, the reviewer the age of a step that waits for its confirmation. Over the limit the role is red, also when it ran on time",
+    "The list \"What went wrong, and who should have caught it\" (docs/design/F-256-who-does-what.md) becomes data beside the roles: each kind of trouble names its role, what sees it and what ends it. One without all three is a hole and red in the table of roles, with its open step",
+    "The list of the whole history on the same page (1,225 faults by cause) is part of these data, and so is \"The clean-up is finished when\": each of its lines is a mark in Summary with what is still missing",
+    "What a session of the owner's assistant does by hand for NERV (joins pull requests, confirms a step, rolls out a version, ends a wait) is counted each night by kind. A kind that comes back twice and has no role is a hole by itself",
+    "Each time the owner says that something stands, is wrong or is missing before NERV said it, it is written as a trouble that no role saw, with its date, and gets a role",
+    "A new version of the harness is brought to the projects by a role: one pull request for each project, prepared by a queue, read by a second model",
+    "Owner 2026-12-30: \"will go integrate summary rules and roles?\" Seen in Summary, Roles: \"runs\" and \"reaches its purpose\" are two marks, with words, not colour alone, and under each role the troubles it must see, each with its check, its open step or \"hole\". Seen in Summary, Rules: a rule names the trouble it prevents. One set of data for both, no second list and no page beside it (F-256-T14, T43, T44)",
+    "Failing tests first, committed first: a role that ran on time with five standing queues is red; a trouble without a role is refused; a hand-made action seen twice is a hole"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/keeper-roles.ts",
+    "src/keeper-duties.ts",
+    "src/duty-problems.ts",
+    "src/role-times.ts",
+    "src/role-stalls.ts",
+    "docs/design/F-256-who-does-what.md"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "8 h agent",
+    "basis": "By size: a number for each role, the list as data, the nightly count, the two marks. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 8
+  },
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-256-T43",
+      "kind": "distinct",
+      "why": "T43 opens the rules of each role; this one measures the purpose"
+    },
+    {
+      "step": "F-185-T50",
+      "kind": "distinct",
+      "why": "T50 repairs the queues; this one makes such a hole seen"
+    }
+  ]
+}

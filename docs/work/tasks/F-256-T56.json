@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "On the installed NERV: a queue held on purpose turns its role red within the limit"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T56",
+  "title": "Repairs that nobody ever saw working get their look",
+  "goal": "\"Repaired\" is what was seen",
+  "status": "planned",
+  "acceptance": [
+    "On 2026-12-30 about 53 steps that wait for a look at the running NERV stood on repaired faults, 23 of them since November. The number comes from a search by words",
+    "Each is looked at once: NERV itself where its data answers (F-185-T50), a job with a browser on an invented base, the owner only for taste, a real device or money; the evidence stands in the step",
+    "One that does not work is opened again, one that no longer matters is closed with its reason",
+    "From then on such a look has seven days; older is a finding of the project keeper"
+  ],
+  "dependsOn": [
+    "F-185-T50"
+  ],
+  "resources": [
+    "docs/work/tasks/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "6 h agent",
+    "basis": "By size, after the reading of the whole history on 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 6
+  },
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ]
+}
