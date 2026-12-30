@@ -98,7 +98,10 @@ test('F-256-T18: without the permission nothing starts; it is said once, and beh
     await s.round('02:45');
     assert.deepEqual(s.asked, []);
     assert.equal(s.notices.length, 1);
-    assert.match(s.notices[0]!, /^info: Oven runs a{9}; b{9} is on main and passed every check\. .*Health/);
+    assert.match(
+      s.notices[0]!,
+      /^info: Oven runs a{9}; .* passed every check\. Update it, or allow its updates, in Health\.$/,
+    );
     assert.deepEqual(
       [s.row('02:46').look.state, s.row('02:46').behind, s.row('02:46').look.since],
       ['found', s.now.since, s.now.since],

@@ -214,24 +214,34 @@ describe('F-241-T06 what may land', () => {
     assert.equal(await seenLater.why(), null, 'he looks at it after the merge');
   });
 
-  it("records alone wait for the owner's answer too, unless they are his answer", async () => {
+  it("a change of records alone that closes or answers the owner's step waits for his card", async () => {
     const his = { status: 'planned', dependsOn: [], effort: { ownerKind: 'decision' } };
-    const answered = { ...his, status: 'closed' };
-    const mine = { status: 'planned', dependsOn: ['F-050-T02'], effort: {} };
-    const records = { files: ['docs/work/tasks/F-050-T02.json'], headRefName: 'answer/f-050-t02' };
-    const waits = /^waits for the owner's answer: /;
-    assert.match((await world({ ...records, body: 'Waits for the owner: is it right?' }).why())!, waits);
-    assert.match((await world({ ...records, steps: { 'F-050-T02': his } }).why())!, waits);
-    const at = (kept: Record<string, object>) => ({ steps: { 'F-050-T02': his }, stepsAt: { [HEAD]: kept } });
-    assert.equal(await world({ ...records, ...at({ 'F-050-T02': answered }) }).why(), null);
-    // The answer stands beside the step that waits for it.
-    const beside = { ...records, headRefName: 'answer/f-050-t01', steps: { 'F-050-T01': mine, 'F-050-T02': his } };
-    assert.match((await world(beside).why())!, waits);
-    assert.equal(await world({ ...beside, stepsAt: { [HEAD]: { 'F-050-T02': answered } } }).why(), null);
-    // Beside code it answers nothing: the code would come in on its own word.
-    const code = world({ ...records, ...at({ 'F-050-T02': answered }), files: ['src/a.ts'] });
+    const mine = { status: 'planned', dependsOn: [], effort: {} };
+    const [step, other] = ['docs/work/tasks/F-050-T02.json', 'docs/work/tasks/F-050-T03.json'];
+    const steps = { 'F-050-T02': his, 'F-050-T03': mine };
+    const at = (kept: Record<string, object | null>) => ({ steps, stepsAt: { [HEAD]: kept } });
+    const waits = "waits for the owner's answer: F-050-T02";
+    const answer = { headRefName: 'answer/f-050-t02', files: [step] };
+    const daily = { headRefName: 'bot/close-steps-2030-01-08', files: [other, step] };
+    for (const [name, more] of [
+      ['his answer, named in the branch', { ...answer, ...at({ 'F-050-T02': { ...his, status: 'closed' } }) }],
+      ['a closing that names nothing', { ...daily, ...at({ 'F-050-T02': { ...his, status: 'verified' } }) }],
+      ['a step that is no longer his', { ...daily, ...at({ 'F-050-T02': mine }) }],
+      ['a step that is gone', { ...daily, ...at({ 'F-050-T02': null }) }],
+    ] as [string, Partial<FakeGhPr>][]) {
+      const w = world(more);
+      assert.equal(await w.why(), waits, name);
+      w.state.owner = [{ head: HEAD, at: T(2).getTime() }];
+      assert.equal(await w.why(), null, `${name}: his card on this commit`);
+    }
+    assert.match((await world({ ...daily, body: 'Waits for the owner: is it right?' }).why())!, /its own text says so/);
+    // Closing another's step, or writing more about his, answers nothing.
+    const closed = { 'F-050-T03': { ...mine, status: 'closed' }, 'F-050-T02': { ...his, goal: 'Clearer words.' } };
+    assert.equal(await world({ ...daily, ...at(closed) }).why(), null);
+    // Beside code it answers nothing either.
+    const code = world({ ...daily, files: [step, 'src/a.ts'], ...at({ 'F-050-T02': { ...his, status: 'closed' } }) });
     code.read('APPROVE');
-    assert.match((await code.why())!, waits);
+    assert.equal(await code.why(), waits);
   });
 
   it("a lander that starts by itself takes only the owner's own, and none of the harness; his card still counts", async () => {

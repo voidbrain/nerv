@@ -64,6 +64,24 @@ test('F-256-T18: three nights without the update are told once, whichever part s
     assert.ok(night(8));
   }));
 
+test('F-256-T18: three nights are three in a row; one with no refusal, or with no try, begins the count again', () =>
+  inHome((home) => {
+    const night = (date: string, outcome = 'refused') =>
+      nightsWithout(home, {
+        outcome,
+        reasons: ['invented.'],
+        now: new Date(`2030-${date}T04:00:00Z`),
+        timeZone: 'UTC',
+        language: 'en',
+      });
+    const said = [night('01-01'), night('01-02'), night('01-10'), night('01-20'), night('01-21')];
+    assert.deepEqual(said, [null, null, null, null, null]);
+    assert.match(night('01-22')!, /for 3 nights/);
+    // Told once for each such row, across the end of a month too.
+    assert.deepEqual([night('01-30'), night('01-31')], [null, null]);
+    assert.match(night('02-01')!, /for 3 nights/);
+  }));
+
 test('F-256-T18: the outside updater and the schedule both count their nights', () =>
   inHome(async (home) => {
     const told: { message: string; level: string }[] = [];

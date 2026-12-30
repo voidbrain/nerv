@@ -2,37 +2,15 @@
 // the supervisor says of a queue to what the updater does, for every cause there is. Invented data and a fake clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { queueHealth, trackIdle, type QueueCause, type QueueIdleStatus } from '../src/queue-idle.ts';
+import type { QueueCause } from '../src/queue-idle.ts';
 import { Store } from '../src/store.ts';
 import { Updater, type Before, type Unit } from '../src/updater-role.ts';
 import { lookAfter } from '../src/updater-units.ts';
+import { pages, T } from './fixtures/nerv-pages.ts';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
-const T = Date.parse('2030-03-10T01:45:00Z');
 const BEFORE: Before = { steps: { alpha: 1 }, moving: 1, idle: 0 };
-const status = (cause: QueueCause): QueueIdleStatus => ({
-  queue: 1,
-  control: null,
-  batch: 5,
-  job: null,
-  wait: 'invented',
-  causes: [cause],
-});
-
-/** NERV's own pages while its one queue has waited for `cause` for some minutes. */
-function pages(cause: QueueCause, minutes: number) {
-  let since = new Map<number, string>();
-  for (let m = 0; m <= minutes; m++) since = trackIdle(since, [status(cause)], 3, new Date(T + m * 60_000));
-  const queues = queueHealth([status(cause)], since, new Date(T + minutes * 60_000), 'en');
-  return async (path: string) => {
-    if (path === '/') return '';
-    if (path === '/api/live-index/health') return { state: 'ready', projects: [{ repo: 'alpha' }] };
-    if (path === '/api/live-index/graph') return { state: 'ready', graph: { nodes: [{ id: 'alpha:F-001' }] } };
-    return path === '/api/queues/health' ? { queues } : { state: 'ready' };
-  };
-}
-
 test('F-256-T18: only a queue that stands for no reason of its own says that an update broke something', async () => {
   // Each cause is named here: a new one does not compile until somebody has said which it is.
   const kinds: Record<QueueCause, 'broken' | 'normal' | 'own'> = {
@@ -40,6 +18,7 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
     'index': 'broken',
     'other': 'broken',
     'github-busy': 'normal',
+    'github-unread': 'normal',
     'git-settings': 'normal',
     'window': 'normal',
     'load': 'normal',
@@ -63,7 +42,7 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
     'approval-limit': 'own',
   };
   for (const cause of Object.keys(kinds) as QueueCause[]) {
-    const get = pages(cause, 26);
+    const get = pages([cause], 26);
     const said = await lookAfter(get, BEFORE);
     assert.deepEqual(said, kinds[cause] === 'broken' ? ['No queue starts anything any more.'] : [], cause);
     const { queues } = (await get('/api/queues/health')) as { queues: { state: string }[] };
@@ -74,6 +53,7 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
 for (const [cause, end] of [
   ['load', 'done'],
   ['disk', 'done'],
+  ['github-unread', 'done'],
   ['other', 'undone'],
 ] as const)
   test(`F-256-T18: a queue that waits for "${cause}" after an update: the update is ${end}`, async () => {
@@ -97,7 +77,7 @@ for (const [cause, end] of [
       const updater = new Updater(store.db, {
         units: async () => [unit],
         now: async () => BEFORE,
-        look: (before) => lookAfter(pages(cause, minute), before),
+        look: (before) => lookAfter(pages([cause], minute), before),
         policy: () => ({ enabled: true, channels: ['main'], targets: ['NERV-11'] }),
         timeZone: () => 'UTC',
         notify: () => undefined,

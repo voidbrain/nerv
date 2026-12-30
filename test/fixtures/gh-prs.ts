@@ -11,8 +11,8 @@ export interface FakeGhPr {
   diffs?: Record<string, string>;
   /** The steps in its project's backlog, on main. */
   steps?: Record<string, object>;
-  /** The steps as a commit has them, where they differ from main's. */
-  stepsAt?: Record<string, Record<string, object>>;
+  /** The steps as a commit has them, where they differ from main's; null: gone. */
+  stepsAt?: Record<string, Record<string, object | null>>;
   [field: string]: unknown;
 }
 
@@ -49,11 +49,22 @@ function restAnswer(prs: readonly FakeGhPr[], path: string): unknown {
   };
 }
 
+/** The files of the backlog asked for in one question, `m0: object(expression: "main:docs/…")`, each with its text. */
+export function stepFiles(query: string, step: (ref: string, id: string) => object | null | undefined): string {
+  const asked = [...query.matchAll(/(\w+): object\(expression: "([^":]+):docs\/work\/tasks\/([^"]+)\.json"\)/g)];
+  const file = (kept: object | null | undefined) => (kept ? { text: JSON.stringify(kept) } : null);
+  return JSON.stringify({
+    data: { repository: Object.fromEntries(asked.map(([, key, ref, id]) => [key, file(step(ref!, id!))])) },
+  });
+}
+
 export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): string {
   const all = args.join(' ');
   const rest = args.length === 2 && args[0] === 'api' ? restAnswer(prs, args[1]!) : undefined;
   if (rest !== undefined) return JSON.stringify(rest);
   if (args[1] === 'user') return 'voidbrain\n';
+  if (args[1] === 'graphql' && all.includes('object(expression'))
+    return stepFiles(all, (ref, id) => prs.map((p) => (p.stepsAt?.[ref]?.[id] !== undefined ? p.stepsAt[ref][id] : p.steps?.[id])).find(Boolean));
   if (args[1] === 'graphql') {
     const pr = prs.find((p) => args.includes(`number=${p.number}`))!;
     const commits = pr.commits ?? [{ oid: pr.headRefOid, title: 'A change' }];

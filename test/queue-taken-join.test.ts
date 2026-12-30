@@ -15,6 +15,8 @@ import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { Runtime } from '../src/runtime.ts';
+import { lookAfter } from '../src/updater-units.ts';
+import { pages } from './fixtures/nerv-pages.ts';
 import { readTaken, TakenUnread, unsureStart } from '../src/step-taken.ts';
 
 const T = (n: number) => `alpha:F-001-T0${n}`;
@@ -344,6 +346,17 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     const r = await pass([T(1), T(2)], { main: { 'F-001-T01': 'down', 'F-001-T02': 'planned' } });
     assert.deepEqual(r.started, []);
     assert.match(r.wait, /alpha cannot be read.*HTTP 502/);
+  });
+
+  it('F-256-T18: GitHub not read is a wait of its own: an update made meanwhile is not called broken', async () => {
+    for (const github of [{ claims: 'down' }, { main: { 'F-001-T01': 'down' } }] as Github[]) {
+      const r = await pass([T(1)], github);
+      assert.deepEqual([r.started, r.causes], [[], ['github-unread']]);
+      const before = { steps: { alpha: 1 }, moving: 1, idle: 0 };
+      assert.deepEqual(await lookAfter(pages(r.causes, 26), before), []);
+    }
+    const cut = await pass([T(1)], { prs: others(201) }, 'en', undefined, 1000);
+    assert.deepEqual(cut.causes, ['pr-limit'], 'a list that was cut ends only when fewer are open');
   });
 
   it('B-638: main is not asked for a step an open PR holds, so its failed read does not hold the next step', async () => {

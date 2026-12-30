@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { PrReviews, type ReviewVerdict } from '../../src/pr-reviews.ts';
 import { ReviewJobs, type ReviewJobsDeps } from '../../src/review-jobs.ts';
 import type { ReviewTask } from '../../src/review-run.ts';
+import { stepFiles } from './gh-prs.ts';
 
 export const sha = (c: string) => c.repeat(40);
 export const T0 = Date.parse('2030-01-08T09:00:00Z');
@@ -31,11 +32,19 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
   const tasks: ReviewTask[] = [];
   /** The steps in the projects' backlogs, by `repo:ID` on the main branch and by `commit:ID` on a PR. */
   const steps: Record<string, object> = {};
-  const state = { now: T0, down: false, answer: 'APPROVE' as ReviewVerdict['verdict'] | Error };
+  const state = {
+    now: T0,
+    down: false,
+    answer: 'APPROVE' as ReviewVerdict['verdict'] | Error,
+    /** Which of its calls GitHub does not answer. */
+    refuse: (_call: string): boolean => false,
+  };
   const find = (n: string | undefined) => prs.find((p) => String(p.number) === n)!;
   const gh = async (args: string[]): Promise<string> => {
     calls.push(args);
-    if (state.down) throw new Error('Command failed: gh');
+    if (state.down || state.refuse(args[1] === 'graphql' ? 'graphql' : args.join(' '))) throw new Error('Command failed: gh');
+    if (args[1] === 'graphql' && args.join(' ').includes('object(expression'))
+      return stepFiles(args.join(' '), (ref, id) => steps[`${ref === 'main' ? 'alpha' : ref}:${id}`]);
     if (args[1] === 'graphql')
       return JSON.stringify({
         data: {
@@ -104,7 +113,10 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     new ReviewJobs({
       reviews,
       gh,
-      comment: async (_repo, pr, body) => void comments.push({ pr, body }),
+      comment: async (_repo, pr, body) => {
+        if (state.refuse('comment')) throw new Error('gh ended with code 1');
+        comments.push({ pr, body });
+      },
       repos: () => [{ id: 'alpha', localPath: '/alpha' }],
       ranOn: () => [],
       read: async (_path, task) => {

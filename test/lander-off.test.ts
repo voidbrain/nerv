@@ -3,11 +3,14 @@
 // The lander is a program that waits; no GitHub. Neutral invented data.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { processSays } from '../src/lander-leftover.ts';
 import { Lander, type LanderDeps } from '../src/lander.ts';
+import { LandingRounds } from '../src/landing-rounds.ts';
 import { landGreenPrs, landGreenText } from '../src/queue-land.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'nerv-lander-off-'));
@@ -43,7 +46,7 @@ function world(script: string, more: Partial<LanderDeps> = {}) {
   });
   const ask = (pr: number, by: 'owner' | 'queue' | 'auto' | 'closing') =>
     lander.request({ repo: 'alpha', pr, head: HEAD }, 'one', by);
-  return { lander, state, ask, rows: () => lander.rows().map((r) => [r.pr, r.state, r.reason]) };
+  return { lander, state, tool, ask, rows: () => lander.rows().map((r) => [r.pr, r.state, r.reason]) };
 }
 
 test('F-191-T11: switched off, nothing that NERV itself asked for starts; the owner’s Land does', async () => {
@@ -79,6 +82,39 @@ test(
       [1, 'not-ready', 'automatic landing is off'],
       [2, 'not-ready', 'automatic landing is off'],
     ]);
+  },
+);
+
+test(
+  'F-191-T11: switched off, a lander that a crashed NERV left is stopped too; the owner’s own goes on',
+  { timeout: 20_000, skip: process.platform === 'win32' },
+  async () => {
+    for (const by of ['closing', 'owner'] as const) {
+      const db = new DatabaseSync(':memory:');
+      const w = world("console.log('ready'); setInterval(() => {}, 1000);", { db, retryMs: 20 });
+      const old = spawn(process.execPath, [w.tool], { stdio: ['ignore', 'pipe', 'ignore'] });
+      const ended = new Promise((done) => old.once('exit', (_code, signal) => done(signal)));
+      try {
+        await new Promise((ready) => old.stdout.once('data', ready));
+        const { born } = processSays(old.pid!)!;
+        db.prepare(
+          "INSERT INTO landings(repo,pr,head,mode,state,requested,updated,asked_by) VALUES('alpha',9,?,'one','running','x','x',?)",
+        ).run(HEAD, by);
+        new LandingRounds(db).runBegan('alpha', { pid: old.pid!, born, prs: [9], limitMs: 60 * 60_000 });
+        w.lander.resume();
+        await new Promise((r) => setTimeout(r, 200));
+        assert.equal(old.signalCode, null, 'switched on, it goes on inside its limit');
+        w.state.on = false;
+        if (by === 'closing') assert.equal(await ended, 'SIGTERM');
+        else {
+          await new Promise((r) => setTimeout(r, 300));
+          assert.equal(old.signalCode, null, 'the switch is not for what the owner asked');
+        }
+      } finally {
+        w.lander.stop();
+        old.kill('SIGKILL');
+      }
+    }
   },
 );
 

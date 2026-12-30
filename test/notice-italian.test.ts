@@ -8,6 +8,7 @@ import { landingNotice, runNotice } from '../src/lander-words.ts';
 import { Lander } from '../src/lander.ts';
 import { inItalian, inLanguage, PHRASES } from '../src/notice-italian.ts';
 import type { ReviewRow } from '../src/pr-reviews.ts';
+import { missingReview } from '../src/review-gate.ts';
 import { budgetNotice, failedNotice, lateNotice, manyNotice } from '../src/review-words.ts';
 
 test('every phrase has its Italian with the same gaps, and is found again', () => {
@@ -36,11 +37,33 @@ test('a notice with its reasons, one inside the other', () => {
   );
 });
 
+test('what the lander says of a pull request, with where its repair is', () => {
+  for (const [en, it] of [
+    ['a check known to be unsteady runs once more', 'un controllo noto per essere instabile gira ancora una volta'],
+    ['given to the lander', 'affidata al lander'],
+    [
+      'check failed: build; its one repair is asked for',
+      'controllo fallito: build; la sua unica riparazione è chiesta',
+    ],
+  ] as const)
+    assert.equal(inItalian(en), it);
+});
+
 test('the notices of the reviews and of the lander are in the owner’s language', () => {
   const row = { repo: 'alpha', pr: 1, tries: 3, note: 'the reader was not done in 25 minutes' } as ReviewRow;
   for (const words of [lateNotice(row, 'it'), failedNotice(row, 'it'), manyNotice('late', [row], 'it')])
     assert.match(words, /il lettore non ha finito in 25 minuti/);
-  assert.match(budgetNotice(21e6, 25e6, 'it'), /21 dei 25 milioni/);
+  assert.match(budgetNotice(21e6, 25e6, 'it'), /ultime 24 ore hanno usato 21 dei 25 milioni/);
+  // One try is said as one.
+  const once = { ...row, tries: 1 };
+  assert.match(failedNotice(once, 'en'), /^The review of alpha#1 failed: the reader was not done/);
+  assert.match(failedNotice(once, 'it'), /^La revisione di alpha#1 non è riuscita: il lettore non ha finito/);
+  assert.match(failedNotice(row, 'en'), /failed in 3 tries/);
+  const now = new Date('2030-01-08T09:00:00Z');
+  const missing = (tries: number) => missingReview({ ...row, tries, state: 'failed' }, undefined, now);
+  assert.match(missing(1), /^its review failed: the reader/);
+  assert.match(missing(2), /^its review failed 2 times: the reader/);
+  assert.equal(inItalian(missing(1)), 'la sua revisione non è riuscita: il lettore non ha finito in 25 minuti');
   const said: string[] = [];
   const db = new DatabaseSync(':memory:');
   const lander = new Lander({ db, checkout: () => '/x', notify: (m) => void said.push(m), language: () => 'it' });
@@ -63,6 +86,7 @@ const PLACES: [RegExp, string[]][] = [
   [/wrong\.push\((['"`])([^$].+?|\$\{repo\}.+?)\1/g, ['updater-units']],
   [/(?:notify|end)\((?:'\w+', )?(['"`])(.+?)\1/g, ['updater-role']],
   [/return (['"`])(I[a-z]+ .+?)\1;/g, ['updater-units', 'updater-start']],
+  [/(?:\bwaits\(|\bwhy: |\? |: |: `)(['"`])([a-z$][^'"`]*? [^'"`]*?)\1/g, ['landing-duty']],
 ];
 test('no reason of those parts is without its Italian', () => {
   const missing: string[] = [];

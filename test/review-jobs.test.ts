@@ -341,7 +341,7 @@ describe('when readers may run', () => {
     const day = world([job(1), job(2), job(3)], { dayTokens: 3400, runTokens: 1500 });
     await day.look();
     assert.equal(day.tasks.length, 2);
-    assert.equal(day.notices.filter((n) => /start tomorrow/.test(n)).length, 1);
+    assert.equal(day.notices.filter((n) => /last 24 hours/.test(n)).length, 1);
   });
 
   it('at most two at once, the riskiest first', async () => {

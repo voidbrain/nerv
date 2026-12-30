@@ -156,6 +156,21 @@ describe('what the reader answers', { skip }, () => {
     assert.ok(Date.now() - began < 10_000);
   });
 
+  it('the pictures it opens are not counted as words; words without end are stopped', async () => {
+    const pictures = (n: number) => `const img = 'A'.repeat(174000);
+      for (let i = 0; i < ${n}; i++) console.log(JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result',
+        tool_use_id: 't' + i, content: [{ type: 'image', source: { type: 'base64', data: img } }] }] },
+        tool_use_result: { type: 'image', file: { base64: img } } }));`;
+    answers(pictures(60) + say({ head, verdict: 'APPROVE', findings: [] }));
+    assert.equal((await run()).verdict, 'APPROVE');
+    answers(
+      "for (let i = 0; i < 90; i++) console.log(JSON.stringify({ type: 'user', text: 'no end '.repeat(15000) }));",
+    );
+    await assert.rejects(run(), none(/wrote too much/));
+    answers("process.stdout.write('x'.repeat(70 * 1024 * 1024));");
+    await assert.rejects(run(), none(/wrote too much/), 'one line without an end too');
+  });
+
   it('no claude program: no verdict', async () => {
     await assert.rejects(
       review(repo, task, { signal: new AbortController().signal, limitMs: 1000, env: { PATH: '' } }),

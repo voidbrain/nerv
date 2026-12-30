@@ -3,6 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { REVIEW_DAY_TOKENS, REVIEW_RUN_TOKENS } from '../src/pr-reviews.ts';
+import type { ReviewJobsDeps } from '../src/review-jobs.ts';
 import { NoVerdict } from '../src/review-run.ts';
 import { job, T0, world } from './fixtures/review-world.ts';
 
@@ -44,7 +45,103 @@ describe('asked again before each start', () => {
   });
 });
 
+describe('switched off while a reader is at work', () => {
+  const OFF = 'reviews are switched off (config autoReview)';
+  const slow = (stopped: () => void, end: (yes: () => void) => void, ignores = false) =>
+    ((_p, _t, { signal }) =>
+      new Promise((done, fail) => {
+        const yes = () => done({ verdict: 'APPROVE', findings: [], tokens: 700, usage: [] });
+        signal.addEventListener('abort', () => {
+          stopped();
+          if (!ignores) fail(new NoVerdict('NERV stopped it', null));
+        });
+        end(yes);
+      })) as ReviewJobsDeps['read'];
+
+  it(
+    'it is stopped at once, says nothing anywhere, its tokens count, and it has not lost a try',
+    { timeout: 10_000 },
+    async () => {
+      let off: string | null = null;
+      let stopped = 0;
+      const w = world(jobs(1), {
+        off: () => off,
+        offEveryMs: 5,
+        runTokens: 1400,
+        read: slow(
+          () => stopped++,
+          () => {},
+        ),
+      });
+      await w.jobs.tick();
+      assert.equal(w.row(1)!.state, 'running');
+      off = OFF;
+      await w.jobs.idle(); // no other look
+      assert.deepEqual([stopped, w.row(1)!.state, w.row(1)!.tries, w.row(1)!.note], [1, 'waiting', 0, OFF]);
+      assert.equal(w.reviews.tokensSince(day), 1400);
+      await w.look();
+      assert.deepEqual([w.comments, w.notices, w.tasks.length], [[], [], 0]);
+      assert.equal(w.reviews.lastLook()!.why, OFF);
+    },
+  );
+
+  it('a reader that answers all the same is not heard', { timeout: 10_000 }, async () => {
+    let off: string | null = null;
+    let yes = () => {};
+    const w = world(jobs(1), {
+      off: () => off,
+      offEveryMs: 60_000,
+      read: slow(
+        () => {},
+        (f) => (yes = f),
+        true,
+      ),
+    });
+    await w.jobs.tick();
+    off = OFF;
+    yes();
+    await w.jobs.idle();
+    assert.deepEqual([w.row(1)!.state, w.row(1)!.tries, w.comments], ['waiting', 0, []]);
+    assert.equal(w.reviews.tokensSince(day), 700);
+    off = null;
+    w.prs[0]!.head = 'c'.repeat(40);
+    await w.jobs.tick();
+    yes();
+    await w.jobs.idle();
+    assert.equal(w.row(1)!.state, 'approved', 'switched on again it goes on');
+  });
+});
+
+it('the project with a review of its own is not read, and what was asked of it is given up', async () => {
+  const w = world(jobs(1), { repos: () => [{ id: 'project-harness', localPath: '/harness' }] });
+  const ask = { repo: 'project-harness', pr: 1, head: 'a'.repeat(40), base: 'main', class: 'design' } as const;
+  w.reviews.ask({ ...ask, builders: [] }, new Date(T0 - DAY));
+  await w.look();
+  assert.deepEqual([w.tasks, w.calls, w.notices], [[], [], []]);
+  assert.equal(w.reviews.of('project-harness', 1)[0]!.state, 'gone');
+  assert.equal(w.reviews.lastLook()!.why, null);
+});
+
 describe("the day's tokens", () => {
+  it('an evening and the next morning are one day: the last 24 hours count, and it is told once', async () => {
+    const w = world(jobs(6), { dayTokens: 2500, runTokens: 1000 });
+    const evening = new Date(T0);
+    evening.setHours(23, 0, 0, 0);
+    w.state.now = evening.getTime();
+    await w.look();
+    assert.equal(w.tasks.length, 2);
+    for (let h = 1; h <= 23; h++) {
+      w.state.now = evening.getTime() + h * 60 * 60_000;
+      await w.look();
+    }
+    assert.equal(w.tasks.length, 2, 'the next morning too');
+    assert.match(w.row(6)!.note!, /tokens of the last 24 hours' reviews are used up/);
+    assert.equal(w.notices.filter((n) => /last 24 hours/.test(n)).length, 1);
+    w.state.now = evening.getTime() + 25 * 60 * 60_000;
+    await w.look();
+    assert.equal(w.tasks.length, 4);
+  });
+
   it('no start could pass the limit: what runs holds its whole share', async () => {
     let asked = 0;
     const w = world(jobs(8), {
@@ -61,7 +158,7 @@ describe("the day's tokens", () => {
     await w.jobs.idle();
     // 1000 used by each: after two, 2000 and a share of 1400 would pass 3000.
     assert.deepEqual([asked, w.reviews.tokensSince(day)], [2, 2000]);
-    assert.match(w.row(3)!.note!, /tokens of today's reviews are used up/);
+    assert.match(w.row(3)!.note!, /tokens of the last 24 hours' reviews are used up/);
   });
 
   it('a run that was killed counts as its whole share; one that never began a reader counts nothing', async () => {
