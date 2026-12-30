@@ -14,19 +14,21 @@ import { BxIconButton, BxToolbar, BxToolbarGroup } from '@voidbrain/bricks/compo
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { QuestionPlace } from '../../src/terminal-question.ts';
 import { Language } from './language.ts';
+import { TerminalLinks } from './terminal-links.ts';
 
 /**
  * B-647-T05: the emulator of one connection, with the arrows that go from one line the owner sent to the next. The marks
  * are in the emulator only and hold no words, so a page has those from when it joined. The emulator's scroll bar is the
  * only one: a size of another view that has no room here is drawn smaller, since a box that scrolls around it would
- * move the box and not the conversation.
+ * move the box and not the conversation. B-647-T06: a path or a web address in it opens (terminal-links.ts).
  */
 @Component({
   selector: 'nerv-terminal-screen',
-  imports: [BxIconButton, BxTerminal, BxToolbar, BxToolbarGroup],
+  imports: [BxIconButton, BxTerminal, BxToolbar, BxToolbarGroup, TerminalLinks],
   template: `
     <!-- A press with the mouse leaves the typing where it is. -->
     <div class="asked" (mousedown)="$event.preventDefault()">
+      <nerv-terminal-links #opens [remote]="remote()" [shown]="linksShown" />
       <span role="status" data-testid="tm-asked">{{ nowhere() }}</span>
       <bx-toolbar [label]="t().tmAsked">
         <bx-toolbar-group>
@@ -56,6 +58,9 @@ import { Language } from './language.ts';
         [style.block-size.px]="smaller()?.height"
         [style.scale]="smaller()?.scale"
         [label]="label() + '. ' + t().tmLeave"
+        links
+        [linkHint]="hint()"
+        (linkOpened)="opens.follow($event)"
         (key)="key.emit($event)"
         (pasted)="pasted.emit($event)"
         (resized)="fits($event)"
@@ -99,6 +104,8 @@ export class TerminalScreen {
   readonly watching = input(false);
   /** The program draws the whole screen and keeps its history itself: nothing here can be gone to. */
   readonly whole = input(false);
+  /** The terminal is on another computer. */
+  readonly remote = input(false);
   readonly key = output<string>();
   readonly pasted = output<string>();
   /** The size in cells this place has room for, or that was set. */
@@ -107,6 +114,10 @@ export class TerminalScreen {
   protected readonly t = inject(Language).t;
   private readonly terminal = viewChild.required(BxTerminal);
   private readonly room = viewChild.required<ElementRef<HTMLElement>>('room');
+  protected readonly linksShown = () => this.terminal().linksShown();
+  protected readonly hint = computed(() =>
+    this.t().tmLinkHint.replace('{key}', /^(?:Mac|iP)/.test(navigator.platform) ? 'Cmd' : 'Ctrl'),
+  );
   private readonly question = new QuestionPlace();
   private marked = false;
   /** Why the last press on an arrow went nowhere. */

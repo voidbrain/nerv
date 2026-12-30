@@ -65,8 +65,8 @@ export function hoursChanged(steps: readonly StepPair[]): number {
     if (before === null) return false;
     const was = read(before);
     if (!was) return after !== before;
-    // One that goes takes the hours still left with it.
-    if (after === null) return !!was.hours[0] || !!was.hours[1];
+    // One that goes takes all its hours with it: those left, the first estimate and the real ones.
+    if (after === null) return was.hours.some(Boolean);
     const now = read(after);
     if (!now) return true;
     const changed = HOURS.filter((_, i) => JSON.stringify(now.hours[i]) !== JSON.stringify(was.hours[i]));

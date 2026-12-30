@@ -18,12 +18,12 @@ import {
   closeSync,
   writeSync,
   linkSync,
+  statSync,
 } from 'node:fs';
 import type { ApiCreditGrant } from './usage-allowance.ts';
 import { homedir } from 'node:os';
 import { join, posix, resolve, win32 } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { statSync } from 'node:fs';
 import { validateModels, type Models } from './model.ts';
 import { defaultPolicy, validatePolicy, type Policy } from './policy.ts';
 import { validateHealthThresholds, type HealthThresholds } from './health-samples.ts';
@@ -49,6 +49,7 @@ import { validateAlertsConfig, type AlertsConfig } from './alerts.ts';
 import { validateQuickCommands, type QuickCommand } from './quick-commands.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 import { QUEUE_LIMIT_KEYS, validateQueueLimits, type QueueLimits } from './queue-limits.ts';
+import { validatePictureDays } from './chat-pictures.ts';
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
@@ -105,6 +106,7 @@ export interface Config extends QueueLimits, Switches {
   alerts?: AlertsConfig;
   /** F-131-T01: buttons that each run one granted MCP read with fixed arguments, through the gate. */
   quickCommands?: QuickCommand[];
+  chatPictureDays?: number; // F-142-T03: how long a picture given to Misato is kept (default 7)
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
@@ -162,6 +164,7 @@ const SETTINGS: Record<keyof Config, true> = {
   quickCommands: true,
   ...SWITCH_SETTINGS,
   queueRunner: true,
+  chatPictureDays: true,
 };
 export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
@@ -268,6 +271,7 @@ export function readConfig(home: string): Config {
   if ('quickCommands' in raw) config.quickCommands = validateQuickCommands(raw.quickCommands);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
   Object.assign(config, validateQueueLimits(raw as Record<string, unknown>));
+  if ('chatPictureDays' in raw) config.chatPictureDays = validatePictureDays(raw.chatPictureDays);
   Object.assign(config, validateSwitches(raw as Record<string, unknown>));
   if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
   if ('telegram' in raw) {
@@ -399,8 +403,7 @@ export function readConfig(home: string): Config {
     if (t.mcp.length || t.grants.length) config.tools = t;
   }
   if ('watch' in raw) config.watch = validateWatch((raw as Record<string, unknown>).watch);
-  if ('updatePolicy' in raw)
-    config.updatePolicy = validateAutoUpdatePolicy((raw as Record<string, unknown>).updatePolicy);
+  if ('updatePolicy' in raw) config.updatePolicy = validateAutoUpdatePolicy(raw.updatePolicy);
   if ('health' in raw) {
     const h = (raw as Record<string, unknown>).health;
     if (!h || typeof h !== 'object' || Array.isArray(h) || Object.keys(h).some((k) => k !== 'thresholds')) {
@@ -408,17 +411,13 @@ export function readConfig(home: string): Config {
     }
     config.health = { thresholds: validateHealthThresholds((h as Record<string, unknown>).thresholds) };
   }
-  if ('pilots' in raw) {
-    const list = validatePilots((raw as Record<string, unknown>).pilots);
-    if (list.length) config.pilots = list;
-  }
+  const pilots = 'pilots' in raw ? validatePilots(raw.pilots) : [];
+  if (pilots.length) config.pilots = pilots;
   if ('seats' in raw) {
     const list = validateSeatPool((raw as Record<string, unknown>).seats);
     if (list.length) config.seats = list;
   }
-  if ('operator' in raw) {
-    config.operator = validateOperatorConfig((raw as Record<string, unknown>).operator);
-  }
+  if ('operator' in raw) config.operator = validateOperatorConfig(raw.operator);
   if ('eva' in raw) {
     const e = (raw as Record<string, unknown>).eva;
     if (

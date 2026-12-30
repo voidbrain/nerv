@@ -127,7 +127,9 @@ test(
           assert.deepEqual(await evaluate(`[window.seen, document.documentElement.lang]`), [['it'], 'it'], path);
         }
         const signedIn = await evaluate(`JSON.stringify({ ...sessionStorage })`);
-        await evaluate(`(localStorage.removeItem('nerv.language'), sessionStorage.clear())`);
+        await evaluate(
+          `(localStorage.removeItem('nerv.language'), localStorage.removeItem('nerv.browser'), sessionStorage.clear())`,
+        );
         await page('Page.navigate', { url: origin + '/full' });
         await until(`!!document.querySelector('nerv-sign-in h2')`, 30000);
         assert.equal(await evaluate(`document.querySelector('nerv-sign-in h2').textContent.trim()`), 'Accedi');

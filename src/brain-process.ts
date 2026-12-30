@@ -1,4 +1,6 @@
 import { STAYS_HERE } from './chosen-route.ts';
+import { MODEL_OPERATIONS } from './rpc-model-schemas.ts';
+import { modelsPrint, readKeptPicture } from './picture-turn.ts';
 import { ClaudeSubscription } from './claude-subscription.ts';
 import { subscriptionSeat } from './subscription-route.ts';
 import type { MisatoRoute } from './misato-routes.ts';
@@ -288,14 +290,7 @@ process.on('message', (value: unknown) => {
     return;
   }
   void dispatchRpc(value, async (method, params) => {
-    const tracked = [
-      'model.complete',
-      'misato.step',
-      'casper.verdict',
-      'consultant.advise',
-      'instrumentality.digest',
-      'orchestration.turn',
-    ].includes(method);
+    const tracked = (MODEL_OPERATIONS as readonly string[]).includes(method);
     const context: {
       observation: UsageObservation | null;
       cloudSpend?: CloudSpend;
@@ -316,6 +311,7 @@ process.on('message', (value: unknown) => {
           role: 'brain',
           pid: process.pid,
           models: configError ? { error: configError } : describe(models, !!key),
+          loaded: modelsPrint(models),
           routes: watch.snapshot(),
           firstToken: firstTokens.summary(),
           agentLoop: 'not implemented',
@@ -441,6 +437,10 @@ process.on('message', (value: unknown) => {
         } catch (e) {
           return { error: e instanceof ModelError ? e.message : 'Model route failed.', promptMetrics };
         }
+      }
+      if (method === 'misato.picture') {
+        if (configError) throw new RpcFault(-32010, configError);
+        return await readKeptPicture(home!, params, models, run);
       }
       if (method === 'consultant.advise') {
         // F-025: advice before Misato plans, on the consultant's local model; none when no consultant is set.
@@ -586,7 +586,7 @@ process.on('message', (value: unknown) => {
     const sortieId = typeof params.sortieId === 'string' ? { sortieId: params.sortieId } : {};
     const pilot = params.pilot as { name?: unknown } | undefined;
     const who: Omit<ThinkingStart, 'model'> | undefined =
-      method === 'misato.step'
+      method === 'misato.step' || method === 'misato.picture'
         ? { pilot: personas.names.misato, role: 'planner', ...sortieId }
         : method === 'consultant.advise' || method === 'orchestration.turn'
           ? { pilot: typeof pilot?.name === 'string' ? pilot.name : 'Generic pilot', role: 'consultant', ...sortieId }

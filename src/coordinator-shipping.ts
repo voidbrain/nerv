@@ -24,6 +24,7 @@ import {
   type ExportedCoordinatorSnapshot,
 } from './coordinator-snapshot.ts';
 import { MAX_BACKUP_BODY } from './kaji-link.ts';
+import { rowsForBase } from './picture-blanks.ts';
 import { Store } from './store.ts';
 
 /*
@@ -218,13 +219,12 @@ function captureInTransaction(db: DatabaseSync, source: Source): ReplicationBatc
     const where = cols.map((c) => `${c === 'rowid' ? 'rowid' : quote(c)} = ?`).join(' AND ');
     const row = db.prepare(`${select} FROM ${quote(table)} WHERE ${where}`).get(...cols.map((c) => key[c]!)) as
       Record<string, unknown> | undefined;
-    let change: ReplicationMutation | undefined;
-    if (row) change = { op: 'upsert', table, row };
-    else if (!(cols.length === 1 && cols[0] === 'rowid')) change = { op: 'delete', table, where: key };
-    if (!change) continue;
+    if (!row && cols.length === 1 && cols[0] === 'rowid') continue;
+    const change: ReplicationMutation = row
+      ? { op: 'upsert', table, row: rowsForBase(db)(table, row) }
+      : { op: 'delete', table, where: key };
     changes.push(change);
-    bytes += JSON.stringify(change).length;
-    if (bytes >= MAX_BATCH_BYTES) break;
+    if ((bytes += JSON.stringify(change).length) >= MAX_BATCH_BYTES) break;
   }
   // #725 review: a cut batch is not a state the main had. The Telegram offset (saved before the update is
   // handled) goes only with the batch that holds every change noted before it, else it moves to the end of the

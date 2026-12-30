@@ -15,6 +15,7 @@ import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { riverMock } from './fixtures/river-mock.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 
 const CLOCK = pinClock();
 
@@ -93,7 +94,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       );
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
-        nodes,
+        nodes: [...measuredSteps(), ...nodes], // F-258-T13: a day needs five measured steps
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });

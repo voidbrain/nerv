@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-651-T02",
+  "parent": "B-651",
+  "title": "Failing test first: a press whose answer comes late says what was decided",
+  "goal": "Telegram never says \"Not applied\" of a decision that was applied",
+  "status": "planned",
+  "acceptance": [
+    "A press that ran out of time is looked up: decided, it says so with what came of it; still open, it says that it is being applied, and says the end when it comes",
+    "The words \"outcome may be unknown\" and names of inner processes never reach the owner",
+    "\"Not applied\" is said only when it is certain that nothing was decided. The same for a card of another base",
+    "English and Italian. Failing test first: a decision that takes 6 seconds and succeeds, one that takes 6 seconds and fails, and one that never came"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/telegram.ts",
+    "test/telegram.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "By size. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

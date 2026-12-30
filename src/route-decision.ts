@@ -92,6 +92,7 @@ export function decideRouteHops(c: RouteChoice): RouteDecision {
 
 const ROLES: Record<string, string> = {
   'misato.step': 'misato',
+  'misato.picture': 'misato',
   'consultant.advise': 'consultant',
   'orchestration.turn': 'consultant',
   'casper.verdict': 'casper',

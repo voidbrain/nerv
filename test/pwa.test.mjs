@@ -59,7 +59,8 @@ test('every API call of the workspace and the dashboard bypasses the service wor
   const calls = [...live.matchAll(/fetch\("\/api\/[^\n]*/g)].map((m) => m[0]);
   // F-118-T02 added POST /api/device/pair to the dashboard (4 calls) and, through pairDevice, to the workspace.
   // B-170 added the page's tap report, POST /api/push/opened (5 calls).
-  assert.equal(calls.length, 5, 'live.js API calls');
+  // F-130-T59 added the signed-in browser's next session, POST /api/session/resume (6 calls).
+  assert.equal(calls.length, 6, 'live.js API calls');
   for (const call of calls) assert.match(call, /"ngsw-bypass":"1"/, call);
   // F-130-T01: the workspace calls moved from main.ts into the shared Session (exchange, every authenticated call),
   // and the live feed (the stream; Home's checklist toggle goes through the Session); every one still bypasses the worker.
@@ -67,7 +68,8 @@ test('every API call of the workspace and the dashboard bypasses the service wor
   const fetches = ['session.ts', 'live-feed.ts'].flatMap((file) =>
     [...read('web/src/' + file).matchAll(/fetch(?:er)?\('\/api\/[\s\S]*?\}\);/g)].map((m) => m[0]),
   );
-  assert.equal(fetches.length, 3, 'workspace API calls');
+  // F-130-T59: resume, remember and end share one more call in the Session (4).
+  assert.equal(fetches.length, 4, 'workspace API calls');
   for (const call of fetches) assert.match(call, /\.\.\.SW_BYPASS/, call);
   assert.match(
     read('web/src/session.ts'),

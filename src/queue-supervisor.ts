@@ -1421,7 +1421,7 @@ export class QueueSupervisor {
       const goesOn = this.store.grants.presses(h.queue, now).flatMap((press) => {
         const use = windowUse(press.provider, this.deps.allowances?.() ?? [], now.getTime());
         if (use.state !== 'held' || !this.store.grants.goesOn(h.queue, press.provider, use, now)) return [];
-        return [use.month ? { ...press, month: use.month } : press];
+        return [{ ...press, ...(use.month ? { month: use.month } : {}), ...(use.week ? { week: use.week } : {}) }];
       });
       return goesOn.length ? { ...h, goesOn } : h;
     });

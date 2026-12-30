@@ -38,8 +38,8 @@ import { cloudAllows, cloudStepInput } from './cloud-privacy.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { stepTokens, type StepTokens } from './run-trace.ts';
 import { otherAdvice } from './other-adviser.ts';
-import { isMisatoRoute } from './misato-routes.ts';
-import { failedReply, heardFrom, stillLocal, UNKNOWN_ROUTE, withoutAdviser } from './chosen-route.ts';
+import { pictureRead } from './picture-turn.ts';
+import { failedReply, heardFrom, routeProblem, stillLocal, withoutAdviser } from './chosen-route.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
@@ -83,7 +83,7 @@ import {
   withRemoteResults,
 } from './runtime-api.ts';
 import { ActionOutcomeUnknown, type RemoteConsultant } from './runtime-approvals.ts';
-import type { ChatNoteKind } from './runtime-chat.ts';
+import type { ChatNoteKind } from './chat-options.ts';
 import type { Reminder } from './store.ts';
 import { isAgencyQuestion } from './why.ts';
 import type { WorkerLease } from './worker-jobs.ts';
@@ -114,7 +114,8 @@ export interface RuntimePlanningHost {
   pilots(): Pilot[];
   externalTools(): Promise<ExternalTools>;
   getRemoteConsultant(): RemoteConsultant | undefined;
-  proposePilot(domain: string): Promise<unknown>;
+  brain: ProcessClient;
+  proposePilot(domain: string, by: string): Promise<unknown>;
   remoteOffers(): Promise<RemoteOffer[]>;
   remotePilots(): Promise<{ base: string; name: string; pilots: PilotOffer[] }[]>;
   resolveOperator(query: string, opts: { excludeSelf?: boolean }): Promise<OperatorResolution>;
@@ -171,7 +172,12 @@ export class RuntimePlanning {
       (proactive ? undefined : await spearedReply(this.host.nervous, sortieId, steps, waiting));
     const alone = followup?.alone;
     // F-011-T20: the route the owner chose stays with the request; no other one is taken in its place.
-    const chosen = followup?.route ?? followup?.stop?.route;
+    let chosen = followup?.route ?? followup?.stop?.route;
+    const readHere = async (read: Step): Promise<Step> => {
+      const { step, route } = await pictureRead(this.host, sortieId, read, chosen);
+      chosen = route;
+      return step;
+    };
     const byNerv = () => followup?.stop?.byNerv?.();
     let keptLocal = false;
     // B-143: relative times ("in 2 minutes") count from when the owner asked: the sortie opens with the request
@@ -441,7 +447,8 @@ export class RuntimePlanning {
     // F-042: the consultant is not asked for questions about the agency itself; pilots, consultant, and Misato get enrolled base names as data (B-012).
     // F-045: the specialist pilot whose keywords fit the request advises; none fits, the generic pilot (roles.consultant).
     const named = await this.host.baseNames();
-    if (chosen && !isMisatoRoute(chosen)) return finish('failed', undefined, UNKNOWN_ROUTE);
+    const noRoute = routeProblem(chosen);
+    if (noRoute) return finish('failed', undefined, noRoute);
     const consult = (followup?.consult ?? steps.length === 0) && !isAgencyQuestion(message, named);
     const roster = consult ? this.host.pilots() : [];
     const ranked = !consult
@@ -469,12 +476,7 @@ export class RuntimePlanning {
           about: t.about.slice(0, 200),
         }));
     const localFiltered = filterConsultantInput(
-      {
-        request: fromPage,
-        previousAdvice: followup?.advice,
-        context: context.slice(-3),
-        tools: rawOffered,
-      },
+      { request: fromPage, previousAdvice: followup?.advice, context: context.slice(-3), tools: rawOffered },
       scrolls,
       false,
     );
@@ -571,7 +573,7 @@ export class RuntimePlanning {
     }
     // F-045: enough requests in one domain without a specialist → a pilot is proposed (a card), in the background.
     if (unmatched && !alone)
-      void this.host.proposePilot(unmatched).catch(() => {
+      void this.host.proposePilot(unmatched, sortieId).catch(() => {
         /* best effort */
       });
     // F-146-T03: an owner-promoted skill whose trigger the request contains (an answer or a resume is matched on the
@@ -715,16 +717,7 @@ export class RuntimePlanning {
         return finish('failed', undefined, out.error, stepDurationMs);
       }
       if (!out.plan) {
-        await record(
-          sortieId,
-          steps,
-          {
-            outcome: 'invalid',
-            error: PLAN_UNPARSEABLE,
-          },
-          undefined,
-          stepDurationMs,
-        );
+        await record(sortieId, steps, { outcome: 'invalid', error: PLAN_UNPARSEABLE }, undefined, stepDurationMs);
         // F-155-T03: the retry above was the one repair: an identical failure now is invalid-after-repair.
         const prior = steps.at(-2);
         if (prior?.outcome === 'invalid' && prior.error === PLAN_UNPARSEABLE)
@@ -880,14 +873,14 @@ export class RuntimePlanning {
           await record(
             sortieId,
             steps,
-            {
+            await readHere({
               tool: 'script.plan',
               args: { calls: scriptRes.calls },
               outcome: scriptRes.status === 'completed' ? 'grant' : 'invalid',
               ...(scriptRes.status === 'completed'
                 ? { result: scriptRes.result, tainted: true }
                 : { error: scriptRes.reason ?? 'Script plan terminated' }),
-            },
+            }),
             undefined,
             stepDurationMs,
           );
@@ -1003,12 +996,7 @@ export class RuntimePlanning {
             ? canRunRemotePilot({ id: offeredPilot.id, retired: false, tools: offeredPilot.tools }, offer.tools, a.tool)
             : { allowed: false, reason: `${offer.name} does not offer pilot "${String(a.pilot)}".` };
           if (!grant.allowed) {
-            await record(sortieId, steps, {
-              tool,
-              args,
-              outcome: 'invalid',
-              error: grant.reason,
-            });
+            await record(sortieId, steps, { tool, args, outcome: 'invalid', error: grant.reason });
             continue;
           }
         }
@@ -1149,7 +1137,7 @@ export class RuntimePlanning {
       await record(
         sortieId,
         steps,
-        {
+        await readHere({
           tool,
           args,
           ...(granted ? { source: 'mcp:' + tool, tainted: true } : {}),
@@ -1157,7 +1145,7 @@ export class RuntimePlanning {
           ...(reason ? { reason } : {}),
           ...('result' in r && r.result !== undefined ? { result: r.result } : {}),
           ...('error' in r && r.error ? { error: r.error } : {}),
-        },
+        }),
         'actionId' in r ? r.actionId : undefined,
         stepDurationMs,
       );

@@ -21,6 +21,7 @@ export interface StoreKajiOutboxHost {
     options?: { useSuggestedFix?: boolean },
   ): unknown;
   verifyWatchOutboxAuthority(sortieId: string): boolean;
+  queueNotice(id: string, sortieId: string, message: string): boolean;
 }
 
 /**
@@ -379,13 +380,11 @@ export class StoreKajiOutbox {
       // A late definite result can still follow an uncertain one.
       if (terminal && (result as { outcome?: unknown }).outcome !== 'uncertain') this.hiders.delete(id);
       if (said && this.host.watch.get(row.sortie_id))
-        this.host.db
-          .prepare('INSERT OR IGNORE INTO watch_notices VALUES(?,?,?,NULL)')
-          .run(
-            'remote:' + id + ':' + createHash('sha256').update(encoded).digest('hex'),
-            row.sortie_id,
-            said.text.slice(0, 600),
-          );
+        this.host.queueNotice(
+          'remote:' + id + ':' + createHash('sha256').update(encoded).digest('hex'),
+          row.sortie_id,
+          said.text.slice(0, 600),
+        );
       if (said) {
         const r = result as { outcome?: unknown; refused?: unknown };
         this.host.ledger.remoteResult(row.sortie_id, {

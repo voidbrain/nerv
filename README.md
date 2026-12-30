@@ -19,7 +19,7 @@ The service serves them on `http://127.0.0.1:4317`. The commands below open a pa
 
 | Page | What it is for |
 |---|---|
-| `/` | Home: how NERV is, what waits for your yes, the chat with Misato (typed or spoken), the coming reminders and your messages (`nerv open`) |
+| `/` | Home: how NERV is, what waits for your yes, the chat with Misato (typed or spoken), the coming reminders and your messages (`nerv open`; on a Mac also `nerv open chrome`, `firefox`, `safari` or `edge`) |
 | `/full` | The full dashboard (`nerv open full`) |
 | `/workshop` | Planning: the River (each queue's batches, with the Landing zone where pull requests merge), the Timeline and the solution's steps |
 | `/coding` | The coding jobs, each with its own job view, the terminals, the Files window and the saved SSH hosts |

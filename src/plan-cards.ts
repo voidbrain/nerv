@@ -4,8 +4,11 @@
  * which stop was asked and whether it is settled, so a restart asks nothing twice, and an answer kept just before a
  * stop of NERV is carried out at the next start. The nervous process calls `tick` on its scheduler. Calls no model.
  */
+import { sortieRef } from './brief.ts';
 import type { DateLanguage } from './dates.ts';
 import type { InboxAnswerResult } from './inbox-surfaces.ts';
+import { keptWords } from './kept-asks.ts';
+import { isKept } from './kept-here.ts';
 import {
   cardKey,
   newOwnerCards,
@@ -171,7 +174,12 @@ export class PlanCards {
     const known = new Set(waiting.filter((p) => asked.get(p.runId, p.chunkId, p.stop)).map(cardKey));
     if (known.size === waiting.length) return;
     for (const card of newOwnerCards(orchestration, language(), known)) {
-      const { message, surface } = planQuestion(card, language(), resumeBar(store, card, this.now()));
+      // F-142-T04: this goes wherever the inbox goes, so a plan about a picture is named by its number alone.
+      const plan = orchestration.run(card.runId)!.sortieId;
+      const kept = [plan, orchestration.pieceSortie(card.runId, card.chunkId)].some((id) => id && isKept(db, id));
+      const piece = `${sortieRef(plan)}· ${keptWords(language()).title}`;
+      const said = kept ? { ...card, piece, lastOutput: '', reviewerNotes: '' } : card;
+      const { message, surface } = planQuestion(said, language(), resumeBar(store, card, this.now()));
       transaction(db, () => {
         const { id } = store.addInboxQuestion(message, surface);
         db.prepare('INSERT INTO orchestration_owner_cards VALUES(?,?,?,?,NULL)').run(

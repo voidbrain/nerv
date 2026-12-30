@@ -4,7 +4,7 @@
   "parent": "B-608",
   "title": "A resumed session ends within the 5 seconds macOS gives the service, and after a crash at the next start",
   "goal": "No stop, second Ctrl-C or crash of NERV leaves a resumed session working on unseen",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Review of 654052e8, 2026-12-24: launchd kills the service 5 seconds after its signal (NERV's definition names no other time, and installed services keep theirs), not 20. When the rest of the closing took 2.5 seconds, or on a busy Mac, the session's child worked on and nobody was told.",
     "Failing tests first (test/b608-resume-stop.test.ts, test/b608-resume-serve-alone.integration.ts), stand-ins only: a service killed 5 seconds after its signal with a request still open; a second Ctrl-C on `nerv serve`, `nerv headless-resume` and `nerv resume-intent tick`; a stop while claude says its version, just after it, and before a headless run; NERV's process killed while a session runs, with the session's program still there or gone; the same numbers with another start time.",
@@ -17,7 +17,8 @@
     "Not checked: the real Claude Code, and Windows, where only the program itself is ended and nothing is looked for at the next start.",
     "2026-12-24, The first run of PR #2630 failed in test/headless.integration.ts (30 s limit) on Linux. Measured: 22 earlier runs without this change took 16.6 to 29.0 s there. On a Mac five stops took 0.8 to 1.9 s with this change and 0.9 to 2.0 s without; the five starts took 7 to 15 s on both and set the time. So it was the load of the new 37 s file beside it, not the stop: that file now runs alone after the others, and no limit was raised.",
     "2026-12-26, read on main: the step stays open. Left: A live run: NERV's service is stopped while it resumes a real Claude Code session; nothing of it is left and the owner is told once.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the live run that B-608-T01, planned again, carries; nothing is left to do here"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the live run that B-608-T01, planned again, carries; nothing is left to do here",
+    "2026-12-30, closed: two readers who did not build it found every item of its own on main (test/b608-resume-stop.test.ts, test/b608-resume-serve-alone.integration.ts). The live run with a real session is the work of B-608-T01, which is open"
   ],
   "dependsOn": [
     "B-608-T03"
@@ -58,7 +59,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-30. No actual: the time was not recorded when it was built.",
     "reviewed": "2026-12-30",
     "agentHours": 0
   },

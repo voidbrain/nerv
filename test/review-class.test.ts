@@ -125,4 +125,12 @@ describe('the hours of a backlog are read before they land (F-258-T10)', () => {
     }
     for (const [name, before, after, counts] of rows) assert.equal(counted(before, after), counts, name);
   });
+
+  it('a closed step that is removed counts when any of its hours go with it (F-258-T14)', () => {
+    const zero = { agentHours: 0, ownerHours: 0 };
+    assert.equal(counted(step({ ...zero, actualAgentHours: 0.2 }, 'closed'), null), true, 'real hours');
+    assert.equal(counted(step({ ...zero, baselineAgentHours: 2 }, 'closed'), null), true, 'first estimate');
+    assert.equal(counted(step(zero, 'closed'), null), false, 'only zeros');
+    assert.equal(counted(step({}, 'closed'), null), false, 'no hours at all');
+  });
 });

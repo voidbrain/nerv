@@ -1162,8 +1162,8 @@ test(
         // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
         // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
         // B-369-T09 (deliberate): browser-workshop-ae is one more system case.
-        // F-174-T46 (deliberate): browser-workshop-af is one more system case.
-        assert.equal(recorded.length, win32 ? 145 : 149);
+        // F-174-T46, B-647-T06 (deliberate): browser-workshop-af and -ag are two more system cases.
+        assert.equal(recorded.length, win32 ? 146 : 150);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1229,10 +1229,10 @@ test(
     // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
     // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
     // B-369-T09 (deliberate): browser-workshop-ae is one more system case.
-    // F-174-T46 (deliberate): browser-workshop-af is one more system case.
+    // F-174-T46, B-647-T06 (deliberate): browser-workshop-af and -ag are two more system cases.
     // B-615-T01 (deliberate): the planner's print phrases are eight more model cases.
     // F-121-T10 (deliberate): printing a file of the misc folder is two more model cases.
-    assert.equal(listed.stdout.trim().split('\n').length, 374);
+    assert.equal(listed.stdout.trim().split('\n').length, 375);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1616,10 +1616,10 @@ test(
       // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
       // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
       // B-369-T09 (deliberate): browser-workshop-ae is one more system case.
-      // F-174-T46 (deliberate): browser-workshop-af is one more system case.
+      // F-174-T46, B-647-T06 (deliberate): browser-workshop-af and -ag are two more system cases.
       // B-615-T01 (deliberate): the planner's print phrases add eight model cases (356).
-      // F-121-T10 (deliberate): printing a file of the misc folder adds two model cases (364).
-      assert.equal(scenarioChanged.pendingLines.length, 364);
+      // F-121-T10 (deliberate): printing a file of the misc folder adds two model cases (365).
+      assert.equal(scenarioChanged.pendingLines.length, 365);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

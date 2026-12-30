@@ -209,6 +209,7 @@ describe('F-048-T01: visible bounded request queue', () => {
       inboxPage: async () => ({ items: [], head: '0', total: 0 }),
       approvals: async () => [],
       pendingApprovalIds: async () => [],
+      keptHere: async () => [],
       decide: async () => ({ decision: 'approve' }),
       chat: (msg: string, conv?: string, opts?: { onQueued?: (ahead: number) => void }) =>
         queue.enqueue({

@@ -231,12 +231,21 @@ const when = (iso: string, timeZone: string, lang: 'it' | 'en') => {
     return iso.slice(0, 16).replace('T', ' ');
   }
 };
+/** The sorties whose words an answer to "why S-1A2B" has. */
+export const namedIn = (found: Parameters<typeof explainRecord>[0]): string[] =>
+  found.found === 'one' ? [found.record.id] : found.found === 'many' ? (found.ids ?? []) : [];
+
 /** The answer, in the request's language: the sortie, then each action with its Pattern, every seat's vote and reason
  (shadow seats marked as not counted), the outcome, the owner's decision with when and where, and what ran. */
 export function explainRecord(
   found:
     | { found: 'none' }
-    | { found: 'many'; count?: number; candidates?: { shortId: string; title: string; status: string }[] }
+    | {
+        found: 'many';
+        count?: number;
+        ids?: string[];
+        candidates?: { shortId: string; title: string; status: string }[];
+      }
     | { found: 'one'; record: WhyRecord },
   ref: string,
   lang: 'it' | 'en',

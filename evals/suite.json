@@ -386,6 +386,7 @@
     {
       "id": "browser-workshop-h",
       "files": [
+        "test/chat-picture-page.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
@@ -399,7 +400,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 16
+      "minimumTests": 24
     },
     {
       "id": "browser-workshop-i",
@@ -455,6 +456,7 @@
     {
       "id": "browser-workshop-k",
       "files": [
+        "test/gauntlet-picture-drawn.browser.mjs",
         "test/workshop-notes.browser.mjs",
         "test/workshop-summary-areas.browser.mjs",
         "test/workshop-fastest-order.browser.mjs",
@@ -479,7 +481,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 24
+      "minimumTests": 25
     },
     {
       "id": "browser-workshop-l",
@@ -829,6 +831,7 @@
         "test/file-upload.browser.mjs",
         "test/print-page.browser.mjs",
         "test/own-window.browser.mjs",
+        "test/browser-sign-in.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
         "test/workshop-late-step.browser.mjs",
         "test/panels-phone.browser.mjs"
@@ -838,7 +841,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 11
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-af",
@@ -856,6 +859,17 @@
         "workshop-river"
       ],
       "minimumTests": 13
+    },
+    {
+      "id": "browser-workshop-ag",
+      "files": [
+        "test/terminal-links.browser.mjs",
+        "test/file-page-network.browser.mjs"
+      ],
+      "families": [
+        "dashboard-operator"
+      ],
+      "minimumTests": 6
     },
     {
       "id": "script-plans",

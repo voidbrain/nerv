@@ -106,6 +106,14 @@ describe('F-185-T09 the batch brief', () => {
     verify.steps[0]!.brief = 'verify and close';
     assert.match(jobBrief(verify), /name that item in the step and in your note/);
     assert.match(batchBrief(verify), /name that item in the step and the report/);
+    // F-256-T57: check:rules refuses a step that says it is done and stays implemented, so the job closes what it verified.
+    assert.match(jobBrief(verify), /When every item is met on main, close the step: status "closed", 0 hours/);
+    assert.match(jobBrief(verify), /"No actual: <reason>"/);
+    assert.match(jobBrief(verify), /npm run work:close -- <record>/);
+    assert.match(jobBrief(verify), /what is left and who does it/);
+    // Without a note the PR of a job stays a draft that nobody reads.
+    assert.match(text, /npm run new -- note <ID> --text/);
+    assert.doesNotMatch(batchBrief(verify), /close the step: status/);
     assert.match(text, /coding\/<job>/);
     assert.match(text, /NERV pushes, opens the PR and adds its number/);
     for (const no of [/queue\/q2-b1/, /--pr/, /nerv queue 2/, /one per repository for the batch/, /closing sweep \(/])

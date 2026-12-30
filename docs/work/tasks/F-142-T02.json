@@ -4,20 +4,23 @@
   "parent": "F-142",
   "title": "Local vision route: send images to the local model only",
   "goal": "A chat turn with an image is answered by the local vision model, never by a cloud route",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
-    "The model adapter passes images to Ollama (/api/chat images field) for a route marked vision-capable in docs/agents/model-profiles.json; any other route refuses an image turn with a typed error",
-    "Tests: an image turn goes to the vision route with the image bytes; a cloud or remote route is never called with an image (spy on the provider); no vision model configured gives the Italian or English refusal text from i18n"
+    "The model adapter passes a picture to Ollama (/api/chat images field) for a model that Ollama lists as reading pictures or that the owner marked as vision (models.categories); any other route refuses a picture with a typed error. Changed 2026-12-30 by the design: docs/agents/model-profiles.json is a page for agents that the service does not read, so it is not the switch",
+    "Tests: an image turn goes to the vision route with the image bytes; a cloud or remote route is never called with an image (spy on the provider); no vision model configured gives the Italian or English refusal text from i18n",
+    "2026-12-30, implemented: readPicture and pictureModel in src/picture-route.ts, the check before every request in src/picture-guard.ts, Ask.picture in src/model.ts. Evidence: test/picture-stays-here.test.ts, 12 tests with stand-ins for Ollama and the cloud and drawn pictures; with Misato on the local, cloud and subscription routes a spy on every request sees only the stand-in for Ollama; with the check taken out the typed-error test fails. The words are in Italian and English beside the route, as the service's other words are; web/src/i18n.ts belongs to the page",
+    "2026-12-30, not done here: no channel calls it yet (F-142-T03), and no real model was run; the command for one quiet try is in docs/decisions/vision-in-chat.md"
   ],
   "dependsOn": [
     "F-142-T01"
   ],
   "resources": [
+    "src/picture-route.ts",
+    "src/picture-guard.ts",
     "src/engine-provider.ts",
     "src/model.ts",
-    "docs/agents/model-profiles.json",
     "test/**",
     "docs/work/records/F-142.md",
     "generated:backlog-views"
@@ -40,7 +43,7 @@
     "estimate": "1.25 h agent",
     "basis": "Estimated 2026-11-26: one adapter change, a capability flag and provider-spy tests. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.25,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
@@ -53,6 +56,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 3073,
+      "note": "recorded"
     }
   ],
   "areas": [
