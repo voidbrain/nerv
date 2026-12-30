@@ -547,8 +547,7 @@ export function riverPlan(
   const skipped = new Set<string>();
   const carry = new Map<number, string[]>();
   const isDone = (n: WorkGraphNode) => n.state === 'done' || awaitsVerification(n) || doneInStore.has(n.id);
-  // F-256-T53: built steps that their queue's batch still has to check: its work, so to do and not done on its band.
-  const toCheck = new Set<string>();
+  const toCheck = new Set<string>(); // F-256-T53: built, and its queue's batch still has to check it: to do, not done.
   const shownDone = (n: WorkGraphNode) => isDone(n) && !toCheck.has(n.id);
   const kept = new Map<number, string[]>();
   // B-368: the store batches whose every step is done or skipped (or done in the graph): finished, sweep or not.
