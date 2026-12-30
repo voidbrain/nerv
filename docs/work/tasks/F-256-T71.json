@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-256-T71",
+  "parent": "F-256",
+  "title": "Every start of a program goes through the shared finder",
+  "goal": "What works in a terminal works in the service too",
+  "status": "planned",
+  "acceptance": [
+    "Every start of a program goes through the shared finder; a start beside it is refused (about 102 stand today, and only become fewer)",
+    "Failing test first, committed first, in test/program-starts.test.ts: a new start beside the finder (src/tool-path.ts) is refused, and the count of those that stand may not grow"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/tool-path.ts",
+    "docs/program-starts.json",
+    "test/program-starts.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T55 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

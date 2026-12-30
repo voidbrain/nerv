@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-256-T64",
+  "parent": "F-256",
+  "title": "An item on the fly runs with the right to read only, inside its limit, and leaves the last place free",
+  "goal": "A question can do no harm and holds up no queue",
+  "status": "planned",
+  "acceptance": [
+    "It reads only: no change of a repository, no message, no download. When the result asks for a change, that becomes a step with a link to the item, and goes to the usual queue",
+    "It takes a free place among the jobs and never the last one of the queues",
+    "Failing tests first, committed first, in test/fly-runs.test.ts: one that tries to write is refused; the limit ends it; the last free place is kept"
+  ],
+  "dependsOn": [
+    "F-256-T52"
+  ],
+  "resources": [
+    "src/fly-runs.ts",
+    "src/places.ts",
+    "test/fly-runs.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T52 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-256-T70",
+  "parent": "F-256",
+  "title": "The River says one thing about a queue, and its reasons are whole and in words",
+  "goal": "The head of a queue and its batch never contradict each other",
+  "status": "planned",
+  "acceptance": [
+    "The River says one thing about a queue. Seen by the owner on 2026-12-30 at 15:35: the head of queue 3 said \"working\" while its batch said \"waiting\" and \"no job runs\"; queue 2 said \"working\" and showed no batch; a pull request whose checks were stopped by hand was shown as failed",
+    "Seen by the owner on 2026-12-30 at 16:27: a batch of queue 2 showed three ticks and 3/3 while two of its steps were still to be checked. Cause: a built step counted as done, also in the batch whose work is to check it. Repaired the same day, one rule in src/batch-river.ts with its test (test/river-added-queue.test.ts). Still open there: the reason is cut off and names an ID, and the mark \"you\" covers the tick; it says in words what is asked of the owner, with a link",
+    "Failing tests first, committed first: test/batch-river.test.ts and test/river-added-queue.test.ts, and test/river-queue-health.browser.mjs in Italian and English at 1440 and 390 px"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/batch-river.ts",
+    "web/src/river-view.ts",
+    "test/batch-river.test.ts",
+    "test/river-added-queue.test.ts",
+    "test/river-queue-health.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T53 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

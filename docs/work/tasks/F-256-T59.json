@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-256-T59",
+  "parent": "F-256",
+  "title": "Summary shows \"runs\" and \"reaches its purpose\", the troubles of each role, and when the clean-up is finished",
+  "goal": "The owner sees which role misses its purpose, and what is still missing at the end",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"will go integrate summary rules and roles?\" Seen in Summary, Roles: \"runs\" and \"reaches its purpose\" are two marks, with words, not colour alone, and under each role the troubles it must see, each with its check, its open step or \"hole\". Seen in Summary, Rules: a rule names the trouble it prevents. One set of data for both, no second list and no page beside it (F-256-T14, T95, T96)",
+    "\"The clean-up is finished when\": each of its lines is a mark in Summary with what is still missing",
+    "Failing test first, committed first, in test/workshop-summary-roles.browser.mjs, in Italian and English at 1440 and 390 px, axe"
+  ],
+  "dependsOn": [
+    "F-256-T51",
+    "F-256-T58"
+  ],
+  "resources": [
+    "web/src/roles-map.ts",
+    "web/src/roles-words.ts",
+    "web/src/rules-map.ts",
+    "test/workshop-summary-roles.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T51 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

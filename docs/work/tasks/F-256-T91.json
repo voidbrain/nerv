@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-256-T91",
+  "parent": "F-256",
+  "title": "Once a month the pages of all projects are held side by side",
+  "goal": "The projects still look like one family",
+  "status": "planned",
+  "acceptance": [
+    "The look, across projects: the same pages of every project side by side, whether they still look like one family, held against Bricks; a difference is a finding of the project that has it, or of Bricks",
+    "A job here builds the look and tries it on invented pages; NERV itself makes the monthly run over the projects",
+    "Failing test first, in test/family-look.test.ts: a page with other colours is a finding of its project; none for 35 days is a finding with its date"
+  ],
+  "dependsOn": [
+    "F-256-T90"
+  ],
+  "resources": [
+    "src/family-look.ts",
+    "src/keeper-duties.ts",
+    "test/family-look.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T20 (6.5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
