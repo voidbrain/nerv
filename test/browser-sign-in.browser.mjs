@@ -1,0 +1,165 @@
+// @ts-check
+// F-130-T59: one sign-in for a whole browser, in Chrome with real tabs (run `npm run build` first). Signed in on Coding,
+// the Workshop in a new tab is signed in and never shows the sign-in box; so is a typed address, also as localhost;
+// Sign out in one tab ends every tab, and a new one asks. The pasted token is kept nowhere. Invented data only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+import { browser } from './fixtures/browser.mjs';
+
+const TOKEN = 'k'.repeat(32);
+/** Remembers whether the sign-in box was ever drawn, also for a moment. */
+const WATCH = `new MutationObserver(() => { if (document.querySelector('#signin-value')) window.boxSeen = true; })
+  .observe(document, { childList: true, subtree: true })`;
+const BOX = `!!document.querySelector('#signin-value')`;
+/** What only a signed-in page has in its header. */
+const SIGNED_IN = `!!document.querySelector('nerv-page-header nerv-pause-all')`;
+
+/** @param {(tools: any) => Promise<void>} work */
+async function withNerv(work) {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-sign-in-web-'));
+  const home = mkdtempSync(join(tmpdir(), 'nerv-sign-in-home-'));
+  cpSync(resolve('dist/web/browser'), root, { recursive: true });
+  const store = new Store(':memory:', undefined, { home });
+  const server = makeServer(store, TOKEN, {
+    webRoot: root,
+    language: 'en',
+    timeZone: 'Europe/Rome',
+    sessionFile: join(home, 'sessions.json'),
+    deviceFile: join(home, 'devices.json'),
+    browserFile: join(home, 'browsers.json'),
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  try {
+    await browser(async (tools) => {
+      const { call } = tools;
+      /** Another tab of the same browser, as a person opens one: empty first, then the address. */
+      const tab = async (/** @type {string} */ url) => {
+        const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
+        const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+        const page = (/** @type {string} */ method, params = {}) => call(method, params, sessionId);
+        const evaluate = async (/** @type {string} */ expression) =>
+          (await page('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
+        const until = async (/** @type {string} */ expression, ms = 20000) => {
+          for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 50)))
+            if (await evaluate(expression)) return;
+          throw Error(`${expression} at ${await evaluate('location.href')}`);
+        };
+        await page('Page.enable');
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: WATCH });
+        await page('Page.navigate', { url });
+        return { page, evaluate, until };
+      };
+      const code = async () =>
+        (
+          await (
+            await fetch(`http://127.0.0.1:${port}/api/session/codes`, {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + TOKEN },
+            })
+          ).json()
+        ).code;
+      await work({ ...tools, tab, code, port, origin: `http://127.0.0.1:${port}` });
+    });
+  } finally {
+    await new Promise((done) => {
+      server.close(() => done(undefined));
+      server.closeAllConnections();
+    });
+    store.close();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+test(
+  'F-130-T59: signed in on Coding, the Workshop in a new tab is signed in; Sign out in one tab ends them all',
+  { timeout: 180000 },
+  () =>
+    withNerv(async ({ page, evaluate, until, errors, tab, code, port, origin }) => {
+      await page('Page.navigate', { url: `${origin}/coding#code=${await code()}` });
+      await until(SIGNED_IN, 30000);
+
+      // A plain click in the same tab, from each kind of Coding page.
+      for (const from of ['/coding', '/coding/jobs', '/coding?window=11111111-1111-4111-8111-111111111111']) {
+        await page('Page.navigate', { url: origin + from });
+        if (from.includes('?')) {
+          await until(`!!document.querySelector('nerv-own-window-page a')`, 30000);
+          await evaluate(`document.querySelector('nerv-own-window-page a').click()`);
+        }
+        await until(`${SIGNED_IN} && !!document.querySelector('bx-app-header a[href="/workshop"]')`, 30000);
+        await evaluate(`document.querySelector('bx-app-header a[href="/workshop"]').click()`);
+        await until(`location.pathname === '/workshop' && ${SIGNED_IN}`);
+        assert.equal(await evaluate(BOX), false, `the same tab stays signed in from ${from}`);
+      }
+
+      const workshop = await tab(origin + '/workshop');
+      await workshop.until(`${SIGNED_IN} || ${BOX}`, 30000);
+      assert.deepEqual(
+        await workshop.evaluate(`[${SIGNED_IN}, !!window.boxSeen, location.href]`),
+        [true, false, origin + '/workshop'],
+        'the new tab is signed in, and the box was never there',
+      );
+      // Typed with the other name of this computer.
+      const typed = await tab(`http://localhost:${port}/full`);
+      await typed.until(`location.hostname === '127.0.0.1' && ${SIGNED_IN}`, 30000);
+      // The older dashboard too.
+      const older = await tab(`${origin}/dashboard/`);
+      await older.until(`!!document.querySelector('.banner')`);
+      await older.until(
+        `!document.querySelector('#live-signin') && !document.querySelector('.banner').textContent.includes('SIGNING IN')`,
+      );
+
+      // Neither the session nor the cookie is where every page of this address could read it.
+      const kept = await workshop.evaluate(
+        `[JSON.parse(sessionStorage.getItem('nerv.session')).token, JSON.stringify({ ...localStorage }), document.cookie]`,
+      );
+      assert.equal(kept[1].includes(kept[0]), false, 'the session is not in localStorage');
+      assert.equal(kept[2], '', 'no script reads the cookie');
+
+      await typed.until(`!!document.querySelector('[data-testid="sb-sign-out"] button')`, 30000);
+      await typed.evaluate(`document.querySelector('[data-testid="sb-sign-out"] button').click()`);
+      await typed.until(BOX);
+      await workshop.until(BOX, 5000);
+      await until(BOX, 5000);
+      await workshop.page('Page.reload');
+      await workshop.until(BOX, 30000);
+      const later = await tab(origin + '/coding');
+      await later.until(BOX, 30000);
+      assert.equal(await later.evaluate(SIGNED_IN), false, 'no tab signs in again by itself');
+      assert.deepEqual(errors, [], 'no page errors');
+    }),
+);
+
+test(
+  'F-130-T59: the pasted token signs the browser in and is kept nowhere; a tab whose session ended goes on',
+  { timeout: 120000 },
+  () =>
+    withNerv(async ({ page, evaluate, until, tab, origin }) => {
+      await page('Page.navigate', { url: origin + '/coding' });
+      await until(BOX, 30000);
+      await evaluate(`(() => { const i = document.querySelector('#signin-value'); i.value = '${TOKEN}';
+        i.closest('form').dispatchEvent(new Event('submit', { cancelable: true })); })()`);
+      await until(`${SIGNED_IN} && !!localStorage.getItem('nerv.browser')`);
+      const other = await tab(origin + '/workshop');
+      await other.until(`${SIGNED_IN} || ${BOX}`, 30000);
+      assert.deepEqual(await other.evaluate(`[${SIGNED_IN}, !!window.boxSeen]`), [true, false]);
+      for (const at of [evaluate, other.evaluate])
+        assert.equal(
+          await at(`JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]).includes('${TOKEN}')`),
+          false,
+        );
+      // Its 12 hours are over, or NERV forgot the session: the page gets the next one and nobody sees a box.
+      await other.evaluate(
+        `sessionStorage.setItem('nerv.session', JSON.stringify({ token: 'e'.repeat(64), expires: Date.now() + 3600000 }))`,
+      );
+      await other.page('Page.reload');
+      await other.until(`JSON.parse(sessionStorage.getItem('nerv.session')).token !== 'e'.repeat(64) && ${SIGNED_IN}`);
+      assert.equal(await other.evaluate(`!!window.boxSeen`), false);
+    }),
+);
