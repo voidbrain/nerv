@@ -9,12 +9,45 @@ import type { Found, Reading } from './keeper.ts';
 import { jobOfBranch } from './lander.ts';
 import { landingFindings, LandingRounds, type LandingProject } from './landing-rounds.ts';
 
+const OWNER = 'voidbrain';
 const DAY_MS = 24 * 60 * 60_000;
 
-/** `branches`: of the open pull requests. */
+/** An open pull request: its branch, and whether it is ours to repair. */
+export interface OpenPr {
+  ref: string;
+  ours: boolean;
+}
+
+/** What the look asks GitHub of each open pull request. */
+export const PR_FIELDS =
+  '[.[] | {number, updated_at, ref: .head.ref, head: .head.repo.full_name, login: .user.login, ' +
+  'bot: (.user.type != "User"), draft, asks: ((.body // "") | test("(^|\\n)Waits for the owner: *[^\\s]"))}]';
+
+/**
+ * The open pull requests by number. Ours: opened by our own account from a branch of the project itself, no draft, and
+ * not waiting for the owner by its own words. What GitHub does not say makes it not ours.
+ */
+export function openPrs(list: unknown, project: string): Map<number, OpenPr> {
+  const rows = (Array.isArray(list) ? list : []) as Record<string, unknown>[];
+  return new Map(
+    rows.map((p) => [
+      Number(p['number']),
+      {
+        ref: String(p['ref'] ?? ''),
+        ours:
+          p['login'] === OWNER &&
+          p['bot'] === false &&
+          p['draft'] === false &&
+          p['asks'] === false &&
+          p['head'] === `${OWNER}/${project}`,
+      },
+    ]),
+  );
+}
+
 export function prReading(
   idle: Reading,
-  branches: ReadonlyMap<number, string>,
+  open: ReadonlyMap<number, OpenPr>,
   db: DatabaseSync,
   project: string,
   now: Date,
@@ -27,7 +60,7 @@ export function prReading(
   const found = new Map<number, Found>();
   const clears = 'It is merged or closed, or its checks pass again.';
   for (const b of said?.back ?? [])
-    if (branches.has(b.pr))
+    if (open.has(b.pr))
       found.set(b.pr, {
         subject: `#${b.pr}`,
         what: `Pull request #${b.pr} does not land: ${b.why}.`,
@@ -35,7 +68,7 @@ export function prReading(
         since: b.since,
       });
   for (const [pr, ended] of changesAsked(db, project)) {
-    const branch = branches.get(pr);
+    const branch = open.get(pr)?.ref;
     // Whoever works on it in a session of his own has a day for it, as for a red check.
     if (branch === undefined || (!jobOfBranch(branch) && now.getTime() - Date.parse(ended) < DAY_MS)) continue;
     const what = `The review of pull request #${pr} asks for changes; they are in its comments.`;
@@ -52,7 +85,12 @@ export function prReading(
     if (pr === null || found.has(pr)) continue;
     found.set(pr, why(pr) ? { ...f, what: `${f.what} It waits: ${why(pr)}.` } : f);
   }
-  return { found: [...found].filter(([pr]) => !taken.has(pr)).map(([, f]) => f) };
+  // Open, but somebody has it or it is not ours: in hand, which is not gone.
+  const held = [...open].flatMap(([pr, { ours }]) => (taken.has(pr) || !ours ? [pr] : []));
+  return {
+    found: [...found].filter(([pr]) => !held.includes(pr)).map(([, f]) => f),
+    ...(held.length ? { held: held.map((pr) => `#${pr}`) } : {}),
+  };
 }
 
 /** How the lander itself goes on in a project. */

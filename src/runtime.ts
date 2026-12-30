@@ -689,7 +689,7 @@ export class Runtime implements StoreApi {
   }
   askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
   private settings = (): Partial<ReturnType<typeof readConfig>> => (this.home ? readConfig(this.home) : {});
-  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings);
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, () => ownerLanguage(this.home));
   private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
   roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings()); // F-256-T15

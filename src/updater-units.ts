@@ -205,8 +205,9 @@ export async function lookAfter(get: Get, before: Before): Promise<string[]> {
     for (const [repo, steps] of Object.entries(before.steps))
       if (!(repo in now.steps)) wrong.push(`${repo} is missing in the Summary.`);
       else if (steps && !now.steps[repo]) wrong.push(`${repo} has no steps in the Summary.`);
-    // A queue that stands still for a reason NERV knows (the open PRs, the owner, a card) says nothing of the update.
-    if (before.moving && !now.moving && now.idle) wrong.push('No queue starts anything any more.');
+    // A queue that stands still for a reason NERV knows (the open PRs, the owner, a card), or did before, says nothing of
+    // the update.
+    if (before.moving && !now.moving && now.idle > before.idle) wrong.push('No queue starts anything any more.');
   }
   const rules = (await get('/api/live-index/rules').catch(said('The Rules page does not answer'))) as {
     state: string;

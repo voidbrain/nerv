@@ -4,7 +4,8 @@
  * starts, so two queues never take the same last place. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import type { RepairLimits } from './config-switches.ts';
+import type { RepairLimits, Switches } from './config-switches.ts';
+import { KEEPERS_SCHEDULE } from './keeper-duties.ts';
 
 export const REPAIRS_PER_DAY = 12;
 export const REPAIR_TOKENS_PER_DAY = 40_000_000;
@@ -14,6 +15,9 @@ const DAY_MS = 24 * 3_600_000;
 
 /** Why a queue lets a repair go: no failed try (src/keeper-repair.ts offers it again under a new step). */
 export const NEXT_DAY = 'It waits for the next day: the repairs of the last 24 hours reached their limit.';
+
+/** Why a queue lets a repair go when the repairs are off; no failed try either. */
+export const REPAIRS_OFF = 'The repairs are switched off, or the look of the project keepers is paused.';
 
 export interface RepairDay {
   ran: number;
@@ -28,6 +32,12 @@ export interface RepairDay {
 
 const has = (db: DatabaseSync, table: string) =>
   db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table) !== undefined;
+
+/** No repair starts or goes on: `autoRepair` is off in config.json, or the owner paused the keepers' look. */
+export const repairsOff = (db: DatabaseSync, { autoRepair = true }: Switches): boolean =>
+  !autoRepair ||
+  (has(db, 'schedules') &&
+    db.prepare("SELECT 1 FROM schedules WHERE id=? AND state='paused'").get(KEEPERS_SCHEDULE) !== undefined);
 
 export function repairDay(db: DatabaseSync, limits: RepairLimits, now = new Date()): RepairDay {
   const { repairsPerDay: limit = REPAIRS_PER_DAY, repairTokensPerDay: tokenLimit = REPAIR_TOKENS_PER_DAY } = limits;

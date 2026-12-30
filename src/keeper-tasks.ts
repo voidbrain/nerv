@@ -13,7 +13,7 @@ import { KeeperStore } from './keeper.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { PlanStore, type Plan } from './planner.ts';
 import { plannerOf } from './planner-round.ts';
-import { repairDay } from './repair-day.ts';
+import { repairDay, repairsOff } from './repair-day.ts';
 import { researcherOf } from './research-runner.ts';
 
 type Nerv = Parameters<typeof keeperRoundOf>[1] &
@@ -40,17 +40,18 @@ const known = new WeakMap<DatabaseSync, KeeperRepairs>();
 export function repairSteps(
   db: DatabaseSync,
   allowed: () => string[],
-  /** config.json: with `autoRepair` off, or no room left in the day, only what a queue holds goes on. */
+  /** config.json: with the repairs off, or no room left in the day, none is offered. */
   settings: () => Switches = () => ({}),
+  language: () => 'en' | 'it' = () => 'en',
 ): { first(): WorkGraphNode[]; note(step: string): string | undefined } {
   const repairs = known.get(db) ?? new KeeperRepairs(db, new KeeperStore(db));
   known.set(db, repairs);
   const room = () => {
-    const { autoRepair = true, ...limits } = settings();
+    const limits = settings();
     const day = repairDay(db, limits);
-    return autoRepair && !day.full ? day.limit - day.ran : 0;
+    return !repairsOff(db, limits) && !day.full ? day.limit - day.ran : 0;
   };
-  return { first: () => repairs.nodes(allowed(), room()), note: (step) => repairs.note(step) };
+  return { first: () => repairs.nodes(allowed(), room()), note: (step) => repairs.note(step, language()) };
 }
 
 /** The planner's newest proposals; null before its first round. */

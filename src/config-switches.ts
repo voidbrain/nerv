@@ -10,7 +10,7 @@ export interface Switches extends RepairLimits {
   autoLand?: boolean;
   /** F-192-T04: NERV reviews the open pull requests by itself; on when absent. Off, what needs a review does not land. */
   autoReview?: boolean;
-  /** F-256-T13: the queues take the keepers' repairs before other steps; on when absent. Off, one that a queue holds ends. */
+  /** F-256-T13: the queues take the keepers' repairs before other steps; on when absent. Off, one that waits in a queue goes and one that runs is stopped. */
   autoRepair?: boolean;
 }
 export const SWITCH_SETTINGS: Record<keyof Switches, true> = {

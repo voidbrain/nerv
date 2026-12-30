@@ -4,7 +4,7 @@
  */
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
-import type { RepairLimits } from './config-switches.ts';
+import type { Switches } from './config-switches.ts';
 import { promisify } from 'node:util';
 import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingRepo } from './coding-job.ts';
 import { repairWait } from './at-work.ts';
@@ -24,7 +24,7 @@ export interface NeighbourDeps {
   /** Whether the repository waits for the owner's answer about its Git settings (src/git-settings.ts). */
   gitSettings?: (repo: string) => boolean;
   /** The limits of a day of repairs (config.json). */
-  limits?: () => RepairLimits;
+  limits?: () => Switches;
   /** GitHub, asked which files a step's earlier PRs changed; tests pass a stand-in. */
   neighbourGh?: GhRun;
 }
@@ -89,7 +89,7 @@ export class JobNeighbours {
     /** Whether the repository waits for the owner's answer about its Git settings (src/git-settings.ts). */
     asks?: (repo: string) => boolean;
     /** The limits of a day of repairs (config.json). */
-    limits?: () => RepairLimits;
+    limits?: () => Switches;
     /** A step's areas in the repository's own checkout, for a start nobody prepared. */
     areas: (repo: AllowedCodingRepo, step: string) => readonly string[];
     gh?: GhRun;

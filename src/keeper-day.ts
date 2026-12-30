@@ -3,6 +3,7 @@
  * change, what stopped after two tries, and what only the owner decides, each once. No news, no message. Plain TypeScript.
  */
 import { formatDate } from './dates.ts';
+import { inLanguage } from './notice-italian.ts';
 import type { Matter, OutcomeRow } from './keeper-repair.ts';
 import type { Unowned } from './solution-look.ts';
 
@@ -11,6 +12,7 @@ export const TELL_FROM_MINUTES = 9 * 60;
 /** Questions in one message; the others wait for the next day. */
 const QUESTIONS = 3;
 const LINES = 4;
+const ID = /(?<![\w-])(?:[a-z][a-z0-9-]*:)?[BFK]-\d{3,}(?:-T\d{2,})?(?![\w-])/g;
 
 const WORDS = {
   en: {
@@ -18,6 +20,8 @@ const WORDS = {
     repaired: 'Repaired',
     answered: 'Looked at, nothing to change',
     stopped: 'Tried twice and stopped',
+    goOn: 'Say how to go on with these, or leave them. NERV tries them again 14 days after the first try.',
+    step: 'a step',
     yours: 'For you to decide',
     more: 'and {n} more',
     repository: 'Repositories on no project list: {names}. Add them, or leave them?',
@@ -29,6 +33,8 @@ const WORDS = {
     repaired: 'Riparato',
     answered: 'Guardato, niente da cambiare',
     stopped: 'Provato due volte e fermato',
+    goOn: 'Dimmi come andare avanti, o lasciali così. NERV riprova 14 giorni dopo il primo tentativo.',
+    step: 'un passo',
     yours: 'Da decidere tu',
     more: 'e altri {n}',
     repository: 'Repository in nessun elenco di progetti: {names}. Aggiungerli o lasciarli?',
@@ -51,7 +57,12 @@ export function dayMessage(
   language: 'en' | 'it',
 ): DayMessage | null {
   const w = WORDS[language];
-  const short = (text: string) => (text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text);
+  // What was found is kept in English, with the IDs of the backlog, which say nothing to him.
+  const plain = (text: string) => inLanguage(text, language).replace(ID, w.step);
+  const short = (text: string) => {
+    const t = plain(text);
+    return t.length > 140 ? `${t.slice(0, 139).trimEnd()}…` : t;
+  };
   const parts: string[] = [];
   const list = (head: string, lines: string[]) => {
     const all = [...new Set(lines)];
@@ -69,12 +80,13 @@ export function dayMessage(
   );
   list(
     w.answered,
-    answered.map((o) => line(o, `${o.what} ${o.why ?? ''}`)),
+    answered.map((o) => line(o, `${plain(o.what)} ${o.why ?? ''}`)),
   );
   list(
     w.stopped,
     stopped.map((o) => line(o, o.what)),
   );
+  if (stopped.length) parts.push(w.goOn);
   // One repair asks once, for all the projects it is about.
   const asked = [...new Map(untold.filter((o) => o.outcome === 'owner').map((o) => [o.why, o])).values()].slice(
     0,
@@ -82,7 +94,7 @@ export function dayMessage(
   );
   const names = (kind: Unowned['kind']) => unowned.filter((u) => u.kind === kind).map((u) => u.name);
   const his = [
-    ...asked.map((o) => `(${w.matter[o.proof as Matter]}) ${o.why}`),
+    ...asked.map((o) => `(${w.matter[o.proof as Matter]}) ${plain(o.why ?? '')}`),
     ...(['repository', 'setting'] as const).flatMap((k) =>
       names(k).length ? [w[k].replace('{names}', names(k).join(', '))] : [],
     ),
@@ -92,6 +104,6 @@ export function dayMessage(
   return {
     text: [w.title.replace('{day}', formatDate(day, language).short), ...parts].join('\n\n'),
     rows: untold.filter((o) => o.outcome !== 'owner' || asked.some((a) => a.why === o.why)),
-    asks: his.length > 0,
+    asks: his.length > 0 || stopped.length > 0,
   };
 }

@@ -29,7 +29,7 @@ import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
-import { landerReading, prReading } from './keeper-prs.ts';
+import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
@@ -119,6 +119,10 @@ async function realHours(clones: string, project: string, main: string): Promise
   const said = own ? (JSON.parse(await inClone(clones, project, 'show', `${main}:${REAL_HOURS}`)) as object) : {};
   return hoursReading(lines, new Date(), 'through' in said ? String(said.through) : '');
 }
+
+/** What is found while somebody has it in hand. */
+const inHand = (r: Reading, has: boolean): Reading =>
+  has && 'found' in r && r.found.length ? { found: [], held: r.found.map((f) => f.subject) } : r;
 
 const cloneUnread = (unread: string): ProjectReadings => ({
   'finding-outcomes': { unread },
@@ -220,23 +224,23 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
           ? {
               'service-behind': old
                 ? { unread: old }
-                : sources.db && updaterHas(sources.db(), project, now())
-                  ? { found: [] }
-                  : await serviceReading(clones, project),
+                : inHand(
+                    await serviceReading(clones, project),
+                    !!sources.db && updaterHas(sources.db(), project, now()),
+                  ),
             }
           : {}),
         'idle-prs': await gh([
           'api',
           `repos/voidbrain/${project}/pulls?state=open&sort=updated&direction=asc&per_page=100`,
           '--jq',
-          '[.[] | {number, updated_at, ref: .head.ref}]',
+          PR_FIELDS,
         ]).then(
           (out) => {
-            const list = JSON.parse(out) as { number: number; ref?: string }[];
+            const list: unknown = JSON.parse(out);
             const idle = idlePrReading(list, now());
             if (!sources.db || 'unread' in idle) return idle;
-            const branches = new Map(list.map((p) => [p.number, p.ref ?? '']));
-            return prReading(idle, branches, sources.db(), project, now());
+            return prReading(idle, openPrs(list, project), sources.db(), project, now());
           },
           (e: unknown): Reading => ({ unread: `GitHub did not answer: ${reason(e)}` }),
         ),

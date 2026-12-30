@@ -6,9 +6,9 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { codingJobsRunning, NO_PLACE, placesTaken, readersRunning } from './places.ts';
-import type { RepairLimits } from './config-switches.ts';
+import type { RepairLimits, Switches } from './config-switches.ts';
 import { MAX_CODING_JOBS, type JobWait } from './job-rules.ts';
-import { repairDay, type RepairDay } from './repair-day.ts';
+import { repairDay, repairsOff, type RepairDay } from './repair-day.ts';
 
 export type Worker = 'repair' | 'lander' | 'reviewer' | 'updater';
 export interface AtWork {
@@ -90,14 +90,15 @@ export function repairClash(db: DatabaseSync, repo: string, step: string | null 
   const pr = prOf(db, step);
   return clash(db, { who: 'repair', repo, pr }) ?? (pr !== null ? givenToLander(db, repo, pr) : null);
 }
-/** The same as what a queue says, with the limit of a day; null for any other step. */
+/** The same as what a queue says, with the switch and the limit of a day; null for any other step. */
 export function repairWait(
   db: DatabaseSync,
   repo: string,
   step: string | null | undefined,
-  limits: RepairLimits,
+  limits: Switches,
 ): JobWait | null {
   if (!step || !REPAIR_STEP.test(step)) return null;
+  if (repairsOff(db, limits)) return { cause: 'repair-off', repo };
   const by = repairClash(db, repo, step);
   if (by) return { cause: 'at-work', repo, by };
   const day = repairDay(db, limits);

@@ -68,5 +68,8 @@ export async function secondReader(
     system: SYSTEM,
     prompt: `Finding: ${about.finding}\n\nReason: ${about.why}\n\nProof named: ${about.proof}\n\nWhat the proof holds:\n${about.shown.slice(0, 8_000)}`,
   });
-  return { yes: model !== about.author && /^\W*CONFIRM\b/.test(text), model };
+  const said = /^\W*(CONFIRM|REFUSE)\b/.exec(text)?.[1];
+  // Neither word is no answer: it is asked again.
+  if (!said) throw new Error('the second reader gave no answer');
+  return { yes: model !== about.author && said === 'CONFIRM', model };
 }

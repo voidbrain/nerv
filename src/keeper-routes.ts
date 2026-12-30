@@ -20,20 +20,29 @@ export interface Route {
   each?: true;
   /** What stands in its place still has to be closed by a person: the repair ends in that question. */
   replaces?: true;
+  /** NERV reads what is to be repaired and hands it over (src/keeper-evidence.ts); without it no job starts. */
+  evidence?: true;
+  /** What others may read of it, when the finding itself is not for them. */
+  title?: string;
   /** What the job is told beside the finding. */
   brief: string;
 }
 
 export const ROUTES: Record<FindingKind, Route> = {
-  'main-ci': { brief: 'Find why the last run on main is red and repair the cause. Never skip or loosen a check.' },
+  'main-ci': {
+    evidence: true,
+    brief: 'Find why the last run on main is red and repair the cause. Never skip or loosen a check.',
+  },
   'service-behind': {
     byItself: 24,
     brief:
       'The service was not updated for a day. Find what in the code keeps its update from starting and repair that. Never touch the running service or its folder.',
   },
   'security-alerts': {
+    evidence: true,
+    title: 'Packages have a newer version that is needed.',
     brief:
-      'Repair what the open alerts name, first the most severe: a newer version of the package, or the code itself. Never dismiss an alert.',
+      'Bring each package named to at least its version, repair what that breaks and run the checks. Branch, commit, pull request and record say only the packages and their versions, never why.',
   },
   'copied-files': {
     shared: true,
@@ -55,10 +64,11 @@ export const ROUTES: Record<FindingKind, Route> = {
   },
   'waits-on-done': { brief: 'Record that the wait is over in the steps named, and nothing else.' },
   'idle-prs': {
+    evidence: true,
     each: true,
     replaces: true,
     brief:
-      'Read the pull request with its comments and checks, and what main has since. When its work is still wanted, bring it onto your own branch, repaired. When main has it or something took its place, it is declined or nothing, and the proof is the commit or file of main that shows it. Never push to it or close it.',
+      'Read what is wrong with the pull request below, its branch, and what main has since. When its work is still wanted, bring it onto your own branch, repaired. When main has it or something took its place, it is declined or nothing, and the proof is the commit or file of main that shows it. Never push to it or close it.',
   },
   landing: {
     byItself: 6,

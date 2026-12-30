@@ -1,12 +1,14 @@
 /** F-256-T17: the planner's round, once an hour after the keepers: the facts of the running NERV, one plan. */
 import type { DatabaseSync } from 'node:sqlite';
 import { allowanceReadings } from './agy-usage.ts';
+import { readConfig } from './config.ts';
 import { KeeperRepairs } from './keeper-repair.ts';
 import { KeeperStore } from './keeper.ts';
 import { Lanes } from './lanes.ts';
 import { runningStepIds, type LiveIndexGraphView } from './live-index.ts';
 import { planNext, PlanStore, type Plan } from './planner.ts';
 import { QueueStore } from './queue-store.ts';
+import { repairsOff } from './repair-day.ts';
 import { SolutionLook } from './solution-look.ts';
 import { usageView, type UsageProvider } from './usage-allowance.ts';
 
@@ -81,7 +83,7 @@ export function plannerOf(
           worked: new Map((worked as { step: string; at: string }[]).map((w) => [w.step, w.at])),
           findings: looks.flatMap((p) => p.findings),
           outcomes: repairs.outcomes(),
-          repairs: repairs.repairs(),
+          repairs: repairsOff(db, nerv.home ? readConfig(nerv.home) : {}) ? [] : repairs.repairs(),
           unowned: new SolutionLook(db).found(),
           usage,
         },

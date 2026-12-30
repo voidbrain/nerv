@@ -18,7 +18,8 @@ export interface Found {
   /** When it began, when the evidence says; else the first look that saw it. */
   since?: string;
 }
-export type Reading = { found: Found[] } | { unread: string };
+/** `held`: subjects that somebody has in hand now. They are not gone, and nobody else is asked to look at them. */
+export type Reading = { found: Found[]; held?: readonly string[] } | { unread: string };
 export type ProjectReadings = Partial<Record<FindingKind, Reading>>;
 
 const HOUR = 3_600_000;
@@ -199,6 +200,11 @@ interface StoredReading {
   at: string;
 }
 
+/** A finding as it stands: `held` while somebody has it in hand. */
+export interface StandingFinding<K extends string = FindingKind> extends KeeperFinding<K> {
+  held: boolean;
+}
+
 /**
  * F-256-T19: whose readings a store holds. The projects and what is no project (`base:NERV-01`) share the two tables, and
  * neither sees or clears the other's rows.
@@ -224,6 +230,8 @@ export class KeeperStore<K extends string = FindingKind> {
    CREATE TABLE IF NOT EXISTS keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL,PRIMARY KEY(project,kind,subject));`);
     const columns = db.prepare('PRAGMA table_info(keeper_readings)').all() as { name: string }[];
     if (!columns.some((c) => c.name === 'main')) db.exec('ALTER TABLE keeper_readings ADD COLUMN main TEXT');
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('keeper_findings') WHERE name='held'").get())
+      db.exec('ALTER TABLE keeper_findings ADD COLUMN held INTEGER NOT NULL DEFAULT 0');
   }
 
   /**
@@ -239,7 +247,7 @@ export class KeeperStore<K extends string = FindingKind> {
       const fresh: KeeperFinding<K>[] = [];
       const cleared: KeeperFinding<K>[] = [];
       const at = now.toISOString();
-      const known = this.findings().filter((f) => f.project === project);
+      const known = this.standing().filter((f) => f.project === project);
       for (const [key, reading] of Object.entries(readings) as [K, Reading][]) {
         const kind = key;
         const unread = 'unread' in reading ? reading.unread : null;
@@ -254,7 +262,12 @@ export class KeeperStore<K extends string = FindingKind> {
         if ('unread' in reading) continue;
         const before = known.filter((f) => f.kind === kind);
         for (const f of before)
-          if (!reading.found.some((x) => x.subject === f.subject)) {
+          if (reading.found.some((x) => x.subject === f.subject)) continue;
+          else if (reading.held?.includes(f.subject))
+            this.db
+              .prepare('UPDATE keeper_findings SET held=1 WHERE project=? AND kind=? AND subject=?')
+              .run(project, kind, f.subject);
+          else {
             this.db
               .prepare('DELETE FROM keeper_findings WHERE project=? AND kind=? AND subject=?')
               .run(project, kind, f.subject);
@@ -265,8 +278,8 @@ export class KeeperStore<K extends string = FindingKind> {
           const finding = { project, kind, subject, what, clears, since: since ?? old?.since ?? at };
           this.db
             .prepare(
-              'INSERT INTO keeper_findings VALUES(?,?,?,?,?,?) ON CONFLICT(project,kind,subject) DO UPDATE SET ' +
-                'what=excluded.what,clears=excluded.clears,since=excluded.since',
+              'INSERT INTO keeper_findings(project,kind,subject,what,clears,since) VALUES(?,?,?,?,?,?) ON CONFLICT(project,kind,subject) DO UPDATE SET ' +
+                'what=excluded.what,clears=excluded.clears,since=excluded.since,held=0',
             )
             .run(project, kind, subject, what, clears, finding.since);
           if (!old) fresh.push(finding);
@@ -302,18 +315,28 @@ export class KeeperStore<K extends string = FindingKind> {
     return row?.at ?? null;
   }
 
-  private findings(): KeeperFinding<K>[] {
-    return this.db
+  /** When a look last read a duty; null while the last look could not, or nobody looked. */
+  readAt(project: string, kind: K): string | null {
+    const row = this.db
+      .prepare('SELECT at FROM keeper_readings WHERE project=? AND kind=? AND unread IS NULL')
+      .get(project, kind) as { at: string } | undefined;
+    return row?.at ?? null;
+  }
+
+  /** Every finding, those that somebody has in hand too. */
+  standing(): StandingFinding<K>[] {
+    const rows = this.db
       .prepare(
-        `SELECT project,kind,subject,what,clears,since FROM keeper_findings WHERE ${this.own} ORDER BY since,project,kind,subject`,
+        `SELECT project,kind,subject,what,clears,since,held FROM keeper_findings WHERE ${this.own} ORDER BY since,project,kind,subject`,
       )
-      .all() as unknown as KeeperFinding<K>[];
+      .all() as unknown as (KeeperFinding<K> & { held: number })[];
+    return rows.map((f) => ({ ...f, held: f.held === 1 }));
   }
 
   /** Every project with what is wrong and what is not known. */
   view(now: Date): KeeperProject<K>[] {
     const readings = this.db.prepare('SELECT * FROM keeper_readings').all() as unknown as StoredReading[];
-    const findings = this.findings();
+    const findings = this.standing().flatMap(({ held, ...f }) => (held ? [] : [f]));
     return this.projects().map((project) => {
       const unread: KeeperProject<K>['unread'] = [];
       for (const duty of this.scope.looksAt(project)) {

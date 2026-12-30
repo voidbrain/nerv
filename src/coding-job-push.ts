@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { gitCommandEnv, repositoryGitEnv } from './coding-job-git-env.ts';
+import { neutralText } from './neutral-words.ts';
 import { runRemoteGitSync } from './remote-git.ts';
 import { toolDirs } from './tool-path.ts';
 
@@ -39,6 +40,7 @@ export const PUSH_PR_ARGS = [
 export function pushFlags(
   args: Record<string, unknown>,
 ): Pick<CodingJobPushRequest, 'body' | 'remote' | 'draft' | 'existingPrUrl' | 'prBranch'> {
+  refuseTelling(args);
   const optional = (key: 'body' | 'remote' | 'existingPrUrl' | 'prBranch') => {
     if (args[key] === undefined) return {};
     if (typeof args[key] !== 'string') throw new Error(`${key} must be text.`);
@@ -53,6 +55,31 @@ export function pushFlags(
     ...optional('existingPrUrl'),
     ...optional('prBranch'),
   };
+}
+
+/**
+ * F-256-T13: a repair of the project keepers may close a weakness: its title, its text, its commits and what it adds to
+ * the records are read by anyone, so none of them may say so. A push that would is refused with that reason.
+ */
+function refuseTelling(args: Record<string, unknown>): void {
+  const text = (key: string) => (typeof args[key] === 'string' ? args[key] : '');
+  if (!/^coding\/k-\d+-t\d+-/i.test(text('branch'))) return;
+  const git = (...rest: string[]) =>
+    execFileSync('git', rest, {
+      cwd: text('worktreePath'),
+      encoding: 'utf8',
+      env: repositoryGitEnv(text('worktreePath')),
+      maxBuffer: 16 * 1024 * 1024,
+    });
+  const range = `origin/${text('baseBranch')}..${text('head')}`;
+  const added = git('diff', '--unified=0', range.replace('..', '...'), '--', 'docs')
+    .split('\n')
+    .filter((l) => l.startsWith('+'));
+  const said = [text('branch'), text('title'), text('body'), git('log', '--format=%B', range), ...added];
+  if (!said.every(neutralText))
+    throw new Error(
+      'Nothing was pushed: this repair says in public that something is unsafe. Write only what changes.',
+    );
 }
 
 /**

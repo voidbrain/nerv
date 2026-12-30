@@ -246,9 +246,14 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits 
       const open = has('keeper_outcomes')
         ? (db.prepare(WITHOUT_OUTCOME).get(iso(now.getTime() - OUTCOME_LATE_MS)) as { since: string | null }).since
         : null;
-      return open && (seen.result === 'found' || seen.result === 'done')
-        ? { ...seen, result: 'partly', since: open }
-        : seen;
+      if (seen.result !== 'found' && seen.result !== 'done') return seen;
+      if (open) return { ...seen, result: 'partly', since: open };
+      // What the round could not read: a second reader, a clone, GitHub. For a day it is partly done, then it is late.
+      const missed = has('keeper_unread')
+        ? (db.prepare('SELECT why,since FROM keeper_unread ORDER BY since,what LIMIT 1').get() as
+            { why: string; since: string } | undefined)
+        : undefined;
+      return missed ? { ...seen, result: old(missed.since, 24 * HOUR) ? 'late' : 'partly', ...missed } : seen;
     },
     schedules: scheduler,
     machines: (within) => own('base:', 'nerv:machine-keeper', within),

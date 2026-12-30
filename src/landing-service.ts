@@ -15,6 +15,7 @@ import { LandingPrs } from './landing-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { parsePrState } from './pr-state.ts';
 import { ghViewer, landFailure, outsideLander, readOpenPrList } from './queue-land.ts';
+import { repairsOff } from './repair-day.ts';
 import type { Store } from './store.ts';
 
 type Host = Pick<
@@ -49,7 +50,7 @@ export class LandingService {
       flakes: this.known.flakes,
       aggregates: Object.keys(this.known.aggregates),
       rerun: (target) => this.rerunner.rerun(target),
-      repairs: () => !host.home || readConfig(host.home).autoRepair !== false,
+      repairs: () => !host.home || !repairsOff(host.db, readConfig(host.home)),
       tell: (message) => {
         const language = host.home && readConfig(host.home).language === 'it' ? 'it' : 'en';
         void host.addBrief(inLanguage(message, language), new Date(), undefined, { level: 'info' });

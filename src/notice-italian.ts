@@ -5,6 +5,7 @@
  * program stay as they are. test/notice-italian.test.ts refuses a phrase of those parts that is not here. No Node here:
  * the page reads it too.
  */
+import { KEEPERS } from './keeper-italian.ts';
 import { exitWords } from './lander-exit.ts';
 
 type Pair = readonly [en: string, it: string];
@@ -285,7 +286,7 @@ const EXITS: readonly Pair[] = [null, ...Array.from({ length: 150 }, (_, code) =
   return / with exit \d+$/.test(en) ? [] : [[en, it] as const];
 });
 
-export const PHRASES: readonly Pair[] = [...REVIEWS, ...LANDING, ...UPDATES, ...ROLES, ...EXITS];
+export const PHRASES: readonly Pair[] = [...REVIEWS, ...LANDING, ...UPDATES, ...ROLES, ...KEEPERS, ...EXITS];
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The most words of its own first, so a phrase is not taken for a wider one. */

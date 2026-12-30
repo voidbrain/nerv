@@ -404,17 +404,19 @@ export class Lander {
     const go = (ids: Set<number>) => (this.checks.delete(repo), this.start(repo, ids));
     const check = this.dropSentBack(repo)
       .then(go, () => go(new Set()))
-      .catch((e: unknown) => {
-        // as while config.json cannot be read: the rows wait
-        console.error(`The lander of ${repo} did not start: ${e instanceof Error ? e.message : String(e)}`);
-        this.kickLater(repo);
-      });
+      .catch((e: unknown) => this.tryLater(repo, 'did not start', e));
     this.checks.set(repo, check);
   }
 
-  private kickLater(repo: string): void {
-    later(`The lander of ${repo}`, () => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+  /** An error of its own, as while config.json cannot be read, ends no timer: the rows wait for the next run. */
+  private tryLater(repo: string, what: string, e: unknown): void {
+    console.error(`The lander of ${repo} ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    this.deps.db.prepare("UPDATE landings SET state='waiting' WHERE repo=? AND state='running'").run(repo);
+    this.kickLater(repo);
   }
+
+  private kickLater = (repo: string): void =>
+    void later(`The lander of ${repo}`, () => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
 
   /**
    * B-441-T18: a waiting PR lands only when its newest verdict is APPROVE naming its head; the rest are left out, and said.
@@ -586,11 +588,12 @@ export class Lander {
           if (!this.stopped && 'code' in end && end.code !== 10) this.kick(repo);
         }
       };
+      const over = (e: Parameters<typeof done>[0]) => void done(e).catch((x) => this.tryLater(repo, 'broke off', x));
       // an error after the child started (a failed kill) is not its end: its exit is
       child.on('error', (e) => {
-        if (child.pid === undefined) void done({ failed: e.message.slice(0, 300) });
+        if (child.pid === undefined) over({ failed: e.message.slice(0, 300) });
       });
-      child.once('exit', (code) => void done({ code }));
+      child.once('exit', (code) => over({ code }));
     });
     this.runs.set(repo, run);
   }

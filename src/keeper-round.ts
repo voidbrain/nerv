@@ -11,11 +11,13 @@ import { ownerLanguage, readConfig } from './config.ts';
 import { secondReader, type Reader } from './keeper-answer.ts';
 import { inClone, mainOf } from './keeper-clones.ts';
 import { dayMessage, TELL_FROM_MINUTES } from './keeper-day.ts';
-import { KeeperRepairs, type Pending } from './keeper-repair.ts';
+import { evidenceOf, ghLogs, type EvidenceAsk } from './keeper-evidence.ts';
+import { KeeperRepairs, type Evidence, type Pending } from './keeper-repair.ts';
 import { KeeperStore } from './keeper.ts';
 import type { LiveIndexGraphView, WorkGraphNode } from './live-index.ts';
 import type { Ask } from './model.ts';
 import type { NoticeLevel } from './notice-level.ts';
+import { repairsOff } from './repair-day.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { LOOKED_FOR, SolutionLook, solutionReaders, type SolutionReaders } from './solution-look.ts';
 
@@ -27,12 +29,28 @@ export interface RoundDeps {
   /** What a proof holds on a project's main; null when it is not there; rejects when the project cannot be read. */
   proof(repo: string, proof: string): Promise<string | null>;
   read: Reader;
-  merged(repo: string, pr: number): Promise<boolean>;
+  /** When it was merged; 'closed' without that; null while it is open. Rejects when nobody can say. */
+  merged(repo: string, pr: number): Promise<string | null>;
+  /** What the job of a repair is told of its finding (src/keeper-evidence.ts). */
+  evidence(ask: EvidenceAsk): Promise<Evidence>;
+  /** The repairs are switched off: nothing is read for them. */
+  off?(): boolean;
   solution: SolutionReaders;
   tell(message: string, level: NoticeLevel): Promise<void>;
   timeZone(): string;
   language(): 'en' | 'it';
 }
+
+/** What the round could not read: none of it is a try. */
+export interface RoundUnread {
+  what: string;
+  why: string;
+  since: string;
+}
+/** GitHub is asked of one repair again after this. */
+const ASK_AGAIN_MS = 5 * 60_000;
+/** Repairs that NERV reads for in one round. */
+const READ_AT_ONCE = 5;
 
 const isOpen = (n: WorkGraphNode | undefined) => !!n && n.state !== 'done' && n.status.toLowerCase() !== 'implemented';
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
@@ -46,49 +64,128 @@ export class KeeperRound {
     this.repairs = new KeeperRepairs(db, new KeeperStore(db));
     this.solution = new SolutionLook(db);
     this.db = db;
-    db.exec('CREATE TABLE IF NOT EXISTS keeper_days(day TEXT PRIMARY KEY)');
+    db.exec(`CREATE TABLE IF NOT EXISTS keeper_days(day TEXT PRIMARY KEY);
+   CREATE TABLE IF NOT EXISTS keeper_unread(what TEXT PRIMARY KEY,why TEXT NOT NULL,since TEXT NOT NULL);`);
     this.deps = deps;
   }
 
+  /** What it could not read, each since when. */
+  unread(): RoundUnread[] {
+    return this.db.prepare('SELECT * FROM keeper_unread ORDER BY since,what').all() as unknown as RoundUnread[];
+  }
+  private readonly asked = new Map<string, number>();
+  /** Whether GitHub may be asked again; when not, what it did not say last time is still not known. */
+  private due(what: string, repair: string, now: Date): boolean {
+    const last = this.asked.get(repair);
+    if (last === undefined || now.getTime() - last >= ASK_AGAIN_MS) return !!this.asked.set(repair, now.getTime());
+    const why = this.unread().find((u) => u.what === what)?.why;
+    if (why) this.miss(what, why);
+    return false;
+  }
+  private missed = new Map<string, string>();
+  private miss(what: string, e: unknown): void {
+    this.missed.set(what, typeof e === 'string' ? e : said(e));
+  }
+  /** What this round read again is said no more. */
+  private keepMissed(now: Date): void {
+    const { db, missed } = this;
+    db.prepare('DELETE FROM keeper_unread WHERE what NOT IN (SELECT value FROM json_each(?))').run(
+      JSON.stringify([...missed.keys()]),
+    );
+    for (const [what, why] of missed)
+      db.prepare('INSERT INTO keeper_unread VALUES(?,?,?) ON CONFLICT(what) DO UPDATE SET why=excluded.why').run(
+        what,
+        why,
+        now.toISOString(),
+      );
+  }
+
   async tick(now = new Date()): Promise<void> {
+    this.missed = new Map();
+    try {
+      await this.round(now);
+    } finally {
+      this.keepMissed(now);
+    }
+    await this.tell(now);
+  }
+
+  private async round(now: Date): Promise<void> {
     const steps = this.repairs.steps();
-    const nodes = steps.length ? (await this.deps.graph().catch(() => null))?.nodes : null;
+    const nodes = steps.length ? await this.nodes() : null;
     // A project the index left out this time says nothing about its steps.
     const read = new Set(nodes?.map((n) => n.repo));
     const closed = steps.filter(
       (id) => read.has(id.slice(0, id.indexOf(':'))) && !isOpen(nodes!.find((n) => n.id === id)),
     );
-    for (const p of this.repairs.settle(now, new Set(closed))) await this.judge(p, now);
-    for (const r of this.repairs.replacing())
-      if (await this.deps.merged(r.repo, r.pr!).catch(() => false)) this.repairs.replaced(r, now);
+    const unsure = new Set<number>();
+    for (const r of this.repairs.unmerged()) {
+      if (!this.due(`merged:${r.repo}`, `merged ${r.n} ${r.pr}`, now)) {
+        unsure.add(r.n);
+        continue;
+      }
+      try {
+        this.repairs.mergeSeen(r.n, await this.deps.merged(r.repo, r.pr), now);
+      } catch (e) {
+        unsure.add(r.n);
+        this.miss(`merged:${r.repo}`, e);
+      }
+    }
+    for (const p of this.repairs.settle(now, new Set(closed), unsure)) await this.judge(p, now);
+    for (const r of this.repairs.replacing()) this.repairs.replaced(r, now);
+    if (!this.deps.off?.()) await this.readFor(now);
     await this.look(now);
-    await this.tell(now);
+  }
+
+  /** The steps of the live index; null, and said, when it does not answer or gives none. */
+  private async nodes(): Promise<readonly WorkGraphNode[] | null> {
+    const nodes = (await this.deps.graph().catch(() => null))?.nodes;
+    if (nodes?.length) return nodes;
+    this.miss('live-index', 'the live index gave no steps');
+    return null;
+  }
+
+  /** Reads what the next repairs are told; what cannot be read is said, and its repair waits. */
+  private async readFor(now: Date): Promise<void> {
+    for (const { repair, about } of this.repairs.wanting(now).slice(0, READ_AT_ONCE)) {
+      const { repo, kind } = repair;
+      if (!this.due(`evidence:${repo}`, `evidence ${repair.n} ${repair.attempt}`, now)) continue;
+      const got = await this.deps
+        .evidence({ repo, kind, subjects: about.map((o) => o.subject) })
+        .catch((e: unknown): Evidence => ({ unread: said(e) }));
+      this.repairs.hand(repair, got, now);
+      if ('unread' in got) this.miss(`evidence:${repo}`, got.unread);
+    }
+    for (const r of this.repairs.tooLong()) this.miss(`evidence:${r.repo}`, 'the findings are too many for one job');
   }
 
   /** Holds an answer against its proof; one that cannot be judged now waits for the next round. */
   private async judge({ repair, answer, author, finding }: Pending, now: Date): Promise<void> {
+    if (answer.outcome === 'owner') return;
+    if (answer.outcome === 'step') {
+      const nodes = await this.nodes();
+      if (!nodes) return;
+      const repo = answer.proof.slice(0, answer.proof.indexOf(':'));
+      if (!nodes.some((n) => n.repo === repo))
+        return this.miss('live-index', `the live index gave no steps of ${repo}`);
+      if (isOpen(nodes.find((n) => n.id === answer.proof))) this.repairs.answer(repair, answer, { author }, now);
+      else this.repairs.miss(repair, `It names a step that is not open: ${answer.proof}.`, now);
+      return;
+    }
+    let shown: string | null;
     try {
-      if (answer.outcome === 'owner') return;
-      if (answer.outcome === 'step') {
-        const nodes = (await this.deps.graph())?.nodes;
-        if (!nodes) return;
-        if (isOpen(nodes.find((n) => n.id === answer.proof))) this.repairs.answer(repair, answer, { author }, now);
-        else this.repairs.miss(repair, `It names a step that is not open: ${answer.proof}.`, now);
-        return;
-      }
-      const shown = await this.deps.proof(repair.repo, answer.proof);
-      if (shown === null) return this.repairs.miss(repair, `Its proof is not on main: ${answer.proof}.`, now);
-      const { yes, model } = await secondReader(this.deps.read, {
-        finding,
-        author,
-        why: answer.why,
-        proof: answer.proof,
-        shown,
-      });
+      shown = await this.deps.proof(repair.repo, answer.proof);
+    } catch (e) {
+      return this.miss(`clone:${repair.repo}`, e);
+    }
+    if (shown === null) return this.repairs.miss(repair, `Its proof is not on main: ${answer.proof}.`, now);
+    try {
+      const about = { finding, author, why: answer.why, proof: answer.proof, shown };
+      const { yes, model } = await secondReader(this.deps.read, about);
       if (yes) this.repairs.answer(repair, answer, { author, reader: model }, now);
       else this.repairs.miss(repair, 'A second model did not confirm that there is nothing to change.', now);
     } catch (e) {
-      console.error(`Project keepers: an answer was not judged: ${said(e)}`);
+      this.miss('second-reader', e);
     }
   }
 
@@ -100,13 +197,20 @@ export class KeeperRound {
         !last || (last.unread ? now.getTime() - Date.parse(last.at) >= 3_600_000 : day(new Date(last.at)) < day(now))
       );
     });
+    for (const k of LOOKED_FOR) {
+      // One that waits for its next hour is still not read.
+      const last = this.solution.looked(k)?.unread;
+      if (last && !due.includes(k)) this.miss(`solution:${k}`, last);
+    }
     if (!due.length) return;
     // The keepers may not have looked at every project yet: the list is the live index's.
     const projects = (await this.deps.graph().catch(() => null))?.projects;
-    if (!projects?.length) return;
+    if (!projects?.length) return this.miss('live-index', 'the live index named no projects');
     for (const kind of due) {
       const { repositories, settings } = this.deps.solution;
-      this.solution.keep(kind, await (kind === 'repository' ? repositories(projects, now) : settings(projects)), now);
+      const names = await (kind === 'repository' ? repositories(projects, now) : settings(projects));
+      this.solution.keep(kind, names, now);
+      if ('unread' in names) this.miss(`solution:${kind}`, names.unread);
     }
   }
 
@@ -168,10 +272,16 @@ export function keeperRoundOf(
     },
     proof: (repo, proof) => proofOnMain(clones, repo, proof),
     read: (ask) => nerv.askModel({ ...ask, privacy: 'local-only', route: 'local', think: false }),
-    merged: async (repo, pr) =>
-      (
-        await gh(['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', 'state', '--jq', '.state'])
-      ).trim() === 'MERGED',
+    async merged(repo, pr) {
+      const args = ['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', 'state,mergedAt'];
+      const { state, mergedAt } = JSON.parse(await gh(args)) as { state?: unknown; mergedAt?: unknown };
+      if (state === 'OPEN') return null;
+      if (state === 'CLOSED') return 'closed';
+      if (state !== 'MERGED' || Number.isNaN(Date.parse(String(mergedAt)))) throw new Error('GitHub gave no state');
+      return String(mergedAt);
+    },
+    evidence: (ask) => evidenceOf(db, (args) => (args.includes('--log-failed') ? ghLogs(args) : gh(args)), ask),
+    off: () => repairsOff(db, nerv.home ? readConfig(nerv.home) : {}),
     solution: solutionReaders(gh, allowed),
     tell: (message, level) => nerv.notice(message, { level }),
     timeZone: () => nerv.scheduleSettings().timeZone,
