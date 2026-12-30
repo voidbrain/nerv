@@ -98,6 +98,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 22 | NERV drains for an update; drain ended | "NERV is draining for an update…" | `drain-notices.ts:63`, `drain-notices.ts:47` | debug | a step on the way |
 | 22b | An app or service is behind main for a day and has no permission (F-256-T18), once while it lasts | "Hobo runs 4103fa115; 7ada5ec68 is on main…" | `updater-role.ts` | info | it still works |
 | 22c | After an update something does not work: it went back, waits to go back, or could not (F-256-T18) | "Coordinator is back at acb7dad18: …" | `updater-role.ts` | **important** | something may be down |
+| 22e | What the researcher found, once a round (F-256-T16) | "Alpha: two ideas from outside…" | `research-runner.ts` | none | inbox only: nothing goes to the phone |
 
 ### Queues
 
