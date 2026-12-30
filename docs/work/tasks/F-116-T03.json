@@ -9,7 +9,12 @@
     "The owner names the model, size and quantisation the colleague used",
     "2026-12-10, the owner named the model: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp (Qwen4 35B-A3B, a mixture of experts with 3B active; oQ 4-bit quantisation with an MTP head; 7 safetensors files, 35.2 GB on disk per the Hugging Face API, more than the 36 GB Mac can hold in memory beside macOS, hence the SSD)",
     "A measured run on Neo Tokyo-3 (M3 Pro, 36 GB): tokens per second, time to first token, memory and SSD reads, the Mac's responsiveness during the run, and a Gauntlet pack score; written in docs/evaluations/ and added to model-splitting.md's comparison table, as input for the owner's decision F-116-T02",
-    "Owner 2026-12-21 in chat: \"put it at top of nights queue (when other requirements are ok)\": night order 1, first night run: needs about 45 GB free on Neo Tokyo-3 for the 35.2 GB model (33 GB free on 2026-12-21; the owner frees the disk) and oMLX (Homebrew jundot/omlx, installed 2026-12-21); a night when the queues pause. Category night-run, so day queues never take it."
+    "Owner 2026-12-21 in chat: \"put it at top of nights queue (when other requirements are ok)\": night order 1, first night run: needs about 45 GB free on Neo Tokyo-3 for the 35.2 GB model (33 GB free on 2026-12-21; the owner frees the disk) and oMLX (Homebrew jundot/omlx, installed 2026-12-21); a night when the queues pause. Category night-run, so day queues never take it.",
+    "2026-12-30, on the disk of Neo Tokyo-3, no longer waiting for disk space: mlx-community/Qwen4-35B-A3B-oQ4e-mtp at revision d1223e32c3fcd2bcd984824c7ec2f5d7bd55921e in ~/.omlx/models/Qwen4-35B-A3B-oQ4e-mtp, where oMLX 0.8.7 (Homebrew) reads models by default; Apache-2.0; 35,244,843,874 bytes in 22 files, the 7 safetensors files 35,215,477,491 of them; every size checked, every sha256 or git hash the page gives checked. Nothing was loaded or run",
+    "Left out on purpose, because it is code that comes with the model: four Python files of its tokenizer. oMLX is not expected to load the model without them. Their hashes on the page are the ones oMLX 0.8.7 has pinned as known code. Needed before the run: a yes to that code; the commands are in the note",
+    "Every local model is measured the same way, with evals/speed-benchmark.mjs (time to load, prompt reading speed, writing speed, memory), one at a time on a quiet Mac: inkling-2-mini:26b-a5b-nvfp4, inkling-2-mini:26b-a5b-dflash2-nvfp4 (F-246-T01, once on the disk), qwen3-coder:30b, gemma4:26b, gemma4:12b, muse-glimmer-1.5:30b (once on the disk) and Qwen4-35B-A3B on oMLX. The result is one table in docs/evaluations/. The last such run, 2026-11-25, covered only the two Gemma models (asked by the coordinator for the owner, 2026-12-30)",
+    "Small part, about 1.5 h, not built: evals/speed-benchmark.mjs speaks only Ollama's own API and cannot reach oMLX, an OpenAI-compatible server. It gets an option for such a server, a committed failing test first; without it the table has no Qwen4 row",
+    "Exact commands, checked against the tools' own help and not run: docs/work/notes/F-116/2026-12-30-0030-measuring-commands.md"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +32,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed (2 h); 1.5 h added 2026-12-30 so that the speed benchmark can reach oMLX. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3.5
   },
   "category": "night-run",
   "prs": [
