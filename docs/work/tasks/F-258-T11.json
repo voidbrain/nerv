@@ -17,12 +17,13 @@
   "id": "F-258-T11",
   "title": "A rise of hours that waits for the owner is told to them",
   "goal": "Estimates follow the real hours upwards too, not only downwards",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by a fresh reader, 2026-12-30: a rise that waits is left out and nobody hears of it, so only cuts would land. Before the first real write of hours (F-258-T10)",
     "The kept review names each rise that was left out, with its hours before and after",
     "The owner's card or notice names them once, with why, and stays until they answer",
-    "Failing tests first: a proposal with a cut and a rise, and the same rise in the next week"
+    "Failing tests first: a proposal with a cut and a rise, and the same rise in the next week",
+    "2026-12-30, built, test first (branch coding/f-258-t11-393318f7): estimate:proposal --write names each rise it left out in the kept review (`waiting`: step, hours before and after, why), prints one notice (\"Waiting for the owner, told now\"), and keeps docs/work/hours-waiting.json with the day each was told; the same rise in the next proposal is printed as still waiting, never told again, and leaves the file when the owner's yes writes it. Left: the new tests could not run in the job's sandbox (git init is refused there), so CI is their first run"
   ],
   "dependsOn": [],
   "resources": [

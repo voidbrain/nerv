@@ -34,6 +34,8 @@ import {
 const LARGEST = 0.25;
 /** Where the reviews of written proposals are kept in a project. */
 const REVIEWS = 'docs/work/hours-reviews';
+/** The rises that wait for the owner's yes, with the day each was told: it stays until they answer. */
+const WAITING = 'docs/work/hours-waiting.json';
 const WEEK = 7 * 24 * 3_600_000;
 const WORDS = {
   en: {
@@ -54,6 +56,10 @@ const WORDS = {
     fresh: 'The last proposal is less than a week old.',
     wrote: (/** @type {number} */ n, /** @type {number} */ left) =>
       `${n} step files were written; ${left} left as they are: changed since, or waiting for the owner.`,
+    told: 'Waiting for the owner, told now',
+    still: (/** @type {string} */ day) => `Still waiting for the owner, told ${day}`,
+    rise: (/** @type {string} */ id, /** @type {number} */ a, /** @type {number} */ b, /** @type {string} */ why) =>
+      `${id}: ${a} h to ${b} h (${why})`,
   },
   it: {
     head: (/** @type {string} */ day, /** @type {number} */ n) => `Ore nuove, proposte il ${day} da ${n} passi chiusi`,
@@ -73,6 +79,10 @@ const WORDS = {
     fresh: "L'ultima proposta ha meno di una settimana.",
     wrote: (/** @type {number} */ n, /** @type {number} */ left) =>
       `Scritti ${n} file di passi; ${left} lasciati come sono: cambiati nel frattempo, o in attesa del proprietario.`,
+    told: 'In attesa del proprietario, detto ora',
+    still: (/** @type {string} */ day) => `Ancora in attesa del proprietario, detto il ${day}`,
+    rise: (/** @type {string} */ id, /** @type {number} */ a, /** @type {number} */ b, /** @type {string} */ why) =>
+      `${id}: da ${a} h a ${b} h (${why})`,
   },
 };
 
@@ -200,12 +210,24 @@ function write(repo, p, review, writer, ownerSaidYes) {
   let more = 0;
   /** @type {Map<string, string>} */
   const texts = new Map();
+  /** The rises left out because they wait for the owner. @type {{ id: string, before: number, after: number, why: string }[]} */
+  const waiting = [];
   for (const l of own.lines) {
     const file = join(repo, TASKS, `${l.id}.json`);
-    if (!existsSync(file) || (isRise(l) && !ownerSaidYes)) continue;
+    if (!existsSync(file)) continue;
     const task = JSON.parse(readFileSync(file, 'utf8'));
     const e = task.effort;
     if (!['planned', 'ready'].includes(task.status) || (e.agentHours ?? null) !== l.old) continue;
+    if (isRise(l) && !ownerSaidYes) {
+      const from = l.from === 'project' ? 'of this project' : 'of all projects';
+      waiting.push({
+        id: l.id,
+        before: /** @type {number} */ (l.old),
+        after: l.new,
+        why: `closed ${l.kind} steps ${from}, ${l.size}, took more than planned: ${l.samples} steps`,
+      });
+      continue;
+    }
     less += Math.max(0, (l.old ?? 0) - l.new);
     more += Math.max(0, l.new - (l.old ?? 0));
     const where = l.from === 'project' ? 'of this project' : 'of all projects';
@@ -233,13 +255,25 @@ function write(repo, p, review, writer, ownerSaidYes) {
       `${project} would go from ${before} h to ${after} h (${less} h less, ${more} h more), more than a quarter: the review must name both figures.`,
     );
   const wrote = texts.size;
-  if (wrote) {
+  // What waits for the owner stays in one file until they answer; a rise already there keeps the day it was told.
+  const card = join(repo, WAITING);
+  /** @type {{ id: string, before: number, after: number, why: string, told: string }[]} */
+  const told = existsSync(card) ? JSON.parse(readFileSync(card, 'utf8')).rises : [];
+  const known = (/** @type {typeof waiting[number]} */ r) =>
+    told.find((t) => t.id === r.id && t.before === r.before && t.after === r.after);
+  const rises = waiting.map((r) => ({ ...r, told: known(r)?.told ?? dayOf(Date.now()) }));
+  const fresh = waiting.filter((r) => !known(r)).map((r) => r.id);
+  if (wrote || waiting.length) {
     const kept = join(repo, REVIEWS, `${p.digest.slice(0, 12)}.json`);
     mkdirSync(dirname(kept), { recursive: true });
-    texts.set(kept, `${JSON.stringify({ ...review, writer, project, before, after, less, more }, null, 2)}\n`);
+    texts.set(
+      kept,
+      `${JSON.stringify({ ...review, writer, project, before, after, less, more, waiting }, null, 2)}\n`,
+    );
   }
+  if (rises.length || told.length) texts.set(card, `${JSON.stringify({ project, rises }, null, 2)}\n`);
   writeChecked(repo, texts);
-  return { wrote, left: own.lines.length - wrote };
+  return { wrote, left: own.lines.length - wrote, rises, fresh };
 }
 
 /** @param {string[]} argv */
@@ -280,8 +314,16 @@ function main(argv) {
       throw Error(
         'Restart the live index first: this one cannot say what the hours were before, and queues would take more steps.',
       );
-    const { wrote, left } = write(o.repo, p, review, by, o['owner-said-yes']);
-    return console.log(w.wrote(wrote, left));
+    const { wrote, left, rises, fresh } = write(o.repo, p, review, by, o['owner-said-yes']);
+    console.log(w.wrote(wrote, left));
+    // One notice for the owner: the new rises once, then they are only counted as still waiting.
+    const lines = (/** @type {typeof rises} */ list) => list.map((r) => `- ${w.rise(r.id, r.before, r.after, r.why)}`);
+    const news = rises.filter((r) => fresh.includes(r.id));
+    if (news.length) console.log([`${w.told}:`, ...lines(news)].join('\n'));
+    const old = rises.filter((r) => !fresh.includes(r.id));
+    for (const day of [...new Set(old.map((r) => r.told))])
+      console.log([`${w.still(day)}:`, ...lines(old.filter((r) => r.told === day))].join('\n'));
+    return;
   }
   if (o.weekly) {
     if (!o.save) throw Error('--weekly needs --save.');

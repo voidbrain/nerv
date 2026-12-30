@@ -283,8 +283,9 @@ test('F-258-T11: a cut written beside a rise that waits: the kept review and the
   const w = world(t);
   risesBesideCuts(w);
   w.run('--save', w.saved);
-  const lines = JSON.parse(readFileSync(w.saved, 'utf8')).projects.find((/** @type {any} */ p) => p.project === 'relay')
-    .lines;
+  const lines = JSON.parse(readFileSync(w.saved, 'utf8')).projects.find(
+    (/** @type {any} */ p) => p.project === 'relay',
+  ).lines;
   const rises = lines.filter((/** @type {any} */ l) => l.old !== null && l.new > l.old);
   assert.equal(rises.length, 2);
   const ran = w.write('relay', '--review', w.review({ largest: { relay: [6, 3] } }));
@@ -309,7 +310,10 @@ test('F-258-T11: the same rise a week later is not told again, and stays until t
   w.write('relay', '--review', w.review({ largest: { relay: [6, 3] } }));
   const at = join(w.folder('relay'), 'docs/work/hours-waiting.json');
   const first = JSON.parse(readFileSync(at, 'utf8'));
-  const old = { ...JSON.parse(readFileSync(w.saved, 'utf8')), at: new Date(Date.now() - 8 * 24 * 3600_000).toISOString() };
+  const old = {
+    ...JSON.parse(readFileSync(w.saved, 'utf8')),
+    at: new Date(Date.now() - 8 * 24 * 3600_000).toISOString(),
+  };
   writeFileSync(w.saved, JSON.stringify(old));
   w.run('--weekly', '--save', w.saved);
   const again = w.write('relay', '--review', w.review());
@@ -317,7 +321,13 @@ test('F-258-T11: the same rise a week later is not told again, and stays until t
   assert.match(again.stdout, /still waiting/i);
   assert.doesNotMatch(again.stdout, /told now/i);
   assert.deepEqual(JSON.parse(readFileSync(at, 'utf8')), first, 'two rises, with the day they were told');
-  const yes = w.write('relay', '--review', w.review({ largest: { relay: [3, 5] } }), '--owner-said-yes');
+  const own = JSON.parse(readFileSync(w.saved, 'utf8')).projects.find((/** @type {any} */ p) => p.project === 'relay');
+  const up = own.lines.reduce(
+    (/** @type {number} */ n, /** @type {any} */ l) => n + Math.max(0, l.new - (l.old ?? 0)),
+    0,
+  );
+  const largest = { relay: [own.before, Math.round((own.before + up) * 100) / 100] };
+  const yes = w.write('relay', '--review', w.review({ largest }), '--owner-said-yes');
   assert.equal(yes.status, 0, yes.stderr);
   assert.equal(JSON.parse(readFileSync(at, 'utf8')).rises.length, 0, 'answered, so it no longer waits');
 });
