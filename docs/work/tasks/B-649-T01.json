@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "test/main-did-not-run.test.ts, failing first: the words, one new start for each commit, none while a newer run waits, what really failed stays red, a repair already open ends by itself",
-    "2026-12-30, implemented (src/main-runs.ts, read by the keeper's look and by what a repair is told). Left: CI"
+    "2026-12-30, implemented (src/main-runs.ts, read by the keeper's look and by what a repair is told). Left: CI",
+    "2026-12-30, after an independent reading of #3119, failing tests first: a failure of an earlier attempt stays red; main is green only when each workflow the live index calls failed has a newer good run, else it is not known; a refused start is asked once for each commit; a newer run waits only while it has not ended. Left: a new start takes the place of no run started by hand (F-192-T18)"
   ],
   "dependsOn": [],
   "resources": [
@@ -15,7 +16,8 @@
     "src/keeper.ts",
     "src/keeper-readers.ts",
     "src/keeper-evidence.ts",
-    "src/keeper-italian.ts"
+    "src/keeper-italian.ts",
+    "src/workshop-health.ts"
   ],
   "capabilities": [
     "bounded-edit"

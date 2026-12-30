@@ -11,6 +11,10 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ],
   ['NERV starts it again once.', 'NERV lo fa ripartire una volta.'],
   ['It was started again once already.', 'È già ripartito una volta.'],
+  [
+    'GitHub shows no newer good run on main of {0}.',
+    'GitHub non mostra un’esecuzione buona più nuova su main di: {0}.',
+  ],
   ['A newer run waits.', 'Ne aspetta uno più nuovo.'],
   ['NERV could not start it again: {0}.', 'NERV non è riuscito a farlo ripartire: {0}.'],
   ['No CI run on main has ended.', 'Nessuna esecuzione della CI su main è finita.'],

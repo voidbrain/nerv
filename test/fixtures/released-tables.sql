@@ -292,6 +292,7 @@ CREATE TABLE lists (
 );
 CREATE TABLE live_index_cache(route TEXT NOT NULL, key TEXT NOT NULL, answer TEXT NOT NULL, snapshot TEXT, commit_sha TEXT, read_at TEXT NOT NULL, PRIMARY KEY(route, key));
 CREATE TABLE machine_samples(base TEXT NOT NULL,at TEXT NOT NULL,load REAL NOT NULL,cores INTEGER NOT NULL,free REAL,programs TEXT NOT NULL,PRIMARY KEY(base,at));
+CREATE TABLE main_restarts(project TEXT NOT NULL,workflow TEXT NOT NULL,head TEXT NOT NULL,at TEXT NOT NULL,refused TEXT,PRIMARY KEY(project,workflow,head));
 CREATE TABLE milestones(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '');
 CREATE TABLE model_usage(id TEXT PRIMARY KEY, operation TEXT NOT NULL, started TEXT NOT NULL, record TEXT NOT NULL);
 CREATE TABLE notice_digests(day TEXT PRIMARY KEY, at TEXT NOT NULL);
