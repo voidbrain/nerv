@@ -510,6 +510,8 @@ export async function readQueueNext(
     deadlineMs?: number;
     shipped?: ShippedReader;
     tasks?: (steps: readonly string[]) => Promise<ReadonlyMap<string, TaskText>>;
+    /** F-256-T13: the repairs of the project keepers, taken before the steps of the live index. */
+    first?: () => readonly WorkGraphNode[];
   },
   queues: QueueStore,
   queue: number,
@@ -533,7 +535,7 @@ export async function readQueueNext(
         throw new Error(
           `The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`,
         );
-      const nodes = view.graph.nodes;
+      const nodes = [...(options.first?.() ?? []), ...view.graph.nodes];
       const take = async (verify: boolean, most = Infinity): Promise<QueueNext> => {
         // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
         const ready = nodes

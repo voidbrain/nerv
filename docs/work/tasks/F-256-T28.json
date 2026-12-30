@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T28",
+  "title": "The outcome of each finding is seen in NERV, with its date and its proof",
+  "goal": "The owner sees what the keepers did without asking, and a repair that stopped is never hidden",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-256-T13: the outcomes are kept and told once a day; no page shows them",
+    "On each project's line of the Rules section (F-256-T14): waiting, in repair, a step, declined, nothing, asked, stopped, each with since when and its proof; stopped is never green",
+    "Names of no project found by the look for the solution are listed there too",
+    "Made of Bricks' parts, in English and Italian; failing tests first"
+  ],
+  "dependsOn": [
+    "F-256-T13",
+    "F-256-T14"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "prs": [
+    {
+      "pr": "PRNUM",
+      "note": "planned"
+    }
+  ]
+}
