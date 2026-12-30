@@ -5,6 +5,7 @@ Decisions preserve rationale and alternatives. A date alone does not make them s
 | Decision | Scope | Reconsider when |
 |---|---|---|
 | [Standing decisions](standing-decisions.md) | Decided by the owner, each with its date: what holds for all work (NERV first, enforced by default, a repair closes the door, Bricks first, what is merged without asking), and what enforces each | The owner decides anew |
+| [Browser sign-in](browser-sign-in.md) | Decided by the owner 2026-12-30: each browser stays signed in for 30 days, renewed when used. A credential in two halves, an HttpOnly cookie and a part only NERV's own pages can read, good for nothing but a 12-hour session (F-130-T59) | The owner decides anew, or the page is served from an address where scripts of others run |
 | [Hyuga watch](hyuga-watch.md) | Durable proactive admission, immutable gate limits, local planning and quiet-hour delivery; F-026 accepted | Changed trigger, trust, backfill, cancellation or delivery boundary |
 | [Native approvals](native-approvals.md) | Read-only companion cards and existing dashboard owner authority; rendering/delivery pending F-023 | Observed owner needs require a separately authorized decision capability |
 | [Runtime boundaries](runtime-boundaries.md) | TypeScript/process isolation, RPC, registered components, native pairing and sleeping workers | A measured unmet capability or changed trust/deployment boundary invalidates the recorded assumptions |

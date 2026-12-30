@@ -6,6 +6,7 @@ This page tells what was decided. It gives no permission by itself: an agent doe
 
 | Decided | What | Reaches | Enforced by |
 |---|---|---|---|
+| 2026-12-30 | **NERV remembers a browser for 30 days, renewed when it is used.** He signs in once in each browser; then its address, a bookmark or a new tab just works. Sign out ends it at once in every tab of that browser. His words: "yes, 30 days, renewed when i use it / and i open with nerv open (will open default), nerv open chrome, nerv open firefox etc." What it exposes: whoever sits at the unlocked Mac, or a malicious browser extension, can open NERV in that browser. How: [browser sign-in](browser-sign-in.md) | Each browser on each device | F-130-T59 |
 | 2026-12-30 | **NERV first.** A decision, rule, document or plan about NERV or the whole solution is written here first, before anywhere else; one about a single project, in that project. An assistant's own notes hold at most a link to it | All projects | F-256-T23 |
 | 2026-12-30 | **Enforced by default.** A new rule, role, duty, check or setting starts enforced. An exception has a written reason and the step that will enforce it, or who judges when no machine can | All projects | `tools/check-rules.mjs`, F-256-T15 |
 | 2026-12-29 | **A repair closes the door.** It is done only when something automatic refuses the same mistake everywhere, not only where it was seen. It is finished before other work starts | All projects | `tools/check-rules.mjs`, F-192-T04 |
