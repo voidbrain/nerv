@@ -62,6 +62,10 @@
     {
       "date": "2026-12-30",
       "text": "Added browser test test/agent-names.browser.mjs (registered in evals/suite.json beside test/terminals-hide.browser.mjs) checking the missing shared-service name note beside the agent button in English and Italian, and that the other agents have none and still open."
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Verified on main by a reader: KNOWN_NAMES in src/terminal-guard.ts; read-only check in src/terminal-names.ts; `gone` note beside the button at web/src/terminals-panel.ts:179 with tmNamesGone in English and Italian (web/src/i18n.ts:710, 2988); service tests in test/f174-t64-agent-names.test.ts; browser test test/agent-names.browser.mjs registered at evals/suite.json:408. Left implemented: the browser test runs in CI only, so its green run on the PR is the one item not seen here."
     }
   ],
   "prs": [
