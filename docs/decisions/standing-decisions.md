@@ -1,0 +1,21 @@
+# Standing decisions of the owner
+
+What the owner decided once and for all work, not for one step. Each line names what enforces it: a file that refuses the opposite, or the open step that will. `test/standing-decisions.test.ts` refuses a line with neither, a file that is gone and a step that is closed without a file in its place.
+
+This page tells what was decided. It gives no permission by itself: an agent does what its own task allows, and a limit in AGENTS.md always holds.
+
+| Decided | What | Reaches | Enforced by |
+|---|---|---|---|
+| 2026-12-30 | **NERV first.** A decision, rule, document or plan about NERV or the whole solution is written here first, before anywhere else; one about a single project, in that project. An assistant's own notes hold at most a link to it | All projects | F-256-T23 |
+| 2026-12-30 | **Enforced by default.** A new rule, role, duty, check or setting starts enforced. An exception has a written reason and the step that will enforce it, or who judges when no machine can | All projects | `tools/check-rules.mjs`, F-256-T15 |
+| 2026-12-29 | **A repair closes the door.** It is done only when something automatic refuses the same mistake everywhere, not only where it was seen. It is finished before other work starts | All projects | `tools/check-rules.mjs`, F-192-T04 |
+| 2026-12-29 | **Every rule has an answer**: a check, a person who judges, or it goes. An outdated rule is changed or removed without a question; in doubt the owner is asked | All projects | `tools/check-rules.mjs` |
+| 2026-12-29 | **Green means all of it.** What is open, not counted or not read is never shown or reported as done | NERV | `test/rules-map.test.ts` |
+| 2026-12-29 | **Every role is carried out by something, and a check sees it.** Each says how far it reaches, when it acts and what enforces it | All projects | F-256-T15, F-256-T16, F-256-T17, F-256-T18, F-256-T19, F-256-T20, F-258-T10 |
+| 2026-12-29 | **Bricks first.** An interface is made of Bricks' parts; what is missing is added there. Parts built by hand only become fewer | All projects with an interface | `tools/check-conventions.mjs` |
+| 2026-12-29 | **One heavy run at a time** on a machine: tests, builds and browser runs wait in one line | Each machine | `tools/heavy.mjs`, `tools/guard.mjs` |
+| 2026-12-25 | **What is green and reviewed is merged without asking**, through the lander, and reported afterwards. Not covered: the work of other people and bots, history rewrites, settings of a repository | All projects | `tools/merge-when-green.mjs`, F-192-T06 |
+| 2026-12-30 | **The pull requests that close finished steps are merged** once green, when they touch only the backlog | All projects | F-192-T06 |
+| 2026-12-25 | **NERV and our own apps are updated without asking**, at a quiet moment. An update that would end a terminal, an agent or a job waits and says so | Each machine | F-256-T18 |
+| 2026-12-26 | **One question, once.** Work goes on meanwhile. A finding is looked up first and comes to the owner only for money, taste or risk | All projects | F-256-T13 |
+| 2026-12-27 | **Nobody writes in the owner's name.** A message an agent sends is signed as the agent's | NERV | F-256-T23 |

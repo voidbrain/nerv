@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T23",
+  "title": "The owner's decisions are written in NERV first, each with what enforces it",
+  "goal": "No decision of the owner lives only in the notes of one assistant, and none is forgotten",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30, on a decision an assistant had saved in its own notes: \"the right place is nerv\"; and: what is NERV's \"must be nerv at first\"",
+    "docs/decisions/standing-decisions.md holds them, one line each with its date, how far it reaches and what enforces it; docs/decisions/README.md lists it. Test: test/standing-decisions.test.ts refuses a line with nothing behind it",
+    "Left: the harness's guard refuses an assistant's note about a project (its own memory folder) that does not link to a document or record of that project or of NERV, and says where it belongs; for every project, with the rule in AGENTS.md; failing test first",
+    "Left: a chat message sent by an agent is signed as the agent's or refused, never as the owner's; failing test first",
+    "Left: the decisions are seen on the Summary beside the roles and rules, with the state of each"
+  ],
+  "dependsOn": [
+    "F-256-T15"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4,
+    "ownerHours": 0
+  },
+  "prs": [
+    {
+      "pr": 3080,
+      "note": "the decisions and their test"
+    }
+  ]
+}
