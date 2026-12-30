@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-185-T49",
+  "parent": "F-185",
+  "title": "Queue cards: what the second reading of #3143 left to do",
+  "goal": "A held step says who holds it, and no repair starts without its evidence",
+  "status": "planned",
+  "acceptance": [
+    "A closed step that somebody still holds (a claim, an open pull request) keeps saying so at every pass: finishedOnMain() in src/step-taken.ts keeps the answer together with its time, not only the time. Today the queue says \"Mark each done or skipped\" for ten minutes in between, and the keeper can take it for a stopped queue. Test: test/queue-long-batch.test.ts, committed failing first",
+    "A repair whose evidence is over 5,000 characters while a queue holds it is not started with an empty \"What was found\": onCard and repairText refuse it by name when the whole text is missing. Test: test/keeper-repair.test.ts, committed failing first",
+    "Only the changed repair that starts is marked as asked again, not every changed one: today the third one can stand until a skip or a restart. Test: test/queue-long-batch.test.ts, committed failing first",
+    "The new card says that the text changed when that is the reason, not \"These steps did not fit on the last card\". Test: test/queue-long-batch.test.ts, committed failing first",
+    "While a finished step is held beside other work, GitHub is not asked at every pass: a short pause between two reads. Test: test/queue-long-batch.test.ts, committed failing first",
+    "From the independent reading of #3143 (F-185-T48) on 2026-12-30; none of it marks a step wrongly. Starts once #3143 is in main"
+  ],
+  "resources": [
+    "src/step-taken.ts",
+    "src/queue-supervisor.ts",
+    "src/keeper-repair.ts",
+    "src/queue-card.ts",
+    "test/queue-long-batch.test.ts",
+    "test/keeper-repair.test.ts"
+  ],
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "On the installed NERV: a batch of repairs starts, and its card shows one line for each"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Both parts are built; the look at the installed NERV remains. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": []
+}
