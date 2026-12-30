@@ -3,148 +3,10 @@
 // PR and told to the owner, and that nothing but a whole verdict is ever an approval. Neutral invented data.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { PrReviews, REVIEW_LATE_MS, REVIEW_LIMIT_MS, reviewStand, type ReviewVerdict } from '../src/pr-reviews.ts';
-import { ReviewJobs, type ReviewJobsDeps } from '../src/review-jobs.ts';
-import { NoVerdict, type ReviewTask } from '../src/review-run.ts';
+import { REVIEW_LATE_MS, REVIEW_LIMIT_MS, reviewStand, type ReviewVerdict } from '../src/pr-reviews.ts';
+import { NoVerdict } from '../src/review-run.ts';
 import { reviewCommand } from '../src/cli-review.ts';
-
-const sha = (c: string) => c.repeat(40);
-const T0 = Date.parse('2030-01-08T09:00:00Z');
-
-interface FakePr {
-  number: number;
-  head: string;
-  branch: string;
-  files: string[];
-  draft?: boolean;
-  fork?: boolean;
-  base?: string;
-  checks?: string | null;
-  mergeable?: string;
-  body?: string;
-  author?: string;
-  commits?: { oid: string; title?: string; message?: string; by?: string }[];
-  /** The diff GitHub shows at each commit. */
-  diffs?: Record<string, string>;
-}
-
-function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
-  const calls: string[][] = [];
-  const comments: { pr: number; body: string }[] = [];
-  const notices: string[] = [];
-  const tasks: ReviewTask[] = [];
-  /** The steps in the projects' backlogs, by `repo:ID` on the main branch and by `commit:ID` on a PR. */
-  const steps: Record<string, object> = {};
-  const state = { now: T0, down: false, answer: 'APPROVE' as ReviewVerdict['verdict'] | Error };
-  const find = (n: string | undefined) => prs.find((p) => String(p.number) === n)!;
-  const gh = async (args: string[]): Promise<string> => {
-    calls.push(args);
-    if (state.down) throw new Error('Command failed: gh');
-    if (args[1] === 'graphql')
-      return JSON.stringify({
-        data: {
-          repository: {
-            pullRequests: {
-              pageInfo: { hasNextPage: false, endCursor: null },
-              nodes: prs.map((p) => {
-                const commits = p.commits ?? [{ oid: p.head }];
-                return {
-                  number: p.number,
-                  title: `PR ${p.number}`,
-                  body: p.body ?? '',
-                  isDraft: p.draft ?? false,
-                  isCrossRepository: p.fork ?? false,
-                  headRefOid: p.head,
-                  headRefName: p.branch,
-                  baseRefName: p.base ?? 'main',
-                  changedFiles: p.files.length,
-                  mergeable: p.mergeable ?? 'MERGEABLE',
-                  author: { login: p.author ?? 'voidbrain' },
-                  commits: {
-                    totalCount: commits.length,
-                    nodes: commits.map((c) => ({
-                      commit: {
-                        oid: c.oid,
-                        messageHeadline: c.title ?? 'A change',
-                        message: c.message ?? c.title ?? 'A change',
-                        committedDate: '2030-01-08T08:59:00Z',
-                        author: { name: c.by ?? 'someone' },
-                      },
-                    })),
-                  },
-                  tip: {
-                    nodes: [
-                      { commit: { statusCheckRollup: p.checks === null ? null : { state: p.checks ?? 'SUCCESS' } } },
-                    ],
-                  },
-                };
-              }),
-            },
-          },
-        },
-      });
-    if (args[0] === 'pr') {
-      find(args[2]).draft = args.includes('--undo');
-      return '';
-    }
-    const path = args.find((a) => a.startsWith('repos/')) ?? '';
-    if (path.includes('/contents/.harness.json'))
-      return JSON.stringify({ verification: { risk: ['src/gate.ts'], documentation: ['docs/**'] } });
-    const step = /repos\/voidbrain\/([^/]+)\/contents\/docs\/work\/tasks\/([^.]+)\.json(?:\?ref=(.+))?$/.exec(path);
-    if (step) {
-      const kept = steps[`${step[3] && step[3] !== 'main' ? step[3] : step[1]}:${step[2]}`];
-      if (!kept) throw Object.assign(new Error('Command failed: gh'), { stderr: 'gh: Not Found (HTTP 404)' });
-      return JSON.stringify(kept);
-    }
-    const compared = /\/compare\/([^.]+)\.\.\.([0-9a-f]{40})$/.exec(path);
-    if (compared && args.includes('.merge_base_commit.sha')) return `${sha('0')}\n`;
-    if (compared) return prs.map((p) => p.diffs?.[compared[2]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
-    const pr = find(/\/pulls\/(\d+)/.exec(path)?.[1]);
-    return path.includes('/files') ? pr.files.map((f) => JSON.stringify([f])).join('\n') : `${pr.head}\n`;
-  };
-  const db = new DatabaseSync(':memory:');
-  const reviews = new PrReviews(db);
-  const start = () =>
-    new ReviewJobs({
-      reviews,
-      gh,
-      comment: async (_repo, pr, body) => void comments.push({ pr, body }),
-      repos: () => [{ id: 'alpha', localPath: '/alpha' }],
-      ranOn: () => [],
-      read: async (_path, task) => {
-        tasks.push(task);
-        if (state.answer instanceof Error) throw state.answer;
-        const findings =
-          state.answer === 'CHANGES'
-            ? [{ where: 'src/a.ts:3', what: 'It asks @someone twice.', blocking: true, security: false }]
-            : [];
-        return { verdict: state.answer, findings, tokens: 1000, usage: [] };
-      },
-      held: () => null,
-      here: () => true,
-      notify: (m) => void notices.push(m),
-      language: () => 'en',
-      now: () => new Date(state.now),
-      ...more,
-    });
-  const jobs = start();
-  const look = async (j = jobs) => {
-    await j.tick();
-    await j.idle();
-  };
-  const row = (n: number) => reviews.of('alpha', n).at(-1);
-  return { prs, calls, comments, notices, tasks, state, reviews, jobs, start, look, row, db, steps };
-}
-
-const job = (n: number, more: Partial<FakePr> = {}): FakePr => ({
-  number: n,
-  head: sha('a'),
-  branch: `coding/job-${n}`,
-  files: ['src/a.ts'],
-  draft: true,
-  ...more,
-});
+import { job, sha, T0, world, type FakePr } from './fixtures/review-world.ts';
 
 describe('a review job for each pull request', () => {
   it('an approved job PR: the verdict names its commit, is written once, and the draft is ready', async () => {
@@ -293,7 +155,7 @@ describe('a review job for each pull request', () => {
   });
 
   it('records alone need none; a path that is risky on main is security, whatever the stored class was', async () => {
-    const w = world([job(1, { files: ['docs/a.md'] }), job(2, { files: ['docs/a.md', 'src/gate.ts'] })]);
+    const w = world([job(1, { files: ['docs/work/a.md'] }), job(2, { files: ['docs/work/a.md', 'src/gate.ts'] })]);
     await w.look();
     assert.equal(w.row(1), undefined);
     assert.equal(w.row(2)!.class, 'security');
@@ -313,7 +175,7 @@ describe('a review job for each pull request', () => {
     );
   });
 
-  it('leaves alone a fork, a train, a draft of a person, a red, running or conflicting one', async () => {
+  it('leaves alone a fork, a train, a draft of a person, a bot's, a red, running or conflicting one', async () => {
     const w = world([
       job(1, { fork: true }),
       job(2, { branch: 'train/3-4', draft: false }),
@@ -323,6 +185,7 @@ describe('a review job for each pull request', () => {
       job(6, { mergeable: 'CONFLICTING' }),
       job(7, { checks: null }),
       job(8, { body: "**The step's record does not fit this result**\n\n- x" }),
+      job(9, { branch: 'dependabot/npm/a', draft: false, author: 'dependabot' }),
     ]);
     await w.look();
     assert.deepEqual(w.tasks, []);
@@ -350,7 +213,6 @@ describe('the reader is never the builder', () => {
       { commits: by('Claude Opus 5.6'), files: ['package-lock.json'] },
       'claude-sonnet-5-5',
     ],
-    ['a bot', { author: 'dependabot' }, 'claude-opus-5-6'],
   ] as const)
     it(`${what}: read by ${model}`, async () => {
       const w = world([job(1, more as Partial<FakePr>)]);
@@ -476,7 +338,7 @@ describe('when readers may run', () => {
     const w = world([job(1)], { held: () => 'the limit is nearly used up' });
     await w.look();
     assert.deepEqual([w.tasks.length, w.row(1)!.note], [0, 'the limit is nearly used up']);
-    const day = world([job(1), job(2), job(3)], { dayTokens: 1500 });
+    const day = world([job(1), job(2), job(3)], { dayTokens: 3500, runTokens: 1500 });
     await day.look();
     assert.equal(day.tasks.length, 2);
     assert.equal(day.notices.filter((n) => /start tomorrow/.test(n)).length, 1);
@@ -503,7 +365,7 @@ describe('when readers may run', () => {
   });
 
   it('not on a base that does not work now', async () => {
-    const w = world([job(1)], { here: () => false });
+    const w = world([job(1)], { barred: () => 'another base is the active one' });
     await w.look();
     assert.deepEqual(w.calls, []);
   });
