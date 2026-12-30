@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-649",
+  "kind": "bug",
+  "title": "A run on main that no machine took is called red, and gets a repair",
+  "priority": "P2",
+  "opened": "2026-12-30",
+  "reviewed": "2026-12-30"
+}

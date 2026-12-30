@@ -11,6 +11,7 @@ import { prNumber } from './at-work.ts';
 import { gitCommandEnv } from './coding-job-git-env.ts';
 import { redactOutput } from './coding-job-output.ts';
 import type { FindingKind } from './keeper-duties.ts';
+import { didNotRun, mainRuns } from './main-runs.ts';
 import { neutralText } from './neutral-words.ts';
 import { waitsForOwner } from './owner-answer.ts';
 import { PrReviews } from './pr-reviews.ts';
@@ -62,30 +63,9 @@ async function logs(gh: GhRun, repo: string, runs: readonly { id: string; name: 
 }
 
 async function redMain(gh: GhRun, repo: string): Promise<RepairRead> {
-  const fields = 'databaseId,workflowName,conclusion,status,headSha,event';
-  const list = JSON.parse(
-    await gh(['run', 'list', ...at(repo), '--branch', 'main', '--event', 'push', '--limit', '40', '--json', fields]),
-  ) as {
-    databaseId: number;
-    workflowName: string;
-    conclusion: string | null;
-    status: string;
-    headSha: string;
-    event: string;
-  }[];
-  // Only a push to our own main says how it is.
-  const ended = list.filter(
-    (r) =>
-      r.event === 'push' &&
-      r.status === 'completed' &&
-      r.conclusion !== 'action_required' &&
-      r.conclusion !== 'cancelled' &&
-      r.conclusion !== 'skipped',
-  );
-  if (!ended.length) return { text: 'GitHub shows no run on main that has ended.' };
-  // The newest ended run of each workflow says how it is now.
-  const newest = [...new Map([...ended].reverse().map((r) => [r.workflowName, r])).values()];
-  const red = newest.filter((r) => !['success', 'neutral'].includes(r.conclusion ?? ''));
+  const { ended, failed: red, notRun } = await mainRuns(gh, repo);
+  if (!red.length && notRun.length) return { unread: notRun.map(didNotRun).join(' ') };
+  if (!ended) return { text: 'GitHub shows no run on main that has ended.' };
   if (!red.length) return { unread: 'the last runs on main are green again' };
   const parts = await logs(
     gh,

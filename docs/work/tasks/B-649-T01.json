@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-649-T01",
+  "parent": "B-649",
+  "title": "A run on main that never got a machine did not run: said so, started again once, no repair",
+  "goal": "The keeper asks for a repair of main only when something on it really failed",
+  "status": "implemented",
+  "acceptance": [
+    "test/main-did-not-run.test.ts, failing first: the words, one new start for each commit, none while a newer run waits, what really failed stays red, a repair already open ends by itself",
+    "2026-12-30, implemented (src/main-runs.ts, read by the keeper's look and by what a repair is told). Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/main-runs.ts",
+    "src/keeper.ts",
+    "src/keeper-readers.ts",
+    "src/keeper-evidence.ts",
+    "src/keeper-italian.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": []
+}

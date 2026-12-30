@@ -5,6 +5,14 @@
 export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ['the project keeper has it repaired', 'la fa riparare il custode del progetto'],
   ['CI on main is red.', 'La CI su main è rossa.'],
+  [
+    '{0} did not run on main at {1}: no machine took it.',
+    '{0} non è girato su main a {1}: nessun computer l’ha preso.',
+  ],
+  ['NERV starts it again once.', 'NERV lo fa ripartire una volta.'],
+  ['It was started again once already.', 'È già ripartito una volta.'],
+  ['A newer run waits.', 'Ne aspetta uno più nuovo.'],
+  ['NERV could not start it again: {0}.', 'NERV non è riuscito a farlo ripartire: {0}.'],
   ['No CI run on main has ended.', 'Nessuna esecuzione della CI su main è finita.'],
   ['Off: {0}.', 'Spento: {0}.'],
   ['the audit check', 'il controllo delle revisioni'],

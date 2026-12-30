@@ -16,6 +16,7 @@ import {
   idlePrReading,
   indexOld,
   indexUnread,
+  MAIN_RED,
   type ProjectReadings,
   type Reading,
 } from './keeper.ts';
@@ -31,6 +32,7 @@ import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
 import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
+import { mainRuns, startAgain } from './main-runs.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
@@ -118,6 +120,20 @@ async function realHours(clones: string, project: string, main: string): Promise
   const own = await inClone(clones, project, 'ls-tree', '--name-only', main, '--', REAL_HOURS);
   const said = own ? (JSON.parse(await inClone(clones, project, 'show', `${main}:${REAL_HOURS}`)) as object) : {};
   return hoursReading(lines, new Date(), 'through' in said ? String(said.through) : '');
+}
+
+/** B-649: main is red only when a job ran and failed; one that no machine took is started again, once. */
+async function redMain(red: Reading, gh: GhRun, project: string): Promise<Reading> {
+  if (!('found' in red) || !red.found.some((f) => f.what === MAIN_RED)) return red;
+  try {
+    const { failed, notRun, stopped } = await mainRuns(gh, project);
+    const again = await startAgain(gh, project, notRun);
+    if (failed.length) return red;
+    if (again) return { unread: again, over: true };
+    return stopped ? red : { found: [] };
+  } catch (e) {
+    return { unread: `GitHub did not answer: ${reason(e)}` };
+  }
 }
 
 /** What is found while somebody has it in hand. */
@@ -213,8 +229,10 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
             : 'The live index does not know this project.';
       // The clones are the index's own: as old as its last read.
       const old = p ? indexOld(p, now()) : silent;
+      const said = p ? healthReadings(p, now()) : indexUnread(silent);
       return {
-        ...(p ? healthReadings(p, now()) : indexUnread(silent)),
+        ...said,
+        ...(said['main-ci'] ? { 'main-ci': await redMain(said['main-ci'], gh, project) } : {}),
         ...(old ? cloneUnread(old) : await cloneReadings(clones, project)),
         'approvals-open': old
           ? { unread: old }
