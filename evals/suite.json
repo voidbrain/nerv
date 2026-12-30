@@ -184,7 +184,6 @@
     {
       "id": "browser-workshop-b",
       "files": [
-        "test/card-time.browser.mjs",
         "test/workshop-lines.browser.mjs",
         "test/workshop-list-layout.browser.mjs",
         "test/workshop-list-lines.browser.mjs",
@@ -198,11 +197,7 @@
         "test/workshop-queues-side.browser.mjs",
         "test/workshop-side-folds.browser.mjs",
         "test/workshop-side-sticky.browser.mjs",
-        "test/workshop-side-toggle.browser.mjs",
-        "test/workshop-timeline-goal.browser.mjs",
-        "test/workshop-chain.browser.mjs",
-        "test/workshop-columns.browser.mjs",
-        "test/terminal-scroll.browser.mjs"
+        "test/workshop-side-toggle.browser.mjs"
       ],
       "families": [
         "workshop-search",
@@ -211,7 +206,7 @@
         "accessibility",
         "coding-jobs"
       ],
-      "minimumTests": 33
+      "minimumTests": 27
     },
     {
       "id": "browser-workshop-c",
@@ -874,13 +869,18 @@
       "files": [
         "test/older-messages.browser.mjs",
         "test/sorties-panel.browser.mjs",
-        "test/fit-window.browser.mjs"
+        "test/fit-window.browser.mjs",
+        "test/card-time.browser.mjs",
+        "test/workshop-timeline-goal.browser.mjs",
+        "test/workshop-chain.browser.mjs",
+        "test/workshop-columns.browser.mjs",
+        "test/terminal-scroll.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 15
     },
     {
       "id": "script-plans",
