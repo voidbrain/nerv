@@ -1,3 +1,4 @@
+import type { MergeCheckApi } from './review-gate.ts';
 import type { ChatOptions } from './chat-options.ts';
 import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
@@ -84,10 +85,7 @@ export function withRemoteResults(reply: string, results: string[], lang: 'it' |
   if (unsure) return `${words.unsure}\n${results.join('\n')}\n\n${reply}`;
   return `${reply}\n\n${results.join('\n')}`;
 }
-/**
- * F-087-T16: a resume on the base with the printer. That base says in words what the printer confirmed; a refusal keeps
- * its reason; anything else may have reached the printer.
- */
+/** F-087-T16: a resume on the printer's base, in that base's words. A refusal keeps its reason. The rest may have run. */
 function resumeOutcomeText(base: string, result: Record<string, unknown>, language: 'it' | 'en'): string {
   const words = printerControlWords(language);
   const line = (result.result as { line?: unknown } | undefined)?.line;
@@ -236,7 +234,7 @@ export interface OwnerAction {
 
 export type ActReply = ActResult & { casperError?: string };
 
-export interface StoreApi extends ChatHistoryApi {
+export interface StoreApi extends ChatHistoryApi, MergeCheckApi {
   /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
@@ -420,7 +418,7 @@ export interface StoreApi extends ChatHistoryApi {
     patch: { title?: string; due?: string; kind?: string; end?: string | null },
   ): Reminder | undefined | null | Promise<Reminder | undefined | null>;
   cancel(id: string): boolean | Promise<boolean>;
-  /** B-170: the owner marked a delivered reminder done; false when it is not delivered, cancelled or unknown. */
+  /** B-170: the owner marked it done; false when it is not delivered, cancelled or unknown. */
   reminderDone?(id: string): boolean | Promise<boolean>;
   prWatch?(repo: string, prs: number[], ttlMs: number): string | Promise<string>;
   showList?(name: string): ListView | null | Promise<ListView | null>;

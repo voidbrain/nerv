@@ -110,6 +110,23 @@ export async function openReviewPrs(gh: GhRun, repo: string): Promise<ReviewPr[]
   }
 }
 
+/** One PR with what its reviews and comments say: the last 100 of these, each with its time. */
+export interface ReadPr extends ReviewPr {
+  state: string;
+  reviewDecision: string;
+  comments: unknown[];
+}
+const ONE = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) {
+  pullRequest(number: $number) { state reviewDecision ${FIELDS}
+    comments(last: 100) { nodes { author { login } authorAssociation body createdAt } } } } }`;
+
+export async function readReviewPr(gh: GhRun, repo: string, pr: number): Promise<ReadPr> {
+  const args = ['-f', `query=${ONE}`, '-F', `owner=${OWNER}`, '-F', `name=${repo}`, '-F', `number=${pr}`];
+  const raw = at(JSON.parse(await gh(['api', 'graphql', ...args])), 'data', 'repository', 'pullRequest') as Raw;
+  const comments = nodes(at(raw, 'comments', 'nodes'));
+  return { ...readPr(repo, raw), state: text(raw.state), reviewDecision: text(raw.reviewDecision), comments };
+}
+
 /** The commit a branch of ours was taken from, as GitHub works it out, and the whole diff since. */
 export const mergeBase = async (gh: GhRun, repo: string, base: string, head: string): Promise<string> => {
   const sha = (await gh(['api', `${compare(repo, base, head)}`, '--jq', '.merge_base_commit.sha'])).trim();

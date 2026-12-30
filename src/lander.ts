@@ -20,6 +20,7 @@ import { exitWords } from './lander-exit.ts';
 export { exitWords };
 import type { PrTarget } from './github-actions.ts';
 import { killChild } from './kill-child.ts';
+import type { MayLand } from './review-gate.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
@@ -131,10 +132,10 @@ export interface LanderDeps {
   /** `gh pr view --json` of a PR (tests pass a fake gh on PATH instead). */
   readPr?(repo: string, pr: number): unknown;
   /**
-   * B-441-T18: a PR's newest review verdict and the head it names, read again just before it lands. Only an APPROVE
-   * naming the row's head lets it land; anything else, a reader that throws included, keeps it out (fail closed).
+   * B-441-T18: whether a PR has the approval it needs, asked again just before it lands. Only an APPROVE of the row's
+   * head lets it land; anything else, a reader that throws included, keeps it out (fail closed).
    */
-  readVerdict?(repo: string, pr: number): Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null>;
+  readVerdict?(repo: string, pr: number): Promise<MayLand | null>;
   /**
    * F-191-T11: why a PR automatic landing asked for may not land any more, read again just before it lands (the switch,
    * its queue, its base), or null when it may; a reader that throws keeps it out.
@@ -456,13 +457,11 @@ export class Lander {
         reason =
           v === null
             ? 'no review verdict'
-            : v.verdict === 'CHANGES'
-              ? 'changes requested'
-              : v.head === null
-                ? 'the approval names no head'
-                : v.head !== r.head
-                  ? 'the approval names another head'
-                  : null;
+            : v.verdict !== 'APPROVE'
+              ? (v.why ?? 'changes requested')
+              : v.head !== r.head
+                ? `the approval names ${v.head ? 'another' : 'no'} head`
+                : null;
       } catch {
         reason = UNREAD;
         unread = true;

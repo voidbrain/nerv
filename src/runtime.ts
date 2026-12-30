@@ -207,7 +207,8 @@ import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperWatch } from './keeper-watch.ts';
 import { rounds, watchesHere } from './watch-rounds.ts';
-import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
+import type { LandingZoneReader, LandingZoneView } from './landing-zone.ts';
+import { landingReader } from './landing-reader.ts';
 import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
@@ -221,6 +222,7 @@ import {
 } from './queue-store.ts';
 import { OutsideAgents } from './outside-agents.ts';
 import { prWatchOf } from './pr-wait.ts';
+import { mayMergeOf } from './review-gate.ts';
 import { QueueSupervisor, verifyWiring, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
@@ -460,6 +462,7 @@ export class Runtime implements StoreApi {
     return (await this.nervous.call('reminders.done', { id })) as boolean;
   }
   prWatch = prWatchOf(this); // F-173-T07
+  mayMerge = mayMergeOf(this); // F-241-T06
   async showList(name: string) {
     return (await this.nervous.call('lists.show', { list: name })) as ReturnType<
       import('./lists.ts').ListStore['show']
@@ -1227,9 +1230,7 @@ export class Runtime implements StoreApi {
   prReviewClass = (repo: string, pr: number) => storedReviewClass(this.landingDb(), repo, pr);
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
   landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
-    // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
-    const own = () => readOwnLandings(this.landingDb());
-    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, own, this.prReviewClass);
+    this.landingTrains ??= landingReader(() => this.landingDb());
     return this.landingTrains.read(
       {
         allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
@@ -2355,8 +2356,7 @@ export class Runtime implements StoreApi {
       next: (queue) => this.queueNext(queue),
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
-      // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
-      // B-540: gh may take 30 s for each read (src/queue-land.ts), so the usual 5 s is too short; nothing waits on this.
+      // B-441-T12: over the open-PR limit, the lander lands the green PRs. B-540: gh may take 30 s for each read.
       landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }, 120_000) as Promise<LandGreenResult>,
       // F-185-T39: it reads GitHub, fetches and pushes, one PR at a time; nothing waits on this.
       openSweepPr: (repo) =>

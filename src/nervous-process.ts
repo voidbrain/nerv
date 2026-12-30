@@ -309,6 +309,8 @@ process.on('message', (value: unknown) => {
       case 'queue.landGreen':
         // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
         return inFixedWords(store.queueLandGreen(params.repo as string));
+      case 'landing.mayMerge':
+        return store.reviewGate.refusals(params.repo as string, params.prs as { pr: number; head: string }[]);
       case 'queue.openSweepPr':
         return inFixedWords(store.openSweepPr(params.repo as string));
       case 'queue.stopJob':
@@ -409,10 +411,8 @@ process.on('message', (value: unknown) => {
         return store.deliveryState(params.id as string);
       case 'deliveries.unread':
         return store.unreadDeliveries(params.ids as string[]);
-      case 'push.status': {
-        const subs = store.listPushSubscriptions();
-        return { subscribed: subs.length > 0, count: subs.length };
-      }
+      case 'push.status':
+        return { subscribed: store.listPushSubscriptions().length > 0, count: store.listPushSubscriptions().length };
       case 'inbox.list': {
         const p = store.inboxHistory(0, 50);
         if (p.next) throw new Error('Use inbox.history.');

@@ -224,3 +224,13 @@ export class PrReviews {
     return row.n ?? 0;
   }
 }
+
+/** B-472: whether NERV recorded an approval of a PR, read on another connection for the pages. */
+export function readByNerv(db: DatabaseSync | null, repo: string, pr: number): boolean {
+  if (!db) return false;
+  try {
+    return !!db.prepare("SELECT 1 FROM pr_reviews WHERE repo=? AND pr=? AND state='approved'").get(repo, pr);
+  } catch {
+    return false; // no PR thread was opened in this database yet: it has no such table
+  }
+}

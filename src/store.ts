@@ -107,15 +107,8 @@ import { ghPr, Lander } from './lander.ts';
 import { parsePrState } from './pr-state.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
 import { approvedPushes } from './auto-land.ts';
-import {
-  ghViewer,
-  landFailure,
-  landGreenPrs,
-  outsideLander,
-  readOpenPrList,
-  readPrVerdict,
-  type LandGreenResult,
-} from './queue-land.ts';
+import { reviewGateOf } from './review-gate.ts';
+import { landFailure, landGreenPrs, type LandGreenResult } from './queue-land.ts';
 import {
   CODING_JOB_TIMEOUT_MS,
   CodingJobs,
@@ -918,7 +911,7 @@ export class Store {
       dataDir: home,
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
-      readVerdict: readPrVerdict,
+      readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
       autoRefusal: (repo, pr, head) => this.autoLandRefusal(repo, pr, head),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
       proposeFollowup: (jobId, prompt) => this.proposeFollowupCard(jobId, prompt),
@@ -2390,15 +2383,15 @@ export class Store {
     fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url)),
   );
   private readonly flakeRerunner = new FlakeRerunner(this.knownFlakes);
+  /** F-241-T06: what says whether a pull request has the approval it needs, for every lander. */
+  readonly reviewGate = reviewGateOf(this);
   /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
     if (!lander) throw new Error("NERV's lander is not available on this base.");
     return landGreenPrs(repo, {
       lander,
-      list: readOpenPrList,
-      outside: outsideLander,
-      viewer: ghViewer,
+      ...this.reviewGate.landing,
       flakes: this.knownFlakes.flakes,
       aggregates: Object.keys(this.knownFlakes.aggregates),
       rerun: (target) => this.flakeRerunner.rerun(target),
@@ -2427,9 +2420,7 @@ export class Store {
       try {
         await landGreenPrs(repo, {
           lander,
-          list: readOpenPrList,
-          outside: outsideLander,
-          viewer: ghViewer,
+          ...this.reviewGate.landing,
           only: (g) => g.base === defaultBranch && mine.some((p) => p.pr === g.pr && p.heads.includes(g.head)),
         });
       } catch (e) {
