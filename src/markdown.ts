@@ -4,13 +4,16 @@ const escapeHtml = (s: string) =>
 /** http(s), mailto, or a target with no scheme at all (relative path or anchor). */
 const safeHref = (href: string) => /^(https?|mailto):/i.test(href) || !/^[^/?#]*:/.test(href);
 
-/** Inline markup on already escaped text: code, bold, italic and links with a safe target only. */
+/**
+ * Inline markup on already escaped text: code, bold, italic and links with a safe target only. The parts of a link have
+ * a longest length and no bracket in them, so a text made to be slow is not (B-647-T06).
+ */
 function inline(escaped: string): string {
   return escaped
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text: string, href: string) =>
+    .replace(/\[([^[\]]{1,1000})\]\(([^()\s]{1,2000})\)/g, (_, text: string, href: string) =>
       safeHref(href) ? `<a href="${href}" rel="noopener noreferrer">${text}</a>` : text,
     );
 }
@@ -58,7 +61,7 @@ export function renderMarkdown(source: string): string {
       out.push(`<p><strong>${text(summary[1])}</strong></p>`);
       continue;
     }
-    if (line.trim().startsWith('|') && /^\s*\|?\s*:?-{3,}/.test(src[i + 1] ?? '')) {
+    if (line.trim().startsWith('|') && /^\|?\s*:?-{3,}/.test((src[i + 1] ?? '').trim())) {
       flush();
       const head = cells(line);
       const body: string[] = [];

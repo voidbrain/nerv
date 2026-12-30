@@ -1,9 +1,22 @@
 import { inject, Injectable } from '@angular/core';
+import { truncateMiddle } from '@voidbrain/bricks/components';
 import type { FileLinked, LinkTarget } from '../../src/files-view.ts';
 import { filesProblem, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
+
+const MAX_NAME = 64;
+const WEB = /^https?:\/\//i;
+
+/** An address for a list: shortened in the middle, but where a web one leads always stands there in full. */
+export function linkName(address: string): string {
+  const url = WEB.test(address) ? URL.parse(address) : null;
+  if (!url) return truncateMiddle(address, MAX_NAME);
+  const { origin, href, host } = url;
+  const rest = url.username || url.password ? url.pathname : href.slice(href.indexOf(host) + host.length);
+  return origin + truncateMiddle(rest, Math.max(16, MAX_NAME - origin.length));
+}
 
 /** B-647-T06: opens an address of a terminal or of a page: a web one in a new tab, a file or folder in its window. */
 @Injectable({ providedIn: 'root' })
@@ -12,10 +25,14 @@ export class LinkFollow {
   private readonly t = inject(Language).t;
   private readonly opener = inject(TerminalOpener);
 
-  /** Only http and https, whatever the caller took it for: another kind could run something. */
+  /**
+   * Only http and https, whatever the caller took it for: another kind could run something. Nor one with a name before
+   * its host, which is there to pass for the host.
+   */
   web(address: string): string {
-    if (!/^https?:\/\//i.test(address)) return this.t().tmLinkKind.replace('{name}', () => address);
-    window.open(address, '_blank', 'noopener,noreferrer');
+    const url = WEB.test(address) ? URL.parse(address) : null;
+    if (!url || url.username || url.password) return this.t().tmLinkKind.replace('{name}', () => linkName(address));
+    window.open(url.href, '_blank', 'noopener,noreferrer');
     return '';
   }
 

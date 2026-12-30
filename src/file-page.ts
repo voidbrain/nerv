@@ -1,8 +1,8 @@
 /**
  * B-647-T06: an HTML file of this Mac shown as a page, in a frame of the file window. It may be anyone's: a program wrote
  * it. So it is served with a policy of its own, on an address that opens once:
- * - `sandbox allow-scripts`: its scripts run in an origin of their own, so NERV's storage, cookies and pages are not
- *   theirs, and it opens no window, form or dialog. In the header, so it holds without the frame too;
+ * - `sandbox`: it runs no script, sends no form, opens no window and has an origin of its own. In the header, so it
+ *   holds without the frame too. No policy keeps a script from the network: Chromium sends over WebRTC whatever it says;
  * - nothing from the network: no request, picture, font, frame or form but what stands in the file itself;
  * - only NERV's own pages may frame it, and NERV's own policy keeps the frame from going to another site.
  * The text is what src/files.ts gives the page for the same file, its secrets hidden.
@@ -12,9 +12,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const FILE_PAGE_PATH = '/api/files/page';
 export const FILE_PAGE_POLICY = [
-  'sandbox allow-scripts',
+  'sandbox',
   "default-src 'none'",
-  "script-src 'unsafe-inline'",
   "style-src 'unsafe-inline'",
   'img-src data: blob:',
   'font-src data:',
@@ -22,7 +21,6 @@ export const FILE_PAGE_POLICY = [
   "form-action 'none'",
   "base-uri 'none'",
   "frame-ancestors 'self'",
-  "webrtc 'block'",
 ].join('; ');
 
 /** The frame asks at once; an address that nobody asked for is no use later. */

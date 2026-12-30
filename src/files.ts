@@ -143,6 +143,13 @@ export function placePath(roots: FileRoots, place: string): string {
   return project.path;
 }
 
+/** Where a missing path would be: the real path of the nearest folder that is there, and the rest. */
+async function nearest(path: string): Promise<string> {
+  const up = dirname(path);
+  if (up === path) return path;
+  return join(await realpath(up).catch(() => nearest(up)), basename(path));
+}
+
 /** The real path of what the page asks for, when it may be shown. */
 export async function resolved(
   roots: FileRoots,
@@ -154,7 +161,12 @@ export async function resolved(
   const at = join(await realpath(placePath(roots, place)), path);
   // Before it is looked for: whether something closed is there is not told either.
   if (!may(at)) throw new FilesRefused('not-shown');
-  const found = await realpath(at);
+  const found = await realpath(at).catch(async (e: unknown) => {
+    // Nor what is missing in a closed folder that a linked one leads to.
+    const there = await nearest(at);
+    if (!may(there)) throw new FilesRefused('not-shown');
+    throw e;
+  });
   if (!may(found)) throw new FilesRefused('not-shown');
   return { path: found, k };
 }

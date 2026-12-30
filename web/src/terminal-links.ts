@@ -1,10 +1,8 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { BxButton, BxMenu, truncateMiddle } from '@voidbrain/bricks/components';
+import { BxButton, BxMenu } from '@voidbrain/bricks/components';
 import type { TerminalLink } from '@voidbrain/bricks/terminal';
 import { Language } from './language.ts';
-import { LinkFollow } from './link-follow.ts';
-
-const MAX_NAME = 64;
+import { LinkFollow, linkName } from './link-follow.ts';
 
 /**
  * B-647-T06: opens the paths and web addresses of a terminal: the one pressed on the screen (`follow`), or one picked
@@ -50,7 +48,7 @@ export class TerminalLinks {
   protected readonly open = signal(false);
   protected readonly links = signal<readonly TerminalLink[]>([]);
   protected readonly items = computed(() =>
-    this.links().map(({ text }, i) => ({ value: String(i), label: truncateMiddle(text, MAX_NAME) })),
+    this.links().map(({ text }, i) => ({ value: String(i), label: linkName(text) })),
   );
   /** Why the last one did not open. */
   protected readonly said = signal('');

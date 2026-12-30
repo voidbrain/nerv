@@ -14,8 +14,8 @@ const AGAIN_MS = 2000;
 
 /**
  * B-647-T06: a file shown as what it is: Markdown as a page (the renderer of the step panel), a picture, and an HTML file
- * in a frame of its own. That one may do nothing here: the frame has no origin of NERV's, and the base serves it with a
- * policy without network (src/file-page.ts).
+ * in a frame of its own. That one may do nothing here: the frame runs no script and has no origin of NERV's, and the base
+ * serves it with a policy without network (src/file-page.ts).
  */
 @Component({
   selector: 'nerv-file-page',
