@@ -104,32 +104,32 @@ test('F-258-T10: it prints first and changes nothing without --write', (t) => {
   assert.match(italian.stdout, /Non è stato scritto nulla/);
 });
 
-test('F-258-T10: --write keeps what was known, says why nothing is known, and restores the first estimate', (t) => {
+test('F-258-T10: --write fills only what was measured, by its working time, and brings the first estimate back', (t) => {
   const w = world(t);
   w.put('B-001-T02', 'closed', { agentHours: 0 }, [{ pr: 3 }]);
   w.git('commit', '-qam', 'x');
-  const before = w.read('B-001-T03');
   const ran = w.run('--write');
   assert.equal(ran.status, 0, ran.stderr);
   const built = w.read('B-001-T01').effort;
-  assert.equal(built.actualAgentHours, 2.25, 'in quarter hours, as the records ask');
+  assert.equal(built.actualAgentHours, 0.25, 'in quarter hours, never under one');
   assert.equal(built.actualSource, 'measured');
   assert.equal(built.baselineAgentHours, 2);
   assert.match(built.basis, /working time 0\.2 h; from start to merge 2\.17 h/);
-  for (const [id, why] of [
-    ['B-001-T02', /No actual: .*outside the queues/],
-    ['B-001-T06', /No actual: .*only closed/],
-  ]) {
-    const { effort } = w.read(String(id));
-    assert.match(effort.basis, /** @type {RegExp} */ (why));
-    assert.ok(!('actualAgentHours' in effort) && !('actualSource' in effort), 'not known is not 0');
-  }
-  assert.deepEqual(w.read('B-001-T03'), before);
-  assert.doesNotMatch(w.read('B-001-T04').effort.basis, /No actual/, 'closed before NERV kept its jobs');
-  assert.ok(!('actualAgentHours' in w.read('B-001-T05').effort), 'an open step');
+  const changed = String(w.git('status', '--porcelain', '-uall'))
+    .trim()
+    .split('\n');
+  assert.deepEqual(
+    changed.map((l) => l.trim().split(' ').at(-1)),
+    ['docs/work/tasks/B-001-T01.json', 'docs/work/real-hours.json'],
+    'no file of a step whose hours are not known',
+  );
+  const why = JSON.parse(readFileSync(join(w.repo, 'docs/work/real-hours.json'), 'utf8'));
+  assert.equal(why.measured, 1);
+  assert.deepEqual(why.unknown, { outside: 1, 'no-build': 1 });
+  assert.match(why.through, /^\d{4}-\d{2}-\d{2}$/);
   const once = String(w.git('diff'));
   assert.equal(w.run('--write').status, 0);
-  assert.equal(String(w.git('diff')), once, 'a second run changes nothing');
+  assert.equal(String(w.git('diff')), once, 'a second run changes no step');
 });
 
 test('F-258-T10: one job whose pull request holds another step too is of several steps', (t) => {
@@ -151,7 +151,8 @@ test('F-258-T10: a folder or a database that cannot be read ends with its reason
   }
 });
 
-test('F-258-T10: the command has its name in package.json', () => {
+test('F-258-T10: the commands have their names in package.json', () => {
   const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(scripts['estimate:actuals'], 'node tools/estimate-actuals.mjs');
+  assert.equal(scripts['estimate:proposal'], 'node tools/estimate-proposal.mjs');
 });
