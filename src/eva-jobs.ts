@@ -6,6 +6,7 @@ import type { Ledger } from './ledger.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Eva03JobResult, Eva03LedgerEvent } from './eva-runner.ts';
 import { formatDate } from './dates.ts';
+import { MAX_CODING_JOBS } from './job-rules.ts';
 import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 
 /**
@@ -232,6 +233,15 @@ export function lockHolders(db: DatabaseSync, key: string): EvaReceipt[] {
   return rows.map(toReceipt);
 }
 
+/** F-239-T06: the coding jobs that hold a place, in every repository together (running, or uncertain and not reconciled). */
+export function codingJobCount(db: DatabaseSync): number {
+  const states = HOLDS_LOCK.map(() => '?').join(',');
+  const row = db
+    .prepare(`SELECT COUNT(*) AS n FROM eva_jobs WHERE lock_key LIKE 'coding:%' AND state IN (${states})`)
+    .get(...HOLDS_LOCK) as { n: number };
+  return row.n;
+}
+
 /** B-436-T11: this process's start time never changes, and asking `ps` for it holds every answer: once is enough. */
 let ownStart: string | null | undefined;
 const ownStarted = () => (ownStart ??= processStarted(process.pid)) ?? '';
@@ -277,7 +287,19 @@ export class EvaJobs {
       if (drain) throw new EvaDrainingError(drain);
       const seen = this.receipt(job.id);
       if (seen) throw new EvaReplayError(seen);
-      const holder = lockHolders(this.db, job.key)[0];
+      // F-239-T06: a coding job in a free repository is compared too when five run over all of them.
+      const crowded = job.key.startsWith('coding:') && codingJobCount(this.db) >= MAX_CODING_JOBS;
+      const holder =
+        lockHolders(this.db, job.key)[0] ??
+        (crowded
+          ? (
+              this.db
+                .prepare(
+                  `SELECT * FROM eva_jobs WHERE lock_key LIKE 'coding:%' AND state IN ('running','uncertain') ORDER BY started LIMIT 1`,
+                )
+                .all() as unknown as Row[]
+            ).map(toReceipt)[0]
+          : undefined);
       const why = holder && beside?.();
       if (holder && why !== null) throw new EvaLockedError(holder, why);
       this.db
