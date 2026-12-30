@@ -318,19 +318,28 @@ export function movedLine(
   stall: Pick<Stall, 'key' | 'kind' | 'night'> & { since: string },
   language: DateLanguage,
   { now, timeZone }: { now: Date; timeZone: string },
+  /** F-185-T51: the job that started, named; an idle stall is told moving again only for one. */
+  job?: string,
 ): string {
   const it = language === 'it';
   const when = nearWhen(Date.parse(stall.since), now.getTime(), language, { timeZone });
   if (stall.key.startsWith('idle:queue:')) {
     const q = stall.key.slice('idle:queue:'.length);
-    return it
-      ? `${queueName(Number(q))} è di nuovo al lavoro (nessun job da ${when}).`
-      : `${queueName(Number(q))} runs again (none since ${when}).`;
+    const name = queueName(Number(q));
+    if (job)
+      return it
+        ? `${name} è di nuovo al lavoro: ${job} è partito (nessun job da ${when}).`
+        : `${name} runs again: ${job} started (none since ${when}).`;
+    return it ? `${name} è di nuovo al lavoro (nessun job da ${when}).` : `${name} runs again (none since ${when}).`;
   }
   if (stall.kind === 'update')
     return it
       ? `L'aggiornamento di NERV non è più incerto (lo era da ${when}).`
       : `NERV's self-update is settled (uncertain since ${when}).`;
+  if (stall.kind === 'idle' && job)
+    return it
+      ? `Un agente è di nuovo al lavoro: ${job} è partito (nessuno da ${when}).`
+      : `An agent runs again: ${job} started (none since ${when}).`;
   if (stall.kind === 'idle')
     return it ? `Un agente è di nuovo al lavoro (nessuno da ${when}).` : `An agent runs again (none since ${when}).`;
   if (stall.night) return it ? `La coda notturna di ${when} è partita.` : `The night queue of ${when} started.`;

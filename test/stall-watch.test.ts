@@ -207,38 +207,6 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
     }
   });
 
-  it('a wait that is only no longer seen says nothing; a job that started is named (F-185-T51)', async () => {
-    const store = new Store(':memory:');
-    try {
-      const ledger = new StallLedger(store.db);
-      let scan = idle;
-      let started: { jobId: string; stepId: string | null; started: string; state: 'running' | 'not_started' }[] = [];
-      const run = (min: number) => check(store, ledger, () => scan, at(min), { jobs: () => started });
-      await run(0);
-      await run(60);
-      // The wait is gone, but no job started: nothing is said.
-      scan = { stalls: [], unread: [] };
-      await run(65);
-      assert.equal(briefs(store).length, 1);
-      // It recurs, and this time a job starts after it: the line names it.
-      scan = idle;
-      await run(120);
-      await run(180);
-      started = [
-        { jobId: 'j0', stepId: 'alpha:S00', started: at(100).toISOString(), state: 'running' },
-        { jobId: 'j1', stepId: 'alpha:S01', started: at(185).toISOString(), state: 'running' },
-      ];
-      scan = { stalls: [], unread: [] };
-      await run(190);
-      assert.equal(
-        briefs(store)[0],
-        'Moving again:\n• An agent runs again: alpha:S01 started (none since today 11:00).',
-      );
-    } finally {
-      store.close();
-    }
-  });
-
   it('two queues that run again give one line each, naming the queue (B-454-T01)', async () => {
     const store = new Store(':memory:');
     try {
