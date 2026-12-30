@@ -319,6 +319,25 @@ else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).hr
     }
   });
 
+  it('says in the owner’s language, reason included, what is on his list', async () => {
+    const red = { statusCheckRollup: [{ name: 'build', status: 'COMPLETED', conclusion: 'FAILURE' }] };
+    list([pr(1, { ...red, headRefName: 'fix/a' })], true);
+    config({ language: 'it' });
+    const said: string[] = [];
+    await pass((store) => {
+      new LandingRounds(store.db).sendBack(
+        'alpha',
+        1,
+        sha(1),
+        'red',
+        () => false,
+        new Date(Date.now() - 2 * 86_400_000),
+      );
+      store.addBrief = ((message: string) => said.push(message)) as never;
+    });
+    assert.deepEqual(said, ['alpha#1 non viene integrata ed è nella tua lista: controllo fallito: build.']);
+  });
+
   it('asks for a derived closing that changes the backlog only, and writes the round of every project', async () => {
     const closing = { headRefName: 'bot/close-steps-2026-12-30', files: ['docs/work/tasks/F-001-T01.json'] };
     list([pr(5, closing), pr(6, { ...closing, files: ['docs/work/tasks/F-001-T02.json', 'src/a.ts'] })], true);
