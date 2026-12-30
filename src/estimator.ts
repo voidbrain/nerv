@@ -78,7 +78,7 @@ export class Estimator {
 }
 
 /** A project the owner reads of. */
-const toSay = (p: WeekRun['projects'][number]) => Boolean(p.pr || p.doubt || p.taken);
+const toSay = (p: WeekRun['projects'][number]) => Boolean(p.pr || p.doubt || p.taken || p.waiting?.length);
 
 const WORDS = {
   en: {
@@ -90,11 +90,12 @@ const WORDS = {
       '{n} steps in work were left as they are; next week takes them.',
     ],
     age: 'The copies of the projects it was made from were at most {n} h old.',
+    waiting: 'More hours than planned, left out; they wait for you to say yes or no:',
+    rise: '{id}: {from} h to {to} h',
     doubt: {
       index: 'Not written: the live index does not serve the hours before yet.',
       samples: 'Not written: too few closed steps with real hours.',
       first: 'Not written: the first time, a person starts it.',
-      rise: 'Not written: a step would get more hours than it was planned with.',
       much: 'Not written: more than a quarter of its hours would change.',
       open: 'Not written: the last pull request is still open ({why}).',
       off: 'Not written: the new hours were switched off meanwhile.',
@@ -111,11 +112,12 @@ const WORDS = {
       '{n} passi in corso sono rimasti com’erano; li prende la prossima settimana.',
     ],
     age: 'Le copie dei progetti da cui è fatta avevano al massimo {n} h.',
+    waiting: 'Più ore del previsto, lasciate fuori; attendono il tuo sì o no:',
+    rise: '{id}: da {from} h a {to} h',
     doubt: {
       index: 'Non scritte: l’indice non dà ancora le ore di prima.',
       samples: 'Non scritte: troppo pochi passi chiusi con le ore vere.',
       first: 'Non scritte: la prima volta la avvia una persona.',
-      rise: 'Non scritte: un passo avrebbe più ore di quelle pianificate.',
       much: 'Non scritte: cambierebbe più di un quarto delle ore.',
       open: 'Non scritte: l’ultima pull request è ancora aperta ({why}).',
       off: 'Non scritte: le ore nuove sono state spente nel frattempo.',
@@ -135,6 +137,14 @@ export function weekText(run: WeekRun, language: 'en' | 'it'): string {
       ...(p.pr ? [w.pr.replace('{pr}', String(p.pr))] : []),
       ...(p.taken ? [w.taken[p.taken === 1 ? 0 : 1].replace('{n}', String(p.taken))] : []),
       ...(p.doubt ? [w.doubt[p.doubt].replace('{why}', p.why ?? '')] : []),
+      ...(p.waiting?.length
+        ? [
+            w.waiting,
+            p.waiting
+              .map((r) => w.rise.replace('{id}', r.id).replace('{from}', String(r.from)).replace('{to}', String(r.to)))
+              .join('; ') + '.',
+          ]
+        : []),
     ].join(' ');
   const whole = notWhole(run);
   const age = oldestHours(run);

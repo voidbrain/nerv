@@ -24,6 +24,8 @@ export interface WeekRun {
     pr: number | null;
     /** Steps left as they are because somebody is on them. */
     taken: number;
+    /** Rises left out because they wait for the owner, each with its hours before and after; runs kept before F-258-T11 have none. */
+    waiting?: { id: string; from: number; to: number }[];
   }[];
   /** The projects not finished yet, one whose pull request was just opened among them: none, unless the run was cut off. */
   todo: string[];

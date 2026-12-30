@@ -229,7 +229,9 @@ it('F-258-T10: more hours than before wait for the owner', (t) => {
   const ran = w.run('--save', w.saved);
   assert.match(ran.stdout, /for the owner/i);
   const review = w.review({ largest: { relay: [4, 5] } });
-  assert.equal(w.write('relay', '--review', review).status, 0);
+  const left = w.write('relay', '--review', review);
+  assert.equal(left.status, 0);
+  assert.match(left.stdout, /B-002-T01: 4 h to 5/, 'the rise is named');
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 4);
   w.write('relay', '--review', review, '--owner-said-yes');
   assert.equal(w.read('relay', 'B-002-T01').effort.agentHours, 5);
@@ -287,6 +289,25 @@ it('F-258-T10: the limit measures what is written: a rise that waits for the own
   assert.equal(w.read('relay', 'F-009-T01').effort.agentHours, 1);
   const kept = w.kept('relay');
   assert.deepEqual([kept.before, kept.after, kept.less, kept.more], [6, 3, 3, 0]);
+});
+
+it('F-258-T11: a rise left out is named with its hours before and after, in what is kept and what is said', (t) => {
+  const w = world(t);
+  risesBesideCuts(w);
+  w.run('--save', w.saved);
+  const ran = w.write('relay', '--review', w.review({ largest: { relay: [6, 3] } }));
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /F-009-T01: 1 h to \d/);
+  assert.match(ran.stdout, /F-009-T02/);
+  const { waiting } = w.kept('relay');
+  assert.deepEqual(
+    waiting.map((/** @type {any} */ x) => [x.id, x.from]),
+    [
+      ['F-009-T01', 1],
+      ['F-009-T02', 1],
+    ],
+  );
+  assert.ok(waiting.every((/** @type {any} */ x) => x.to > x.from));
 });
 
 it('F-258-T10: with the yes of the owner cuts and rises are both counted, never one against the other', (t) => {

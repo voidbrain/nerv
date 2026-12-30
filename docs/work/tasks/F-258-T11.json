@@ -17,7 +17,7 @@
   "id": "F-258-T11",
   "title": "A rise of hours that waits for the owner is told to them",
   "goal": "Estimates follow the real hours upwards too, not only downwards",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by a fresh reader, 2026-12-30: a rise that waits is left out and nobody hears of it, so only cuts would land. Before the first real write of hours (F-258-T10)",
     "The kept review names each rise that was left out, with its hours before and after",
@@ -38,7 +38,8 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-30. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "agentHours": 0.25,
+    "estimateAgentHours": 1.5
   },
   "prs": [
     {
@@ -52,6 +53,10 @@
     {
       "pr": 3161,
       "note": "recorded"
+    },
+    {
+      "pr": 3185,
+      "note": "opened by NERV from coding/f-258-t11-4137c80e"
     }
   ]
 }
