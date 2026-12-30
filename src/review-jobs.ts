@@ -235,7 +235,11 @@ export class ReviewJobs {
     if (kind === 'none') {
       // Nobody reads records alone: the draft of a job that changed no more is ready as it is.
       const ready = pr.draft && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT);
-      if (ready && !(await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr)))) await this.mark(pr, false);
+      if (!ready || (await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr)))) return;
+      // A job opens its draft as one: somebody who made it a draft again holds it.
+      const events = `repos/voidbrain/${pr.repo}/issues/${pr.pr}/events?per_page=100`;
+      const drafted = '.[] | select(.event == "convert_to_draft") | .id';
+      if (!(await this.deps.gh(['api', '--paginate', events, '--jq', drafted])).trim()) await this.mark(pr, false);
       return;
     }
     const rows = reviews.of(pr.repo, pr.pr);
@@ -297,10 +301,11 @@ export class ReviewJobs {
     reviews.notes(row.id, owner);
     const wanted = owner !== null || (!approved && row.class !== 'quick');
     // Ready on an approval of its newest commit, a draft again when changes are asked. A PR that is not a job's is its
-    // author's to mark. One whose step's record does not fit stays a draft until the keeper's repair takes its place.
-    if (newest && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT) && pr.draft !== wanted)
-      await this.mark(pr, wanted);
-    if (!this.stopped && !owner) reviews.mark(row.id, 'shown', this.now());
+    // author's to mark. One whose step's record does not fit stays a draft until it does, or a repair takes its place.
+    const misfit = newest && JOB_BRANCH.test(pr.branch) && pr.body.includes(MISFIT);
+    if (newest && JOB_BRANCH.test(pr.branch) && !misfit && pr.draft !== wanted) await this.mark(pr, wanted);
+    // Until its text is corrected each look asks again.
+    if (!this.stopped && !owner && !(misfit && approved)) reviews.mark(row.id, 'shown', this.now());
   }
 
   /** The owner hears once of each review that is late or failed, and of many at once in one message. */

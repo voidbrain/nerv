@@ -2,7 +2,8 @@
  * F-256-T13: what a repair is told of its finding, read by NERV itself: why a pull request does not land, with the points of its
  * review and the end of its failed log; the end of main's failed log; the package to update and its version. The job gets
  * no permission for it. All of it is data from outside: secrets are hidden, each part has its length, and what cannot be
- * handed over in full starts no job. A security finding is never written where a job could repeat it: it is the owner's.
+ * handed over in full starts no job, nor does a pull request with no defect. A security finding is never written where a job
+ * could repeat it: it is the owner's.
  */
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
@@ -173,6 +174,7 @@ async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string
       [...runs].map(([id, name]) => ({ id, name })),
     )),
   );
+  if (parts.length === 1) return { held: 'nothing is wrong with it that a job could mend' };
   // A change of what is guarded, or one that says so itself, can touch a weakness.
   const guarded = review?.class === 'security' || (files.length > 0 && prReviewClass(files) === 'security');
   return { text: parts.join('\n\n'), delicate: guarded || !neutralText(`${title}\n${body}`) };

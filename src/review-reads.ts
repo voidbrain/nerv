@@ -239,7 +239,7 @@ export const onlyBaseMergedAfter = (pr: Pick<ReviewPr, 'commits' | 'head' | 'bas
 
 /**
  * The models that built a PR: those of NERV's own runs of its branch, and the ones its commits and its text name. A PR
- * of an agent that names none counts as built by the model most agents here run on.
+ * of an agent with a commit that names none counts as built by the model most agents here run on, too.
  */
 export function buildersOf(
   pr: Pick<ReviewPr, 'commits' | 'cut' | 'body' | 'author'>,
@@ -247,16 +247,24 @@ export function buildersOf(
 ): string[] {
   const found = new Set<string>();
   const add = (words: string) => {
-    for (const m of words.matchAll(/\bclaude[ -](opus|sonnet|haiku|fable)[ -](\d+)[.-](\d{1,2})(?!\d)/gi))
+    let named = false;
+    for (const m of words.matchAll(/\bclaude[ -](opus|sonnet|haiku|fable)[ -](\d+)[.-](\d{1,2})(?!\d)/gi)) {
       found.add(`claude-${m[1]!.toLowerCase()}-${m[2]}-${m[3]}`);
-    for (const m of words.matchAll(/\b(?:gpt|gemini)-[a-z0-9.-]*[a-z0-9]/gi)) found.add(m[0].toLowerCase());
+      named = true;
+    }
+    for (const m of words.matchAll(/\b(?:gpt|gemini)-[a-z0-9.-]*[a-z0-9]/gi)) {
+      found.add(m[0].toLowerCase());
+      named = true;
+    }
+    return named;
   };
   for (const model of ran) if (model) add(model);
-  for (const c of pr.commits) for (const words of [c.message, c.by]) add(words);
+  const unnamed = pr.commits.filter((c) => !add(`${c.message}\n${c.by}`)).length > 0;
   add(/^Acted by:.*$/m.exec(pr.body)?.[0] ?? '');
-  if (pr.cut) found.add(DEFAULT_OPUS); // commits nobody read here
-  if (found.size) return [...found].sort();
-  return /^dependabot(?:\[bot\])?$/.test(pr.author) ? ['dependabot'] : [DEFAULT_OPUS];
+  if (!pr.cut && !found.size && /^dependabot(?:\[bot\])?$/.test(pr.author)) return ['dependabot'];
+  // Commits that name no model, or that nobody read here.
+  if (unnamed || pr.cut || !found.size) found.add(DEFAULT_OPUS);
+  return [...found].sort();
 }
 
 /** The models a reader may run on, best first: strong for behaviour and security, the middle one for mechanical changes. */

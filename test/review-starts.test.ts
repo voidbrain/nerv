@@ -114,7 +114,13 @@ describe('switched off while a reader is at work', () => {
 
 it('the harness is read as a sensitive change, its records too, by a strong model that did not build it', async () => {
   const w = world(
-    [{ ...jobs(1)[0]!, files: ['docs/work/records/F-001.md'], body: 'Acted by: claude claude-opus-5-5' }],
+    [
+      {
+        ...jobs(1)[0]!,
+        files: ['docs/work/records/F-001.md'],
+        commits: [{ oid: jobs(1)[0]!.head, message: 'A change\n\nCo-Authored-By: Claude Opus 5.5' }],
+      },
+    ],
     {
       repos: () => [{ id: 'project-harness', localPath: '/harness' }],
     },
