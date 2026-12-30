@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { ROLES } from '../src/keeper-duties.ts';
 import { roleState, readRoleTimes } from '../src/role-times.ts';
+import { roleLine, roleStalls } from '../src/role-stalls.ts';
 import type { Note } from '../src/research-round.ts';
 import { noteText, RESEARCH_OFF, Researcher, ResearchStore } from '../src/researcher.ts';
 import { Schedules } from '../src/schedules.ts';
@@ -208,4 +209,50 @@ test('the note says outcome, source, day and licence, in English and Italian', (
   for (const part of ['Vale un passo', '20 dic', 'GPL-3.0: solo idee'])
     assert.ok(it.includes(part), `${part} in ${it}`);
   assert.doesNotMatch(en + it, /[A-Z]-\d{3}/);
+});
+
+test('a day counts by the note it left: a start and an end alone are not proven, one with no end is stuck', async () => {
+  const r = researcher();
+  r.settings.on = true;
+  await r.day(START);
+  await r.day(after(1));
+  assert.equal(r.state(after(1)).shown, 'done');
+  // Both projects have their note, and none is due: a day without a round is in order.
+  await r.day(after(2));
+  await r.day(after(3));
+  assert.equal(r.rounds.length, 2);
+  assert.equal(r.state(after(3)).shown, 'done');
+  // Its run says done, and the note is not there.
+  r.db.exec('DELETE FROM research_rounds');
+  assert.equal(r.state(after(3)).shown, 'unproven');
+  // A round in which GitHub showed nothing at all proves nothing.
+  const empty = researcher(async (p) => note(p, { finds: [], looked: [], known: 0, tokens: 0 }));
+  empty.settings.on = true;
+  await empty.day(START);
+  await empty.day(after(1));
+  assert.equal(empty.state(after(1)).shown, 'unproven');
+  // A project that was due and got no round.
+  await r.day(after(4));
+  r.db.exec("UPDATE schedule_runs SET state='done'");
+  r.db.prepare('UPDATE research_rounds SET at=?').run(after(-40).toISOString());
+  assert.equal(r.state(after(4)).shown, 'unproven');
+  // It hangs.
+  r.db.exec("UPDATE schedule_runs SET state='pending' WHERE created=(SELECT max(created) FROM schedule_runs)");
+  assert.equal(r.state(new Date(after(4).getTime() + 2 * 3_600_000)).shown, 'stuck');
+});
+
+test('the owner is told when it is late, stuck, not proven or failed, and not when he switched it off', async () => {
+  const r = researcher(async () => Promise.reject(new Error('GitHub did not answer')));
+  const told = (now: Date) =>
+    roleStalls({ roles: { researcher: readRoleTimes(r.db, { now, ...FACTS }).roles['researcher']! }, duties: {} });
+  await r.day(START);
+  assert.deepEqual(told(START), []);
+  r.settings.on = true;
+  await r.day(START);
+  await r.day(after(1));
+  const [stall] = told(after(1));
+  assert.deepEqual([stall?.what, stall?.since], [['researcher', 'failed'], after(1).toISOString()]);
+  assert.equal(roleLine(stall!.what, '31 Dec', 'en'), 'Researcher: its last run failed, since 31 Dec.');
+  assert.equal(roleLine(stall!.what, '31 dic', 'it'), 'Ricercatore: l’ultimo giro non è riuscito, da 31 dic.');
+  assert.deepEqual(told(after(4))[0]?.what, ['researcher', 'late']);
 });
