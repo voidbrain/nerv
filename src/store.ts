@@ -105,6 +105,7 @@ import {
 import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
+import { KeeperStore } from './keeper.ts';
 import { Lander } from './lander.ts';
 import { LandingService } from './landing-service.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
@@ -1153,6 +1154,7 @@ export class Store {
     this.cooking = createCookingStoreSlice(this.db);
     this.watch = new Watch(this.db, this.ledger);
     this.db.exec(STALL_NOTICES_SCHEMA);
+    new KeeperStore(this.db); // its tables, before the roles that keep their readings there start (B-444-T11)
     this.policySource = scrolls.source;
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS worker_legacy_outbox(id TEXT PRIMARY KEY,state TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_cancels(id TEXT PRIMARY KEY,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_attempts(id TEXT PRIMARY KEY,attempted TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_reconciliations(id TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL)',

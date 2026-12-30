@@ -161,6 +161,10 @@ F-249-T02 (47 to 50) and B-536-T02 (52) gave these the level of the closest noti
 | 58 | A session paused at its limit was not taken up after the reset | "The session … did not go on" | `session-pauses.ts` | **important** | it waits for the owner |
 | 59 | A finished job's Open PR card could not be proposed | "Its Open PR card could not be proposed…" | `job-pr.ts` | as 38 | a kind of 38 |
 | 60 | The nightly copy or clean-up failed, or works again | the texts of 15 and 17 | `nightly-store.ts` | as 15 and 17 | the sender of 15 and 17 since the nightly work moved there |
+| 61 | A pull request that comes on the owner's list, or all of one day in one notice (F-192-T06) | "alpha#12 does not land and is on your list: …" | `landing-service.ts` | info | an outcome, as 44 |
+| 62 | A review: its findings, one kept from the page, late or failed three times, the day's tokens used up (F-192-T04) | "The review of alpha#12 is late…" | `review-jobs.ts`, `review-start.ts` | **important** when somebody must act; info for a review that only says so | as 43: nothing lands without a review |
+| 63 | An update of an app or a service: one that waits for the owner's word (F-256-T18) | "… Update it, or allow its updates, in Health." | `updater-start.ts` | info | as 20, one for all |
+| 64 | An update that did not work or did not start, or was put back (F-256-T18); the result of NERV's own | "The update of … to abc1234 did not work…" | `updater-start.ts` | **important** | something is broken |
 
 Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
 38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53, 56. Debug: 21, 22, 32, 33, 41, 42, 46.

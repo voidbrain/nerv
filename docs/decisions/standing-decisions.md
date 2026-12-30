@@ -15,7 +15,7 @@ This page tells what was decided. It gives no permission by itself: an agent doe
 | 2026-12-29 | **Bricks first.** An interface is made of Bricks' parts; what is missing is added there. Parts built by hand only become fewer | All projects with an interface | `tools/check-conventions.mjs` |
 | 2026-12-29 | **One heavy run at a time** on a machine: tests, builds and browser runs wait in one line | Each machine | `tools/heavy.mjs`, `tools/guard.mjs` |
 | 2026-12-25 | **What is green and reviewed is merged without asking**, through the lander, and reported afterwards. Not covered: the work of other people and bots, history rewrites, settings of a repository | All projects | `tools/merge-when-green.mjs`, F-192-T06 |
-| 2026-12-30 | **The pull requests that close finished steps are merged** once green, when they touch only the backlog | All projects | F-192-T06 |
-| 2026-12-25 | **NERV and our own apps are updated without asking**, at a quiet moment. An update that would end a terminal, an agent or a job waits and says so | Each machine | F-256-T18 |
+| 2026-12-30 | **The pull requests that close finished steps are merged** once green, when they touch only the backlog | All projects | `test/landing-duty.test.ts`, F-192-T06 |
+| 2026-12-25 | **NERV and our own apps are updated without asking**, at a quiet moment. An update that would end a terminal, an agent or a job waits and says so | Each machine | `test/updater-role.test.ts`, `test/drain-lander-reviews.test.ts`, F-256-T18 |
 | 2026-12-26 | **One question, once.** Work goes on meanwhile. A finding is looked up first and comes to the owner only for money, taste or risk | All projects | F-256-T13 |
 | 2026-12-27 | **Nobody writes in the owner's name.** A message an agent sends is signed as the agent's | NERV | F-256-T23 |

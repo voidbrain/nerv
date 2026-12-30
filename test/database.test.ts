@@ -595,11 +595,8 @@ test('F-174-T86: each column whose name sounds like a key or a sign-in is closed
   const open = [...code].filter((c) => sounds.test(c.split('.')[1]!) && !CLOSED_COLUMNS.has(c.toLowerCase()));
   assert.deepEqual(open.sort(), [...HARMLESS].sort());
   const known = new Set([...code].map((c) => c.toLowerCase()));
-  assert.deepEqual(
-    [...CLOSED_COLUMNS].filter((c) => !known.has(c)),
-    [],
-    'a closed column that no table has is a mistake in its name',
-  );
+  const mistaken = [...CLOSED_COLUMNS].filter((c) => !known.has(c));
+  assert.deepEqual(mistaken, [], 'a closed column that no table has is a mistake in its name');
 });
 
 test('F-174-T86: searches wait for each other and take no place from the databases that are read', async (t) => {
