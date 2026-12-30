@@ -102,7 +102,7 @@ outside the frame. Sign-in, approvals and questions never show in a window like 
 | Thing | What stops it |
 |---|---|
 | NERV's API | `connect-src 'self'`. Without it: NERV's token travels in a header the page does not have, NERV gives other origins no right to read, and refuses form posts to its sign-in |
-| NERV's sign-in and storage | Another origin. NERV uses no cookie, which matters: browsers send cookies to every port of a host |
+| NERV's sign-in and storage | Another origin. Browsers send cookies to every port of a host, so a previewed app can receive the cookie of the [browser sign-in](browser-sign-in.md) (2026-12-30): it is half of the credential and opens nothing without the half in NERV's own storage, which another port cannot read |
 | The owner's apps and other local ports | The door's policy for the page, `frame-src` for the frame, and the door's own list, **but for WebRTC**, below |
 | The internet, to load or send | The same policy, **but for WebRTC**, below |
 | Files, camera, clipboard, notifications | The frame's rights |

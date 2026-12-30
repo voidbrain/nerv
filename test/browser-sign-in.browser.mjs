@@ -19,10 +19,11 @@ const BOX = `!!document.querySelector('#signin-value')`;
 /** What only a signed-in page has in its header. */
 const SIGNED_IN = `!!document.querySelector('nerv-page-header nerv-pause-all')`;
 
-/** @param {(tools: any) => Promise<void>} work */
-async function withNerv(work) {
+/** @param {(tools: any) => Promise<void>} work @param {{ starts?: number }} [options] how often the browser starts */
+async function withNerv(work, { starts = 1 } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-sign-in-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-sign-in-home-'));
+  const profile = mkdtempSync(join(tmpdir(), 'nerv-eval-browser-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const store = new Store(':memory:', undefined, { home });
   const server = makeServer(store, TOKEN, {
@@ -36,36 +37,40 @@ async function withNerv(work) {
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
   try {
-    await browser(async (tools) => {
-      const { call } = tools;
-      /** Another tab of the same browser, as a person opens one: empty first, then the address. */
-      const tab = async (/** @type {string} */ url) => {
-        const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
-        const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
-        const page = (/** @type {string} */ method, params = {}) => call(method, params, sessionId);
-        const evaluate = async (/** @type {string} */ expression) =>
-          (await page('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
-        const until = async (/** @type {string} */ expression, ms = 20000) => {
-          for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 50)))
-            if (await evaluate(expression)) return;
-          throw Error(`${expression} at ${await evaluate('location.href')}`);
-        };
-        await page('Page.enable');
-        await page('Page.addScriptToEvaluateOnNewDocument', { source: WATCH });
-        await page('Page.navigate', { url });
-        return { page, evaluate, until };
-      };
-      const code = async () =>
-        (
-          await (
-            await fetch(`http://127.0.0.1:${port}/api/session/codes`, {
-              method: 'POST',
-              headers: { authorization: 'Bearer ' + TOKEN },
-            })
-          ).json()
-        ).code;
-      await work({ ...tools, tab, code, port, origin: `http://127.0.0.1:${port}` });
-    });
+    for (let start = 1; start <= starts; start++)
+      await browser(
+        async (tools) => {
+          const { call } = tools;
+          /** Another tab of the same browser, as a person opens one: empty first, then the address. */
+          const tab = async (/** @type {string} */ url) => {
+            const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
+            const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+            const page = (/** @type {string} */ method, params = {}) => call(method, params, sessionId);
+            const evaluate = async (/** @type {string} */ expression) =>
+              (await page('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
+            const until = async (/** @type {string} */ expression, ms = 20000) => {
+              for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 50)))
+                if (await evaluate(expression)) return;
+              throw Error(`${expression} at ${await evaluate('location.href')}`);
+            };
+            await page('Page.enable');
+            await page('Page.addScriptToEvaluateOnNewDocument', { source: WATCH });
+            await page('Page.navigate', { url });
+            return { page, evaluate, until };
+          };
+          const code = async () =>
+            (
+              await (
+                await fetch(`http://127.0.0.1:${port}/api/session/codes`, {
+                  method: 'POST',
+                  headers: { authorization: 'Bearer ' + TOKEN },
+                })
+              ).json()
+            ).code;
+          await work({ ...tools, start, tab, code, port, origin: `http://127.0.0.1:${port}` });
+        },
+        { profile },
+      );
   } finally {
     await new Promise((done) => {
       server.close(() => done(undefined));
@@ -74,6 +79,7 @@ async function withNerv(work) {
     store.close();
     rmSync(root, { recursive: true, force: true });
     rmSync(home, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 
@@ -162,4 +168,24 @@ test(
       await other.until(`JSON.parse(sessionStorage.getItem('nerv.session')).token !== 'e'.repeat(64) && ${SIGNED_IN}`);
       assert.equal(await other.evaluate(`!!window.boxSeen`), false);
     }),
+);
+
+test('F-130-T59: the browser closed and started again is still signed in', { timeout: 120000 }, () =>
+  withNerv(
+    async ({ start, page, evaluate, until, call, code, tab, origin }) => {
+      if (start === 1) {
+        await page('Page.navigate', { url: `${origin}/coding#code=${await code()}` });
+        await until(SIGNED_IN, 30000);
+        // As a person closes it: it writes what it keeps.
+        await call('Browser.close').catch(() => {});
+        await new Promise((done) => setTimeout(done, 1000));
+        return;
+      }
+      const typed = await tab(origin + '/');
+      await typed.until(`${SIGNED_IN} || ${BOX}`, 30000);
+      assert.deepEqual(await typed.evaluate(`[${SIGNED_IN}, !!window.boxSeen]`), [true, false]);
+      assert.equal(await evaluate('location.href'), 'about:blank', 'no tab of before was there to help');
+    },
+    { starts: 2 },
+  ),
 );

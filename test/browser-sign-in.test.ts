@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
+import { formatDevices } from '../src/device-book.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Session, type SessionDeps } from '../web/src/session.ts';
@@ -14,9 +15,14 @@ const DAY = 24 * 3600_000;
 const ADMIN = 'a'.repeat(32);
 const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/149.0 Safari/537.36';
 
+const running: (() => Promise<void>)[] = [];
 function folder(t: TestContext): string {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-browser-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(async () => {
+    // Also when the test failed: a server left open would never let this file end.
+    await Promise.all(running.splice(0).map((stop) => stop()));
+    rmSync(dir, { recursive: true, force: true });
+  });
   return dir;
 }
 
@@ -38,19 +44,29 @@ async function nerv(dir: string, clock?: () => number, admin = ADMIN, port = 0):
   });
   await new Promise<void>((done) => server.listen(port, '127.0.0.1', done));
   const at = (server.address() as { port: number }).port;
+  let stopped: Promise<void> | undefined;
+  const stop = () =>
+    (stopped ??= new Promise<void>((done) => {
+      server.close(() => {
+        store.close();
+        done();
+      });
+      server.closeAllConnections();
+    }));
+  running.push(stop);
   return {
     url: `http://127.0.0.1:${at}`,
     port: at,
     attacks,
-    stop: async () => {
-      await new Promise<void>((done) => server.close(() => done()));
-      store.close();
-    },
+    stop,
   };
 }
 
 type Answer = { status: number; value: Record<string, unknown>; cookie: string | null };
-/** One browser: its cookie and the page's half. `ask` sends what a page of `origin` would. */
+/**
+ * No connection is kept: the next NERV on the same port would get one of the last.
+ * One browser: its cookie and the page's half. `ask` sends what a page of `origin` would.
+ */
 class Browser {
   cookie = '';
   page = '';
@@ -62,6 +78,7 @@ class Browser {
     const response = await fetch(this.at.url + '/api/session/' + path, {
       method: 'POST',
       headers: {
+        connection: 'close',
         'content-type': 'application/json',
         'user-agent': CHROME,
         origin: this.at.url,
@@ -80,7 +97,10 @@ class Browser {
   /** `nerv open` in this browser: its 12-hour session. */
   async open(): Promise<string> {
     const { code } = (await (
-      await fetch(this.at.url + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + ADMIN } })
+      await fetch(this.at.url + '/api/session/codes', {
+        method: 'POST',
+        headers: { connection: 'close', authorization: 'Bearer ' + ADMIN },
+      })
     ).json()) as { code: string };
     const answer = await this.ask('exchange', { code, page: this.page });
     assert.equal(answer.status, 200);
@@ -88,7 +108,10 @@ class Browser {
   }
 }
 const api = async (at: Nerv, token: string, path = 'doctor', method = 'GET') => {
-  const r = await fetch(`${at.url}/api/${path}`, { method, headers: { authorization: 'Bearer ' + token } });
+  const r = await fetch(`${at.url}/api/${path}`, {
+    method,
+    headers: { connection: 'close', authorization: 'Bearer ' + token },
+  });
   return { status: r.status, value: (await r.json()) as Record<string, unknown> };
 };
 type Listed = { id: string; name: string; current: boolean };
@@ -126,13 +149,11 @@ test('a login code signs the browser in: a hash is kept, the cookie is closed to
   assert.equal((await api(second, after.value.token as string)).status, 200, 'after a restart');
   await api(second, ADMIN, `devices/${(await listed(second))[0]!.id}`, 'DELETE');
   assert.equal((await api(second, session)).status, 401, 'a session of before the restart ends with its browser');
-  await second.stop();
 });
 
 test('each use starts the 30 days again; without one they end', async (t) => {
   let now = Date.now();
   const at = await nerv(folder(t), () => now);
-  t.after(at.stop);
   const chrome = new Browser(at);
   await chrome.open();
   now += 29 * DAY;
@@ -167,14 +188,12 @@ test('Sign out, Revoke, sessions revoke and a new admin token each end the brows
   assert.equal((await chrome.resume()).status, 401);
   await chrome.open();
   await at.stop();
-  const changed = await nerv(dir, undefined, 'b'.repeat(32), at.port);
-  t.after(changed.stop);
+  await nerv(dir, undefined, 'b'.repeat(32), at.port);
   assert.equal((await chrome.resume()).status, 401, 'a new admin token');
 });
 
 test('neither half is worth anything alone, and another site, port or kind of request gets nothing', async (t) => {
   const at = await nerv(folder(t));
-  t.after(at.stop);
   const chrome = new Browser(at);
   await chrome.open();
   const { cookie, page } = chrome;
@@ -206,7 +225,6 @@ test('neither half is worth anything alone, and another site, port or kind of re
 
 test('a session or a paired device cannot make one; the admin token pasted in a page can; a program gets none', async (t) => {
   const at = await nerv(folder(t));
-  t.after(at.stop);
   const chrome = new Browser(at);
   const session = await chrome.open();
   const thief = new Browser(at);
@@ -229,12 +247,12 @@ test('a session or a paired device cannot make one; the admin token pasted in a 
 test('a full list gives the place of the browser unused the longest', async (t) => {
   let now = Date.now();
   const at = await nerv(folder(t), () => now);
-  t.after(at.stop);
   const all: Browser[] = [];
   for (let i = 0; i < 21; i++) {
     now += 2 * 3600_000;
     all.push(new Browser(at));
     await all[i]!.open();
+    now += 3600_000;
     if (i === 1) assert.equal((await all[0]!.resume()).status, 200);
   }
   assert.equal((await listed(at)).length, 20);
@@ -387,4 +405,21 @@ test('the pasted admin token signs the browser in without being stored; a paired
   assert.equal(phone.session.token(), 'd'.repeat(64));
   await assert.rejects(phone.session.request('a'), { status: 401 });
   assert.deepEqual(phone.asked, ['a'], 'a refused device does not turn into a browser');
+});
+
+test('nerv devices names the signed-in browsers beside the paired devices, each with its end', () => {
+  const one = (id: string, name: string, days: number) => ({
+    id,
+    name,
+    created: 0,
+    lastUse: 0,
+    expires: days * 86_400_000,
+  });
+  const both = formatDevices([one('d1', 'Phone', 90)], 60_000, [one('b1', 'Safari on a Mac', 30)]);
+  assert.match(both, /1 paired device \(each lapses after 90 days unused\):\n {2}Phone · d1 · paired 1970-01-01/);
+  assert.match(
+    both,
+    /1 signed-in browser \(each lapses after 30 days unused\):\n {2}Safari on a Mac · b1 · signed in 1970-01-01 · last used 1 min ago · lapses 1970-01-31/,
+  );
+  assert.doesNotMatch(formatDevices([], 0, [one('b1', 'Firefox', 30)]), /paired device/);
 });
