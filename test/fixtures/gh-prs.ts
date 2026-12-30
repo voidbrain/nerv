@@ -49,3 +49,7 @@ export function ghAnswer(prs: readonly FakeGhPr[], args: readonly string[]): str
   if (!pr) throw new Error(`fake gh: unknown ${all}`);
   return all.includes('/files') ? (pr.files ?? ['src/a.ts']).map((f) => JSON.stringify([f])).join('\n') : pr.headRefOid;
 }
+
+/** The end of a fake `gh` program with its arguments in `a`: what it answers of the PRs in a file. */
+export const ghProgram = (prs: string) =>
+  `import(${JSON.stringify(import.meta.url)}).then((gh) => process.stdout.write(gh.ghAnswer(JSON.parse(require('node:fs').readFileSync(${JSON.stringify(prs)}, 'utf8')), a)));`;
