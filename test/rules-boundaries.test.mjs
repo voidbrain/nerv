@@ -56,6 +56,7 @@ test('only the file that authorizes an action runs a tool', () => {
 // "Code that runs an action reads its arguments with Ledger.argsOf, never from actions.args": the statements that read
 // the kept ones, counted. A new one either goes through argsOf or, when it only shows, finds or counts, is added here.
 const READS_KEPT_ARGS = {
+  'src/at-work.ts': 1,
   'src/auto-land.ts': 1,
   'src/chronicle.ts': 1,
   'src/ended-job.ts': 1,

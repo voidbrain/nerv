@@ -598,6 +598,8 @@ test('F-174-T86: each column whose name sounds like a key or a sign-in is closed
     'eva_jobs.hash',
     'eva_jobs.lock_key',
     'grants.args_hash',
+    'keeper_outcomes.author',
+    'keeper_repairs.key',
     'live_index_cache.key',
     'orchestration_chunks.item_keys_json',
     'orchestration_plan_calls.plan_hash',
