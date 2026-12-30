@@ -26,6 +26,14 @@
     {
       "pr": 3066,
       "note": "built"
+    },
+    {
+      "pr": 3078,
+      "note": "repaired: green only when all is counted"
+    },
+    {
+      "pr": 3082,
+      "note": "joined with five others"
     }
   ],
   "id": "F-256-T14",
@@ -38,7 +46,8 @@
     "Replaces the snapshot previews/nerv/rules-map; no number on the page is typed by hand",
     "Browser test in both languages and on a phone's width",
     "2026-12-29, the rules map built (branch feat/rules-map) before F-256-T12 was merged: src/rules-map.ts reads every project's rules from the live index's clones with tools/check-rules.mjs, src/rules-view.ts says when a project is green, web/src/rules-map.ts shows it as the Rules section of the Workshop's Summary (test/rules-map.test.ts, test/workshop-summary-rules.browser.mjs in both languages and at 390 px). Left: the keepers' findings of F-256-T12 on each project's line, with since when, once it is merged",
-    "2026-12-29, second reader (did not build it): reads only, never green without a reading; procedures are now counted from the pages with the harness's own tool. Test: test/rules-map.test.ts"
+    "2026-12-29, second reader (did not build it): reads only, never green without a reading; procedures are now counted from the pages with the harness's own tool. Test: test/rules-map.test.ts",
+    "2026-12-30, repaired after the owner saw a green line beside \"Not counted yet\": a project is not green while its procedure pages are not counted, and the page leaves out the same pages as the check:rules of the harness (release notes, pages a tool writes), so 560 and 421 instructions without an answer were a mistake of the page. Test: test/rules-map.test.ts"
   ],
   "dependsOn": [
     "F-256-T12"

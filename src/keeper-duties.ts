@@ -40,6 +40,11 @@ export const DUTIES: readonly Duty[] = [
   look('late-reviews', 'audits and reviews are done in time', 'verifiche e revisioni sono fatte in tempo'),
   look('coverage', 'test coverage is measured', 'la copertura dei test è misurata'),
   look('steps-not-closed', 'finished steps are closed', 'i passi finiti sono chiusi'),
+  look(
+    'real-hours',
+    'closed steps have their real hours, or say why not',
+    'i passi chiusi hanno le ore vere, o dicono perché no',
+  ),
   look('idle-prs', 'no pull request stands still', 'nessuna pull request resta ferma'),
   look('security-alerts', 'security alerts are looked at', 'gli avvisi di sicurezza sono guardati'),
   look('folders-left', 'no finished folder stays on disk', 'nessuna cartella finita resta sul disco'),

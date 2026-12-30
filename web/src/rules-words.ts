@@ -51,6 +51,7 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
     problems: {
       unread: 'Not read',
       open: 'Open: {n}',
+      uncounted: 'Procedures not counted',
       'ci-red': 'CI red',
       'ci-unknown': 'CI not known',
       old: 'Old reading',
@@ -102,6 +103,7 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
     problems: {
       unread: 'Non letto',
       open: 'Aperte: {n}',
+      uncounted: 'Procedure non contate',
       'ci-red': 'CI rossa',
       'ci-unknown': 'CI non nota',
       old: 'Lettura vecchia',

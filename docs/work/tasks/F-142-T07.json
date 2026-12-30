@@ -6,7 +6,7 @@
   "goal": "gemma4:12b (or another local model) is qualified for image turns with evidence",
   "status": "planned",
   "acceptance": [
-    "Parked 2026-11-26 (owner decision in chat): this step does not start until the owner picks a use for F-142 (see the candidate uses in the record).",
+    "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
     "Waits on a gauntlet-protocol vision-understanding pack (Italian and English) that is not yet recorded there: gauntlet-protocol work, opened in that repository",
     "Run the released pack and NERV's cases against gemma4:12b on Ollama; record the result in docs/agents/model-profiles.json; an unqualified model keeps the refusal reply",

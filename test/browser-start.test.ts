@@ -1,6 +1,7 @@
 // B-631-T03: on a busy runner Chrome sometimes never opens its door, and a whole CI run failed for it. The helper then
 // ends that one and starts once more. A stand-in program plays Chrome; no browser runs here.
 import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -91,4 +92,28 @@ test('B-631-T03: the browser helper starts Chrome this way, before the test that
   assert.match(helper, /await startBrowser\(/);
   assert.equal(helper.match(/startBrowser\(/g)!.length, 1, 'one place, so a failing page or test starts nothing again');
   assert.doesNotMatch(helper, /spawn\(/);
+});
+
+test('B-559-T05: a browser whose test was killed is ended by the next browser test, with its folder', async (t) => {
+  const { run } = standIn(t, 0);
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  const left = (owner: number) => {
+    const profile = mkdtempSync(join(tmpdir(), 'nerv-eval-browser-'));
+    const wait = ['-e', 'setInterval(() => {}, 1000)', '--', `--nerv-test=${owner}`, `--user-data-dir=${profile}`];
+    const child = spawn(process.execPath, wait, { stdio: 'ignore' });
+    t.after(() => child.kill('SIGKILL'));
+    t.after(() => rmSync(profile, { recursive: true, force: true }));
+    return { profile, child, ended: new Promise((done) => child.once('exit', () => done(true))) };
+  };
+  const orphan = left(gone);
+  const working = left(process.pid);
+  const browser = await run(5000);
+  try {
+    assert.equal(await orphan.ended, true);
+    assert.equal(existsSync(orphan.profile), false, 'its folder is gone');
+    assert.equal(alive(working.child.pid!), true, 'the browser of a test at work stays');
+    assert.equal(existsSync(working.profile), true);
+  } finally {
+    await stopBrowser(browser);
+  }
 });
