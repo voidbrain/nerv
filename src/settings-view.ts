@@ -127,6 +127,7 @@ export const SETTINGS_WORDS = {
       `Nothing was saved. Changed elsewhere meanwhile: ${names}. Press Apply again to save yours.`,
     partly: (names: string) => `Saved: ${names}. The rest:`,
     everyBase: 'schedule and brief for every base',
+    cleared: (name: string) => `${name}: this base has no value of its own any more.`,
     late: 'NERV did not answer, so it may be saved or not. Press Apply again: it looks first and sends only what is missing.',
   },
   it: {
@@ -142,6 +143,7 @@ export const SETTINGS_WORDS = {
       `Non è stato salvato nulla. Cambiato altrove nel frattempo: ${names}. Premi di nuovo Applica per salvare il tuo valore.`,
     partly: (names: string) => `Salvato: ${names}. Il resto:`,
     everyBase: 'orario e riepilogo per tutte le basi',
+    cleared: (name: string) => `${name}: questa base non ha più un valore proprio.`,
     late: 'NERV non ha risposto, quindi può essere salvato o no. Premi di nuovo Applica: prima guarda, poi invia solo quello che manca.',
   },
 } satisfies Record<DateLanguage, unknown>;
@@ -299,22 +301,34 @@ const SOURCE_WORDS = {
 } satisfies Record<DateLanguage, Record<string, string>>;
 const SOURCE_KEYS = ['updatePolicy.schedule', 'brief.at', 'timeZone', 'channelFreshSeconds'] as const;
 
+export interface SettingSource {
+  key: (typeof SOURCE_KEYS)[number];
+  label: string;
+  text: string;
+  overridden: boolean;
+}
+
 /**
- * F-110-T05: where each setting's value comes from, from GET /api/settings/common: "common" with its issuer and seq
- * (marked when that base was revoked) or "this base". Empty on a base that is not on the Kaji line.
+ * F-110-T05/T09: where each setting's value comes from, from GET /api/settings/common: "common" with its issuer and
+ * seq (marked when that base was revoked) or "this base" (overridden). Empty on a base not on the Kaji line.
  */
-export function settingSources(view: unknown, language: DateLanguage): string {
+export function settingSources(view: unknown, language: DateLanguage): SettingSource[] {
   const w = SOURCE_WORDS[language],
     settings = obj(obj(view)['settings']);
-  return SOURCE_KEYS.flatMap((key) => {
+  return SOURCE_KEYS.flatMap((key): SettingSource[] => {
     const s = obj(settings[key]);
-    if (s['from'] === 'base') return [`${w[key]}: ${w.base}`];
+    if (s['from'] === 'base') return [{ key, label: w[key], text: `${w[key]}: ${w.base}`, overridden: true }];
     if (s['from'] !== 'common') return [];
     const issuer = String(s['issuer'] ?? '');
     return [
-      `${w[key]}: ${w.common} · ${s['revokedIssuer'] ? `${w.revoked} ${issuer}` : issuer} · ${w.seq} ${Number(s['seq'])}`,
+      {
+        key,
+        label: w[key],
+        text: `${w[key]}: ${w.common} · ${s['revokedIssuer'] ? `${w.revoked} ${issuer}` : issuer} · ${w.seq} ${Number(s['seq'])}`,
+        overridden: false,
+      },
     ];
-  }).join(' · ');
+  });
 }
 
 /** F-110-T05, on the main base: the common values Apply sends for every base (PUT /api/settings/common). */
