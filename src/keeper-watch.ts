@@ -7,7 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { localClock } from './brief.ts';
 import { KeeperStore, type KeeperProject, type ProjectReadings } from './keeper.ts';
 import { looksAt } from './keeper-duties.ts';
-import { KEEPER_CHECK, Schedules } from './schedules.ts';
+import { KEEPER_CHECK, RIVER_CHECK, Schedules } from './schedules.ts';
 
 export interface KeeperReaders {
   /** Reads the live index again, and names its projects; not `complete` when it did not answer. */
@@ -17,6 +17,7 @@ export interface KeeperReaders {
 }
 
 const OWN_SCHEDULE = 'nerv:project-keepers';
+const MORNING_SCHEDULE = 'nerv:morning-keeper-check';
 const AT_MINUTE = 30;
 /** The nightly look is the first one after this local hour. */
 const NIGHT_FROM_MINUTES = 2 * 60;
@@ -52,6 +53,18 @@ export class KeeperWatch {
         timeZone: this.timeZone(),
       },
       now,
+    );
+    // F-256-T07: the morning check is made paused: it runs only once the owner has turned it on.
+    this.schedules.keepOwn(
+      MORNING_SCHEDULE,
+      {
+        name: 'Morning keeper check',
+        job: { kind: 'check', check: RIVER_CHECK },
+        when: { daily: { time: '08:00' } },
+        timeZone: this.timeZone(),
+      },
+      now,
+      true,
     );
     const due = this.schedules.runs().filter((r) => r.scheduleId === OWN_SCHEDULE && r.state === 'pending');
     if (due.length) {

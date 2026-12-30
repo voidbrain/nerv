@@ -84,7 +84,28 @@ test('F-256-T12: the owner’s pause stops the looks, and Resume starts them aga
     assert.deepEqual(await round('2030-03-10T12:30:00Z'), []);
     schedules.resume(own!.id, at('2030-03-10T12:40:00Z'));
     assert.deepEqual(await round('2030-03-10T13:30:00Z'), ['alpha', 'beta']);
-    assert.equal(schedules.list().length, 1, 'it is made once');
+    assert.equal(schedules.list().length, 2, 'it is made once, beside the morning check');
+  } finally {
+    store.close();
+  }
+});
+
+test('F-256-T07: the morning check is off until the owner turns it on, then asks Misato once a day', async () => {
+  const { store, round } = setup();
+  try {
+    await round(START.toISOString());
+    const schedules = new Schedules(store.db);
+    const morning = () => schedules.list().find((s) => s.name === 'Morning keeper check')!;
+    assert.equal(morning().state, 'paused');
+    assert.equal(morning().nextAt, null);
+    await round('2030-03-11T08:05:00Z');
+    assert.equal(watchRuns(store), 0, 'paused: nothing starts');
+    schedules.resume(morning().id, at('2030-03-11T09:00:00Z'));
+    assert.equal(morning().nextAt, '2030-03-12T08:00:00.000Z');
+    await round('2030-03-12T08:00:30Z');
+    assert.equal(watchRuns(store), 1);
+    const run = store.db.prepare('SELECT * FROM watch_runs').get() as Record<string, unknown>;
+    assert.match(JSON.stringify(run), /River and the open pull requests/);
   } finally {
     store.close();
   }
@@ -170,7 +191,7 @@ test(
       assert.deepEqual([own(), asked], [[], 0]);
       main = true;
       for (let i = 0; i < 50 && !asked; i++) await wait();
-      assert.deepEqual([own(), asked], [['Project keepers'], 1]);
+      assert.deepEqual([own(), asked], [['Project keepers', 'Morning keeper check'], 1]);
     } finally {
       await r.close();
       rmSync(home, { recursive: true, force: true });

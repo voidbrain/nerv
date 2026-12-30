@@ -5,7 +5,7 @@ import { readConfig } from './config.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { forgetOutboxArgs } from './store-kaji-outbox.ts';
 import { watchQuiet, watchQuietEnd, type ScheduleStart, type Watch, type WatchWork } from './watch.ts';
-import { KEEPER_CHECK, Schedules, type RunContext } from './schedules.ts';
+import { KEEPER_CHECK, RIVER_CHECK, Schedules, type RunContext } from './schedules.ts';
 import { drainNotices } from './drain-notices.ts';
 
 /** A request or a check costs nothing, so no limit stops it. With no share known a code job only waits (F-256-T11). */
@@ -73,7 +73,11 @@ export class StoreWatch {
             schedule: d.schedule,
             slot: d.slot,
             request:
-              d.job.kind === 'request' ? d.job.request : `Run the check ${d.job.check} and report what it finds.`,
+              d.job.kind === 'request'
+                ? d.job.request
+                : d.job.check === RIVER_CHECK
+                  ? 'Morning keeper check: look at the River and the open pull requests, and report in a few lines what needs the owner and what is stuck.'
+                  : `Run the check ${d.job.check} and report what it finds.`,
           });
       watch.admitScheduled(starts, now);
     });

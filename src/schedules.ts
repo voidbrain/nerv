@@ -57,8 +57,10 @@ export interface ScheduleDecision {
 
 /** F-256-T12: the look of the project keepers (src/keeper-watch.ts), done by plain code: no model run is made for it. */
 export const KEEPER_CHECK = 'project-keepers';
-/** The fixed list of checks NERV's own code offers (F-256-T07 adds its first). */
-export const SCHEDULE_CHECKS = ['river-and-prs', KEEPER_CHECK] as const;
+/** F-256-T07: the check of the morning keeper schedule: the River and the open pull requests, read by Misato. */
+export const RIVER_CHECK = 'river-and-prs';
+/** The fixed list of checks NERV's own code offers. */
+export const SCHEDULE_CHECKS = [RIVER_CHECK, KEEPER_CHECK] as const;
 export const MAX_SCHEDULES = 20;
 const SHARE_LIMIT = 0.9;
 const LATE_AFTER_MS = 2 * 60_000;
@@ -250,27 +252,29 @@ export class Schedules {
 
   /**
    * F-256-T12: a schedule of NERV itself, made once under its own ID beside the owner's: paused it stays paused, and
-   * deleted it is not made again (undefined).
+   * deleted it is not made again (undefined). F-256-T07: `off` makes it paused, until the owner resumes it.
    */
-  keepOwn(id: `nerv:${string}`, value: ScheduleInput, now = new Date()): ScheduleRow | undefined {
+  keepOwn(id: `nerv:${string}`, value: ScheduleInput, now = new Date(), off = false): ScheduleRow | undefined {
     const input = validateSchedule(value);
     return transaction(this.db, () => {
       const next = nextRun(input.when, now, input.timeZone);
-      if (next && !this.db.prepare('SELECT 1 FROM schedules WHERE id=?').get(id)) this.insert(id, input, next, now);
+      if (next && !this.db.prepare('SELECT 1 FROM schedules WHERE id=?').get(id))
+        this.insert(id, input, next, now, off);
       return this.get(id);
     });
   }
 
-  private insert(id: string, input: ScheduleInput, next: Date, now: Date): void {
+  private insert(id: string, input: ScheduleInput, next: Date, now: Date, off = false): void {
     this.db
-      .prepare("INSERT INTO schedules VALUES(?,?,?,?,?,'on',?,?)")
+      .prepare('INSERT INTO schedules VALUES(?,?,?,?,?,?,?,?)')
       .run(
         id,
         input.name,
         JSON.stringify(input.job),
         JSON.stringify(input.when),
         input.timeZone,
-        next.toISOString(),
+        off ? 'paused' : 'on',
+        off ? null : next.toISOString(),
         now.toISOString(),
       );
   }
