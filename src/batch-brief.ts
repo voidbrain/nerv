@@ -43,7 +43,7 @@ function brief(b: Batch, job: boolean): string {
     '- A bug fix, and any step titled "Failing test first", makes two commits in this order: first a commit holding only the failing test (run it and see it fail), then a second commit with the fix. The fix is part of the same step, never a later one; when main already has it, skip the step with that reason. Never one commit with test and source together, and never edit that test to pass; NERV sends back a "Failing test first" job whose commits do not.',
     '- UI work follows docs/STYLE-GUIDE.md, Bricks first; the PR carries a screenshot beside any approved mock.',
     job
-      ? '- When its acceptance is met, mark the step implemented in its record with the hours that remain, and commit. Do not push: NERV pushes, opens the PR and adds its number. Then report the step with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message.'
+      ? '- When its acceptance is met, mark the step implemented in its record with the hours that remain, leave a note (npm run new -- note <ID> --text "…"; without that command, a dated line in the record), and commit. Do not push: NERV pushes, opens the PR and adds its number. Then report the step with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message.'
       : `- Mark the step implemented in its record with the branch, commit and push, then write it back: nerv queue ${q} done STEP --pr N.`,
     // F-185-T39: the one sentence that lets NERV close the step by itself (src/sweep-pr.ts).
     '- End the step\'s last dated line with "Nothing is left to check." only when that is true: no look, device, owner, live service, unfinished part or later step it waits for. NERV closes such a step by itself once its PR merged on green CI; any other step waits for a person.',
@@ -51,6 +51,12 @@ function brief(b: Batch, job: boolean): string {
     ...(b.steps.some((s) => s.brief?.startsWith('verify and close'))
       ? [
           `- A "verify and close" step: an acceptance item that needs a look, the phone, a device or the owner leaves the step implemented; name that item in the step and ${job ? 'in your note' : 'the report'}, and never close or reopen the step for it.`,
+          // F-256-T57: another job built it, so this one may close it; check:rules refuses "done" on an implemented step.
+          ...(job
+            ? [
+                '- When every item is met on main, close the step: status "closed", 0 hours left, and in its effort\'s basis "Closed <day>" and, without a measured time, "No actual: <reason>". Was it the last open step of its record: npm run work:close -- <record> --evidence="…". Otherwise it stays implemented, and its last line says what is left and who does it.',
+              ]
+            : []),
         ]
       : []),
     '',

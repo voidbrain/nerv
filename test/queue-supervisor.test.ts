@@ -1751,15 +1751,15 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
       assert.equal(h.supervisor.health()[0]!.goesOn, undefined);
     });
 
-  it('a reading with no five-hour window stops nothing, and NERV says so once', async () => {
-    const week = { bucket: 'seven_day', usedPercent: 95, windowMinutes: 10080, resetsAt: '2030-01-12T09:00:00.000Z' };
-    const h = await started([{ ...at(95), buckets: [week] }]);
+  it('F-272-T11: a week at 90% holds the queue, named in its wait, and Go on anyway lifts it', async () => {
+    const end = '2030-01-12T09:00:00.000Z';
+    const week = { bucket: 'seven_day', usedPercent: 93, windowMinutes: 10080, resetsAt: end };
+    const h = await started([{ ...at(10), buckets: [...at(10).buckets, week] }]);
+    assert.deepEqual([h.starts.length, h.status(1).causes], [0, ['window']]);
+    assert.match(h.status(1).wait ?? '', /93% of Claude’s weekly limit is used/);
+    h.queues.grants.setGoOn(1, 'claude', end, 'ap-invented');
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
-    // F-272-T05 adds the second one: this week is at 95%, and from 80% the owner is told, also once.
-    assert.equal(h.notes.length, 2, h.notes.join('\n'));
-    assert.equal(h.notes.filter((n) => /cannot read how much of Claude’s 5-hour limit is used/.test(n)).length, 1);
-    assert.equal(h.notes.filter((n) => /^Claude has used 95% of its weekly window/.test(n)).length, 1);
   });
 
   it('a usage that cannot be read stops nothing, and NERV says so once, also after a restart', async () => {
