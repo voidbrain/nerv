@@ -1,7 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
-import { DEFAULT_JOBS_PER_REPO, type JobWait } from './job-rules.ts';
+import { DEFAULT_JOBS_PER_REPO, stillText, type JobWait, type StillDraft } from './job-rules.ts';
 import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
@@ -28,8 +28,11 @@ export const OPEN_PR_LIMIT = 10;
 /** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
 export const DRAFT_PR_CAP = 10;
 
-/** A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts (none when absent); or why it cannot be read. */
-export type OpenPrCount = { open: number; drafts?: number } | { open: null; why: string };
+/**
+ * A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts that still move (none when absent),
+ * `still` names the other drafts; or why it cannot be read.
+ */
+export type OpenPrCount = { open: number; drafts?: number; still?: StillDraft[] } | { open: null; why: string };
 
 /**
  * F-185-T11: the queue waits for merging to catch up (`open` ready PRs above `limit`), for a count it cannot read, or
@@ -42,6 +45,8 @@ export interface PrWait {
   why?: string;
   drafts?: number;
   draftCap?: number;
+  /** The drafts that `drafts` leaves out. */
+  still?: StillDraft[];
 }
 
 /** The wait the count asks for, or null when the queue may take the step. */
@@ -49,7 +54,9 @@ export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT):
   if (count.open === null) return { repo, open: null, limit, why: count.why };
   if (count.open > limit) return { repo, open: count.open, limit };
   const drafts = count.drafts ?? 0;
-  return drafts >= DRAFT_PR_CAP ? { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP } : null;
+  if (drafts < DRAFT_PR_CAP) return null;
+  const still = count.still ? { still: count.still } : {};
+  return { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP, ...still };
 }
 
 /** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
@@ -57,11 +64,13 @@ export function prWaitText(
   w: PrWait,
   name: string,
   words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
+  language: 'en' | 'it' = 'en',
 ): string {
   if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
   const [text, n, limit] =
     w.draftCap !== undefined ? [words.rvPrWaitDrafts, w.drafts ?? 0, w.draftCap] : [words.rvPrWait, w.open, w.limit];
-  return text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));
+  const said = text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));
+  return said + stillText(w, language);
 }
 
 /**

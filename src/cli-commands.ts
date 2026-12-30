@@ -5,7 +5,7 @@ import { parseQueueArg, queueName } from './queue-runs.ts';
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
 import { batchBrief } from './batch-brief.ts';
 import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
-import { countOpenPrs, ghList } from './open-prs.ts';
+import { countMoving, countMovingIn } from './still-drafts.ts';
 import { serveQueueMcp } from './mcp-queue-server.ts';
 import { BLUEPRINTS_SERVER } from './blueprints-bom.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
@@ -412,7 +412,7 @@ export async function tryRunCliCommand(
       const b = q.current(queue);
       const closing = q.closing(queue);
       // F-185-T11: before an agent takes its next step, the open PRs of that step's repository.
-      const wait = batchPrWait(b, countOpenPrs, readConfig(home).queueOpenPrLimit);
+      const wait = batchPrWait(b, (repo) => countMoving(store.db, repo), readConfig(home).queueOpenPrLimit);
       if (said && !json) console.log(`Next batch: ${said}`);
       console.log(
         json
@@ -457,7 +457,7 @@ export async function tryRunCliCommand(
         return { queues: () => store.queues(), close: () => store.close() };
       },
       // Best effort within an MCP client's call timeout: a slow gh names why instead of blocking the call.
-      openPrs: (repo) => countOpenPrs(repo, (a) => ghList(a, 5_000)),
+      openPrs: (repo) => countMovingIn(new Store(databasePath(at), readScrolls(at), { home: at }), repo, 5_000),
       limit: readConfig(at).queueOpenPrLimit,
     });
   } else if (command === 'batteries') {

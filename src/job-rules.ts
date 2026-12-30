@@ -170,6 +170,22 @@ export function numberLine<T extends { wait: string | null; causes: readonly str
 /** That a job holds the repository, whichever it is. */
 export const busyText = (repo: string, language: DateLanguage): string => TEXT[language].busy(repo);
 
+/** F-185-T48: a draft that cannot become ready by itself, and who has to act (src/still-drafts.ts). */
+export interface StillDraft {
+  pr: number;
+  who: 'owner' | 'project-keeper';
+}
+
+/** F-185-T48: the drafts that the limit leaves out, each with who has to act, after the wait's own words; '' for none. */
+export function stillText(w: PrWait, language: DateLanguage): string {
+  if (!w.still?.length) return '';
+  const it = language === 'it';
+  const who = it
+    ? { owner: 'tocca a te', 'project-keeper': 'tocca al custode del progetto' }
+    : { owner: 'needs you', 'project-keeper': 'needs the project keeper' };
+  return `; ${it ? 'fuori dal conto' : 'not counted'}: ${w.still.map((s) => `#${s.pr} ${who[s.who]}`).join(', ')}`;
+}
+
 /** The wait for open PRs to land or drafts to close, for the queue's line. */
 export function prWaitText(w: PrWait, language: 'en' | 'it'): string {
   const it = language === 'it';
@@ -177,8 +193,8 @@ export function prWaitText(w: PrWait, language: 'en' | 'it'): string {
     return it ? `le PR aperte di ${w.repo} non si contano` : `the open PRs of ${w.repo} cannot be counted`;
   if (w.draftCap !== undefined)
     return it
-      ? `${w.repo} ha ${w.drafts} PR in bozza (tetto ${w.draftCap}): sistemane o chiudine`
-      : `${w.repo} has ${w.drafts} draft PRs (cap ${w.draftCap}): fix or close some`;
+      ? `${w.repo} ha ${w.drafts} PR in bozza (tetto ${w.draftCap}): sistemane o chiudine${stillText(w, language)}`
+      : `${w.repo} has ${w.drafts} draft PRs (cap ${w.draftCap}): fix or close some${stillText(w, language)}`;
   return it
     ? `${w.repo} ha ${w.open} PR pronte (limite ${w.limit})`
     : `${w.repo} has ${w.open} ready PRs (limit ${w.limit})`;

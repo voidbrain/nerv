@@ -1274,7 +1274,7 @@ export class TimelineView {
     const parts = [
       name,
       ...(over ? [over] : []),
-      ...(w ? [prWaitText(w, repoMark(this.repos(), w.repo).name, t)] : []),
+      ...(w ? [prWaitText(w, repoMark(this.repos(), w.repo).name, t, this.lang.lang())] : []),
     ];
     return parts.join(' · ');
   }

@@ -20,6 +20,7 @@ import { SWEEP_PR_STEPS, SweepPrs, type SweepRow } from './queue-sweep-prs.ts';
 import { runRemoteGitAsync } from './remote-git.ts';
 import { RpcFault } from './rpc.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { stillDrafts } from './still-drafts.ts';
 import { OWNER_SOURCE, settledOutcome, type Store } from './store.ts';
 import { changedPaths, folderAt, rootFile, verifiedObject, type GitRead } from './verified-git.ts';
 
@@ -130,12 +131,14 @@ async function listPrs(host: SweepPrHost, repo: string, ...which: string[]): Pro
 }
 
 /** What of the repository's open PRs holds a new one, or null. */
-function held(host: SweepPrHost, open: readonly GhPr[]): string | null {
+function held(host: SweepPrHost, repo: string, open: readonly GhPr[], now: Date): string | null {
   const sweep = open.find((p) => !p.isCrossRepository && SWEEP_BRANCH.test(p.headRefName));
   if (sweep) return `the sweep PR #${sweep.number} is open`;
   const limit = (host.home ? readConfig(host.home).queueOpenPrLimit : undefined) ?? OPEN_PR_LIMIT;
-  const drafts = open.filter((p) => p.isDraft === true).length;
-  if (open.length - drafts >= limit) return `${open.length - drafts} PRs are open (limit ${limit})`;
+  const all = open.filter((p) => p.isDraft === true);
+  if (open.length - all.length >= limit) return `${open.length - all.length} PRs are open (limit ${limit})`;
+  const still = stillDrafts(host.db, repo, now);
+  const drafts = all.filter((p) => !still.has(p.number)).length;
   return drafts >= DRAFT_PR_CAP ? `${drafts} draft PRs are open (cap ${DRAFT_PR_CAP})` : null;
 }
 
@@ -288,7 +291,7 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
   const waiting = prs.waiting(repoId);
   if (!waiting.length) return { state: 'none' };
   const open = await listPrs(host, repoId, '--state', 'open');
-  const why = held(host, open);
+  const why = held(host, repoId, open, now);
   if (why) return { state: 'waits', why };
 
   const base = await fetchBase(repo, git);
