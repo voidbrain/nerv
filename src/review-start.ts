@@ -53,7 +53,7 @@ export function startReviews(store: Store): () => void {
         : subscriptionHeld(allowanceReadings(home), now.getTime())
           ? "the Claude subscription's limit is nearly used up"
           : null,
-    barred: async () => {
+    off: () => {
       if (readConfig(home).autoReview === false) return 'reviews are switched off (config autoReview)';
       try {
         store.assertActiveCoordinator();
@@ -61,8 +61,9 @@ export function startReviews(store: Store): () => void {
         if (e instanceof CoordinatorAuthorityError) return 'another base is the active one'; // only the main one reviews
         throw e;
       }
-      return (await githubLimit.spare()) ? null : "GitHub's hourly limit is nearly used up";
+      return null;
     },
+    barred: async () => ((await githubLimit.spare()) ? null : "GitHub's hourly limit is nearly used up"),
     notify: (message, level) => store.addBrief(message, new Date(), undefined, { level }),
     language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
     spent: async (row, usage, outcome) => {

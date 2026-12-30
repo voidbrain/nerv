@@ -17,8 +17,9 @@ const REPAIR_MS = 24 * 60 * 60_000;
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS landing_rounds(repo TEXT PRIMARY KEY, started TEXT NOT NULL, ended TEXT, error TEXT, unread TEXT, prs TEXT NOT NULL DEFAULT '[]');
-CREATE TABLE IF NOT EXISTS landing_repairs(repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, asked TEXT NOT NULL, job INTEGER NOT NULL, owner TEXT, why TEXT NOT NULL, PRIMARY KEY(repo, pr));
-CREATE TABLE IF NOT EXISTS landing_runs(repo TEXT PRIMARY KEY, pid INTEGER, born TEXT, prs TEXT NOT NULL, started TEXT NOT NULL, due TEXT NOT NULL, ended TEXT);`;
+CREATE TABLE IF NOT EXISTS landing_repairs(repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, asked TEXT NOT NULL, job INTEGER NOT NULL, owner TEXT, told TEXT, why TEXT NOT NULL, PRIMARY KEY(repo, pr));
+CREATE TABLE IF NOT EXISTS landing_runs(repo TEXT PRIMARY KEY, pid INTEGER, born TEXT, prs TEXT NOT NULL, started TEXT NOT NULL, due TEXT NOT NULL, ended TEXT);
+CREATE TABLE IF NOT EXISTS landing_told(id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT NOT NULL);`;
 
 /** One open pull request after a round. */
 export interface LandingWord {
@@ -65,9 +66,9 @@ export class LandingRounds {
       .run(repo, now.toISOString());
   }
 
-  /** The end of a round: what it said of every open pull request, or why it could not read them (the old words stay). */
-  end(repo: string, result: { prs: LandingWord[] } | { error: string }, now = new Date()): void {
-    const [words, error] = 'prs' in result ? [result.prs, null] : [null, result.error.slice(0, 300)];
+  /** The end of a round: what it said of every open pull request (null: the old words stay), and what it could not read. */
+  end(repo: string, result: { prs?: LandingWord[] | null; error?: string | null }, now = new Date()): void {
+    const [words, error] = [result.prs ?? null, result.error?.slice(0, 300) ?? null];
     const row = this.db.prepare('SELECT prs FROM landing_rounds WHERE repo=?').get(repo) as { prs: string } | undefined;
     const before = JSON.parse(row?.prs ?? '[]') as KeptWord[];
     const since = (w: LandingWord) =>
@@ -124,6 +125,31 @@ export class LandingRounds {
       .prepare('UPDATE landing_repairs SET owner=coalesce(owner,?), why=? WHERE repo=? AND pr=?')
       .run(at, why, repo, pr);
     return { to: 'owner', fresh: !known.owner };
+  }
+
+  /** Those of the owner's list to tell now, each once: one notice a day, so what comes after it waits for the next. */
+  owed<T extends { repo: string; pr: number }>(red: readonly T[], now = new Date()): T[] {
+    const last = this.db.prepare('SELECT at FROM landing_told WHERE id=1').get() as { at: string } | undefined;
+    if (last && now.getTime() - Date.parse(last.at) < REPAIR_MS) return [];
+    const mark = this.db.prepare('UPDATE landing_repairs SET told=? WHERE repo=? AND pr=? AND told IS NULL');
+    const due = red.filter((r) => Number(mark.run(now.toISOString(), r.repo, r.pr).changes) === 1);
+    if (due.length)
+      this.db
+        .prepare('INSERT INTO landing_told(id,at) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at')
+        .run(now.toISOString());
+    return due;
+  }
+
+  /** Whether the owner himself asked for one of these landings, by the newest request of each. */
+  askedByOwner(repo: string, prs: readonly number[]): boolean {
+    return prs.some(
+      (pr) =>
+        (
+          this.db
+            .prepare('SELECT asked_by AS by FROM landings WHERE repo=? AND pr=? ORDER BY id DESC LIMIT 1')
+            .get(repo, pr) as { by: string } | undefined
+        )?.by === 'owner',
+    );
   }
 
   /** A pull request that is merged or closed is nobody's any more. */

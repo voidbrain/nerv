@@ -482,6 +482,12 @@ const WORDS = {
   },
 } as const;
 
+/** Nothing starts while GitHub does not say what is taken: a list it cut ends once fewer are open, a refusal by itself. */
+const takenWait = (w: (typeof WORDS)['en' | 'it'], repo: string, e: unknown): { why: string; cause: QueueCause } =>
+  e instanceof TakenUnread && e.cut
+    ? { why: w.takenCut(repo, e.cut), cause: 'pr-limit' }
+    : { why: w.takenUnread(repo, e), cause: 'github-unread' };
+
 export class QueueSupervisor {
   private readonly deps: QueueSupervisorDeps;
   private readonly store: QueueStore;
@@ -913,10 +919,7 @@ export class QueueSupervisor {
         try {
           taken = await this.deps.taken(repo);
         } catch (e) {
-          return {
-            why: e instanceof TakenUnread && e.cut ? w.takenCut(repo, e.cut) : w.takenUnread(repo, e),
-            cause: 'other',
-          };
+          return takenWait(w, repo, e);
         }
         for (const n of steps.filter((x) => x.id.startsWith(`${repo}:`))) {
           const on = held(withTaken(n, taken));
@@ -2067,9 +2070,9 @@ export class QueueSupervisor {
           unsure = await unsureStart(live, step, taken.get(repo)!, this.words.takenFilesCut, this.deps.language());
         } catch (e) {
           st.waiting = next.waiting;
-          st.causes = ['other'];
-          return void (st.wait =
-            e instanceof TakenUnread && e.cut ? this.words.takenCut(repo, e.cut) : this.words.takenUnread(repo, e));
+          const { why, cause } = takenWait(this.words, repo, e);
+          st.causes = [cause];
+          return void (st.wait = why);
         }
         if (unsure) {
           uncertain ??= unsure;

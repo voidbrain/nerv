@@ -42,6 +42,8 @@ const WHERE = {
 export class LandingDuty {
   private readonly deps: LandingDutyDeps;
   private readonly rounds: LandingRounds;
+  /** What this pass found on the owner's list. */
+  private readonly red = new Map<string, { repo: string; pr: number; why: string }>();
   constructor(deps: LandingDutyDeps) {
     this.deps = deps;
     this.rounds = deps.rounds;
@@ -59,7 +61,9 @@ export class LandingDuty {
       error = `Its pull requests were not read: ${landFailure(e)}.`;
     }
     try {
-      const prs = open || approved.length ? await this.land(at, open, approved) : [];
+      const { prs, unread } = open || approved.length ? await this.land(at, open, approved) : { prs: [], unread: [] };
+      // What could be read was landed or answered; the round is whole only when every review was read.
+      if (unread.length) error ??= `The reviews of ${unread.map((n) => `#${n}`).join(', ')} could not be read.`;
       if (open) {
         this.rounds.open(
           repo,
@@ -67,9 +71,9 @@ export class LandingDuty {
         );
         await this.rounds.prove(repo, (sha) => this.deps.prs.holds(repo, sha, base));
       }
-      this.rounds.end(repo, error ? { error } : { prs });
+      this.rounds.end(repo, { error, prs: open && prs });
     } catch (e) {
-      this.rounds.end(repo, { error: error ?? `The round did not finish: ${landFailure(e)}.` });
+      this.rounds.end(repo, { prs: null, error: error ?? `The round did not finish: ${landFailure(e)}.` });
       throw e;
     }
   }
@@ -78,14 +82,20 @@ export class LandingDuty {
     { repo, base }: Project,
     open: LandingPr[] | null,
     approved: readonly ApprovedPush[],
-  ): Promise<LandingWord[]> {
+  ): Promise<{ prs: LandingWord[]; unread: number[] }> {
     const { lander } = this.deps;
     const rows = new Map<number, Row>((open ?? []).map((p) => [p.number, p.row]));
     // One answer for each pull request in a round; the lander asks again just before it lands.
     const answers = new Map<number, MayLand>();
+    const unread: number[] = [];
     const mayLand = async (n: number): Promise<MayLand> => {
       const no = { verdict: 'NONE', head: null, why: 'its review could not be read' } as const;
-      const said = answers.get(n) ?? (await this.deps.mayLand(repo, n).catch(() => no));
+      const said =
+        answers.get(n) ??
+        (await this.deps.mayLand(repo, n).catch(() => {
+          unread.push(n);
+          return no;
+        }));
       answers.set(n, said);
       return said;
     };
@@ -121,7 +131,7 @@ export class LandingDuty {
       mayLand: (_repo, n) => mayLand(n),
     });
     const back = this.sendBack(repo, base, rows, result, oursRow);
-    return (open ?? []).map((p) => this.word(repo, p, result, back, answers.get(p.number)));
+    return { prs: (open ?? []).map((p) => this.word(repo, p, result, back, answers.get(p.number))), unread };
   }
 
   /** Each of ours that failed goes to a repair once, then to the owner. */
@@ -146,7 +156,7 @@ export class LandingDuty {
     return said;
   }
 
-  /** The one repair of a pull request that did not land, or the owner's list; the owner is told once. */
+  /** The one repair of a pull request that did not land, or the owner's list; `tellRed` tells him, once. */
   back(target: { repo: string; pr: number; head: string; why: string }, job: string | null): 'job' | 'maker' | 'owner' {
     const { repo, pr, head, why } = target;
     const ask = () => {
@@ -156,11 +166,26 @@ export class LandingDuty {
         return false;
       }
     };
-    const { to, fresh } = this.rounds.sendBack(repo, pr, head, why, ask);
+    const { to } = this.rounds.sendBack(repo, pr, head, why, ask);
     // The lander has already said that it gave one up.
-    if (to === 'owner' && fresh && !why.startsWith('did not land'))
-      this.deps.tell(`${repo}#${pr} does not land and is on your list: ${why}.`);
+    if (to === 'owner' && !why.startsWith('did not land')) this.red.set(`${repo}#${pr}`, { repo, pr, why });
     return to;
+  }
+
+  /** At the end of a pass: those that came on the owner's list, in one notice a day with a line each. */
+  tellRed(): void {
+    const red = [...this.red.values()];
+    this.red.clear();
+    const due = this.rounds.owed(red);
+    if (due.length === 1)
+      this.deps.tell(`${due[0]!.repo}#${due[0]!.pr} does not land and is on your list: ${due[0]!.why}.`);
+    else if (due.length)
+      this.deps.tell(
+        [
+          `${due.length} pull requests do not land and are on your list:`,
+          ...due.map(({ repo, pr, why }) => `${repo}#${pr} · ${why}`),
+        ].join('\n'),
+      );
   }
 
   private word(

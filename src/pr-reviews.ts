@@ -242,6 +242,18 @@ export class PrReviews {
     });
   }
 
+  /** NERV itself ended the run, so it says nothing of the change: the review waits again, with no try lost. */
+  halted(id: number, reader: string, why: string, tokens: number | null, now: Date): void {
+    transaction(this.db, () => {
+      this.ends(id, reader, tokens, now);
+      this.db
+        .prepare(
+          "UPDATE pr_reviews SET state='waiting', tries=tries-1, note=? WHERE id=? AND reader=? AND state='running'",
+        )
+        .run(why, id, reader);
+    });
+  }
+
   /** The runs that have no end, of any review: the ones NERV holds no reader of were cut by its stop. */
   runsOpen(): { review: number; reader: string }[] {
     return this.db.prepare('SELECT review, reader FROM pr_review_runs WHERE ended IS NULL').all() as {

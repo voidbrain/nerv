@@ -108,11 +108,12 @@ export class LandingService {
         console.error(`Automatic landing did not read ${repo}'s PRs: ${landFailure(e)}.`);
       }
     }
+    duty.tellRed();
   }
 
   /**
    * Review of #2758: why a PR automatic landing asked for may not land any more, read just before its lander starts: a
-   * row may have waited for hours. A lander already at work is not stopped by the switch.
+   * row may have waited for hours. The switch also stops a lander at work, one left by an earlier NERV too (src/lander.ts).
    */
   async refusal(repo: string, pr: number, head: string, closing: boolean): Promise<string | null> {
     const config = this.host.home ? readConfig(this.host.home) : undefined;

@@ -1,5 +1,6 @@
 /**
- * F-192-T06: a lander that an earlier NERV started and that still runs. Past its limit it is stopped, so the lock of
+ * F-192-T06: a lander that an earlier NERV started and that still runs. Past its limit, or once the owner switched
+ * automatic landing off (F-191-T11: not one he asked for himself), it is stopped, so the lock of
  * tools/merge-when-green.mjs, which counts only while its process lives, is free for the next one. Only the very process
  * NERV started is stopped: its number, start time and command must all be the same. Plain TypeScript.
  */
@@ -24,7 +25,7 @@ export function processSays(pid: number): { born: string; command: string } | nu
 }
 
 /** Whether such a lander still holds the repository; one that is gone gets its end written. */
-export function leftoverRuns(rounds: LandingRounds, repo: string, tool: string): boolean {
+export function leftoverRuns(rounds: LandingRounds, repo: string, tool: string, automatic?: () => boolean): boolean {
   const run = rounds.openRuns().find((r) => r.repo === repo);
   if (!run) return false;
   const same = () => {
@@ -35,7 +36,8 @@ export function leftoverRuns(rounds: LandingRounds, repo: string, tool: string):
     rounds.runEnded(repo);
     return false;
   }
-  if (Date.now() >= Date.parse(run.due)) {
+  const off = automatic?.() === false && !rounds.askedByOwner(repo, run.prs);
+  if (off || Date.now() >= Date.parse(run.due)) {
     process.kill(run.pid!, 'SIGTERM');
     setTimeout(() => same() && process.kill(run.pid!, 'SIGKILL'), 60_000).unref();
   }

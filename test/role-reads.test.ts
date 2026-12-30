@@ -147,7 +147,7 @@ const lander: Rounds = () =>
       };
       for (let i = 0; i < 15; i++) {
         mock.timers.setTime(T0 + (i + 1) * 10 * MINUTE);
-        await w.round([2, 3]);
+        await w.round([2, 3]).catch(() => undefined); // it is written as the round's end
       }
       return { times: readRoleTimes(w.db, { now: new Date(), projects: ['alpha'], commit: () => true }) };
     } finally {

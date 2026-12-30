@@ -138,7 +138,7 @@ const compare = (repo: string, base: string, head: string) =>
 
 export class ReviewReads {
   private readonly gh: GhRun;
-  private readonly classes = new Map<string, ReviewClass>();
+  private readonly classes = new Map<string, { class: ReviewClass; files: string[] }>();
   private readonly globs = new Map<string, { at: number; verification: unknown }>();
   private readonly same = new Map<string, boolean>();
   constructor(gh: GhRun) {
@@ -151,6 +151,15 @@ export class ReviewReads {
    * security.
    */
   async classOf(pr: ReviewPr, now = Date.now()): Promise<ReviewClass> {
+    return (await this.changed(pr, now)).class;
+  }
+
+  /** The files a PR changes at this commit, one that moved at both its names. */
+  async filesOf(pr: ReviewPr): Promise<readonly string[]> {
+    return (await this.changed(pr, Date.now())).files;
+  }
+
+  private async changed(pr: ReviewPr, now: number): Promise<{ class: ReviewClass; files: string[] }> {
     const key = `${pr.repo} ${pr.pr} ${pr.head} ${pr.base}`;
     const kept = this.classes.get(key);
     if (kept) return kept;
@@ -170,8 +179,9 @@ export class ReviewReads {
     const own = reviewGlobs(verification);
     const names = files.flat();
     const found = files.length !== pr.changedFiles ? 'security' : own ? reviewClass(names, own) : prReviewClass(names);
-    this.classes.set(key, found);
-    return found;
+    const read = { class: found, files: names };
+    this.classes.set(key, read);
+    return read;
   }
 
   private async verification(repo: string, base: string, now: number): Promise<unknown> {

@@ -54,9 +54,10 @@ export function lateNotice(row: ReviewRow, language: LanguageCode): string {
 }
 
 export function failedNotice(row: ReviewRow, language: LanguageCode): string {
+  const tries = row.tries > 1 ? (language === 'it' ? ` in ${row.tries} tentativi` : ` in ${row.tries} tries`) : '';
   return language === 'it'
-    ? `La revisione di ${name(row)} non è riuscita in ${row.tries} tentativi: ${row.note ? inItalian(row.note) : 'nessuna risposta'}. La modifica non viene integrata. Riprova con: nerv review again ${name(row)}.`
-    : `The review of ${name(row)} failed in ${row.tries} tries: ${row.note ?? 'no answer'}. The change does not land. Try again with: nerv review again ${name(row)}.`;
+    ? `La revisione di ${name(row)} non è riuscita${tries}: ${row.note ? inItalian(row.note) : 'nessuna risposta'}. La modifica non viene integrata. Riprova con: nerv review again ${name(row)}.`
+    : `The review of ${name(row)} failed${tries}: ${row.note ?? 'no answer'}. The change does not land. Try again with: nerv review again ${name(row)}.`;
 }
 
 /** Many reviews that are late, or that failed, in one message. */
@@ -71,8 +72,8 @@ export function manyNotice(what: 'late' | 'failed', rows: readonly ReviewRow[], 
 export function budgetNotice(tokens: number, budget: number, language: LanguageCode): string {
   const m = (n: number) => `${Math.round(n / 1e6)}`;
   return language === 'it'
-    ? `Le revisioni di oggi hanno usato ${m(tokens)} dei ${m(budget)} milioni di token del giorno: non bastano per un'altra. Le altre partono domani.`
-    : `Today's reviews used ${m(tokens)} of the day's ${m(budget)} million tokens: too few are left for another. The others start tomorrow.`;
+    ? `Le revisioni delle ultime 24 ore hanno usato ${m(tokens)} dei ${m(budget)} milioni di token di un giorno: non bastano per un'altra. Le altre partono da sole quando saranno passate 24 ore dalle prime.`
+    : `The reviews of the last 24 hours used ${m(tokens)} of the ${m(budget)} million tokens of a day: too few are left for another. The others start by themselves once 24 hours have passed since the first ones.`;
 }
 
 /** One review as `nerv review list` prints it. */

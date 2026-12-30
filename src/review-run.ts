@@ -24,6 +24,9 @@ import { runRemoteGitAsync } from './remote-git.ts';
 /** A larger diff than this no reader reads whole. */
 const DIFF_BYTES = 3 * 1024 * 1024;
 const OUTPUT_BYTES = 8 * 1024 * 1024;
+/** A picture or a document that the reader opened stands whole in its stream, twice: that is not what it says. */
+const PICTURE = /"(?:data|base64)":"[A-Za-z0-9+/=]{1000,}"/g;
+const LINE_BYTES = 64 * 1024 * 1024;
 /** The largest file that is read whole to see whether it is text. */
 const FILE_BYTES = 64 * 1024 * 1024;
 /** What the reader's Read shows although it is no text. */
@@ -306,6 +309,7 @@ type Block = {
 /** Reads what the reader's program says, line by line: the tokens so far, the files it opened, and its end. */
 export function readerStream(folder: string, onUse: (tokens: number, next: number) => void = () => undefined) {
   let rest = '';
+  let words = 0;
   const used = new Map<string, { tokens: number; usage: Record<string, unknown> }>();
   const asked = new Map<string, string>();
   const opened = new Set<string>();
@@ -336,8 +340,13 @@ export function readerStream(folder: string, onUse: (tokens: number, next: numbe
     feed(part: string): void {
       const lines = (rest + part).split('\n');
       rest = lines.pop()!;
-      for (const text of lines) line(text);
+      for (const text of lines) {
+        words += text.replace(PICTURE, '').length;
+        line(text);
+      }
     },
+    /** How much it wrote so far, without the pictures; a line with no end counts once it is longer than any of those. */
+    words: () => words + (rest.length > LINE_BYTES ? rest.length : 0),
     end: () => {
       if (rest) line(rest);
       rest = '';
@@ -361,7 +370,6 @@ export async function askReader(
   const stream = readerStream(folder, (tokens, next) => tokens + next > share && overShare());
   let begun = true;
   const { why, last } = await new Promise<{ why: string | null; last: boolean }>((done) => {
-    let length = 0;
     let why: string | null = null;
     let last = false;
     const child = spawn(bin, readerArgs(folder, task.model), {
@@ -390,8 +398,8 @@ export async function askReader(
     if (o.signal.aborted) stop();
     o.signal.addEventListener('abort', stop, { once: true });
     child.stdout.setEncoding('utf8').on('data', (part: string) => {
-      if ((length += part.length) > OUTPUT_BYTES) return end('the reader wrote too much');
       stream.feed(part);
+      if (stream.words() > OUTPUT_BYTES) end('the reader wrote too much');
     });
     child.stdin.on('error', () => undefined); // it ended: `close` says so
     child.stdin.end(question(task, laid.changed, laid));

@@ -1,10 +1,10 @@
 /**
  * F-192-T04: whether a pull request waits for the owner's answer. A model's approval never stands in for it. The backlog
- * of its project says so (its step is the owner's, or depends on a step of his that is still open) or a line in its own
- * text: `Waits for the owner: …`. An owner step that comes after the merge depends on this one, so it holds nothing. The
- * main branch decides: a PR's own copy of the backlog can add such a step, never answer or remove one. The one exception
- * is his answer itself: a PR that changes nothing but records may bring the answer to the step it waits for. Plain
- * TypeScript.
+ * of its project says so (its step is the owner's, or depends on a step of his that is still open; or a file it changes
+ * would answer, close or remove such a step) or a line in its own text: `Waits for the owner: …`. An owner step that
+ * comes after the merge depends on this one, so it holds nothing. The main branch decides: a PR's own copy of the backlog
+ * can add such a step, never answer or remove one, a PR of records alone neither. His answer is his card on the commit
+ * (src/review-gate.ts). Plain TypeScript.
  */
 import type { GhRun } from './released-prerequisites.ts';
 import type { ReviewPr } from './review-reads.ts';
@@ -26,12 +26,50 @@ function asksOwner(step: Step): boolean {
   return step.status !== 'verified' && step.status !== 'closed';
 }
 
+const FILE = /^docs\/work\/tasks\/([BF]-\d{3,}-T\d{2,})\.json$/;
+/** Files asked for in one question. */
+const AT_ONCE = 40;
+
+/** The first step of his, open on the main branch, that asks him nothing any more once these files are merged; or null. */
+async function answered(
+  gh: GhRun,
+  { repo, head, base }: Pick<ReviewPr, 'repo' | 'head' | 'base'>,
+  files: readonly string[],
+): Promise<string | null> {
+  const ids = [...new Set(files.flatMap((f) => FILE.exec(f)?.[1] ?? []))];
+  for (let i = 0; i < ids.length; i += AT_ONCE) {
+    const some = ids.slice(i, i + AT_ONCE);
+    const file = (key: string, ref: string, id: string) =>
+      `${key}: object(expression: ${JSON.stringify(`${ref}:docs/work/tasks/${id}.json`)}) { ... on Blob { text } }`;
+    const asked = some.flatMap((id, n) => [file(`m${n}`, base, id), file(`h${n}`, head, id)]);
+    const query = `query { repository(owner: "voidbrain", name: ${JSON.stringify(repo)}) { ${asked.join(' ')} } }`;
+    const said = JSON.parse(await gh(['api', 'graphql', '-f', `query=${query}`])) as {
+      data?: { repository?: Record<string, { text?: string | null } | null | undefined> };
+    };
+    const read = (key: string): Step | null => {
+      const kept = said.data?.repository?.[key];
+      if (kept === undefined || (kept && typeof kept.text !== 'string')) throw new Error('GitHub did not give a step');
+      if (!kept) return null;
+      try {
+        return JSON.parse(kept.text!) as Step;
+      } catch {
+        return null; // no step can be read there
+      }
+    };
+    for (const [n, id] of some.entries()) {
+      const [main, here] = [read(`m${n}`), read(`h${n}`)];
+      if (main && asksOwner(main) && !(here && asksOwner(here))) return id;
+    }
+  }
+  return null;
+}
+
 /** Why the PR waits for the owner, or null. Throws when the backlog cannot be read: the caller then holds the PR. */
 export async function waitsForOwner(
   gh: GhRun,
   pr: Pick<ReviewPr, 'repo' | 'title' | 'body' | 'branch' | 'head' | 'base'>,
-  /** Whether it changes records alone, so that it may be the record of his answer. */
-  records = false,
+  /** Every file it changes. */
+  files: readonly string[],
 ): Promise<string | null> {
   const say = (what: string) => `waits for the owner's answer: ${what}`;
   if (MARK.test(pr.body)) return say('its own text says so');
@@ -48,19 +86,19 @@ export async function waitsForOwner(
   for (const id of new Set(own)) {
     const main = await read(pr.repo, id, pr.base);
     const here = await read(pr.repo, id, pr.head);
-    const step = (records ? here : null) ?? main ?? here;
+    const step = main ?? here;
     if (step && asksOwner(step)) return say(id);
     const needs = [main, here].flatMap((s) => (Array.isArray(s?.dependsOn) ? (s.dependsOn as unknown[]) : []));
     for (const need of new Set(needs)) {
       const [, other, needed] = DEPENDS.exec(String(need)) ?? [];
       if (!needed) continue;
       const elsewhere = other && other.toLowerCase() !== pr.repo ? other.toLowerCase() : null;
-      const [first, then] = records ? [pr.head, pr.base] : [pr.base, pr.head];
       const his = elsewhere
         ? await read(elsewhere, needed)
-        : ((await read(pr.repo, needed, first)) ?? (await read(pr.repo, needed, then)));
+        : ((await read(pr.repo, needed, pr.base)) ?? (await read(pr.repo, needed, pr.head)));
       if (his && asksOwner(his)) return say(String(need));
     }
   }
-  return null;
+  const step = await answered(gh, pr, files);
+  return step && say(step);
 }
