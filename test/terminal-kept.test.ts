@@ -93,6 +93,19 @@ test('trimming to the limit keeps the newest bytes and their size', () => {
   );
 });
 
+test('B-647-T08: modes a program set before the kept part are sent first, without its text', () => {
+  const kept = new KeptOutput(20);
+  const size = { cols: 120, rows: 30 };
+  kept.add(buf('\x1b[?1049h\x1b[?1000;1006h\x1b[?2004hsecret start'), size);
+  kept.add(buf('\x1b[?2004l'), size);
+  kept.add(buf('x'.repeat(20)), size);
+  const frames: string[] = [];
+  kept.send((f) => frames.push(Buffer.isBuffer(f) ? f.toString() : f), false);
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0], `\x1b[?1049h\x1b[?1000h\x1b[?1006h${'x'.repeat(20)}`);
+  assert.ok(!frames[0]!.includes('secret'));
+});
+
 test('B-647: ten thousand full lines, all that a page can hold, come back', () => {
   const kept = new KeptOutput();
   const lines = Array.from({ length: 10_000 }, (_, i) => `line ${i + 1} `.padEnd(120, '.'));
