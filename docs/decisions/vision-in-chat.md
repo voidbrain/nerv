@@ -40,7 +40,8 @@ model needs no second load, and because it passed 4 of 6 cases of the Italian pa
 - **The answer stays here too.** It repeats what the picture shows, so the turn is stored as `local` and `tainted`.
   With Misato on Claude, picture turns are taken out of the conversation before anything else reads it (`withPictures` in
   `src/picture-turn.ts`), so an adviser on this computer cannot pass their words on either. A later "and what did the
-  second line say?" needs the picture again.
+  second line say?" needs the picture again. What the owner approves or sends himself is another matter: see
+  [Outside the promise](#outside-the-promise).
 - **With Misato on a local route she does see them**, and then her own answer is kept here too, marked in the same way.
   For that request no cloud adviser is asked and there is no cloud fallback.
 - **Only when every model that may read the request is here** (`modelsHere`): Misato's, the adviser's, Casper's and each

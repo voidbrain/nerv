@@ -13,7 +13,7 @@ nothing else needs the Mac. Use pictures you do not mind trying with: NERV keeps
 4. Drag a picture file from the Finder onto the chat. Press **Togli**: it goes away and nothing is sent.
 5. Drag it again, write your own question and press **Invia**.
 6. Ask "e che cosa c'era scritto in alto?" without a picture.
-   - With Misato on Claude she must **not** know: what a picture said never goes to Claude. Give the picture again to ask more.
+   - With Misato on Claude she must **not** know: NERV does not pass on what a picture said. It goes to Claude only if you paste it there, or approve a card that sends it, such as a coding job. Give the picture again to ask more.
    - With Misato on a local model she may answer from what she said before.
 
 ## On the phone
