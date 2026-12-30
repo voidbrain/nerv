@@ -129,8 +129,11 @@ export async function withPictures(
   return { context, kept: { route: 'local', kept: 'picture' } };
 }
 
-/** A reply with the mark of its request, for who shows it. When the record cannot be read it counts as marked. */
-export async function pictureMarked(nervous: ProcessClient, reply: ChatReply): Promise<ChatReply> {
+/**
+ * `picture`: the answer can hold what a picture said, as the record of its request has it. Whoever shows it keeps it on
+ * this computer. When the record cannot be read it counts as marked.
+ */
+export async function pictureMarked(nervous: ProcessClient, reply: ChatReply): Promise<ChatReply & { picture?: true }> {
   if (!reply.sortieId) return reply;
   const marked = await nervous.call('misato.said', { sortieId: reply.sortieId, after: 0 }).then(
     (events) => (events as SortieEvent[]).some((e) => e.kind === 'misato.request' && e.payload.kept),
