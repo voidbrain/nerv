@@ -50,7 +50,7 @@ async function withPage(language, work) {
               hear({ type: 'data', id, data: Buffer.from('ready> ') });
             } else if (m.type === 'input') {
               typed.push(String(m.data));
-              if (!echo.off) hear({ type: 'data', id, data: Buffer.from(String(m.data).replace('\r', '\r\n')) });
+              if (!echo.off) hear({ type: 'data', id, data: Buffer.from(String(m.data).replaceAll('\r', '\r\n')) });
             } else if (m.type === 'close') hear({ type: 'exit', id, code: 0 });
           });
         },
@@ -171,7 +171,12 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
   const drag = async (/** @type {number} */ by) => {
-    const thumb = await at('.scrollbar.vertical > .slider');
+    // After the wheel it still moves for a moment: it is taken where it comes to rest.
+    let thumb = await at('.scrollbar.vertical > .slider');
+    for (let before = NaN; before !== thumb.y; thumb = await at('.scrollbar.vertical > .slider')) {
+      before = thumb.y;
+      await new Promise((done) => setTimeout(done, 100));
+    }
     const mouse = (/** @type {string} */ type, /** @type {number} */ y) =>
       page('Input.dispatchMouseEvent', { type, x: thumb.x, y, button: 'left', buttons: 1, clickCount: 1 });
     await mouse('mousePressed', thumb.y);
