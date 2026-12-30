@@ -805,6 +805,7 @@ export const methodSchemas = {
       title: { type: 'string', minLength: 1, maxLength: 500 },
       source: { enum: ['owner', 'misato', 'instrumentality', 'marduk'] },
       from: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 100 } },
+      kept: { enum: ['picture'] },
     },
     additionalProperties: false,
   },

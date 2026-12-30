@@ -6,7 +6,7 @@ import { cutText } from './chat-secrets.ts';
 import { keptRoute, PICTURE_MOVED } from './chosen-route.ts';
 import { ownerLanguage, readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
-import { keptOf, repliedFrom } from './kept-asks.ts';
+import { keptOf, repliedFrom, type AsksKept } from './kept-asks.ts';
 import { NOT_SHOWN, showsPicture, withoutKept } from './kept-requests.ts';
 import type { Lang } from './lang.ts';
 import { requestLanguage, type Step, type Turn } from './misato.ts';
@@ -47,7 +47,9 @@ export async function pictureTurn(
   const words = pictureWords(language);
   const question = message.trim() || words.ask;
   const { nervous } = host;
-  const sortieId = (await nervous.call('sorties.open', { title: cutText(question, 500), source: 'misato' })) as string;
+  const sortieId = (await nervous.call('sorties.open', {
+    ...{ title: cutText(question, 500), source: 'misato', kept: 'picture' },
+  })) as string;
   const stopped = await openedFor(stop, sortieId, (params) => nervous.call('sorties.spear', params));
   if (stopped) return stopped;
   let status: 'done' | 'failed' = 'failed';
@@ -125,9 +127,13 @@ export async function modelsHere(host: PictureTurnHost): Promise<boolean> {
 
 type KeptRoute = { route: 'local'; kept: 'picture'; of: string[] };
 const KEPT = { route: 'local', kept: 'picture' } as const;
+const asking =
+  (nervous: ProcessClient): AsksKept =>
+  (ids, to) =>
+    nervous.call('sorties.kept', { ids, ...(to ? { to } : {}) }) as Promise<string[]>;
 /** The mark of a request that repeats what these say, when one of them has it. */
 export async function keptBy(nervous: ProcessClient, ids: string[]): Promise<KeptRoute | undefined> {
-  const of = await keptOf((asked) => nervous.call('sorties.kept', { ids: asked }) as Promise<string[]>, ids);
+  const of = await keptOf(asking(nervous), ids);
   return of.length ? { ...KEPT, of } : undefined;
 }
 
@@ -149,17 +155,29 @@ export async function pictureRead(
   return { step: script ? { ...step, result: NOT_SHOWN } : withoutKept(step), route };
 }
 
+async function answeredThere(nervous: ProcessClient, turns: Turn[], conversation: string | undefined): Promise<Turn[]> {
+  const to = /^(telegram|kaji):/.exec(conversation ?? '')?.[1];
+  const pictures = turns.filter((t) => t.picture);
+  if (!to || !pictures.length) return turns;
+  const ids = pictures.flatMap((t) => t.source ?? []);
+  const held = await keptOf(asking(nervous), ids, to === 'telegram' ? to : undefined);
+  return turns.filter((t) => !t.picture || (t.source && !held.includes(t.source)));
+}
+
 /**
  * What a request may know of earlier pictures, by who plans it. A cloud route is not told of them at all, nor is anyone
  * here whose words go back to it, such as the judge of an action. A model here is told, when every model that may read
  * the request is here: then the whole request stays here, its answer included, because that may repeat what the picture
- * said.
+ * said. On Telegram and for another base, the turns whose answer was held back there are left out too: the owner did not
+ * read them there, and each later answer would be held back as well.
  */
 export async function withPictures(
   host: PictureTurnHost,
-  context: Turn[],
+  all: Turn[],
   stop: ChatStop | undefined,
+  conversation: string | undefined,
 ): Promise<{ context: Turn[]; kept?: KeptRoute }> {
+  const context = await answeredThere(host.nervous, all, conversation);
   if (!context.some((t) => t.picture)) return { context };
   const models = host.home ? readConfig(host.home).models : {};
   const { route } = plannedOn(models, stop?.route ? { route: stop.route } : {});

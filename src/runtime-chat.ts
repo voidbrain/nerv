@@ -244,8 +244,8 @@ export class RuntimeChat {
     }
   }
 
-  private open(message: string): Promise<string> {
-    const call = this.host.nervous.call('sorties.open', { title: cutText(message, 500), source: 'misato' });
+  private open(message: string, from: string[] = []): Promise<string> {
+    const call = this.host.nervous.call('sorties.open', { title: cutText(message, 500), source: 'misato', from });
     return this.first(message, call as Promise<string>, 'opens');
   }
 
@@ -523,7 +523,7 @@ export class RuntimeChat {
     // Earlier exchanges of the same conversation (read before this request is recorded), so "yes" has its question.
     const earlier = await earlierTurns(this.host.nervous, conversation);
     const { error: contextError, secretGone } = earlier;
-    const { context, kept: pictures } = await withPictures(this.host, earlier.context, stop);
+    const { context, kept: pictures } = await withPictures(this.host, earlier.context, stop, conversation);
     // B-004: "why S-1A2B …?" is answered from the ledger, never by the model (which has no tool to read it and guessed).
     const ref = askedWhy(message);
     const found = ref
@@ -566,7 +566,7 @@ export class RuntimeChat {
           asField || !conversation?.startsWith('dashboard:') ? conversation : undefined,
           async (base) => {
             forwardedAt = performance.now();
-            forwarded = question?.sortieId ?? (await this.open(message));
+            forwarded = question?.sortieId ?? (await this.open(message, kept.of));
             stop?.opened(forwarded);
             if (!question) await this.note(forwarded, 'misato.request', asked);
             await noteContextError(forwarded);
@@ -624,7 +624,7 @@ export class RuntimeChat {
       };
     // Not forwarded, or the main base dropped out: answered here, in the sortie already opened if there is one.
     const alone = await (forwarded ? this.alone() : this.first(message, this.alone()));
-    const sortieId = forwarded ?? (await this.open(message));
+    const sortieId = forwarded ?? (await this.open(message, kept.of));
     const stopped = await openedFor(stop, sortieId, spear);
     if (stopped) return stopped;
     if (!forwarded) await this.first(message, this.note(sortieId, 'misato.request', asked), sortieId);

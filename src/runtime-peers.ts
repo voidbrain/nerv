@@ -1,4 +1,5 @@
 import { builtinTools } from './executors.ts';
+import { withoutWords } from './picture-blanks.ts';
 import { ONLINE_MS, type RunItem } from './kaji-link.ts';
 import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import type { RemoteOffer } from './misato.ts';
@@ -365,7 +366,8 @@ export class RuntimePeers {
     if ('settled' in result) return { refused: result.refused };
     if ('approvalId' in result && result.approvalId) return result;
     try {
-      return await this.host.nervous.call('worker.finish', { lease, result: result as Record<string, unknown> });
+      const told = await this.host.nervous.call('worker.finish', { lease, result: result as Record<string, unknown> });
+      return told ?? withoutWords(result);
     } catch {
       const uncertain = {
         outcome: 'uncertain',

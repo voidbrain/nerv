@@ -29,8 +29,10 @@ function fromTelegram(db: DatabaseSync, id: string, seen = new Set<string>()): b
   return (
     there &&
     found.length > 0 &&
-    found.every(({ payload }) => {
+    found.every(({ kind, payload }) => {
       const { of, picture } = JSON.parse(payload) as { of?: string[]; picture?: unknown };
+      // The mark of the opening alone says nothing of where it is from: the question that follows does.
+      if (kind === 'sortie.kept' && !of?.length) return found.length > 1;
       return of?.length ? of.every((source) => fromTelegram(db, source, seen)) : !!picture;
     })
   );
@@ -51,10 +53,14 @@ export function keepWith(ledger: Pick<Ledger, 'db' | 'note'>, id: string, from: 
   if (of.length) ledger.note(id, 'sortie.kept', { kept: 'picture', route: 'local', of });
 }
 
-/** `sorties.open`; `from`: the requests it is made from, whose mark it has before anyone can read it. */
-export const openRequest = (ledger: Ledger, ask: { title: string; source?: string; from?: string[] }): string =>
+/** `sorties.open`; its mark is there before anyone can read it: `from`, what it is made from; `kept`, its own picture. */
+export const openRequest = (
+  ledger: Ledger,
+  ask: { title: string; source?: string; from?: string[]; kept?: 'picture' },
+): string =>
   transaction(ledger.db, () => {
     const id = ledger.openSortie(ask.source ?? 'owner', ask.title, 'trusted');
+    if (ask.kept) ledger.note(id, 'sortie.kept', { kept: ask.kept, route: 'local', of: [] });
     keepWith(ledger, id, ask.from ?? []);
     return id;
   });

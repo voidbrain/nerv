@@ -508,7 +508,7 @@ process.on('message', (value: unknown) => {
       case 'watch.finish':
         return store.watchFinish(params.sortieId as string, params.status as 'done' | 'failed', params.reply as string);
       case 'sorties.open':
-        return openRequest(store.ledger, params as { title: string; source?: string; from?: string[] });
+        return openRequest(store.ledger, params as unknown as Parameters<typeof openRequest>[1]);
       case 'sorties.finish': {
         const id = params.sortieId as string;
         if (params.reply && store.sortie(id)?.status !== 'revoked')

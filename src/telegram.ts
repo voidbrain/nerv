@@ -11,7 +11,7 @@ import { formatTelegramChecklist } from './lists.ts';
 import { ONLINE_MS } from './kaji-link.ts';
 import type { ChannelState } from './channel-state.ts';
 import type { ChatOptions } from './chat-options.ts';
-import { asks, bareDecision, keptWords, own, repliedFrom, type Leaves } from './kept-asks.ts';
+import { asks, bareDecision, forRelay, keptWords, own, repliedFrom, type Leaves, type Relayed } from './kept-asks.ts';
 import type { ChatReply } from './runtime-api.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
@@ -164,8 +164,9 @@ export class TelegramApi {
   }
 }
 /** B-585-T09: Telegram refuses the answer to a tap that comes late (a slow action); the card and the result still go. */
-const answerLate = (api: TelegramApi, id: string, text: Leaves) =>
-  api.call('answerCallbackQuery', { callback_query_id: id, text }).catch(() => {});
+const toast = (api: TelegramApi, id: string, { text }: Leaves) =>
+  api.call('answerCallbackQuery', { callback_query_id: id, text });
+const answerLate = (api: TelegramApi, id: string, text: Leaves) => toast(api, id, text).catch(() => {});
 /** Private chats that sent /start, for `telegram link`: does not confirm updates, so the channel still sees them. */
 export async function startChats(api: TelegramApi): Promise<{ chatId: number; name: string }[]> {
   const seen = new Map<number, string>();
@@ -238,6 +239,8 @@ interface NightItem {
   text: string;
   id?: string;
   digest?: true;
+  /** `Leaves.here`: sent by this base's own bot alone. */
+  here?: true;
   buttons?: Button[][];
   baseId?: string;
 }
@@ -400,7 +403,7 @@ export interface OneChannel {
   destination?(): Promise<string | undefined>;
   quiet(): Promise<boolean>;
   /** `urgent`: the main base may show it in its quiet hours. */
-  relay(text: Leaves, cards: { id: string; label: string }[], urgent: boolean): Promise<boolean>;
+  relay(text: Relayed, cards: { id: string; label: string }[], urgent: boolean): Promise<boolean>;
 }
 /**
  * F-016-T19: the Telegram state that moves with the coordinator. `load` reads what was replicated into
@@ -519,7 +522,8 @@ export class TelegramChannel {
       // A card of this base is read again after the night, and a part of the morning message is still in the state.
       if (!o.buttons && !o.kept)
         this.hold({
-          text: o.line ?? text,
+          text: o.line ?? text.text,
+          ...(text.here ? { here: true } : {}),
           ...(o.id ? { id: o.id } : {}),
           ...(o.digest ? { digest: true } : {}),
         });
@@ -531,18 +535,21 @@ export class TelegramChannel {
       buttons = await this.pendingRows(buttons);
       if (!buttons.length) return true;
     }
-    if (quiet) {
+    const relays = forRelay(text);
+    if (quiet && relays !== undefined) {
       const cards = (buttons ?? []).flatMap((row, i, all) => {
         const a = row.find((b) => /^a:[a-f0-9-]{36}$/.test(b.callback_data));
         return a ? [{ id: a.callback_data.slice(2), label: all.length > 1 ? String(i + 1) : '' }] : [];
       });
       // A card longer than one message: the last carries the buttons. One that fails sends the whole card from here.
-      const parts = cards.length ? pages(text) : [text];
+      const parts = cards.length ? pages(relays) : [relays];
       let relayed = true;
       for (const [i, part] of parts.entries())
-        relayed &&= await this.one!.relay(own(part), i === parts.length - 1 ? cards : [], o.urgent === true).catch(
-          () => false,
-        );
+        relayed &&= await this.one!.relay(
+          part as Relayed,
+          i === parts.length - 1 ? cards : [],
+          o.urgent === true,
+        ).catch(() => false);
       if (relayed) {
         this.delivered('main', 'accepted');
         return true;
@@ -685,7 +692,7 @@ export class TelegramChannel {
         throw new Error('Telegram card cleanup backlog is full; delivery deferred.');
     }
     try {
-      const parts = buttons ? pages(text) : [text];
+      const parts = buttons ? pages(text.text) : [text.text];
       let id = 0;
       for (const [i, part] of parts.entries())
         ({ message_id: id } = await this.api.send(
@@ -964,17 +971,11 @@ export class TelegramChannel {
       if (listToggle) {
         const toggled = await this.store.toggleListItem?.(listToggle[1]!);
         if (!toggled) {
-          await this.api.call('answerCallbackQuery', {
-            callback_query_id: q.id,
-            text: 'The list changed.',
-          });
+          await toast(this.api, q.id, own('The list changed.'));
           return;
         }
         const { text, buttons } = formatTelegramChecklist({ list: toggled.list, items: toggled.items });
-        await this.api.call('answerCallbackQuery', {
-          callback_query_id: q.id,
-          text: toggled.item.done ? 'Checked.' : 'Unchecked.',
-        });
+        await toast(this.api, q.id, own(toggled.item.done ? 'Checked.' : 'Unchecked.'));
         if (q.message) {
           await this.api
             .call('editMessageText', {
@@ -1010,14 +1011,14 @@ export class TelegramChannel {
       }
       const tap = await choiceTap(q, this.store);
       if (tap) {
-        await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: tap.toast });
+        await toast(this.api, q.id, own(tap.toast));
         if (q.message && tap.done) await this.markup(q.message.message_id, []).catch(() => {});
         if (tap.said) await this.sendLocal(own(tap.said));
         return;
       }
       const match = /^([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
       if (!match) {
-        await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: 'Unknown button.' });
+        await toast(this.api, q.id, own('Unknown button.'));
         return;
       }
       const decision = match[1] === 'a' ? 'approve' : 'reject';
@@ -1334,14 +1335,15 @@ export class TelegramChannel {
   /** Misato's answer; F-142-T04: one that knows a picture given elsewhere stays where it can be read. */
   private answer(reply: ChatReply): Promise<Leaves> {
     const text = reply.reply ?? `I could not finish: ${reply.error ?? 'no reply'}`;
-    return asks(this.store, repliedFrom(reply), text, this.words().answer);
+    const from = repliedFrom(reply);
+    return asks(this.store, from, text, this.words().answer(from));
   }
   /** Cards of one request as they may leave: whole with their buttons, or only that they wait and for which tool. */
   private async leaving(cards: Approval[]): Promise<{ text: Leaves; buttons?: Button[][] }> {
     const { text, buttons } = cards.length > 1 ? bundle(cards) : card(cards[0]!);
     const waits = this.words().card(cards[0]!.card.tool);
     const said = await asks(this.store, [cards[0]!.card.sortieId], text, waits);
-    return said === text ? { text: said, buttons } : { text: said };
+    return said.text === text ? { text: said, buttons } : { text: said };
   }
   private cardsAtNight = false;
   /**
@@ -1403,13 +1405,14 @@ export class TelegramChannel {
     for (const n of [...lines, ...notes().filter((n) => n.digest)]) {
       const text = n.digest ? `\n${n.text}` : `• ${n.text}`;
       const last = parts.at(-1);
-      if (last && last.text.length + text.length < MORNING_MAX) {
+      // Said by this bot alone, so in a message of its own.
+      if (last && last.items[0]!.here === n.here && last.text.length + text.length < MORNING_MAX) {
         last.text += `\n${text}`;
         last.items.push(n);
       } else parts.push({ text: parts.length || n.digest ? text.trim() : `${title}\n${text}`, items: [n] });
     }
     for (const part of parts) {
-      if (!(await this.out(own(part.text), { kept: true }))) return true;
+      if (!(await this.out(own(part.text, part.items[0]!.here), { kept: true }))) return true;
       drop(new Set(part.items));
       for (const n of part.items) if (n.id) await this.recordDelivery(n.id, 'sent');
     }

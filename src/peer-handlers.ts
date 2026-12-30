@@ -67,7 +67,7 @@ export function createPeerHandlers<TChat extends object, TSortie, TEvent>(
       const kept = await keptOf(deps.kept, repliedFrom({ sortieId, ...(read ? { about: read } : {}) }));
       if (!kept.length) return { ...said, base };
       // The one line that a base gets, for whoever asked there.
-      const line = { sortieId, reply: keptWords(requestLanguage(message)).base, steps: [], waiting: [] };
+      const line = { sortieId, reply: keptWords(requestLanguage(message)).base(kept), steps: [], waiting: [] };
       return { ...(line as unknown as TChat), base };
     },
     onSortie: async (_from, sortieId) => {

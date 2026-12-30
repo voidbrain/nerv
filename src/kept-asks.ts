@@ -20,29 +20,47 @@ export async function keptOf(kept: AsksKept | undefined, ids: string[], to?: 'te
   }
 }
 
-/** A text that may leave. Only `own` and `asks` make one, so a sender that asks nothing does not compile. */
-export type Leaves = string & { readonly leaves: unique symbol };
-/** NERV's own words, with none of a request. */
-export const own = (text: string): Leaves => text as Leaves;
+declare const asked: unique symbol;
+/**
+ * A text that may leave for Telegram. Only `own` and `asks` make one, so a sender that asks nothing does not compile.
+ * `here`: only by this base's own bot, because it has the words of a picture that was sent to that bot.
+ */
+export type Leaves = { readonly text: string; readonly here?: true; readonly [asked]: true };
+/** NERV's own words, with none of a request; or, with `here`, a text that was asked before and kept its answer. */
+export const own = (text: string, here?: true): Leaves => ({ text, ...(here ? { here } : {}) }) as Leaves;
 /** The words of these requests (or of their cards), or `instead` when one of them is kept here. */
-export const asks = async (
+export async function asks(
   store: { keptHere?: AsksKept },
   ids: string[],
   text: string,
   instead: string,
-): Promise<Leaves> => ((await keptOf(store.keptHere?.bind(store), ids, 'telegram')).length ? instead : text) as Leaves;
+): Promise<Leaves> {
+  const kept = store.keptHere?.bind(store);
+  if ((await keptOf(kept, ids, 'telegram')).length) return own(instead);
+  return own(text, (await keptOf(kept, ids)).length ? true : undefined);
+}
+/** A text that another base may show on its own Telegram; only `forRelay` makes one. */
+export type Relayed = string & { readonly relayed: unique symbol };
+export const forRelay = (said: Leaves): Relayed | undefined => (said.here ? undefined : (said.text as Relayed));
 
+const ref = (ids: string[]) => {
+  const id = ids.find(Boolean);
+  return id ? ` S-${id.slice(0, 4).toUpperCase()}` : '';
+};
 const WORDS = {
   it: {
     card: (tool: string) => `Una scheda ti aspetta sulla dashboard: ${tool}.`,
-    answer: 'La risposta ti aspetta sulla dashboard.',
-    base: 'Leggilo sulla base principale.',
+    answer: (ids: string[]) =>
+      `La risposta${ref(ids) && ` a${ref(ids)}`} riguarda un'immagine: leggila sulla dashboard.`,
+    base: (ids: string[]) =>
+      `La risposta${ref(ids) && ` a${ref(ids)}`} riguarda un'immagine: leggila sulla base principale.`,
     title: 'il titolo è sulla dashboard',
   },
   en: {
     card: (tool: string) => `A card waits for you on the dashboard: ${tool}.`,
-    answer: 'The answer waits for you on the dashboard.',
-    base: 'Read it on the main base.',
+    answer: (ids: string[]) =>
+      `The answer${ref(ids) && ` to${ref(ids)}`} is about a picture: read it on the dashboard.`,
+    base: (ids: string[]) => `The answer${ref(ids) && ` to${ref(ids)}`} is about a picture: read it on the main base.`,
     title: 'the title is on the dashboard',
   },
 };
