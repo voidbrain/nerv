@@ -4,11 +4,12 @@
   "parent": "F-279",
   "title": "The Order tab shows the areas in order and reorders them through the draft Arrange uses",
   "goal": "One order, seen and changed in one way",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The tab lists the Now pins, then the areas in the solution's order, each with its open steps and hours; an area absent from the order is shown last by name",
     "A drag changes the draft of Arrange and sends the same pull request behind the same card; there is no \"Not ranked\" list",
-    "Component tests, and a browser check at 390 and 1440 px"
+    "Component tests, and a browser check at 390 and 1440 px",
+    "2026-12-30, closed: overtaken by F-164-T45. The owner decided on 2026-12-05 that the Order tab goes (docs/decisions/workshop-v2.md, \"Page layout\"), so it is not built again. What this step asked beyond that, the areas in their order with their open steps and hours, is in F-164-T45 now, for the areas panel"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,10 +38,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. Closed 2026-12-30.",
     "reviewed": "2026-12-30",
-    "agentHours": 3
+    "agentHours": 0,
+    "estimateAgentHours": 3
   },
   "category": "code",
   "areas": [

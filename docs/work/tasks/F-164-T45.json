@@ -12,7 +12,8 @@
     "Owner 2026-12-05 in chat: \"order? dont become a view in steps?\" (owner yes): the Order tab is retired; the List view (F-164-T58) is the order, moved in place. Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
     "2026-12-08 (queue 2): drag in Graph, Matrix, Tree and List needs the Bricks graph (bx-work-graph handleTemplate), which NERV adopts in F-164-T48; this step waits on it. Question for the owner before it is built: this step says NERV stops editing the solution order, while F-185-T02 (2026-12-08) writes queues and Parked into that same order file through the reorder draft; keep NERV's reorder job for queues and Parked only, or move them elsewhere?",
     "Owner 2026-12-08 in chat, choice A (\"a\"): queues and parked live in the Coordinator's docs/solution-positions.json beside now and areas, written by the same batched reorder PR behind the Orange card; the old docs/solution-order.json retires and NERV stops writing it (coordinator:F-040-T03 moves them; coordinator:F-040-T02 superseded)",
-    "2026-12-30, two plans disagree. This step removes the Order tab (owner, 2026-12-05 and choice A of 2026-12-08); F-279-T01, planned on 2026-12-30, rebuilds the same tab to show the areas. The old list itself goes with F-279-T02 and coordinator:F-025-T04, not here. Question for the owner before either is built: does the Order tab go, or does it stay and show the areas?"
+    "2026-12-30: F-279-T01, planned that day, would have built the Order tab again to show the areas. The owner's decision of 2026-12-05 stands: the tab goes, and F-279-T01 is closed. The old list itself goes with F-279-T02 and coordinator:F-025-T04, not here",
+    "2026-12-30, from F-279-T01: before the tab goes, the areas panel lists the Now pins, then the areas in the solution's order, each with its open steps and hours; an area absent from the order is shown last, by name; there is no \"Not ranked\" list. A move there changes the one draft of positions and ends in the same pull request behind the same card. Component tests, and a browser check at 390 and 1440 px"
   ],
   "dependsOn": [
     "F-164-T41",
@@ -46,12 +47,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.25,
+    "estimate": "2.25 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-30: 1 h more for the areas panel. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.25,
     "baselineAgentHours": 1.5,
-    "estimateAgentHours": 1.25
+    "estimateAgentHours": 2.25
   },
   "category": "code",
   "areas": [
@@ -82,8 +83,8 @@
     },
     {
       "step": "F-279-T01",
-      "kind": "contradicts",
-      "why": "this step removes the Order tab, F-279-T01 rebuilds it to show the areas: the owner says which"
+      "kind": "supersedes",
+      "why": "it would have built the Order tab again; what it asked about the areas is in this step's acceptance"
     }
   ]
 }

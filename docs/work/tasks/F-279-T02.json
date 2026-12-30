@@ -7,10 +7,11 @@
   "status": "planned",
   "acceptance": [
     "src/solution-order.ts, its routes, its runtime tool and its part of the reorder job are removed, or read the areas where something still needs an order",
-    "The rules for the lander, models and other bases that read the old answer are listed in the pull request, each with its new source"
+    "The rules for the lander, models and other bases that read the old answer are listed in the pull request, each with its new source",
+    "2026-12-30: waits for F-164-T45, which takes the Order tab away, instead of F-279-T01, now closed"
   ],
   "dependsOn": [
-    "F-279-T01"
+    "F-164-T45"
   ],
   "resources": [
     "src/solution-order.ts",
