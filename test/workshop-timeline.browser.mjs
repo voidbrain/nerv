@@ -11,6 +11,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { pinClock } from './fixtures/clock.mjs';
 
@@ -62,6 +63,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
+        ...measuredSteps(),
         node(1, 'core', 1),
         node(2, 'core', 2, ['alpha:F-001-T01']),
         node(3, 'docs', 3),

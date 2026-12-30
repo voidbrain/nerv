@@ -11,6 +11,7 @@ import { sessionAllowed } from './availability.ts';
 import type { QueueRun } from './queue-runs.ts';
 import { placeNights } from './forecast-nights.ts';
 import { nightAt, nightLength, type NightPlan } from './night-queue.ts';
+import { MIN_SAMPLES } from './step-actuals.ts';
 import { plannedHours, stepHours, workHours } from './work-hours.ts';
 import { AllowanceBook, type AllowancePlan } from './provider-allowance.ts';
 
@@ -81,6 +82,8 @@ export interface Speed {
   highRatio: number;
   /** How many closed steps with both an estimate and actual hours the ratios come from. */
   samples: number;
+  /** F-258-T10: the finished steps are not read yet, or could not be: few samples then do not mean few steps. */
+  unread?: 'reading' | 'failed';
   /** F-170-T24: the median hours a batch PR takes to land (open to merge); null when not served; absent: not asked. */
   landingHours?: number | null;
   /** F-170-T31: each repository's own median; null with fewer than 4 weeks of merges (it uses landingHours). */
@@ -105,12 +108,12 @@ export interface ForecastItem {
   /** B-612-T04: held by a queue above the saved number of queues, not planned on any active queue. */
   held?: true;
   start: number;
-  /** Landing with the median ratio, and with the 80th percentile. */
-  end: number;
-  endHigh: number;
+  /** When its work ends, with the median ratio and with the 80th percentile: never its landing, which is `landsAt`. */
+  workEnd: number;
+  workEndHigh: number;
   atLeast: boolean;
   critical: boolean;
-  /** F-258-T10: the measured wait from open to merge after `end`, in ms: not work, so apart from it (`landsAt`). */
+  /** F-258-T10: the measured wait from open to merge after `workEnd`, in ms: not work, so apart from it (`landsAt`). */
   wait?: number;
   /** B-269: the day the owner kept for this step, when it passed with the step still open; the step moved on. */
   missed?: string;
@@ -147,11 +150,14 @@ export interface Forecast {
   nights: ForecastNight[];
   /** The last landing (high end); null with nothing open. */
   last: number | null;
+  /** F-258-T10: how many steps were measured, when they are too few for a date: no page then says one. */
+  tooFew?: number;
+  unread?: Speed['unread'];
 }
 
 /** When an item is on main: its work, then the wait to land. */
-export const landsAt = (i: Pick<ForecastItem, 'end' | 'wait'>): number => i.end + (i.wait ?? 0);
-export const landsHigh = (i: ForecastItem): number => i.endHigh + (i.wait ?? 0);
+export const landsAt = (i: Pick<ForecastItem, 'workEnd' | 'wait'>): number => i.workEnd + (i.wait ?? 0);
+export const landsHigh = (i: Pick<ForecastItem, 'workEndHigh' | 'wait'>): number => i.workEndHigh + (i.wait ?? 0);
 /** The next owner session that starts at or after `t` (19:00 local time). */
 function sessionAt(t: number): number {
   const d = new Date(t);
@@ -405,8 +411,8 @@ export function forecast(
       ...(l.night ? { night: l.night.queue, ...(l.night.draft ? { draft: true } : {}) } : {}),
       ...(l.held ? { held: true as const } : {}),
       start: l.start,
-      end: l.end,
-      endHigh: Math.max(l.end, high.get(n.id)!.end),
+      workEnd: l.end,
+      workEndHigh: Math.max(l.end, high.get(n.id)!.end),
       atLeast: l.atLeast || high.get(n.id)!.atLeast,
       critical: n.onCriticalPath,
       ...(wait ? { wait } : {}),
@@ -463,6 +469,9 @@ export function forecast(
     sessions: [...sessions.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s),
     nights: [...nights.values()].sort((a, b) => a.start - b.start || a.queue - b.queue),
     last: items.length ? Math.max(...items.map(landsHigh)) : null,
+    ...(speed.samples < MIN_SAMPLES
+      ? { tooFew: speed.samples, ...(speed.unread ? { unread: speed.unread } : {}) }
+      : {}),
   };
 }
 
@@ -498,8 +507,8 @@ export function landingReason(
   const chain = [at];
   for (;;) {
     const deps = byId.get(at.id)!.dependsOn.flatMap((d) => items.get(d) ?? []);
-    const prev = deps.sort((a, b) => b.end - a.end)[0];
-    if (!prev || prev.end < at.start) break;
+    const prev = deps.sort((a, b) => landsAt(b) - landsAt(a))[0];
+    if (!prev || landsAt(prev) < at.start) break;
     chain.unshift((at = prev));
   }
   if (chain.some((i) => i.lane === 'owner')) return { kind: 'sessions', queues, more, evenings: f.sessions.length };
@@ -510,7 +519,7 @@ export function landingReason(
 /**
  * F-170-T29 (owner 2026-12-10, "sure it's starting? starts now"): the steps sure to start: each is next in an agent
  * queue free now (the steps agents run take queues first, wherever they sit in the order) and that queue's hours left
- * today cover it (it lands before midnight, local time), with a known estimate. Every other step may wait.
+ * today cover it (its work ends before midnight, local time), with a known estimate. Every other step may wait.
  */
 export function sureToStart(f: Forecast, queues: number, running: ReadonlySet<string>, now: number): Set<string> {
   const midnight = new Date(now);
@@ -521,7 +530,7 @@ export function sureToStart(f: Forecast, queues: number, running: ReadonlySet<st
     if (free <= 0) break;
     if (i.held || running.has(i.id) || i.lane !== 'agent' || i.queue < 1 || i.start > now) continue;
     free--;
-    if (!i.atLeast && i.end <= midnight.getTime()) out.add(i.id);
+    if (!i.atLeast && i.workEnd <= midnight.getTime()) out.add(i.id);
   }
   return out;
 }

@@ -19,6 +19,10 @@ const SAID = {
   en: / 1 h; counted as before it was 6 h\..*not finished work/,
   it: / 1 h; contato come prima era 6 h\..*non è lavoro finito/,
 };
+const NO_DATE = {
+  en: 'not enough finished steps yet for a date: 0 of 5',
+  it: 'non ci sono ancora abbastanza passi finiti per una data: 0 su 5',
+};
 const q = (/** @type {string} */ sel) => `document.querySelector(${JSON.stringify(sel)})`;
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -52,6 +56,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      liveIndexAreas: () => ({
+        state: 'ready',
+        problems: [],
+        areas: [
+          {
+            rank: 1,
+            ref: 'alpha:core',
+            repo: 'alpha',
+            id: 'core',
+            title: 'Invented core',
+            known: true,
+            done: 0,
+            implemented: 0,
+            open: 2,
+            hoursLeft: 1,
+          },
+        ],
+      }),
     });
     const token = 'd'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -64,9 +86,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ).json();
         await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-        for (const [open, view] of [
-          ['[data-testid="wg-view-timeline"] button', 'nerv-timeline'],
-          ['[data-testid="li-tab-summary"]', 'nerv-summary-panel'],
+        for (const [open, view, place] of [
+          ['[data-testid="wg-view-timeline"] button', 'nerv-timeline', '[data-testid="tl-last"]'],
+          ['[data-testid="li-tab-summary"]', 'nerv-summary-panel', '[data-testid="sm-no-date"]'],
         ]) {
           await until(`!!${q(open)}`, 30000);
           await evaluate(`${q(open)}.click()`);
@@ -74,7 +96,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q(note)}`, 15000);
           assert.match(await evaluate(`${q(note)}.textContent.trim()`), SAID[language]);
           assert.equal(await evaluate(`document.querySelectorAll(${JSON.stringify(note)}).length`), 1, 'once');
+          // No step was measured: the place of the date says so, and no bar and no cell says a day.
+          await until(`!!${q(`${view} ${place}`)}`, 15000);
+          assert.ok((await evaluate(`${q(`${view} ${place}`)}.textContent`)).includes(NO_DATE[language]));
+          assert.equal(await evaluate(`!!${q('nerv-timeline [data-testid="bx-gantt-bar"]')}`), false);
           await evaluate(AXE_SOURCE);
+          assert.deepEqual((await evaluate(axeRun(`${view} ${place}`))).violations, [], `axe of the place in ${view}`);
           assert.deepEqual((await evaluate(axeRun(note))).violations, [], `axe in ${view}`);
           await page('Emulation.setDeviceMetricsOverride', {
             width: 320,

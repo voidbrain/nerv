@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
@@ -74,6 +75,7 @@ for (const [language, words] of /** @type {const} */ ([
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
+        ...measuredSteps(),
         step('alpha:F-001-T01', 1),
         step('beta:F-010-T01', 2),
         step('alpha:F-001-T02', 3),

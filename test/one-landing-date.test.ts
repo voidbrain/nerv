@@ -20,6 +20,7 @@ import {
   type Forecast,
   type Speed,
 } from '../src/forecast.ts';
+import { forecastPlan } from '../src/forecast-plan.ts';
 import { unlisted } from '../src/holds-up.ts';
 import { lateStep } from '../src/late-step.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -214,6 +215,7 @@ const measured = (n: number, over: Partial<WorkGraphNode> = {}) =>
     node(`B-001-T${i}`, {
       state: 'done',
       status: 'closed',
+      agentReady: null,
       agentHours: 0,
       remainingHours: 0,
       estimate: 0,
@@ -282,10 +284,10 @@ test('F-258-T10: the new counting compares only open work of agents that had hou
 
 test('F-258-T10: the sentence keeps small figures, counts steps without hours and knows of a filter', () => {
   const c = { on: '2030-01-01', now: 0.1, before: 3, none: 2 };
-  assert.match(newCountText(c, 'en'), /open today is 0\.1 h; .* 3 h.* 2 more steps had no hours before/);
-  assert.match(newCountText(c, 'it'), /aperto oggi è 0\.1 h; .* 3 h.* Altri 2 passi prima non avevano ore/);
-  assert.match(newCountText({ ...c, now: 0.05, none: 1 }, 'en'), /0\.05 h.* 1 more step had no hours before/);
-  assert.match(newCountText({ ...c, none: 1 }, 'it'), /Un altro passo prima non aveva ore/);
+  assert.match(newCountText(c, 'en'), /open today is 0\.1 h; .* 3 h.* 2 open steps had no hours before/);
+  assert.match(newCountText(c, 'it'), /aperto oggi è 0\.1 h; .* 3 h.* 2 passi aperti prima non avevano ore/);
+  assert.match(newCountText({ ...c, now: 0.05, none: 1 }, 'en'), /0\.05 h.* 1 open step had no hours before/);
+  assert.match(newCountText({ ...c, none: 1 }, 'it'), /Un passo aperto prima non aveva ore/);
   assert.doesNotMatch(newCountText({ ...c, none: 0 }, 'en'), /no hours/);
   assert.match(newCountText(c, 'en', true), /open work shown here is 0\.1 h/);
   assert.doesNotMatch(newCountText(c, 'en', true), /today/);
@@ -306,4 +308,24 @@ test('F-258-T10: a queue freezes the same batch whatever closed steps really too
   assert.ok(plain.length > 1 && plain.length < open.length, 'the hours cap it');
   assert.deepEqual(batch(measured(6, { actualHours: 0.1 })), plain);
   assert.deepEqual(batch(measured(6, { actualHours: 9 })), plain);
+});
+
+test('F-258-T10: the speed is measured on every step read, whatever the page shows, and unread steps are not counted as none', () => {
+  const shown = [node('F-001-T01')];
+  const sources = { saved: {}, queuesRan: 1, usage: [], jobs: [] };
+  const whole = forecastPlan(shown, { ...sources, measured: { nodes: [...shown, ...measured(5)] } }, now);
+  assert.equal(whole.speed.samples, 5, 'a filter hides them, and they still count');
+  const say = (unread: 'reading' | 'failed', nodes = shown) => {
+    const { speed: s, settings: set } = forecastPlan(shown, { ...sources, measured: { nodes, unread } }, now);
+    return (['en', 'it'] as const).map((l) => noDateText(forecast(shown, set, s, now), l));
+  };
+  assert.deepEqual(say('reading'), [
+    'no date yet: the finished steps are still being read',
+    'ancora nessuna data: i passi finiti si stanno ancora leggendo',
+  ]);
+  assert.deepEqual(say('failed'), [
+    'no date: the finished steps could not be read',
+    'nessuna data: i passi finiti non si sono potuti leggere',
+  ]);
+  assert.deepEqual(say('failed', [...shown, ...measured(5)]), ['', '']);
 });

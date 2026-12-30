@@ -432,13 +432,13 @@ test('F-181-T14: the pool holds the open steps in no batch, grouped by their for
   ];
   const plan = [{ id: 'q1-b1', steps: [{ id: 'alpha:B1' }] }];
   const items = [
-    { id: 'alpha:B1', start: at(0, 20), end: at(0, 22) },
-    { id: 'alpha:P1', start: at(0, 22), end: at(1, 1) },
-    { id: 'alpha:P2', start: at(0, 23), end: at(1, 2) },
-    { id: 'alpha:O1', start: at(1, 19), end: at(1, 20) },
-    { id: 'alpha:D1', start: at(3, 9), end: at(3, 12) },
-    { id: 'alpha:W1', start: at(8, 9), end: at(8, 12) },
-    { id: 'alpha:L1', start: at(20, 9), end: at(20, 12) },
+    { id: 'alpha:B1', start: at(0, 20), workEnd: at(0, 22) },
+    { id: 'alpha:P1', start: at(0, 22), workEnd: at(1, 1) },
+    { id: 'alpha:P2', start: at(0, 23), workEnd: at(1, 2) },
+    { id: 'alpha:O1', start: at(1, 19), workEnd: at(1, 20) },
+    { id: 'alpha:D1', start: at(3, 9), workEnd: at(3, 12) },
+    { id: 'alpha:W1', start: at(8, 9), workEnd: at(8, 12) },
+    { id: 'alpha:L1', start: at(20, 9), workEnd: at(20, 12) },
   ];
   const pool = riverPool(nodes, plan, items, now, ['alpha:K1']);
   assert.deepEqual(
@@ -470,9 +470,9 @@ test('F-181-T14: a milestone sits under the group where its area or feature land
     node('M1', { placement: 3, parent: 'F-003' }),
   ];
   const items = [
-    { id: 'alpha:P1', start: at(0, 21), end: at(1, 2) },
-    { id: 'alpha:P2', start: at(3, 9), end: at(9, 12) },
-    { id: 'alpha:M1', start: at(0, 21), end: at(5, 12) },
+    { id: 'alpha:P1', start: at(0, 21), workEnd: at(1, 2) },
+    { id: 'alpha:P2', start: at(3, 9), workEnd: at(9, 12) },
+    { id: 'alpha:M1', start: at(0, 21), workEnd: at(5, 12) },
   ];
   const pool = riverPool(nodes, [], items, now, []);
   assert.deepEqual(
@@ -499,11 +499,11 @@ test('F-181-T44: milestones for areas and for features with at least 5 open step
     ...big.map((id, i) => node(id, { placement: 10 + i, parent: 'F-009' })),
   ];
   const items = [
-    { id: 'alpha:S1', start: at(0, 21), end: at(0, 22) },
-    { id: 'alpha:S2', start: at(0, 22), end: at(1, 2) },
-    { id: 'alpha:S3', start: at(0, 22), end: at(1, 3) },
-    ...['T1', 'T2', 'T3', 'T4'].map((id, i) => ({ id: 'alpha:' + id, start: at(1, 9 + i), end: at(1, 10 + i) })),
-    ...big.map((id, i) => ({ id: 'alpha:' + id, start: at(3, 9 + i), end: at(3, 10 + i) })),
+    { id: 'alpha:S1', start: at(0, 21), workEnd: at(0, 22) },
+    { id: 'alpha:S2', start: at(0, 22), workEnd: at(1, 2) },
+    { id: 'alpha:S3', start: at(0, 22), workEnd: at(1, 3) },
+    ...['T1', 'T2', 'T3', 'T4'].map((id, i) => ({ id: 'alpha:' + id, start: at(1, 9 + i), workEnd: at(1, 10 + i) })),
+    ...big.map((id, i) => ({ id: 'alpha:' + id, start: at(3, 9 + i), workEnd: at(3, 10 + i) })),
   ];
   assert.equal(MILESTONE_FEATURE_STEPS, 5);
   assert.deepEqual(
@@ -526,9 +526,9 @@ test('F-181-T28: a milestone carries the pool steps it waits on, in Workshop ord
     node('P1', { placement: 2, area: 'river', parent: 'F-001' }),
   ];
   const items = [
-    { id: 'alpha:B1', start: at(0, 20), end: at(0, 22) },
-    { id: 'alpha:P1', start: at(0, 22), end: at(1, 1) },
-    { id: 'alpha:P2', start: at(0, 23), end: at(1, 2) },
+    { id: 'alpha:B1', start: at(0, 20), workEnd: at(0, 22) },
+    { id: 'alpha:P1', start: at(0, 22), workEnd: at(1, 1) },
+    { id: 'alpha:P2', start: at(0, 23), workEnd: at(1, 2) },
   ];
   const pool = riverPool(nodes, [{ id: 'q1-b1', steps: [{ id: 'alpha:B1' }] }], items, now, []);
   assert.deepEqual(
@@ -549,7 +549,7 @@ test('B-351: the pool groups by day, week, month or all, from days to one group'
     ...days.map((_, i) => node(`P${i}`, { placement: i, parent: 'F-001' })),
     node('N1', { placement: 99 }),
   ];
-  const items = days.map((d, i) => ({ id: `alpha:P${i}`, start: at(d), end: at(d) + 3_600_000 }));
+  const items = days.map((d, i) => ({ id: `alpha:P${i}`, start: at(d), workEnd: at(d) + 3_600_000 }));
   const ids = (by: Parameters<typeof riverPool>[5]) =>
     riverPool(nodes, [], items, now, [], by).groups.map((g) => [g.id, g.steps.length]);
   assert.deepEqual(ids('day'), [
@@ -1144,7 +1144,7 @@ test('B-505-T04, B-505-T03: the pool says which queue holds a step, and gives no
   // B-612: a queue above the count keeps its steps on its own lane; a stopped one has none.
   const controls: QueueControlState[] = [{ queue: 2, control: 'stopped' }];
   const plan = riverPlan(nodes, { queues: 2, controls, rounds: 1, current });
-  const items = nodes.map((n, i) => ({ id: n.id, start: now + i * H, end: now + (i + 1) * H }));
+  const items = nodes.map((n, i) => ({ id: n.id, start: now + i * H, workEnd: now + (i + 1) * H }));
   const held = heldElsewhere(current, 2, controls);
   assert.deepEqual([...held], [['alpha:S02', 2]]);
   // Q-01 is Stuck, Q-02 stopped.

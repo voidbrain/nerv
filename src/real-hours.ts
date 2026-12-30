@@ -22,6 +22,7 @@ export function realHours(n: Record<string, unknown>): RealHours {
   };
 }
 
-/** The working time a finished step took: measured, else what its estimate stands for. */
+/** The working time a finished step took: measured, else what its estimate stands for, unless that comes from samples. */
 export const doneHours = (n: RealHours & { agentHours: number | null }, ratio: number): number =>
-  n.actualHours ?? (n.agentHours || (n.firstHours ?? 0) * ratio);
+  n.actualHours ??
+  (n.agentHours && n.hoursFrom === 'samples' ? n.agentHours : (n.agentHours || (n.firstHours ?? 0)) * ratio);

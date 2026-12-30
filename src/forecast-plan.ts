@@ -32,6 +32,11 @@ export interface ForecastSources {
   queuesRan: number;
   landingHours?: number | null;
   landingRepos?: Readonly<Record<string, number | null>>;
+  /**
+   * F-258-T10: every step read, which the speed is measured on whatever a filter leaves on the page, and whether the
+   * finished ones are still missing. Absent: the steps given.
+   */
+  measured?: { nodes: readonly WorkGraphNode[]; unread?: Speed['unread'] } | null;
   usage: readonly UsageProvider[];
   jobs: readonly Pick<CodingJobSummary, 'repoId' | 'stepId' | 'agent' | 'billing' | 'started'>[];
   /** F-185-T24: the queues' stored controls (F-164-T93); a stopped queue is one queue fewer. None read: none. */
@@ -54,14 +59,19 @@ export function withAllowance(
   return { ...settings, allowance: allowancePlan(runners, allowances, upgrade) };
 }
 
-/** The speed, settings and allowances measured on every node of the graph (`nodes`, not a view's filtered set). */
+/** The speed, settings and allowances measured on every step read (`measured`, not a view's filtered set). */
 export function forecastPlan(
   nodes: readonly WorkGraphNode[],
   src: ForecastSources,
   now: number,
 ): { speed: Speed; settings: ForecastSettings; allowances: ProviderAllowance[] } {
-  const speed = measuredSpeed(nodes, now, src.queuesRan, src.landingHours, src.landingRepos);
-  const allowances = providerAllowances(src.usage, landedByProvider(nodes, src.jobs, now, speed.medianRatio), now);
+  const all = src.measured?.nodes ?? nodes;
+  const unread = src.measured?.unread;
+  const speed: Speed = {
+    ...measuredSpeed(all, now, src.queuesRan, src.landingHours, src.landingRepos),
+    ...(unread ? { unread } : {}),
+  };
+  const allowances = providerAllowances(src.usage, landedByProvider(all, src.jobs, now, speed.medianRatio), now);
   const settings = forecastSettings(speed, src.saved);
   // F-185-T24 (owner 2026-12-16, "1800 lowers"): a stopped queue lowers the count, a paused one stays counted.
   // B-434-T02: the running queues keep their own numbers: their providers are named by number from all the queues set,
