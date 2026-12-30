@@ -11,20 +11,23 @@ export interface BaseJudge {
 
 const LEFT_OUT = {
   cloud: {
-    it: 'Un giudice su Claude o un altro cloud non è stato consultato, perché hai scelto Locale.',
-    en: 'A judge on Claude or another cloud was not asked, because you chose Local.',
+    it: 'Un giudice su Claude o un altro cloud non è stato consultato.',
+    en: 'A judge on Claude or another cloud was not asked.',
   },
   base: {
-    it: "Un giudice su un'altra tua base non è stato consultato, perché questa richiesta resta su questo computer.",
-    en: 'A judge on another of your bases was not asked, because this request stays on this computer.',
+    it: "Un giudice su un'altra tua base non è stato consultato.",
+    en: 'A judge on another of your bases was not asked.',
   },
-  decide: { it: 'Decidi tu.', en: 'You decide.' },
+  why: {
+    it: "Questa richiesta resta su questo computer, perché hai scelto Locale o perché riguarda un'immagine. Decidi tu.",
+    en: 'This request stays on this computer, because you chose Local or because it is about a picture. You decide.',
+  },
 };
 
 /**
- * F-025-T02: the judges beside Casper to ask about one action. F-011-T20: none in a cloud for a question sent as Local,
- * and (F-142-T04) none on another base; when one of those left out can say no, `leftOut` is what the owner reads on the
- * card that then waits for him.
+ * F-025-T02: the judges beside Casper to ask about one action. For a question sent as Local (F-011-T20) or about a
+ * picture (F-142-T04), none in a cloud and none on another base; when one of those left out can say no, `leftOut` is
+ * what the owner reads on the card that then waits for him.
  */
 export function cloudJudges(
   at: { pool: SeatPool; timeoutMs: number } | undefined,
@@ -48,5 +51,5 @@ export function cloudJudges(
   ];
   if (!out.length) return { ask: [], bases: [] };
   const lang = language();
-  return { ask: [], bases: [], leftOut: [...out, LEFT_OUT.decide].map((line) => line[lang]).join(' ') };
+  return { ask: [], bases: [], leftOut: [...out, LEFT_OUT.why].map((line) => line[lang]).join(' ') };
 }
