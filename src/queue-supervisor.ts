@@ -853,6 +853,7 @@ export class QueueSupervisor {
     for (const [st, h] of healths) {
       st.state = recordQueueState(this.deps.db, st, now, this.deps.log, {
         paused: st.control !== null || (st.held !== null && !st.heldStuck),
+        heldOn: st.control === null ? this.heldOn.get(st.queue)?.on : null,
         stuck: h.stuck,
         running: st.job !== null,
         waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,
