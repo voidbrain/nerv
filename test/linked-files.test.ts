@@ -199,7 +199,7 @@ test('a link of Markdown whose words are another address says where it leads', (
     '[plan.md](docs/plan.md)',
   ])
     assert.equal(drawn(plain).includes('('), false, plain);
-  for (const words of ['The plan, part 2 (B-647)', "Don't", 'and/or', 'Perché no?', '計画', 'תוכנית'])
+  for (const words of ['The plan, part 2 (B-647)', 'Don’t', '“The plan”', 'and/or', 'Perché no?', '計画', 'תוכנית'])
     assert.equal(drawn(`[${words}](https://away.example)`), words);
   // Words made to look like an address.
   for (const words of [
@@ -207,7 +207,7 @@ test('a link of Markdown whose words are another address says where it leads', (
     ...['bank\u0660example', 'bank:81', 'me@bank', '**bank**.example'],
   ])
     assert.ok(drawn(`[${words}](https://away.example)`).endsWith(' (https://away.example)'), words);
-  assert.equal(drawn('[a\u202Eb](https://away.example)'), 'a\u2039U+202E\u203Ab');
+  assert.equal(drawn('[a\u202Eb](https://away.example)'), 'a\u2039U+202E\u203Ab (https://away.example)');
 });
 
 test('an address of a page opens once, and not for long', () => {

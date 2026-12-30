@@ -10,21 +10,26 @@ const unescaped = (s: string) =>
   s.replace(/&(?:lt|gt|quot|#39|amp);/g, (e) => ({ '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[e] ?? '&');
 
 /**
- * What stands after the words of a web link that look like an address: where it leads, unless they say just that
- * (B-647-T06). `words` may have marks in them, and is escaped, as `href` is.
+ * Words that are plainly no address: between two letters or digits stands nothing but a blank or a mark that is common in
+ * a sentence. Anything else could pass for the dot of an address, some letters and digits of other scripts too, and a
+ * character that is not seen could hide one.
  */
+const plainWords = (said: string): boolean =>
+  !/[\p{Default_Ignorable_Code_Point}\p{C}\p{Lm}]|(?![0-9])\p{N}|[\p{L}\p{N}]\p{M}*[^\p{L}\p{N}\p{M}\s\-'’_,&+()"“”«»/]/u.test(
+    said.replace(/[.:;!?…]+(?=\s|$)/g, ''),
+  );
+
+/** What stands after the words of a web link: where it leads, unless they say just that or are plainly no address. */
 function leads(words: string, href: string): string {
+  const url = /^(?:https?:|[\\/]{2})/i.test(href) ? URL.parse(unescaped(href), 'https://nerv.invalid') : null;
+  if (!url) return '';
   const said = unescaped(words.replace(/<[^>]*>/g, ''))
     .trim()
     .toLowerCase();
-  if (!/[\p{L}\p{N}]\.[\p{L}\p{N}]|:\/\//u.test(said)) return '';
-  const url = /^(?:https?:|[\\/]{2})/i.test(href) ? URL.parse(unescaped(href), 'https://nerv.invalid') : null;
-  if (!url) return '';
   const start = [url.origin, url.host].find((x) => said.startsWith(x));
   const rest = start && said.slice(start.length);
-  return rest !== undefined && /^(?:[/?#]\S*)?$/.test(rest) && !rest.includes('://')
-    ? ''
-    : ` (${escapeHtml(url.origin)})`;
+  const same = rest !== undefined && /^(?:[/?#]\S*)?$/.test(rest) && !rest.includes('://');
+  return same || plainWords(said) ? '' : ` (${escapeHtml(url.origin)})`;
 }
 
 /**
