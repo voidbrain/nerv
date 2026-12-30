@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import ts from 'typescript';
 import { isRemoteGitArgs } from '../src/remote-git.ts';
 
-const RUNNERS = /\b(?:runRemoteGitSync|runRemoteGitAsync|remoteGitText|isRemoteGitArgs|REMOTE_GIT)\b/;
+const RUNNERS = /\b(?:runRemoteGitSync|runRemoteGitAsync|remoteGitText|isRemoteGitArgs|REMOTE_GIT_PROGRAM)\b/;
 /** What this reader cannot follow, looked at by a person: file, what takes the words, and why that is right. */
 const FOLLOWED: Record<string, string> = {
   'src/coding-job.ts own': 'a fetch from a folder of this Mac by its file address, into a folder of its own',

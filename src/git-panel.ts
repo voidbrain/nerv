@@ -33,6 +33,7 @@ import {
   type GitStatus,
   type GitWhy,
 } from './git-view.ts';
+import { isRemoteGitArgs, runRemoteGitAsync } from './remote-git.ts';
 import { terminalFolders } from './terminals.ts';
 import { BRANCH, CompareError, filtersOff, worktrees } from './version-compare.ts';
 
@@ -137,8 +138,20 @@ interface Call {
   input?: string;
 }
 
+/** A fetch or a push: it goes with everything it started at its time's end, and also when NERV dies meanwhile. */
+async function remoteGit(args: readonly string[], cwd: string, env: NodeJS.ProcessEnv, ms: number): Promise<string> {
+  const limits = { timeoutMs: ms, graceMs: KILL_AFTER_MS, outputBound: MAX_OUTPUT };
+  const r = await runRemoteGitAsync(['--no-pager', ...args], { cwd, env, ...limits });
+  if (r.timedOut) throw new GitRefused('slow');
+  if (r.outputExceeded) throw new GitRefused('large');
+  if (r.spawnError !== undefined) throw new Error(r.spawnError);
+  if (r.status !== 0) throw new GitFailed(r.status, r.err.slice(0, MAX_SAID));
+  return r.out;
+}
+
 /** Git with these arguments, ended with everything it started when its time is over. */
 function git(args: readonly string[], { cwd, env, ms = LOCAL_MS, input = '' }: Call): Promise<string> {
+  if (isRemoteGitArgs(args)) return remoteGit(args, cwd, env, ms);
   return new Promise((done, fail) => {
     const windows = process.platform === 'win32';
     const child = spawn('git', ['--no-pager', ...args], { cwd, env, detached: !windows, windowsHide: true });

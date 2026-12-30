@@ -1,6 +1,10 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SPAWN_ERROR_EXIT, TIMEOUT_EXIT } from './remote-git-exits.ts';
+
+/** How src/remote-git-runner.ts ends when git ran past its limit, and when git could not start. */
+const TIMEOUT_EXIT = 124;
+const SPAWN_ERROR_EXIT = 127;
 
 const REMOTE_GIT_COMMANDS = new Set(['fetch', 'push', 'ls-remote', 'clone', 'pull']);
 const GIT_VALUE_FLAGS = new Set([
@@ -16,6 +20,22 @@ const GIT_VALUE_FLAGS = new Set([
 
 /** The program that holds git: a file of its own, not `node -e`, so its command line stays short. */
 const RUNNER = fileURLToPath(new URL('./remote-git-runner.ts', import.meta.url));
+
+/** The same program as text, for a computer that has no NERV yet: `node --input-type=module - <remoteGitCall(…)>`. */
+export const REMOTE_GIT_PROGRAM = readFileSync(RUNNER, 'utf8');
+
+/** What the runner is asked, as its last argument. */
+interface RemoteGitCall {
+  limitMs: number;
+  graceMs?: number;
+  /** Stop when the caller's end of its input closes. */
+  watchStdin: boolean;
+  win: boolean;
+  taskkill: string;
+}
+export const REMOTE_GIT_EXITS = { timeoutExit: TIMEOUT_EXIT, spawnErrorExit: SPAWN_ERROR_EXIT };
+const remoteGitCall = (args: readonly string[], call: RemoteGitCall) =>
+  JSON.stringify({ ...call, ...REMOTE_GIT_EXITS, args });
 
 export interface RemoteGitOptions {
   cwd?: string;
@@ -35,6 +55,8 @@ export interface RemoteGitAsyncOptions extends RemoteGitOptions {
   outputBound?: number;
   /** Optional per-line reducer applied to stdout before counting against `outputBound`. */
   line?: (line: string) => string;
+  /** At its end git is asked first, and has this long to take its lock files away; without it, it is ended at once. */
+  graceMs?: number;
   /** Stops the command and all it started, as its time limit does. */
   signal?: AbortSignal;
 }
@@ -83,7 +105,7 @@ export function runRemoteGitSync(
 ): string | Buffer {
   const win = (options.platform ?? process.platform) === 'win32';
   const taskkill = options.taskkill ?? 'taskkill';
-  const payload = JSON.stringify([options.timeoutMs, false, win, taskkill, ...args]);
+  const payload = remoteGitCall(args, { limitMs: options.timeoutMs, watchStdin: false, win, taskkill });
   const base = {
     stdio: ['ignore', 'pipe', 'pipe'] as ['ignore', 'pipe', 'pipe'],
     timeout: options.timeoutMs + 10_000,
@@ -120,7 +142,8 @@ export function runRemoteGitAsync(
 ): Promise<RemoteGitAsyncResult> {
   const win = (options.platform ?? process.platform) === 'win32';
   const taskkill = options.taskkill ?? 'taskkill';
-  const payload = JSON.stringify([options.timeoutMs, true, win, taskkill, ...args]);
+  const { timeoutMs: limitMs, graceMs } = options;
+  const payload = remoteGitCall(args, { limitMs, graceMs, watchStdin: true, win, taskkill });
   return new Promise((resolve) => {
     const runner = spawn(process.execPath, [RUNNER, payload], {
       stdio: ['pipe', 'pipe', 'pipe'],
