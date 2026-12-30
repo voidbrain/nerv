@@ -5,7 +5,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { PrReviews } from '../../src/pr-reviews.ts';
 import { latestVerdict } from '../../src/queue-land.ts';
-import type { MayLand } from '../../src/review-gate.ts';
+import type { MayLand } from '../../src/may-land.ts';
 
 export function approvedIn(list: readonly { number: number; comments?: unknown }[]): Map<number, MayLand> {
   return new Map(

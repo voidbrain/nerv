@@ -19,13 +19,12 @@ import { gitCommandEnv, landerGitEnv } from './coding-job.ts';
 import { exitWords } from './lander-exit.ts';
 export { exitWords };
 import type { PrTarget } from './github-actions.ts';
-import { activeDrain } from './eva-jobs.ts';
 import { killChild } from './kill-child.ts';
 import { leftoverRuns, processSays } from './lander-leftover.ts';
 import { followupPrompt, landingNotice, landingOutcome, runNotice, sentBackOnHead } from './lander-words.ts';
 export { followupPrompt, landingNotice, landingOutcome, runNotice, sentBackOnHead };
 import { LandingRounds } from './landing-rounds.ts';
-import type { MayLand } from './review-gate.ts';
+import type { MayLand } from './may-land.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
 
@@ -90,6 +89,8 @@ export interface LanderDeps {
    * head lets it land; anything else, a reader that throws included, keeps it out (fail closed).
    */
   readVerdict?(repo: string, pr: number): Promise<MayLand | null>;
+  /** F-256-T18: an update of NERV waits for what runs, so no lander starts. */
+  updateWaits?(): boolean;
   /**
    * F-191-T11: why a PR automatic landing asked for may not land any more, read again just before it lands (the switch,
    * its queue, its base), or null when it may; a reader that throws keeps it out.
@@ -485,7 +486,7 @@ export class Lander {
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
     // F-256-T18: while an update waits nothing new starts; the rows go on after it.
-    if (this.leftover(repo) || activeDrain(this.deps.db)) {
+    if (this.leftover(repo) || this.deps.updateWaits?.()) {
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;
     }

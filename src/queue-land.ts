@@ -17,7 +17,7 @@ import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState, type PrState } from './pr-state.ts';
 import type { ReviewClass } from './review-class.ts';
-import type { MayLand } from './review-gate.ts';
+import type { MayLand } from './may-land.ts';
 
 export interface LandGreenResult {
   /** The PRs this call asked the lander to land. */

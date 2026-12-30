@@ -41,7 +41,7 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import { LinkLoadTracker } from './link-load.ts';
-import { EvaJobs, stoppingForUpdate } from './eva-jobs.ts';
+import { activeDrain, EvaJobs, stoppingForUpdate } from './eva-jobs.ts';
 import { REFUSED_BEFORE_GATE, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { defaultEvaLimits, type EvaInstanceInfo, type EvaInstancesSnapshot } from './eva-pool.ts';
 import {
@@ -905,6 +905,7 @@ export class Store {
     const home = this.home;
     this.landerValue = new Lander({
       db: this.db,
+      updateWaits: () => activeDrain(this.db) !== undefined,
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       dataDir: home,

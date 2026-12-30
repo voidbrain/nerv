@@ -9,7 +9,7 @@ import { jobOfBranch } from './lander.ts';
 import { followupPrompt } from './lander-words.ts';
 import { OWN_REVIEW, type LandingPr, type LandingPrs } from './landing-prs.ts';
 import type { LandingRounds, LandingWord } from './landing-rounds.ts';
-import type { MayLand } from './review-gate.ts';
+import type { MayLand } from './may-land.ts';
 import { landFailure, landGreenPrs, type LanderLike, type LandGreenResult } from './queue-land.ts';
 
 type Row = Record<string, unknown>;

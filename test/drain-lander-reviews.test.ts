@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
-import { clearDrain, requestDrain } from '../src/eva-jobs.ts';
+import { activeDrain, clearDrain, requestDrain } from '../src/eva-jobs.ts';
 import { Lander } from '../src/lander.ts';
 import { processSays } from '../src/lander-leftover.ts';
 import { LandingRounds, ROUND_LIMIT_MS } from '../src/landing-rounds.ts';
@@ -106,6 +106,7 @@ test('F-256-T18: while an update waits no lander starts; its pull request goes o
     notify: () => undefined,
     readPr: () => ({ state: 'MERGED', headRefOid: HEAD, statusCheckRollup: [] }),
     tool,
+    updateWaits: () => activeDrain(w.db) !== undefined,
     retryMs: 20,
   });
   try {

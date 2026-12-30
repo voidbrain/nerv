@@ -4361,7 +4361,7 @@
       "module": "src/review-gate.ts (ReviewGate)",
       "repeats": [],
       "proposal": "Keep: the one rule for every lander.",
-      "file": "src/review-gate.ts",
+      "file": "src/may-land.ts",
       "names": [
         "MayLand"
       ]

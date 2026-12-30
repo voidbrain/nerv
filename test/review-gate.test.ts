@@ -6,7 +6,8 @@ import type { IncomingMessage } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { landGreenPrs, partitionPrs } from '../src/queue-land.ts';
 import { PrReviews, REVIEW_LATE_MS, REVIEW_LIMIT_MS, REVIEW_TRIES } from '../src/pr-reviews.ts';
-import { answerMergeCheck, ownerApprovals, ReviewGate, type MayLand, type MergeCheckApi } from '../src/review-gate.ts';
+import type { MayLand } from '../src/may-land.ts';
+import { answerMergeCheck, ownerApprovals, ReviewGate, type MergeCheckApi } from '../src/review-gate.ts';
 import { Store } from '../src/store.ts';
 import { ghAnswer, type FakeGhPr } from './fixtures/gh-prs.ts';
 
