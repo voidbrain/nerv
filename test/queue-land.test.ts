@@ -413,7 +413,6 @@ else ${ghProgram(join(home, 'prs.json'))}
         join(home, 'config.json'),
         JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
       );
-      // B-472: what lands is what NERV had read, not what a comment says.
       approvedByNerv(databasePath(home), 1, sha(1));
       const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
       const child = fakeLander();
@@ -474,13 +473,8 @@ else ${ghProgram(join(home, 'prs.json'))}
       await runtime.ready();
       const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
         .landGreen!;
-      const { unread, ...r } = await land('alpha');
-      assert.deepEqual(r, { started: [], running: false, failing: [] });
-      assert.deepEqual(
-        unread?.map((u) => u.pr),
-        [8],
-        'and why it did not land it: nobody has read it',
-      );
+      const r = await land('alpha');
+      assert.deepEqual([r.started, r.running, r.failing, r.unread?.map((u) => u.pr)], [[], false, [], [8]]);
     } finally {
       await runtime.close();
       process.env.PATH = saved.PATH;
