@@ -80,6 +80,11 @@ export const ROUTES: Record<FindingKind, Route> = {
     brief:
       "The lander of NERV does not go on in this project. Find why in NERV's code and repair that. Never merge, close or push to the pull request.",
   },
+  'queues-stopped': {
+    repo: 'nerv',
+    brief:
+      "A coding queue has work and starts none of it. Find why in NERV's code and repair that, so that the queue goes on by itself. Never touch the running service, its database or the queue.",
+  },
   'approvals-open': {
     each: true,
     brief: 'Record the step that carries out what the owner agreed to, and name it beside his yes. Build nothing here.',

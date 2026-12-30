@@ -2319,7 +2319,7 @@ export class Runtime implements StoreApi {
         const n = this.stepNotes()
           .list()
           .find((x) => x.ref === ref);
-        return n ? `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}` : this.repairs().note(ref);
+        return n ? `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}` : this.repairs().onCard(ref);
       },
       approval: (id) =>
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as

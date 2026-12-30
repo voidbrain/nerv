@@ -7,12 +7,12 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { redactOutput } from './coding-job-output.ts';
-import type { KeeperFinding, KeeperStore, StandingFinding } from './keeper.ts';
+import { KeeperStore, type KeeperFinding, type StandingFinding } from './keeper.ts';
 import { readAnswer, type Answer } from './keeper-answer.ts';
 import type { FindingKind } from './keeper-duties.ts';
 import type { Outcome, OutcomeRow, Repair } from './keeper-outcome.ts';
 import { HARNESS, ROUTES } from './keeper-routes.ts';
-import { repairNode, repairNote } from './keeper-ticket.ts';
+import { repairNode, repairNote, repairOnCard } from './keeper-ticket.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { prNumber, REPAIR_STEP, REPAIRS_AT_ONCE } from './at-work.ts';
 import { KeeperTries } from './keeper-tries.ts';
@@ -228,7 +228,8 @@ export class KeeperRepairs {
         else if (s?.state === 'skipped' && LET_GO.includes(s.note ?? '')) this.set(r, { attempt: r.attempt + 1 });
         else if (s?.state === 'skipped') {
           const answer = readAnswer(s.note);
-          if (!answer && this.noChance(r)) this.set(r, { attempt: r.attempt + 1 });
+          // F-185-T48: skipped before a job of it ran, nobody tried it.
+          if (!answer && (!this.begun(r) || this.noChance(r))) this.set(r, { attempt: r.attempt + 1 });
           else if (!answer) this.miss(r, `It changed nothing: ${s.note}`, now);
           else if (answer.outcome === 'owner') this.answer(r, answer, {}, now);
           else {
@@ -531,7 +532,9 @@ export class KeeperRepairs {
     if (this.sayAll(r) === null || (ROUTES[r.kind].evidence && !this.evidence(r)?.text)) return false;
     // The last one never had its chance: what kept it may still stand.
     const last = { ...r, attempt: r.attempt - 1 };
-    return !this.noChance(last) || now.getTime() - Date.parse(this.queued(last)?.updated ?? '') >= AGAIN_MS;
+    const left = this.queued(last);
+    const skipped = left?.state === 'skipped' && !this.begun(last) && !LET_GO.includes(left.note ?? '');
+    return !(skipped || this.noChance(last)) || now.getTime() - Date.parse(left?.updated ?? '') >= AGAIN_MS;
   }
 
   /** What the job of a repair is told beside its step's ID; undefined for any other step. */
@@ -545,6 +548,16 @@ export class KeeperRepairs {
       { found: this.sayAll(r) ?? '', read, brief: `${ROUTES[r.kind].brief}${last}`, delicate: this.delicate(r.n) },
       language,
     );
+  }
+
+  /** F-185-T48: a repair on the start card (`repairOnCard`); undefined for any other step. */
+  onCard(step: string, language: 'en' | 'it'): ReturnType<typeof repairOnCard> | undefined {
+    const r = this.repairs().find((x) => stepOf(x) === step);
+    if (!r) return undefined;
+    const { title, brief } = ROUTES[r.kind];
+    const about = this.about(r).map((o) => ({ ...o, what: redactOutput(title ?? o.what), same: same(o.what) }));
+    const read = this.evidence(r)?.text ?? '';
+    return repairOnCard({ step, about, read, rest: [brief, r.misses > 0, this.delicate(r.n)] }, language);
   }
 
   /** What the owner has not been told: repaired, answered, stopped, and what is his. */

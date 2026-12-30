@@ -148,8 +148,8 @@ test('a repair skipped before any job of it ran is no try: it comes back an hour
   for (const [n, hour] of [2, 4, 6].entries()) {
     const step = `alpha:K-001-T0${n + 1}`;
     const now = day(10, `0${hour}:00`);
-    s.queues.freeze(1, [step], at(now));
-    s.queues.progress(1, step, { state: 'skipped', note: 'too long for one start' }, at(now));
+    s.queues.freeze(n + 1, [step], at(now));
+    s.queues.progress(n + 1, step, { state: 'skipped', note: 'too long for one start' }, at(now));
     await s.tick(now);
     assert.deepEqual([s.round.repairs.repairs()[0]!.misses, s.outcome()[0]!.outcome], [0, 'repair']);
     assert.deepEqual(s.round.repairs.nodes(['alpha'], 2, at(day(10, `0${hour}:30`))), [], 'not at once');

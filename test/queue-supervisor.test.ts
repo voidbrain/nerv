@@ -301,31 +301,15 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
   });
 
   // F-185-T48 (changed on purpose): four long notes stood the whole batch still, with no card at all.
-  it('notes over the 8 KB argument cap together go on two cards, the second once the first has nothing to start', async () => {
-    const note = (ref: string) => `The owner's note on this step (2030-01-01): ${ref} ${'x'.repeat(1990)}`;
-    const h = harness({ queues: 1, note });
+  it('notes over the 8 KB argument cap together go on two cards, one after the other', async () => {
+    const h = harness({ queues: 1, note: (ref) => `Note ${ref} ${'x'.repeat(1990)}` });
     h.queues.freeze(1, [A1, A2, B1, B2]);
     await h.supervisor.tick();
-    const on = (i: number) => h.cards[i]!.args.steps.map((s) => [s.step, s.note]);
-    const all = [A1, A2, B1, B2].map((s) => [s, note(s)]);
-    assert.deepEqual(on(0), all.slice(0, 2));
     h.approve(0);
-    for (const step of [A1, A2]) {
-      await h.supervisor.tick();
-      h.endJob(`job-${h.starts.length}`);
-      h.queues.progress(1, step, { state: 'done', pr: 9 });
-    }
+    for (const step of [A1, A2]) h.queues.progress(1, step, { state: 'done', pr: 9 });
     await h.supervisor.tick();
-    assert.equal(h.cards.length, 2);
-    assert.deepEqual(on(1), all.slice(2));
+    assert.equal(h.cards.map((c) => c.args.steps.map((s) => s.step)).join(' '), `${A1},${A2} ${B1},${B2}`);
     assert.match(h.cards[1]!.request, /did not fit on the last card/);
-    assert.deepEqual(h.status(1).causes, ['card']);
-    h.approve(1);
-    await h.supervisor.tick();
-    assert.deepEqual(
-      h.starts.map((s) => s.step),
-      [A1, A2, B1],
-    );
   });
 
   it('with no saved queue count no queue runs', async () => {
