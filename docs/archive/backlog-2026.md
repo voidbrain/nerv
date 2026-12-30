@@ -22414,7 +22414,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #1824, #2941 and #2953 merged on green CI, each defect with its failing test first; the four steps cover the four points.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #1824, #2941 and #2953 merged on green CI, each defect with its failing test first; the four steps cover the four points. Test: test/coding-job.test.ts and test/blueprint-print.test.ts.
 
 | | |
 |---|---|
@@ -22425,7 +22425,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #1824, #2941 and #2953 merged on green CI, each defect with its failing test first; the four steps cover the four points. 2026-12-15: opened; first step B-412-T01. 2026-12-28: B-412-T03 implemented on branch coding/b-412-t03-f7ee73a7 (0 h remain): grantedRead names a reply cut at the text bound "too large to read", a small malformed one keeps "cannot read", and readPartFile reports "too large" only for the first and the IPC bound; tests for both. B-412-T03 awaits its PR's CI.
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #1824, #2941 and #2953 merged on green CI, each defect with its failing test first; the four steps cover the four points. Test: test/coding-job.test.ts and test/blueprint-print.test.ts. 2026-12-15: opened; first step B-412-T01. 2026-12-28: B-412-T03 implemented on branch coding/b-412-t03-f7ee73a7 (0 h remain): grantedRead names a reply cut at the text bound "too large to read", a small malformed one keeps "cannot read", and readPartFile reports "too large" only for the first and the IPC bound; tests for both. B-412-T03 awaits its PR's CI.
 
 **Estimates:** No remaining effort.
 
@@ -22450,7 +22450,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2978 merged and main green: the architecture review procedure asks for the closed steps that name the old actor, with F-185-T04 as its example.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2978 merged and main green: the architecture review procedure asks for the closed steps that name the old actor; F-185-T04 is the worked example in docs/reviews/README.md. No test: the fault was in the words of a page, which no test reads.
 
 | | |
 |---|---|
@@ -22461,7 +22461,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2978 merged and main green: the architecture review procedure asks for the closed steps that name the old actor, with F-185-T04 as its example. 2026-12-20: 2026-12-20: the 🦺 Harness 14.9.0 reconcile (#2208) copied docs/agents/architecture-review.md with Harness:F-158-T01's moved-duty row (the template, not a NERV override); F-185-T04's case as the worked example still to add. 2026-12-18: opened; first step B-460-T01.
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2978 merged and main green: the architecture review procedure asks for the closed steps that name the old actor; F-185-T04 is the worked example in docs/reviews/README.md. No test: the fault was in the words of a page, which no test reads. 2026-12-20: 2026-12-20: the 🦺 Harness 14.9.0 reconcile (#2208) copied docs/agents/architecture-review.md with Harness:F-158-T01's moved-duty row (the template, not a NERV override); F-185-T04's case as the worked example still to add. 2026-12-18: opened; first step B-460-T01.
 
 **Estimates:** No remaining effort.
 
@@ -22486,7 +22486,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2896, #2905 and #2918 merged on green CI: the log and the notice give the reason, and the sweep goes on past a worktree whose files go away.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2896, #2905 and #2918 merged on green CI: the log and the notice give the reason, and the sweep goes on past a worktree whose files go away. Test: test/worktree-sweep-why.test.ts.
 
 | | |
 |---|---|
@@ -22497,7 +22497,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2896, #2905 and #2918 merged on green CI: the log and the notice give the reason, and the sweep goes on past a worktree whose files go away. 2026-12-27: opened; first step B-628-T01. 2026-12-27, F-147 made this sweep; B-440, B-441-T14 and B-501 are its other faults. The cause above was reproduced with an invented repository; the live log cannot confirm it until T01 is installed, since it gives no reason. T01: the reason is in the log and in the notice (`src/queue-sweeps.ts`). T02 waits for the Harness template.
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2896, #2905 and #2918 merged on green CI: the log and the notice give the reason, and the sweep goes on past a worktree whose files go away. Test: test/worktree-sweep-why.test.ts. 2026-12-27: opened; first step B-628-T01. 2026-12-27, F-147 made this sweep; B-440, B-441-T14 and B-501 are its other faults. The cause above was reproduced with an invented repository; the live log cannot confirm it until T01 is installed, since it gives no reason. T01: the reason is in the log and in the notice (`src/queue-sweeps.ts`). T02 waits for the Harness template.
 
 **Estimates:** No remaining effort.
 
@@ -22522,7 +22522,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2953 merged on green CI with the failing test first: an answer that breaks off is a failed request; a whole answer without JSON stays an empty one.
+💻 **→ Human action required: No**<br />Closed 2026-12-30: Read against the Check on 2026-12-30: #2953 merged on green CI with the failing test first: an answer that breaks off is a failed request; a whole answer without JSON stays an empty one. Test: test/session-cut-answer.test.ts.
 
 | | |
 |---|---|
@@ -22533,7 +22533,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2953 merged on green CI with the failing test first: an answer that breaks off is a failed request; a whole answer without JSON stays an empty one. 2026-12-28: no record covered this. B-639-T01 implemented, test failing first. The browser test failed once on GitHub, so the cause was read from the page's code; the new test reproduces it with a body that breaks off.
+**Next action / closure evidence:** Closed 2026-12-30: Read against the Check on 2026-12-30: #2953 merged on green CI with the failing test first: an answer that breaks off is a failed request; a whole answer without JSON stays an empty one. Test: test/session-cut-answer.test.ts. 2026-12-28: no record covered this. B-639-T01 implemented, test failing first. The browser test failed once on GitHub, so the cause was read from the page's code; the new test reproduces it with a body that breaks off.
 
 **Estimates:** No remaining effort.
 
