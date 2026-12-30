@@ -2,7 +2,7 @@
 
 Owner, 2026-12-29: "so next to be built is today findings: all harness rules, on all projects, all checks, trim rules, enforcing, clear division of resp and rules btwn roles, tokens. dry, scripts and skills before, with discovery (kaji melons?) agents, evas, etc."
 
-The order of the work is not here: the live index holds it, as the first area, "Rules, roles and tokens" (owner, the same day: "Shouldnt be the live index?"). This page says why; who does each duty, what it may cost and who reviews it is data in `src/keeper-duties.ts` (F-256-T12), and a test refuses a duty nobody does and a repair reviewed by the one who made it. The page in NERV is drawn from it (F-256-T14).
+The order of the work is not here: the live index holds it, as the first area, "Rules, roles and tokens" (owner, the same day: "Shouldnt be the live index?"). This page says why. Who does what is data NERV reads, `src/keeper-duties.ts` and `src/keeper-roles.ts`: the roles and the duties of each (F-256-T12, F-256-T15). NERV draws it in the Workshop, Summary, Roles.
 
 ## The ladder: the cheapest thing that does the work
 
@@ -16,20 +16,18 @@ A step higher needs the reason why the one below it cannot do it.
 
 ## The roles
 
-| Role | Does | Never |
-| --- | --- | --- |
-| Harness | the rules all projects share, and their checks | a rule of one project |
-| Project | its own rules and checks | a copy of a shared rule in other words |
-| Bricks | the parts of every interface | data or logic of a project |
-| Coordinator | tells the state across projects; its daily closing opens one pull request per project for steps that are done | merges, or changes a project's code |
-| Scheduler | wakes the keepers and the night work | decides |
-| Dispatcher | plain code: one line for the test runs, builds and browser runs of every project and agent on a machine, first come first served | judges, or knows what a run is for |
-| Project keeper | looks at its project, gives each finding, its own and every review's, one outcome with its date: fixed, a step, declined, or nothing to do | repairs, or confirms its own answer |
-| Kaji | finds what repeats and plants it as a melon | uses one that is not ripe |
-| Coding pilots | build one step each | review their own work |
-| Reviewer | reads another pilot's work, on another model; confirms each finding the keeper declines or closes with nothing to do | changes it |
-| Eva machines | where work runs, closed off | hold a rule |
-| Misato | speaks with the owner, puts first things first, brings the findings that are the owner's: money, taste, risk | hides a finding, or asks about one that has an outcome |
+Owner, the same day: "considering all the procedures, checks, logic, code, scope, do we have all the scopes roles / pilots needed?" and "approve all, implement all, enforce all".
+
+- **A role is filled only when something carries it out and a check, a schedule, a record or a keeper sees it done.** A role that is only written down is a wish. It stays open, with the step that will fill it, and is never green. When that step closes and still nothing carries the role out, the check refuses it.
+- **A role can be open in part.** The project keepers look, and do not give the outcomes yet; the reviews of a project are kept in time, and not yet one for each pull request. Calling these filled would hide the half that is missing.
+- **The one who does is not the one who judges.** A pilot never reviews its own work, the keeper never confirms its own answer, the estimator never checks its own proposal.
+- **The harness holds what all projects share, and a project only its own.** The same rule in two places drifts apart.
+- **Scheduler and dispatcher are plain code and decide nothing.** What decides needs somebody who answers for it.
+- **Misato brings the owner only what is his**: money, taste, risk. A finding with an outcome is not asked again.
+- **The eight roles named that day need no new model**: plain code, a reviewer that exists, or a job with the right to search. Hobo that day is the reason for a reviewer of the look: every check was green and the page was wrong.
+- **Each role says how far it reaches, and what it does with what belongs to no project.** Owner, 2026-12-30: an idea before it has a repository is in no project. A role that is one per project does not see it, so somebody else must, or the gap is a step.
+- **Every role is enforced by default.** Owner, 2026-12-30: "btw i would always enforce by default". Work is refused without it where that can be, else a miss becomes a finding with its date. A history that nobody reads enforces nothing. The code works this out from the table; one that nothing enforces needs an open step.
+- **Who judges a rule is a role.** A name in the answers of the rules that no role has is refused.
 
 ## Discovery: from a repeat to a ripe melon
 

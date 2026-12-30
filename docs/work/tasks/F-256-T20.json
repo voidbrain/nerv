@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T20",
+  "title": "Two kinds of reviewer: one for security, one for the look",
+  "goal": "A risky change and a visible change are read by somebody who knows what to look for",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29, on the list of roles without anybody: \"approve all, implement all, enforce all\"",
+    "Plain code says from the changed files which reader a pull request needs: sign-in, permissions, keys, what a job may reach, network and data deleted: security; anything drawn: the look. It uses the review classes of F-241 and the review jobs of F-192-T04, and adds no second list",
+    "Security: a fresh reader on another model than the builder's. What it finds that could be misused is kept out of GitHub and goes to the owner",
+    "The look: pictures at desktop and phone width, light and dark, in English and Italian, before and after, held against Bricks and the style guide: a part built by hand, a colour or space missing, words cut off, things that touch or jump",
+    "Hobo on 2026-12-29 is a case for the tests: parts taken from Bricks without their theme; every check was green and the page was wrong",
+    "A pull request of such a kind without its reader's verdict on the newest commit does not land (F-241-T06)",
+    "The builder never is the reader (B-472-T01)",
+    "It is a duty in the table of roles (F-256-T15) with a check that it was done; not done in its time is a finding of the keeper",
+    "Failing tests first, on invented data",
+    "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". Both readers see one change at a time, so two looks from time to time are added, each a duty with its date",
+    "Security, outside a pull request: keys, sign-ins and the settings of GitHub, of each project and of none. It reads names, dates and rights, never a value, and changes nothing; details go to the owner and never on GitHub",
+    "The look, across projects: the same pages of every project side by side, whether they still look like one family, held against Bricks; a difference is a finding of the project that has it, or of Bricks",
+    "Owner 2026-12-30: \"btw i would always enforce by default\". When: such a change opens (it does not land without the verdict), and the two looks outside a change once a month: none for 35 days is a finding with its date"
+  ],
+  "dependsOn": [
+    "F-192-T04",
+    "F-241-T06"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "6.5 h agent",
+    "basis": "Estimated 2026-12-30: 4 h before, more for what belongs to no project. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 6.5
+  },
+  "prs": [
+    {
+      "pr": 3067,
+      "note": "planned"
+    }
+  ]
+}

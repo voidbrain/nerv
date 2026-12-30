@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "NERV starts merge-when-green for every approved green non-draft PR per repository (one lander per repo, the lock kept), a failed or conflicting PR goes back to a fix job, one rerun for a known flaky check; tested with a fake gh",
-    "2026-12-30, part built: rounds over every project, closings that change only the backlog land by themselves, every other open pull request has its reason, one repair and then the owner's list, one rerun of a known flaky check, stuck runs shown and their process stopped, each landing proved by its commit on main; test/landing-duty.test.ts. Left: REVIEW_RULE of src/landing-duty.ts is null until F-192-T04 and F-241-T06 give it, so a reviewed pull request that the owner did not approve himself does not land by itself yet"
+    "2026-12-30, part built: rounds over every project, closings that change only the backlog land by themselves, every other open pull request has its reason, one repair and then the owner's list, one rerun of a known flaky check, stuck runs shown and their process stopped, each landing proved by its commit on main; test/landing-duty.test.ts. Left: REVIEW_RULE of src/landing-duty.ts is null until F-192-T04 and F-241-T06 give it, so a reviewed pull request that the owner did not approve himself does not land by itself yet",
+    "Owner 2026-12-30: \"btw i would always enforce by default\". When: a pull request turns green and reviewed. One that is and does not land for an hour is a finding with its date; one without a verdict it needs is refused (F-241-T06)"
   ],
   "dependsOn": [
     "F-192-T04",
