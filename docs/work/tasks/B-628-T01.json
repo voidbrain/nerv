@@ -4,9 +4,10 @@
   "parent": "B-628",
   "title": "A failed worktree sweep says why, in the log and in the queues' disk notice",
   "goal": "A failed worktree sweep says why, in the log and in the queues' disk notice",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The service log line and the queues' disk notice name the exit code, the signal or the error of a failed sweep, in English and Italian, with no path outside the project folders and no secret."
+    "The service log line and the queues' disk notice name the exit code, the signal or the error of a failed sweep, in English and Italian, with no path outside the project folders and no secret.",
+    "2026-12-29, closed (derived closing, F-034-T02): #2896 merged 2026-12-27 and #2905 merged 2026-12-27, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -41,6 +42,10 @@
     {
       "pr": 2905,
       "note": "joined"
+    },
+    {
+      "pr": 3033,
+      "note": "derived closing 2026-12-29"
     }
   ],
   "areas": [

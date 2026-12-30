@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "parent": "F-278",
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md; CI"
+  ],
+  "escalation": [
+    "A finding of the private scan that is real is told to the owner, not described in Git"
+  ],
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "F-278-T10",
+  "title": "Tests are named by what they test, not by a backlog number",
+  "goal": "A person reads the name of a test and knows what broke",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"b608-resume-stop.test.ts tests mentioning backlog items?\"",
+    "Counted that day: 32 of about 1,200 test files in NERV start with a number, none in the other eleven projects; 3,303 test titles in 723 files start with one",
+    "The 32 files get a name that says what they test, with every list, record and workflow that names them; the step in the backlog names its test, not the other way round",
+    "A script moves the number of a title to its end, in brackets, so the title begins with what is tested; the tests run the same before and after, counted",
+    "A check refuses a test file named by a backlog number and a new title that begins with one, in NERV first and then in the harness for all projects"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 3068,
+      "note": "planned"
+    }
+  ],
+  "resources": [
+    "test/**",
+    "evals/**",
+    "docs/work/**",
+    ".github/workflows/**"
+  ]
+}
