@@ -17,7 +17,8 @@ test('every headless Chrome launch passes the mock keychain flags and leaves no 
   const launches = files.filter(
     (f) => f !== 'test/test-chrome-keychain.test.ts' && /['"]--headless['"]/.test(readFileSync(f, 'utf8')),
   );
-  assert.ok(launches.length >= 5, `found only ${launches.length} Chrome launches`);
+  // B-559-T05: browser tests go through test/fixtures/browser-start.ts, leaving it and tools/render-icons.mjs.
+  assert.ok(launches.length >= 2, `found only ${launches.length} Chrome launches`);
   const missing = launches.filter((f) => {
     const s = readFileSync(f, 'utf8');
     return ['--use-mock-keychain', '--password-store=basic', '--disable-features=MacAppCodeSignClone'].some(
