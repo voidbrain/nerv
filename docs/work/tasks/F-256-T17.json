@@ -25,7 +25,8 @@
     "Each proposal names its reason in one line. A step whose wait is over, one that waits for something nobody works on, and a half-done one that stood still for a week are named",
     "Seen where the order is seen today (Workshop, Order), not on a new page",
     "It is a duty in the table of roles (F-256-T15) with a check that it was done; not done in its time is a finding of the keeper",
-    "Failing tests first, on invented data"
+    "Failing tests first, on invented data",
+    "2026-12-30, built (branch feat/planner), taken while the step was still 'planned', so without a claim: src/planner.ts makes the plan from the live index, the keepers' findings and repairs, the queues and lanes, and the readings of the subscriptions; src/planner-round.ts makes one an hour and keeps the newest with its time; the Order tab shows it (web/src/planner-panel.ts). The order of the areas is followed; only inside an area do steps of two hours or less go first when under a quarter of every measured subscription is left. Four of each reason are named and the rest is counted. Tests: test/planner.test.ts, test/planner-panel.browser.mjs. Not built: the queues do not follow the proposals yet (F-256-T29). Left to check: the installed NERV shows a plan of the hour"
   ],
   "dependsOn": [
     "F-256-T12"
@@ -41,12 +42,16 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-29. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 3
+    "agentHours": 0.5
   },
   "prs": [
     {
       "pr": 3067,
       "note": "planned"
+    },
+    {
+      "pr": "PRNUM",
+      "note": "built"
     }
   ]
 }

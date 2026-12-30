@@ -4266,6 +4266,19 @@
       ]
     },
     {
+      "id": "next-plan",
+      "what": "What GET /api/live-index/plan answers: which steps come next and what stands still, each with its reason",
+      "truth": "NERV SQLite plans (F-256-T17)",
+      "module": "src/planner.ts (PlanStore)",
+      "repeats": [],
+      "file": "src/planner.ts",
+      "names": [
+        "Plan",
+        "PlanLine",
+        "PlanStore"
+      ]
+    },
+    {
       "id": "research-note",
       "what": "What one round of the researcher found outside for a project, or why it failed",
       "truth": "NERV SQLite research_rounds (F-256-T16)",
