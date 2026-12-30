@@ -107,7 +107,7 @@ export class ChatPicture {
     void this.take(pictures);
   }
 
-  /** The browser would open a file dropped beside the chat, and the chat would be gone. */
+  /** The browser would open a picture dropped beside the chat, and the chat would be gone. */
   protected over(event: DragEvent): void {
     const here = this.isHere(event.target);
     if (!this.handles(event, here)) return;
@@ -127,11 +127,15 @@ export class ChatPicture {
     else this.draft.problem.set('unreadable');
   }
 
-  /** Files that no drop field and no other chat of the page takes. */
+  /** Files for this chat, or a picture beside it that no drop field and no other chat of the page takes. */
   private handles(event: DragEvent, here: boolean): boolean {
     const at = event.target instanceof Element ? event.target : null;
     if (!event.dataTransfer?.types.includes('Files') || at?.closest('bx-file-drop')) return false;
-    return here || (!event.defaultPrevented && !at?.closest(CHATS));
+    if (here) return true;
+    // Some browsers do not say what is dragged until it is dropped.
+    const items = [...event.dataTransfer.items];
+    const picture = !items.length || items.some((i) => i.type.startsWith('image/'));
+    return picture && !event.defaultPrevented && !at?.closest(CHATS);
   }
 
   private pictures(data: DataTransfer | null): File[] {
