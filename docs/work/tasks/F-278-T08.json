@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "parent": "F-278",
+  "dependsOn": [
+    "F-256-T15"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md; CI"
+  ],
+  "escalation": [
+    "A finding of the private scan that is real is told to the owner, not described in Git"
+  ],
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "F-278-T08",
+  "title": "Design pages in order: one folder per subject, finished ones in the archive",
+  "goal": "A person finds the design of a thing without knowing its number",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29, with a picture of docs/design: \"order please. what about a jobs folder (and a folder for each proj) with all this folders you need?\"",
+    "Counted that day in docs/design: 83 entries side by side, 39 of them folders, 49 MB, named by the number of a step; 35 belong to finished steps",
+    "One folder per subject with a plain name (such as coding-page, queues, terminals), inside it one folder per piece of work. The page of a finished step goes to the archive, unless code or an open step still reads it",
+    "The page names itself in words first and the number after. One list, written by a tool from the records, says what each is, its state and its step; the live index and the step panel open it from there",
+    "Every link moves with its page: about 80 files of code and tests and 320 documents name docs/design. No link is dead afterwards, checked by the link check",
+    "A check refuses a page or folder put loose in docs/design, and one that no record names. The same rule goes to the harness for all projects; the others have 1 to 12 entries",
+    "Nothing is deleted"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": [
+    {
+      "pr": 3068,
+      "note": "planned"
+    }
+  ],
+  "resources": [
+    "docs/**",
+    "src/**",
+    "test/**",
+    "tools/**"
+  ]
+}

@@ -1,8 +1,7 @@
 /**
- * F-256-T12, F-256-T15: who does what for a project, as data: the duties, and the roles that have them (src/keeper-roles.ts). The keepers look only at
- * what this table gives to plain code, the Workshop's Summary draws it, and `dutyProblems` (src/duty-problems.ts) refuses a duty nobody does,
- * one that does not say its cost, a repair reviewed by the one who made it, a kind of finding no duty looks for, and a
- * role that nothing carries out and no open step will (test/keeper-duties.test.ts, in CI).
+ * F-256-T12, F-256-T15: who does what for a project, as data: the duties, and the roles that have them
+ * (src/keeper-roles.ts). The keepers look only at what this table gives to plain code, the Workshop's Summary draws it,
+ * and `dutyProblems` (src/duty-problems.ts) refuses what is missing in it (test/keeper-duties.test.ts, in CI).
  * docs/design/F-256-who-does-what.md says why. Plain TypeScript.
  */
 import type { Duty, FindingKind } from './duty-types.ts';
@@ -40,6 +39,11 @@ export const DUTIES: readonly Duty[] = [
   look('late-reviews', 'audits and reviews are done in time', 'verifiche e revisioni sono fatte in tempo'),
   look('coverage', 'test coverage is measured', 'la copertura dei test è misurata'),
   look('steps-not-closed', 'finished steps are closed', 'i passi finiti sono chiusi'),
+  look(
+    'real-hours',
+    'closed steps have their real hours, or say why not',
+    'i passi chiusi hanno le ore vere, o dicono perché no',
+  ),
   look('idle-prs', 'no pull request stands still', 'nessuna pull request resta ferma'),
   look('security-alerts', 'security alerts are looked at', 'gli avvisi di sicurezza sono guardati'),
   look('folders-left', 'no finished folder stays on disk', 'nessuna cartella finita resta sul disco'),

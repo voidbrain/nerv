@@ -24,6 +24,7 @@ import { serviceReading } from './keeper-service.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
+import { HOURS_LINES, hoursReading } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
@@ -102,11 +103,22 @@ async function openRules(clones: string, project: string, main: string): Promise
   return { found: [{ subject: 'rules', what, clears: 'Each has a check, a person who judges, or is gone.' }] };
 }
 
+async function realHours(clones: string, project: string, main: string): Promise<Reading> {
+  const lines = await inClone(clones, project, 'grep', '-E', HOURS_LINES, main, '--', 'docs/work/tasks').catch(
+    (e: { code?: unknown }) => {
+      if (e.code === 1) return ''; // git grep found nothing
+      throw e;
+    },
+  );
+  return hoursReading(lines, new Date());
+}
+
 const cloneUnread = (unread: string): ProjectReadings => ({
   'finding-outcomes': { unread },
   'harness-version': { unread },
   'copied-files': { unread },
   'rules-open': { unread },
+  'real-hours': { unread },
 });
 
 /** What a project's main shows in the live index's clone. */
@@ -119,6 +131,7 @@ export async function cloneReadings(clones: string, project: string): Promise<Pr
     'finding-outcomes': await outcomeReading(clones, project),
     'copied-files': await read(copiedFiles(clones, project, main)),
     'rules-open': await read(openRules(clones, project, main)),
+    'real-hours': await read(realHours(clones, project, main)),
   };
 }
 

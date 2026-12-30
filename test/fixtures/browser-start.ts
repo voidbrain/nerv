@@ -1,4 +1,4 @@
-import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcessByStdio } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -21,6 +21,7 @@ export async function startBrowser(
   program: string,
   { before = [], waitsMs = [20_000, 45_000] }: { before?: string[]; waitsMs?: [number, number] } = {},
 ): Promise<Started & { endpoint: string }> {
+  endLeft();
   for (const [attempt, waitMs] of waitsMs.entries()) {
     const started = launch(program, before);
     try {
@@ -35,6 +36,39 @@ export async function startBrowser(
     process.stderr.write(`B-631: Chrome did not come up in ${waitMs / 1000} s; starting it once more\n`);
   }
   throw Error('unreachable');
+}
+
+/**
+ * B-559-T05: a test that is killed cannot end its browser, and one then ran for two days: the clean-up keeps a folder in
+ * use. Each browser says which test started it; one whose test is gone is ended here, with its profile folder.
+ */
+function endLeft(): void {
+  let all: string;
+  try {
+    all = execFileSync('ps', ['-axww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return; // no ps here: the test goes on as before
+  }
+  for (const line of all.split('\n')) {
+    const [, pid, owner, profile] =
+      /^\s*(\d+) .*--nerv-test=(\d+) --user-data-dir=(\S*nerv-eval-browser-\w+)(?:\s|$)/.exec(line) ?? [];
+    if (!pid || !owner || !profile || isAlive(Number(owner))) continue;
+    try {
+      process.kill(Number(pid), 'SIGKILL');
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      // another test ended it first
+    }
+  }
+}
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
 }
 
 function launch(program: string, before: string[]): Started {
@@ -53,6 +87,7 @@ function launch(program: string, before: string[]): Started {
       '--disable-renderer-backgrounding',
       ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
       '--remote-debugging-port=0',
+      `--nerv-test=${process.pid}`,
       `--user-data-dir=${profile}`,
       'about:blank',
     ],
