@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-130-T62",
+  "parent": "F-130",
+  "title": "NERV keeps when and why a browser's sign-in ended, and says it on the sign-in page",
+  "goal": "A sign-in that ends is never a riddle",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30, 22:02: \"y i just had to relogin?\" It could not be answered with proof: nothing keeps when or why a sign-in ended. The likely cause was an ordinary 12-hour session from before the 30 days (F-130-T59)",
+    "Each end is kept with its time and one of a few fixed reasons: ran out, signed out here, signed out from elsewhere, an outdated half came back, NERV's token changed, the store could not be read. No secret, no half and no address is kept with it",
+    "The sign-in page says the reason in one calm sentence, in both languages; without a known reason it says that",
+    "An ordinary session never replaces the 30 days in silence: a browser that signs in with a session of 12 hours only is told so, or gets the 30 days",
+    "Settings shows the last ends beside the signed-in browsers",
+    "Tests failing first in test/browser-sign-in.test.ts and test/browser-sign-in.browser.mjs; a security reading before it lands, as for F-130-T59"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/browser-sign-in.ts",
+    "src/session-book.ts",
+    "src/device-book.ts",
+    "web/src/sign-in.ts",
+    "web/src/browser-sign-in-words.ts",
+    "web/src/browser-sign-ins.ts",
+    "test/browser-sign-in.test.ts",
+    "test/browser-sign-in.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
