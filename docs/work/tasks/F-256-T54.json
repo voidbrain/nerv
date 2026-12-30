@@ -31,8 +31,7 @@
   ],
   "dependsOn": [],
   "resources": [
-    "src/owner-answer.ts",
-    "src/inbox.ts"
+    "src/owner-answer.ts"
   ],
   "category": "code",
   "effort": {

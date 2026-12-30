@@ -27,7 +27,8 @@
     "Owner 2026-12-30: \"if a decision go approved, it should not sit on a bl item but put in an official document, guide, and always ask if has to be shown in nerv pages. correct?\" A step holds the work and links to the page; the decision itself stands in its official page: a standing one in standing-decisions.md, one of a part of NERV in that part's page or guide",
     "The question that asks for the approval also asks whether it is shown in NERV, and on which page: one question, not two. The answer stands beside the decision (\"shown in …\" or \"not shown\", with its date)",
     "A step cannot close while an approved decision stands only in its text: check:work names the step and the sentence. It reads the owner's words with a date in the acceptance lines, as the look for an approval without a step does (F-256-T47); failing test first with invented steps",
-    "The steps that hold such a sentence today are read once, and each decision still valid gets its place; closed steps and archives too. Counted before and after"
+    "The steps that hold such a sentence today are read once, and each decision still valid gets its place; closed steps and archives too. Counted before and after",
+    "Found on 2026-12-30 in no page and no step, by a search through the owner's messages; each is asked for or placed: 13 December, the checkouts of the harness and the Coordinator may be brought forward without asking; 15 December, release tags for every project; 22 December, the virtual Windows machine is not touched by us; 22 December, a finished screen is shown with a picture; 23 December, OpenClaw is no longer used and goes"
   ],
   "dependsOn": [
     "F-256-T15"
