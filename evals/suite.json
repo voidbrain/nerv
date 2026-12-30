@@ -307,8 +307,6 @@
         "test/paste-blocks-phone.browser.mjs",
         "test/dashboard-dates.browser.mjs",
         "test/gauntlet-page.browser.mjs",
-        "test/chat-picture-page.browser.mjs",
-        "test/gauntlet-picture-drawn.browser.mjs",
         "test/forecast-one-source.browser.mjs",
         "test/forecast-saves-order.browser.mjs",
         "test/workshop-summary.browser.mjs"
@@ -318,7 +316,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 45
+      "minimumTests": 36
     },
     {
       "id": "browser-workshop-f",
@@ -383,6 +381,7 @@
     {
       "id": "browser-workshop-h",
       "files": [
+        "test/chat-picture-page.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
@@ -396,7 +395,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 16
+      "minimumTests": 24
     },
     {
       "id": "browser-workshop-i",
@@ -451,6 +450,7 @@
     {
       "id": "browser-workshop-k",
       "files": [
+        "test/gauntlet-picture-drawn.browser.mjs",
         "test/workshop-notes.browser.mjs",
         "test/workshop-summary-areas.browser.mjs",
         "test/workshop-fastest-order.browser.mjs",
@@ -474,7 +474,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 24
+      "minimumTests": 25
     },
     {
       "id": "browser-workshop-l",
