@@ -912,6 +912,7 @@ export class Store {
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
+      automatic: () => readConfig(home).autoLand !== false,
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
       // F-192-T06: one repair for each pull request, then it is the owner's
@@ -2392,6 +2393,7 @@ export class Store {
     if (!lander) throw new Error("NERV's lander is not available on this base.");
     return landGreenPrs(repo, {
       lander,
+      automatic: () => !this.home || readConfig(this.home).autoLand !== false,
       ...this.reviewGate.landing,
       flakes: this.knownFlakes.flakes,
       aggregates: Object.keys(this.knownFlakes.aggregates),

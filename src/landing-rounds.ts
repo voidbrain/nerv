@@ -16,7 +16,7 @@ const LATE_MS = 60 * 60_000;
 const REPAIR_MS = 24 * 60 * 60_000;
 
 const TABLES = `
-CREATE TABLE IF NOT EXISTS landing_rounds(repo TEXT PRIMARY KEY, started TEXT NOT NULL, ended TEXT, error TEXT, prs TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS landing_rounds(repo TEXT PRIMARY KEY, started TEXT NOT NULL, ended TEXT, error TEXT, unread TEXT, prs TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS landing_repairs(repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, asked TEXT NOT NULL, job INTEGER NOT NULL, owner TEXT, why TEXT NOT NULL, PRIMARY KEY(repo, pr));
 CREATE TABLE IF NOT EXISTS landing_runs(repo TEXT PRIMARY KEY, pid INTEGER, born TEXT, prs TEXT NOT NULL, started TEXT NOT NULL, due TEXT NOT NULL, ended TEXT);`;
 
@@ -37,6 +37,8 @@ export interface LandingProject {
   last: string | null;
   /** When what is stuck began; null when nothing is. */
   since: string | null;
+  /** Since when no round could read it; null once one did. */
+  unread: string | null;
   /** What is wrong, in words; null when nothing is. */
   why: string | null;
   prs: KeptWord[];
@@ -72,8 +74,10 @@ export class LandingRounds {
       before.find((b) => b.pr === w.pr && b.lands === w.lands)?.since ?? now.toISOString();
     const prs = words && JSON.stringify(words.map((w): KeptWord => ({ ...w, since: since(w) })));
     this.db
-      .prepare('UPDATE landing_rounds SET ended=?, error=?, prs=coalesce(?,prs) WHERE repo=?')
-      .run(now.toISOString(), error, prs, repo);
+      .prepare(
+        'UPDATE landing_rounds SET ended=?, error=?, unread=CASE WHEN ? IS NULL THEN NULL ELSE coalesce(unread,?) END, prs=coalesce(?,prs) WHERE repo=?',
+      )
+      .run(now.toISOString(), error, error, now.toISOString(), prs, repo);
   }
 
   /** At NERV's start: a round without an end was cut short by its stop. It did not end well, and it does not hang. */
@@ -173,11 +177,14 @@ export class LandingRounds {
 
   /** Every project, with what its last round said and what is stuck, late or not proved. */
   view(now = new Date()): LandingProject[] {
-    const rounds = this.db.prepare('SELECT repo,started,ended,error,prs FROM landing_rounds ORDER BY repo').all() as {
+    const rounds = this.db
+      .prepare('SELECT repo,started,ended,error,unread,prs FROM landing_rounds ORDER BY repo')
+      .all() as {
       repo: string;
       started: string;
       ended: string | null;
       error: string | null;
+      unread: string | null;
       prs: string;
     }[];
     const past = (at: string, ms: number) => now.getTime() - Date.parse(at) > ms;
@@ -202,7 +209,8 @@ export class LandingRounds {
         state: stuck ? 'stuck' : late ? 'late' : r.error ? 'unread' : r.ended ? 'done' : 'running',
         last: r.ended,
         since: stuck ? (stuckRun?.started ?? r.started) : null,
-        why: stuck ?? late ?? r.error,
+        unread: r.unread,
+        why: stuck ?? r.error ?? late,
         prs: JSON.parse(r.prs) as KeptWord[],
         owner: this.db
           .prepare('SELECT pr, why, owner AS since FROM landing_repairs WHERE repo=? AND owner IS NOT NULL ORDER BY pr')

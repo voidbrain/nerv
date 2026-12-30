@@ -98,8 +98,11 @@ export interface ProjectRole {
   never: Words;
   /** Who or what carries it out; absent while nothing does. */
   by?: readonly Doer[] | undefined;
-  /** How its being done is seen; `within` hours when it has a time. */
-  seen?: { evidence: Evidence; how: Words; within?: number } | undefined;
+  /**
+   * How its being done is seen, and the hours in which it must be seen again; without them nobody would notice that it
+   * stopped, so `noLimit` says what tells instead.
+   */
+  seen?: { evidence: Evidence; how: Words; within?: number; noLimit?: Words } | undefined;
   /** The open step that will fill it or, for a role somebody has, the part that is still missing. */
   step?: string | undefined;
   /** The names by which rules and procedures call it when it judges. */

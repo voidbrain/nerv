@@ -7,6 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { DateLanguage } from './dates.ts';
 import { inClone, INDEX_CLONES } from './keeper-clones.ts';
 import { ROLES } from './keeper-duties.ts';
+import { inLanguage } from './notice-italian.ts';
 import { readCommits, readRoleTimes, type RoleTimes, type RunResult } from './role-times.ts';
 import type { Stall } from './stall-notices.ts';
 
@@ -25,13 +26,22 @@ export const roleStalls = ({ roles }: RoleTimes): Stall[] =>
     if (!r.seen || !('record' in r.seen.evidence) || !told(last?.result)) return [];
     // One that is not proven may get its proof with the next run: it counts from when it was first seen so.
     const since = last.result !== 'unproven' && last.since ? { since: last.since } : {};
-    return [{ key: `role:${r.id}`, kind: 'role' as const, ...since, what: [r.id, last.result] }];
+    return [
+      {
+        key: `role:${r.id}`,
+        kind: 'role' as const,
+        ...since,
+        what: [r.id, last.result, ...(last.why ? [last.why] : [])],
+      },
+    ];
   });
 
-export function roleLine([id, result]: readonly string[], when: string, language: DateLanguage): string {
+export function roleLine([id, result, why]: readonly string[], when: string, language: DateLanguage): string {
   const name = ROLES.find((r) => r.id === id)?.name[language] ?? id;
   const said = WORDS[result as Told]?.[language] ?? result;
-  return language === 'it' ? `${name}: ${said}, da ${when}.` : `${name}: ${said}, since ${when}.`;
+  // Its own words end with a point or without one.
+  const because = why ? `: ${inLanguage(why, language).replace(/\.$/, '')}` : '';
+  return `${name}: ${said}, ${language === 'it' ? 'da' : 'since'} ${when}${because}.`;
 }
 
 /** The last runs now; each commit a reading names is looked up in the live index's clone. */

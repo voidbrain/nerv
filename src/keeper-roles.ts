@@ -174,6 +174,7 @@ export const ROLES: readonly ProjectRole[] = [
         en: 'The guard refuses a heavy run outside the line, and a test tries it',
         it: 'La guardia rifiuta un’esecuzione pesante fuori dalla fila, e un test lo prova',
       },
+      within: LOOKS,
     },
   },
   {
@@ -252,6 +253,10 @@ export const ROLES: readonly ProjectRole[] = [
         en: 'NERV finds the commit each job left, and the files it changes; ready work with no pilot is told to the owner after an hour',
         it: 'NERV trova il commit lasciato da ogni lavoro, e i file che cambia; se c’è lavoro pronto e nessun pilota, il proprietario è avvisato dopo un’ora',
       },
+      noLimit: {
+        en: 'They work only when a step is ready: ready work that nobody takes is told after an hour',
+        it: 'Lavorano solo quando un passo è pronto: il lavoro pronto che nessuno prende è detto dopo un’ora',
+      },
     },
   },
   {
@@ -279,9 +284,10 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'pr-reviews' },
       how: {
-        en: 'NERV records who read which commit, on which model, and the verdict; without it a change to behaviour or security does not land. The keeper reads when each review of a project was done',
-        it: 'NERV registra chi ha letto quale commit, con quale modello, e il giudizio; senza, una modifica al comportamento o alla sicurezza non entra. Il custode legge quando è stata fatta ogni revisione di un progetto',
+        en: 'Every five minutes it looks at each project. NERV records who read which commit, on which model, and the verdict; without it nothing but records of the backlog lands. The keeper reads when each review of a project was done',
+        it: 'Ogni cinque minuti guarda ogni progetto. NERV registra chi ha letto quale commit, con quale modello, e il giudizio; senza, entrano solo le schede del backlog. Il custode legge quando è stata fatta ogni revisione di un progetto',
       },
+      within: 1,
     },
     judges: [
       'the independent reviewer of the pull request',
@@ -313,6 +319,10 @@ export const ROLES: readonly ProjectRole[] = [
       how: {
         en: 'NERV writes a receipt with the result of each run',
         it: 'NERV scrive una ricevuta con il risultato di ogni esecuzione',
+      },
+      noLimit: {
+        en: 'They run only what is asked: one with no end after an hour is told as stuck',
+        it: 'Eseguono solo quello che è chiesto: chi non finisce dopo un’ora è detto bloccato',
       },
     },
   },
@@ -346,6 +356,10 @@ export const ROLES: readonly ProjectRole[] = [
         en: 'Each message to the owner is kept; bringing the findings is still to build',
         it: 'Ogni messaggio al proprietario è conservato; portare i rilievi è ancora da costruire',
       },
+      noLimit: {
+        en: 'She speaks when the owner writes; an answer that does not come he sees himself',
+        it: 'Parla quando il proprietario scrive; una risposta che non arriva la vede lui',
+      },
     },
     step: 'F-256-T13',
   },
@@ -371,6 +385,10 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'answers' },
       how: { en: 'Each answer to a card is kept', it: 'Ogni risposta a una scheda è conservata' },
+      noLimit: {
+        en: 'He answers when he likes: what waits for him stays in his inbox',
+        it: 'Risponde quando vuole: quello che lo aspetta resta nella sua posta',
+      },
     },
     judges: ['the owner', 'the owner, asked once'],
   },

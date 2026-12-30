@@ -35,6 +35,7 @@ import {
   type AllowedCodingRepo,
 } from './coding-job.ts';
 import { defaultAutoUpdatePolicy } from './update-policy.ts';
+import { nightsWithout } from './update-postponed.ts';
 import { startAutoUpdateScheduler, UPDATE_SCHEDULE_FILE, updateScheduleFile } from './update-scheduler.ts';
 import { buildInfo, checkRevisionSkew, type BuildInfo } from './build.ts';
 import type { UpdateControl } from './server-update.ts';
@@ -1027,6 +1028,10 @@ try {
               failures: failureTracker(join(home, FAILURES_FILE), (message, level) =>
                 runtime.notice(message, { level }),
               ),
+              nights: (night) => {
+                const { timeZone, language } = readConfig(home);
+                return nightsWithout(home, { ...night, timeZone, language });
+              },
               settings: () => {
                 const live = readConfig(home);
                 return { timeZone: live.timeZone, language: live.language, target: live.base.id };
