@@ -21,6 +21,8 @@ interface Run {
   conclusion?: string;
   jobs?: Job[];
   attempt?: number;
+  /** The jobs of its earlier attempts, the first one first; without it they were as those of the newest. */
+  before?: Job[][];
   sha?: string;
 }
 /** GitHub with these runs of main, the newest first; `sent` is what was started again. */
@@ -41,11 +43,13 @@ function github(runs: Run[], refuse = false) {
         })),
       );
     if (said.includes('POST')) {
-      if (refuse) throw new Error('HTTP 403');
       sent.push(said);
+      if (refuse) throw new Error('HTTP 403');
       return '';
     }
-    const jobs = runs.find((r) => said.includes(`/runs/${r.id}/jobs`))?.jobs;
+    const earlier = /\/runs\/(\d+)\/attempts\/(\d+)\/jobs/.exec(said);
+    const run = runs.find((r) => said.includes(`/runs/${r.id}/`));
+    const jobs = earlier ? (run?.before?.[Number(earlier[2]) - 1] ?? run?.jobs) : run?.jobs;
     if (jobs) return JSON.stringify({ total_count: jobs.length, jobs });
     if (said.includes('pulls?')) return '[]';
     if (said.startsWith('run view')) return 'TypeError: the oven is off';
@@ -54,8 +58,12 @@ function github(runs: Run[], refuse = false) {
   return { gh, sent };
 }
 /** The keeper's look at main of a project whose CI the live index calls `state`. */
-async function look(gh: (args: string[]) => Promise<string>, state: 'overdue' | 'fine' = 'overdue'): Promise<Reading> {
-  const ci = { kind: 'ci', last: '2030-03-10', next: null, state, evidence: null };
+async function look(
+  gh: (args: string[]) => Promise<string>,
+  state: 'overdue' | 'fine' = 'overdue',
+  { failing = ['Mac'], evidence = null as string | null, db = new DatabaseSync(':memory:') } = {},
+): Promise<Reading> {
+  const ci = { kind: 'ci', last: '2030-03-10', next: null, state, evidence, failing };
   const alpha = { repo: 'alpha', harnessVersion: '3.1.0', lastAudit: null, reviews: [], readAt: NOW, activities: [ci] };
   const readers = keeperReaders({
     index: {
@@ -66,6 +74,7 @@ async function look(gh: (args: string[]) => Promise<string>, state: 'overdue' | 
     known: () => ['alpha'],
     clones: '/nowhere',
     gh,
+    db: () => db,
     now: () => new Date(NOW),
   });
   await readers.projects();
@@ -124,6 +133,58 @@ test('B-649: green again since the live index read it is green; a silent GitHub 
   const silent = async (args: string[]) => (args[0] === 'run' ? Promise.reject(new Error('silence')) : '[]');
   assert.match(why(await look(silent)), /silence/);
   assert.deepEqual(await look(silent, 'fine'), { found: [] });
+});
+
+test('B-649: a failure of an earlier attempt stays red when no machine took the next one', async () => {
+  const run = { id: 2, conclusion: 'failure', jobs: [NOBODY], attempt: 3 };
+  for (const before of [
+    [[FAILED], [NOBODY]],
+    [[NOBODY], [FAILED]],
+  ]) {
+    const { gh, sent } = github([{ ...run, before }, OLD]);
+    red(await look(gh));
+    assert.deepEqual(sent, []);
+  }
+  assert.match(why(await look(github([{ ...run, before: [[NOBODY], [PASSED]] }, OLD]).gh)), /did not run/);
+});
+
+test('B-649: main is green only when each workflow that failed has a newer good run; else it is not known', async () => {
+  const unknown = async (runs: Run[], of: { failing?: string[]; evidence?: string } = {}) => {
+    const said = await look(github(runs).gh, 'overdue', of);
+    assert.match(why(said), /no newer good run/);
+    assert.ok(!('over' in said), 'what was found before stays');
+  };
+  const good = { id: 5, conclusion: 'success' };
+  await unknown([]);
+  await unknown([{ ...good, name: 'Build' }]);
+  await unknown([good], { failing: ['Mac', 'Build'] });
+  await unknown([good], { failing: [] });
+  await unknown([good], { evidence: 'https://github.com/voidbrain/alpha/actions/runs/6' });
+  // One that did not run says nothing of another one that failed.
+  await unknown([{ id: 5, conclusion: 'failure', jobs: [NOBODY] }], { failing: ['Mac', 'Build'] });
+  const evidence = 'https://github.com/voidbrain/alpha/actions/runs/4';
+  assert.deepEqual(await look(github([good]).gh, 'overdue', { evidence }), { found: [] });
+});
+
+test('B-649: a refused start is asked once for each commit, and its answer is still said', async () => {
+  const db = new DatabaseSync(':memory:');
+  const lost = (sha: string) => github([{ id: 2, sha, conclusion: 'failure', jobs: [NOBODY] }, OLD], true);
+  const [first, again, other] = [lost('a'), lost('a'), lost('b')];
+  for (const { gh } of [first, again, other])
+    assert.match(why(await look(gh, 'overdue', { db })), /NERV could not start it again: HTTP 403\.$/);
+  assert.deepEqual([first.sent.length, again.sent.length, other.sent.length], [1, 0, 1]);
+});
+
+test('B-649: a newer run that has ended does not wait', async () => {
+  for (const conclusion of ['cancelled', 'skipped']) {
+    const { gh, sent } = github([
+      { id: 3, sha: 'b', conclusion },
+      { id: 2, conclusion: 'failure', jobs: [NOBODY] },
+      OLD,
+    ]);
+    assert.doesNotMatch(why(await look(gh)), /newer run waits/);
+    assert.equal(sent.length, 1);
+  }
 });
 
 test('B-649: no job is told of a run that did not run', async () => {
