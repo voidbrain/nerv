@@ -2451,7 +2451,7 @@ export class Runtime implements StoreApi {
   private keeperTimer?: NodeJS.Timeout;
   /** F-256-T12: the project keepers' look, on the base that watches for stalls (startStallWatch). */
   startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000) {
-    const readers = keeperReaders({ index: this, folders, known: this.codingRepoIds });
+    const readers = keeperReaders({ index: this, folders, known: this.codingRepoIds, db: () => this.laneDb() });
     const keepers = new KeeperWatch(this.laneDb(), readers, () => this.scheduleSettings().timeZone);
     this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && keepers.tick(), everyMs);
   }

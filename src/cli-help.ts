@@ -337,6 +337,10 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       { name: 'doctor', about: 'Check this installation' },
+      {
+        name: 'landing',
+        about: 'What lands by itself in each project, why the rest waits, and what is stuck',
+      },
       { name: 'services', about: 'Public status of GitHub, Anthropic, OpenAI, Tailscale and npm' },
       {
         name: 'update-policy',

@@ -39,7 +39,6 @@ import { EVA_CLASS_SPECS, admitEvaJob, type EvaAdmissionRequest } from './eva-cl
 import { runToolsProcessInEva03 } from './eva-runner.ts';
 import { EvaPool, defaultEvaLimits } from './eva-pool.ts';
 import { EvaJobs, runEva03Durably } from './eva-jobs.ts';
-
 import { recordPromotion } from './milestones.ts';
 import { SeatPool } from './seat-pool.ts';
 import { parseFleetImport } from './fleet.ts';
@@ -78,7 +77,6 @@ import {
 } from './engine-lifecycle.ts';
 
 import { runtimeBom } from './bom.ts';
-
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { formatQueuedMessage } from './request-queue.ts';
@@ -86,7 +84,6 @@ import { requestLanguage } from './misato.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readPrices } from './model-usage.ts';
 import { DatabaseSync } from 'node:sqlite';
-
 import { OWNER_SOURCE, Store } from './store.ts';
 import { argsHash } from './ledger.ts';
 import { formatDevices, matchDevice, type DeviceInfo } from './device-book.ts';
@@ -136,15 +133,14 @@ import { effects, patternOf, defaultPolicy, type Effect } from './policy.ts';
 import { TelegramApi, diagnoseNoStart, startChats, telegramBase } from './telegram.ts';
 
 import { baseKey, fingerprint } from './kaji.ts';
-
 import { builtinToolDescriptors } from './executors.ts';
-
 import { cloudBudgetLine, monthStart, type CloudSpend } from './cloud-budget.ts';
 import { cloudCategoriesReport } from './cloud-privacy.ts';
 import { detectOllama, modelsReport, ollamaUrlOf, parseRoleSet, planModels, type ModelChange } from './model-setup.ts';
 import { writeModels } from './model-setup-store.ts';
 import { runPilotChoice } from './pilot-choice-cli.ts';
 import { agentCommand } from './cli-agent.ts';
+import { LandingRounds, landingText } from './landing-rounds.ts';
 
 export interface CliCommandContext {
   readSecret: (prompt: string) => Promise<string>;
@@ -171,7 +167,11 @@ export async function tryRunCliCommand(
   home: string,
   ctx: CliCommandContext,
 ): Promise<boolean> {
-  if (command === 'engines') {
+  if (command === 'landing') {
+    const store = new Store(databasePath(home), readScrolls(home), { home });
+    console.log(landingText(new LandingRounds(store.db).view()));
+    store.close();
+  } else if (command === 'engines') {
     const action = (args[0] ?? 'status') as EngineLifecycleAction | 'reconcile';
     const specFlag = args.indexOf('--spec');
     const specPath = specFlag >= 0 ? args[specFlag + 1] : undefined;

@@ -4,6 +4,7 @@
  * and at night the count of the coding jobs. What fails is a reading that says so. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
+import type { DatabaseSync } from 'node:sqlite';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finishedFolders } from './finished-folders.ts';
@@ -26,6 +27,7 @@ import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
+import { landingFindings, LandingRounds, type LandingProject } from './landing-rounds.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
@@ -165,11 +167,26 @@ const friction = () =>
     ),
   );
 
+/** F-192-T06: an idle pull request with the lander's reason, and what the lander role itself has to say. */
+export function withLanding(idle: Reading, landing: readonly LandingProject[] | undefined, project: string): Reading {
+  const said = landing?.find((p) => p.repo === project);
+  if ('unread' in idle || !said) return idle;
+  const why = (subject: string) => said.prs.find((w) => `#${w.pr}` === subject)?.why;
+  return {
+    found: [
+      ...idle.found.map((f) => (why(f.subject) ? { ...f, what: `${f.what} It waits: ${why(f.subject)}.` } : f)),
+      ...landingFindings(said),
+    ],
+  };
+}
+
 export interface KeeperSources {
   index: { liveIndexHealth(): Promise<LiveIndexHealthView>; liveIndexGaps(): Promise<LiveIndexGapsView> };
   folders: () => readonly GitFolder[];
   /** The projects NERV works on, whatever the live index names. */
   known: () => string[];
+  /** F-192-T06: NERV's own database, where the lander's rounds are. */
+  db?: () => DatabaseSync;
   clones?: string;
   gh?: GhRun;
   now?: () => Date;
@@ -213,7 +230,12 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
           '--jq',
           '[.[] | {number, updated_at}]',
         ]).then(
-          (out) => idlePrReading(JSON.parse(out), now()),
+          (out) =>
+            withLanding(
+              idlePrReading(JSON.parse(out), now()),
+              sources.db && new LandingRounds(sources.db()).view(),
+              project,
+            ),
           (e: unknown): Reading => ({ unread: `GitHub did not answer: ${reason(e)}` }),
         ),
         'folders-left': await folderReading(sources.folders(), project),
