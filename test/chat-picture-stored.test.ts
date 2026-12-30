@@ -67,6 +67,43 @@ test('what is not a whole picture is refused and nothing is written', (t) => {
   assert.deepEqual(readdirSync(home), []);
 });
 
+/** A WebP in its longer form: what the file says of itself, then a frame that says its own size. */
+function framed(says: [number, number], frame: [number, number], kind: 'VP8 ' | 'VP8L'): Buffer {
+  const part = (type: string, data: Buffer) => {
+    const head = Buffer.from(type + '\0\0\0\0', 'latin1');
+    head.writeUInt32LE(data.length, 4);
+    return Buffer.concat([head, data]);
+  };
+  const outer = Buffer.alloc(10);
+  outer.writeUIntLE(says[0] - 1, 4, 3);
+  outer.writeUIntLE(says[1] - 1, 7, 3);
+  const inner = Buffer.alloc(12);
+  if (kind === 'VP8L') {
+    inner.writeUInt8(0x2f, 0);
+    inner.writeUInt32LE(frame[0] - 1 + (frame[1] - 1) * 0x4000, 1);
+  } else {
+    inner.set([0x9d, 0x01, 0x2a], 3);
+    inner.writeUInt16LE(frame[0], 6);
+    inner.writeUInt16LE(frame[1], 8);
+  }
+  const body = Buffer.concat([Buffer.from('WEBP'), part('VP8X', outer), part(kind, inner)]);
+  const head = Buffer.from('RIFF\0\0\0\0', 'latin1');
+  head.writeUInt32LE(body.length, 4);
+  return Buffer.concat([head, body]);
+}
+
+test('the frame inside a WebP counts, not only what the file says of itself', (t) => {
+  const home = folder(t);
+  const pictures = new ChatPictures(home);
+  for (const kind of ['VP8 ', 'VP8L'] as const) {
+    assert.deepEqual(pictures.keep(framed([8, 8], [16_000, 16_000], kind)), { refused: 'size' }, kind);
+    assert.deepEqual(pictures.keep(framed([8, 8], [9, 8], kind)), { refused: 'type' }, kind);
+    assert.deepEqual(pictures.keep(framed([16_000, 16_000], [8, 8], kind)), { refused: 'size' }, kind);
+    assert.ok('id' in pictures.keep(framed([320, 200], [320, 200], kind)), kind);
+  }
+  assert.equal(readdirSync(join(home, 'chat-pictures')).length, 2, 'only the two whole ones are kept');
+});
+
 test('an ID never leads outside the folder', (t) => {
   const pictures = new ChatPictures(folder(t));
   for (const id of ['../config.json', '..', '', 'a'.repeat(36), '00000000-0000-4000-8000-000000000000'])
