@@ -11,14 +11,17 @@
     "Every kind of card is listed with how often it asked in 30 days and how often the answer was no. One that was never refused and whose effect can be undone is put to the owner once, as one list, to go on alone",
     "What always asks stays: money, deleting, messages to people, new permissions, a merge that no other model has read",
     "A test refuses a new kind of card without its reason for asking. An independent security reading of the whole change before it merges",
-    "2026-12-30, the first part is built (src/draft-push.ts, test/draft-push.test.ts). Owner: \"yes open draft without asking\". A queue job's push with files the harness only lists opens its pull request as a draft with no card. Still asking: .github/, .harness.json, .claude/settings.json, agy's folders, a listed file that would land unread, a repository or branch GitHub does not say is fit for a draft, and every push that is not a new draft. The rest of this step is open"
+    "2026-12-30, the first part is built (src/draft-push.ts, test/draft-push.test.ts). Owner: \"yes open draft without asking\". A queue job's push with files the harness only lists opens its pull request as a draft with no card. Still asking: .github/, .harness.json, .claude/settings.json, agy's folders, a listed file that would land unread, a repository or branch GitHub does not say is fit for a draft, and every push that is not a new draft. The rest of this step is open",
+    "2026-12-30, after the first security reading: files that make a program fetch or run something still ask, in any folder, and so does a branch that has a pull request already; a run with no recorded model counts as built by the usual one (test/draft-push.test.ts, test/review-jobs.test.ts)"
   ],
   "dependsOn": [],
   "resources": [
     "src/coding-job.ts",
     "test/telegram.test.ts",
     "src/draft-push.ts",
-    "test/draft-push.test.ts"
+    "test/draft-push.test.ts",
+    "src/review-reads.ts",
+    "test/review-jobs.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

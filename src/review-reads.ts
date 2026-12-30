@@ -239,7 +239,8 @@ export const onlyBaseMergedAfter = (pr: Pick<ReviewPr, 'commits' | 'head' | 'bas
 
 /**
  * The models that built a PR: those of NERV's own runs of its branch, and the ones its commits and its text name. A PR
- * of an agent with a commit that names none counts as built by the model most agents here run on, too.
+ * of an agent with a commit that names none counts as built by the model most agents here run on, too, and so does a run
+ * with no recorded model.
  */
 export function buildersOf(
   pr: Pick<ReviewPr, 'commits' | 'cut' | 'body' | 'author'>,
@@ -258,7 +259,8 @@ export function buildersOf(
     }
     return named;
   };
-  for (const model of ran) if (model) add(model);
+  // A run whose model was not recorded: what the commits say of it proves nothing.
+  for (const model of ran) if (!model || !add(model)) found.add(DEFAULT_OPUS);
   const unnamed = pr.commits.filter((c) => !add(`${c.message}\n${c.by}`)).length > 0;
   add(/^Acted by:.*$/m.exec(pr.body)?.[0] ?? '');
   if (!pr.cut && !found.size && /^dependabot(?:\[bot\])?$/.test(pr.author)) return ['dependabot'];

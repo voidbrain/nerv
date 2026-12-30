@@ -609,7 +609,11 @@ runs on the next start if its grant still holds, else its grant is revoked and t
 queue at once; Resume needs nothing more. A grant holds across a restart and an update, and ends only at the end time or
 step count the owner set, or at his next Save. A step runs on its queue's runner and model, whatever its task file says.
 A push that touches `.github/` or guard files, an opencode-local job and any push that does not match keep the owner's
-card; a new draft with files that the harness only lists needs none (owner, 2026-12-30, `src/draft-push.ts`). Nothing merges: the lander does, after CI and review.
+card; a new draft with files that the harness only lists needs none (owner, 2026-12-30, `src/draft-push.ts`), unless the push
+also changes a file that makes a program fetch or run something, in any folder: package files and lockfiles
+(`package.json`, `.npmrc`), settings that load code or plugins (`eslint.config.mjs`, `.prettierrc`), Git's own settings
+and hooks (`.gitattributes`, `.gitmodules`), and what an agent or an editor starts (`.claude/`, `.vscode/`,
+`tools/mcp-catalog.json`). Nothing merges: the lander does, after CI and review.
 
 ## Stage 2: the job view
 

@@ -579,7 +579,8 @@ export class Store {
     if (!cover) return this.writePrCard(proposal);
     const { args } = proposal;
     let draft = false;
-    const asDraft = async (guarded: string[]) => (draft = await draftCovers(this.draftGh, cover.repo, args, guarded));
+    const asDraft = async (guarded: string[], files: string[]) =>
+      (draft = await draftCovers(this.draftGh, cover.repo, args, guarded, files));
     return standingPushRefusal(args, undefined, signal, asDraft).then((refusal) =>
       this.prProposed(proposal) /* meanwhile, by another call */
         ? undefined
