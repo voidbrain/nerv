@@ -6,10 +6,11 @@ import { KeeperStore, type Found, type Reading } from '../src/keeper.ts';
 import type { FindingKind } from '../src/keeper-duties.ts';
 import { readAnswer } from '../src/keeper-answer.ts';
 import { REPAIRS_AT_ONCE } from '../src/keeper-repair.ts';
-import { KeeperRound, type RoundDeps } from '../src/keeper-round.ts';
+import { KeeperRound, proofOnMain, type RoundDeps } from '../src/keeper-round.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { stepPrompt, parseStartBatchCard, QUEUE_PROMPT } from '../src/queue-start.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { rulesClones } from './fixtures/rules-clones.ts';
 import { unlistedRepos, unownedSettings } from '../src/solution-look.ts';
 
 const at = (iso: string) => new Date(iso);
@@ -415,4 +416,22 @@ test('F-256-T13: the look for the solution names repositories and settings of no
   assert.deepEqual(lists[0], ['alpha', 'beta']);
   assert.equal(s.told.length, 1);
   assert.match(s.told[0]!, /on no project list: stray\./);
+});
+
+test('F-256-T13: a proof is a file, a line or a commit of the project’s main, and nothing else', async () => {
+  const c = rulesClones();
+  try {
+    const long = [...Array(500).keys()].map((n) => `line ${n + 1}`).join('\n');
+    const commit = c.commit('alpha', { 'docs/page.md': 'It is so.', 'long.txt': long });
+    const shown = (proof: string) => proofOnMain(c.clones, 'alpha', proof);
+    assert.equal(await shown('docs/page.md'), 'It is so.');
+    assert.match((await shown('long.txt:400'))!, /line 400\n/);
+    assert.ok((await shown('long.txt:400'))!.length < 1_000);
+    assert.match((await shown(commit))!, /docs\/page\.md/);
+    for (const none of ['docs/other.md', 'long.txt:900', '../../x', '--output=x', '0'.repeat(40), 'I looked'])
+      assert.equal(await shown(none), null, none);
+    await assert.rejects(proofOnMain(c.clones, 'nowhere', 'docs/page.md'), /cannot be read/);
+  } finally {
+    c.close();
+  }
 });

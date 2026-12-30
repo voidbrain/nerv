@@ -123,7 +123,9 @@ export class KeeperRound {
   }
 }
 
-const PATH = /^(?!.*\.\.)[\w@.][\w@ ./-]*$/;
+/** A file of the project, with the line that shows it when the file is long. */
+const PLACE = /^((?!.*\.\.)[\w@.][\w@ ./-]*?)(?::(\d{1,6}))?$/;
+const LINES_AROUND = 30;
 const COMMIT = /^[0-9a-f]{40}$/;
 
 /** What a file or a commit of a project's main holds. */
@@ -135,7 +137,14 @@ export async function proofOnMain(clones: string, repo: string, proof: string): 
     return inClone(clones, repo, 'merge-base', '--is-ancestor', proof, main)
       .then(() => inClone(clones, repo, 'show', '--stat', '--format=%H %cI%n%B', proof))
       .catch(absent);
-  return PATH.test(proof) ? inClone(clones, repo, 'show', `${main}:${proof}`).catch(absent) : null;
+  const [, path, line] = PLACE.exec(proof) ?? [];
+  const text = path ? await inClone(clones, repo, 'show', `${main}:${path}`).catch(absent) : null;
+  if (text === null || !line) return text;
+  const lines = text.split('\n');
+  const at = Number(line);
+  return at >= 1 && at <= lines.length
+    ? lines.slice(Math.max(0, at - LINES_AROUND), at + LINES_AROUND).join('\n')
+    : null;
 }
 
 /** The round of the running NERV. */
