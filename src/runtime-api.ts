@@ -148,6 +148,8 @@ export interface ChatReply {
   base?: { id: string; name: string };
   /** Dispatch only: the main base turned the request away before running anything (B-021). */
   refused?: true;
+  /** F-142-T04: the answer can hold what a picture said, so it stays on this computer. */
+  picture?: true;
 }
 
 /** One other base's seat for an action: its vote arrives when that base answers (F-052). */

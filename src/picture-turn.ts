@@ -129,6 +129,16 @@ export async function withPictures(
   return { context, kept: { route: 'local', kept: 'picture' } };
 }
 
+/** A reply with the mark of its request, for who shows it. When the record cannot be read it counts as marked. */
+export async function pictureMarked(nervous: ProcessClient, reply: ChatReply): Promise<ChatReply> {
+  if (!reply.sortieId) return reply;
+  const marked = await nervous.call('misato.said', { sortieId: reply.sortieId, after: 0 }).then(
+    (events) => (events as SortieEvent[]).some((e) => e.kind === 'misato.request' && e.payload.kept),
+    () => true,
+  );
+  return marked ? { ...reply, picture: true } : reply;
+}
+
 /** The route of a request that goes on after a wait: one that knows a picture goes on only with the models here. */
 export const routeAfterWait = async (host: PictureTurnHost, events: SortieEvent[]): Promise<string | undefined> =>
   events.some((e) => e.kind === 'misato.request' && e.payload.kept) && !(await modelsHere(host))

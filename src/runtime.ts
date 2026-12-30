@@ -1,5 +1,6 @@
 import type { ChatOptions, LoopOptions } from './chat-options.ts';
 import { ChatPictures } from './chat-pictures.ts';
+import { pictureMarked } from './picture-turn.ts';
 import { brainArgs } from './brain-args.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
@@ -940,7 +941,7 @@ export class Runtime implements StoreApi {
     return ownerLanguage(this.home);
   }
   chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
-    return this.chatController.chat(message, conversation, options);
+    return this.chatController.chat(message, conversation, options).then((r) => pictureMarked(this.nervous, r));
   }
   handsFree(message: string, conversation?: string): boolean {
     return this.chatController.handsFree(message, conversation);

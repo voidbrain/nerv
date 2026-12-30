@@ -14,6 +14,8 @@ export const CHAT_PICTURE_WORDS: Record<
     smaller: string;
     oneOnly: string;
     unreadable: string;
+    /** An answer that knows a picture, in a browser with no voice of this computer. */
+    notAloud: string;
     /** What the drop field under a picture says. */
     strip: {
       remove: string;
@@ -36,6 +38,8 @@ export const CHAT_PICTURE_WORDS: Record<
     smaller: 'Era molto grande e l’ho rimpicciolita. Se contiene scritte piccole, ritaglia la parte che ti serve.',
     oneOnly: 'Misato legge un’immagine alla volta: ho tenuto la prima.',
     unreadable: 'Non riesco ad aprire questo file come immagine.',
+    notAloud:
+      'Questa risposta viene da un’immagine: non la leggo ad alta voce, perché questo browser non ha una voce di questo computer.',
     strip: {
       remove: 'Togli',
       busy: 'Preparo l’immagine',
@@ -56,6 +60,8 @@ export const CHAT_PICTURE_WORDS: Record<
     smaller: 'It was very large, so I made it smaller. If it holds small text, crop the part you need.',
     oneOnly: 'Misato reads one picture at a time: I kept the first.',
     unreadable: 'I cannot open this file as a picture.',
+    notAloud:
+      'This answer comes from a picture: I do not read it aloud, because this browser has no voice of this computer.',
     strip: {
       remove: 'Remove',
       busy: 'Preparing the picture',

@@ -16,6 +16,7 @@ import { composerCommands, failureLine, speaker, type CommsWho } from '../../src
 import { traceLines, type TraceSurface } from '../../src/comms-trace.ts';
 import { shortId } from '../../src/dashboard-view.ts';
 import { saidAt, saidFrom } from '../../src/older-messages.ts';
+import { CHAT_PICTURE_WORDS } from './chat-picture-words.ts';
 import { ChatPicture } from './chat-picture.ts';
 import { HeldKey } from './held-key.ts';
 import { Language } from './language.ts';
@@ -123,6 +124,9 @@ interface Tick {
         }
         @if (voice.unread()) {
           <p class="warn" role="status">{{ t().voUnread }}</p>
+        }
+        @if (voice.keptQuiet()) {
+          <p class="muted" role="status">{{ pictureWords().notAloud }}</p>
         }
         <p class="acts">
           <bx-toggle class="aloud" [checked]="voice.aloud()" (checkedChange)="voice.setAloud($event)">{{ t().voAloud }}</bx-toggle>
@@ -245,6 +249,7 @@ export class HomeChat {
   protected readonly chat = inject(MisatoChat);
   protected readonly voice = inject(Voice);
   protected readonly t = this.language.t;
+  protected readonly pictureWords = computed(() => CHAT_PICTURE_WORDS[this.language.lang()]);
   private readonly catalog = signal<unknown>(null);
   protected readonly commands = computed(() => composerCommands(this.catalog(), this.language.lang()));
   /** What was ticked here or in another tab since the lists were read, by item. */

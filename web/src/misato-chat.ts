@@ -78,7 +78,7 @@ export class MisatoChat {
       : undefined,
   );
   /** The last answer Misato or Maya gave in this tab, for Read replies aloud. */
-  readonly answered = signal<{ text: string } | null>(null);
+  readonly answered = signal<{ text: string; picture: boolean } | null>(null);
   /** F-130-T49: the last request sent to Misato (no slash command): the full dashboard then shows its new sortie. */
   readonly sent = signal('');
   /** The last request that ended, with its sortie or ''. */
@@ -185,7 +185,10 @@ export class MisatoChat {
         this.seen.update((s) => new Set(s).add(sortieId));
         void this.recall();
       }
-      if (signIn === this.signIn && lines.length) this.answered.set({ text: lines[0]!.text });
+      if (signIn === this.signIn && lines.length) {
+        const picture = (reply as { picture?: unknown }).picture === true;
+        this.answered.set({ text: lines[0]!.text, picture });
+      }
       return sortieId;
     } catch (e) {
       this.ended.set({ request: requestId, sortie: '' });

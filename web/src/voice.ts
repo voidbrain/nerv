@@ -50,6 +50,8 @@ export class Voice {
   readonly speaking = signal(false);
   /** The last answer is in the chat, but its voice failed. */
   readonly unread = signal(false);
+  /** The last answer knows a picture, and no voice of this computer can read it. */
+  readonly keptQuiet = signal(false);
   /** How many answers were to be read: only the newest one's voice counts. */
   private answers = 0;
   private readonly locale = computed(() => (this.language.lang() === 'it' ? 'it-IT' : 'en-US'));
@@ -70,7 +72,7 @@ export class Voice {
     );
     effect(() => {
       const answer = this.chat.answered();
-      if (answer) untracked(() => this.aloud() && void this.speak(answer.text));
+      if (answer) untracked(() => this.aloud() && void this.speak(answer.text, answer.picture));
     });
   }
 
@@ -164,6 +166,7 @@ export class Voice {
   setAloud(on: boolean): void {
     this.aloud.set(on);
     this.unread.set(false);
+    this.keptQuiet.set(false);
     if (!on) this.stop();
   }
 
@@ -172,10 +175,14 @@ export class Voice {
     this.speaking.set(false);
   }
 
-  private async speak(text: string): Promise<void> {
+  /** `picture`: the text can hold what a picture said, so only a voice of this computer reads it. */
+  private async speak(text: string, picture: boolean): Promise<void> {
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
     const answer = ++this.answers;
     this.unread.set(false);
+    const quiet = () => picture && !this.ownVoice();
+    this.keptQuiet.set(quiet());
+    if (quiet()) return;
     try {
       const { speech } = (await this.session.request('voice/speak', {
         method: 'POST',
@@ -183,6 +190,7 @@ export class Voice {
       })) as { speech: { text: string; locale: string; rate: number } };
       // B-605-T02: a newer answer came meanwhile: this one would cut it off.
       if (answer !== this.answers || !speech.text || !this.aloud() || this.listening()) return;
+      if (quiet()) return this.keptQuiet.set(true);
       window.speechSynthesis.cancel();
       const words = new SpeechSynthesisUtterance(speech.text);
       words.lang = speech.locale;
