@@ -2417,7 +2417,7 @@ export class RiverView {
           : [],
       );
       if (!held.length && !on.length) return [];
-      const say = (words: string, queues: readonly { queue: number; until: string; month?: true }[]) =>
+      const say = (words: string, queues: readonly { queue: number; until: string; month?: true; week?: true }[]) =>
         words
           .replace('{queues}', names.format(queues.map((q) => this.queueName(q.queue))))
           .replace('{limit}', limitName(provider, queues[0], this.language()))
@@ -2439,7 +2439,11 @@ export class RiverView {
             t.rvGoOnCost.replace('{name}', SUBSCRIPTION_NAME[provider]),
           ].join(' '),
           buttons: [
-            ...held.map((h) => ({ queue: h.queue, on: true, words: say(h.month ? t.rvGoOnUntil : t.rvGoOn, [h]) })),
+            ...held.map((h) => ({
+              queue: h.queue,
+              on: true,
+              words: say(h.month || h.week ? t.rvGoOnUntil : t.rvGoOn, [h]),
+            })),
             ...on.map(({ queue }) => ({
               queue,
               on: false,
