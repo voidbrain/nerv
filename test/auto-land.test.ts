@@ -300,6 +300,25 @@ else import(${JSON.stringify(new URL('./fixtures/gh-prs.ts', import.meta.url).hr
   });
 
   // F-192-T06 (owner, 2026-12-30): a derived closing lands with no card and no review; the round is written down.
+  it('off: a queue at its open-PR limit starts none either, and the lander itself knows the switch', async () => {
+    list([pr(1)]);
+    config({ autoLand: false });
+    const store = new Store(databasePath(home), undefined, { home });
+    try {
+      approve(store, listed);
+      const said = await store.queueLandGreen('alpha');
+      assert.deepEqual([said.started, said.off], [[], true]);
+      store.lander!.request({ repo: 'alpha', pr: 1, head: sha(1) }, 'one', 'queue');
+      await store.lander!.settled('alpha');
+      assert.deepEqual(
+        store.lander!.rows().map((r) => [r.state, r.reason]),
+        [['not-ready', 'automatic landing is off']],
+      );
+    } finally {
+      store.close();
+    }
+  });
+
   it('asks for a derived closing that changes the backlog only, and writes the round of every project', async () => {
     const closing = { headRefName: 'bot/close-steps-2026-12-30', files: ['docs/work/tasks/F-001-T01.json'] };
     list([pr(5, closing), pr(6, { ...closing, files: ['docs/work/tasks/F-001-T02.json', 'src/a.ts'] })], true);

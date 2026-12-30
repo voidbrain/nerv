@@ -4,6 +4,7 @@
  * words stay in NERV. Plain TypeScript.
  */
 import type { LanguageCode } from './config.ts';
+import { inItalian } from './notice-italian.ts';
 import { REVIEW_TRIES, reviewStand, type ReviewFinding, type ReviewRow } from './pr-reviews.ts';
 
 type Tool = { buildComment(v: { verdict: string; head: string; kind: string; findings: string }): string };
@@ -48,13 +49,13 @@ export function keptNotice(row: ReviewRow, language: LanguageCode): string | nul
 
 export function lateNotice(row: ReviewRow, language: LanguageCode): string {
   return language === 'it'
-    ? `La revisione di ${name(row)} non è ancora iniziata: ${row.note ?? 'aspetta il suo turno'}. Finché manca, la modifica non viene integrata.`
+    ? `La revisione di ${name(row)} non è ancora iniziata: ${row.note ? inItalian(row.note) : 'aspetta il suo turno'}. Finché manca, la modifica non viene integrata.`
     : `The review of ${name(row)} has not begun yet: ${row.note ?? 'it waits for its turn'}. Until it is there, the change does not land.`;
 }
 
 export function failedNotice(row: ReviewRow, language: LanguageCode): string {
   return language === 'it'
-    ? `La revisione di ${name(row)} non è riuscita in ${row.tries} tentativi: ${row.note ?? 'nessuna risposta'}. La modifica non viene integrata. Riprova con: nerv review again ${name(row)}.`
+    ? `La revisione di ${name(row)} non è riuscita in ${row.tries} tentativi: ${row.note ? inItalian(row.note) : 'nessuna risposta'}. La modifica non viene integrata. Riprova con: nerv review again ${name(row)}.`
     : `The review of ${name(row)} failed in ${row.tries} tries: ${row.note ?? 'no answer'}. The change does not land. Try again with: nerv review again ${name(row)}.`;
 }
 
@@ -63,7 +64,7 @@ export function manyNotice(what: 'late' | 'failed', rows: readonly ReviewRow[], 
   const which = rows.map(name).join(', ');
   const why = rows[0]!.note;
   if (language === 'it')
-    return `${rows.length} revisioni ${what === 'late' ? 'non sono ancora iniziate' : 'non sono riuscite'}: ${which}${why ? ` (la prima: ${why})` : ''}. Finché mancano, queste modifiche non vengono integrate.`;
+    return `${rows.length} revisioni ${what === 'late' ? 'non sono ancora iniziate' : 'non sono riuscite'}: ${which}${why ? ` (la prima: ${inItalian(why)})` : ''}. Finché mancano, queste modifiche non vengono integrate.`;
   return `${rows.length} reviews ${what === 'late' ? 'have not begun yet' : 'failed'}: ${which}${why ? ` (the first: ${why})` : ''}. Until they are there, these changes do not land.`;
 }
 

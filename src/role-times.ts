@@ -28,7 +28,7 @@ export interface LastDone {
   next: string | null;
   /** Since when it is as `result` says; null when nothing tells. */
   since: string | null;
-  /** F-256-T16: what the last failed run said. */
+  /** Why it did not do its work, in the words it left; absent when it left none. */
   why?: string;
 }
 /** What GET /api/live-index/roles answers: by the id of each role that is seen, and of each duty that is a look. */
@@ -70,6 +70,7 @@ interface ReadingRow {
   project: string;
   kind: string;
   unread: string | null;
+  since: string;
   at: string;
   main: string | null;
 }
@@ -96,7 +97,7 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
   const readings = has('keeper_readings')
     ? (db
         .prepare(
-          `SELECT project, kind, unread, at, ${hasMain(db) ? 'main' : 'NULL AS main'} FROM keeper_readings WHERE project NOT LIKE '%:%'`,
+          `SELECT project, kind, unread, since, at, ${hasMain(db) ? 'main' : 'NULL AS main'} FROM keeper_readings WHERE project NOT LIKE '%:%'`,
         )
         .all() as unknown as ReadingRow[])
     : [];
@@ -114,6 +115,13 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
       )?.next_at ?? null)
     : null;
 
+  /** What could not be read for longer than `within`: a try is no look, however new it is. */
+  const failing = (rows: readonly { unread: string | null; since: string }[], within?: number): Partial<LastDone> => {
+    const first = rows.filter((r) => r.unread !== null).sort((a, b) => (a.since < b.since ? -1 : 1))[0];
+    if (!first || within === undefined || !old(first.since, within * HOUR)) return {};
+    return { result: 'late', since: iso(Date.parse(first.since) + within * HOUR), why: first.unread! };
+  };
+
   /** A look of every project, or of one: as old as the project read longest ago, so none speaks for the others. */
   const look = (kind: string | null, project: string | null, within?: number): LastDone => {
     const rows = readings.filter((r) => (!kind || r.kind === kind) && (!project || r.project === project));
@@ -129,7 +137,9 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     const count = { read: newest.length, unread: names.length - newest.length, found };
     const late = within !== undefined && old(at, within * HOUR);
     const result = late ? 'late' : unproven ? 'unproven' : count.unread ? 'partly' : found ? 'found' : 'done';
-    return { ...NONE, ...count, at, result, since: late ? iso(Date.parse(at) + within * HOUR) : at };
+    const unread = rows.filter((r) => !rows.some((x) => x.project === r.project && real(x)));
+    const since = late ? iso(Date.parse(at) + within * HOUR) : at;
+    return { ...NONE, ...count, at, result, since, ...(late ? {} : failing(unread, within)) };
   };
 
   /** Its proof is what it started: the readings of every project, made since. */
@@ -189,9 +199,9 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     const like = `${prefix}%`;
     const rows = db
       .prepare(
-        'SELECT r.at, r.unread, p.at IS NOT NULL AND p.at >= r.at AS proven FROM keeper_readings r LEFT JOIN keeper_proofs p ON p.project = r.project AND p.kind = r.kind WHERE r.project LIKE ? ORDER BY r.at',
+        'SELECT r.at, r.unread, r.since, p.at IS NOT NULL AND p.at >= r.at AS proven FROM keeper_readings r LEFT JOIN keeper_proofs p ON p.project = r.project AND p.kind = r.kind WHERE r.project LIKE ? ORDER BY r.at',
       )
-      .all(like) as { at: string; unread: string | null; proven: number }[];
+      .all(like) as { at: string; unread: string | null; since: string; proven: number }[];
     const hung = has('schedule_runs')
       ? (db
           .prepare("SELECT created FROM schedule_runs WHERE schedule_id = ? AND state = 'pending' AND created < ?")
@@ -208,12 +218,13 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     const unproven = rows.some((r) => r.unread === null && !r.proven);
     const result = late ? 'late' : unproven ? 'unproven' : unread ? 'partly' : found ? 'found' : 'done';
     const since = late ? iso(Date.parse(at) + within * HOUR) : at;
-    return { ...NONE, at, result, read: rows.length - unread, unread, found, since };
+    const failed = late ? {} : failing(rows, within);
+    return { ...NONE, at, result, read: rows.length - unread, unread, found, since, ...failed };
   };
 
   /** NERV's own checks on main: the CI run of the last commit is what shows them. */
-  const checks = (): LastDone => {
-    const ci = look('main-ci', OWN_PROJECT);
+  const checks = (within?: number): LastDone => {
+    const ci = look('main-ci', OWN_PROJECT, within);
     return ci.result === 'found' ? { ...ci, result: 'failed' } : ci;
   };
 
@@ -234,16 +245,35 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     // The commit NERV found on the job's branch, and the files it changes.
     'coding-runs': () =>
       ended('coding_runs', "result = 'stopped'", "result = 'failed'", 'head IS NOT NULL AND files_changed > 0'),
-    // The verdict, which NERV recorded itself for the reader it started, and which stands on the pull request.
-    'pr-reviews': () => {
+    // Its looks say whether it goes on, and why not; the verdict, which NERV recorded itself for the reader it started and
+    // which stands on the pull request, says whether that is real.
+    'pr-reviews': (within = 1) => {
+      const last = ended('pr_reviews', "state IN ('waiting', 'gone')", "state = 'failed'", 'posted IS NOT NULL');
+      if (last.result === 'stuck') return last;
+      const looks = has('pr_review_looks')
+        ? (db.prepare('SELECT at, why, since FROM pr_review_looks WHERE id = 1').get() as
+            { at: string | null; why: string | null; since: string | null } | undefined)
+        : undefined;
+      const at = looks ? looks.at : last.at;
+      const why = (words: string | null | undefined) => (words ? { why: words } : {});
+      const from = at ?? looks?.since;
+      if (from && old(from, within * HOUR))
+        return { ...NONE, at, result: 'late', since: iso(Date.parse(from) + within * HOUR), ...why(looks?.why) };
       const waits = has('pr_reviews')
         ? (db
-            .prepare("SELECT asked FROM pr_reviews WHERE state = 'waiting' AND asked < ? ORDER BY asked LIMIT 1")
-            .get(iso(now.getTime() - REVIEW_LATE_MS)) as { asked: string } | undefined)
+            .prepare("SELECT asked, note FROM pr_reviews WHERE state = 'waiting' AND asked < ? ORDER BY asked LIMIT 1")
+            .get(iso(now.getTime() - REVIEW_LATE_MS)) as { asked: string; note: string | null } | undefined)
         : undefined;
-      const last = ended('pr_reviews', "state IN ('waiting', 'gone')", "state = 'failed'", 'posted IS NOT NULL');
-      if (!waits || last.result === 'stuck') return last;
-      return { ...last, result: 'late', since: iso(Date.parse(waits.asked) + REVIEW_LATE_MS) };
+      if (waits)
+        return {
+          ...NONE,
+          at,
+          result: 'late',
+          since: iso(Date.parse(waits.asked) + REVIEW_LATE_MS),
+          ...why(waits.note),
+        };
+      if (!at) return NONE;
+      return last.result && last.result !== 'done' ? { ...last, at } : { ...NONE, at, result: 'done', since: at };
     },
     // NERV writes the receipt, not the program that ran.
     'eva-jobs': () =>
@@ -270,7 +300,11 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
                 : found
                   ? 'found'
                   : 'done';
-      return { ...NONE, at, result, read: all.length - unread, unread, found, since: stuck?.since ?? at };
+      const count = { read: all.length - unread, unread, found };
+      const wrong = all.map((p) => ({ unread: p.unread && p.why, since: p.unread ?? '' }));
+      const failed = stuck ? {} : failing(wrong, within);
+      const why = stuck?.why ? { why: stuck.why } : {};
+      return { ...NONE, ...count, at, result, since: stuck?.since ?? at, ...why, ...failed };
     },
     // F-256-T17: the proposals themselves; one that names nothing shows nothing.
     plans: (within = LATE_PLAN_HOURS) => {
@@ -320,7 +354,7 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     },
   };
   const last = ({ evidence, within }: NonNullable<ProjectRole['seen']>): LastDone => {
-    if ('check' in evidence) return checks();
+    if ('check' in evidence) return checks(within);
     if ('duty' in evidence) return { ...look(evidence.duty, evidence.project ?? null, within), next: null };
     return records[evidence.record](within);
   };

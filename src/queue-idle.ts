@@ -115,6 +115,45 @@ export interface QueueHealth {
   tierNote?: string;
 }
 
+/**
+ * What each cause says of the queue. `normal`: it waits as it should, however long, for something outside it that ends
+ * by itself or for an answer the owner is asked once per repository. `own`: idle after ten minutes, for a reason that
+ * NERV knows and names. `broken`: idle, and nothing explains it. Each cause has its line, so a new one does not compile
+ * until somebody has said which it is.
+ */
+const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
+  'pr-limit': 'own',
+  'github-busy': 'normal',
+  'repo-held': 'own',
+  'at-work': 'own',
+  'jobs-all': 'own',
+  'same-record': 'own',
+  'same-area': 'own',
+  'file-overlap': 'own',
+  'git-settings': 'normal',
+  prerequisite: 'own',
+  verification: 'own',
+  'pr-check': 'own',
+  'in-pr': 'own',
+  claimed: 'own',
+  'not-ready': 'own',
+  owner: 'own',
+  release: 'own',
+  card: 'own',
+  'needs-save': 'own',
+  'approval-limit': 'own',
+  'update-uncertain': 'broken',
+  disk: 'normal',
+  load: 'normal',
+  window: 'normal',
+  index: 'broken',
+  other: 'broken',
+};
+
+/** Whether a queue stands still for a reason that NERV knows; no cause at all explains nothing. */
+export const explained = (causes: readonly QueueCause[] = []): boolean =>
+  causes.length > 0 && causes.every((c) => KINDS[c] !== 'broken');
+
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   en: {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
@@ -177,8 +216,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
 
 /**
  * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
- * no job. F-260-T01, F-268-T07: one that waits while GitHub is busy, or for its subscription's window to renew, waits
- * as it should, however long; F-239-T02: so does one that waits for an answer the owner is asked once per repository.
+ * no job, and no normal wait (KINDS) behind it.
  */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.control === null &&
@@ -186,9 +224,7 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.queue <= count &&
   s.batch !== null &&
   !s.job &&
-  !s.causes.includes('github-busy') &&
-  !s.causes.includes('git-settings') &&
-  !s.causes.includes('window');
+  !s.causes.some((c) => KINDS[c] === 'normal');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.

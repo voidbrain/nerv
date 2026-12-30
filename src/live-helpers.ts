@@ -7,6 +7,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { processSays } from './lander-leftover.ts';
 import { reviewStand, type ReviewRow } from './pr-reviews.ts';
 
+/** Whether an id of what an update waits for is one of these, and no coding job. */
+export const isHelper = (id: string): boolean => /^the (?:lander|review) of /.test(id);
+
 export function liveHelpers(db: DatabaseSync, now = new Date()): { id: string; started: string }[] {
   const has = (table: string) =>
     db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table) !== undefined;

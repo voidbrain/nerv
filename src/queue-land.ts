@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
+import { onlyBaseMerged } from './same-change.ts';
 import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState, type PrState } from './pr-state.ts';
@@ -26,6 +27,8 @@ export interface LandGreenResult {
   running: boolean;
   /** Review of #2023: a merge-when-green outside NERV holds the repository's lock: nothing was requested. */
   outside?: { pid: number; prs: number[] };
+  /** F-191-T11: automatic landing is switched off: nothing was read and nothing was requested. */
+  off?: true;
   failing: { pr: number; why: string }[];
   /** F-241-T06: green PRs that need a review and have no approval that counts, each with the reason. */
   unread?: { pr: number; why: string }[];
@@ -108,20 +111,15 @@ export function prSentBack(row: Record<string, unknown>): { reason: string | nul
   return row.reviewDecision === 'CHANGES_REQUESTED' && !verdict ? { reason: null } : null;
 }
 
-/**
- * F-241-T05 (owner decision F-241-T04): every commit of the row's `commits` after the one at `head` is a merge of the
- * PR's base branch into it ("Merge branch 'main' into …", GitHub's Update branch), and the last one is the PR's head.
- * False when the commits are not known, `head` is not among them, or any later commit has another headline.
- */
+/** The same for a row of `gh pr list`, whose commits may be missing. */
 function onlyMainMergesAfter(row: Record<string, unknown>, head: string): boolean {
   const commits = Array.isArray(row.commits) ? (row.commits as { oid?: unknown; messageHeadline?: unknown }[]) : [];
-  const at = commits.findIndex((c) => c?.oid === head);
-  if (at < 0 || at === commits.length - 1 || commits[commits.length - 1]?.oid !== row.headRefOid) return false;
-  const base = typeof row.baseRefName === 'string' && row.baseRefName ? row.baseRefName : 'main';
-  const merge = new RegExp(
-    `^Merge (?:remote-tracking )?branch '(?:origin/)?${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`,
+  return onlyBaseMerged(
+    commits.map((c) => ({ oid: String(c?.oid), headline: String(c?.messageHeadline) })),
+    head,
+    String(row.headRefOid),
+    typeof row.baseRefName === 'string' && row.baseRefName ? row.baseRefName : 'main',
   );
-  return commits.slice(at + 1).every((c) => typeof c?.messageHeadline === 'string' && merge.test(c.messageHeadline));
 }
 
 /**
@@ -132,20 +130,6 @@ function onlyMainMergesAfter(row: Record<string, unknown>, head: string): boolea
 export function approvedBeforeMerges(row: Record<string, unknown>): string | null {
   const review = String(row.state).toUpperCase() === 'OPEN' ? listVerdict(row) : null;
   return review?.verdict === 'APPROVE' && review.head && onlyMainMergesAfter(row, review.head) ? review.head : null;
-}
-
-/**
- * Whether a PR changes the same at two of its commits, from GitHub's diff of each against the base: every file and every
- * line, added, removed or beside them. Where a line stands may differ; of a file with no text, its content may not.
- */
-export function sameChange(a: string, b: string): boolean {
-  const own = (diff: string) =>
-    diff
-      .split(/^(?=diff --git )/m)
-      .map((f) => (/^(?:Binary files |GIT binary patch)/m.test(f) ? f : f.replace(/^index .*$/m, '')))
-      .join('')
-      .replace(/^@@ .*$/gm, '@@');
-  return a !== '' && own(a) === own(b);
 }
 
 /**
@@ -431,8 +415,11 @@ export async function landGreenPrs(
     only?(target: { pr: number; head: string; base: string }): boolean;
     /** F-192-T06: of those, the derived closings. */
     closings?: ReadonlySet<number>;
+    /** F-191-T11: whether NERV may land by itself (config autoLand); absent: it may. */
+    automatic?(): boolean;
   },
 ): Promise<LandGreenResult> {
+  if (deps.automatic?.() === false) return { started: [], running: false, off: true, failing: [] };
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
   const list = await deps.list(repo);
   if (Array.isArray(list))
@@ -583,13 +570,15 @@ const list = (n: number[]) => n.map((x) => `#${x}`).join(', ');
 /** The one line for the inbox and the queue log. */
 export function landGreenText(queue: number, repo: string, open: number, limit: number, r: LandGreenResult): string {
   const head = `${queueName(queue)} waits on ${repo}'s ${open} open PRs (limit ${limit}): `;
-  const did = r.started.length
-    ? `NERV started a lander for ${list(r.started)} (green, approved on their head).`
-    : r.outside
-      ? `another lander (PID ${r.outside.pid}${r.outside.prs.length ? `, landing ${list(r.outside.prs)}` : ''}) holds ${repo}'s landing lock; NERV starts none.`
-      : r.running
-        ? 'a lander already holds the repository; NERV starts no second one.'
-        : 'no PR is ready to land, so no lander started.';
+  const did = r.off
+    ? 'automatic landing is off (config autoLand), so NERV starts no lander; your own Land still works.'
+    : r.started.length
+      ? `NERV started a lander for ${list(r.started)} (green, approved on their head).`
+      : r.outside
+        ? `another lander (PID ${r.outside.pid}${r.outside.prs.length ? `, landing ${list(r.outside.prs)}` : ''}) holds ${repo}'s landing lock; NERV starts none.`
+        : r.running
+          ? 'a lander already holds the repository; NERV starts no second one.'
+          : 'no PR is ready to land, so no lander started.';
   const fail = r.failing.length ? ` Failing: ${r.failing.map((f) => `#${f.pr} (${f.why})`).join(', ')}.` : '';
   const again = r.reran?.length
     ? ` NERV re-ran ${r.reran.map((x) => `${list([x.pr])} once (known flake ${x.record})`).join(', ')}.`

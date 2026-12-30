@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { databasePath } from './config.ts';
 import { recordUpdate } from './milestones.ts';
 import { enteredLines } from './update-notes.ts';
+import { nightsWithout } from './update-postponed.ts';
 import { markUpdaterFinished } from './updater-status.ts';
 
 /**
@@ -35,6 +36,7 @@ export async function reportUpdaterResult(
   notify: (message: string, level: NoticeLevel) => void | Promise<void>,
   language: 'en' | 'it',
   timeZone: string,
+  now = new Date(),
 ): Promise<boolean> {
   const path = join(home, UPDATER_RESULT);
   if (!existsSync(path)) return false;
@@ -47,6 +49,7 @@ export async function reportUpdaterResult(
   }
   let message: string;
   let level: NoticeLevel;
+  let late: string | null = null;
   try {
     const { result, at } = JSON.parse(readFileSync(claimed, 'utf8')) as { result: ManualUpdateResult; at: string };
     if (!result || typeof result.outcome !== 'string') throw Error('no outcome');
@@ -61,6 +64,7 @@ export async function reportUpdaterResult(
       recovery: result.recovery ?? [],
       ...(result.receipt ? { receipt: result.receipt } : {}),
     };
+    late = nightsWithout(home, { ...evaluation, now, timeZone, language });
     level = resultLevel(evaluation);
     message = resultText(
       evaluation,
@@ -91,6 +95,7 @@ export async function reportUpdaterResult(
         : '⚠️ The updater result could not be read: check ~/.nerv/updater.log.';
   }
   await notify(message, level);
+  if (late) await notify(late, 'important');
   rmSync(claimed, { force: true });
   return true;
 }

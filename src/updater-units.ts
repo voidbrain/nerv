@@ -3,6 +3,7 @@
  * schedule, a registered Mac app by its Update, Coordinator as its docs/live-index-install.md says (pull forward only,
  * start again). What cannot be read says why.
  */
+import { explained, type QueueCause } from './queue-idle.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { AppRow } from './app-row.ts';
@@ -180,9 +181,15 @@ export async function readBefore(get: Get): Promise<Before> {
     const repo = id.split(':')[0]!;
     if (repo in steps) steps[repo]!++;
   }
-  const { queues } = (await get('/api/queues/health')) as { queues: { state: string }[] };
+  const { queues } = (await get('/api/queues/health')) as {
+    queues: { state: string; causes?: QueueCause[] }[];
+  };
   const count = (...states: string[]) => queues.filter((q) => states.includes(q.state)).length;
-  return { steps, moving: count('working', 'waiting'), idle: count('idle') };
+  return {
+    steps,
+    moving: count('working', 'waiting'),
+    idle: queues.filter((q) => q.state === 'idle' && !explained(q.causes)).length,
+  };
 }
 
 /** What does not work any more after an update; an empty list: all does. */
@@ -198,7 +205,7 @@ export async function lookAfter(get: Get, before: Before): Promise<string[]> {
     for (const [repo, steps] of Object.entries(before.steps))
       if (!(repo in now.steps)) wrong.push(`${repo} is missing in the Summary.`);
       else if (steps && !now.steps[repo]) wrong.push(`${repo} has no steps in the Summary.`);
-    // One queue can stand still for a reason of its own; all of them together did not before.
+    // A queue that stands still for a reason NERV knows (the open PRs, the owner, a card) says nothing of the update.
     if (before.moving && !now.moving && now.idle) wrong.push('No queue starts anything any more.');
   }
   const rules = (await get('/api/live-index/rules').catch(said('The Rules page does not answer'))) as {

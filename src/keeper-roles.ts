@@ -177,6 +177,7 @@ export const ROLES: readonly ProjectRole[] = [
         en: 'The guard refuses a heavy run outside the line, and a test tries it',
         it: 'La guardia rifiuta un’esecuzione pesante fuori dalla fila, e un test lo prova',
       },
+      within: LOOKS,
     },
   },
   {
@@ -266,6 +267,10 @@ export const ROLES: readonly ProjectRole[] = [
         en: 'Each message to the owner is kept; a question of a finding not brought within a day is late',
         it: 'Ogni messaggio al proprietario è conservato; la domanda di un rilievo non portata entro un giorno è in ritardo',
       },
+      noLimit: {
+        en: 'She speaks when the owner writes; an answer that does not come he sees himself',
+        it: 'Parla quando il proprietario scrive; una risposta che non arriva la vede lui',
+      },
     },
     // Still missing: what the owner answers becomes the finding's outcome.
     step: 'F-256-T27',
@@ -292,6 +297,10 @@ export const ROLES: readonly ProjectRole[] = [
     seen: {
       evidence: { record: 'answers' },
       how: { en: 'Each answer to a card is kept', it: 'Ogni risposta a una scheda è conservata' },
+      noLimit: {
+        en: 'He answers when he likes: what waits for him stays in his inbox',
+        it: 'Risponde quando vuole: quello che lo aspetta resta nella sua posta',
+      },
     },
     judges: ['the owner', 'the owner, asked once'],
   },

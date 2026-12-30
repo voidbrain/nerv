@@ -74,6 +74,19 @@ test('F-256-T15: every role has who does it and how that is seen, or an open ste
       if (path) assert.ok(existsSync(path), path);
 });
 
+test('F-256-T15: a role somebody has names the hours it may stay unseen, or says why it has none', () => {
+  const { seen } = ROLES.find((r) => r.id === 'reviewer')!;
+  const { within: _, ...bare } = seen!;
+  assert.match(said(role('reviewer', { seen: bare })), /reviewer: it has no time limit and does not say why/);
+  assert.match(said(role('reviewer', { seen: { ...bare, within: 0 } })), /reviewer: it has no time limit/);
+  assert.match(said(role('reviewer', { seen: { ...bare, noLimit: { en: 'x', it: '' } } })), /reviewer: it has no time/);
+  assert.equal(said(role('reviewer', { seen: { ...bare, noLimit: { en: 'x', it: 'y' } } })), '');
+  assert.match(
+    said(role('reviewer', { seen: { ...bare, within: 1, noLimit: { en: 'x', it: 'y' } } })),
+    /reviewer: it has a time limit and says why it has none/,
+  );
+});
+
 // F-256-T16 filled the researcher, F-258-T10 the estimator.
 test('F-256-T15: the roles of the page and the eight new ones are in the table, and those nobody fills are open', () => {
   const reviewers = ['security-reviewer', 'interface-reviewer'];

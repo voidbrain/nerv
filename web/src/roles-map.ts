@@ -4,6 +4,7 @@ import { BxDataTable, type TableCell, type TableColumn, type TableRow } from '@v
 import { formatDate } from '../../src/dates.ts';
 import { DUTIES, enforcement, RHYTHMS, ROLES, type Doer, type ProjectRole } from '../../src/keeper-duties.ts';
 import type { PlacesView } from '../../src/at-work.ts';
+import { inLanguage } from '../../src/notice-italian.ts';
 import { roleState, type LastDone, type RoleState, type RoleTimes } from '../../src/role-times.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import { ageCell } from './age-cell.ts';
@@ -73,7 +74,7 @@ const ORDER: readonly RoleState[] = [
             {{ w().outside }} {{ r.outside[language.lang()] }}
             <br />
             @if (r.seen; as s) {
-              {{ w().seen }} {{ s.how[language.lang()] }}
+              {{ w().seen }} {{ s.how[language.lang()] }}. {{ limit(s) }}
             } @else {
               {{ w().notSeen }}
             }
@@ -208,6 +209,11 @@ export class RolesMap {
     return { kind: 'text', label: `${date.short}, ${date.time}`, hint: date.full };
   }
 
+  protected limit(seen: NonNullable<ProjectRole['seen']>): string {
+    if (seen.noLimit) return `${seen.noLimit[this.language.lang()]}.`;
+    return seen.within === 1 ? this.w().limitOne : this.w().limit.replace('{n}', String(seen.within));
+  }
+
   private age(last: LastDone | undefined): TableCell {
     const w = this.w();
     const all = (last?.read ?? 0) + (last?.unread ?? 0);
@@ -220,7 +226,8 @@ export class RolesMap {
     ]
       .map((part) => ` · ${part}`)
       .join('');
-    return ageCell(last?.at ?? null, this.now(), this.language.lang(), this.w(), more);
+    const why = last?.why ? `: ${inLanguage(last.why, this.language.lang())}` : '';
+    return ageCell(last?.at ?? null, this.now(), this.language.lang(), this.w(), more + why);
   }
 
   protected readonly dutyColumns = computed((): TableColumn[] => {

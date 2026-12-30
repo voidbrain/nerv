@@ -251,8 +251,17 @@ test('the owner is told when it is late, stuck, not proven or failed, and not wh
   await r.day(START);
   await r.day(after(1));
   const [stall] = told(after(1));
-  assert.deepEqual([stall?.what, stall?.since], [['researcher', 'failed'], after(1).toISOString()]);
-  assert.equal(roleLine(stall!.what, '31 Dec', 'en'), 'Researcher: its last run failed, since 31 Dec.');
-  assert.equal(roleLine(stall!.what, '31 dic', 'it'), 'Ricercatore: l’ultimo giro non è riuscito, da 31 dic.');
+  assert.deepEqual(
+    [stall?.what, stall?.since],
+    [['researcher', 'failed', 'GitHub did not answer'], after(1).toISOString()],
+  );
+  assert.equal(
+    roleLine(stall!.what, '31 Dec', 'en'),
+    'Researcher: its last run failed, since 31 Dec: GitHub did not answer.',
+  );
+  assert.equal(
+    roleLine(stall!.what, '31 dic', 'it'),
+    'Ricercatore: l’ultimo giro non è riuscito, da 31 dic: GitHub non ha risposto.',
+  );
   assert.deepEqual(told(after(4))[0]?.what, ['researcher', 'late']);
 });

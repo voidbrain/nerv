@@ -30,6 +30,7 @@ const GIVE_UP_MS = 25 * MINUTE;
 export interface Before {
   steps: Record<string, number>;
   moving: number;
+  /** The queues that stand still for no reason that NERV knows. */
   idle: number;
 }
 export interface Unit {
