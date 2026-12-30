@@ -4,7 +4,7 @@
   "parent": "B-452",
   "title": "A running job's commit never breaks git fetch in the primary repository",
   "goal": "While a claude job runs, its HEAD, index and reflog live in a run folder of its own outside the repository's worktree list (<common>/nerv-runs/job-<id>/), so no git process of the repository sees an object that exists only in the job's private object folder; the job's objects still reach the shared store only through NERV's checked adoption (B-392, B-452-T02).",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Failing test first (committed before the fix, never edited to pass): in test/coding-job.test.ts, a real repository with a bare remote and a job worktree prepared as NERV does (detachJobHeadAsync); a commit in the worktree with jobGitEnv(worktree), as the claude runner's git makes it; then, with the job not yet adopted, `git fetch` in the primary checkout, `git worktree add` of a new worktree and `git rev-list --all --reflog --indexed-objects` there all succeed. Today it fails with \"bad object worktrees/job-…/HEAD\" (reproduced 2026-12-21 in a throwaway repository on git 2.54).",
     "Before a claude-kind run NERV makes the run folder <common>/nerv-runs/job-<id>/ from the job layout (jobGitDirs, never from a .git file): HEAD detached at the job branch's tip, a copy of the registered index, a `commondir` naming the common folder, an empty objects/ folder; it then points the worktree's .git file at it by rename (never following a link, as lendJobGitFolder does). jobGitEnv's GIT_OBJECT_DIRECTORY is that objects/ folder; maintenance.auto=false and gc.auto=0 stay. The registered admin folder worktrees/job-<id>/ (HEAD, index, logs) stays at the start commit for the whole run.",
@@ -14,7 +14,8 @@
     "The agy and opencode lend path (lendJobGitFolder, F-232-T01, B-491-T01) keeps working, and every existing B-390, B-392, B-409, B-433, B-452-T01 and B-452-T02 test passes unchanged, except expectations that name the registered admin folder in the sandbox lists, which change deliberately and are named in the PR.",
     "docs/decisions/coding-jobs.md (item on the job's admin folder, the jobWorktreeGitEnv paragraph and the live sandbox probe) describes the run folder; the live sandbox probe of B-390/B-392 is repeated in a real claude job sandbox: the job commits, and cannot write the registered admin folder, the run folder's commondir/config/gitdir or any shared object or ref.",
     "Live check after the merge and the service update: while a NERV queue job has committed and is still running, `git fetch` in the NERV primary checkout succeeds; recorded with its date in B-452.",
-    "2026-12-26, verified on main, kept implemented. Left: While a NERV queue job has committed and still runs, run git fetch in the NERV primary checkout, see it succeed and record the date in B-452."
+    "2026-12-26, verified on main, kept implemented. Left: While a NERV queue job has committed and still runs, run git fetch in the NERV primary checkout, see it succeed and record the date in B-452.",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: the live check: while a queue job has committed and still runs, git fetch in the primary checkout succeeds, with its date in B-452. No job was running on 2026-12-30 when this was read"
   ],
   "dependsOn": [],
   "resources": [
@@ -49,7 +50,7 @@
     "size": "large",
     "estimate": "6 h agent",
     "basis": "The live fetch check after the merge and the service update remains (2026-12-22). Not a measurement.",
-    "reviewed": "2026-12-22",
+    "reviewed": "2026-12-30",
     "agentHours": 0.5,
     "baselineAgentHours": 2,
     "estimateAgentHours": 6
@@ -71,6 +72,10 @@
     {
       "pr": 2383,
       "note": "implementation, carries #2365"
+    },
+    {
+      "pr": 3097,
+      "note": "read, planned again"
     }
   ],
   "areas": [

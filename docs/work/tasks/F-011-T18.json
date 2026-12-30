@@ -4,7 +4,7 @@
   "parent": "F-011",
   "title": "A panel takes back its own open question",
   "goal": "The owner says it again when the Mosaico misheard him, and nothing of the first words is applied",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "POST /api/panel/stop with {} stops the question this panel asked and that is still open, with the right to ask from its invitation; no sortie can be named, another panel's question, an answered one and a card are never touched, and a failed stop says so and changes nothing",
     "A model still thinking when its sortie is speared is hung up on and not asked again: its action does not run, its reply is neither shown nor recorded, and the panel's next question starts at once (test/panel-stop-question.test.ts, a real Runtime with a stand-in model)",
@@ -12,7 +12,8 @@
     "The words taken back are in no later question's context and no digest; the answer of another main base to them is not written here",
     "When another main base answers, the question goes on there: the words taken back stay in that base's conversation, and what it does with them is not stopped here",
     "The spear says that the owner took the question back, and a pilot consulted on it keeps its trust; any other spear still lowers it",
-    "The Mosaico asks for this when its owner takes a question back (its own repository)"
+    "The Mosaico asks for this when its owner takes a question back (its own repository)",
+    "2026-12-30, closed by a reader who did not build it: test/panel-stop-question.test.ts (9 tests) passes, run by this reader on main 2cc6feba9; the Mosaico asks for it on its own main (main/link.c)"
   ],
   "dependsOn": [
     "F-011-T12"
@@ -35,8 +36,8 @@
     "size": "small",
     "estimate": "Reading and the device",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 1
+    "reviewed": "2026-12-30",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -50,6 +51,10 @@
     {
       "pr": 2905,
       "note": "joined"
+    },
+    {
+      "pr": 3097,
+      "note": "read and closed"
     }
   ]
 }

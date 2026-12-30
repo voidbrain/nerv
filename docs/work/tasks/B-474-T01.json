@@ -4,11 +4,12 @@
   "parent": "B-474",
   "title": "Other git calls that reach the remote leave their transport processes running when they time out",
   "goal": "Other git calls that reach the remote leave their transport processes running when they time out",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled.",
     "2026-12-27, implemented from two versions, failing tests first: every remote git call with a time limit runs in src/remote-git-runner.ts (src/remote-git.ts), which stops git's whole process tree at the limit, when its caller dies and when git was just starting a child; a taskkill that is missing or fails ends git itself. test/remote-git.test.ts has the updater, the update check, downloads, package requests and solution order; test/git-remote-tree.test.ts a coding job's pushes and the fetch a lane starts from. Windows' tree kill stays unproven (B-474): the tests that no process is left are skipped there.",
-    "2026-12-27, read on main d3a794dfc (CI green, run 52126037399) by a reader who did not build it, kept implemented: src/remote-git.ts stops git's whole tree for coding jobs, quarantine, solution order, updates, node lifecycle and package requests, and falls back when taskkill is missing or fails (test/remote-git.test.ts 12, test/git-remote-tree.test.ts 3 pass on a Mac). Left: the Git window's fetch and push (src/git-panel.ts) have a runner of their own, which ends only git on Windows and nothing when NERV dies; clone and fetch in src/node-bootstrap-execution.ts still use spawnSync, which ends only git; Windows' tree kill is unproven, its tests are skipped there."
+    "2026-12-27, read on main d3a794dfc (CI green, run 52126037399) by a reader who did not build it, kept implemented: src/remote-git.ts stops git's whole tree for coding jobs, quarantine, solution order, updates, node lifecycle and package requests, and falls back when taskkill is missing or fails (test/remote-git.test.ts 12, test/git-remote-tree.test.ts 3 pass on a Mac). Left: the Git window's fetch and push (src/git-panel.ts) have a runner of their own, which ends only git on Windows and nothing when NERV dies; clone and fetch in src/node-bootstrap-execution.ts still use spawnSync, which ends only git; Windows' tree kill is unproven, its tests are skipped there.",
+    "2026-12-30, read on main by a reader who did not build it, planned again. Missing: the Git window (src/git-panel.ts) and the node bootstrap (src/node-bootstrap-execution.ts) still start git by themselves; both go through src/remote-git.ts, with a check that refuses the next such call"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,8 +31,8 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0
+    "reviewed": "2026-12-30",
+    "agentHours": 2
   },
   "category": "code",
   "prs": [
@@ -46,6 +47,10 @@
     {
       "pr": 2894,
       "note": "recorded"
+    },
+    {
+      "pr": 3097,
+      "note": "read, planned again"
     }
   ],
   "areas": [
