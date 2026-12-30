@@ -30,7 +30,7 @@ const CHATS = 'nerv-home-chat, nerv-workshop-chat, nerv-comms-panel';
         <p class="note" role="status">{{ w().smaller }}</p>
       }
     } @else {
-      <p class="row">
+      <p class="bx-cluster bx-gap-2">
         <bx-file-button size="sm" variant="secondary" accept="image/*" [disabled]="draft.busy()" [labels]="w().strip" (filesChosen)="take($event)">{{
           w().add
         }}</bx-file-button>
@@ -46,7 +46,8 @@ const CHATS = 'nerv-home-chat, nerv-workshop-chat, nerv-comms-panel';
       display: grid;
       gap: 6px;
       min-width: 0;
-      border-radius: 4px;
+      font-size: 13px;
+      line-height: 1.5;
     }
     :host(.dragging) {
       outline: 2px dashed var(--accent);
@@ -54,14 +55,6 @@ const CHATS = 'nerv-home-chat, nerv-workshop-chat, nerv-comms-panel';
     }
     p {
       margin: 0;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 12px;
-      align-items: center;
     }
     .how {
       color: var(--muted);
