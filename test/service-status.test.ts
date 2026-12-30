@@ -51,8 +51,12 @@ test('F-260-T04: the unresolved incident is named, not only "minor"; none is nul
   const read = async (incidents: unknown[]) =>
     (await createStatusReader({ fetch: (async () => summary(incidents)) as unknown as typeof fetch }).read())[0]!;
   assert.equal(
-    (await read([{ name: 'Old one', status: 'resolved' }, { name: 'Delays in Actions', status: 'investigating' }]))
-      .incident,
+    (
+      await read([
+        { name: 'Old one', status: 'resolved' },
+        { name: 'Delays in Actions', status: 'investigating' },
+      ])
+    ).incident,
     'Delays in Actions',
   );
   assert.equal((await read([])).incident, null);

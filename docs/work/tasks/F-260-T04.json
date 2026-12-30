@@ -4,7 +4,7 @@
   "parent": "F-260",
   "title": "One reading of GitHub: works, slow or down, what runs and waits, and whose turn it is",
   "goal": "NERV knows why nothing lands, from one place",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30: \"trains and lander, why i dont see the github situation? shouldnt be shown?\" That day GitHub had delays from about 13:13, 56 checks waited, all queues and the lander stood, and the River said it only in the words of single queues",
     "The reading is src/service-status.ts, which today only a command shows; the incident by its name, not only \"minor\"",
