@@ -3,6 +3,7 @@
  * The repositories are public, so what a security review found, or a finding marked as one, is only counted there; the
  * words stay in NERV. Plain TypeScript.
  */
+import type { LanguageCode } from './config.ts';
 import { REVIEW_TRIES, reviewStand, type ReviewFinding, type ReviewRow } from './pr-reviews.ts';
 
 type Tool = { buildComment(v: { verdict: string; head: string; kind: string; findings: string }): string };
@@ -35,10 +36,9 @@ export async function verdictComment(row: ReviewRow): Promise<string> {
 }
 
 const name = (row: Pick<ReviewRow, 'repo' | 'pr'>) => `${row.repo}#${row.pr}`;
-type Language = 'en' | 'it';
 
 /** The owner's notice of a review that found something he must read in NERV. */
-export function keptNotice(row: ReviewRow, language: Language): string | null {
+export function keptNotice(row: ReviewRow, language: LanguageCode): string | null {
   const n = row.findings.filter((f) => kept(row, f)).length;
   if (!n) return null;
   return language === 'it'
@@ -46,20 +46,20 @@ export function keptNotice(row: ReviewRow, language: Language): string | null {
     : `The review of ${name(row)} has ${many(n, 'finding')} that GitHub does not show. Read with: nerv review show ${name(row)}.`;
 }
 
-export function lateNotice(row: ReviewRow, language: Language): string {
+export function lateNotice(row: ReviewRow, language: LanguageCode): string {
   return language === 'it'
     ? `La revisione di ${name(row)} non è ancora iniziata: ${row.note ?? 'aspetta il suo turno'}. Finché manca, la modifica non viene integrata.`
     : `The review of ${name(row)} has not begun yet: ${row.note ?? 'it waits for its turn'}. Until it is there, the change does not land.`;
 }
 
-export function failedNotice(row: ReviewRow, language: Language): string {
+export function failedNotice(row: ReviewRow, language: LanguageCode): string {
   return language === 'it'
     ? `La revisione di ${name(row)} non è riuscita in ${row.tries} tentativi: ${row.note ?? 'nessuna risposta'}. La modifica non viene integrata. Riprova con: nerv review again ${name(row)}.`
     : `The review of ${name(row)} failed in ${row.tries} tries: ${row.note ?? 'no answer'}. The change does not land. Try again with: nerv review again ${name(row)}.`;
 }
 
 /** Many reviews that are late, or that failed, in one message. */
-export function manyNotice(what: 'late' | 'failed', rows: readonly ReviewRow[], language: Language): string {
+export function manyNotice(what: 'late' | 'failed', rows: readonly ReviewRow[], language: LanguageCode): string {
   const which = rows.map(name).join(', ');
   const why = rows[0]!.note;
   if (language === 'it')
@@ -67,7 +67,7 @@ export function manyNotice(what: 'late' | 'failed', rows: readonly ReviewRow[], 
   return `${rows.length} reviews ${what === 'late' ? 'have not begun yet' : 'failed'}: ${which}${why ? ` (the first: ${why})` : ''}. Until they are there, these changes do not land.`;
 }
 
-export function budgetNotice(tokens: number, budget: number, language: Language): string {
+export function budgetNotice(tokens: number, budget: number, language: LanguageCode): string {
   const m = (n: number) => `${Math.round(n / 1e6)}`;
   return language === 'it'
     ? `Le revisioni di oggi hanno usato ${m(tokens)} milioni di token, il limite del giorno è ${m(budget)}. Le altre partono domani.`
