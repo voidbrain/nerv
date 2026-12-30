@@ -28,7 +28,8 @@
     "The index names a failed read per project (coordinator B-055: `updated` with `error`); the Projects table, the areas and the hours left show a mark with the reason in plain words, English and Italian",
     "A project with no rows at all says \"cannot be read\", never 0",
     "A failing test first on an invented index: one project with an error and old rows, one with none",
-    "2026-12-29: built. The error of each failed read goes from the index's `updated` to the Projects and Areas tables. Test: test/workshop-summary-unread.test.ts"
+    "2026-12-29: built. The error of each failed read goes from the index's `updated` to the Projects and Areas tables. Test: test/workshop-summary-unread.test.ts",
+    "2026-12-30: verified on main: web/src/summary-panel.ts:483 (Projects table mark with reason), :1284-1286 and :1352 (areas and hours left, `unreadCountCell`, `unreadAreaRows`); test/workshop-summary-unread.test.ts passes 5 of 5 (old rows kept with a mark, no rows says cannot be read / non leggibile, never 0). 0 h remain. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
