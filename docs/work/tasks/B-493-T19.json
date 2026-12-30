@@ -42,7 +42,12 @@
     "estimateAgentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3132,
+      "note": "the check asks what a job reaches beside files"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
