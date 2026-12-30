@@ -132,7 +132,8 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     await w.look();
     assert.equal(w.row(1)!.state, 'changes', 'no later try can turn it into a yes');
     assert.deepEqual(w.row(1)!.findings[0], wrong);
-    assert.match(w.row(1)!.findings[1]!.what, /not read whole: the reader gave no answer/);
+    assert.match(w.row(1)!.findings[1]!.what, /not read whole/);
+    assert.equal(w.row(1)!.note, 'the reader gave no answer');
     assert.equal(w.reviews.again('alpha', 1, new Date(T0)), 0);
   });
 
@@ -148,7 +149,7 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     await w.look();
     await w.look();
     assert.deepEqual([w.row(1)!.state, w.row(1)!.findings[0], w.row(1)!.tokens], ['changes', wrong, 1000]);
-    assert.match(w.row(1)!.findings[1]!.what, /its commits could not be fetched/);
+    assert.equal(w.row(1)!.note, 'its commits could not be fetched');
   });
 
   it('nor when NERV was switched off, or started again, in the middle: the next try of that commit still says no', async () => {

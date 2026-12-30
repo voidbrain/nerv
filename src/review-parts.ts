@@ -2,8 +2,7 @@
  * F-192-T20: a large review is read in parts. A change of many files is split by directory before it starts, each part
  * read with its own share of tokens; a part that passes its share is split in halves and goes on, what the other parts
  * found is kept, and a file no reading could take is named, never taken as read. A finding that must be mended makes the
- * review a no, whatever happens to the parts after it. When the parts found nothing to mend,
- * one last short look reads how they meet. Plain TypeScript.
+ * review a no, whatever happens to the parts after it. One last short look reads how the parts meet. Plain TypeScript.
  */
 import type { AgentUsage } from './coding-usage.ts';
 import { REVIEW_PART_FILES, type ReviewFinding, type ReviewVerdict } from './pr-reviews.ts';
@@ -72,7 +71,11 @@ export async function readInParts(
   /** The end with a part unread: a no once something must be mended, since another try could lose it; else no verdict. */
   const ends = (e: NoVerdict, last = e.last): ReviewVerdict & { usage: readonly AgentUsage[] } => {
     if (blocks()) {
-      const what = `The change was not read whole: ${e.message}. What is named here was found in the parts that were.`;
+      // This goes on GitHub: fixed words, and files of the change at most. The reason itself stays in NERV (`broken`).
+      const part = unread.length
+        ? `these files could not be read: ${unread.join(', ')}`
+        : 'a part of it could not be read';
+      const what = `The change was not read whole: ${part}. What is named here was found in the parts that were.`;
       found.push({ where: 'the review', what, blocking: false, security: false });
       return { verdict: 'CHANGES', findings: found, tokens, usage, broken: e.message };
     }

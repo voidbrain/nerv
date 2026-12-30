@@ -67,6 +67,8 @@ export interface ReviewTask {
   model: string;
   /** A second reading: `from` is the head of the one before, and its findings are to be checked as repaired or not. */
   since?: { head: string; findings: readonly ReviewFinding[] };
+  /** What a review of an earlier commit found that was not read whole: each is to be checked. */
+  known?: readonly ReviewFinding[];
   /** One part of a large change: the files this reading owns. */
   only?: readonly string[];
   /** The last short look at a change that was read in parts: how the parts meet. */
@@ -289,13 +291,16 @@ function scope(t: ReviewTask): string {
   const since = t.since
     ? ` This commit was read before, at ${t.since.head}; change.diff is only what changed since. These were its findings: ${JSON.stringify(t.since.findings.map((f) => `${f.where}: ${f.what}`))}. Say for each whether it is repaired, and report what is still wrong or new.`
     : '';
+  const known = t.known?.length
+    ? ` An earlier commit was read only in part, with these findings: ${JSON.stringify(t.known.map((f) => `${f.where}: ${f.what}`))}. Check each that your part holds, and report what is still wrong.`
+    : '';
   const only = t.only
     ? ` The change is read in parts: change.diff holds only your part of it, ${t.only.length} files. The rest is read by others; the whole project is under files/ for what your part calls.`
     : '';
   const joins = t.joins
     ? ' The parts of this change were read one by one, and what is wrong inside each is known. This last look is short: read how the parts meet, where one calls or depends on another, and nothing else.'
     : '';
-  return since + only + joins;
+  return since + known + only + joins;
 }
 
 /** The answer, read strictly: another commit, an unknown word or a missing part is no verdict. */

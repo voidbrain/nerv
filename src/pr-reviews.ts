@@ -106,7 +106,7 @@ export interface ReviewVerdict {
   verdict: 'APPROVE' | 'CHANGES';
   findings: ReviewFinding[];
   tokens: number;
-  /** Why a part of the change was not read, when one was not. */
+  /** Why a part of the change was not read, when one was not. It may name a path: never on GitHub. */
   broken?: string;
 }
 
@@ -247,13 +247,14 @@ export class PrReviews {
       this.ends(id, reader, v.tokens || null, now);
       const { changes } = this.db
         .prepare(
-          "UPDATE pr_reviews SET state=?, ended=?, findings=?, partly=?, note=NULL WHERE id=? AND reader=? AND state='running'",
+          "UPDATE pr_reviews SET state=?, ended=?, findings=?, partly=?, note=? WHERE id=? AND reader=? AND state='running'",
         )
         .run(
           v.verdict === 'APPROVE' ? 'approved' : 'changes',
           now.toISOString(),
           JSON.stringify(v.findings),
           v.broken ? 1 : 0,
+          v.broken?.slice(0, 300) ?? null,
           id,
           reader,
         );
@@ -349,9 +350,13 @@ export class PrReviews {
     this.db.prepare("UPDATE pr_reviews SET state='gone' WHERE id=? AND state IN ('waiting','running')").run(id);
   }
 
-  /** What a review that has its verdict still waits for. */
+  /** What a review that has its verdict still waits for; why one was not read whole stays. */
   notes(id: number, note: string | null): void {
-    this.db.prepare("UPDATE pr_reviews SET note=? WHERE id=? AND state IN ('approved','changes')").run(note, id);
+    this.db
+      .prepare(
+        "UPDATE pr_reviews SET note=COALESCE(?, CASE WHEN partly THEN note END) WHERE id=? AND state IN ('approved','changes')",
+      )
+      .run(note, id);
   }
 
   mark(id: number, what: 'posted' | 'shown', now: Date): void {

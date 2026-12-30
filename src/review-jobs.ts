@@ -466,14 +466,23 @@ export class ReviewJobs {
     this.offTimer ??= rounds('Reviews', () => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
   }
 
-  /** F-192-T20: the reading of this PR before, one that was read whole, when its base did not move under it: the new reading starts from its head. */
-  private async earlier(row: ReviewRow, from: string): Promise<ReviewTask['since']> {
-    const before = this.deps.reviews
+  /**
+   * F-192-T20: the reading of this PR before that was read whole, when its base did not move under it: the new reading
+   * starts from its head. `known`: what a later one that was not read whole found.
+   */
+  private async earlier(row: ReviewRow, from: string): Promise<Pick<ReviewTask, 'since' | 'known'>> {
+    const said = this.deps.reviews
       .of(row.repo, row.pr)
-      .filter(
-        (r) => r.id < row.id && r.base === row.base && !r.partly && (r.state === 'approved' || r.state === 'changes'),
-      )
-      .at(-1);
+      .filter((r) => r.id < row.id && r.base === row.base && (r.state === 'approved' || r.state === 'changes'));
+    const before = said.filter((r) => !r.partly).at(-1);
+    const found = said
+      .filter((r) => r.partly && r.id > (before?.id ?? 0))
+      .flatMap((r) => r.findings.filter((f) => f.blocking));
+    const since = await this.wholeBefore(row, from, before);
+    return { ...(since ? { since } : {}), ...(found.length ? { known: found } : {}) };
+  }
+
+  private async wholeBefore(row: ReviewRow, from: string, before?: ReviewRow): Promise<ReviewTask['since']> {
     // What a lighter class read is read again once the change is of a stricter one.
     if (!before || REVIEW_RANK[before.class] < REVIEW_RANK[row.class]) return undefined;
     try {
@@ -505,8 +514,8 @@ export class ReviewJobs {
         from,
         model,
       };
-      const since = await this.earlier(row, from);
-      const task = since ? { ...base, from: since.head, since } : base;
+      const { since, known } = await this.earlier(row, from);
+      const task = { ...base, ...(known ? { known } : {}), ...(since ? { from: since.head, since } : {}) };
       // A second reading is only the difference; a first one of a large change is read in parts, unless its list of files
       // is not whole: then one reader gets the whole diff, or gives no verdict.
       const files = since || !pr ? [] : [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort();
