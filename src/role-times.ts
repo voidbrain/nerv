@@ -6,6 +6,7 @@
  * filled; the page shares it. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { REVIEW_LATE_MS } from './pr-reviews.ts';
 import { DUTIES, KEEPERS_SCHEDULE, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
 
 /** `partly`: it did not read all it should. `stuck`: it started and has no end. `late`: it did not start in its time. */
@@ -175,6 +176,17 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     // The commit NERV found on the job's branch, and the files it changes.
     'coding-runs': () =>
       ended('coding_runs', "result = 'stopped'", "result = 'failed'", 'head IS NOT NULL AND files_changed > 0'),
+    // The verdict, which NERV recorded itself for the reader it started, and which stands on the pull request.
+    'pr-reviews': () => {
+      const waits = has('pr_reviews')
+        ? (db
+            .prepare("SELECT asked FROM pr_reviews WHERE state = 'waiting' AND asked < ? ORDER BY asked LIMIT 1")
+            .get(iso(now.getTime() - REVIEW_LATE_MS)) as { asked: string } | undefined)
+        : undefined;
+      const last = ended('pr_reviews', "state IN ('waiting', 'gone')", "state = 'failed'", 'posted IS NOT NULL');
+      if (!waits || last.result === 'stuck') return last;
+      return { ...last, result: 'late', since: iso(Date.parse(waits.asked) + REVIEW_LATE_MS) };
+    },
     // NERV writes the receipt, not the program that ran.
     'eva-jobs': () =>
       ended('eva_jobs', "state = 'cancelled'", "state NOT IN ('completed', 'reconciled')", "state <> 'running'"),

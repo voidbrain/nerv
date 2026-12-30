@@ -275,15 +275,14 @@ export const ROLES: readonly ProjectRole[] = [
     },
     never: { en: 'Changes it', it: 'Lo cambia' },
     by: ['reviewer'],
+    held: { refusedBy: 'src/review-gate.ts', test: 'test/review-gate.test.ts' },
     seen: {
-      evidence: { duty: 'late-reviews' },
+      evidence: { record: 'pr-reviews' },
       how: {
-        en: 'The keeper reads when each review of a project was done; a review for each pull request is still to build',
-        it: 'Il custode legge quando è stata fatta ogni revisione di un progetto; una revisione per ogni pull request è ancora da costruire',
+        en: 'NERV records who read which commit, on which model, and the verdict; without it a change to behaviour or security does not land. The keeper reads when each review of a project was done',
+        it: 'NERV registra chi ha letto quale commit, con quale modello, e il giudizio; senza, una modifica al comportamento o alla sicurezza non entra. Il custode legge quando è stata fatta ogni revisione di un progetto',
       },
-      within: LOOKS,
     },
-    step: 'F-192-T04',
     judges: [
       'the independent reviewer of the pull request',
       'the reviewer of the pull request, who did not build it',
