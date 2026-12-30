@@ -155,6 +155,24 @@ test('F-256-T12: finished folders left on disk are a finding; a project git cann
   assert.deepEqual(names, ['gone']);
 });
 
+test('F-258-T10: the steps on main that closed without real hours are a finding of the keeper', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  const step = (hours: object) => ({
+    status: 'closed',
+    category: 'code',
+    effort: { basis: 'x', reviewed: new Date().toISOString().slice(0, 10), ...hours },
+  });
+  const files = (hours: object) =>
+    Object.fromEntries(
+      [1, 2, 3, 4, 5].map((n) => [`docs/work/tasks/F-001-T0${n}.json`, JSON.stringify(step(hours), null, 2)]),
+    );
+  c.write('alpha', { ...project, ...files({}) });
+  assert.match(found((await cloneReadings(c.root, 'alpha'))['real-hours'])[0]!.what, /5 of the 5 steps/);
+  c.write('alpha', files({ actualAgentHours: 1 }));
+  assert.deepEqual(found((await cloneReadings(c.root, 'alpha'))['real-hours']), []);
+});
+
 test('F-256-T12: the join: index, clones, GitHub and folders give every hourly duty a reading, and a silent source says so', async (t) => {
   const c = clones();
   t.after(c.remove);

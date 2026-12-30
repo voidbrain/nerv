@@ -35,10 +35,11 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       tab: 'Summary',
-      bad: 'Projects not green: 2 of 3.',
+      bad: 'Projects not green: 3 of 3.',
       good: 'All green: every rule of every project has a check or a person who decides.',
       green: 'Green',
       open: 'Open: 1',
+      uncounted: 'Procedures not counted',
       unread: 'Not read',
       procedures: 'Not counted yet',
       ci: 'Green, ',
@@ -79,10 +80,11 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       tab: 'Riepilogo',
-      bad: 'Progetti non verdi: 2 su 3.',
+      bad: 'Progetti non verdi: 3 su 3.',
       good: 'Tutto verde: ogni regola di ogni progetto ha un controllo o una persona che decide.',
       green: 'Verde',
       open: 'Aperte: 1',
+      uncounted: 'Procedure non contate',
       unread: 'Non letto',
       procedures: 'Non ancora contate',
       ci: 'Verde, ',
@@ -131,12 +133,13 @@ for (const [language, words] of /** @type {const} */ ([
     const home = mkdtempSync(join(tmpdir(), 'nerv-rules-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const fixture = rulesClones();
-    const files = (/** @type {object} */ later, open = 0) => ({
+    const files = (/** @type {object} */ later, open = 0, counted = true) => ({
       'AGENTS.md': `- ${CHECKED}\n- ${JUDGED}\n- ${LATER}\n`,
       'package.json': '{}',
       'tools/rules-enforced.json': JSON.stringify({
         open: 0,
         rules: { [ruleId(CHECKED)]: { by: 'check', check: 'check:lamps', proof: 'harness' } },
+        ...(counted ? { procedures: {} } : {}),
       }),
       'docs/rules-enforced.json': JSON.stringify({
         open,
@@ -144,7 +147,7 @@ for (const [language, words] of /** @type {const} */ ([
       }),
     });
     const checked = { by: 'check', check: 'test/cable.test.ts', proof: 'test/cable.test.ts' };
-    fixture.commit('alpha', files(checked));
+    fixture.commit('alpha', files(checked, 0, false));
     fixture.commit('beta', files({ by: 'open', step: 'F-001-T01' }, 1));
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
@@ -258,8 +261,9 @@ for (const [language, words] of /** @type {const} */ ([
 
         assert.equal(await text(at('rm-all')), words.bad);
         const alpha = await text(row('Alpha'));
-        for (const part of [words.green, words.procedures, words.ci, words.age])
+        for (const part of [words.uncounted, words.procedures, words.ci, words.age])
           assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        assert.ok(!alpha.replace(words.ci, '').includes(words.green), `not green while part is not counted: ${alpha}`);
         assert.ok((await text(row('Beta'))).includes(words.open));
         const gamma = await text(row('Gamma'));
         assert.ok(gamma.includes(words.unread), gamma);
@@ -377,6 +381,7 @@ for (const [language, words] of /** @type {const} */ ([
         // All green only once nothing is open; Refresh reads main again. Times that cannot be read are said.
         Object.assign(store, { roleTimes: undefined });
         await size(1440, 1000);
+        fixture.commit('alpha', files(checked));
         fixture.commit('beta', files(checked));
         fixture.commit('gamma', files(checked));
         await evaluate(`${at('ws-refresh')}.querySelector('button').click()`);

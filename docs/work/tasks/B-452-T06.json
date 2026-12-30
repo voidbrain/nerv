@@ -4,12 +4,13 @@
   "parent": "B-452",
   "title": "git commit --only in a claude job lands",
   "goal": "A job that commits named files only is not refused",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Seen 2026-12-27 10:50 UTC in NERV's job history (job of B-493-T19): git commit --only <file> ended with exit 128, 'Unable to create .../nerv-runs/job-<id>/next-index-<pid>.lock: Operation not permitted'; the job then committed another way",
     "A failing test first: in a job's worktree with the job's Git settings and only its allowed Git files writable, git commit --only <file> lands and exits 0; or the job rules name git commit --only as refused and what to do in its place",
     "The job's sandbox gets no wider write access than a file of that one name shape in its own run folder",
-    "2026-12-27, implemented on branch coding/b-452-t06-cb66a05c by the second way: the job rules (JOB_RULES) name git commit --only <file> and git commit <file> as refused and say to stage only those files and commit with no file named (test/job-commands.test.ts, failing first). The sandbox's write list is unchanged. Seen again in this step's own job: git commit --only ended with 128 on next-index-<pid>.lock; git add of the file, then git commit, landed."
+    "2026-12-27, implemented on branch coding/b-452-t06-cb66a05c by the second way: the job rules (JOB_RULES) name git commit --only <file> and git commit <file> as refused and say to stage only those files and commit with no file named (test/job-commands.test.ts, failing first). The sandbox's write list is unchanged. Seen again in this step's own job: git commit --only ended with 128 on next-index-<pid>.lock; git add of the file, then git commit, landed.",
+    "2026-12-29, closed (derived closing, F-034-T02): #2888 merged 2026-12-27, #2908 merged 2026-12-27, and #2918 merged 2026-12-27, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -47,6 +48,10 @@
     {
       "pr": 2918,
       "note": "joined"
+    },
+    {
+      "pr": 3033,
+      "note": "derived closing 2026-12-29"
     }
   ],
   "areas": [
