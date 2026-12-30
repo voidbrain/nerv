@@ -84,8 +84,9 @@ async function once(
   // Signed out meanwhile, in another tab.
   if (!now) return { answer: { kind: 'no', old: false }, again };
   const renewed = page.slice(0, STAYS) + next;
-  // An answer that comes late never goes over a newer half of another tab.
-  const mine = said.turned === true && (now === page || countOf(now.slice(STAYS)) <= countOf(next));
+  // An answer that comes late never goes over a newer half, or over a new sign-in, of another tab.
+  const sameSignIn = now.slice(0, STAYS) === page.slice(0, STAYS);
+  const mine = said.turned === true && sameSignIn && countOf(now.slice(STAYS)) <= countOf(next);
   if (mine) keepBrowserHalf(kept, renewed);
   else if (read(kept, NEXT_KEY) === next)
     try {
