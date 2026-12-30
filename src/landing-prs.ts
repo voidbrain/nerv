@@ -6,7 +6,7 @@
  */
 import { parsePrState } from './pr-state.ts';
 import type { GhRun } from './released-prerequisites.ts';
-import { hoursChanged, isRecord, MOST_NEW_HOURS, type ChangedFile } from './review-class.ts';
+import { hoursChanged, isRecord, MOST_NEW_HOURS, type ListedFile } from './review-class.ts';
 import { TRAIN } from './step-landing.ts';
 import { SWEEP_BRANCH } from './sweep-pr.ts';
 
@@ -108,7 +108,7 @@ async function closingRefusal(gh: GhRun, repo: string, pull: Raw): Promise<strin
   if (!files.length || files.length !== pull.changed_files) return 'not all the files it changes could be read';
   const outside = outsideBacklog(files);
   if (outside !== null) return `it changes ${outside.slice(0, 120)}, which is not the backlog`;
-  const hours = hoursChanged(files as unknown as ChangedFile[]);
+  const hours = hoursChanged(files as unknown as ListedFile[]);
   return hours > MOST_NEW_HOURS ? `it changes the hours of ${hours} steps, which somebody reads first` : null;
 }
 

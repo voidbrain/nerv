@@ -23,7 +23,7 @@ export const isRecord = (file: string): boolean =>
   /^docs\/(?:work|archive)\//.test(file) && !HOURS.test(file) && !file.split('/').includes('..');
 
 /** A changed file as GitHub lists it. */
-export interface ChangedFile {
+export interface ListedFile {
   filename: string;
   status?: string;
   changes?: number;
@@ -36,7 +36,7 @@ export const isStep = (file: string): boolean => STEP.test(file);
 export const MOST_NEW_HOURS = 5;
 
 /** The steps whose hours a pull request changes. A new step has its first hours, and one that closes has none left. */
-export function hoursChanged(files: readonly ChangedFile[]): number {
+export function hoursChanged(files: readonly ListedFile[]): number {
   const hours = (patch: string, sign: '-' | '+') =>
     patch
       .split('\n')
