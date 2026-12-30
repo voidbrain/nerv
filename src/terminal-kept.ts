@@ -4,6 +4,9 @@
  */
 export const KEEP_BYTES = 2 * 1024 * 1024;
 
+/** Own screen (1049), mouse (1000 to 1006) and paste marks (2004). */
+const KEPT_MODES = new Set([1049, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 2004]);
+
 interface Size {
   cols: number;
   rows: number;
@@ -18,6 +21,8 @@ interface Run {
 export class KeptOutput {
   private readonly kept: Run[] = [];
   private total = 0;
+  /** Private modes the dropped output turned on (own screen, mouse, paste marks), in the order set. */
+  private readonly modes = new Set<number>();
   private readonly limit: number;
 
   constructor(limit = KEEP_BYTES) {
@@ -52,9 +57,10 @@ export class KeptOutput {
     if (!this.total) return;
     const runs = this.runs();
     if (!drawn) {
-      to(runs.length === 1 ? runs[0]!.data : Buffer.concat(runs.map((r) => r.data)));
+      to(Buffer.concat([this.modeCodes(), ...runs.map((r) => r.data)]));
       return;
     }
+    if (this.modes.size) to(this.modeCodes());
     for (const run of runs) {
       to(JSON.stringify({ drawn: run.size }));
       to(run.data);
@@ -63,12 +69,14 @@ export class KeptOutput {
   }
 
   private trim(): void {
+    const dropped: Buffer[] = [];
     while (this.total > this.limit) {
       const first = this.kept[0]!;
       const over = this.total - this.limit;
       if (first.bytes <= over) {
         this.kept.shift();
         this.total -= first.bytes;
+        dropped.push(...first.parts);
         continue;
       }
       let left = over;
@@ -76,8 +84,10 @@ export class KeptOutput {
         const head = first.parts[0]!;
         if (head.length <= left) {
           first.parts.shift();
+          dropped.push(head);
           left -= head.length;
         } else {
+          dropped.push(head.subarray(0, left));
           first.parts[0] = head.subarray(left);
           left = 0;
         }
@@ -85,5 +95,22 @@ export class KeptOutput {
       first.bytes -= over;
       this.total -= over;
     }
+    if (dropped.length) this.noteModes(Buffer.concat(dropped));
+  }
+
+  /** Remembers which of the screen, mouse and paste modes the dropped output left on: codes only, no text. */
+  private noteModes(dropped: Buffer): void {
+    for (const m of dropped.toString('latin1').matchAll(/\x1b\[\?([0-9;]+)([hl])/g)) {
+      for (const n of m[1]!.split(';').map(Number)) {
+        if (KEPT_MODES.has(n)) {
+          if (m[2] === 'h') this.modes.add(n);
+          else this.modes.delete(n);
+        }
+      }
+    }
+  }
+
+  private modeCodes(): Buffer {
+    return Buffer.from([...this.modes].map((n) => `\x1b[?${n}h`).join(''), 'latin1');
   }
 }
