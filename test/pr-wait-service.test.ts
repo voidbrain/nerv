@@ -150,6 +150,7 @@ test('F-173-T07: a few waits at once; one more is refused, and a lander that lef
   left = true;
   await Promise.all(waits);
   const before = asked;
+  await new Promise((done) => setTimeout(done, 1_500));
+  assert.equal(asked, before, 'nothing of the waits that left goes on');
   assert.equal((await ask(() => false, 1)).status, 200);
-  assert.ok(asked - before <= 2, 'nothing of the waits that left goes on');
 });
