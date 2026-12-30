@@ -6,7 +6,7 @@
   "goal": "The owner can ask Misato about the page he sees",
   "status": "planned",
   "acceptance": [
-    "Uses the pictures in chat of F-142 as they are: a model on this Mac only, untrusted (tainted), no second way in. F-142 is parked until the owner picks a use (F-142-T09)",
+    "Uses the pictures in chat of F-142 as they are: a model on this Mac only, untrusted (tainted), no second way in. F-142 is no longer parked: the owner picked its use, a picture given to Misato (F-142-T09, closed 2026-12-30)",
     "The button appears only once F-142 is built; it puts the picture above an empty message, the owner writes and sends"
   ],
   "dependsOn": [
@@ -38,7 +38,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3123,
+      "note": "reworded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
