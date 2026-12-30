@@ -4,24 +4,22 @@
   "parent": "F-158",
   "title": "Justification wording per hop: plain, Eva, Italian and English",
   "goal": "Each reason code has a short sentence in both voices and both languages",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Test first: every reason code has all four sentences and none is empty; examples \"cloud: enabled for this role\", \"Haiku 5.5: cheapest model that passed this pilot's tests\", \"local: cloud budget used up\", \"Casper: always local\" with Italian and Eva equivalents",
     "Wording follows the voice rules in docs/STYLE-GUIDE.md",
-    "2026-12-30, implemented: src/route-reasons.ts. Test: test/route-reasons.test.ts. Its sentences are shown with F-158-T03."
+    "2026-12-30: the sentences and their test are written on branch agy/f-158-t04-why-words (commit 14a28ffd0). They land together with F-158-T03, which shows them: alone they would be an unused export."
   ],
   "dependsOn": [
     "F-158-T01"
   ],
   "resources": [
+    "src/**",
+    "test/**",
+    "web/**",
     "docs/**",
     "docs/work/records/F-158.md",
-    "generated:backlog-views",
-    "src/**",
-    "src/route-reasons.ts",
-    "test/**",
-    "test/route-reasons.test.ts",
-    "web/**"
+    "generated:backlog-views"
   ],
   "capabilities": [
     "javascript",
@@ -50,11 +48,5 @@
   "category": "code",
   "areas": [
     "models-and-pilots"
-  ],
-  "prs": [
-    {
-      "pr": 3098,
-      "note": "built"
-    }
   ]
 }
