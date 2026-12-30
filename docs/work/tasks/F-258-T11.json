@@ -22,7 +22,9 @@
     "Found by a fresh reader, 2026-12-30: a rise that waits is left out and nobody hears of it, so only cuts would land. Before the first real write of hours (F-258-T10)",
     "The kept review names each rise that was left out, with its hours before and after",
     "The owner's card or notice names them once, with why, and stays until they answer",
-    "Failing tests first: a proposal with a cut and a rise, and the same rise in the next week"
+    "Failing tests first: a proposal with a cut and a rise, and the same rise in the next week",
+    "2026-12-30: a first build (#3154, branch coding/f-258-t11-393318f7) was closed unmerged: it changed tools/estimate-proposal.mjs as it was before the weekly run, and the writing now stands in tools/estimate-make.mjs. Its tests and its words can be taken over",
+    "The weekly run (tools/estimate-weekly.mjs) leaves a rise out too: its pull request names each one, and the owner gets one card or notice in NERV, not only a printed line"
   ],
   "dependsOn": [],
   "resources": [
@@ -42,6 +44,10 @@
     {
       "pr": 3114,
       "note": "step planned"
+    },
+    {
+      "pr": 3154,
+      "note": "closed, not merged"
     }
   ]
 }
