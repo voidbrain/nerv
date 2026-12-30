@@ -18,6 +18,7 @@ import { Store } from '../src/store.ts';
 
 const A = 'alpha:F-001-T01';
 const B = 'alpha:F-001-T02';
+const OPEN_SIBLING = 'alpha:F-001-T99';
 const file = (step: string) => `docs/work/tasks/${step.split(':')[1]}.json`;
 const HOUR = 60 * 60_000;
 
@@ -83,7 +84,12 @@ function world(options: { tasks?: Record<string, Task | string>; evidence?: Map<
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   mkdirSync(join(repo, 'docs/work/tasks'), { recursive: true });
   writeFileSync(join(repo, 'a.txt'), '1\n');
-  for (const [step, t] of Object.entries(options.tasks ?? { [A]: task(A), [B]: task(B, { prs: [{ pr: 8 }] }) }))
+  // F-185-T47: a record's last open step is not closed by the sweep, so F-001 keeps one that is still planned.
+  const tasks = {
+    [OPEN_SIBLING]: task(OPEN_SIBLING, { status: 'planned', prs: [] }),
+    ...(options.tasks ?? { [A]: task(A), [B]: task(B, { prs: [{ pr: 8 }] }) }),
+  };
+  for (const [step, t] of Object.entries(tasks))
     writeFileSync(join(repo, file(step)), typeof t === 'string' ? t : JSON.stringify(t, null, 2) + '\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'a');
@@ -414,6 +420,21 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
     await w.pass();
     assert.deepEqual(w.changed(w.branches()[0]!), [file(A)]);
     assert.match(w.q.closing(1, 1)!.note!, /left open.*F-001-T02 \(.*#8/);
+  });
+
+  it('F-185-T47 leaves the last open step of a record to a reader, and of two that would close it together one waits', async () => {
+    const closedSibling = { [OPEN_SIBLING]: task(OPEN_SIBLING, { status: 'closed', prs: [] }) };
+    const last = world({ tasks: { ...closedSibling, [A]: task(A) } });
+    last.finish({ [A]: 7 });
+    await last.pass();
+    assert.deepEqual([last.opened.length, last.branches().length], [0, 0]);
+    assert.match(last.q.closing(1, 1)!.note!, /left open.*F-001-T01.*the last open step of its record/);
+
+    const two = world({ tasks: { ...closedSibling, [A]: task(A), [B]: task(B, { prs: [{ pr: 8 }] }) } });
+    two.finish({ [A]: 7, [B]: 8 });
+    await two.pass();
+    assert.deepEqual(two.changed(two.branches()[0]!), [file(A)]);
+    assert.match(two.q.closing(1, 1)!.note!, /left open.*F-001-T02.*the last open step of its record/);
   });
 
   it('leaves a file that would not come back byte for byte', async () => {
