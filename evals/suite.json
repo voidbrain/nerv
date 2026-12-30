@@ -206,7 +206,7 @@
         "accessibility",
         "coding-jobs"
       ],
-      "minimumTests": 27
+      "minimumTests": 23
     },
     {
       "id": "browser-workshop-c",
@@ -880,7 +880,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 15
+      "minimumTests": 19
     },
     {
       "id": "script-plans",
