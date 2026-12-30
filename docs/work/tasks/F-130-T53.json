@@ -26,7 +26,8 @@
     "Each control works with keyboard, touch and a screen reader, says its value in words, has a calm form for reduced motion, and never replaces an approval; sound stays off unless switched on",
     "Parts come from Bricks; each part the picture shows is looked up in its catalogue first, and a missing one is named as a new Bricks part, not drawn here",
     "Ideas only from outside: the page says its code is MIT but names no owner or repository, and its looks were read as text, not seen; no code, font or name is taken from it",
-    "It adds to the new dashboard after the old one is retired; it does not delay that"
+    "It adds to the new dashboard after the old one is retired; it does not delay that",
+    "2026-12-30: the first drawing, what is missing in it and the ideas behind it are in docs/design/F-130-T53/ (index.html, NOTES.md, ideas.md). Stopped until the clean-up is done"
   ],
   "resources": [
     "docs/STYLE-GUIDE.md"

@@ -11,7 +11,8 @@
     "First ask whether a 🧱 Bricks part draws it (BxGantt counts in days; BxTimeline): if none fits, its own demand and step in Bricks come first; NERV builds no chart of its own",
     "At 390 px the lanes are a list with the same facts; a table for screen readers; keyboard only; no motion with prefers-reduced-motion",
     "Closed lanes of agents that ended leave after the chosen hours; more than 12 lanes scroll inside the panel, not the page",
-    "Browser tests committed failing first, in en and it, at 1440 and 390 px, light and dark, Eva and Simple, axe"
+    "Browser tests committed failing first, in en and it, at 1440 and 390 px, light and dark, Eva and Simple, axe",
+    "2026-12-30: the drawing the owner looks at is docs/design/F-276/lanes.html"
   ],
   "dependsOn": [
     "F-276-T02"
