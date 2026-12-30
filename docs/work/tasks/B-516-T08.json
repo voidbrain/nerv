@@ -50,7 +50,12 @@
     "estimateAgentHours": 6
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3135,
+      "note": "the stored hold, brought from a local branch"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
