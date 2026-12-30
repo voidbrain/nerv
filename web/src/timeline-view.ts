@@ -1057,9 +1057,7 @@ export class TimelineView {
         title: u.title,
         hours: u.hours,
         // B-269: a kept session that passed with the step open reads Missed, with an icon, before the new day.
-        proposed: u.missed
-          ? `⚠ ${this.t().wgTurnMissed} ${this.dayText(u.missed)} · ${this.dayText(u.day)}`
-          : this.dayText(u.day),
+        proposed: this.noDate() || this.proposed(u), // F-258-T13: too few measured steps give no day
         keep: { kind: 'actions', actions: [{ id: 'keep', label: this.t().tlKeep, tone: 'accent' }] },
       },
     })),
@@ -1072,6 +1070,8 @@ export class TimelineView {
     if (e.actionId === 'keep' && u) this.confirm([u.id], u.day);
   }
 
+  private proposed = (u: { day: string; missed: string | null }): string =>
+    u.missed ? `⚠ ${this.t().wgTurnMissed} ${this.dayText(u.missed)} · ${this.dayText(u.day)}` : this.dayText(u.day);
   protected dayText(day: string): string {
     const [y, m, d] = day.split('-').map(Number);
     return this.day(new Date(y!, m! - 1, d!).getTime());

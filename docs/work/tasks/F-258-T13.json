@@ -17,11 +17,12 @@
   "id": "F-258-T13",
   "title": "Start days follow the same rule as landing dates when too few steps are measured",
   "goal": "No page shows a day that rests on too few measured steps",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by a fresh reader, 2026-12-30: with fewer than five measured steps the Summary shows no date, but start days still show in web/src/work-graph.ts (about line 5102), web/src/river-view.ts (about lines 2137 and 2628), the plan column and the Timeline",
     "Either these places hide the day as the Summary does and say why, or the words of F-258-T10 are corrected to say that only landing dates are hidden",
-    "If hidden: a failing test first for each place, with four and with five measured steps"
+    "If hidden: a failing test first for each place, with four and with five measured steps",
+    "2026-12-30, built, test first, on branch coding/f-258-t13-1a42d98b: the start days are hidden, not the words changed. startDays (src/forecast.ts) gives none with too few measured steps and the work graph's start line, the River's batch heads and its search line read it; a planned batch has no start day and the Timeline's Not scheduled column says the same words as the Summary (Keep still keeps the day). The plan column and the Timeline's bars already gave none. test/one-landing-date.test.ts tests the helper with four and with five steps; the pages themselves are not run in a browser here, CI is their first run"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,14 +34,18 @@
   "effort": {
     "size": "medium",
     "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "basis": "Estimated 2026-12-30. Not a measurement. Built the same day; left: the pull request and its CI run.",
     "reviewed": "2026-12-30",
-    "agentHours": 1
+    "agentHours": 0.25
   },
   "prs": [
     {
       "pr": 3114,
       "note": "step planned"
+    },
+    {
+      "pr": 3155,
+      "note": "opened by NERV from coding/f-258-t13-1a42d98b"
     }
   ]
 }
