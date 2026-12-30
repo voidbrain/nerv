@@ -293,8 +293,8 @@ describe('F-192-T06 what lands by itself', () => {
     assert.deepEqual(w.words(), {
       1: 'its newest commit has no review yet: NERV has it read once its checks are green',
       2: 'it is a draft',
-      3: 'check failed: build; its one repair is asked for',
-      4: 'it conflicts with main; its one repair is asked for',
+      3: 'check failed: build; the project keeper has it repaired',
+      4: 'it conflicts with main; the project keeper has it repaired',
       5: 'its checks still run',
       6: 'not ours: dependabot[bot] opened it',
       7: 'it goes to feature/x, not to main',
