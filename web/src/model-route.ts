@@ -81,7 +81,7 @@ import { ThemeService } from './theme.ts';
           >
             @for (step of v.path; track step.column) {
               <li [attr.data-column]="step.column">
-                <span class="mr-hop-col">{{ step.columnLabel }}:</span>
+                <span class="mr-hop-col">{{ step.columnLabel }}:</span>&ngsp;
                 <strong>{{ step.label }}</strong>
                 @if (step.reason) {
                   <span class="mr-hop-col"> — {{ step.reason }}</span>

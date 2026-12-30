@@ -252,7 +252,7 @@ test(
           true,
           'routing map scrolls inside its box at 390 px',
         );
-        assert.deepEqual(errors, [], 'no page errors');
+assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
       await new Promise((done) => {

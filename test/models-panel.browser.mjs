@@ -16,10 +16,9 @@ import { readConfig } from '../src/config.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 // B-186: open popups overlay later rows; bx-topology-map's SVG text is measured by textContrast below.
-const MAP_CONTRAST = { 'bx-topology-map': 'measured by textContrast below' };
+const MAP_CONTRAST = { 'bx-topology-map': 'measured by textContrast below', '.mr-cols': 'scrolls in its box; same' };
 const OCCLUDED = {
   ...MAP_CONTRAST,
-  '.mr-cols': "the map's column heads, behind the open popup at phone width; measured closed",
   '[data-role="casper"]': 'behind the open Misato popup; the closed-panel axe measures its contrast',
   '[data-role="consultant"]': 'behind the open Misato popup; the closed-panel axe measures its contrast',
   '[aria-label="Modello locale e via cloud"]':
@@ -27,7 +26,7 @@ const OCCLUDED = {
 };
 const AXE = axeRun('nerv-models-panel', OCCLUDED);
 const AXE_CLOSED = axeRun('nerv-models-panel', MAP_CONTRAST);
-const MAP = textContrast('nerv-models-panel bx-topology-map');
+const MAP = textContrast('nerv-models-panel nerv-model-route');
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 
