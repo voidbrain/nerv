@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS pr_review_runs(
   id INTEGER PRIMARY KEY, reader TEXT NOT NULL, review INTEGER NOT NULL, began TEXT NOT NULL, ended TEXT, tokens INTEGER NOT NULL)`;
 /**
  * The last look at the pull requests: when one was whole, when one was tried, and why that one was not whole; and when the
- * owner was last told that the day's tokens are used up.
+ * owner was last told that a day used more tokens than planned.
  */
 const LOOKS = `
 CREATE TABLE IF NOT EXISTS pr_review_looks(
@@ -77,7 +77,8 @@ export const REVIEW_LATE_MS = 60 * 60_000;
 /** Runs without a verdict before NERV stops trying one commit. */
 export const REVIEW_TRIES = 3;
 /**
- * The tokens of one day's reviews (docs/design/F-248.md, "Token budget per day"), and the most one run may use. Input
+ * The tokens planned for one day's reviews (docs/design/F-248.md, "Token budget per day"): passing them is told and stops
+ * nothing (F-192-T19). And the most one run may use. Input
  * read from the cache counts whole, as NERV's usage record counts it.
  */
 export const REVIEW_DAY_TOKENS = 25_000_000;
@@ -289,7 +290,7 @@ export class PrReviews {
     return row ? { ...(row as unknown as ReviewLook) } : null;
   }
 
-  /** When the owner was last told that the day's tokens are used up (epoch ms); 0: never. */
+  /** When the owner was last told that a day used more tokens than planned (epoch ms); 0: never. */
   toldBudget(): number {
     const row = this.db.prepare('SELECT budget FROM pr_review_looks WHERE id=1').get() as
       { budget: string | null } | undefined;

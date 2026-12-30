@@ -31,7 +31,6 @@ export const REVIEW_EVERY_MS = 5 * 60_000;
 const NO_CHECKS_MS = 15 * 60_000;
 
 const PAUSE_MS = 2 * 60_000;
-const OVER_BUDGET = "the tokens of the last 24 hours' reviews are used up";
 const DAY_MS = 24 * 60 * 60_000;
 /** How soon a reader at work ends once the owner switched the reviews off. */
 const OFF_EVERY_MS = 10_000;
@@ -343,6 +342,7 @@ export class ReviewJobs {
   /** The riskiest changes first, then the one that waits the longest. */
   private async startWaiting(): Promise<void> {
     if (this.stopped) return;
+    this.tellDay();
     const { reviews } = this.deps;
     const order = { security: 0, design: 1, quick: 2 };
     const waiting = reviews
@@ -377,17 +377,19 @@ export class ReviewJobs {
 
   private held(): string | null {
     const now = this.now();
+    return now.getTime() < this.pause.until ? 'the last review broke off; NERV waits a little' : this.deps.held(now);
+  }
+
+  /** F-192-T19: more tokens in 24 hours than planned for a day stop no review; the owner is told, once in 24 hours. */
+  private tellDay(): void {
+    if (this.active.size) return; // what runs counts as its whole share until it ends
+    const { reviews } = this.deps;
+    const now = this.now();
     const budget = this.deps.dayTokens ?? REVIEW_DAY_TOKENS;
-    const used = this.deps.reviews.tokensSince(new Date(now.getTime() - DAY_MS));
-    // The next one may use its whole share, and what runs may too.
-    if (used + this.share() <= budget)
-      return now.getTime() < this.pause.until ? 'the last review broke off; NERV waits a little' : this.deps.held(now);
-    // While others run, their real use may leave room yet.
-    if (this.active.size) return OVER_BUDGET;
-    if (now.getTime() - this.deps.reviews.toldBudget() < DAY_MS) return OVER_BUDGET;
+    const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS));
+    if (used <= budget || now.getTime() - reviews.toldBudget() < DAY_MS) return;
     this.deps.notify(budgetNotice(used, budget, this.deps.language()), 'important');
-    this.deps.reviews.tellsBudget(now);
-    return OVER_BUDGET;
+    reviews.tellsBudget(now);
   }
 
   private share = () => this.deps.runTokens ?? REVIEW_RUN_TOKENS;
