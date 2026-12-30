@@ -186,9 +186,9 @@ for (const [name, cause, make] of [
 ] as [string, QueueCause, () => ReturnType<typeof world>][])
   test(`F-256-T18: the wait for ${name} has its own cause, and leaves an update alone`, async () => {
     const w = make();
-    let st = await w.look();
+    await w.look();
     if (cause === 'not-set-up') approve(w);
-    st = await w.look();
+    const st = await w.look();
     assert.ok(st.wait);
     assert.deepEqual(st.causes, [cause], st.wait);
     assert.deepEqual(await afterUpdate(st.causes), []);
