@@ -115,6 +115,15 @@ export function windowUse(provider: Subscription, snapshots: readonly AllowanceS
     const { renewed: _, month: __, ...hold } = week;
     return { state: 'held', ...hold, week: true };
   }
+  return shortWindowUse(provider, snapshots, now);
+}
+
+/** The five hours or the month alone: what holds the owner's own questions at 90% (`subscriptionHeld`), as the week does not. */
+export function shortWindowUse(
+  provider: Subscription,
+  snapshots: readonly AllowanceSnapshot[],
+  now: number,
+): WindowUse {
   const last = lastWindow(provider, holdingWindow, snapshots, now);
   if (!last) return { state: 'unread' };
   const { renewed, month, ...hold } = last;
