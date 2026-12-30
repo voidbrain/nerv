@@ -19,6 +19,7 @@ import { delimiter, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CodingJobHistory } from '../src/coding-job-history.ts';
+import { reviewClass } from '../src/review-class.ts';
 
 const file = (/** @type {string} */ name) => fileURLToPath(new URL(`../tools/${name}`, import.meta.url));
 /** Hours of a step that were counted anew before. */
@@ -136,6 +137,10 @@ test('F-258-T10: no doubt: one pull request with the numbers, named in the log, 
   const branch = w.branches().find((b) => b !== 'main');
   assert.match(String(branch), /^estimate\/new-hours-\d{4}-\d\d-\d\d$/);
   const step = JSON.parse(w.git(w.github, 'show', `${branch}:docs/work/tasks/B-002-T01.json`));
+  // One step only: records of so few steps land unread, new hours that no person read never do.
+  const all = w.git(w.github, 'diff', '--name-only', 'main', String(branch)).trim().split('\n');
+  assert.notEqual(reviewClass(all, { risk: [], documentation: [] }), 'none', all.join(' '));
+  assert.equal(JSON.parse(w.git(w.github, 'show', `${branch}:docs/work/hours-proposal.json`)).digest, said.digest);
   assert.equal(step.effort.agentHours, 0.5);
   assert.match(step.effort.basis, /4 h before, checked by Ada\. New hours .*; 0\.6 h before, checked by the review/);
   assert.match(w.git(w.github, 'show', `${branch}:docs/archive/reconciliation-2026.md`), /#41\b/);
