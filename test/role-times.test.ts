@@ -9,6 +9,7 @@ import { ROLES } from '../src/keeper-duties.ts';
 import { readRoleTimes, roleState, type LastDone } from '../src/role-times.ts';
 import { roleStalls } from '../src/role-stalls.ts';
 import { Schedules } from '../src/schedules.ts';
+import { stallLine } from '../src/stall-notices.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
@@ -132,6 +133,10 @@ test('F-256-T15: late, stuck and not proven are told by the stall watch, which i
   );
   const { db: idle } = base(`INSERT INTO deliveries VALUES('${at(10).toISOString()}',NULL);`);
   assert.deepEqual(roleStalls(read(idle)), [{ key: 'role:misato', kind: 'role', what: ['misato', 'unproven'] }]);
+  const line = (language: 'en' | 'it') =>
+    stallLine({ ...said[1]!, since: said[1]!.since! }, language, { now: NOW, timeZone: 'UTC' });
+  assert.match(line('en'), /^Eva machines: started and does not end, since /);
+  assert.match(line('it'), /^Macchine Eva: è partito e non finisce, da /);
 });
 
 test('F-256-T15: jobs, machines, messages and answers of the owner are read from their own records', () => {
