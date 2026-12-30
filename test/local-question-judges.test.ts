@@ -99,16 +99,54 @@ test("another judge's no still refuses, with no card in its place", async (t) =>
   assert.deepEqual([said.outcome, b.cloud()], ['reject', 0]);
 });
 
-test("the judges on the owner's own bases are asked as before", async (t) => {
-  const b = await base(t, { shadow: true });
-  const asked: string[] = [];
-  const { approvalsController: gate } = b.runtime as unknown as { approvalsController: Record<string, unknown> };
-  gate.peerSeats = async (ask: { request: string }) => {
-    asked.push(ask.request);
-    return [{ seat: 'N-0002', shadow: false, verdict: Promise.resolve({ vote: 'reject', reason: 'no' }) }];
+/** Another base of the owner whose judge says no; `seen`: what it was asked. */
+function otherBase(runtime: Runtime, mode: 'veto' | 'shadow') {
+  const seen: string[] = [];
+  const here = { baseId: 'N-0001', name: 'Here', self: true, main: true, online: true, status: 'enrolled' };
+  const other = { ...here, baseId: 'N-0002', name: 'Other', self: false, main: false };
+  runtime.bases = (async () => [here, other]) as unknown as Runtime['bases'];
+  const verdict = async (_base: string, ask: { request: string }) => {
+    seen.push(ask.request);
+    return { vote: 'reject' as const, reason: 'no' };
   };
-  assert.equal((await b.judged('local')).outcome, 'reject');
-  assert.deepEqual(asked, ['Write a note']);
+  runtime.usePeerSeats({ verdict }, () => ({ 'N-0002': mode }));
+  return seen;
+}
+
+test("the judge on another of the owner's bases is not asked about a Local question: a card says so", async (t) => {
+  const b = await base(t, { shadow: true });
+  const seen = otherBase(b.runtime, 'veto');
+  const said = await b.judged('local');
+  assert.deepEqual([said.outcome, seen], ['approval', []]);
+  assert.match(
+    said.reason,
+    /^A judge on another of your bases was not asked, because this request stays on this computer\. You decide\./,
+  );
+});
+
+test('the card says that in Italian too, and names both judges when both are left out', async (t) => {
+  const b = await base(t, { shadow: false, language: 'it' });
+  const seen = otherBase(b.runtime, 'veto');
+  const said = await b.judged('local');
+  assert.match(
+    said.reason,
+    /^Un giudice su Claude .+ hai scelto Locale\. Un giudice su un'altra tua base non è stato consultato, perché questa richiesta resta su questo computer\. Decidi tu\./,
+  );
+  assert.deepEqual([b.cloud(), seen], [0, []]);
+});
+
+test('one on another base that only observes is left out, and nothing else changes', async (t) => {
+  const b = await base(t, { shadow: true });
+  const seen = otherBase(b.runtime, 'shadow');
+  assert.equal((await b.judged('local')).outcome, 'grant');
+  assert.deepEqual(seen, []);
+});
+
+test("any other question is judged on the owner's other bases as before", async (t) => {
+  const b = await base(t, { shadow: true });
+  const seen = otherBase(b.runtime, 'veto');
+  assert.equal((await b.judged()).outcome, 'reject');
+  assert.deepEqual(seen, ['Write a note']);
 });
 
 for (const route of [undefined, 'claude-api'])
