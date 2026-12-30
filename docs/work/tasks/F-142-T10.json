@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-142-T10",
+  "parent": "F-142",
+  "title": "A question Misato asks in a held-back answer waits, and does not take the next Telegram message",
+  "goal": "The owner's next Telegram message is never taken as the reply to a question he has not seen",
+  "status": "planned",
+  "acceptance": [
+    "When the answer that holds Misato's question is not shown in a Telegram conversation, the owner's next message there is not used as its reply (src/runtime-chat.ts, where the open question of the conversation is read): the line says that a question waits on the dashboard, or the question is not taken in that conversation. A test, failing first, sends an ordinary message after such a question and gets an ordinary answer, in Italian and English"
+  ],
+  "dependsOn": [
+    "F-142-T04"
+  ],
+  "resources": [
+    "src/runtime-chat.ts",
+    "src/picture-turn.ts",
+    "src/kept-here.ts",
+    "test/**",
+    "docs/work/records/F-142.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "npm test",
+    "npm run check:fast; final applicable CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}
