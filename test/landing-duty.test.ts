@@ -302,7 +302,7 @@ describe('F-192-T06 what lands by itself', () => {
       9: 'no check has run on it yet',
       10: 'it waits for GitHub’s runners',
     });
-    assert.deepEqual([w.landed(), w.repairs], [[], ['job-3', 'job-4']], 'only ours are repaired');
+    assert.deepEqual([w.landed(), w.rounds.view()[0]!.back.map((b) => b.pr)], [[], [3, 4]], 'only ours are repaired');
     const calls = w.asked.length;
     await w.round();
     const again = w.asked.slice(calls).join('\n');

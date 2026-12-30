@@ -4225,7 +4225,7 @@
     {
       "id": "project-roles",
       "what": "Who does what: the roles and the duties of each (F-256-T15)",
-      "truth": "Written once, in src/keeper-duties.ts and src/keeper-roles.ts",
+      "truth": "Written once, in src/keeper-duties.ts, src/keeper-roles.ts and src/coding-roles.ts",
       "module": "src/duty-types.ts",
       "repeats": [],
       "file": "src/duty-types.ts",
@@ -4325,6 +4325,19 @@
         "OutcomeRow",
         "Repair",
         "KeeperRepairs"
+      ]
+    },
+    {
+      "id": "at-work",
+      "what": "Who has a pull request or a project now: a repair, the lander, a reader or an update; and the places for model work",
+      "truth": "Read from eva_jobs, pr_reviews, landing_rounds, updater_runs and keeper_repairs; kept nowhere",
+      "module": "src/at-work.ts",
+      "repeats": [],
+      "file": "src/at-work.ts",
+      "names": [
+        "AtWork",
+        "PlacesView",
+        "Worker"
       ]
     },
     {
