@@ -4,7 +4,7 @@
  */
 import { stat } from 'node:fs/promises';
 import { hostname } from 'node:os';
-import { basename, dirname, join, normalize } from 'node:path';
+import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdsKeys, inside } from './file-names.ts';
 import { FilesRefused, openReal, placePath, resolved, shownFile, type Asked, type FileRoots } from './files.ts';
@@ -36,18 +36,20 @@ function fullPath(target: string, home: string, from?: string): string | undefin
     }
   }
   if (target.startsWith('~/')) return join(home, target.slice(2));
-  return target.startsWith('/') ? target : from && join(from, target);
+  return isAbsolute(target) ? target : from && join(from, target);
 }
 
 /** Where the tree has it: in the innermost project around it, else under the home folder. */
 function placed(target: string, roots: FileRoots, from?: string): Asked | undefined {
   const full = fullPath(target, roots.home, from);
   if (!full || full.includes('\0')) return undefined;
-  const path = normalize(full).replace(/(?<=.)\/+$/, '');
+  const whole = normalize(full); // It leaves one mark at the end at most.
+  const path = whole.length > 1 && whole.endsWith(sep) ? whole.slice(0, -1) : whole;
   const [project] = roots.projects.filter((p) => inside(path, p.path)).sort((a, b) => b.path.length - a.path.length);
   if (!project && !inside(path, roots.home)) return undefined;
   const place = project ? `project:${project.id}` : 'home';
-  return { place, path: path.slice(placePath(roots, place).length + 1) };
+  // The page knows a path by slashes, on Windows too.
+  return { place, path: path.slice(placePath(roots, place).length + 1).replaceAll(sep, '/') };
 }
 
 /** The first reading that is there and may be shown; a link in the file `from` may start at that file's folder. */

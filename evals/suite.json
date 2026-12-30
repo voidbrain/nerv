@@ -277,8 +277,7 @@
         "test/queue-pr-wait.browser.mjs",
         "test/queue-needs-save.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
-        "test/terminal-scroll.browser.mjs",
-        "test/terminal-links.browser.mjs"
+        "test/terminal-scroll.browser.mjs"
       ],
       "families": [
         "workshop-turn",
@@ -854,6 +853,16 @@
         "workshop-river"
       ],
       "minimumTests": 13
+    },
+    {
+      "id": "browser-workshop-ag",
+      "files": [
+        "test/terminal-links.browser.mjs"
+      ],
+      "families": [
+        "dashboard-operator"
+      ],
+      "minimumTests": 5
     },
     {
       "id": "script-plans",

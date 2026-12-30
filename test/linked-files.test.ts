@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import type { AddressInfo } from 'node:net';
 import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { FilePages } from '../src/file-page.ts';
 import { filesApart, FilesRefused, type FileRoots } from '../src/files.ts';
 import type { FileLinked } from '../src/files-view.ts';
@@ -50,6 +51,8 @@ function mac(t: TestContext) {
     }) as Promise<FileLinked>;
   return { root, home, put, roots, find };
 }
+/** A path as an address has it: on Windows with slashes, and one before the drive. */
+const web = (path: string) => pathToFileURL(path).pathname;
 const refused = (code: FilesRefused['code']) => (e: unknown) => e instanceof FilesRefused && e.code === code;
 
 test('a printed path is found in the innermost project around it, else under home', async (t) => {
@@ -67,7 +70,7 @@ test('a printed path is found in the innermost project around it, else under hom
   });
   const page = { place: 'home', path: 'code/previews/rules map/index.html', kind: 'file' };
   for (const host of ['', 'localhost', hostname()])
-    assert.deepEqual(await find(`file://${host}${home}/code/previews/rules%20map/index.html#two`), page, host);
+    assert.deepEqual(await find(`file://${host}${web(home)}/code/previews/rules%20map/index.html#two`), page, host);
   assert.deepEqual(await find(`${home}/code/previews/`), { place: 'home', path: 'code/previews', kind: 'folder' });
   assert.deepEqual(await find(join(home, 'code/relay')), { place: 'project:relay', path: '', kind: 'folder' });
 });
@@ -109,9 +112,9 @@ test('what the tree hides stays closed, whatever a program prints', async (t) =>
     '~/code/way-out/a.md',
     join(root, 'outside/a.md'),
     '/etc/hosts',
-    `file://elsewhere.example${home}/code/relay/docs/plan.md`,
-    `file://${home}/code/relay/docs%2Fplan.md`,
-    `file://${home}/%2e%2e/outside/a.md`,
+    `file://elsewhere.example${web(home)}/code/relay/docs/plan.md`,
+    `file://${web(home)}/code/relay/docs%2Fplan.md`,
+    `file://${web(home)}/%2e%2e/outside/a.md`,
     'code/relay/docs/plan.md',
     `${home}/code/relay/docs/plan.md\0`,
   ])
