@@ -13,8 +13,29 @@ import { HealthSampleStore } from '../src/health-samples.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
+/** F-256-T19: what the keeper of the machine read of two invented bases: one look good, one found, one late, one unread. */
+const at = new Date(Date.now() - 5 * 60_000).toISOString();
+const look = (kind, state, more = {}) => ({ kind, state, at, since: null, findings: [], ...more });
+const MACHINES = [
+  {
+    base: 'NERV-11',
+    here: true,
+    looks: [
+      look('machine-load', 'ok'),
+      look('machine-disk', 'found', {
+        findings: [{ what: '12.3 GB of the disk are free.', clears: '20 GB are free.', since: at }],
+      }),
+      look('machine-backups', 'late', { at: '2030-01-01T10:00:00.000Z' }),
+      look('machine-restore', 'unproven', { why: 'Invented reason.' }),
+    ],
+  },
+  { base: 'NERV-12', here: false, looks: [look('machine-load', 'unread', { at: null, why: 'Invented silence.' })] },
+];
+
 const WORDS = {
   en: {
+    looks: ['Good', 'To see', 'Late', 'Not proven', 'Not read'],
+    notGood: 'Not good: 4 of 5.',
     db: 'Central Dogma (SQLite)',
     sample: 'Service sample',
     link: 'Link · NERV-02',
@@ -31,6 +52,8 @@ const WORDS = {
     ],
   },
   it: {
+    looks: ['A posto', 'Da vedere', 'In ritardo', 'Non provato', 'Non letto'],
+    notGood: 'Non a posto: 4 su 5.',
     db: 'Central Dogma (SQLite)',
     sample: 'Campione del servizio',
     link: 'Collegamento · NERV-02',
@@ -71,6 +94,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         pollCount: 4,
       });
       store.linkLoad.recordBytes('NERV-02', 512, 2048);
+      Object.assign(store, { machines: () => MACHINES });
       const token = 'h'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -100,6 +124,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`[...${panel}.querySelectorAll('.diag-card h3')].map((h) => h.textContent.trim())`),
             [w.sample, w.link],
           );
+          // F-256-T19: the keeper of the machine: only the look that was read in time and found nothing is green.
+          const looks = `${panel}.querySelector('nerv-machines-looks')`;
+          await until(`${looks}?.querySelectorAll('tbody tr').length === 5`, 10000);
+          assert.deepEqual(
+            await evaluate(`[...${looks}.querySelectorAll('tbody tr')].map((r) => r.cells[2].textContent.trim())`),
+            w.looks,
+          );
+          assert.equal(
+            await evaluate(`${looks}.querySelector('[data-testid="ml-all"]').textContent.trim()`),
+            w.notGood,
+          );
+          assert.match(await evaluate(`${looks}.querySelector('tbody').textContent`), /12\.3 GB.*Invented silence\./s);
           await evaluate(`${panel}.querySelector('[data-testid="hl-run-doctor"] button').click()`);
           await until(`!!${panel}.querySelector('[data-testid="hl-chat-line"]')`, 10000);
           assert.match(
