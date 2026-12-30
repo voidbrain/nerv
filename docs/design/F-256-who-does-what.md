@@ -43,7 +43,7 @@ Owner, 2026-12-30: "do we still have holes in the architecture? It's 2 days I as
 | A plan changes outside the live index | Planner | **Hole** | F-256-T46, T47 |
 | A step was overtaken by a newer one | Planner | **Hole** | F-256-T45 |
 | A builder's title lands on the owner's list | Planner | **Hole** | F-256-T48 |
-| Finished work stays on a side branch | Project keeper | **Hole** | F-256-T50 |
+| Finished work stays on a side branch | Project keeper | Seen after seven days (`src/side-branches.ts`), each a repair of its own | F-256-T50 |
 | A long conversation runs on lost details | none | **Hole** | F-256-T49 |
 | A risky or a visible change is read by somebody who knows what to look for | Security, interface | **Hole**: a session asks for it by hand | F-256-T20 |
 | NERV itself is down | none | **Hole** | F-256-T30 |

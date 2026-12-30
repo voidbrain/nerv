@@ -36,6 +36,7 @@ import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { mainRuns, startAgain } from './main-runs.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
+import { sideBranchReading } from './side-branches.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -281,6 +282,7 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
       const old = p ? indexOld(p, now()) : silent;
       const said = p ? healthReadings(p, now()) : indexUnread(silent);
       const ci = p?.activities?.find((a) => a.kind === 'ci');
+      let asked: Set<string> | undefined;
       return {
         ...said,
         ...(said['main-ci'] && sources.db
@@ -310,6 +312,7 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
           (out) => {
             const list: unknown = JSON.parse(out);
             const idle = idlePrReading(list, now());
+            if ('found' in idle) asked = new Set([...openPrs(list, project).values()].map((pr) => pr.ref));
             if (!sources.db || 'unread' in idle) return idle;
             return prReading(idle, openPrs(list, project), sources.db(), project, now());
           },
@@ -322,6 +325,8 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
           ? { 'queues-stopped': stoppedQueues(sources.index.queueHealth?.(), now()) }
           : {}),
         'folders-left': await folderReading(sources.folders(), project),
+        // After 'idle-prs', which asks GitHub for the open pull requests.
+        'branches-left': await sideBranchReading(sources.folders(), project, asked, now()),
         ...(night ? { 'job-friction': await friction() } : {}),
       };
     },

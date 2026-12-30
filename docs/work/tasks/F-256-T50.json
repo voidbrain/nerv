@@ -17,28 +17,36 @@
   "id": "F-256-T50",
   "title": "Finished work that stands only on a side branch comes in or is let go, each with its reason",
   "goal": "No finished work is built twice or lost, and no branch keeps a promise nobody sees",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read on 2026-12-30 by an agent that compared branch names and commit titles with the open steps: four finished steps were not on main. Three came in as pull requests that day (#3130, #3132, #3135), one was there in another form (#3131). What follows was only compared quickly",
     "Looks missing on main, first: branch b-559-sweep-log (B-559-T02: what the nightly clean-up leaves behind, in the service log; the step waits for exactly that). Then work/b-493-t07-1223 (B-493-T18, after #3132), feat/f-215-t03-host-panel (a draft of the design), coding/f-143-t06-c44b5d89 (unfinished), eval/f-126-qwen38-nothink (results of a model test), keep/f-174-t90-coding-fix (a small fix of the Coding page that stood on no branch)",
     "Needs a real comparison: ci/lander-second-pr, feat/f-268-t11-own-card-end, queue/b423-1215, f-275-t01-before-tenth, fix/b-369-fourth-part",
     "Each gets one outcome with its evidence: brought in with its tests as a pull request that names the author, already there in another form (where), or no longer wanted (why). A branch is removed only after that, and only one of ours",
     "Pull requests standing still get the same: #3116, #3085, #3126, #3053, #3070, #3058, #2824, #2859. #3055 stays out until it was reviewed; #2977 waits for the owner",
-    "The project keeper names a branch with finished work and an open step after seven days; a test with invented branches is committed failing first"
+    "The project keeper names a branch with finished work and an open step after seven days; a test with invented branches is committed failing first",
+    "2026-12-30, branch coding/f-256-t50-21d44e54, the keeper: src/side-branches.ts reads the branches here and at the origin every hour (test/keeper-readers.test.ts, failing first). It names one whose newest commit is seven days old, that has a change outside docs/ whose title is not on main, and whose commits name a planned or ready step. It leaves out unfinished work (a last commit titled wip), a branch with an open pull request, and one that its open step names in its acceptance",
+    "2026-12-30, already on main in another form: b-559-sweep-log (7c97d11c3, src/queue-sweeps.ts: the sweep's lines in the service log, and more); keep/f-174-t90-coding-fix (web/src/window-start.ts and terminals-panel.ts, with its last fix); queue/b423-1215 (B-431-T01, as B-423-T01 says); f-275-t01-before-tenth (the same commits again, 4d0738f04 to d3cb537c9); fix/b-369-fourth-part (f8d00287c)",
+    "2026-12-30, no longer wanted: ci/lander-second-pr. Its own record says that, replayed on 48 hours, it saves no run, and its ID F-270-T02 is another step now",
+    "2026-12-30, still wanted, and now named in an open step: feat/f-268-t11-own-card-end (its F-268-T11 is on main in another form; the job limit of F-268-T14 is not, and T13 to T15 were in no backlog: the three records came in here); work/b-493-t07-1223 (B-493-T18); coding/f-143-t06-c44b5d89 (F-143-T06, unfinished); feat/f-215-t03-host-panel (F-215-T03, a draft). eval/f-126-qwen38-nothink: its results came in here, the rest is not wanted (F-126-T14)",
+    "2026-12-30, the pull requests, read from Git alone, since GitHub cannot be reached from a job: on main are #3126 (1b5cab03b), #3053 (574d3fb53) and #3058 (61470ce60). Not on main and still wanted, each with its step planned: #3116 (F-254-T02), #3085 (F-256-T07), #3070 (B-564-T04), #2859 (B-445-T03), #2824 (B-147-T01); F-192-T17 gives each its reader. #3055 and #2977 are as they were",
+    "Left: F-268-T14 and B-493-T18 bring in their code, each as a pull request of its own; the five pull requests above are read and landed or declined; the branches that are done with are removed (none was removed here: a job cannot); the first look of the keeper on the installed NERV"
   ],
   "dependsOn": [],
   "resources": [
     "docs/work/tasks/**",
+    "src/side-branches.ts",
     "src/keeper-readers.ts",
     "test/keeper-readers.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "estimate": "0.5 h agent",
+    "basis": "Left on 2026-12-30: the branches to remove, the pull requests and the first look on the installed NERV. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 4,
+    "agentHours": 0.5,
+    "baselineAgentHours": 4,
     "ownerHours": 0
   },
   "prs": [
