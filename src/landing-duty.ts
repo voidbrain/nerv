@@ -32,8 +32,7 @@ export type ReviewRule = (repo: string, row: Row) => string | null;
  * the pushes the owner approved land by themselves, and every other green pull request says so.
  */
 export const REVIEW_RULE: ReviewRule | null = null;
-export const RULE_MISSING =
-  'green, but it does not land by itself: the review rule is not in NERV yet (F-192-T04, F-241-T06)';
+export const RULE_MISSING = 'green, but it does not land by itself: the review rule is not in NERV yet';
 
 export interface LandingDutyDeps {
   lander: LanderLike;
