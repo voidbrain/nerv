@@ -183,7 +183,8 @@ const STOPS: ReadonlySet<QueueCause> = new Set(['card-size', 'not-ready', 'start
 const STOPPED_MS = 30 * 60_000;
 
 /** F-185-T48: the queues with work that start none of it, and that nothing will start again. */
-function stoppedQueues(health: readonly QueueHealth[], now: Date): Reading {
+function stoppedQueues(health: readonly QueueHealth[] | undefined, now: Date): Reading {
+  if (!health) return { unread: 'The queues cannot be read here.' };
   const stopped = health.filter(
     (h) =>
       h.state === 'idle' &&
@@ -278,7 +279,7 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
           ? landerReading(new LandingRounds(sources.db()).view(now()), project, now())
           : { unread: 'The rounds of the lander cannot be read here.' },
         ...(looksAt(project).some((d) => d.id === 'queues-stopped')
-          ? { 'queues-stopped': stoppedQueues(sources.index.queueHealth?.() ?? [], now()) }
+          ? { 'queues-stopped': stoppedQueues(sources.index.queueHealth?.(), now()) }
           : {}),
         'folders-left': await folderReading(sources.folders(), project),
         ...(night ? { 'job-friction': await friction() } : {}),
