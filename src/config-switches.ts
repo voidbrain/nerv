@@ -1,4 +1,4 @@
-/** F-191-T11, F-192-T04, F-256-T13: the switches and limits of config.json for what NERV does by itself. Plain TypeScript. */
+/** F-191-T11, F-192-T04, F-256-T13, F-258-T10: the switches and limits of config.json for what NERV does by itself. Plain TypeScript. */
 export interface RepairLimits {
   /** F-256-T13: the keepers' repairs that may start in 24 hours, over all projects; 12 when absent (src/repair-day.ts). */
   repairsPerDay?: number;
@@ -12,11 +12,14 @@ export interface Switches extends RepairLimits {
   autoReview?: boolean;
   /** F-256-T13: the queues take the keepers' repairs before other steps; on when absent. Off, one that waits in a queue goes and one that runs is stopped. */
   autoRepair?: boolean;
+  /** F-258-T10: new hours that no doubt keeps back become a pull request once a week; on when absent. Off, they are only proposed. */
+  autoEstimate?: boolean;
 }
 export const SWITCH_SETTINGS: Record<keyof Switches, true> = {
   autoLand: true,
   autoReview: true,
   autoRepair: true,
+  autoEstimate: true,
   repairsPerDay: true,
   repairTokensPerDay: true,
 };

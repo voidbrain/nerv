@@ -74,7 +74,8 @@ export type Evidence =
         | 'landings'
         | 'pr-reviews'
         | 'research'
-        | 'plans';
+        | 'plans'
+        | 'new-hours';
     }
   | { check: string };
 
