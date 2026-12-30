@@ -4,6 +4,8 @@
  * Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import type { KeeperStore } from './keeper.ts';
+import { KEEPER_CHECK, Schedules, type ScheduleRun } from './schedules.ts';
 
 export interface Proof {
   at: string;
@@ -44,4 +46,74 @@ export interface LookView {
   /** Why it could not be read, or what is wrong with the look itself. */
   why?: string;
   findings: { what: string; clears: string; since: string }[];
+}
+
+const HOUR = 3_600_000;
+/** A look under way for longer hangs. */
+const STUCK_MS = HOUR / 4;
+/** Without a look for longer, the last one says nothing about now. */
+const LATE_MS = 3 * HOUR;
+
+/** The hourly schedule of a keeper of NERV's own, which the owner can pause, and what a page may say of its looks. */
+export class HourlyLook {
+  private readonly schedules: Schedules;
+  private readonly own: { id: `nerv:${string}`; name: string; minute: number };
+  private readonly timeZone: () => string;
+  constructor(db: DatabaseSync, own: HourlyLook['own'], timeZone: () => string) {
+    this.schedules = new Schedules(db);
+    this.own = own;
+    this.timeZone = timeZone;
+  }
+  private pending(): ScheduleRun[] {
+    return this.schedules.runs().filter((r) => r.scheduleId === this.own.id && r.state === 'pending');
+  }
+  /** Looks when the hour is due. A look that fails is a failed run, said in the log. */
+  async when(now: Date, look: () => Promise<void>): Promise<void> {
+    const { id, name, minute } = this.own;
+    const job = { kind: 'check', check: KEEPER_CHECK } as const;
+    this.schedules.keepOwn(id, { name, job, when: { hourly: { minute } }, timeZone: this.timeZone() }, now);
+    const due = this.pending();
+    if (!due.length) return;
+    let state: 'done' | 'failed' = 'done';
+    try {
+      await look();
+    } catch (e) {
+      state = 'failed';
+      console.error(`${name}: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200)}`);
+    }
+    for (const run of due) this.schedules.finishRun(run.scheduleId, run.slot, state);
+  }
+  /** Each look of what a store holds; `proven`: whether what it read at that time can be read again. */
+  views<K extends string>(
+    store: KeeperStore<K>,
+    kinds: readonly K[],
+    proven: (name: string, kind: K, at: string) => boolean,
+    now: Date,
+  ): { name: string; looks: LookView[] }[] {
+    const on = this.schedules.list().find((s) => s.id === this.own.id)?.state === 'on';
+    const hangs = this.pending().find((r) => now.getTime() - Date.parse(r.created) > STUCK_MS);
+    return store.view(now).map(({ project: name, findings, unread }) => ({
+      name,
+      looks: kinds.map((kind) => {
+        const at = store.lookedAt(name, kind);
+        const found = findings.filter((f) => f.kind === kind);
+        const not = unread.find((u) => u.kind === kind);
+        const say = (state: LookState, since: string | null, why?: string): LookView => ({
+          kind,
+          state,
+          at,
+          since,
+          ...(why ? { why } : {}),
+          findings: found.map(({ what, clears, since }) => ({ what, clears, since })),
+        });
+        if (!on) return say('off', at, 'Its schedule is paused.');
+        if (hangs) return say('stuck', hangs.created, 'Its look began and has not ended.');
+        if (!at || now.getTime() - Date.parse(at) > LATE_MS) return say('late', at, not?.why);
+        if (not) return say('unread', not.since, not.why);
+        if (!proven(name, kind, at))
+          return say('unproven', at, 'What it read is not there any more, so nobody can check it.');
+        return found.length ? say('found', found[0]!.since) : say('ok', null);
+      }),
+    }));
+  }
 }

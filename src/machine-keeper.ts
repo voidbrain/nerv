@@ -8,9 +8,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { HeardUsage } from './kaji-link.ts';
 import { KeeperStore, type Found, type KeeperScope, type Reading } from './keeper.ts';
-import { KeeperProofs, type LookState, type LookView } from './keeper-proofs.ts';
+import { HourlyLook, KeeperProofs, type LookView } from './keeper-proofs.ts';
 import { drillDue, drillTrouble, goodBackup, OFF_HOST, type DataFolder, type Drill } from './restore-drill.ts';
-import { KEEPER_CHECK, Schedules } from './schedules.ts';
 
 export const MACHINE_KINDS = ['machine-load', 'machine-disk', 'machine-backups', 'machine-restore'] as const;
 export type MachineKind = (typeof MACHINE_KINDS)[number];
@@ -33,8 +32,6 @@ const OLD_MS = 15 * MINUTE;
 const KEPT_MS = 26 * HOUR;
 /** The nightly snapshot (F-062-T01: at most 24 hours are lost), and an hour for it to be taken. */
 const BACKUP_OLD_MS = 25 * HOUR;
-/** A look under way for longer hangs. */
-const STUCK_MS = 15 * MINUTE;
 const GB = 1024 ** 3;
 
 export interface MachineSample {
@@ -237,16 +234,18 @@ interface SampleRow {
 export class MachineKeeper {
   private readonly db: DatabaseSync;
   private readonly sources: MachineSources;
-  private readonly timeZone: () => string;
-  private readonly schedules: Schedules;
+  private readonly hourly: HourlyLook;
   private readonly store: KeeperStore<MachineKind>;
   private readonly proofs: KeeperProofs;
 
   constructor(db: DatabaseSync, sources: MachineSources, timeZone: () => string) {
     this.db = db;
     this.sources = sources;
-    this.timeZone = timeZone;
-    this.schedules = new Schedules(db);
+    this.hourly = new HourlyLook(
+      db,
+      { id: MACHINE_SCHEDULE, name: 'Keeper of the machine', minute: AT_MINUTE },
+      timeZone,
+    );
     this.store = new KeeperStore(db, SCOPE);
     this.proofs = new KeeperProofs(db);
     db.exec(
@@ -291,27 +290,10 @@ export class MachineKeeper {
   /** One round: a note of every base and, once an hour, the look. Only the active main base calls it. */
   async tick(now = new Date()): Promise<void> {
     const said = await this.note(now);
-    this.schedules.keepOwn(
-      MACHINE_SCHEDULE,
-      {
-        name: 'Keeper of the machine',
-        job: { kind: 'check', check: KEEPER_CHECK },
-        when: { hourly: { minute: AT_MINUTE } },
-        timeZone: this.timeZone(),
-      },
-      now,
-    );
-    const due = this.schedules.runs().filter((r) => r.scheduleId === MACHINE_SCHEDULE && r.state === 'pending');
-    if (!due.length) return;
-    let state: 'done' | 'failed' = 'done';
-    try {
+    await this.hourly.when(now, async () => {
       this.store.only([...said.keys()].map((id) => PREFIX + id));
       for (const [id, silent] of said) await this.look(id, silent, now);
-    } catch (e) {
-      state = 'failed';
-      console.error(`Keeper of the machine: ${reason(e)}`);
-    }
-    for (const run of due) this.schedules.finishRun(run.scheduleId, run.slot, state);
+    });
   }
 
   private async look(id: string, silent: string | null, now: Date): Promise<void> {
@@ -397,45 +379,9 @@ export class MachineKeeper {
   }
 
   view(now = new Date()): MachineView[] {
-    const own = this.schedules.list().find((s) => s.id === MACHINE_SCHEDULE);
-    const hangs = this.schedules
-      .runs()
-      .find(
-        (r) =>
-          r.scheduleId === MACHINE_SCHEDULE &&
-          r.state === 'pending' &&
-          now.getTime() - Date.parse(r.created) > STUCK_MS,
-      );
-    return this.store.view(now).map(({ project, findings, unread }) => {
-      const base = project.slice(PREFIX.length);
-      const looks = MACHINE_KINDS.map((kind): LookView => {
-        const at = this.store.lookedAt(project, kind);
-        const found = findings.filter((f) => f.kind === kind);
-        const not = unread.find((u) => u.kind === kind);
-        const old = !at || now.getTime() - Date.parse(at) > 3 * HOUR;
-        const [state, why, since]: [LookState, string | undefined, string | null] =
-          own?.state !== 'on'
-            ? ['off', 'Its schedule is paused.', at]
-            : hangs
-              ? ['stuck', 'Its look began and has not ended.', hangs.created]
-              : old
-                ? ['late', not?.why, at]
-                : not
-                  ? ['unread', not.why, not.since]
-                  : !this.proven(base, kind, at)
-                    ? ['unproven', 'What it read is not there any more, so nobody can check it.', at]
-                    : found.length
-                      ? ['found', undefined, found[0]!.since]
-                      : ['ok', undefined, null];
-        return {
-          kind,
-          state,
-          at,
-          since,
-          ...(why ? { why } : {}),
-          findings: found.map(({ what, clears, since }) => ({ what, clears, since })),
-        };
-      });
+    const proven = (name: string, kind: MachineKind, at: string) => this.proven(name.slice(PREFIX.length), kind, at);
+    return this.hourly.views(this.store, MACHINE_KINDS, proven, now).map(({ name, looks }) => {
+      const base = name.slice(PREFIX.length);
       return { base, here: base === this.sources.here, looks };
     });
   }
