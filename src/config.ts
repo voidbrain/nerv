@@ -1,5 +1,5 @@
 import { ACCENTS, isAccent, type Accent } from './dashboard-theme.ts';
-import { validateSwitches } from './config-switches.ts';
+import { SWITCH_SETTINGS, validateSwitches, type Switches } from './config-switches.ts';
 import { keyIdentity } from './kaji.ts';
 import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
@@ -52,7 +52,7 @@ import { QUEUE_LIMIT_KEYS, validateQueueLimits, type QueueLimits } from './queue
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
-export interface Config extends QueueLimits {
+export interface Config extends QueueLimits, Switches {
   port: number;
   language: 'it' | 'en';
   timeZone: string;
@@ -105,14 +105,6 @@ export interface Config extends QueueLimits {
   alerts?: AlertsConfig;
   /** F-131-T01: buttons that each run one granted MCP read with fixed arguments, through the gate. */
   quickCommands?: QuickCommand[];
-  /**
-   * F-192-T06: what may land lands on its own (default true). False: only a queue at its `queueOpenPrLimit` still lands.
-   */
-  autoLand?: boolean;
-  /** F-192-T04: NERV reviews the open pull requests by itself; on when absent. Off, what needs a review does not land. */
-  autoReview?: boolean;
-  /** F-258-T10: new hours that no doubt keeps back become a pull request once a week; off, they are only proposed. */
-  autoEstimate?: boolean;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
@@ -168,9 +160,7 @@ const SETTINGS: Record<keyof Config, true> = {
   channelFreshSeconds: true,
   alerts: true,
   quickCommands: true,
-  autoLand: true,
-  autoReview: true,
-  autoEstimate: true,
+  ...SWITCH_SETTINGS,
   queueRunner: true,
 };
 export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);

@@ -1,12 +1,17 @@
-/**
- * F-191-T11, F-192-T04: the switches of config.json for what NERV does by itself, each on when absent; F-258-T10:
- * `autoEstimate` off, the weekly new hours are only proposed. Plain TypeScript.
- */
-const SWITCHES = ['autoLand', 'autoReview', 'autoEstimate'] as const;
+/** F-191-T11, F-192-T04, F-258-T10: the switches of config.json for what NERV does by itself. Plain TypeScript. */
+export interface Switches {
+  /** F-192-T06: what may land lands on its own; on when absent. False: only a queue at its `queueOpenPrLimit` still lands. */
+  autoLand?: boolean;
+  /** F-192-T04: NERV reviews the open pull requests by itself; on when absent. Off, what needs a review does not land. */
+  autoReview?: boolean;
+  /** F-258-T10: new hours that no doubt keeps back become a pull request once a week; on when absent. Off, they are only proposed. */
+  autoEstimate?: boolean;
+}
+export const SWITCH_SETTINGS: Record<keyof Switches, true> = { autoLand: true, autoReview: true, autoEstimate: true };
 
-export function validateSwitches(raw: Record<string, unknown>): Partial<Record<(typeof SWITCHES)[number], boolean>> {
-  const out: Partial<Record<(typeof SWITCHES)[number], boolean>> = {};
-  for (const key of SWITCHES) {
+export function validateSwitches(raw: Record<string, unknown>): Switches {
+  const out: Switches = {};
+  for (const key of Object.keys(SWITCH_SETTINGS) as (keyof Switches)[]) {
     if (!(key in raw)) continue;
     const value = raw[key];
     if (typeof value !== 'boolean') throw new Error(`Invalid ${key}: true or false.`);

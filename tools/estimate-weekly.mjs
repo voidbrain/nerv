@@ -114,7 +114,7 @@ function main(argv) {
     },
   });
   if (!o.save) throw Error('--save names the file of the proposal, its proof.');
-  const p = make(o, { at: new Date().toISOString(), commits: newestMains(o.clones) });
+  const p = make(o, { at: new Date().toISOString(), commits: newestMains(o.clones, o.index) });
   mkdirSync(dirname(o.save), { recursive: true });
   writeFileSync(o.save, `${JSON.stringify(p, null, 2)}\n`);
   const all = { samples: p.samples, index: saysBefore(o.index) };
