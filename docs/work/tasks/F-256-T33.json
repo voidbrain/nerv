@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T33",
+  "title": "The planner names the ideas that have no project yet",
+  "goal": "An idea without a project is proposed as such, and is not forgotten",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-256-T17: the Coordinator's list of ideas has no mark for one without a project, and its prose cannot be read safely (some the owner said to only keep). F-256-T22 writes \"No project yet\" there",
+    "Each row with that mark is named under Needs a look, with its day; one he said to keep as an idea is not",
+    "It opens no project and no repository",
+    "Failing tests first, with an invented list"
+  ],
+  "dependsOn": [
+    "F-256-T17",
+    "F-256-T22"
+  ],
+  "resources": [
+    "src/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  }
+}

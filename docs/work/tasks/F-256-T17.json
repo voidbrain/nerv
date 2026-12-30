@@ -26,7 +26,9 @@
     "Seen where the order is seen today (Workshop, Order), not on a new page",
     "It is a duty in the table of roles (F-256-T15) with a check that it was done; not done in its time is a finding of the keeper",
     "Failing tests first, on invented data",
-    "2026-12-30, built (branch feat/planner), taken while the step was still 'planned', so without a claim: src/planner.ts makes the plan from the live index, the keepers' findings and repairs, the queues and lanes, and the readings of the subscriptions; src/planner-round.ts makes one an hour and keeps the newest with its time; the Order tab shows it (web/src/planner-panel.ts). The order of the areas is followed; only inside an area do steps of two hours or less go first when under a quarter of every measured subscription is left. Four of each reason are named and the rest is counted. Tests: test/planner.test.ts, test/planner-panel.browser.mjs. Not built: the queues do not follow the proposals yet (F-256-T29). Left to check: the installed NERV shows a plan of the hour"
+    "2026-12-30, built (branch feat/planner), taken while the step was still 'planned', so without a claim: src/planner.ts makes the plan from the live index, the keepers' findings and repairs, the queues and lanes, and the readings of the subscriptions; src/planner-round.ts makes one an hour and keeps the newest with its time; the Order tab shows it (web/src/planner-panel.ts). The order of the areas is followed; only inside an area do steps of two hours or less go first when under a quarter of every measured subscription is left. Four of each reason are named and the rest is counted. Tests: test/planner.test.ts, test/planner-panel.browser.mjs. Once an hour is more often than every night, so a closed step is seen within the hour. The roles table has its line: no plan for three hours is late and told by the stall watch. A yes with no step and a repository of no project are named; ideas without a project wait for their mark in the list of ideas (F-256-T33). Not built: the queues do not follow the proposals yet (F-256-T29). Left to check: the installed NERV shows a plan of the hour",
+    "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". An idea without a project (the Coordinator holds them) and a yes of the owner without a step can be proposed too, each named as such; it opens no project and no repository",
+    "Owner 2026-12-30: \"btw i would always enforce by default\". When: every night, and when a step closes. No proposal for a day and a half is a finding with its date"
   ],
   "dependsOn": [
     "F-256-T12"
@@ -39,9 +41,9 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
+    "estimate": "0.5 h agent",
+    "basis": "Left on 2026-12-30: the check on the installed NERV. Not a measurement.",
+    "reviewed": "2026-12-30",
     "agentHours": 0.5
   },
   "prs": [

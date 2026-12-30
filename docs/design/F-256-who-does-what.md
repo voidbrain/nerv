@@ -2,7 +2,7 @@
 
 Owner, 2026-12-29: "so next to be built is today findings: all harness rules, on all projects, all checks, trim rules, enforcing, clear division of resp and rules btwn roles, tokens. dry, scripts and skills before, with discovery (kaji melons?) agents, evas, etc."
 
-The order of the work is not here: the live index holds it, as the first area, "Rules, roles and tokens" (owner, the same day: "Shouldnt be the live index?"). This page says why. Who does what is data NERV reads, `src/keeper-duties.ts`: the roles and the duties of each (F-256-T12, F-256-T15). NERV draws it in the Workshop, Summary, Roles.
+The order of the work is not here: the live index holds it, as the first area, "Rules, roles and tokens" (owner, the same day: "Shouldnt be the live index?"). This page says why. Who does what is data NERV reads, `src/keeper-duties.ts` and `src/keeper-roles.ts`: the roles and the duties of each (F-256-T12, F-256-T15). NERV draws it in the Workshop, Summary, Roles.
 
 ## The ladder: the cheapest thing that does the work
 
@@ -25,6 +25,8 @@ Owner, the same day: "considering all the procedures, checks, logic, code, scope
 - **Scheduler and dispatcher are plain code and decide nothing.** What decides needs somebody who answers for it.
 - **Misato brings the owner only what is his**: money, taste, risk. A finding with an outcome is not asked again.
 - **The eight roles named that day need no new model**: plain code, a reviewer that exists, or a job with the right to search. Hobo that day is the reason for a reviewer of the look: every check was green and the page was wrong.
+- **Each role says how far it reaches, and what it does with what belongs to no project.** Owner, 2026-12-30: an idea before it has a repository is in no project. A role that is one per project does not see it, so somebody else must, or the gap is a step.
+- **Every role is enforced by default.** Owner, 2026-12-30: "btw i would always enforce by default". Work is refused without it where that can be, else a miss becomes a finding with its date. A history that nobody reads enforces nothing. The code works this out from the table; one that nothing enforces needs an open step.
 - **Who judges a rule is a role.** A name in the answers of the rules that no role has is refused.
 
 ## Discovery: from a repeat to a ripe melon

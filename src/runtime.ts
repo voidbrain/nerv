@@ -205,7 +205,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperTasks, lastPlan, repairSteps } from './keeper-tasks.ts';
-import { readRoleTimes } from './role-times.ts';
+import { roleTimesNow } from './role-stalls.ts';
 import { rounds, ticks, watchesHere } from './watch-rounds.ts';
 import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
 import { storedReviewClass } from './pr-threads.ts';
@@ -683,11 +683,11 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return this.healthDb!;
   }
-  askLocal = (ask: { system: string; prompt: string }) =>
-    this.routesController.explainModel().ask({ ...ask, privacy: 'local-only', route: 'local', think: false }); // F-256-T13: no tool
-  private repairs = () => repairSteps(this.laneDb(), this.home); // F-256-T13: the queues take them before other steps
+  askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds); // F-256-T13: the queues take them before other steps
+  private codingRepoIds = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
-  roleTimes = () => readRoleTimes(this.laneDb()); // F-256-T15: when each role was last seen done
+  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds()); // F-256-T15
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
@@ -703,7 +703,7 @@ export class Runtime implements StoreApi {
         ...this.queues().heldSteps(view.graph.nodes, new Date(), { openPrs }).taken,
         ...new Lanes(this.laneDb()).held(),
       ]);
-      const repos = new Set((this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id));
+      const repos = new Set(this.codingRepoIds());
       refs = nextLaneRefs(view.graph.nodes, next, { taken, repos });
       if (!refs.length)
         throw new Error(`No ${next.category} step is ready for an agent${next.repo ? ` in ${next.repo}` : ''}.`);
@@ -1237,7 +1237,7 @@ export class Runtime implements StoreApi {
     this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, own, this.prReviewClass);
     return this.landingTrains.read(
       {
-        allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+        allowlist: this.codingRepoIds,
         solution: async () => {
           const view = await this.liveIndexGraph();
           if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
@@ -1255,7 +1255,7 @@ export class Runtime implements StoreApi {
       repo,
       pr,
       {
-        allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+        allowlist: this.codingRepoIds,
         solution: async () => {
           const view = await this.liveIndexGraph();
           if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
@@ -2452,7 +2452,7 @@ export class Runtime implements StoreApi {
   private stallAuthority?: (() => boolean) & { close(): void };
   private keeperTimer?: NodeJS.Timeout; // F-256-T12, F-256-T16: keepers and researcher, on the base that watches for stalls
   startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000) {
-    const all = keeperTasks(this.laneDb(), this, folders);
+    const all = keeperTasks(this.laneDb(), this, folders, this.codingRepoIds);
     this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && ticks(all), everyMs);
   }
   private watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
@@ -2460,8 +2460,7 @@ export class Runtime implements StoreApi {
   async checkStalls(now = new Date()): Promise<string[]> {
     // F-191-T17: only the active main checks and says stalls; a standby would read the same sources and say them twice.
     if (!(await this.watchesHere())) return [];
-    this.orderDrafts();
-    const db = this.healthDb!;
+    const db = this.laneDb();
     const timeZone = this.scheduleSettings().timeZone;
     const sources = {
       db,
@@ -2470,10 +2469,11 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       queueHealth: () => this.queueHealth(),
+      roles: () => this.roleTimes(),
       updater: () => (this.home ? readUpdaterStatus(this.home) : null),
-      // F-170-T15: the night queues live in the queue state, beside the settings.
+      // F-170-T15: the night queues live beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
-      allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+      allowlist: this.codingRepoIds,
     };
     return checkStalls({
       ledger: (this.stallLedger ??= new StallLedger(db)),

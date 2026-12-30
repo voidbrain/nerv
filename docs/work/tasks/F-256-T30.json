@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T30",
+  "title": "NERV silent for an hour is seen from outside it",
+  "goal": "A stopped NERV, or its stopped stall watch, never looks like a quiet day",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-256-T13. Owner 2026-12-30: \"btw i would always enforce by default\". The stall watch tells the owner when the scheduler or the keepers are late, stuck or not proven, but it runs inside NERV: with NERV down, or that watch stopped, nobody is told",
+    "A look that is not in that program (another base, or a timer of the Mac) says when NERV did no round for an hour; it reads one time and starts nothing",
+    "Its own last run is seen in the roles table, so the two watch each other",
+    "Failing tests first, with an invented silent NERV"
+  ],
+  "dependsOn": [
+    "F-256-T15"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  }
+}

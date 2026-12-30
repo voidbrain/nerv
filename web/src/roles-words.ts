@@ -1,5 +1,5 @@
-import type { Doer } from '../../src/keeper-duties.ts';
-import type { RoleState } from '../../src/role-times.ts';
+import type { Doer, Enforcement, Reach, Rhythm } from '../../src/keeper-duties.ts';
+import type { RoleState, RunResult } from '../../src/role-times.ts';
 
 /** F-256-T15: the words of the Summary's Roles section (roles-map.ts); what a role does is in src/keeper-duties.ts. */
 export interface RolesWords {
@@ -7,21 +7,36 @@ export interface RolesWords {
   loading: string;
   failed: string;
   allFilled: string;
-  notFilled: string;
   role: string;
   does: string;
+  reach: string;
+  reachHint: string;
+  reaches: Record<Reach, string>;
+  outside: string;
+  when: string;
+  whenHint: string;
+  rhythms: Record<Rhythm, string>;
+  enforced: string;
+  enforcedHint: string;
+  enforcements: Record<Enforcement, string>;
+  /** What holds it; {by} is the check. */
+  heldBy: string;
   who: string;
   nobody: string;
   state: string;
   stateHint: string;
   states: Record<RoleState, string>;
-  since: string;
   last: string;
   lastHint: string;
+  /** What the last run brought; {n} is how many it found. */
+  results: Record<RunResult, string>;
+  since: string;
+  read: string;
+  next: string;
+  nextHint: string;
+  atEvent: string;
   minutes: string;
   noTime: string;
-  byTest: string;
-  notRead: string;
   step: string;
   stepHint: string;
   openStep: string;
@@ -41,30 +56,63 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     loading: 'Reading when each role was last done…',
     failed: 'When each role was last done could not be read.',
     allFilled: 'Every role is filled, and was seen done in its time.',
-    notFilled: 'Roles not filled: {n} of {all}.',
     role: 'Role',
-    does: 'What it does',
+    does: 'What it does:',
+    reach: 'Reach',
+    reachHint: 'One for everything, or one for each project, machine or change',
+    reaches: { solution: 'All projects', project: 'Each project', machine: 'Each machine', change: 'Each change' },
+    outside: 'With what belongs to no project:',
+    when: 'When',
+    whenHint: 'What starts it, or how often it acts',
+    rhythms: {
+      event: 'At an event',
+      continuous: 'All the time',
+      hourly: 'Every hour',
+      nightly: 'Every night',
+      daily: 'Every day',
+      weekly: 'Every week',
+      monthly: 'Every month',
+    },
+    enforced: 'Enforced',
+    enforcedHint: 'Whether work stops without it, or a miss becomes a finding with its date',
+    enforcements: { open: 'Not built', refused: 'Refused without it', late: 'Late is a finding', no: 'Not yet' },
+    heldBy: 'What refuses:',
     who: 'Who does it',
     nobody: 'Nobody yet',
     state: 'State',
-    stateHint: 'Filled only when somebody does it, nothing of it is missing, and it was seen done in its time',
+    stateHint: 'Filled only when somebody does it, nothing of it is missing, and what it did was seen in its time',
     states: {
       open: 'Open',
-      failed: 'Failed',
-      off: 'Switched off',
       part: 'Part open',
+      failed: 'Failed',
+      stuck: 'Stuck',
+      partly: 'Partly',
+      unproven: 'Not proven',
+      off: 'Switched off',
       unknown: 'Not known',
       late: 'Late',
       filled: 'Filled',
     },
-    since: '{state} since {when}',
-    last: 'Last done',
-    lastHint: 'When NERV last saw it done',
+    last: 'Last run',
+    lastHint: 'The last sign of it. It counts by what it left, not by its own start or end',
+    results: {
+      done: 'done',
+      found: 'found {n}',
+      failed: 'failed',
+      stuck: 'stuck',
+      partly: 'partly',
+      late: 'late',
+      unproven: 'not proven',
+      off: 'switched off',
+    },
+    since: 'since {when}',
+    read: 'projects read: {n} of {all}',
+    next: 'Next run',
+    nextHint: 'Its next start, for what has a time',
+    atEvent: 'At an event',
     minutes: '{n} min ago',
     noTime: 'Not known',
-    byTest: 'Tested at every change',
-    notRead: 'projects not read: {n}',
-    step: 'Next',
+    step: 'Step',
     stepHint: 'The step that will fill the role, or the part of it that is missing',
     openStep: 'Open the step',
     never: 'Never:',
@@ -90,30 +138,73 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     loading: 'Leggo quando ogni ruolo è stato svolto l’ultima volta…',
     failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
     allFilled: 'Ogni ruolo è coperto, ed è stato visto svolto in tempo.',
-    notFilled: 'Ruoli non coperti: {n} su {all}.',
     role: 'Ruolo',
-    does: 'Che cosa fa',
+    does: 'Che cosa fa:',
+    reach: 'Raggio',
+    reachHint: 'Uno per tutto, o uno per ogni progetto, macchina o modifica',
+    reaches: {
+      solution: 'Tutti i progetti',
+      project: 'Ogni progetto',
+      machine: 'Ogni macchina',
+      change: 'Ogni modifica',
+    },
+    outside: 'Con quello che non è di nessun progetto:',
+    when: 'Quando',
+    whenHint: 'Che cosa lo fa partire, o ogni quanto agisce',
+    rhythms: {
+      event: 'A un evento',
+      continuous: 'Sempre',
+      hourly: 'Ogni ora',
+      nightly: 'Ogni notte',
+      daily: 'Ogni giorno',
+      weekly: 'Ogni settimana',
+      monthly: 'Ogni mese',
+    },
+    enforced: 'Obbligato',
+    enforcedHint: 'Se senza il lavoro si ferma, o se un ritardo diventa un rilievo con la sua data',
+    enforcements: {
+      open: 'Da costruire',
+      refused: 'Senza non si va avanti',
+      late: 'Il ritardo è un rilievo',
+      no: 'Non ancora',
+    },
+    heldBy: 'Che cosa rifiuta:',
     who: 'Chi lo fa',
     nobody: 'Ancora nessuno',
     state: 'Stato',
     stateHint: 'Coperto solo se qualcuno lo fa, non ne manca una parte ed è stato visto svolto in tempo',
     states: {
       open: 'Aperto',
-      failed: 'Non riuscito',
-      off: 'Spento',
       part: 'Aperto in parte',
+      failed: 'Non riuscito',
+      stuck: 'Bloccato',
+      partly: 'In parte',
+      unproven: 'Non provato',
+      off: 'Spento',
       unknown: 'Non noto',
       late: 'In ritardo',
       filled: 'Coperto',
     },
-    since: '{state} dal giorno {when}',
     last: 'Ultima volta',
-    lastHint: 'Quando NERV l’ha visto svolto l’ultima volta',
+    lastHint: 'L’ultimo segno. Vale quello che ha lasciato, non il suo avvio o la sua fine',
+    results: {
+      done: 'fatto',
+      found: 'trovati {n}',
+      failed: 'non riuscito',
+      stuck: 'bloccato',
+      partly: 'in parte',
+      late: 'in ritardo',
+      unproven: 'non provato',
+      off: 'spento',
+    },
+    since: 'dal giorno {when}',
+    read: 'progetti letti: {n} su {all}',
+    next: 'Prossima volta',
+    nextHint: 'Il prossimo avvio, per quello che ha un’ora',
+    atEvent: 'A un evento',
     minutes: '{n} min fa',
     noTime: 'Non noto',
-    byTest: 'Provato a ogni modifica',
-    notRead: 'progetti non letti: {n}',
-    step: 'Prossimo',
+    step: 'Passo',
     stepHint: 'Il passo che coprirà il ruolo, o la parte che manca',
     openStep: 'Apri il passo',
     never: 'Mai:',

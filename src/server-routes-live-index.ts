@@ -100,12 +100,12 @@ export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
   } else if (req.method === 'GET' && path === '/api/live-index/roles') {
     // F-256-T15: when each role and duty of src/keeper-duties.ts was last seen done.
     if (url.search) throw new Error('Unknown roles query.');
-    const { roleTimes } = store as { roleTimes?: () => RoleTimes };
+    const { roleTimes } = store as { roleTimes?: () => Promise<RoleTimes> };
     if (!roleTimes) {
       reply(404, { error: 'The times of the roles are unavailable.' });
       return true;
     }
-    reply(200, roleTimes());
+    reply(200, await roleTimes());
   } else if (req.method === 'GET' && path === '/api/live-index/plan') {
     // F-256-T17: the planner's newest proposals; null before its first round.
     if (url.search) throw new Error('Unknown plan query.');

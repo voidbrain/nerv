@@ -14,6 +14,7 @@ import { dayMessage, TELL_FROM_MINUTES } from './keeper-day.ts';
 import { KeeperRepairs, type Pending } from './keeper-repair.ts';
 import { KeeperStore } from './keeper.ts';
 import type { LiveIndexGraphView, WorkGraphNode } from './live-index.ts';
+import type { Ask } from './model.ts';
 import type { NoticeLevel } from './notice-level.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { LOOKED_FOR, SolutionLook, solutionReaders, type SolutionReaders } from './solution-look.ts';
@@ -154,7 +155,7 @@ export function keeperRoundOf(
     home?: string | undefined;
     liveIndexGraph(): Promise<LiveIndexGraphView>;
     scheduleSettings(): { timeZone: string };
-    askLocal: Reader;
+    askModel(ask: Ask): ReturnType<Reader>;
     notice(message: string, way: { level: NoticeLevel }): Promise<void>;
   },
   { clones = CLONES, gh = ghLater }: { clones?: string; gh?: GhRun } = {},
@@ -166,7 +167,7 @@ export function keeperRoundOf(
       return view.state === 'ready' ? { nodes: view.graph.nodes, projects: view.graph.repos.map((r) => r.id) } : null;
     },
     proof: (repo, proof) => proofOnMain(clones, repo, proof),
-    read: nerv.askLocal,
+    read: (ask) => nerv.askModel({ ...ask, privacy: 'local-only', route: 'local', think: false }),
     merged: async (repo, pr) =>
       (
         await gh(['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', 'state', '--jq', '.state'])
