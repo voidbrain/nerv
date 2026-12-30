@@ -11,7 +11,8 @@
     "2026-12-30, tools/merge-when-green.mjs asks the same over POST /api/landing/may-merge (this machine only), once NERV takes Harness 18.2.0 and sets landing.mergeCheck (F-191-T26). Until then a lander started by hand does not ask. Tests: test/review-gate.test.ts, test/auto-land.test.ts, test/queue-land.test.ts.",
     "2026-12-30, A pull request that waits for the owner's answer (src/owner-answer.ts) does not land on a model's approval, only on his answer or his card for that commit; records alone land.",
     "2026-12-30, a lander that starts by itself takes only what the owner's account opened, and nothing of project-harness, unless his own card approved that commit",
-    "2026-12-30, after a second review of the joined branch: stricter than the owner's answer F-241-T04, under his later \"i would always enforce by default\": only docs/work and docs/archive land unread. Every other page, a rule file and a lockfile need an approval of their newest commit. What waits for the owner is asked before every approval; the one exception is a records-only change that writes his own answer to that step. Tests: test/review-class.test.ts, test/review-gate.test.ts."
+    "2026-12-30, after a second review of the joined branch: stricter than the owner's answer F-241-T04, under his later \"i would always enforce by default\": only docs/work and docs/archive land unread. Every other page, a rule file and a lockfile need an approval of their newest commit. What waits for the owner is asked before every approval; his answer is his card on that commit. Tests: test/review-class.test.ts, test/review-gate.test.ts.",
+    "2026-12-30, a change of records alone that closes, answers or removes an open step of the owner, whatever its branch or title says, waits for his card on that commit like any other. Test: test/review-gate.test.ts."
   ],
   "dependsOn": [
     "F-241-T01",
