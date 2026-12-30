@@ -17,7 +17,9 @@
     "web/src/coding-jobs-card.ts",
     "web/src/workshop-chat.ts",
     "web/src/i18n.ts",
-    "test/**"
+    "test/action-feedback.test.ts",
+    "test/coding-jobs-card.browser.mjs",
+    "test/workshop-chat.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"

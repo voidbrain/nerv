@@ -66,6 +66,16 @@ export function validateState(value) {
   }
   return value;
 }
+/** Why an agent may not take this step, or '': the order never skips what the owner decides or does (F-173-T26). */
+export const notYours = (task) =>
+  task.effort?.ownerKind || task.runner === 'owner'
+    ? `waits for the owner${task.effort?.ownerKind ? ` (${task.effort.ownerKind})` : ''}: no agent claims it`
+    : '';
+/** Everybody needs the next number and the generated views, so a claim on them is short. */
+const shortHold = (resources, minutes) => {
+  const shared = resources.find((r) => /^(?:contract:backlog-ids|generated:backlog-views)$/.test(r));
+  if (shared && minutes > 30) throw Error(`${shared} is held at most 30 minutes: renew, or release it after the push`);
+};
 export function transition(input, operation, request, now = Date.now()) {
   const state = structuredClone(validateState(input)),
     old = state.claims.find((c) => c.task === request.task);
@@ -84,6 +94,7 @@ export function transition(input, operation, request, now = Date.now()) {
     )
       throw Error('Invalid acquisition');
     request.resources.forEach(resource);
+    shortHold(request.resources, request.minutes);
     const held = (list) => list.filter((r) => r !== PLACEHOLDER_RESOURCE);
     for (const c of state.claims.filter((c) => c.state === 'active'))
       if (c.task === request.task || held(c.resources).some((a) => held(request.resources).some((b) => overlaps(a, b))))
@@ -135,6 +146,7 @@ export function transition(input, operation, request, now = Date.now()) {
   if (operation === 'renew') {
     if (!Number.isInteger(request.minutes) || request.minutes < 1 || request.minutes > 120)
       throw Error('Invalid lease duration');
+    shortHold(old.resources, request.minutes);
     old.expires = now + request.minutes * 60000;
     return { state, claim: old };
   }
@@ -293,6 +305,7 @@ if (isMain()) {
         throw Error(
           "The state of the step's PR cannot be read (gh), so the step is not claimed; retry when gh answers",
         );
+      if (task && notYours(task)) throw Error(`${task.id} ${notYours(task)}`);
       if (!task || !readyToClaim(task, catalog.tasks, Date.now(), prState))
         throw Error('Task is not ready, prerequisites remain, or its notBefore date has not come');
       // F-125-T03: a record kept as JSON is read in its rendered Markdown form, its hold and verification included.

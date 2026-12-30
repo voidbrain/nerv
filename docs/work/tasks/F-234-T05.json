@@ -41,5 +41,8 @@
       "note": "what is left for the owner"
     }
   ],
-  "ownerLink": "docs/design/F-234-T01.md#7-owner-questions-in-plain-words"
+  "ownerLink": "docs/design/F-234-T01.md#7-owner-questions-in-plain-words",
+  "areas": [
+    "assistant-skills"
+  ]
 }

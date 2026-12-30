@@ -21,16 +21,13 @@
   "acceptance": [
     "Found by a fresh reader, 2026-12-30: a database error while the researcher writes why a round failed leaves the run open, and the next start runs it again",
     "A run that began and has no end is closed as failed at the next start, with what is known of its use, and is not run again for that time",
-    "Failing test first: the database refuses the write of the end"
+    "Failing test first: the database refuses the write of the end",
+    "2026-12-30, read against main: built: a run that NERV's stop cut off has failed at the next start and is not run again (src/schedules.ts, test/researcher.test.ts); left: the process that could not write the end runs the round again at each of its looks (seen with a database that refuses every write of a round: three looks ran it three times), and, by reading, what the round used is not kept"
   ],
   "dependsOn": [
     "F-256-T16"
   ],
-  "resources": [
-    "src/researcher.ts",
-    "src/research-state.ts",
-    "test/**"
-  ],
+  "resources": ["src/researcher.ts", "test/researcher.test.ts"],
   "category": "code",
   "effort": {
     "size": "small",

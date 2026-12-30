@@ -28,4 +28,3 @@ Read before you fill or run a queue or batch, or hand over a task. Moved from [p
   - anything the incoming agent must leave untouched (for example a live service install folder, the owner's tokens or a primary checkout).
 - **Repository rules win.** The incoming agent reads each repository's `AGENTS.md` and session-start procedure before its first task there; those rules win over the queue file's general rules.
 - **Confirm takeover.** The incoming agent confirms the takeover in the queue file before starting.
-- **One agent per queue.** One agent runs a queue at a time; two agents do not work on the same repository's batch.

@@ -34,6 +34,8 @@ export interface RuntimeInstrumentalityHost {
   ): Promise<ChatReply>;
   routes(): Promise<{ routes?: { local: RouteHealth; cloud: RouteHealth } }>;
   warmModel(moment: string): Promise<void>;
+  /** B-537-T04: the main base's name when it is another one; the brief, watch and Instrumentality then do not run. */
+  alone(): Promise<{ alone?: string }>;
 }
 
 /**
@@ -170,7 +172,7 @@ export class RuntimeInstrumentality {
       busy = true;
       try {
         const b = schedule();
-        if (!b) return;
+        if (!b || (await this.host.alone()).alone) return;
         const now = new Date();
         // F-144-T03: the owner often answers the brief, so the local model is loaded shortly before it goes out.
         const soon = briefDue(new Date(now.getTime() + BRIEF_WARM_LEAD_MS), b.timeZone, b.at, undefined);
@@ -249,6 +251,7 @@ export class RuntimeInstrumentality {
   }
 
   private async runWatch(): Promise<ChatReply | null> {
+    if ((await this.host.alone()).alone) return null;
     if (!this.watchRecovered) {
       await this.host.nervous.call('watch.recover');
       this.watchRecovered = true;
@@ -310,7 +313,7 @@ export class RuntimeInstrumentality {
       busy = true;
       try {
         const { mode, timeZone } = schedule();
-        if (!mode) return;
+        if (!mode || (await this.host.alone()).alone) return;
         const now = clock();
         const last = (
           (await this.host.nervous.call('memory.episodes', { limit: 1 })) as { created: string; until: string }[]

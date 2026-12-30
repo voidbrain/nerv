@@ -1,7 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
-import { DEFAULT_JOBS_PER_REPO, type JobWait } from './job-rules.ts';
+import { DEFAULT_JOBS_PER_REPO, type JobWait, type StillDraft } from './job-rules.ts';
 import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
@@ -27,9 +27,14 @@ export const OPEN_PR_LIMIT = 10;
 
 /** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
 export const DRAFT_PR_CAP = 10;
+/** F-185-T48: the drafts of a repository in all, those that cannot move too: jobs that all end red do not go on for ever. */
+export const DRAFTS_IN_ALL = 30;
 
-/** A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts (none when absent); or why it cannot be read. */
-export type OpenPrCount = { open: number; drafts?: number } | { open: null; why: string };
+/**
+ * A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts that still move (none when absent),
+ * `still` names the other drafts; or why it cannot be read.
+ */
+export type OpenPrCount = { open: number; drafts?: number; still?: StillDraft[] } | { open: null; why: string };
 
 /**
  * F-185-T11: the queue waits for merging to catch up (`open` ready PRs above `limit`), for a count it cannot read, or
@@ -42,6 +47,9 @@ export interface PrWait {
   why?: string;
   drafts?: number;
   draftCap?: number;
+  /** The drafts that cannot move: `drafts` leaves them out, or counts them too (`all`). */
+  still?: StillDraft[];
+  all?: true;
 }
 
 /** The wait the count asks for, or null when the queue may take the step. */
@@ -49,19 +57,13 @@ export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT):
   if (count.open === null) return { repo, open: null, limit, why: count.why };
   if (count.open > limit) return { repo, open: count.open, limit };
   const drafts = count.drafts ?? 0;
-  return drafts >= DRAFT_PR_CAP ? { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP } : null;
-}
-
-/** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
-export function prWaitText(
-  w: PrWait,
-  name: string,
-  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
-): string {
-  if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
-  const [text, n, limit] =
-    w.draftCap !== undefined ? [words.rvPrWaitDrafts, w.drafts ?? 0, w.draftCap] : [words.rvPrWait, w.open, w.limit];
-  return text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));
+  const all = drafts + (count.still?.length ?? 0);
+  if (drafts < DRAFT_PR_CAP)
+    return all < DRAFTS_IN_ALL
+      ? null
+      : { repo, open: count.open, limit, drafts: all, draftCap: DRAFTS_IN_ALL, still: count.still, all: true };
+  const still = count.still ? { still: count.still } : {};
+  return { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP, ...still };
 }
 
 /**
@@ -366,19 +368,6 @@ export function batchBudget(hoursDone: readonly number[]): BatchBudget {
   const mid = sorted.length >> 1;
   const hours = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
   return { hours: Math.round(hours * 100) / 100, batches };
-}
-
-/** F-185-T17: the budget and its basis in the page's words, the queue by `name`. */
-export function batchBudgetText(
-  b: BatchBudget,
-  name: string,
-  words: { tlBudget: string; tlBudgetDefault: string; decimalMark: string },
-): string {
-  const num = (h: number) => String(Math.round(h * 100) / 100).replace('.', words.decimalMark);
-  return (b.batches.length ? words.tlBudget : words.tlBudgetDefault)
-    .replace('{queue}', name)
-    .replace('{h}', num(b.hours))
-    .replace('{list}', b.batches.map(num).join('; '));
 }
 
 /** F-185-T23: a step's agent hours for the batch cap, as planned (F-258-T10); one hour when it has no estimate. */

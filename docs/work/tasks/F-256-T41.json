@@ -31,7 +31,15 @@
     "src/repair-push.ts",
     "src/keeper-repair.ts",
     "src/keeper-day.ts",
-    "test/**"
+    "src/finding-answers.ts",
+    "src/executors.ts",
+    "src/home-view.ts",
+    "src/nervous-process.ts",
+    "src/rpc.ts",
+    "src/rpc-schemas-owner.ts",
+    "test/repair-stops.test.ts",
+    "test/mcp.test.ts",
+    "test/misato-system-room.test.ts"
   ],
   "category": "code",
   "effort": {

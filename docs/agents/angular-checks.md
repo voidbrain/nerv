@@ -9,6 +9,24 @@ The other half of [Angular conventions](angular.md); the rules here are as bindi
 - Every new item checks the catalogue, and the count of non-Bricks items only goes down (F-178-T11, owner 2026-12-11). `test/bricks-first.test.ts` finds a hand-built tablist, switch, dialog, disclosure, combobox, sortable list, drawing and a native select, input, textarea, button or table in `web/src`; each is an `- interim:` line in `docs/work/records/F-178.md`, and `docs/bricks-interims.json` holds the count. The test fails when the list is longer than `count` (use the Bricks part; a new interim needs an owner decision quoted on its line) and when it is shorter and `count` was not lowered in the same change. Every Queue A batch carries at least one interim replacement until the list is empty. <!-- project -->
 - Styles use tokens only (F-173-T16): `check:conventions` reports a literal colour (`#hex`, `rgb()`, `hsl()` and the other colour functions) in a style, template or component file outside `conventions.tokenFiles` (the files that define the tokens, relative to the repository root). Today's cases are listed in `conventions.literalColours`, one file each; a listed file with no literal colour left fails until it is removed, so the list only gets shorter
 
+## Every page
+
+`tools/page-check.mjs` opens each route in the browser suite and fails on what a person sees at once: a part wider than the page, a text that is cut, a control or text under something else (as it is, and with the longest word of each text doubled); a control Tab does not reach, one that works only with the mouse, one where Enter does nothing, a focus that is lost after a press or a page change, a dialog that does not take the focus, close with Escape and give the focus back; a colour token used without a fallback and not declared, a pair of the app's own theme below its contrast; the number of a record or a name of the code in a text. The header of the file shows the one browser test a project writes. It presses every button and link once, so the test runs on invented data, never on a live service.
+
+The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules` compares `routes` with `app.routes.ts` and the files it loads:
+
+```json
+"pageCheck": {
+  "routes": ["/", "/orders", "/orders/7"],
+  "leftOut": [{ "route": "/preview", "reason": "Only the developer opens it." }],
+  "languages": ["en", "it"],
+  "pairs": [{ "text": "--ink", "on": "--paper" }, { "text": "--line", "on": "--paper", "least": 3 }],
+  "except": [{ "fault": "cut", "selector": ".carousel", "reason": "The next card shows its edge." }]
+}
+```
+
+A route with a parameter is listed with a value (`/orders/7` for `orders/:id`). `fault` in `except` is `wider`, `cut`, `covered`, `colours`, `words`, `keyboard` or `view` (an app with one theme; no selector); an exception that nothing needs any more fails. The check does not see a button that takes the press and does nothing with it, a picture of text, a canvas, or whether a page looks like the approved picture: it writes one picture per view to `page-pictures/`, with `index.json`, and CI keeps them as the artifact `page-pictures` for the reviewer of the look.
+
 ## Where the convention checker looks
 
 The convention checker applies default-specific rules to the installed workspace version: standalone at v20+, OnPush at v22+. Install locked dependencies before CI checks; an unknown or cross-major uninstalled range cannot establish a default. Other text checks still run. This heuristic does not replace lint, type checking, accessibility or browser tests. `check:conventions` checks the app in `src/`, or in the folders `.harness.json` names in `conventions.sourceDirs` (each an existing folder inside the repository; one with no app files is reported) when the app lives elsewhere, such as `apps/client/src`. An app outside those folders is not checked at all, so the check passing says nothing about it. An unused export is reported unless it is public API: what the files `package.json` names in `exports` and `types` export, in a package that is not `private`, and what the files `conventions.publicEntries` lists (for example `["src/index.ts"]`) export, with everything they re-export (`export *`, `export { … } from`).

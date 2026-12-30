@@ -29,4 +29,4 @@ Projects may adopt `coverage.enforce: true` with a justified `coverage.drop` tol
 
 ## Periodic reviews
 
-Every periodic procedure the project runs, its own pages included, is declared this way (the template's own reviews stay opt-in), so it comes due; `check:freshness` names a project page under `docs/agents/` that states a run interval without a declaration (F-131). Opt in via `reviews.<name>.days` in `.harness.json` (for example `token`, `architecture`, or `skills`, plus optional `dir` and `doc`) so `check:freshness` warns when `<YYYY-MM-DD>.md` in `docs/reviews/<name>/` (or `docs/reviews/<YYYY-MM-DD>-<name>.md`) is missing or stale.
+Every periodic procedure the project runs, its own pages included, is declared this way (the template declares `token`, `architecture` and `skills`), so it comes due; `check:freshness` names a project page under `docs/agents/` that states a run interval without a declaration (F-131). Set `reviews.<name>.days` in `.harness.json` (optional `dir` and `doc`) so `check:freshness` warns when `<YYYY-MM-DD>.md` in `docs/reviews/<name>/` (or `docs/reviews/<YYYY-MM-DD>-<name>.md`) is missing or stale.

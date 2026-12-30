@@ -4,7 +4,7 @@
   "parent": "F-142",
   "title": "Taint rules for text read from an image",
   "goal": "Text inside an image can never steer NERV",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
@@ -17,7 +17,8 @@
     "2026-12-30, after the third read: an answer held back on Telegram or for another base is left out of that conversation, so the next questions are answered as usual; an answer about a picture sent on Telegram is sent by this base's own bot also while another base is the main one; the mark is written with the request; the fixed line names the answer and says why; a plan's question asks too. Evidence, each failing before the code: test/chat-picture-turn.test.ts, test/kept-telegram.test.ts, test/plan-cards.test.ts, test/worker-approval-once.test.ts (unchanged)",
     "2026-12-30, after NERV's own review: the result of an action that another base asked for follows its request also when it had waited on a card (src/picture-blanks.ts); no question sent as Local is put to a judge on another base, with or without a picture, and the card, the Models page and the decision pages say so (src/cloud-judges.ts, web/src/local-means.ts). Evidence, each committed failing before the code: test/kept-copies.test.ts, test/local-question-judges.test.ts, test/local-means-words.test.ts",
     "2026-12-30, after an independent read: the card says why a judge was not asked and, for an action that leaves this computer, that approving it sends what it holds out; it no longer says that the request stays (src/cloud-judges.ts). An action approved on the base that asked, and run here at once, goes back without its words too (src/runtime-peers.ts). Evidence, each failing before the code: test/local-question-judges.test.ts, test/kept-copies.test.ts",
-    "2026-12-30, the Models page and docs/decisions/native-approvals.md name both exceptions to what Local promises: a coding job the owner approves, and an action he approves on another base (web/src/local-means.ts). Evidence, failing before the words: test/local-means-words.test.ts"
+    "2026-12-30, the Models page and docs/decisions/native-approvals.md name both exceptions to what Local promises: a coding job the owner approves, and an action he approves on another base (web/src/local-means.ts). Evidence, failing before the words: test/local-means-words.test.ts",
+    "2026-12-30, verified on main: every item above is in place (src/picture-turn.ts, src/digest-turn.ts, src/kept-here.ts, src/kept-asks.ts, src/cloud-judges.ts, src/picture-blanks.ts, web/src/local-means.ts; docs/security/agentic-threats.md row LLM01 names the picture path) and its tests run green. Closed. Nothing is left to check."
   ],
   "dependsOn": [
     "F-142-T03"
@@ -68,7 +69,7 @@
   "effort": {
     "size": "small",
     "estimate": "1 h agent",
-    "basis": "Estimated 2026-11-26, checked 2026-12-30 after the design, unchanged: the local and tainted marks and their filters exist, the picture turn has no tools; the work is the join, its regressions and the threat page. Not a measurement.",
+    "basis": "Estimated 2026-11-26, checked 2026-12-30 after the design, unchanged: the local and tainted marks and their filters exist, the picture turn has no tools; the work is the join, its regressions and the threat page. Not a measurement. Closed 2026-12-30. No actual: verification only, no time measured.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 1,
@@ -83,6 +84,14 @@
     {
       "pr": 3111,
       "note": "recorded"
+    },
+    {
+      "pr": 3181,
+      "note": "opened by NERV from coding/f-142-t04-5002ed3e"
+    },
+    {
+      "pr": 3193,
+      "note": "built"
     }
   ],
   "areas": [

@@ -29,7 +29,8 @@
   ],
   "resources": [
     "src/watch-rounds.ts",
-    "test/**"
+    "src/lander.ts",
+    "test/role-timers.test.ts"
   ],
   "category": "code",
   "effort": {

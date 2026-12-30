@@ -76,7 +76,11 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
     throw new Error(`${path} on main is missing or is not JSON.`);
   };
   const shared = await json(SHARED);
-  await json(OWN); // missing or broken: said, not counted as no answers
+  // Missing or broken: said, not counted as no answers. `notRunning`: the harness answers with a check that does not run
+  // in this project yet, by the step that will run it; that is open, never checked.
+  const waits = ((await json(OWN))['notRunning'] ?? {}) as Record<string, string>;
+  const here = (id: string, a: RuleAnswer | undefined) =>
+    behindOf(Object.hasOwn(waits, id) ? { by: 'open', step: waits[id] } : a);
   const paths = (await git('ls-tree', '-r', '-z', '--name-only', commit)).split('\0');
   const stamp = paths.includes('.harness.json') ? await json('.harness.json') : {};
   const cfg = stamp['rules'] as { agents?: string; procedures?: string[] } | undefined;
@@ -113,7 +117,7 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
         if (tool && paths.includes(tool) && (await show(tool)).includes(p)) continue;
         lasting.push(p);
       }
-      procedures = count(procedureAnswers(root, lasting).list.map((l) => behindOf(l.entry)));
+      procedures = count(procedureAnswers(root, lasting).list.map((l) => here(l.id, l.entry)));
     }
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -122,7 +126,7 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
   // A rule written in two pages is one rule, as the tool counts it.
   const rules = [...new Map([...list].reverse().map((r) => [r.id, r])).values()]
     .reverse()
-    .map(({ id, file, rule, entry }): RuleLine => ({ id, file, rule, ...behindOf(entry) }));
+    .map(({ id, file, rule, entry }): RuleLine => ({ id, file, rule, ...here(id, entry) }));
   return {
     commit,
     counts: count(rules),

@@ -1,8 +1,9 @@
 // F-173-T23: what stands behind each instruction of a procedure page (docs/agents, docs/backlog, docs/BACKLOG-RULES.md).
 // Copied from the project harness `core/tools/`. An instruction is a paragraph, a list item or a table row. Its answer is
 // under "procedures" in tools/rules-enforced.json (the harness's pages) or docs/rules-enforced.json (the project's own):
-// check (the tool that refuses a breach), judgement (who decides), text (no instruction, and why), or open (a script
-// could refuse it, none does): "openProcedures" counts those and only goes down. `check:rules` runs this.
+// check (the tool that refuses a breach; for a part, `rest` says what is left to judge, as "whether …", and `who` judges
+// it: these files are public, so it says nothing about the check), judgement (who decides), text (no instruction, and
+// why), or open (a script could refuse it, none does): "openProcedures" counts those and only goes down. `check:rules` runs this.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -76,6 +77,16 @@ export function procedureAnswers(root, pages, { before, beforeShared, isNew = ()
       const said = own[id] && shared[id]?.by;
       if (said && said !== 'text' && entry.by !== 'check' && entry.by !== said)
         say(`the harness answers "${said}" for this instruction, and only a check may replace that:`);
+      const part = entry.rest !== undefined || (entry.by === 'check' && entry.who !== undefined);
+      if (part && !(words(entry.rest, 3) && words(entry.who, 2)))
+        say('its check sees a part, and it names no rest, or nobody who judges it (rest, who):');
+      else if (
+        part &&
+        !(/^whether /.test(entry.rest) && !/;|not (?:seen|asked)|only warns|are skipped/.test(entry.rest))
+      )
+        say('a rest says what somebody judges, as "whether …", and nothing about the check:');
+      if (part && own[id] && shared[id]?.by === 'check' && !shared[id].rest)
+        say('the harness checks this instruction in full, and here only a part is left:');
       if (entry.by === 'check') {
         // the harness's answers name its own tools, proven there; a project may not have the tool's part of the stack
         if (own[id] && !(entry.check && existsSync(join(root, entry.check))))
@@ -110,13 +121,14 @@ export function procedureAnswers(root, pages, { before, beforeShared, isNew = ()
   const brought = list.filter((l) => !own[l.id] && l.entry?.by === 'open' && isNew(l.file)).length;
   if (beforeShared && (template.openProcedures ?? 0) > (beforeShared.openProcedures ?? 0) + brought)
     problems.push(`tools/rules-enforced.json: "openProcedures" rose to ${template.openProcedures}: it only goes down`);
-  const count = (by) => list.filter((l) => l.entry?.by === by).length;
+  const count = (by, rest = false) => list.filter((l) => l.entry?.by === by && !!l.entry.rest === rest).length;
   return {
     problems,
     list,
     count: {
       instructions: seen.size,
       check: count('check'),
+      part: count('check', true),
       judgement: count('judgement'),
       open: count('open'),
       text: count('text'),

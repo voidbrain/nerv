@@ -14,8 +14,7 @@
     "F-130-T07"
   ],
   "resources": [
-    "web/src/**",
-    "test/**",
+    "test/b147-short-eva-action.test.ts",
     "docs/work/records/B-147.md",
     "generated:backlog-views"
   ],

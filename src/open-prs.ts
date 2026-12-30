@@ -5,6 +5,7 @@
 import { githubLimit, refusedForLimit } from './github-limit.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
+import type { StillDraft } from './job-rules.ts';
 import type { OpenPrCount } from './queues.ts';
 
 export const ghList = (args: string[], timeout = 20_000): string =>
@@ -34,15 +35,22 @@ function failed(e: unknown): OpenPrCount {
   return { open: null, why: `gh failed: ${first.slice(0, 200)}` };
 }
 
-/** The open PRs of voidbrain/`repo`, or why they cannot be counted. */
-export function countOpenPrs(repo: string, run: (args: string[]) => string = ghList): OpenPrCount {
+/** F-185-T48: who has to act on each pull request that cannot become ready by itself (src/still-drafts.ts). */
+type Still = ReadonlyMap<number, StillDraft['who']>;
+
+/** The open PRs of voidbrain/`repo`, or why they cannot be counted; the drafts in `still` are named, not counted. */
+export function countOpenPrs(
+  repo: string,
+  run: (args: string[]) => string = ghList,
+  still: Still = new Map(),
+): OpenPrCount {
   let out: string;
   try {
     out = run(listArgs(repo));
   } catch (e) {
     return failed(e);
   }
-  return parsed(out);
+  return parsed(out, still);
 }
 
 let badJsonLogged = false;
@@ -82,11 +90,11 @@ const ghLater = (args: string[]): Promise<string> =>
   );
 
 /** F-185-T12: the same count without blocking the service while gh runs. */
-export function countOpenPrsLater(repo: string): Promise<OpenPrCount> {
+export function countOpenPrsLater(repo: string, still: Still = new Map()): Promise<OpenPrCount> {
   return new Promise((done) =>
     execFile('gh', listArgs(repo), { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 }, (e, out, stderr) => {
       if (e && refusedForLimit({ stderr })) githubLimit.refuse();
-      done(e ? failed(Object.assign(e, { stderr })) : parsed(out));
+      done(e ? failed(Object.assign(e, { stderr })) : parsed(out, still));
     }),
   );
 }
@@ -107,7 +115,7 @@ export class OpenPrCounts {
     count: (repo: string) => Promise<OpenPrCount> = countOpenPrsLater,
     maxAgeMs = 60_000,
     now: () => number = Date.now,
-    /** B-516-T16: a count of the caller's own is never held. */
+    /** B-516-T16: a count of the caller's own is never held, unless it says how. */
     spare: () => Promise<boolean> = async () => count !== countOpenPrsLater || githubLimit.spare(),
   ) {
     this.spare = spare;
@@ -134,12 +142,21 @@ export class OpenPrCounts {
   }
 }
 
-function parsed(out: string): OpenPrCount {
+function parsed(out: string, stuck: Still): OpenPrCount {
   try {
     const list: unknown = JSON.parse(out);
     if (Array.isArray(list)) {
-      const drafts = list.filter((p) => (p as { isDraft?: unknown } | null)?.isDraft === true).length;
-      return drafts ? { open: list.length - drafts, drafts } : { open: list.length };
+      const all = (list as ({ number?: number; isDraft?: unknown } | null)[]).filter((p) => p?.isDraft === true);
+      const still = all.flatMap((p) => {
+        const who = stuck.get(p!.number!);
+        return who ? [{ pr: p!.number!, who }] : [];
+      });
+      const drafts = all.length - still.length;
+      return {
+        open: list.length - all.length,
+        ...(drafts ? { drafts } : {}),
+        ...(still.length ? { still } : {}),
+      };
     }
   } catch {
     // An answer that is not JSON falls through to the plain reason.

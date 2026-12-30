@@ -28,7 +28,7 @@
     "A material scope or effort increase goes to the owner"
   ],
   "areas": [
-    "frontend"
+    "ci-and-tests"
   ],
   "acceptance": [
     "test/plan-column-panel.browser.mjs:123 focuses the close X by script and asserts no visible tooltip reads Back. Since Bricks 0.39.0 (F-033-T39, icon-button.ts:36: (focusin) became (keyup)) a bx-icon-button tooltip never shows on script focus, so the assertion passes vacuously.",

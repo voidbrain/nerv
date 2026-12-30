@@ -7,7 +7,12 @@
   "status": "planned",
   "acceptance": [
     "A reviewer in a fresh context, not its author, reads docs/decisions/one-iphone-app.md: the inner view without a way to Bluetooth or position, the one address, the kept sign-in and how it is withdrawn, what the Mosaico may say to the app; verdict on the PR",
-    "Each finding is answered in the page before F-130-T55 starts"
+    "Each finding is answered in the page before F-130-T55 starts",
+    "2026-12-30: a first review (#3187, branch coding/f-130-t54-fbcd9246, head 427c76ff25f31b0c3dbab141e7595334a9b47464) has eight findings in a table. The job wrote both findings and answers, so it was no fresh review; an independent reading then found the direction sound and three gaps, below. Closed unmerged: take the table over and answer them in the page, which says who read what",
+    "Before the app shows something it asks NERV, or it does not: one answer in the whole page, with what happens when NERV is silent for ten seconds or the private network is off. If it asks, a forged Bluetooth message shows nothing",
+    "How the app's own code may ask NERV: the sign-in lives in the inner view and nothing is shared, so it needs a second, narrow one (only whether something waits, withdrawn together with the first), or no question at all",
+    "The way for each of these, or that it is open: the page knows it is in the app (a mark in the browser's name); the app empties the view after a withdrawal (it sees NERV refuse); the kept sign-in in the Keychain",
+    "Named for F-130-T55 to T58: what stays on a lost phone until the app opens, a Face ID lock, downloads and file choosers in the view"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "1 h agent",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "agentHours": 1
   },
   "category": "research",
   "prs": [

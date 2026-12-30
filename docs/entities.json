@@ -4753,6 +4753,11 @@
       "name": "ReviewTask",
       "file": "src/review-run.ts",
       "reason": "F-192-T20: what one reading is asked and why it ends without a verdict; the reading in parts and the jobs that start it use the same words, and it is no kept thing of its own"
+    },
+    {
+      "name": "OpenPrCounts",
+      "file": "src/open-prs.ts",
+      "reason": "F-185-T12, T48: the kept count of a project's open pull requests; the runtime holds it and src/still-drafts.ts makes it, one thing used in one way"
     }
   ]
 }

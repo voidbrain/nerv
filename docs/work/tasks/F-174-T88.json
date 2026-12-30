@@ -40,5 +40,8 @@
       "note": "opened by NERV"
     }
   ],
-  "ownerLink": "docs/decisions/coding-language-servers.md"
+  "ownerLink": "docs/decisions/coding-language-servers.md",
+  "areas": [
+    "coding-agents"
+  ]
 }

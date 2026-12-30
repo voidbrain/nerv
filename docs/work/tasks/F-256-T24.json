@@ -26,23 +26,30 @@
     "It reads names and dates only: no content of a repository, no value of a setting. It changes nothing",
     "GitHub not readable, or a right that is missing, says so and is never green; a private name stays in NERV and never goes into a public file",
     "It is a duty in src/keeper-duties.ts, seen in the Roles section; the role then no longer says that nobody looks",
-    "Failing tests first, on invented repositories"
+    "Failing tests first, on invented repositories",
+    "2026-12-30, read against main: built: the look names repositories and settings of no project, each told once, and says when it cannot read (src/solution-look.ts, test/keeper-repair.test.ts); left: the duty in the Roles section, who looks at each setting and when, and the outcome of each repository"
   ],
   "dependsOn": [
     "F-256-T12"
   ],
   "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
+    "src/solution-look.ts",
+    "src/keeper-duties.ts",
+    "src/keeper-roles.ts",
+    "src/keeper-round.ts",
+    "src/role-times.ts",
+    "test/keeper-repair.test.ts",
+    "test/keeper-duties.test.ts",
+    "src/duty-types.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
     "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "basis": "Estimated 2026-12-30. Not a measurement. 2026-12-30, read against main: the look is built, about 1.5 h is left.",
     "reviewed": "2026-12-30",
-    "agentHours": 3
+    "agentHours": 1.5,
+    "estimateAgentHours": 3
   },
   "prs": [
     {

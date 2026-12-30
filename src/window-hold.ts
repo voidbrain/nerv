@@ -33,7 +33,9 @@ export interface WindowHold {
   week?: true;
 }
 export type WindowUse =
-  { state: 'unread'; month?: undefined } | { state: 'free'; month?: true } | ({ state: 'held' } & WindowHold);
+  | { state: 'unread'; month?: undefined }
+  | { state: 'free'; month?: true; week?: true }
+  | ({ state: 'held' } & WindowHold);
 
 type Windowed = { windowMinutes: number | null };
 /** 28 to 31 days. */
@@ -104,10 +106,16 @@ const weekWindow = (windows: AllowanceSnapshot['buckets']) => {
   return (own.length ? own : windows).find((w) => w.windowMinutes === WEEK_MINUTES);
 };
 
+/** F-192-T21: the reading names the week and no other window, one without its share included: the week is all there is. */
+const weekAlone = (provider: string, snapshots: readonly AllowanceSnapshot[]): boolean => {
+  const last = snapshots.find((s) => s.provider === provider);
+  return !!last?.buckets.length && !last.unknown?.length && last.buckets.every((w) => w.windowMinutes === WEEK_MINUTES);
+};
+
 /**
  * The provider's windows that hold its queues at `now` (ms): the five hours or the month (`holdingWindow`), and from
  * F-272-T11 the week, at the same 90%. A window that renewed after its last reading is free. With both full the hold is
- * the week's: it ends later, so one Go on anyway lifts both.
+ * the week's: it ends later, so one Go on anyway lifts both. An account whose reading names the week alone is read by it.
  */
 export function windowUse(provider: Subscription, snapshots: readonly AllowanceSnapshot[], now: number): WindowUse {
   const week = lastWindow(provider, weekWindow, snapshots, now);
@@ -115,6 +123,7 @@ export function windowUse(provider: Subscription, snapshots: readonly AllowanceS
     const { renewed: _, month: __, ...hold } = week;
     return { state: 'held', ...hold, week: true };
   }
+  if (week && weekAlone(provider, snapshots)) return { state: 'free', week: true };
   return shortWindowUse(provider, snapshots, now);
 }
 
