@@ -39,3 +39,14 @@ test('the axe pass opens every main route of web/src/app.ts, and one that is mis
   assert.deepEqual(missing(opened), []);
   assert.deepEqual(missing(opened.filter((r) => r !== '/print')), ['/print']);
 });
+
+test('a check that does not run in NERV yet is named with its open step, which NERV then counts as open', () => {
+  const { notRunning } = JSON.parse(read('docs/rules-enforced.json'));
+  assert.equal(notRunning['1e2fe08b'], 'F-191-T28', 'every page passes the page check');
+  const said = JSON.parse(read('tools/rules-enforced.json'));
+  for (const [id, step] of Object.entries(notRunning)) {
+    assert.equal((said.rules[id] ?? said.procedures[id])?.by, 'check', `${id} is an answer of the harness`);
+    const { status } = JSON.parse(read(`docs/work/tasks/${step}.json`));
+    assert.ok(['planned', 'ready'].includes(status), `${step} is ${status}: take ${id} out, its check runs now`);
+  }
+});
