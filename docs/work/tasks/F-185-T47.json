@@ -47,5 +47,12 @@
       "pr": 3166,
       "note": "opened by NERV from coding/f-185-t47-d1f8b434"
     }
+  ],
+  "relates": [
+    {
+      "step": "coordinator:B-056-T05",
+      "kind": "distinct",
+      "why": "The same rule in two programs: this one is NERV's closing sweep of a queue's batch, the other the Coordinator's daily closing over all projects"
+    }
   ]
 }
