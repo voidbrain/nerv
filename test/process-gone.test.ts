@@ -31,7 +31,7 @@ test('a process that works is not gone, one that ended is, and one with its numb
   assert.equal(processGone([other.pid!, born]), true);
 });
 
-test('a start that cannot be read is no answer, and is asked again; a known one is not asked at every look', async () => {
+test('a start that cannot be read is no answer, and is asked again; a known one is not asked at every look', async (t) => {
   const other = [process.ppid, 1] as const;
   let asked = 0;
   const unread = async () => (asked++, undefined);
@@ -45,4 +45,13 @@ test('a start that cannot be read is no answer, and is asked again; a known one 
   await pause(5);
   for (let n = 0; n < 5; n++) assert.equal(processGone(other, same), false);
   assert.equal(asked, 4);
+  // An answer of long ago is none: the number may have come round since.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 11 * 60_000 });
+  assert.equal(
+    processGone(other, async () => (asked++, HOUR)),
+    null,
+  );
+  await new Promise(setImmediate);
+  assert.equal(processGone(other, same), true);
+  assert.equal(asked, 5);
 });

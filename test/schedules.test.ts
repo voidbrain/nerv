@@ -1,6 +1,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as pause } from 'node:timers/promises';
 import { Schedules, validateSchedule, type RunContext } from '../src/schedules.ts';
 import { beginElsewhere, tickElsewhere } from './fixtures/round-elsewhere.ts';
 import { databaseFile } from './fixtures/database-file.ts';
@@ -266,14 +267,55 @@ test('F-256-T03: a run whose process has ended has failed, is not begun again, a
   assert.deepEqual([s.runs()[0]!.state, s.begin('nerv:round').cut.length], ['failed', 0]);
 });
 
-test('F-256-T03: a round of which nobody can tell whether it goes on is left, and that is said once', (t) => {
+test('F-256-T03: a turn that is due while the system is still asked waits for the answer, and is not lost', async (t) => {
+  const { db, s } = round(t);
+  // Its number belongs to another program now: the first look only asks when that one started.
+  db.exec(`UPDATE schedule_runs SET reason='begun by ${process.ppid} 1'`);
+  const due = at('2027-06-03T06:00:00Z');
+  assert.deepEqual(
+    s.tick(due, ctx).map((d) => d.outcome),
+    ['waiting'],
+  );
+  assert.equal(s.runs().length, 1, 'nothing is written of a turn that waits');
+  let next: string[] = [];
+  for (let n = 0; n < 200 && next[0] !== 'started'; n++) {
+    await pause(100);
+    next = s.tick(new Date(+due + 60_000), ctx).map((d) => d.outcome);
+  }
+  assert.deepEqual(next, ['started']);
+  assert.deepEqual(
+    s.runs().map((r) => [r.slot, r.state]),
+    [
+      ['2027-06-02T06:00:00.000Z', 'failed'],
+      ['2027-06-03T06:00:00.000Z', 'pending'],
+    ],
+  );
+});
+
+test('F-256-T03: a round of which nobody can tell whether it goes on is left, and after an hour that is said once', (t) => {
   const { db } = round(t);
   const said = t.mock.method(console, 'error', () => {});
-  db.exec("UPDATE schedule_runs SET reason='begun by 1 2', created='2020-01-01T00:00:00.000Z'");
-  const s = new Schedules(db, () => null);
-  for (const day of ['03', '04', '05']) s.tick(at(`2027-06-${day}T06:00:00Z`), ctx);
+  t.mock.timers.enable({ apis: ['Date'], now: at('2027-06-03T06:00:00Z') });
+  db.exec("UPDATE schedule_runs SET reason='begun by 1 2'");
+  let gone: boolean | null = null;
+  const s = new Schedules(db, () => gone);
+  const look = (minutes: number) => {
+    t.mock.timers.tick(minutes * 60_000);
+    s.tick(new Date(), ctx);
+    return said.mock.callCount();
+  };
+  assert.equal(look(1), 0);
+  // A long round is asked for again now and then: that is no hour without an answer.
+  gone = false;
+  assert.equal(look(50), 0);
+  gone = null;
+  assert.deepEqual([look(30), look(59), look(2), look(60)], [0, 0, 1, 1]);
+  // Until then a turn that is due waits; after it, it is skipped, and the role shows that it is stuck.
+  assert.deepEqual(
+    s.tick(at('2027-06-04T06:00:00Z'), ctx).map((d) => d.outcome),
+    ['skipped'],
+  );
   assert.equal(s.runs()[0]!.state, 'pending');
-  assert.equal(said.mock.callCount(), 1);
   assert.match(String(said.mock.calls[0]!.arguments[0]), /Round.*cannot be read/);
 });
 
