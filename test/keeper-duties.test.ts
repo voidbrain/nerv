@@ -75,7 +75,7 @@ test('F-256-T15: every role has who does it and how that is seen, or an open ste
 });
 
 test('F-256-T15: the roles of the page and the eight new ones are in the table, and those eight are open', () => {
-  const open = ['estimator', 'researcher', 'lander', 'planner', 'updater', 'machine-keeper'];
+  const open = ['estimator', 'researcher', 'lander', 'planner', 'updater'];
   const reviewers = ['security-reviewer', 'interface-reviewer'];
   const page = ['harness', 'project', 'bricks', 'coordinator', 'scheduler', 'dispatcher', 'project-keeper', 'kaji'];
   const ids = ROLES.map((r) => r.id);

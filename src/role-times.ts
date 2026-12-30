@@ -83,11 +83,16 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
   const old = (at: string, ms: number) => now.getTime() - Date.parse(at) > ms;
   const readings = has('keeper_readings')
     ? (db
-        .prepare(`SELECT project, kind, unread, at, ${hasMain(db) ? 'main' : 'NULL AS main'} FROM keeper_readings`)
+        .prepare(
+          `SELECT project, kind, unread, at, ${hasMain(db) ? 'main' : 'NULL AS main'} FROM keeper_readings WHERE project NOT LIKE '%:%'`,
+        )
         .all() as unknown as ReadingRow[])
     : [];
   const wrong = has('keeper_findings')
-    ? (db.prepare('SELECT project, kind FROM keeper_findings').all() as { project: string; kind: string }[])
+    ? (db.prepare("SELECT project, kind FROM keeper_findings WHERE project NOT LIKE '%:%'").all() as {
+        project: string;
+        kind: string;
+      }[])
     : [];
   const real = (r: ReadingRow) => r.unread === null && r.main !== null && commit(r.project, r.main);
   const next = has('schedules')
@@ -163,6 +168,37 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     };
   };
 
+  /**
+   * A keeper of what is no project (`base:NERV-11`): each reading counts by what it read, which is kept with the same time
+   * (src/keeper-proofs.ts). As old as the one read longest ago.
+   */
+  const own = (prefix: string, schedule: string, within?: number): LastDone => {
+    if (!has('keeper_readings') || !has('keeper_proofs')) return NONE;
+    const like = `${prefix}%`;
+    const rows = db
+      .prepare(
+        'SELECT r.at, r.unread, p.at IS NOT NULL AND p.at >= r.at AS proven FROM keeper_readings r LEFT JOIN keeper_proofs p ON p.project = r.project AND p.kind = r.kind WHERE r.project LIKE ? ORDER BY r.at',
+      )
+      .all(like) as { at: string; unread: string | null; proven: number }[];
+    const hung = has('schedule_runs')
+      ? (db
+          .prepare("SELECT created FROM schedule_runs WHERE schedule_id = ? AND state = 'pending' AND created < ?")
+          .get(schedule, iso(now.getTime() - STUCK_MS)) as { created: string } | undefined)
+      : undefined;
+    const at = rows[0]?.at ?? null;
+    if (hung) return { ...NONE, at, result: 'stuck', since: hung.created };
+    if (!at) return NONE;
+    const unread = rows.filter((r) => r.unread !== null).length;
+    const found = Number(
+      db.prepare('SELECT count(*) AS n FROM keeper_findings WHERE project LIKE ?').get(like)?.['n'] ?? 0,
+    );
+    const late = within !== undefined && old(at, within * HOUR);
+    const unproven = rows.some((r) => r.unread === null && !r.proven);
+    const result = late ? 'late' : unproven ? 'unproven' : unread ? 'partly' : found ? 'found' : 'done';
+    const since = late ? iso(Date.parse(at) + within * HOUR) : at;
+    return { ...NONE, at, result, read: rows.length - unread, unread, found, since };
+  };
+
   /** NERV's own checks on main: the CI run of the last commit is what shows them. */
   const checks = (): LastDone => {
     const ci = look('main-ci', OWN_PROJECT);
@@ -172,6 +208,7 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
   const records: Record<Extract<Evidence, { record: string }>['record'], (within?: number) => LastDone> = {
     looks: (within) => ({ ...look(null, null, within), next }),
     schedules: scheduler,
+    machines: (within) => own('base:', 'nerv:machine-keeper', within),
     // The commit NERV found on the job's branch, and the files it changes.
     'coding-runs': () =>
       ended('coding_runs', "result = 'stopped'", "result = 'failed'", 'head IS NOT NULL AND files_changed > 0'),

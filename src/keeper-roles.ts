@@ -494,15 +494,26 @@ export const ROLES: readonly ProjectRole[] = [
       },
     },
     outside: {
-      en: 'To build: it looks at the whole machine, whatever project fills it',
-      it: 'Da costruire: guarda tutta la macchina, qualunque progetto la occupi',
+      en: 'It looks at the whole machine, whatever project fills it',
+      it: 'Guarda tutta la macchina, qualunque progetto la occupi',
     },
     does: {
       en: 'Watches load, disk and backups, and that a restore was tried',
       it: 'Guarda carico, disco e copie di sicurezza, e che un ripristino sia stato provato',
     },
     never: { en: 'Stops a program of the owner', it: 'Ferma un programma del proprietario' },
-    step: 'F-256-T19',
+    held: { told: 'stall', test: 'test/role-times.test.ts' },
+    by: ['code'],
+    seen: {
+      evidence: { record: 'machines' },
+      how: {
+        en: 'Each reading keeps what it read, and code looks again whether that is still there',
+        it: 'Ogni lettura conserva quello che ha letto, e il codice ricontrolla che ci sia ancora',
+      },
+      within: LOOKS,
+    },
+    // Another base does not tell its backups yet.
+    step: 'F-256-T31',
   },
   {
     id: 'security-reviewer',
