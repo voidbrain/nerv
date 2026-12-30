@@ -16,6 +16,7 @@ import {
   type ReviewRow,
   type ReviewVerdict,
 } from './pr-reviews.ts';
+import { REVIEWS_AT_ONCE } from './at-work.ts';
 import { waitsForOwner } from './owner-answer.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
@@ -23,8 +24,6 @@ import { NoVerdict, type ReviewTask } from './review-run.ts';
 import { budgetNotice, failedNotice, keptNotice, lateNotice, manyNotice, verdictComment } from './review-words.ts';
 
 export const REVIEW_EVERY_MS = 5 * 60_000;
-/** Readers at once. */
-const AT_ONCE = 2;
 /** The tokens of one day's reviews (docs/design/F-248.md, "Token budget per day"). */
 export const REVIEW_DAY_TOKENS = 25_000_000;
 /** A commit with no check at all by now has none coming. */
@@ -51,6 +50,8 @@ export interface ReviewJobsDeps {
   ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }>;
   /** Why no reader may start now: the subscription's window is used up, say. Null: one may. */
   held(now: Date): string | null;
+  /** Why this pull request cannot be read now: somebody has it, or every place is taken. Null: it can. */
+  room?(repo: string, pr: number, now: Date): string | null;
   /** Whether this base is the one that works now, and GitHub's hourly limit leaves room. */
   here(): boolean | Promise<boolean>;
   notify(message: string, level: NoticeLevel): void;
@@ -255,10 +256,10 @@ export class ReviewJobs {
       const why = !reader
         ? `no model of the needed strength is left that did not build it (${row.builders.join(', ')})`
         : (held ??
-          (this.active.size >= AT_ONCE
+          (this.active.size >= REVIEWS_AT_ONCE
             ? 'other reviews run now'
             : path
-              ? null
+              ? (this.deps.room?.(row.repo, row.pr, this.now()) ?? null)
               : 'its project is not on this computer'));
       if (why) {
         reviews.waits(row.id, why);

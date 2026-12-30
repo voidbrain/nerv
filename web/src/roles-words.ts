@@ -31,6 +31,7 @@ export interface RolesWords {
   /** What the last run brought; {n} is how many it found. */
   results: Record<RunResult, string>;
   since: string;
+  places: string;
   read: string;
   next: string;
   nextHint: string;
@@ -106,6 +107,8 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
       off: 'switched off',
     },
     since: 'since {when}',
+    places:
+      'At work now: {taken} of {limit} places. Coding jobs {jobs}, of which repairs {repairs} (at most {repairLimit}); reviews {reviews} (at most {reviewLimit}).',
     read: '{n} of {all} projects',
     next: 'Next run',
     nextHint: 'Its next start, for what has a time',
@@ -198,6 +201,8 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
       off: 'spento',
     },
     since: 'dal giorno {when}',
+    places:
+      'Al lavoro ora: {taken} posti su {limit}. Job di codice {jobs}, di cui riparazioni {repairs} (al massimo {repairLimit}); revisioni {reviews} (al massimo {reviewLimit}).',
     read: 'letti {n} su {all}',
     next: 'Prossima',
     nextHint: 'Il prossimo avvio, per quello che ha un’ora',

@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { KeeperStore, type Found, type Reading } from '../src/keeper.ts';
 import type { FindingKind } from '../src/keeper-duties.ts';
 import { readAnswer } from '../src/keeper-answer.ts';
-import { REPAIRS_AT_ONCE } from '../src/keeper-repair.ts';
+import { REPAIRS_AT_ONCE } from '../src/at-work.ts';
 import { KeeperRound, proofOnMain, type RoundDeps } from '../src/keeper-round.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { stepPrompt, parseStartBatchCard, QUEUE_PROMPT } from '../src/queue-start.ts';

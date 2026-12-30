@@ -6,7 +6,9 @@ import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingRepo } from './coding-job.ts';
-import { codingJobCount, lockHolders } from './eva-jobs.ts';
+import { repairClash } from './at-work.ts';
+import { lockHolders } from './eva-jobs.ts';
+import { placesForJobs } from './places.ts';
 import { ADD_ONLY_FILES, jobWait, jobWaitText, recordOf, type JobWait } from './job-rules.ts';
 import { stepFile } from './step-file.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
@@ -124,6 +126,8 @@ export class JobNeighbours {
    */
   wait(repo: string, me: { job: string; step: string | null }, strict: boolean): JobWait | null {
     if (this.deps.asks?.(repo)) return { cause: 'git-settings', repo };
+    const other = repairClash(this.deps.db, repo, me.step);
+    if (other) return { cause: 'at-work', repo, by: other };
     const allowed = this.deps.repo(repo);
     const known = me.step ? this.prepared.get(`${repo}:${me.step}`) : undefined;
     const ready = known && Math.abs(Date.now() - known.at) < FRESH_MS ? known : undefined;
@@ -137,7 +141,7 @@ export class JobNeighbours {
     return jobWait(repo, { ...me, areas: ready?.areas ?? areas(me.step), ...(files ? { files } : {}) }, running, {
       limit: this.deps.limit(),
       addOnlyFiles: this.deps.addOnlyFiles(),
-      all: codingJobCount(this.deps.db),
+      all: placesForJobs(this.deps.db),
     });
   }
 

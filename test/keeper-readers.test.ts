@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { mainOf } from '../src/keeper-clones.ts';
 import { serviceReading } from '../src/keeper-service.ts';
 import { outcomeReading } from '../src/keeper-outcomes.ts';
-import { cloneReadings, folderReading, keeperReaders, withLanding } from '../src/keeper-readers.ts';
+import { cloneReadings, folderReading, keeperReaders } from '../src/keeper-readers.ts';
 import { finishedFolders } from '../src/finished-folders.ts';
 import { looksAt } from '../src/keeper-duties.ts';
 import { idlePrReading, type Reading } from '../src/keeper.ts';
@@ -221,30 +221,6 @@ test('F-256-T12: the join: index, clones, GitHub and folders give every hourly d
   for (const d of looksAt('alpha')) assert.ok(unread(silent[d.id]), d.id);
   assert.match(unread(silent['main-ci']), /invented silence/);
   assert.match(unread(silent['idle-prs']), /invented refusal/);
-});
-
-test('F-192-T06: an idle pull request says why the lander does not take it, and a landing that stopped is a finding', () => {
-  const idle = idlePrReading([{ number: 7, updated_at: '2030-03-01T00:00:00Z' }], new Date('2030-03-10T12:00:00Z'));
-  const said = {
-    ...{
-      repo: 'alpha',
-      state: 'stuck' as const,
-      last: null,
-      since: null,
-      why: 'The round did not end.',
-      unproved: [],
-      landed: [],
-    },
-    prs: [{ pr: 7, lands: false, why: 'it is a draft', since: '2030-03-01T00:00:00Z' }],
-    owner: [{ pr: 8, why: 'a check is red', since: '2030-03-09T00:00:00Z' }],
-  };
-  const all = found(withLanding(idle, [said], 'alpha'));
-  assert.match(all[0]!.what, /three days\. It waits: it is a draft\.$/);
-  assert.deepEqual(
-    all.map((f) => f.subject),
-    ['#7', 'landing', 'landing #8'],
-  );
-  assert.deepEqual(withLanding(idle, [said], 'beta'), idle);
 });
 
 test('F-256-T12: a service that runs older code than main is a finding since that code came, until it starts again', async (t) => {

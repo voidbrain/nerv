@@ -73,6 +73,7 @@ export function coordinatorUnit(main: MainReader, tools: CoordinatorTools = COOR
   const git = async (...args: string[]) => run('git', '-C', (await tools.service(COORDINATOR)).folder, ...args);
   return {
     id: COORDINATOR,
+    project: COORDINATOR,
     name: 'Coordinator',
     target: 'service:coordinator',
     async running() {
@@ -134,6 +135,7 @@ export function appUnits(
     return [
       {
         id,
+        project: projectOf(id, app.source.checkout),
         name: app.name,
         target: `app:${id}`,
         running: async () => inspectApp(place, id, app.runs).app.source.commit,

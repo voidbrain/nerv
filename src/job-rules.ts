@@ -3,12 +3,13 @@
  * that run in its repository: fewer than the limit run, none is on the same record or area, and none changes a file the
  * new one is expected to change. Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
  */
+import type { AtWork } from './at-work.ts';
 import type { PrWait } from './queues.ts';
 import type { DateLanguage } from './dates.ts';
 
 /** Owner 2026-12-18: this many coding jobs at once in one repository (config `codingJobsPerRepo`). */
 export const DEFAULT_JOBS_PER_REPO = 3;
-/** Owner 2026-12-23 (F-239-T06): at most this many coding jobs at once over all repositories together. */
+/** Owner 2026-12-23 (F-239-T06): at most this many coding jobs at once over all repositories, readers of pull requests included. */
 export const MAX_CODING_JOBS = 5;
 /**
  * Files that are only added to, which usually merge on their own (config `codingAddOnlyFiles`; `/**` at the end: the
@@ -17,6 +18,8 @@ export const MAX_CODING_JOBS = 5;
 export const ADD_ONLY_FILES: readonly string[] = ['web/src/i18n.ts', 'docs/BACKLOG.md', 'docs/work/**'];
 /** Why a job does not start beside the ones that run in its repository. `on`: the running step, or its job. */
 export type JobWait =
+  /** F-256-T13: a keeper's repair waits for who has its pull request, or works in its project (src/at-work.ts). */
+  | { cause: 'at-work'; repo: string; by: AtWork }
   /** F-239-T06: as many coding jobs run over all repositories as the rule allows. */
   | { cause: 'jobs-all'; repo: string; running: number; limit: number }
   | { cause: 'repo-held'; repo: string; running: number; limit: number }
@@ -81,7 +84,12 @@ export function jobWait(
 
 const TEXT = {
   en: {
-    all: (n: number, limit: number) => `all ${n} of ${limit} coding jobs run, in every project`,
+    all: (limit: number) => `all ${limit} places for coding jobs and reviews are taken, in every project`,
+    by: ({ who, repo, pr }: AtWork) => {
+      const one = pr === null ? repo : `${repo}#${pr}`;
+      if (who === 'lander') return `waits for the lander, which works on ${one}`;
+      return who === 'reviewer' ? `waits for the review of ${one}` : `waits for the update of ${repo}`;
+    },
     busy: (repo: string) => `repository ${repo} busy`,
     full: (repo: string, n: number, limit: number) => `repository ${repo} runs ${n} of ${limit} jobs`,
     unread: (repo: string) => `repository ${repo}: the files its running jobs change are not read yet`,
@@ -92,7 +100,12 @@ const TEXT = {
     many: (on: string) => `waits for ${on}, which has changed more files than NERV compares`,
   },
   it: {
-    all: (n: number, limit: number) => `tutti i ${n} job di codice su ${limit} sono in corso, in ogni progetto`,
+    all: (limit: number) => `tutti i ${limit} posti per job di codice e revisioni sono presi, in ogni progetto`,
+    by: ({ who, repo, pr }: AtWork) => {
+      const one = pr === null ? repo : `${repo}#${pr}`;
+      if (who === 'lander') return `aspetta il lander, che lavora su ${one}`;
+      return who === 'reviewer' ? `aspetta la revisione di ${one}` : `aspetta l’aggiornamento di ${repo}`;
+    },
     busy: (repo: string) => `repository ${repo} occupato`,
     full: (repo: string, n: number, limit: number) => `repository ${repo}: ${n} job in corso su ${limit}`,
     unread: (repo: string) => `repository ${repo}: i file che i job in corso cambiano non sono ancora letti`,
@@ -108,7 +121,8 @@ const TEXT = {
 export function jobWaitText(w: JobWait, language: DateLanguage): string {
   const t = TEXT[language];
   if (w.cause === 'git-settings') return t.settings(w.repo);
-  if (w.cause === 'jobs-all') return t.all(w.running, w.limit);
+  if (w.cause === 'at-work') return t.by(w.by);
+  if (w.cause === 'jobs-all') return t.all(w.limit);
   if (w.cause === 'same-record') return t.record(w.on);
   if (w.cause === 'same-area') return t.area(w.on, w.area);
   if (w.cause === 'file-overlap') return 'many' in w ? t.many(w.on) : t.file(w.on, w.file);

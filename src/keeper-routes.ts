@@ -58,7 +58,13 @@ export const ROUTES: Record<FindingKind, Route> = {
     each: true,
     replaces: true,
     brief:
-      'Read the pull request and what main has since. When its work is still wanted, bring it onto your own branch, repaired. When main has it or something took its place, it is declined or nothing, and the proof is the commit or file of main that shows it. Never push to it or close it.',
+      'Read the pull request with its comments and checks, and what main has since. When its work is still wanted, bring it onto your own branch, repaired. When main has it or something took its place, it is declined or nothing, and the proof is the commit or file of main that shows it. Never push to it or close it.',
+  },
+  landing: {
+    byItself: 6,
+    repo: 'nerv',
+    brief:
+      "The lander of NERV does not go on in this project. Find why in NERV's code and repair that. Never merge, close or push to the pull request.",
   },
   'approvals-open': {
     each: true,

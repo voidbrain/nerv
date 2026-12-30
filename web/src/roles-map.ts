@@ -3,6 +3,7 @@ import { BxAlert, BxDisclosure, BxSkeleton } from '@voidbrain/bricks/components'
 import { BxDataTable, type TableCell, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { formatDate } from '../../src/dates.ts';
 import { DUTIES, enforcement, RHYTHMS, ROLES, type Doer, type ProjectRole } from '../../src/keeper-duties.ts';
+import type { PlacesView } from '../../src/at-work.ts';
 import { roleState, type LastDone, type RoleState, type RoleTimes } from '../../src/role-times.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import { ageCell } from './age-cell.ts';
@@ -40,6 +41,9 @@ const ORDER: readonly RoleState[] = [
           <bx-alert tone="warn" data-testid="ro-failed">{{ w().failed }} {{ t.failed }}</bx-alert>
         }
         <bx-alert data-testid="ro-all" [tone]="notFilled() ? 'warn' : 'ok'">{{ headline() }}</bx-alert>
+        @if (t.places; as p) {
+          <p data-testid="ro-places">{{ places(p) }}</p>
+        }
         <bx-data-table
           data-testid="ro-roles"
           [label]="w().title"
@@ -122,6 +126,12 @@ export class RolesMap {
     if (mine !== this.reads) return;
     this.now.set(new Date());
     this.times.set(answer);
+  }
+
+  /** Coding jobs and reviews share their places: how many are taken, and by what. */
+  protected places(p: PlacesView): string {
+    const n = { ...p, taken: p.jobs + p.reviews };
+    return this.w().places.replace(/\{(\w+)\}/g, (_, key: string) => String(n[key as keyof typeof n]));
   }
 
   private state(r: ProjectRole): RoleState {

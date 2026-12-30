@@ -12,6 +12,7 @@ import { ANSWER_FORMS, readAnswer, type Answer } from './keeper-answer.ts';
 import type { FindingKind } from './keeper-duties.ts';
 import { HARNESS, ROUTES } from './keeper-routes.ts';
 import type { WorkGraphNode } from './live-index.ts';
+import { prNumber, REPAIR_STEP, REPAIRS_AT_ONCE } from './at-work.ts';
 import { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -66,8 +67,6 @@ export interface Pending {
 
 const HOUR = 3_600_000;
 export const TRIES = 2;
-/** At most this many repairs are offered to the queues at once, one a project: the owner's own work goes on beside them. */
-export const REPAIRS_AT_ONCE = 3;
 /** An ended repair must be seen in a look within this: its pull request is read, tested and merged meanwhile. */
 const SEEN_WITHIN_MS = 72 * HOUR;
 /** What the harness repairs reaches the projects with its next version. */
@@ -151,8 +150,12 @@ export class KeeperRepairs {
           this.db
             .prepare('UPDATE keeper_outcomes SET cleared=?,outcome=? WHERE project=? AND kind=? AND subject=?')
             .run(look, outcome, o.project, o.kind, o.subject);
-      } else if (o.outcome === 'step' ? closed.has(o.proof!) : o.outcome !== 'repair' && same(f.what) !== same(o.what))
-        drop();
+      } else if (
+        o.outcome === 'step' ? closed.has(o.proof!) : o.outcome !== 'repair' && same(f.what) !== same(o.what)
+      ) {
+        // A question about a pull request is asked once, whatever is said of it later.
+        if (o.outcome !== 'owner' || o.kind !== 'idle-prs') drop();
+      } else if (o.outcome === 'by-itself' && this.madeBy(f)?.current === false) drop();
       else if (o.outcome === 'by-itself' && now.getTime() - Date.parse(o.at) >= ROUTES[o.kind].byItself! * HOUR) {
         this.repair([f], now);
       } else if (o.what !== f.what)
@@ -261,7 +264,7 @@ export class KeeperRepairs {
     const have = new Set(this.live().map(idOf));
     const fresh = findings.filter((f) => !have.has(idOf(f)));
     for (const f of fresh.filter((x) => ROUTES[x.kind].byItself)) this.put(f, 'by-itself', null, now);
-    const rest = fresh.filter((x) => !ROUTES[x.kind].byItself);
+    const rest = fresh.filter((x) => !ROUTES[x.kind].byItself && !this.ofRepair(x, now));
     const done = new Set<string>();
     for (const f of rest) {
       if (done.has(idOf(f))) continue;
@@ -269,6 +272,36 @@ export class KeeperRepairs {
       this.repair(alike, now);
       for (const x of alike) done.add(idOf(x));
     }
+  }
+
+  /** The repair whose job opened the pull request of a finding; `current`: it is what that repair has to show. */
+  private madeBy(f: KeeperFinding): { r: Repair; current: boolean } | null {
+    const pr = f.kind === 'idle-prs' ? prNumber(f.subject) : null;
+    if (pr === null) return null;
+    const row = this.db
+      .prepare('SELECT step FROM queue_steps WHERE pr=? AND step LIKE ? ORDER BY rowid DESC LIMIT 1')
+      .get(pr, `${f.project}:K-%`) as { step: string } | undefined;
+    const r = row && this.repairs().find((x) => x.n === Number(REPAIR_STEP.exec(row.step)?.[1]));
+    return r ? { r, current: stepOf(r) === row.step && (r.state === 'open' || r.state === 'ended') } : null;
+  }
+
+  /**
+   * A repair's own pull request gets no repair of its own, which could go on for ever: when it does not land, that try
+   * had nothing to show, and one that a later try left behind is a question for the owner.
+   */
+  private ofRepair(f: KeeperFinding, now: Date): boolean {
+    const made = this.madeBy(f);
+    if (!made) return false;
+    if (made.current) {
+      this.put(f, 'by-itself', null, now);
+      if (made.r.state === 'ended' && !f.what.includes('has not moved')) this.miss(made.r, f.what, now);
+      return true;
+    }
+    this.put(f, 'owner', null, now);
+    this.db
+      .prepare("UPDATE keeper_outcomes SET why=?,proof='risk' WHERE project=? AND kind=? AND subject=?")
+      .run(`${f.project}: ${f.subject} is a repair that did not land. May it be closed?`, f.project, f.kind, f.subject);
+    return true;
   }
 
   /** The findings that one repair is for. */

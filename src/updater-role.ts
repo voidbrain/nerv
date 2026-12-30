@@ -7,6 +7,7 @@
  * brings the version before back, where the owner allowed it, and says so.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { atWorkText, clash } from './at-work.ts';
 import { KeeperStore, type Found, type KeeperScope, type Reading } from './keeper.ts';
 import { HourlyLook, KeeperProofs } from './keeper-proofs.ts';
 import type { RunState, UnitView, UpdateRun } from './looks-view.ts';
@@ -34,6 +35,8 @@ export interface Before {
 export interface Unit {
   id: string;
   name: string;
+  /** The project it is built from; absent: none NERV works on. */
+  project?: string;
   /** Its name in `updatePolicy.targets`. */
   target: string;
   /** The commit that runs now, read from what runs. */
@@ -109,6 +112,15 @@ export class Updater {
     db.exec(
       'CREATE TABLE IF NOT EXISTS updater_runs(id INTEGER PRIMARY KEY,unit TEXT NOT NULL,"from" TEXT NOT NULL,"to" TEXT NOT NULL,state TEXT NOT NULL,at TEXT NOT NULL,arrived TEXT,ended TEXT,why TEXT)',
     );
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('updater_runs') WHERE name='project'").get())
+      db.exec('ALTER TABLE updater_runs ADD COLUMN project TEXT');
+  }
+
+  /** Why it does not start or go back now: its own reason, or who works in its project (src/at-work.ts). */
+  private async holds(unit: Unit, to: string): Promise<string | null> {
+    const own = await unit.hold(to).catch((e: unknown) => reason(e));
+    const other = unit.project ? clash(this.db, { who: 'updater', repo: unit.project, pr: null }) : null;
+    return own ?? (other ? `It waits: ${atWorkText(other)}.` : null);
   }
 
   private runs(where: string, ...args: string[]): UpdateRun[] {
@@ -116,11 +128,11 @@ export class Updater {
       .prepare(`SELECT * FROM updater_runs WHERE ${where} ORDER BY id DESC`)
       .all(...args) as unknown as UpdateRun[];
   }
-  private begin(unit: string, from: string, to: string, state: RunState, now: Date): UpdateRun {
+  private begin({ id: unit, project }: Unit, from: string, to: string, state: RunState, now: Date): UpdateRun {
     const at = now.toISOString();
     this.db
-      .prepare('INSERT INTO updater_runs(unit,"from","to",state,at,arrived) VALUES(?,?,?,?,?,?)')
-      .run(unit, from, to, state, at, state === 'looking' ? at : null);
+      .prepare('INSERT INTO updater_runs(unit,"from","to",state,at,arrived,project) VALUES(?,?,?,?,?,?,?)')
+      .run(unit, from, to, state, at, state === 'looking' ? at : null, project ?? null);
     return this.runs('unit=?', unit)[0]!;
   }
   private set(run: UpdateRun, change: Partial<Pick<UpdateRun, 'state' | 'arrived' | 'ended' | 'why'>>): void {
@@ -153,7 +165,7 @@ export class Updater {
       if (unit.look || !last || this.runs('unit=? AND ended IS NULL', unit.id).length) continue;
       const running = await unit.running().catch(() => null);
       if (!running || running === last.running) continue;
-      this.begin(unit.id, last.running, running, 'looking', now);
+      this.begin(unit, last.running, running, 'looking', now);
       this.proofs.keep(PREFIX + unit.id, KIND, now, { ...last, running });
     }
   }
@@ -286,11 +298,11 @@ export class Updater {
 
   /** Starts one update unless something stands in its way, which the page then says. */
   private async go(unit: Unit, read: Read, now: Date): Promise<boolean> {
-    const hold = await unit.hold(read.newest).catch((e: unknown) => reason(e));
+    const hold = await this.holds(unit, read.newest);
     const at = this.store.lookedAt(PREFIX + unit.id, KIND);
     if (hold !== read.hold && at) this.proofs.keep(PREFIX + unit.id, KIND, new Date(at), { ...read, hold });
     if (hold) return false;
-    const run = this.begin(unit.id, read.running, read.newest, 'updating', now);
+    const run = this.begin(unit, read.running, read.newest, 'updating', now);
     try {
       await unit.update!(read.newest);
     } catch (e) {

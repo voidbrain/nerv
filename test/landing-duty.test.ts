@@ -85,7 +85,6 @@ function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } = {}) {
     down: false,
     main: new Set<string>(),
     merges: new Set<number>(),
-    repairs: true,
     tool: 'process.exit(0);',
   };
   const raw = (p: Pull) => ({
@@ -194,11 +193,6 @@ function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } = {}) {
       repairs.push(`rerun #${t.pr}`);
       return repairs.filter((r) => r === `rerun #${t.pr}`).length === 1 ? 'B-001' : null;
     },
-    repair: (job) => {
-      if (now.repairs) repairs.push(job);
-      return now.repairs;
-    },
-    tell: (m) => said.push(m),
   });
   /** One round and the lander run it starts; the stub tool merges nothing, `merges` is what GitHub then says. */
   const round = async (merges: number[] = [], repo = 'alpha') => {
@@ -401,65 +395,35 @@ describe('F-192-T06 what lands by itself', () => {
   });
 });
 
-describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
+describe('F-192-T05 a failure goes to the project keeper', () => {
   const red = (n: number) => pull(n, { checks: [['build', 'completed', 'failure']] });
+  const back = (w: ReturnType<typeof world>) => w.rounds.view()[0]!.back.map((b) => [b.pr, b.why]);
 
-  it('one repair for its coding job, never a second; the owner is told once', async () => {
+  it('that of a coding job at once, with no card and no message; once it is green it is nobody’s', async () => {
     const w = world([red(1)]);
     for (let i = 0; i < 3; i++) await w.round();
-    assert.deepEqual(w.repairs, ['job-1']);
-    assert.match(w.words()[1]!, /check failed: build; its one repair is asked for/);
+    assert.match(w.words()[1]!, /check failed: build; the project keeper has it repaired/);
+    assert.deepEqual([back(w), w.said], [[[1, 'check failed: build']], []]);
     w.pulls[0]!.head = sha(11);
-    for (let i = 0; i < 3; i++) await w.round();
-    w.pulls[0]!.head = sha(12);
+    w.pulls[0]!.checks = [['build', 'completed', 'success']];
     await w.round();
-    assert.deepEqual(w.repairs, ['job-1']);
-    assert.deepEqual(w.said, ['alpha#1 does not land and is on your list: check failed: build.']);
-    assert.deepEqual(
-      w.rounds.view()[0]!.owner.map((o) => o.pr),
-      [1],
-    );
-    w.pulls[0]!.state = 'closed';
-    await w.round();
-    assert.deepEqual(w.rounds.view()[0]!.owner, []);
+    assert.deepEqual(back(w), []);
   });
 
-  it('with no coding job to ask, or a refused card, whoever opened it has a day; what is not ours is left alone', async () => {
-    const w = world(
-      [pull(1, { branch: 'feat/x', mergeable: false }), red(2), { ...red(3), by: 'dependabot[bot]' }],
-      {},
-    );
-    w.now.repairs = false;
-    await w.round();
-    w.pulls[0]!.head = sha(11);
+  it('whoever opened it in a session of his own has a day first; what is not ours is left alone', async () => {
+    const w = world([pull(1, { branch: 'feat/x', mergeable: false }), { ...red(3), by: 'dependabot[bot]' }]);
     await w.round();
     assert.deepEqual(w.words(), {
       1: 'it conflicts with main; whoever opened it has a day to repair it',
-      2: 'check failed: build; whoever opened it has a day to repair it',
       3: 'not ours: dependabot[bot] opened it',
     });
-    assert.deepEqual(w.said, []);
+    assert.deepEqual(back(w), []);
     w.db.exec("UPDATE landing_repairs SET asked='2026-12-01T00:00:00.000Z'");
-    for (let i = 0; i < 2; i++) await w.round();
-    assert.deepEqual(w.said, [
-      'alpha#1 does not land and is on your list: it conflicts with main.',
-      'alpha#2 does not land and is on your list: check failed: build.',
-    ]);
-  });
-
-  it('a repair that takes over a day is the owner’s', () => {
-    const { rounds } = world([]);
-    const at = (h: number) => new Date(Date.UTC(2026, 11, 30, h));
-    const back = (h: number) => rounds.sendBack('alpha', 1, sha(1), 'red', () => true, at(h));
-    assert.deepEqual(
-      [back(0), back(23), back(25), back(26)],
-      [
-        { to: 'job', fresh: true },
-        { to: 'job', fresh: false },
-        { to: 'owner', fresh: true },
-        { to: 'owner', fresh: false },
-      ],
-    );
+    await w.round();
+    assert.deepEqual([back(w), w.said], [[[1, 'it conflicts with main']], []]);
+    w.pulls[0]!.state = 'closed';
+    await w.round();
+    assert.deepEqual(back(w), []);
   });
 
   it('a check known to be unsteady runs once more first', async () => {
@@ -468,7 +432,8 @@ describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
     assert.deepEqual(w.repairs, ['rerun #1']);
     assert.equal(w.words()[1], 'a check known to be unsteady runs once more');
     await w.round();
-    assert.deepEqual(w.repairs, ['rerun #1', 'rerun #1', 'job-1']);
+    assert.deepEqual(w.repairs, ['rerun #1', 'rerun #1']);
+    assert.deepEqual(back(w), [[1, 'check failed: windows']]);
   });
 });
 

@@ -18,15 +18,7 @@ import type { Store } from './store.ts';
 
 type Host = Pick<
   Store,
-  | 'db'
-  | 'home'
-  | 'lander'
-  | 'queueGrantHolds'
-  | 'assertActiveCoordinator'
-  | 'proposeFollowupCard'
-  | 'reviewGate'
-  | 'addBrief'
-  | 'stopping'
+  'db' | 'home' | 'lander' | 'queueGrantHolds' | 'assertActiveCoordinator' | 'reviewGate' | 'stopping'
 >;
 
 export class LandingService {
@@ -56,14 +48,12 @@ export class LandingService {
       flakes: this.known.flakes,
       aggregates: Object.keys(this.known.aggregates),
       rerun: (target) => this.rerunner.rerun(target),
-      repair: (jobId, prompt) => host.proposeFollowupCard(jobId, prompt),
-      tell: (message) => void host.addBrief(message, new Date(), undefined, { level: 'info' }),
     }));
   }
 
-  /** A landing failed: whether its coding job was asked for the one repair. */
+  /** A landing failed: whether the project keeper has it repaired now. */
   sendBack(target: { repo: string; pr: number; head: string; why: string }, job: string): boolean {
-    return this.duty()?.back(target, job) === 'job';
+    return this.duty()?.back(target, job) === 'keeper';
   }
 
   private pushes(repo: string, base: string | undefined) {

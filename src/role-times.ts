@@ -6,6 +6,7 @@
  * filled; the page shares it. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { placesView, type PlacesView } from './at-work.ts';
 import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
 import { researchState } from './research-state.ts';
@@ -33,6 +34,8 @@ export interface LastDone {
 export interface RoleTimes {
   roles: Record<string, LastDone>;
   duties: Record<string, LastDone>;
+  /** The places for coding jobs and reviews, and how many each takes now. */
+  places?: PlacesView;
 }
 
 export type RoleState = 'open' | 'part' | 'unknown' | 'filled' | Exclude<RunResult, 'done' | 'found'>;
@@ -317,6 +320,7 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     return records[evidence.record](within);
   };
   return {
+    places: placesView(db, now),
     roles: Object.fromEntries(ROLES.flatMap((r) => (r.seen ? [[r.id, last(r.seen)]] : []))),
     duties: Object.fromEntries(DUTIES.flatMap((d) => (d.look ? [[d.id, look(d.id, null)]] : []))),
   };
