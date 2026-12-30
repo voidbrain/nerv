@@ -171,12 +171,21 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
   const drag = async (/** @type {number} */ by) => {
-    // After the wheel it still moves for a moment: it is taken where it comes to rest.
-    let thumb = await at('.scrollbar.vertical > .slider');
-    for (let before = NaN; before !== thumb.y; thumb = await at('.scrollbar.vertical > .slider')) {
-      before = thumb.y;
-      await new Promise((done) => setTimeout(done, 100));
-    }
+    // After the wheel it still moves for a moment: it is taken once 15 drawn frames left it where it was. Time alone
+    // does not say so, since a busy machine may draw nothing for a while.
+    await evaluate(`new Promise((done) => {
+      const y = () => document.querySelector('[data-testid="tm-screen"] .scrollbar.vertical > .slider').getBoundingClientRect().y;
+      let last = y(), same = 0;
+      const frame = () => {
+        const now = y();
+        same = now === last ? same + 1 : 0;
+        last = now;
+        if (same < 15) requestAnimationFrame(frame);
+        else done();
+      };
+      requestAnimationFrame(frame);
+    })`);
+    const thumb = await at('.scrollbar.vertical > .slider');
     const mouse = (/** @type {string} */ type, /** @type {number} */ y) =>
       page('Input.dispatchMouseEvent', { type, x: thumb.x, y, button: 'left', buttons: 1, clickCount: 1 });
     await mouse('mousePressed', thumb.y);
@@ -195,7 +204,8 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
   });
   await until(`${FIRST} !== ${JSON.stringify(last)}`, 5000);
   await drag(-4000);
-  await until(`${FIRST} === 'ready> line 1 of the talk'`, 5000);
+  await until(`${FIRST} === 'ready> line 1 of the talk'`, 5000).catch(() => {});
+  assert.equal(await evaluate(FIRST), 'ready> line 1 of the talk', `the bar goes to the first line, ${where}`);
   assert.deepEqual(await evaluate(SCROLLERS), one, `one bar after scrolling, ${where}`);
 }
 
