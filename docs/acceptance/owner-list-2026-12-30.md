@@ -1,0 +1,168 @@
+# Your list, 30 December 2026
+
+The list showed 108 steps and 34.5 hours of yours. Read one by one, they are **38 questions** (30 of them need one answer together) and **7 sittings**. 26 steps leave your list: 15 wait for something, 6 you had already answered, 5 go to an agent first.
+
+This page is a reading of that day. It changes no step and answers nothing for you.
+
+**Fastest way:** write `first group ok`. If you disagree with some, write `first group ok, except 4 and 9`.
+
+"Frees" is the agent work that waits behind the answer, in hours. Some of it waits for other things too. A step without a project name is NERV's.
+
+## Questions
+
+### First group: safe, and cheap to undo
+
+I recommend **yes** to all thirty.
+
+| # | Question | Yes | No | Why yes | Frees | Step |
+|---|---|---|---|---|---|---|
+| 1 | In the four levels of how much NERV may use, may work move only between agents you listed, may one queue have its own level, and does the highest level need a tap in Telegram? | The later part is reviewed, then built this way | Work never moves to another agent; only the first two levels are built | Three limits; nothing moves until you save a list and a level | 29.5 | F-273-T03 |
+| 2 | Is the River's first screen fine as it is? | That work ends | The heads above the River get smaller | Smaller heads would not bring the waiting steps into view | 13 | F-181-T61 |
+| 3 | May NERV run its harmless actions in a closed box on this Mac before the separate user account exists? | The box is built now and gets stronger with that account | It waits for the Terminal sitting below | These actions are protected sooner | 12 | F-049-T19 |
+| 4 | If you approve something offline and the phone sends it more than an hour later, should NERV refuse it and ask again? | One hour, as for every card | You say which cards may wait longer | An old yes may no longer fit | 8 | F-254-T08 |
+| 5 | May the list of shared code parts start with today's 387 gaps, if it can only get shorter? | New parts are checked at once | All 387 are listed first, about 8 hours more | The same protection for new work, sooner | 5 | project-harness:F-157-T04 |
+| 6 | When you start work in a project NERV does not know, may it show you a card to add it? | You press Add | You go on editing a file by hand | Only your press adds it | 4.5 | F-218-T05 |
+| 7 | Should OpenBando's "?" show a control's own title where no tip is written? | Every control explains itself | You choose: write about 400 tips, or remove "?" | Today 9 of 407 controls have a tip | 4 | openbando:F-026-T01 |
+| 8 | Shall NERV's paid cloud answers stay off for now, and only your own question ever go to a cloud model? | Nothing is spent; the limits are still built | You name a monthly limit and what else may be sent | By 14 December no paid call had been made | 3.5 | F-140-T02, F-156-T04 |
+| 9 | Is Hobo's new look fine: thicker focus ring, slightly smaller text and titles, tinted fields? | The remaining parts move over | You name what to change | You chose this look on 4 December; Hobo already wears its colours | 3 | bricks:F-007-T03 |
+| 10 | May each project take the shared rules' updates at most once a day, and safety fixes at once? | One update a day | They wait for an empty backlog, a rule nobody follows | There were 104 releases in a month | 1.5 | project-harness:F-170-T01 |
+| 11 | Should only lowering the agreement NERV needs before it acts alone ask for your card? | Raising it saves at once | You choose: always a card, or never | Only a lower value lets more happen without you | 1.25 | F-110-T07 |
+| 12 | Should each reviewer write on the pull request that it has started? | NERV can show "review running" | NERV never shows it | The reviewer already writes its end there | 1 | F-241-T09 |
+| 13 | Should a check refuse a note written in the old place? | The rule gets a check | The rule goes | Notes in their own files never collided; 88% still go to the old place | 1 | project-harness:B-222-T01 |
+| 14 | May optional additions keep the version of a shared format, and a stricter check too when it closes a gap and the release says so? | The rule is written down | Every addition is a new version | It is what we do already | 0.5 | bricks:B-141-T02 |
+| 15 | May OpenBando's 24 test questions run one night on small models on this Mac? | A model is recommended from results | The model stays a guess | Free, and nothing leaves the Mac | 0.5 | openbando:F-057-T03 |
+| 16 | May the 04:00 update go on when a run is open but nothing has worked on it for two hours? | It updates and names the run | It waits until somebody closes the run | A forgotten run held an update back | small | F-249-T06 |
+| 17 | May NERV's hand-made step groups, side panels and messages become the shared parts? | Three steps are planned | They stay hand-made | You decided "Bricks first" on 29 December | to plan | F-178-T23 |
+| 18 | May the Files window show NERV's installed folder, read-only, in a place of its own? | A small step, with a security review | It stays hidden | Terminals already offer it read-only | small | F-174-T83 |
+| 19 | When NERV is down, should FPVBuddy show its battery reminders as a Mac notification at 21:00? | A small step | They stay in a log nobody reads | The smallest change that reaches you | small | fpvbuddy:F-013-T05 |
+| 20 | Should OpenBando stop sending the point you Alt+click to an outside address service? | The bando is called "New bando" and you rename it | It keeps sending the point to get a name | Typed coordinates already never go there | small | openbando:B-065-T02 |
+| 21 | May the invented test jobs move out of the usage figures into a dated folder? | Counts of jobs become true | Reports leave them out by name | 3,295 of 3,654 jobs were invented; the move can be undone | small | B-583-T02 |
+| 22 | May an agent give the last few projects the same standard settings as the others: on GitHub, and one check before a push on this Mac? | It sets them and checks them | They stay different, or you do it | The other projects work this way; each setting can be put back | – | coordinator:F-067-T05, grover:F-025-T02, openbando:B-071-T01 |
+| 23 | May the Mosaico project be listed with the others and follow the same rules? | Checks and reviews reach it | A line says why it stays out | Its name is public already; its code stays private | small | coordinator:F-067-T09 |
+| 24 | Shall a finished job's button stay as built: first open the pull request, then approve it? | Nothing changes | You say which one to keep | It has worked this way since 3 December | – | F-090-T16 |
+| 25 | May you go on pasting a database address with its password in it? | Nothing changes | Such an address is refused; a small step | Only your own screen shows it, until Save | – | F-174-T98 |
+| 26 | Shall two cards stay: for each batch of a local agent, and for moving a queue to another agent? | Nothing changes | Both start without asking | Question 1 would replace the second one later | – | F-268-T12 |
+| 27 | Shall NERV stay without Docker? | Nothing changes | A trial on the Linux computer is planned | In Docker the Mac's local models lose the graphics chip | – | F-177-T02 |
+| 28 | May an outside library enter Bricks only apart, optional and loaded when needed? | The page stands as written | You say what to change | The three we use already do; your choices on charts and graphs stay | – | bricks:F-103-T08 |
+| 29 | Shall Hobo stay without Google's paid place data? | The idea is closed | A paid key and its terms are looked at | It needs a paid key, and Hobo works without it | – | hobo:F-014-T01 |
+| 30 | Shall we test none of the models found on 21 December? | The list is closed | You name the ones to test | The search read six sizes wrong and lists many old models | – | gauntlet-protocol:F-040-T04 |
+
+### Second group: look at a picture, then say yes
+
+I recommend **yes, as drawn**. About ten minutes together.
+
+| # | Question | Open | Yes | No | Why yes | Frees | Step |
+|---|---|---|---|---|---|---|---|
+| 31 | Should every button show working, done and failed like this? | [four states](../design/F-266/four-states-1440.png) | All pages follow it | You say what to change | You asked for it on 22 December; 19 actions fail in silence today | 19 | F-266-T02 |
+| 32 | Are "Take a picture" and "Open in Mac terminal" right? A picture given to a Claude job goes to the cloud. | [two buttons](../design/F-174-T36/buttons-1440.png) | Both are built; the first also needs 35 | You say what to change | You said ok to having them on 23 December | 7.5 | F-174-T57 |
+| 33 | Are these words right for a finished step that is held, and for letting it go? | [held step](../design/B-516-T09/held-1440.png) | They are built | You say what to change | Today such a step has no button | 4 | B-516-T11 |
+| 34 | Are FPVBuddy's resistance chart and its Italian pages right? | [pictures](https://github.com/voidbrain/FPVBuddy/blob/main/docs/acceptance/screens-2026-12-22.md) | Two finished steps close | You say what to change | Both are built and tested | – | fpvbuddy:F-025-T04, fpvbuddy:F-108-T03 |
+
+### Third group: one at a time
+
+| # | Question | Yes | No | Recommended | Frees | Step |
+|---|---|---|---|---|---|---|
+| 35 | A security choice: may the window that previews your own web apps be built with the limit its page describes? Read section 4 of [the preview window](../decisions/coding-preview-window.md). | It is built, and the window says so | It waits for another design | **Yes**: you preview your own projects, and NERV itself stays closed to the page | 14.5 | F-174-T62 |
+| 36 | May Misato read a public web page whose address you wrote in the same message, and only answer about it? The remaining risk is in [web page reading](../decisions/web-page-reading.md#question-for-the-owner). | It is built, on this Mac only | She reads no pages | **Yes**: she can do nothing else in that request | 7.5 | F-269-T02 |
+| 37 | Shall we put the second computer aside for now? | Its key and four checks leave your list | It gets a paid key of its own with a monthly limit, and the four checks become a sitting | **Yes**: you said on 25 December that NERV runs on this Mac only, and it saves a paid key | – | F-263-T10 |
+| 38 | A security choice, described in your own note: do you take the option it recommends? | It is recorded without details | You name the other option | **Yes**, as in the note | – | openbando:B-066-T01 |
+
+## Sittings
+
+The times are estimates. Answer with the sitting's name and what was different, for example `phone ok, 4 jumped`.
+
+### 1. Phone, about 75 minutes, mostly waiting
+
+An agent first makes FPVBuddy open on the phone and checks that Grover answers.
+
+1. **The new NERV app:** on the Mac `nerv open --phone --qr`. Scan it, add it to the Home Screen, type the code, turn notifications on. The rest is on [its page](f130-t46-new-app-on-the-phone.md). This one frees most: 14.75 hours. (F-130-T46)
+2. **Reminders:** the eleven points of the [phone session](owner-sessions-2026-12-23.md#phone). Do the points below while you wait. (F-004-T10, F-118-T04)
+3. **Header and old-screen effect:** two pictures and one look, on [this page](f130-t52-crt-look.md). (F-130-T52)
+4. **River:** flick through it while a train lands. Does it ever jump away? (bricks:B-096-T03)
+5. **FPVBuddy:** open Batteries, one battery, Drones and Warehouse, switch EN and IT, then open it once in airplane mode. [Its page](https://github.com/voidbrain/FPVBuddy/blob/main/docs/acceptance/f-008-t08-phone-look.md). (fpvbuddy:F-007-T04, fpvbuddy:F-008-T08)
+6. **Grover:** add it to the Home Screen and open it once in airplane mode. Is the timed switch under a light or fan fine? Then turn on Setup → Notifications. (grover:F-019-T03, grover:B-040-T01)
+7. **Update:** keep NERV open on the phone while an agent updates it. It should say so and reload once by itself. (B-190-T02)
+8. **Last, with no terminal open in NERV:** close Grover, type `nerv service stop` on the Mac, wait 31 minutes, then `nerv service start`. Did one notification come? (grover:F-008-T07)
+
+### 2. Browser on the Mac, about 60 minutes
+
+1. **Coding:** put two terminals side by side, drag a file onto one, reload. [Page](f174-t06-terminals.md). (F-174-T06)
+2. **Coding:** the [three tries](coding-owner-checks.md). You have worked without the guard and in an own window since 29 December, so say only what is wrong there. (F-174-T90)
+3. **Coding → Database:** save and remove one invented password. [Page](f174-t97-keychain.md). (F-174-T97)
+4. **River:** scroll up into the past. Does the orange line stay until you move? (bricks:B-096-T02)
+5. **River:** open one batch. Do the other queues stay still? (bricks:F-033-T67)
+6. **River:** compare the landing area with its pictures. [Part C](river-live-checks.md#part-c). (F-238-T06)
+7. **Apps:** open, stop and update the invented app, then remove it. [Page](f-265-t08-apps.md). (F-265-T08)
+8. **Safari, OpenBando:** save a bando and open Bandos. Does it name the seven days and "Back up all"? (openbando:F-100-T05)
+9. **OpenBando, demo flight:** pin three moments and correct one height. [Page](https://github.com/voidbrain/openbando/blob/main/docs/owner-checks.md#b-017-villetta-replay-pinned-to-the-video). (openbando:B-017-T01)
+10. **Grover → Setup → Nutrient colours:** give each tank its product's colour. (grover:F-017-T03)
+
+### 3. Terminal on the Mac, about 60 minutes, with your password and an external disk
+
+1. **Hobo:** it is installed and running, so start at step 3 of [its page](https://github.com/voidbrain/hobo/blob/main/docs/acceptance/f-037-t02-hobo-service.md). Check the numbers, choose your home, then connect NERV. (hobo:F-037-T02)
+2. **Blueprints:** `nerv apps add blueprints`, type `blueprints`, then press Open in Apps. (blueprints:F-028-T02)
+3. **Two read tools for Misato:** one command and one question each. [Page](owner-sessions-2026-12-23.md#read-tools). (F-159-T08)
+4. **Hobo's share link:** switch on the public address for shared trips only, as you chose on 14 December. The commands are in [the step](https://github.com/voidbrain/hobo/blob/main/docs/work/tasks/F-008-T05.json). (hobo:F-008-T05)
+5. **Backup:** make the key on the external disk and restore one copy. [Page](f062-t07-restore-drill.md). (F-062-T07)
+6. **iCloud Drive for FPVBuddy's backup:** switch it on, then paste two lines from [the step](https://github.com/voidbrain/FPVBuddy/blob/main/docs/work/tasks/F-016-T05.json). (fpvbuddy:F-016-T05)
+7. **User account for NERV's jobs:** three blocks to paste. Read the warning at the top of [the page](../guides/eva-job-user.md) first. (B-099-T03)
+8. **Test captures without a password:** `brew install --cask wireshark-chmodbpf`, then log out and in. (F-172-T08)
+
+### 4. Mac app and voice, about 65 minutes, in a quiet room
+
+1. **Mac app:** install the new build, then four checks. [Page](owner-sessions-2026-12-23.md#mac-app). Its log-out can be the one of sitting 3. (B-543-T02)
+2. **Voice:** say twelve sentences, press Review and never Confirm. [Page](f007-t05-voice-corpus-procedure.md). (F-007-T05)
+
+### 5. Accounts and keys, about 60 minutes
+
+1. **OpenBando:** a new AI key and proxy token, or answer "no proxy". [Step](https://github.com/voidbrain/openbando/blob/main/docs/work/tasks/F-061-T01.json). (openbando:F-061-T01)
+2. **Hobo:** a new key for routes. [Step](https://github.com/voidbrain/hobo/blob/main/docs/work/tasks/F-021-T01.json). (hobo:F-021-T01)
+3. **Gmail:** connect it, search, and send one draft to yourself. [Page](f086-gmail.md). (F-086-T04)
+4. **GitHub:** create the bot's own app. Not urgent. [Page](https://github.com/voidbrain/coordinator/blob/main/docs/acceptance/bot-github-app.md). (coordinator:F-059-T02)
+
+### 6. Printer and parts, about 45 minutes
+
+1. **Print one part** from chat. [Page](owner-sessions-2026-12-23.md#print-one). (F-121-T03)
+2. **AOS 5 files:** tell an agent in Blueprints the folder with the soft parts you print for these drones. (blueprints:F-001-T09)
+3. **Spares:** tell an agent in FPVBuddy where your list is. It imports it and shows you the differences. (fpvbuddy:F-010-T09)
+
+### 7. One morning, about 15 minutes
+
+Plan a session in the calendar's week, open Agenda, and ask Misato `cosa c'è oggi?`. [Page](forecast-and-agenda.md). (F-170-T05, F-171-T03)
+
+## Not now
+
+These should not count as your turn until the thing they wait for is there.
+
+| Waits for | What then | Steps |
+|---|---|---|
+| A day of flying | One survey flight, the real path on a hidden bando, two devices racing, and the memory card copied twice | openbando:F-053-T02, openbando:B-018-T01, openbando:F-009-T01, F-088-T04 |
+| The wing's maiden flight | Its first mission | blueprints:F-009-T03 |
+| The second small computer in the tent | Choose the water-level sensor, write down the pump wiring, install | grover:F-005-T04, grover:F-003-T01, grover:F-018-T01 |
+| The second computer, if you say no to 37 | One sitting: this Mac off for half an hour, switch on the phone, a terminal there, name it as stand-in | F-006-T35, F-163-T04, F-174-T27, B-172-T03 |
+| Your own 5" frame | Hand over its files when it is ready | blueprints:F-008-T05 |
+| Paid cloud answers, if you say no to 8 | Add the price of Opus 5.6 and send one question | F-259-T05 |
+| The stuck video, if it comes back | Note the browser and the clicks; tests did not find it | openbando:B-045-T02 |
+
+## Taken off your list
+
+### You had already answered
+
+| Step | Where your answer is |
+|---|---|
+| F-174-T78 | [Coding context and windows](../decisions/coding-context-and-windows.md#owner-answers), five answers of 23 December. Only "as built" text came later |
+| F-272-T14 | [Session limits](../decisions/session-limits.md), Status: decided on 23 and 24 December. What is still open is a step of its own, F-272-T12 |
+| F-193-T11 | [Specialist orchestration](../decisions/specialist-orchestration.md), Status: "approve design, plan", 9 December |
+| F-191-T21 | [F-191-T05](../work/tasks/F-191-T05.json) and [F-191-T11](../work/tasks/F-191-T11.json): the split adopted, landing on by default and only for pushes you approved, 11 December |
+| B-493-T22 | [Coding jobs](../decisions/coding-jobs.md), Status: accepted, 27 November. Its one open point is question 24 |
+| coordinator:F-056-T01 | [Mosaico](https://github.com/voidbrain/coordinator/blob/main/docs/ideas/mosaico.md), your words of 24 December: NERV's status first, and position without a GPS module. It has its own project and runs on your device |
+
+### An agent goes first
+
+| Step | What the agent does | What proves it |
+|---|---|---|
+| F-120-T20 | Runs the four Arduino tests one night. The tool and both versions it asks for have been on this Mac since 25 November | Four results in the test ledger |
+| F-090-T03 | Reads NERV's own log the next time a session stops at its limit | One resume after the reset, not two |
+| blueprints:F-005-T06 | Looks up propellers, battery and board order in FPVBuddy, and motor positions in the frame's published data | A filled line with sources. You are asked only for what is missing |
+| openbando:F-025-T01 | Draws a proposal for the Fly checklist | One picture, and one yes or no |
+| bricks:F-050-T02 | Takes pictures of the trace draft, which nobody has seen in a browser yet | Pictures at two sizes, and one yes or no |
