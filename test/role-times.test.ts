@@ -285,6 +285,31 @@ test('F-192-T04: a reviewer that did not look for ten days is late with its reas
   assert.equal(read(never.db).roles['reviewer']!.result, 'late');
 });
 
+test('F-256-T15: a look that keeps failing is late with its reason, however often it tries', () => {
+  const { db, keeper } = base(`CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, state TEXT,
+    merged_as TEXT, proof TEXT, updated TEXT);`);
+  const rounds = new LandingRounds(db);
+  const roles = () => read(db).roles;
+  for (const minute of [0, 50]) {
+    rounds.begin('alpha', at(10, minute));
+    rounds.end('alpha', { error: 'Automatic landing is off (config autoLand).' }, at(10, minute));
+  }
+  const off = roles()['lander']!;
+  assert.deepEqual(
+    [off.result, off.since, off.why],
+    ['late', at(11).toISOString(), 'Automatic landing is off (config autoLand).'],
+  );
+  for (const project of ['alpha', 'beta']) keeper.keep(project, { 'main-ci': FINE }, at(11), MAIN);
+  for (const hour of [6, 8, 11]) keeper.keep('beta', { 'main-ci': { unread: 'GitHub did not answer.' } }, at(hour));
+  const looks = roles()['project-keeper']!;
+  assert.deepEqual([looks.result, looks.since, looks.why], ['late', at(9).toISOString(), 'GitHub did not answer.']);
+  const machines = new KeeperStore(db, { prefix: 'base:', looksAt: () => [] });
+  new KeeperProofs(db);
+  for (const hour of [7, 11]) machines.keep('base:NERV-1', { 'main-ci': { unread: 'It did not answer.' } }, at(hour));
+  const machine = roles()['machine-keeper']!;
+  assert.deepEqual([machine.result, machine.since, machine.why], ['late', at(10).toISOString(), 'It did not answer.']);
+});
+
 test('F-256-T15: every role with a time turns late when that passes, whatever its record says', () => {
   const { db } = base();
   const reviews = new PrReviews(db);

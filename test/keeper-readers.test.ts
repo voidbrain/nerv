@@ -225,6 +225,7 @@ test('F-192-T06: an idle pull request says why the lander does not take it, and 
       state: 'stuck' as const,
       last: null,
       since: null,
+      unread: null,
       why: 'The round did not end.',
       unproved: [],
       landed: [],

@@ -1,0 +1,87 @@
+// F-256-T18: what the lander, the reviews and the updater say comes out whole in Italian, reasons included. The words of
+// those parts are read from their sources, so a new one with no Italian fails here.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { landingNotice, runNotice } from '../src/lander-words.ts';
+import { Lander } from '../src/lander.ts';
+import { inItalian, inLanguage, PHRASES } from '../src/notice-italian.ts';
+import type { ReviewRow } from '../src/pr-reviews.ts';
+import { budgetNotice, failedNotice, lateNotice, manyNotice } from '../src/review-words.ts';
+
+test('every phrase has its Italian with the same gaps, and is found again', () => {
+  for (const [en, it] of PHRASES) {
+    const gaps = (s: string) => [...s.matchAll(/\{\d\}/g)].map(String).sort();
+    assert.deepEqual(gaps(en), gaps(it), en);
+    const filled = (s: string) => s.replace(/\{(\d)\}/g, 'x$1');
+    assert.equal(inItalian(filled(en)), filled(it), en);
+  }
+  assert.equal(inLanguage('changes requested', 'en'), 'changes requested');
+  assert.equal(inItalian('invented words'), 'invented words');
+});
+
+test('a notice with its reasons, one inside the other', () => {
+  assert.equal(
+    inItalian(landingNotice({ repo: 'alpha', pr: 1, reason: 'check failed: build' }, null)),
+    'alpha#1 (di nessun job di codice) non è stata integrata: controllo fallito: build.',
+  );
+  assert.equal(
+    inItalian(runNotice('alpha', 3, [1], [2])),
+    'Il lander per alpha ha integrato #1; non integrate: #2 (uscita 3: un controllo è fallito).',
+  );
+  assert.equal(
+    inItalian('NERV is back at aaa: with bbb, The page does not answer: HTTP 500. No queue starts anything any more.'),
+    'NERV è tornato a aaa: con bbb, La pagina non risponde: HTTP 500. Nessuna coda avvia più niente.',
+  );
+});
+
+test('the notices of the reviews and of the lander are in the owner’s language', () => {
+  const row = { repo: 'alpha', pr: 1, tries: 3, note: 'the reader was not done in 25 minutes' } as ReviewRow;
+  for (const words of [lateNotice(row, 'it'), failedNotice(row, 'it'), manyNotice('late', [row], 'it')])
+    assert.match(words, /il lettore non ha finito in 25 minuti/);
+  assert.match(budgetNotice(21e6, 25e6, 'it'), /21 dei 25 milioni/);
+  const said: string[] = [];
+  const db = new DatabaseSync(':memory:');
+  const lander = new Lander({ db, checkout: () => '/x', notify: (m) => void said.push(m), language: () => 'it' });
+  db.prepare("INSERT INTO landing_notices(repo,prs,wait,level,message) VALUES('alpha','[1]',0,'info',?)").run(
+    landingNotice({ repo: 'alpha', pr: 1, reason: 'changes requested' }, 'job-1'),
+  );
+  lander.resume();
+  lander.stop();
+  assert.deepEqual(said, ['alpha#1 (job di codice job-1) non è stata integrata: sono chieste modifiche.']);
+});
+
+/** Where a reason or a notice is written in a source, each with the sources it is read from. */
+const PLACES: [RegExp, string[]][] = [
+  [/\bNoVerdict\(\s*(?:why \?\? )?(['"`])(.+?)\1/g, ['review-run', 'review-jobs']],
+  [/throw new Error\((['"`])(its .+?)\1/g, ['review-run']],
+  [/return (['"`])([a-zA-Z{$].* .*?)\1;/g, ['review-start', 'review-gate', 'landing-service', 'landing-prs']],
+  [/\bno\((['"`])(.+?)\1/g, ['review-gate']],
+  [/\bnone\(repo, (['"`])(.+?)\1/g, ['landing-service']],
+  [/said\((['"`])(.+?)\1/g, ['updater-units']],
+  [/wrong\.push\((['"`])([^$].+?|\$\{repo\}.+?)\1/g, ['updater-units']],
+  [/(?:notify|end)\((?:'\w+', )?(['"`])(.+?)\1/g, ['updater-role']],
+  [/return (['"`])(I[a-z]+ .+?)\1;/g, ['updater-units', 'updater-start']],
+];
+test('no reason of those parts is without its Italian', () => {
+  const missing: string[] = [];
+  let read = 0;
+  for (const [place, files] of PLACES)
+    for (const file of files) {
+      const source = readFileSync(`src/${file}.ts`, 'utf8');
+      for (const [, , words] of source.matchAll(place)) {
+        read++;
+        // A gap that is a word of its own counts as a name.
+        // A state is no phrase; the one with a template in it ends in the middle here, and is among the phrases above.
+        if (/^\w+$|\?\s*$/.test(words!)) continue;
+        const said = `${words!.replace('${note}', '')}${String(place).startsWith('/said') ? ': x1.' : ''}`
+          .replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, 'x1')
+          .replaceAll('\\n', ' ')
+          .replace(/^x1 (?=[A-Z])/, 'x1. ');
+        if (inItalian(said) === said) missing.push(`${file}: ${words}`);
+      }
+    }
+  assert.ok(read > 40, `only ${read} were read`);
+  assert.deepEqual(missing, []);
+});
