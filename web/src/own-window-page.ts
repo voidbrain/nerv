@@ -21,6 +21,7 @@ import {
   windowHoldsText,
   type AuthAskMessage,
 } from './own-window.ts';
+import { LinkedFile } from './linked-file.ts';
 import { OwnWindowHost } from './own-window-host.ts';
 import { changeWindow, readLayout, withId } from './own-window-layout.ts';
 import { RequestError, Session } from './session.ts';
@@ -53,6 +54,7 @@ const LAYOUT_RETRY_MS = 250;
     FileWindow,
     FilesWindow,
     GitWindow,
+    LinkedFile,
     RouterLink,
     SignIn,
     TerminalWindow,
@@ -132,15 +134,15 @@ const LAYOUT_RETRY_MS = 250;
               [pastes]="false"
             />
           } @else if (w.show === 'file') {
-            <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" />
+            <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" (open)="savePlace($event)" />
           } @else if (w.show === 'database') {
-            <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="saveDatabase($event)" />
+            <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="savePlace($event)" />
           } @else if (w.show === 'git') {
             <nerv-git-window [place]="w.folder" [(message)]="commitMessage" (open)="saveGit($event)" (made)="refresh()" />
           } @else {
             <nerv-terminal-window
               [terminal]="w.id"
-              [label]="title()"
+              [label]="title()" [remote]="isRemote(w)"
               [running]="runs()"
               [(fresh)]="fresh"
               [busy]="busy()"
@@ -164,6 +166,7 @@ const LAYOUT_RETRY_MS = 250;
           }
         }
       </main>
+      <nerv-linked-file />
     } @else {
       <main class="empty">
         <h1 class="title" data-testid="ow-title">{{ t().codingTitle }}</h1>
@@ -515,7 +518,7 @@ export class OwnWindowPage {
     }));
   }
 
-  protected saveDatabase({ place, path }: FileAt): void {
+  protected savePlace({ place, path }: FileAt): void {
     void this.saveEntry(this.id(), ({ path: _before, ...rest }) => ({ ...rest, folder: place, ...(path && { path }) }));
   }
 

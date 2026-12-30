@@ -1,5 +1,6 @@
 /** Shared window title and place helpers for the Coding page's windows and their standalone browser windows. */
 import { presetLayout, type WindowPreset } from '@voidbrain/bricks/components';
+import { shownName } from '../../src/files-view.ts';
 import type { SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { FILES_IDS, NO_FOLDER, NO_PROJECT, hostOf, placed } from '../../src/terminal-windows.ts';
 import type { FileAt } from './files-window.ts';
@@ -55,12 +56,9 @@ export function pastAgent(
 }
 
 /** The window's title; a second one of its kind in the same folder is "Terminal 2" or "Codex 2". Files windows count on. */
-export function windowTitle(
-  w: SavedWindow,
-  windows: readonly SavedWindow[],
-  list: TerminalList | null,
-  t: Words,
-): string {
+export const windowTitle = (...of: Parameters<typeof titleOf>): string => shownName(titleOf(...of));
+
+function titleOf(w: SavedWindow, windows: readonly SavedWindow[], list: TerminalList | null, t: Words): string {
   if (w.show === 'files') {
     const n = FILES_IDS.indexOf(w.id) + 1;
     const folder = windowFolder(w);

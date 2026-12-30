@@ -475,6 +475,11 @@ export function forecast(
   };
 }
 
+/** F-258-T13: when each step starts, by its id; none with too few measured steps, as no landing date is shown then. */
+export function startDays(f: Pick<Forecast, 'items' | 'tooFew'>): Map<string, number> {
+  return new Map(f.tooFew === undefined ? f.items.map((i) => [i.id, i.start]) : []);
+}
+
 /**
  * F-170-T18 (owner 2026-12-07, "2 queues what if 21 Feb, 3 queues what if 21 Feb?"): what sets the last landing, and
  * the last landing with one more queue (`more`, at `queues`). The queues, when that one more lands it a day sooner; else the

@@ -6,7 +6,7 @@
  * - Installed (Home Screen, standalone display), the credential is kept in the origin's `localStorage`, so later launches
  *   need no sign-in until it is revoked, lapses after 90 days unused, or the admin token rotates.
  * - In a browser tab a pairing code is refused before any request (review of #707): a tab would hold a 90-day device it
- *   cannot sign out of. A tab signs in with `nerv open` (a 12-hour session) or the admin token, kept in memory only.
+ *   cannot sign out of. A tab signs in with `nerv open` or the admin token (F-130-T59: for 30 days, session.ts).
  * - A pasted admin token is never stored anywhere.
  */
 export const DEVICE_KEY = 'nerv.device';

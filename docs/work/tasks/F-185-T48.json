@@ -13,7 +13,8 @@
     "Part A, a repair skipped before any job of it ran counts as no try and comes back after an hour",
     "Part A, a queue that stands over 30 minutes for a reason that nothing ends by itself is a finding of the project keeper of nerv",
     "Part B, a step of a running batch that was finished elsewhere is marked done by NERV with its evidence, from the work graph or, when that has no work for it, from its file on main; one that is not found, or that main does not say is finished, stays a question. An open pull request, a claim or a job on it leaves it open and holds no other step. Test: test/queue-long-batch.test.ts",
-    "2026-12-30, why: queue 3 stood from 10:05Z with three repairs on one card of over 8 KB, and queue 2 stood two hours on a step finished meanwhile"
+    "2026-12-30, why: queue 3 stood from 10:05Z with three repairs on one card of over 8 KB, and queue 2 stood two hours on a step finished meanwhile",
+    "The limit of ten drafts counts only drafts that still move. One that can never be ready by itself does not count and is named with who has to act: a failing test that waits for its repair, an answer of the owner, a security finding, a conflict. Seen on 2026-12-30 at 16:30: queues 4 and 5 stood on ten drafts, six of them of that kind, the oldest open for days"
   ],
   "resources": [
     "src/queue-supervisor.ts",

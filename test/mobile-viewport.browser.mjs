@@ -118,7 +118,7 @@ test(
           await page('Page.navigate', { url: origin + '/' });
           // B-207: since B-195 a signed-in tab keeps its session, so "/ signed out" starts from a tab without one
           // (the earlier width signed this tab in on /full).
-          await evaluate(`sessionStorage.clear()`);
+          await evaluate(`(sessionStorage.clear(), localStorage.removeItem('nerv.browser'))`);
           await page('Page.navigate', { url: 'about:blank' });
           await page('Page.navigate', { url: origin + '/' });
           await until(`!!document.querySelector('nerv-home nerv-sign-in input')`, 30000);

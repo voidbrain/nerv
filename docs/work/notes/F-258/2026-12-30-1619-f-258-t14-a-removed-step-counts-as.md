@@ -1,0 +1,1 @@
+F-258-T14: a removed step counts as a change of hours when any of its five hour fields holds hours, a first estimate included (src/step-texts.ts, test/review-class.test.ts). Built by a queue job in #3162, approved by a second model at c53b57ba, landed with #3158.

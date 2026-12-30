@@ -28,6 +28,8 @@
     "Each time the owner says that something stands, is wrong or is missing before NERV said it, it is written as a trouble that no role saw, with its date, and gets a role",
     "A new version of the harness is brought to the projects by a role: one pull request for each project, prepared by a queue, read by a second model",
     "Owner 2026-12-30: \"will go integrate summary rules and roles?\" Seen in Summary, Roles: \"runs\" and \"reaches its purpose\" are two marks, with words, not colour alone, and under each role the troubles it must see, each with its check, its open step or \"hole\". Seen in Summary, Rules: a rule names the trouble it prevents. One set of data for both, no second list and no page beside it (F-256-T14, T43, T44)",
+    "Owner 2026-12-30: \"so will also react to problems live?\" Yes: what NERV itself sees happen goes to its role when it happens and not at the next hourly round: a job that fails, a queue that stops, a check that turns red, an approved action that fails, a reading that does not answer. The role starts the loop at once (cause, repair, elsewhere, what keeps it away): a known cause with a known repair is done alone, an unknown one becomes a finding with a job, and only a decision goes to the owner. The hourly and nightly rounds stay, for what no event tells",
+    "The same trouble seen many times is one finding with its count, and a repair that did not help twice stops and says so: no flood and no endless trying. Each finding shows when it was seen, when it was taken and when it ended; the time between is the number of the role that repairs",
     "Failing tests first, committed first: a role that ran on time with five standing queues is red; a trouble without a role is refused; a hand-made action seen twice is a hole"
   ],
   "dependsOn": [],
@@ -42,10 +44,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "8 h agent",
+    "estimate": "10 h agent",
     "basis": "By size: a number for each role, the list as data, the nightly count, the two marks. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 8
+    "agentHours": 10
   },
   "prs": [
     {

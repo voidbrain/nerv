@@ -1,4 +1,6 @@
 import type { ChatOptions, LoopOptions } from './chat-options.ts';
+import { ChatPictures } from './chat-pictures.ts';
+import { pictureMarked } from './picture-turn.ts';
 import { brainArgs } from './brain-args.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
@@ -178,7 +180,7 @@ import { RuntimeInstrumentality } from './runtime-instrumentality.ts';
 import { RuntimeDispatch } from './runtime-dispatch.ts';
 import { RuntimePeers } from './runtime-peers.ts';
 import { RuntimeApprovals, type RemoteConsultant } from './runtime-approvals.ts';
-import { RuntimeChat, type ChatNoteKind } from './runtime-chat.ts';
+import { RuntimeChat } from './runtime-chat.ts';
 import { RuntimePlanning } from './runtime-planning.ts';
 import { RuntimeBases, type RemoteSortieLoader } from './runtime-bases.ts';
 import { RuntimeRoutes } from './runtime-routes.ts';
@@ -271,6 +273,7 @@ export class Runtime implements StoreApi {
   private readonly itemLocks = new ItemLockManager();
   private readonly database: string;
   readonly home: string | undefined;
+  readonly pictures: ChatPictures | undefined;
   /**
    * `test.bambuLaunchLog` (tests only, needs `home`): the nervous process records Bambu Connect hand-offs to that
    * file instead of opening the app; it is honoured only under the test runner.
@@ -306,6 +309,7 @@ export class Runtime implements StoreApi {
   ) {
     this.database = database;
     this.home = home;
+    this.pictures = home ? new ChatPictures(home) : undefined;
     this.testOpenPrs = test.openPrs;
     this.testFreeGB = test.freeGB;
     this.testToolsEntry = test.toolsEntry;
@@ -540,6 +544,9 @@ export class Runtime implements StoreApi {
       expired: string;
     }[];
   }
+  async keptHere(ids: string[], to?: 'telegram') {
+    return (await this.nervous.call('sorties.kept', { ids, ...(to ? { to } : {}) })) as string[];
+  }
   async pendingApprovalIds(ids: string[]) {
     return (await this.nervous.call('approvals.pendingIds', { ids })) as string[];
   }
@@ -770,7 +777,7 @@ export class Runtime implements StoreApi {
       enqueueWatchWork: (fn) => this.instrumentalityController.enqueueWatchWork(fn),
       record: (sortieId, steps, step, actionId) => this.record(sortieId, steps, step, actionId),
       githubPr: (repo, pr, opts) => this.githubPr(repo, pr, opts),
-      clarificationHistory: (sortieId) => this.clarificationHistory(sortieId),
+      clarificationHistory: (sortieId) => this.chatController.clarificationHistory(sortieId),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
       alone: () => this.chatController.alone(),
       externalTools: (force) => this.externalTools(force),
@@ -824,7 +831,6 @@ export class Runtime implements StoreApi {
   private async gate(sortieId: string, action: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
     return this.approvalsController.gate(sortieId, action, askCasper, worker);
   }
-  /** A new request to Misato (F-003): its text and every step go to the ledger, so the loop can resume later. */
   /** F-036 dispatch: while another base is the main one and online, requests go to its Misato; undefined means answer here. */
   private dispatch?: (
     message: string,
@@ -874,6 +880,8 @@ export class Runtime implements StoreApi {
     return (this._chatController ??= new RuntimeChat({
       nervous: this.nervous,
       home: this.home,
+      pictures: this.pictures,
+      pilots: () => this.pilots?.() ?? [],
       kaji: this.kaji,
       requestQueue: this.requestQueue,
       operatorDirectoryState: this.basesController.operatorDirectoryState,
@@ -886,6 +894,8 @@ export class Runtime implements StoreApi {
       updatePostpone: (text) => this.updatePostpone?.(text),
       // A cooking timer the owner set.
       notice: (message) => this.notice(message, { level: 'urgent' }),
+      brain: this.brain,
+      askPicture: (params) => this.modelCall('misato.picture', params, MODEL_TIMEOUT_MS),
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
@@ -937,7 +947,7 @@ export class Runtime implements StoreApi {
     return ownerLanguage(this.home);
   }
   chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
-    return this.chatController.chat(message, conversation, options);
+    return this.chatController.chat(message, conversation, options).then((r) => pictureMarked(this.nervous, r));
   }
   handsFree(message: string, conversation?: string): boolean {
     return this.chatController.handsFree(message, conversation);
@@ -949,13 +959,6 @@ export class Runtime implements StoreApi {
   /** F-250-T03: a page of what was said with her, before `before`. */
   chatOlder(conversation: string, before?: number) {
     return olderMessages(this, conversation, before);
-  }
-  /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
-  private async clarificationHistory(sortieId: string) {
-    return this.chatController.clarificationHistory(sortieId);
-  }
-  private note(sortieId: string, kind: ChatNoteKind, payload: object) {
-    return this.chatController.note(sortieId, kind, payload);
   }
   /** Records a step, cutting an oversized result so the event stays within its bound. */
   private async record(
@@ -976,11 +979,12 @@ export class Runtime implements StoreApi {
   private _planningController?: RuntimePlanning;
   private get planningController(): RuntimePlanning {
     return (this._planningController ??= new RuntimePlanning({
+      brain: this.brain,
       nervous: this.nervous,
       home: this.home,
       modelCall: (method, params, timeoutMs, onUsage) => this.modelCall(method, params, timeoutMs, onUsage),
       reminderPage: (offset, limit) => this.reminderPage(offset, limit),
-      note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
+      note: (sortieId, kind, payload) => this.chatController.note(sortieId, kind, payload),
       record: (sortieId, steps, step, actionId, durationMs, model, tokens) =>
         this.record(sortieId, steps, step, actionId, durationMs, model, tokens),
       baseNames: () => this.baseNames(),
@@ -988,7 +992,7 @@ export class Runtime implements StoreApi {
       pilots: () => this.pilots?.() ?? [],
       externalTools: () => this.externalTools(),
       getRemoteConsultant: () => this.approvalsController.getRemoteConsultant(),
-      proposePilot: (domain) => this.proposePilot(domain),
+      proposePilot: (domain, by) => this.proposePilot(domain, undefined, by),
       remoteOffers: () => this.remoteOffers(),
       remotePilots: () => this.remotePilots(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
@@ -1057,13 +1061,12 @@ export class Runtime implements StoreApi {
   notePeerPilots(baseId: string, pilots: PilotOffer[], now = Date.now()): void {
     this.pilotsController.notePeerPilots(baseId, pilots, now);
   }
-  /** Bases online now with something on offer: what Misato may send with kaji.run. */
   /**
    * F-045 detection: after PILOT_THRESHOLD requests in one domain within 30 days that no pilot fitted, NERV proposes a
    * pilot for it on a card (owner-only pilots.create). Not again while that card waits, nor for 30 days after a no.
    */
-  proposePilot(domain: string, now = new Date()): Promise<boolean> {
-    return this.pilotsController.proposePilot(domain, now);
+  proposePilot(domain: string, now = new Date(), by?: string): Promise<boolean> {
+    return this.pilotsController.proposePilot(domain, now, by);
   }
   private readonly testToolsEntry?: URL;
   private readonly testToolsRetryPausesMs?: readonly number[];
@@ -1266,7 +1269,6 @@ export class Runtime implements StoreApi {
   liveIndexLanding(): Promise<import('./workshop-landing.ts').LiveIndexLandingView> {
     return readLiveIndexLanding({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
-  /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
   /** F-164-T12: the batches `count` queues would freeze now. */
   queuePreview(count: number): Promise<QueuePreviewView> {
     return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
@@ -1538,7 +1540,7 @@ export class Runtime implements StoreApi {
         modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
         warmModel: (moment) => this.warmModel(moment),
         gate: (sortieId, action, intent) => this.gate(sortieId, action, intent),
-        note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
+        note: (sortieId, kind, payload) => this.chatController.note(sortieId, kind, payload),
         loop: (sortieId, request, steps, earlier, options) => this.loop(sortieId, request, steps, earlier, options),
         routes: () => this.routes(),
       });
@@ -1884,7 +1886,6 @@ export class Runtime implements StoreApi {
   private async scheduledHealth(): Promise<{ instrumentality?: InstrumentalityRun | null; degraded: string[] }> {
     return this.instrumentalityController.scheduledHealth();
   }
-  /** Re-reads config.json and the cloud key in the brain, without restarting the service. */
   /** F-038: the model settings (never the key), whether the key is there, and what Ollama has. */
   private _routesController?: RuntimeRoutes;
   private get routesController(): RuntimeRoutes {
@@ -2030,7 +2031,6 @@ export class Runtime implements StoreApi {
     return this.routesController.doctor(options);
   }
   private healthDb?: DatabaseSync;
-  /** B-111: the serving process's own connection for its health samples (the store itself lives in the nervous process). */
   /** F-090-T11: a coding job's view data (PR, checks, comments, diff, docs, file tree) over config codingRepos. */
   /** F-090-T10: coding jobs run in the nervous process; their list and output are read from it. */
   async codingJobList() {

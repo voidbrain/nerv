@@ -25,7 +25,7 @@ export interface OpenPr {
 /** What the look asks GitHub of each open pull request. */
 export const PR_FIELDS =
   '[.[] | {number, updated_at, ref: .head.ref, head: .head.repo.full_name, login: .user.login, ' +
-  'bot: (.user.type != "User"), draft, asks: ((.body // "") | test("(^|\\n)Waits for the owner: *[^\\s]"))}]';
+  'bot: (.user.type != "User"), draft, asks: ((.body // "") | test("(^|\\n)Waits for the owner: *[^\\\\s]"))}]';
 
 /**
  * The open pull requests by number. Ours: opened by our own account from a branch of the project itself, and not

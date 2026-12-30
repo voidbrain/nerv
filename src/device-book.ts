@@ -13,8 +13,42 @@ const USE_WRITE_MS = HOUR;
 export const MAX_DEVICES = 10;
 const NAME_MAX = 40;
 
-export type DeviceInfo = { id: string; name: string; created: number; lastUse: number; expires: number };
-type Device = { id: string; name: string; created: number; lastUse: number };
+export type DeviceInfo = {
+  id: string;
+  name: string;
+  created: number;
+  lastUse: number;
+  expires: number;
+  /** F-130-T59: of a signed-in browser: the address it signed in at. */
+  address?: string;
+};
+/**
+ * F-130-T59: of a signed-in browser: the part of its half that counts now, how often it was replaced, the ones just
+ * before with when each was, and which cookie it goes with: hashes only. `kept`: the browser said that it keeps the
+ * part that counts now, so the one before is over. `address`: where it signed in.
+ */
+type Turn = {
+  now: string;
+  count: number;
+  past: [string, number][];
+  cookie: string;
+  kept?: boolean;
+  address?: string;
+};
+type Device = { id: string; name: string; created: number; lastUse: number; turn?: Turn };
+/** Tabs that ask at the same moment still hold the part that one of them just replaced. */
+const TURN_OVERLAP_MS = MINUTE;
+const MAX_PAST = 100;
+const HASH = /^[a-f0-9]{64}$/;
+
+function savedTurn(value: unknown): Turn | undefined {
+  const t = value as Partial<Turn> | null | undefined;
+  if (!t || typeof t !== 'object' || !Array.isArray(t.past) || !Number.isInteger(t.count)) return undefined;
+  if (typeof t.now !== 'string' || !HASH.test(t.now) || typeof t.cookie !== 'string') return undefined;
+  if (!t.past.every((p) => Array.isArray(p) && typeof p[0] === 'string' && Number.isFinite(p[1]))) return undefined;
+  const address = typeof t.address === 'string' ? { address: t.address } : {};
+  return { now: t.now, count: t.count!, past: t.past, cookie: t.cookie, kept: t.kept === true, ...address };
+}
 
 /** A device name as shown in Settings: trimmed, 1–40 characters, no control or invisible formatting characters. */
 export function deviceName(value: unknown): string | undefined {
@@ -29,6 +63,7 @@ export function deviceName(value: unknown): string | undefined {
  * token: a rotated token ends every device. Each device lapses after `idleMs` without use; a use slides the limit and is
  * written at most once an hour. Writes are best-effort (never throw); a revoke that cannot be written removes the file.
  * A device credential has dashboard-session powers; the server enforces that.
+ * F-130-T59: a second book, with 30 days, holds the signed-in browsers (src/browser-sign-in.ts).
  */
 export class DeviceBook {
   private readonly entries = new Map<string, Device>();
@@ -37,13 +72,19 @@ export class DeviceBook {
   private readonly idleMs: number;
   private readonly max: number;
   private readonly now: () => number;
+  private readonly label: string;
   private boundTo: string;
 
-  constructor(token: () => string, file?: string, options: { idleMs?: number; max?: number; now?: () => number } = {}) {
+  constructor(
+    token: () => string,
+    file?: string,
+    options: { idleMs?: number; max?: number; now?: () => number; label?: string } = {},
+  ) {
     this.token = token;
     this.file = file;
     this.idleMs = options.idleMs ?? DEVICE_IDLE_MS;
     this.max = options.max ?? MAX_DEVICES;
+    this.label = options.label ?? 'Paired devices';
     this.now = options.now ?? Date.now;
     this.boundTo = sha256(token());
     if (!file || !existsSync(file)) return;
@@ -62,7 +103,11 @@ export class DeviceBook {
           // Never a use in the future (that would stretch the limit), never created after the last use.
           const lastUse = Math.min(d.lastUse!, now);
           if (now - lastUse >= this.idleMs) continue;
-          valid.push([hash, { id: d.id, name, created: Math.min(d.created!, lastUse), lastUse }]);
+          const turn = savedTurn(d.turn);
+          valid.push([
+            hash,
+            { id: d.id, name, created: Math.min(d.created!, lastUse), lastUse, ...(turn && { turn }) },
+          ]);
         }
         // Never more than the cap: the most recently used win.
         valid.sort((a, b) => a[1].lastUse - b[1].lastUse);
@@ -91,7 +136,7 @@ export class DeviceBook {
       this.file,
       { version: 1, token: this.boundTo, devices: [...this.entries] },
       revoking,
-      'Paired devices',
+      this.label,
     );
   }
 
@@ -105,8 +150,8 @@ export class DeviceBook {
     if (changed) this.save();
   }
 
-  /** Pairs a device; undefined when the name is invalid or the book is full (revoke one first). */
-  pair(name: unknown): { id: string; name: string; credential: string } | undefined {
+  /** `part`: of a signed-in browser, the first part that changes, and its `address`. Pairs a device; undefined when the name is invalid or the book is full (revoke one first). */
+  pair(name: unknown, part?: string, address?: string): { id: string; name: string; credential: string } | undefined {
     const clean = deviceName(name);
     if (!clean) return undefined;
     const book = this.current();
@@ -115,7 +160,9 @@ export class DeviceBook {
     if (book.size >= this.max) return undefined;
     const credential = randomBytes(32).toString('hex');
     const id = randomBytes(8).toString('hex');
-    book.set(sha256(credential), { id, name: clean, created: now, lastUse: now });
+    const cookie = sha256(credential.slice(0, 32));
+    const first = part === undefined ? {} : { turn: { now: sha256(part), count: 0, past: [], cookie, address } };
+    book.set(sha256(credential), { id, name: clean, created: now, lastUse: now, ...first });
     this.save();
     return { id, name: clean, credential };
   }
@@ -160,13 +207,70 @@ export class DeviceBook {
     this.dropLapsed(book, this.now());
     return [...book.values()]
       .sort((a, b) => a.created - b.created)
-      .map((d) => ({ ...d, expires: d.lastUse + this.idleMs }));
+      .map(({ id, name, created, lastUse, turn }) => ({
+        id,
+        name,
+        created,
+        lastUse,
+        expires: lastUse + this.idleMs,
+        ...(turn?.address && { address: turn.address }),
+      }));
   }
 
   /** The ID of a live device credential, so Settings can mark "this device"; undefined otherwise. */
   idOf(credential: string): string | undefined {
     if (!credential || !this.has(credential)) return undefined;
     return this.current().get(sha256(credential))?.id;
+  }
+
+  /**
+   * F-130-T59: a browser shows the part of its half that changes, and names the next one. `turned`: the next one counts
+   * from now on, also when this very request came before and its answer was lost. `same`: another tab replaced it a
+   * moment ago, or `next` is missing. `old`: it was replaced longer ago. `wrong`: `next` is not one count further.
+   * The part just before the one that counts is still good while that one was never shown and the browser did not say
+   * that it keeps it: a browser that crashed may have lost it. Its `next` then takes the place of the lost one: `back`.
+   */
+  turn(credential: string, part: string, next?: string): 'turned' | 'back' | 'same' | 'old' | 'wrong' | undefined {
+    const book = this.current();
+    const d = this.has(credential) ? book.get(sha256(credential)) : undefined;
+    if (!d?.turn) return undefined;
+    const now = this.now();
+    const { turn } = d;
+    const hash = sha256(part);
+    // A clock that was set back never makes the moment longer than it is.
+    for (const p of turn.past) p[1] = Math.min(p[1], now);
+    const isBefore = turn.past.at(-1)?.[0] === hash;
+    if (hash !== turn.now) {
+      if (next !== undefined && sha256(next) === turn.now && isBefore) return 'turned';
+      if (turn.past.some(([h, at]) => h === hash && now - at < TURN_OVERLAP_MS)) return 'same';
+      if (!isBefore || turn.kept) return 'old';
+    }
+    if (next === undefined) return 'same';
+    const count = hash === turn.now ? turn.count + 1 : turn.count;
+    if (parseInt(next.slice(0, 8), 16) !== count) return 'wrong';
+    const before = { ...d };
+    const past = turn.past.filter(([h, at]) => h !== hash && now - at < TURN_OVERLAP_MS);
+    d.turn = { ...turn, now: sha256(next), count, past: [...past, [hash, now] as [string, number]].slice(-MAX_PAST) };
+    d.turn.kept = false;
+    d.lastUse = now;
+    if (this.save()) return hash === turn.now ? 'turned' : 'back';
+    // Not written: after a restart only the one before would count.
+    Object.assign(d, before);
+    return 'same';
+  }
+
+  /** F-130-T59: the browser keeps the part that counts now, so the one before it is over. Another part changes nothing. */
+  keep(credential: string, part: string): void {
+    const turn = this.has(credential) ? this.current().get(sha256(credential))?.turn : undefined;
+    if (!turn || turn.now !== sha256(part) || turn.kept) return;
+    turn.kept = true;
+    this.save();
+  }
+
+  /** F-130-T59: the signed-in browser that holds this cookie. */
+  idOfCookie(cookie: string): string | undefined {
+    const hash = sha256(cookie);
+    return [...this.current().values()].find((d) => d.turn?.cookie === hash)?.id;
   }
 
   /** Revokes one device by its ID; false when there is none. */
@@ -202,20 +306,36 @@ export function matchDevice<D extends { id: string; name: string }>(
   return { error: `No paired device is called or has the ID ${wanted}: run nerv devices to see them.` };
 }
 
-/** F-118-T03: `nerv devices`: one line per device with its name, ID, pairing day, last use and when it lapses. */
-export function formatDevices(devices: readonly DeviceInfo[], now: number): string {
-  if (!devices.length) return 'No paired devices. Pair a phone with: nerv open --phone';
+/**
+ * F-118-T03: `nerv devices`: one line per device with its name, ID, pairing day, last use and when it lapses; then the
+ * signed-in browsers (F-130-T59).
+ */
+export function formatDevices(
+  devices: readonly DeviceInfo[],
+  now: number,
+  browsers: readonly DeviceInfo[] = [],
+): string {
+  if (!devices.length && !browsers.length) return 'No paired devices. Pair a phone with: nerv open --phone';
   const day = (t: number) => new Date(t).toISOString().slice(0, 10);
   const ago = (t: number) => {
     const m = Math.max(0, Math.round((now - t) / 60_000));
     return m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
   };
-  return [
-    `${devices.length} paired device${devices.length === 1 ? '' : 's'} (each lapses after 90 days unused):`,
-    ...devices.map(
+  const lines = (list: readonly DeviceInfo[], since: string) =>
+    list.map(
       (d) =>
-        `  ${d.name} · ${d.id} · paired ${day(d.created)} · last used ${ago(d.lastUse)} · lapses ${day(d.expires)}`,
-    ),
+        `  ${d.name} · ${d.id}${d.address ? ' · ' + d.address : ''} · ${since} ${day(d.created)} · last used ${ago(d.lastUse)} · lapses ${day(d.expires)}`,
+    );
+  const s = (n: number) => (n === 1 ? '' : 's');
+  return [
+    ...(devices.length
+      ? [`${devices.length} paired device${s(devices.length)} (each lapses after 90 days unused):`]
+      : []),
+    ...lines(devices, 'paired'),
+    ...(browsers.length
+      ? [`${browsers.length} signed-in browser${s(browsers.length)} (each lapses after 30 days unused):`]
+      : []),
+    ...lines(browsers, 'signed in'),
     'Revoke one with: nerv devices revoke NAME (or its ID)',
   ].join('\n');
 }
@@ -299,9 +419,8 @@ export class PairingCodes {
   take(input: string, client: string): PairingResult {
     const now = this.now();
     this.prune(now);
-    if (now < this.lockedUntil) return { retryAfterMs: this.lockedUntil - now };
-    const mine = this.clients.get(client) ?? [];
-    if (mine.length >= CLIENT_FAILURES) return { retryAfterMs: mine[0]! + WINDOW_MS - now };
+    const wait = this.wait(client, now);
+    if (wait) return { retryAfterMs: wait };
     const cleaned = input.toUpperCase().replace(/[\s-]/g, '');
     // Always 8 ASCII bytes, so every comparison takes the same time; a malformed input matches nothing.
     const typed = Buffer.from(/^[A-Z0-9]{8}$/.test(cleaned) ? cleaned : '????????');
@@ -312,9 +431,29 @@ export class PairingCodes {
       this.level = 0;
       return 'ok';
     }
+    this.count(client, now);
+    return 'invalid';
+  }
+
+  /** A failure elsewhere that counts here too (F-130-T59): how long this client must wait, or 0. */
+  failed(client: string): number {
+    const now = this.now();
+    this.prune(now);
+    const wait = this.wait(client, now);
+    if (!wait) this.count(client, now);
+    return wait;
+  }
+
+  private wait(client: string, now: number): number {
+    if (now < this.lockedUntil) return this.lockedUntil - now;
+    const mine = this.clients.get(client) ?? [];
+    return mine.length >= CLIENT_FAILURES ? mine[0]! + WINDOW_MS - now : 0;
+  }
+
+  private count(client: string, now: number): void {
     if (!this.clients.has(client) && this.clients.size >= MAX_CLIENTS)
       this.clients.delete(this.clients.keys().next().value!);
-    this.clients.set(client, [...mine, now]);
+    this.clients.set(client, [...(this.clients.get(client) ?? []), now]);
     this.failures.push(now);
     this.lastFailure = now;
     if (this.failures.length >= GLOBAL_FAILURES) {
@@ -323,6 +462,5 @@ export class PairingCodes {
       this.level++;
       this.failures = [];
     }
-    return 'invalid';
   }
 }

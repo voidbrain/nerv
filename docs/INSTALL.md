@@ -72,6 +72,8 @@ An installed base runs `nerv` through a small generated launcher, not `npm link`
 
 The `ajv-formats` and `ajv-formats-draft2019` devDependencies are used only by `test/bom.test.ts`, to validate the software bill of materials against its JSON schema; nothing at runtime imports them.
 
+`parse5` (MIT) is a runtime dependency: `src/page-clean.ts` reads an HTML file with it before NERV shows it as a page, since it reads HTML by the standard browsers follow. It was already installed, at the same version, for the build. The software bill of materials takes it from `package-lock.json`.
+
 ## Topic guides
 
 | Guide | Covers |

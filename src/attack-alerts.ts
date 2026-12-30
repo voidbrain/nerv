@@ -2,7 +2,7 @@
 // a Kaji message that fails its signature check, a cross-site request the local API refuses, and outside content that
 // carries an instruction for the agent. One alert per signal an hour in each process; the next one counts what was
 // held back, so a flood never becomes a flood of notices.
-export type AttackSignal = 'kaji-signature' | 'local-request' | 'planted-instruction' | 'panel-key';
+export type AttackSignal = 'kaji-signature' | 'local-request' | 'planted-instruction' | 'panel-key' | 'old-sign-in';
 
 export const ATTACK_ALERT_WINDOW_MS = 60 * 60_000;
 
@@ -18,6 +18,10 @@ const WORDS: Record<AttackSignal, { what: string; next: string }> = {
   'panel-key': {
     what: 'the panel link refused many wrong keys in a minute',
     next: 'If it is your own panel, its key ended or was withdrawn: pair it again (nerv pair --panel NAME).',
+  },
+  'old-sign-in': {
+    what: 'an outdated sign-in of a browser was used, and NERV ended it',
+    next: 'Sign in again with nerv open. If that browser or its computer had not just crashed, somebody else may have had a copy.',
   },
   'planted-instruction': {
     what: 'outside content carried an instruction for the agent',

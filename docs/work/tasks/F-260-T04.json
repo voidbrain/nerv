@@ -8,6 +8,7 @@
   "acceptance": [
     "Owner 2026-12-30: \"trains and lander, why i dont see the github situation? shouldnt be shown?\" That day GitHub had delays from about 13:13, 56 checks waited, all queues and the lander stood, and the River said it only in the words of single queues",
     "One line at the head of the landers in the River: GitHub works, is slow or is down; how many checks run and wait over all projects; the oldest wait; and since when, with the words of GitHub's own status page and a link to it. The reading is src/service-status.ts, which today only a command shows; the incident by its name, not only \"minor\"",
+    "Owner 2026-12-30: \"or a github panel, dunno\". Both, from the same data: the line is always there, and a press opens GitHub as a panel of the right column that can be moved, folded and floated like the others (F-261-T06): the incident in GitHub's words, the checks that run and wait for each project, the trains with their check and their waiting time, and the runs that were stopped, by whom",
     "The same line in the Summary, and on a queue or a lander that waits for it a short word that opens it",
     "It says whose turn it is: GitHub's, ours (our own pull requests fill the line, with the projects that do), or nobody's",
     "Each train shows what it holds, which check it is at, how long it has waited for a machine and how long the last ones took. A run that somebody stopped says \"stopped by …\", not failed",
@@ -54,6 +55,11 @@
       "step": "F-256-T53",
       "kind": "distinct",
       "why": "T53 is the source and time of every number; this one shows GitHub"
+    },
+    {
+      "step": "F-165-T02",
+      "kind": "overlaps",
+      "why": "That step shows all outside services on /full and in the doctor; this one shows GitHub beside the landers. One reading for both, src/service-status.ts"
     }
   ]
 }

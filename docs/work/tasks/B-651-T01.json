@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-651-T01",
+  "parent": "B-651",
+  "title": "Failing test first: a package card is sent only when the install can work",
+  "goal": "The owner never approves an install that must fail",
+  "status": "planned",
+  "acceptance": [
+    "Eight of eight installs approved on 2026-12-30 failed after the approval: six because another package of the project is named by a file or an address, two because the new version needs another version of its own dependency",
+    "What can be known without installing is looked at before the card: a request that must fail goes back to the job with its reason, and no card is sent",
+    "A package that is already in the lockfile by a file or an address, unchanged and with the same checksum, does not stop the install of another one. A new or changed one is refused as today",
+    "A change of the lockfile that belongs to the named package (its own dependencies) is shown on the card by name and version, and only those are allowed. Anything else is refused as today",
+    "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
+    "Failing tests first, committed first: each of the eight cases, with invented packages, and a package that comes from an address and was changed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/package-install.ts",
+    "src/package-request.ts",
+    "test/package-install.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "By size. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

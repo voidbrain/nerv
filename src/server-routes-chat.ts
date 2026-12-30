@@ -6,10 +6,17 @@ import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, typ
 import { MODEL_TIMEOUT_MS } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
 import type { RouteContext } from './server-route-context.ts';
+import { pageLanguage } from './server-routes-status.ts';
+import type { ChatPictures } from './chat-pictures.ts';
+import { MAX_PICTURE_BYTES, PICTURE_ID } from './picture-limits.ts';
+import { pictureWords } from './picture-words.ts';
+import type { StoreApi } from './runtime-api.ts';
+
+const isPictureId = new RegExp(PICTURE_ID);
 
 /** One area's routes, in the order server.ts tried them: true when this module answered. */
 export async function handleChatRoutes(c: RouteContext): Promise<boolean> {
-  const { store, req, res, url, path, reply, body } = c;
+  const { store, options, req, res, url, path, reply, body } = c;
   if (req.method === 'GET' && path === '/api/chat') {
     // F-250-T01: admin only, as the POST: what Misato still sees of a chat's own conversation.
     const conversation = url.searchParams.get('conversation');
@@ -36,9 +43,10 @@ export async function handleChatRoutes(c: RouteContext): Promise<boolean> {
     }
     const b = await body(req, 20000);
     if (
-      Object.keys(b).some((k) => !['message', 'conversation', 'requestId', 'about'].includes(k)) ||
+      Object.keys(b).some((k) => !['message', 'conversation', 'requestId', 'about', 'picture'].includes(k)) ||
       typeof b.message !== 'string' ||
-      !b.message.trim() ||
+      (!b.message.trim() && b.picture === undefined) ||
+      (b.picture !== undefined && (typeof b.picture !== 'string' || !isPictureId.test(b.picture))) ||
       b.message.length > 4000 ||
       (b.about !== undefined && !validPage(b.about)) ||
       (b.conversation !== undefined && !validChatConversation(b.conversation)) ||
@@ -62,6 +70,7 @@ export async function handleChatRoutes(c: RouteContext): Promise<boolean> {
         await store.chat(b.message.trim(), b.conversation as string | undefined, {
           ...(typeof b.requestId === 'string' ? { requestId: b.requestId } : {}),
           ...(typeof b.about === 'string' ? { about: b.about } : {}),
+          ...(typeof b.picture === 'string' ? { picture: b.picture } : {}),
           signal: ac.signal,
         }),
       );
@@ -72,6 +81,22 @@ export async function handleChatRoutes(c: RouteContext): Promise<boolean> {
       } else throw e;
     } finally {
       res.off('close', onClose);
+    }
+  } else if (req.method === 'POST' && path === '/api/chat/pictures') {
+    // F-142-T03, admin only: a picture comes in first and gets an ID, which the message then names.
+    const pictures = (store as StoreApi & { pictures?: ChatPictures }).pictures;
+    if (!pictures) {
+      reply(503, { error: 'Agent loop unavailable.' });
+      return true;
+    }
+    const b = await body(req, Math.ceil((MAX_PICTURE_BYTES * 4) / 3) + 16_384);
+    if (Object.keys(b).join() !== 'dataBase64' || typeof b.dataBase64 !== 'string')
+      throw new Error('Expected dataBase64, one picture.');
+    const kept = pictures.keep(Buffer.from(b.dataBase64, 'base64'));
+    if ('id' in kept) reply(201, kept);
+    else {
+      const language = (await pageLanguage(store, options.language)) === 'it' ? 'it' : 'en';
+      reply(400, { error: pictureWords(language)[kept.refused] });
     }
   } else if (req.method === 'POST' && path === '/api/voice/draft') {
     const b = await body(req, 20000);

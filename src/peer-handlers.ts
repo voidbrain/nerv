@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { bareDecision, keptOf, keptWords, repliedFrom, type AsksKept } from './kept-asks.ts';
+import { requestLanguage } from './misato.ts';
+import { withoutWords } from './picture-blanks.ts';
 import { decisionText } from './telegram.ts';
 
 export interface PeerRelayAoba {
@@ -17,6 +20,8 @@ export interface PeerHandlersDeps<TChat extends object, TSortie, TEvent> {
   chat(message: string, conversation: string, about?: string): Promise<TChat>;
   sortie(sortieId: string): Promise<TSortie | null>;
   events(sortieId: string, after: number, limit: number): Promise<TEvent[]>;
+  /** F-142-T04: of these requests or cards, those whose words stay here. */
+  kept: AsksKept;
 }
 
 export interface PeerHandlers<TChat extends object, TSortie, TEvent> {
@@ -52,16 +57,24 @@ export function createPeerHandlers<TChat extends object, TSortie, TEvent>(
     },
     // B-462: the approval's history names the peer base that relayed the decision, not a chat channel.
     onDecide: async (approvalId, decision, from) =>
-      decisionText(await deps.decide(approvalId, decision, `peer:${from}`)),
-    onChat: async (from, message, conversation, about) => ({
-      ...(await deps.chat(message, forwardedConversation(from, conversation), about)),
-      base: { id: deps.base.id, name: deps.base.name },
-    }),
+      deps
+        .decide(approvalId, decision, `peer:${from}`)
+        .then(async (done) => decisionText((await keptOf(deps.kept, [approvalId])).length ? bareDecision(done) : done)),
+    onChat: async (from, message, conversation, about) => {
+      const base = { id: deps.base.id, name: deps.base.name };
+      const said = await deps.chat(message, forwardedConversation(from, conversation), about);
+      const { sortieId = '', about: read } = said as { sortieId?: string; about?: string[] };
+      const kept = await keptOf(deps.kept, repliedFrom({ sortieId, ...(read ? { about: read } : {}) }));
+      if (!kept.length) return { ...said, base };
+      // The one line that a base gets, for whoever asked there.
+      const line = { sortieId, reply: keptWords(requestLanguage(message)).base(kept), steps: [], waiting: [] };
+      return { ...(line as unknown as TChat), base };
+    },
     onSortie: async (_from, sortieId) => {
       const sortie = await deps.sortie(sortieId);
       if (!sortie) return null;
-      const events = await deps.events(sortieId, 0, 100);
-      return { sortie, events };
+      const found = { sortie, events: await deps.events(sortieId, 0, 50) };
+      return (await keptOf(deps.kept, [sortieId])).length ? (withoutWords(found) as typeof found) : found;
     },
   };
 }

@@ -21,7 +21,8 @@ export async function digestTurn(
     };
   // F-154-T08: nothing that another base asked or answered goes to the owner's subscription.
   // F-011-T20: what the owner sent as Local is in no digest that a cloud model writes.
-  const exchanges = read.filter((e) => !(subscribed && e.peer) && !(route === 'cloud' && e.local));
+  // F-142-T04: what a picture said is in no digest at all: a cloud model can be given that one later.
+  const exchanges = read.filter((e) => !e.picture && !(subscribed && e.peer) && !(route === 'cloud' && e.local));
   if (!exchanges.length) return { digest: { summary: '', facts: [] } };
   try {
     const asked = digestAsk(exchanges, language, route);

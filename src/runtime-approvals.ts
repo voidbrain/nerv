@@ -1,4 +1,4 @@
-import { cloudJudges } from './cloud-judges.ts';
+import { cloudJudges, type BaseJudge } from './cloud-judges.ts';
 import { sortieRef } from './brief.ts';
 import { gateCallTimeoutMs, hasExecutor, type AgencySnapshot } from './executors.ts';
 import { callGrantedMcp } from './runtime-tools.ts';
@@ -135,7 +135,7 @@ export class RuntimeApprovals {
   private extraSeatSpecs: ExtraSeatSpec[] = [];
   private remoteConsultant?: RemoteConsultant;
   private seatPool?: { pool: SeatPool; timeoutMs: number };
-  private peerSeats?: (ask: VerdictAsk) => Promise<PeerSeat[]>;
+  private peerSeats?: () => Promise<BaseJudge[]>;
   private resuming = new Set<string>();
   private resumer?: NodeJS.Timeout;
   private poll?: Promise<string[]>;
@@ -360,29 +360,27 @@ export class RuntimeApprovals {
     modes: () => Record<string, string>,
     timeoutMs = MODEL_TIMEOUT_MS,
   ): void {
-    this.peerSeats = async (ask) => {
+    this.peerSeats = async () => {
       const bases = await this.host.bases();
       const main = bases.find((b) => b.main);
       if (!main?.self) return [];
       const seats = modes();
       const peers = bases.filter((b) => !b.self && b.online && b.status === 'enrolled' && seats[b.baseId] !== 'off');
       return peers.map((b) => {
-        const t0 = performance.now();
-        return {
-          seat: b.baseId,
-          shadow: seats[b.baseId] !== 'veto',
-          verdict: link.verdict(b.baseId, ask, timeoutMs).then(
+        const shadow = seats[b.baseId] !== 'veto';
+        const start = (ask: VerdictAsk): PeerSeat => {
+          const t0 = performance.now();
+          const took = () => Math.max(0, Math.round(performance.now() - t0));
+          const verdict = link.verdict(b.baseId, ask, timeoutMs).then(
             (v): PeerVerdict => {
-              const transferMs = Math.max(0, Math.round(performance.now() - t0));
+              const transferMs = took();
               return { ...v, transferMs, durationMs: v.durationMs ?? transferMs };
             },
-            (): PeerVerdict => ({
-              vote: 'abstain',
-              reason: 'could not be reached',
-              transferMs: Math.max(0, Math.round(performance.now() - t0)),
-            }),
-          ),
+            (): PeerVerdict => ({ vote: 'abstain', reason: 'could not be reached', transferMs: took() }),
+          );
+          return { seat: b.baseId, shadow, verdict };
         };
+        return { shadow, start };
       });
     };
   }
@@ -469,7 +467,9 @@ export class RuntimeApprovals {
       ? this.extraSeatSpecs.filter((s) => matchesExtraSeat(s, { tool: action.tool, effect, pattern, intent }))
       : [];
     const judged = { tool: action.tool, effect, cloudAllowed: cloudAllowed === true, asLocal: asLocal === true };
-    const { ask: allExtras, leftOut } = cloudJudges(askCasper ? this.seatPool : undefined, matchingExtras, judged, () =>
+    const onBases = askIntent && this.peerSeats ? await this.peerSeats().catch(() => []) : [];
+    const pool = askCasper ? this.seatPool : undefined;
+    const { ask: allExtras, ...others } = cloudJudges(pool, matchingExtras, onBases, judged, () =>
       ownerLanguage(this.host.home),
     );
     // Casper (and the other bases' seats) for anything not Green, and for every removal even when Green (B-009).
@@ -510,8 +510,7 @@ export class RuntimeApprovals {
         : Promise.resolve({ verdict: null } as { verdict: Verdict | null; error?: string });
       const verdictAsk: VerdictAsk = { request: action.request, tool: action.tool, args: shown, effect };
       const seatT0 = performance.now();
-      const peerList =
-        askIntent && this.peerSeats ? await this.peerSeats(verdictAsk).catch(() => [] as PeerSeat[]) : [];
+      const peerList = others.bases.map((judge) => judge.start(verdictAsk));
       const extraList = allExtras.map((s) => runExtraSeat(s, verdictAsk));
       const seats = [...peerList, ...extraList];
       const settled = new Map<string, PeerVerdict>();
@@ -580,7 +579,7 @@ export class RuntimeApprovals {
               stage: action.stage ?? 'production',
               ...(casper ? { casper } : {}),
               ...(extras.length ? { extras } : {}),
-              ...(leftOut ? { leftOut } : {}),
+              ...(others.leftOut ? { leftOut: others.leftOut } : {}),
               ...(agency ? { agency } : {}),
               ...(agenda ? { agenda } : {}),
               ...(action.lane && !worker ? { lane: action.lane } : {}),

@@ -501,7 +501,7 @@ export class LedgerQueries {
     ref: string,
   ):
     | { found: 'none' }
-    | { found: 'many'; count: number; candidates: { shortId: string; title: string; status: string }[] }
+    | { found: 'many'; count: number; ids: string[]; candidates: { shortId: string; title: string; status: string }[] }
     | { found: 'one'; record: WhyRecord } {
     if (typeof ref !== 'string' || !/^[0-9a-f]{4,36}$/.test(ref)) throw new Error('Invalid sortie reference.');
     const rows = this.host.db
@@ -515,6 +515,7 @@ export class LedgerQueries {
       return {
         found: 'many',
         count: rows.length,
+        ids: rows.map((r) => r.id),
         candidates: rows.map((r, i) => ({
           shortId: 'S-' + hexes[i]!.slice(0, len).toUpperCase(),
           title: r.title,

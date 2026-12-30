@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-142-T11",
+  "parent": "F-142",
+  "title": "The test that walks the senders also lists the callers of runtime.notice and addBrief",
+  "goal": "A new notice or brief that does not ask first is refused by the test",
+  "status": "planned",
+  "acceptance": [
+    "test/kept-senders.test.ts finds every caller of runtime.notice and addBrief in src/, and each one asks first or stands in the list with its reason; a caller that is in neither makes the test fail"
+  ],
+  "dependsOn": [
+    "F-142-T04"
+  ],
+  "resources": [
+    "test/kept-senders.test.ts",
+    "docs/work/records/F-142.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "npm test",
+    "npm run check:fast; final applicable CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3111,
+      "note": "plan"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

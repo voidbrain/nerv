@@ -14,6 +14,8 @@ export interface Exchange {
   local?: true;
   /** F-154-T08: another base asked it, or answered in it. */
   peer?: true;
+  /** F-142-T04: its answer comes from a picture. */
+  picture?: true;
   /** B-585-T05: it holds text from outside; such exchanges get a summary of their own. */
   outside?: boolean;
 }
