@@ -16,10 +16,12 @@
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
     "2026-12-22, kept implemented (closing sweep #2390): left: merged and tested (runway-panel browser test); left: the live look it names, coordinator/runway granted and the Agent runway listing every project's hours.",
     "2026-12-26, read on main: the step stays open. Left: The panel does not render the Bricks runway component (item 5), which has shipped; the owner's live look is open too.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: the panel still draws its own plain list; Bricks' runway surface has shipped, and the step asks for the panel to use it."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: the panel still draws its own plain list; Bricks' runway surface has shipped, and the step asks for the panel to use it.",
+    "2026-12-30: waits on bricks:F-006-T36. Bricks' card lacked what this panel shows: the number of steps without an estimate, blocks that open their step, the words before the blocks, and the source problems. It also takes at most 30 projects and 20 blocks a project."
   ],
   "dependsOn": [
-    "coordinator:F-033-T08"
+    "coordinator:F-033-T08",
+    "bricks:F-006-T36"
   ],
   "resources": [
     "web/src/live-index-card.ts",
@@ -78,6 +80,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3102,
+      "note": "waits on bricks:F-006-T36"
     }
   ]
 }

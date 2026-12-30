@@ -4,14 +4,15 @@
   "parent": "F-166",
   "title": "Column heads as icons with the review's name and description on hover, marks centred",
   "goal": "Column heads as icons with the review's name and description on hover, marks centred",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-08 in chat (screenshot of Projects compared, Bricks panel open): \"can also use icons for table headers and 'Keep the rules working / Whether the project's rules and checks still catch what they should' on hover (align center - as ✓ and ✗)\": each review column heads with an icon; its name and what it checks show on hover and focus and are the head's accessible name; mark columns are centred",
     "Bricks first: an icon head in bx-data-table is built in Bricks if the column hint does not already cover it; Italian and English; axe; phone width",
     "2026-12-14 (Queue N2, not started): 🧱 Bricks first: bx-data-table (0.33.0) has no icon head (TableColumn takes label and hint only) and no centred alignment (align is start or end), so a Bricks step must add both before this NERV step; none was found in the Bricks backlog on 2026-12-14",
     "2026-12-14: waits on 🧱 Bricks:F-044-T06 (bricks#365): bx-data-table has a label and hint per column but no icon head and no centred alignment, so the icon heads are built in Bricks first and NERV takes them with the release that carries them",
     "2026-12-29, implemented on branch coding/job-f-166-t26-337408d9: Bricks 0.41.0 (pinned) carries TableColumn icon and align 'center' (F-044-T06); each review column in web/src/summary-panel.ts heads with its symbol, centred, its name and what it checks as the hint (hover, focus, accessible name). Not looked at in a browser, no axe or phone-width run in this job: CI runs the browser tests.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: the marks in the Harness, Bricks and opt-in columns of Projects compared are not centred (web/src/summary-panel.ts); those of the reviews are."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: the marks in the Harness, Bricks and opt-in columns of Projects compared are not centred (web/src/summary-panel.ts); those of the reviews are.",
+    "2026-12-30, built (written by Antigravity, reviewed and tested by Claude): the marks of the Harness, Bricks and opt-in columns are centred, head and cells. The test fails without the change. Test: test/workshop-summary.browser.mjs"
   ],
   "dependsOn": [
     "F-166-T14",
@@ -35,7 +36,7 @@
     "estimate": "0.25 h agent remaining",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. What is left estimated 2026-12-30. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
@@ -63,6 +64,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3102,
+      "note": "centred marks"
     }
   ],
   "areas": [
