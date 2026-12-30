@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3170,
+      "note": "opened by NERV from coding/f-256-t50-21d44e54"
+    }
+  ],
   "ownerLink": "docs/design/F-256-who-does-what.md"
 }
