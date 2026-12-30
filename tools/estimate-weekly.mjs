@@ -17,7 +17,6 @@ import { git, SOURCES } from './step-evidence.mjs';
 
 const BRANCH = 'estimate/new-hours-';
 const TIME = { timeoutMs: 120_000 };
-const CHECKED = 'the review of its pull request';
 
 /** @typedef {ReturnType<typeof make>} Proposal */
 /** @param {unknown} e */
@@ -55,7 +54,7 @@ function openPullRequest(p, own, clone) {
     if (last) return { pr: null, doubt: 'open', why: `#${last.number}` };
     let wrote = 0;
     try {
-      ({ wrote } = write(repo, p, CHECKED, false, own.project));
+      ({ wrote } = write(repo, p, { review: null, writer: 'NERV', ownerSaidYes: false, project: own.project }));
     } catch (e) {
       return { pr: null, doubt: 'refused', why: reason(e) };
     }
@@ -115,7 +114,7 @@ function main(argv) {
     },
   });
   if (!o.save) throw Error('--save names the file of the proposal, its proof.');
-  const p = make(o, { at: new Date().toISOString(), commits: newestMains(o.clones) });
+  const p = make(o, { at: new Date().toISOString(), commits: newestMains(o.clones, o.index) });
   mkdirSync(dirname(o.save), { recursive: true });
   writeFileSync(o.save, `${JSON.stringify(p, null, 2)}\n`);
   const all = { samples: p.samples, index: saysBefore(o.index) };

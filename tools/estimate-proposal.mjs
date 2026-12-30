@@ -2,15 +2,17 @@
 // F-258-T10: new hours for the open steps of every project, from what closed steps like them really took. It prints a
 // proposal and changes no project. A saved one is its own proof: it names the time and the commits it was made from, so
 // --check makes it again and compares. --write puts a checked one in the step files of one checkout, never more hours
-// than before without the owner's yes.
+// than before without the owner's yes. What checked it is a review by somebody else than the writer: a JSON file with the
+// proposal's digest, `reader`, `at`, `verdict` (agree or changes), `findings` (what was read and found) and, for a project
+// whose hours change by more than a quarter, `largest`: { PROJECT: [hours before, hours after] }. It lands with the hours.
 // Usage: npm run estimate:proposal -- [--save FILE [--weekly]] [--json] [--lang en|it]
 //        npm run estimate:proposal -- --check FILE
-//        npm run estimate:proposal -- --write FILE --repo FOLDER --checked-by NAME [--owner-said-yes]
+//        npm run estimate:proposal -- --write FILE --repo FOLDER --by NAME --review FILE [--owner-said-yes]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { make, newestMains, saysBefore, textOf, WORDS, write } from './estimate-make.mjs';
+import { make, newestMains, reviewOf, saysBefore, textOf, WORDS, write } from './estimate-make.mjs';
 import { SOURCES } from './step-evidence.mjs';
 
 const WEEK = 7 * 24 * 3_600_000;
@@ -27,7 +29,8 @@ function main(argv) {
       check: { type: 'string' },
       write: { type: 'string' },
       repo: { type: 'string' },
-      'checked-by': { type: 'string' },
+      by: { type: 'string' },
+      review: { type: 'string' },
       'owner-said-yes': { type: 'boolean', default: false },
       json: { type: 'boolean' },
       lang: { type: 'string', default: 'en' },
@@ -47,21 +50,21 @@ function main(argv) {
     }
     if (!o.write) return console.log(w.holds);
     if (!o.repo) throw Error('--repo names the folder of the project.');
-    const by = o['checked-by']?.trim();
-    if (!by)
-      throw Error('--checked-by names who checked the proposal: another agent than the one that built the steps.');
+    const by = o.by?.trim();
+    if (!by || !o.review) throw Error('--by names who writes, and --review the file with the review by somebody else.');
+    const review = reviewOf(o.review, p, by);
     if (!saysBefore(o.index))
       throw Error(
         'Restart the live index first: this one cannot say what the hours were before, and queues would take more steps.',
       );
-    const { wrote, left } = write(o.repo, p, by, o['owner-said-yes']);
+    const { wrote, left } = write(o.repo, p, { review, writer: by, ownerSaidYes: o['owner-said-yes'] });
     return console.log(w.wrote(wrote, left));
   }
   if (o.weekly) {
     if (!o.save) throw Error('--weekly needs --save.');
     if (existsSync(o.save) && Date.now() - Date.parse(saved(o.save).at) < WEEK) return console.log(w.fresh);
   }
-  const p = make(o, { at: new Date().toISOString(), commits: newestMains(o.clones) });
+  const p = make(o, { at: new Date().toISOString(), commits: newestMains(o.clones, o.index) });
   if (o.save) writeFileSync(o.save, `${JSON.stringify(p, null, 2)}\n`);
   if (o.json) console.log(JSON.stringify(p, null, 2));
   else console.log(textOf(p, w));
