@@ -208,6 +208,8 @@ import { keeperReaders } from './keeper-readers.ts';
 import { KeeperWatch } from './keeper-watch.ts';
 import { keeperRoundOf } from './keeper-round.ts';
 import { KeeperRepairs } from './keeper-repair.ts';
+import { PlanStore } from './planner.ts';
+import { plannerOf } from './planner-round.ts';
 import { KeeperStore } from './keeper.ts';
 import { readRoleTimes } from './role-times.ts';
 import { researcherOf } from './research-runner.ts';
@@ -696,6 +698,7 @@ export class Runtime implements StoreApi {
   private repairs = () => (this.keeperRepairs ??= new KeeperRepairs(this.laneDb(), new KeeperStore(this.laneDb())));
   private repairSteps = () =>
     this.repairs().nodes((this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id));
+  plan = () => new PlanStore(this.laneDb()).last(); // F-256-T17: the planner's newest proposals
   roleTimes = () => readRoleTimes(this.laneDb()); // F-256-T15: when each role was last seen done
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
@@ -2465,7 +2468,11 @@ export class Runtime implements StoreApi {
     const [db, readers] = [this.laneDb(), keeperReaders({ index: this, folders, known })];
     const watch = new KeeperWatch(db, readers, () => this.scheduleSettings().timeZone);
     const round = keeperRoundOf(db, this); // F-256-T13: after the look, what comes of each finding
-    const both = [{ tick: () => watch.tick().finally(() => round.tick()) }, researcherOf(db, this)];
+    const both = [
+      { tick: () => watch.tick().finally(() => round.tick()) },
+      researcherOf(db, this),
+      plannerOf(db, this),
+    ];
     this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && ticks(both), everyMs);
   }
   private watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());

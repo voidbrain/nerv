@@ -76,6 +76,7 @@ import { AreasPanel } from './areas-panel.ts';
 import { QueuesPanel } from './queues-panel.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { PositionsArranger } from './positions-arranger.ts';
+import { PlannerPanel } from './planner-panel.ts';
 import { RunwayPanel } from './runway-panel.ts';
 import { SummaryPanel } from './summary-panel.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
@@ -126,6 +127,7 @@ function readSideHidden(): boolean {
     AreasPanel,
     QueuesPanel,
     PositionsArranger,
+    PlannerPanel,
     RunwayPanel,
     SummaryPanel,
     BxDraftBar,
@@ -382,6 +384,7 @@ function readSideHidden(): boolean {
           (retry)="retrySummary($event)"
         />
       } @else {
+        <nerv-planner-panel data-testid="li-planner" (openStep)="openFromSummary($event)" />
         <div role="status" aria-live="polite" data-testid="li-order-status">
           @switch (orderView()?.state) {
             @case (undefined) {
