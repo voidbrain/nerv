@@ -101,8 +101,22 @@ export function repairWait(
   if (repairsOff(db, limits)) return { cause: 'repair-off', repo };
   const by = repairClash(db, repo, step);
   if (by) return { cause: 'at-work', repo, by };
+  if (heldNow(db, step)) return { cause: 'repair-held', repo };
   const day = repairDay(db, limits);
   return day.full ? { cause: 'repair-day', repo, day } : null;
+}
+/** Somebody has all that a repair is for in hand: by the keepers' last look, or by what GitHub said since. */
+function heldNow(db: DatabaseSync, step: string): boolean {
+  const n = Number(REPAIR_STEP.exec(step)![1]);
+  if (!has(db, 'keeper_evidence') || !has(db, 'keeper_outcomes')) return false;
+  if (db.prepare('SELECT 1 FROM keeper_evidence WHERE repair=? AND held IS NOT NULL').get(n)) return true;
+  const look = db
+    .prepare(
+      `SELECT count(*) AS n,coalesce(sum(f.held),0) AS held FROM keeper_outcomes o JOIN keeper_findings f
+        USING(project,kind,subject) WHERE o.repair=? AND o.cleared IS NULL`,
+    )
+    .get(n) as { n: number; held: number };
+  return look.n > 0 && look.n === look.held;
 }
 /** A pull request the lander has in its line is the lander's, though it does not run yet. */
 function givenToLander(db: DatabaseSync, repo: string, pr: number): AtWork | null {

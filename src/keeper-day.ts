@@ -1,10 +1,10 @@
 /**
  * F-256-T13: Misato's one short message a day about the project keepers: what was repaired, what was answered with no
- * change, what stopped after two tries, and what only the owner decides, each once. No news, no message. Plain TypeScript.
+ * change, what stopped after its tries, and what only the owner decides, each once. No news, no message. Plain TypeScript.
  */
 import { formatDate } from './dates.ts';
 import { inLanguage } from './notice-italian.ts';
-import type { Matter, OutcomeRow } from './keeper-repair.ts';
+import type { Matter, OutcomeRow } from './keeper-outcome.ts';
 import type { Unowned } from './solution-look.ts';
 
 /** From this minute of the owner's day. */
@@ -19,7 +19,7 @@ const WORDS = {
     title: 'The projects, {day}',
     repaired: 'Repaired',
     answered: 'Looked at, nothing to change',
-    stopped: 'Tried twice and stopped',
+    stopped: 'Tried and stopped',
     goOn: 'Say how to go on with these, or leave them. NERV tries them again 14 days after the first try.',
     step: 'a step',
     yours: 'For you to decide',
@@ -32,7 +32,7 @@ const WORDS = {
     title: 'I progetti, {day}',
     repaired: 'Riparato',
     answered: 'Guardato, niente da cambiare',
-    stopped: 'Provato due volte e fermato',
+    stopped: 'Provato e fermato',
     goOn: 'Dimmi come andare avanti, o lasciali così. NERV riprova 14 giorni dopo il primo tentativo.',
     step: 'un passo',
     yours: 'Da decidere tu',

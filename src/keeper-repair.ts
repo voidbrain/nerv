@@ -10,59 +10,17 @@ import { redactOutput } from './coding-job-output.ts';
 import type { KeeperFinding, KeeperStore, StandingFinding } from './keeper.ts';
 import { readAnswer, type Answer } from './keeper-answer.ts';
 import type { FindingKind } from './keeper-duties.ts';
+import type { Outcome, OutcomeRow, Repair } from './keeper-outcome.ts';
 import { HARNESS, ROUTES } from './keeper-routes.ts';
 import { repairNode, repairNote } from './keeper-ticket.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { prNumber, REPAIR_STEP, REPAIRS_AT_ONCE } from './at-work.ts';
-import { NEXT_DAY, REPAIRS_OFF } from './repair-day.ts';
+import { KeeperTries } from './keeper-tries.ts';
+import { LET_GO } from './repair-day.ts';
+import { RepairEvidence, type RepairRead } from './repair-evidence.ts';
 import { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
 
-/** What only the owner decides. */
-export const MATTERS = ['money', 'taste', 'risk'] as const;
-export type Matter = (typeof MATTERS)[number];
-
-export type Outcome = 'by-itself' | 'repair' | 'step' | 'declined' | 'nothing' | 'owner' | 'stopped';
-
-export interface OutcomeRow {
-  project: string;
-  kind: FindingKind;
-  subject: string;
-  what: string;
-  outcome: Outcome;
-  /** Since when it has this outcome. */
-  at: string;
-  /** The number of its repair. */
-  repair: number | null;
-  why: string | null;
-  /** What code can look at again. */
-  proof: string | null;
-  /** The models that gave and confirmed the answer. */
-  author: string | null;
-  reader: string | null;
-  /** When the owner was told. */
-  told: string | null;
-  /** The look that no longer had the finding. */
-  cleared: string | null;
-}
-/** What NERV read for a repair: what the job is told, why it could not be read, or a question that only the owner answers. */
-export type Evidence = { text: string } | { unread: string } | { owner: string };
-export interface Repair {
-  n: number;
-  repo: string;
-  key: string;
-  kind: FindingKind;
-  /** open: offered to the queues or in one; ended: its work waits to be seen in a look; the rest is over. */
-  state: 'open' | 'ended' | 'over' | 'stopped';
-  attempt: number;
-  /** The attempts that ended with nothing to show; the failed jobs of the queues are counted beside them. */
-  misses: number;
-  at: string;
-  ended: string | null;
-  pr: number | null;
-  /** When its pull request was merged, as GitHub says. */
-  merged: string | null;
-}
 /** What came back from a repair that changed nothing, for the second reader or the live index to judge. */
 export interface Pending {
   repair: Repair;
@@ -72,9 +30,6 @@ export interface Pending {
 }
 
 const HOUR = 3_600_000;
-/** A finding is tried so often in `TRIES_IN_MS`, whatever is said of it; then it stops and the owner is asked once. */
-export const TRIES = 2;
-const TRIES_IN_MS = 14 * 24 * HOUR;
 /** What NERV read for a repair is read again after this, and a repair that never had its chance waits as long. */
 const AGAIN_MS = HOUR;
 /** The findings of one repair, as its job is told them. */
@@ -107,14 +62,16 @@ const stepOf = (r: Pick<Repair, 'repo' | 'n' | 'attempt'>) =>
 export class KeeperRepairs {
   private readonly db: DatabaseSync;
   private readonly found: KeeperStore;
+  private readonly tries: KeeperTries;
+  private readonly read: RepairEvidence;
   constructor(db: DatabaseSync, found: KeeperStore) {
     this.db = db;
     this.found = found;
+    this.tries = new KeeperTries(db);
+    this.read = new RepairEvidence(db);
     new QueueStore(db);
     db.exec(`CREATE TABLE IF NOT EXISTS keeper_outcomes(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,outcome TEXT NOT NULL,at TEXT NOT NULL,repair INTEGER,why TEXT,proof TEXT,author TEXT,reader TEXT,told TEXT,cleared TEXT,PRIMARY KEY(project,kind,subject));
-   CREATE TABLE IF NOT EXISTS keeper_repairs(n INTEGER PRIMARY KEY,repo TEXT NOT NULL,key TEXT NOT NULL,kind TEXT NOT NULL,state TEXT NOT NULL,attempt INTEGER NOT NULL,misses INTEGER NOT NULL,at TEXT NOT NULL,ended TEXT,pr INTEGER,merged TEXT);
-   CREATE TABLE IF NOT EXISTS keeper_tries(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,ref TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(project,kind,subject,ref));
-   CREATE TABLE IF NOT EXISTS keeper_evidence(repair INTEGER PRIMARY KEY,step TEXT NOT NULL,at TEXT NOT NULL,text TEXT);`);
+   CREATE TABLE IF NOT EXISTS keeper_repairs(n INTEGER PRIMARY KEY,repo TEXT NOT NULL,key TEXT NOT NULL,kind TEXT NOT NULL,state TEXT NOT NULL,attempt INTEGER NOT NULL,misses INTEGER NOT NULL,at TEXT NOT NULL,ended TEXT,pr INTEGER,merged TEXT);`);
   }
 
   outcomes(): OutcomeRow[] {
@@ -140,7 +97,7 @@ export class KeeperRepairs {
     return transaction(this.db, () => {
       const findings = this.found.standing();
       this.clear(findings, closed, unsure, now);
-      const pending = this.progress(findings, now);
+      const pending = this.progress(findings, unsure, now);
       this.decide(
         findings.filter((f) => !f.held),
         now,
@@ -184,12 +141,13 @@ export class KeeperRepairs {
         continue;
       } else if (o.outcome === 'stopped') {
         // Its words move and it stays the same finding; its tries end it, and their age starts it again.
-        if (this.triesOf(o, now) < TRIES) drop();
+        if (!this.tries.spent(o, now)) drop();
       } else if (
         o.outcome === 'step' ? closed.has(o.proof!) : o.outcome !== 'repair' && same(f.what) !== same(o.what)
       ) {
-        // A question about a pull request is asked once, whatever is said of it later.
-        if (o.outcome !== 'owner' || o.kind !== 'idle-prs') drop();
+        // A question about a pull request, or about work that is kept here, is asked once, whatever is said of it later.
+        const kept = this.repairs().some((x) => x.n === o.repair && x.state === 'kept');
+        if (o.outcome !== 'owner' || (o.kind !== 'idle-prs' && !kept)) drop();
       } else if (o.outcome === 'by-itself' && this.madeBy(f)?.current === false) drop();
       else if (o.outcome === 'by-itself' && now.getTime() - Date.parse(o.at) >= ROUTES[o.kind].byItself! * HOUR) {
         this.repair([f], now);
@@ -218,7 +176,7 @@ export class KeeperRepairs {
   private jobs = (r: Repair) =>
     this.db
       .prepare(
-        'SELECT job_id AS id,step,state,cause,runner,model,reason,ended FROM queue_jobs WHERE step LIKE ? ORDER BY rowid',
+        'SELECT job_id AS id,step,state,cause,runner,model,reason,started,ended FROM queue_jobs WHERE step LIKE ? ORDER BY rowid',
       )
       .all(`${stepOf(r).slice(0, -2)}%`) as {
       state: string;
@@ -228,6 +186,7 @@ export class KeeperRepairs {
       reason: string | null;
       id: string;
       step: string;
+      started: string;
       ended: string | null;
     }[];
 
@@ -250,29 +209,23 @@ export class KeeperRepairs {
   private tried(r: Repair, about: readonly OutcomeRow[], now: Date): void {
     const failed = this.failed(r).filter((j) => j.step === stepOf(r));
     const tries = failed.length ? failed.map((j) => ({ ref: j.id, at: j.ended })) : [{ ref: stepOf(r), at: null }];
-    const keep = this.db.prepare('INSERT OR IGNORE INTO keeper_tries VALUES(?,?,?,?,?)');
-    for (const o of about)
-      for (const { ref, at } of tries) keep.run(o.project, o.kind, o.subject, ref, at ?? now.toISOString());
-  }
-  private triesOf(o: Pick<OutcomeRow, 'project' | 'kind' | 'subject'>, now: Date): number {
-    const since = new Date(now.getTime() - TRIES_IN_MS).toISOString();
-    const row = this.db
-      .prepare('SELECT count(*) AS n FROM keeper_tries WHERE project=? AND kind=? AND subject=? AND at>?')
-      .get(o.project, o.kind, o.subject, since) as { n: number };
-    return row.n;
+    this.tries.keep(about, tries, now);
   }
 
-  private progress(findings: readonly StandingFinding[], now: Date): Pending[] {
+  private progress(findings: readonly StandingFinding[], unsure: ReadonlySet<number>, now: Date): Pending[] {
     const pending: Pending[] = [];
     for (const r of this.repairs()) {
       if (r.state === 'open') {
         const failed = this.failed(r).filter((j) => j.step === stepOf(r));
         if (failed.length) this.tried(r, this.about(r), now);
+        // The owner's own stop is no interruption.
+        const broke = this.own(r).filter((j) => j.state === 'interrupted' && j.cause !== 'cancelled');
+        const refs = broke.map((j) => ({ ref: j.id, at: j.ended }));
+        this.tries.keep(this.about(r), refs, now, true);
         if (this.halt(r, failed.at(-1)?.reason ?? 'It ended with nothing to show.', now)) continue;
         const s = this.queued(r);
         if (s?.state === 'done') this.set(r, { state: 'ended', ended: s.updated, pr: s.pr });
-        else if (s?.state === 'skipped' && (s.note === NEXT_DAY || s.note === REPAIRS_OFF))
-          this.set(r, { attempt: r.attempt + 1 });
+        else if (s?.state === 'skipped' && LET_GO.includes(s.note ?? '')) this.set(r, { attempt: r.attempt + 1 });
         else if (s?.state === 'skipped') {
           const answer = readAnswer(s.note);
           if (!answer && this.noChance(r)) this.set(r, { attempt: r.attempt + 1 });
@@ -286,7 +239,8 @@ export class KeeperRepairs {
         }
       } else if (r.state === 'ended') {
         // Its pull request is still read, tested and merged: the lander and the readers say when that stands still.
-        if (r.pr && !r.merged) continue;
+        // It may be opened after its job ended: the queue's step names it then.
+        if (!r.merged && (unsure.has(r.n) || (r.pr ?? this.queued(r)?.pr))) continue;
         const from = r.merged ?? r.ended!;
         const within = r.repo === HARNESS && r.key.startsWith('shared') ? SEEN_FROM_HARNESS_MS : SEEN_WITHIN_MS;
         if (now.getTime() - Date.parse(from) < within) continue;
@@ -301,22 +255,28 @@ export class KeeperRepairs {
     return pending;
   }
 
-  /** Repairs whose job is done with a pull request that nobody knows to be merged yet. */
-  unmerged(): (Repair & { pr: number })[] {
+  /** Repairs whose job is done with a pull request that nobody knows to be merged yet; the queue's step names it. */
+  unmerged(): (Repair & { pr: number; step: string })[] {
     return this.repairs().flatMap((r) => {
-      if (r.state === 'ended') return r.pr && !r.merged ? [{ ...r, pr: r.pr }] : [];
-      const s = r.state === 'open' ? this.queued(r) : undefined;
-      return s?.state === 'done' && s.pr ? [{ ...r, pr: s.pr }] : [];
+      const s = this.queued(r);
+      if (r.merged || (r.state !== 'ended' && !(r.state === 'open' && s?.state === 'done'))) return [];
+      const pr = s?.pr || r.pr;
+      return pr ? [{ ...r, pr, step: stepOf(r) }] : [];
     });
   }
-  /** What GitHub says of it: when it was merged, closed without that, or null while it is open. */
+  /** What GitHub says of it: when it was merged, closed without that, not its own, or null while it is open. */
   mergeSeen(n: number, said: string | null, now: Date): void {
     const r = this.repairs().find((x) => x.n === n);
-    if (!r || said === null) return;
+    if (!r) return;
     const s = this.queued(r);
-    if (r.state === 'open' && s?.state === 'done') this.set(r, { state: 'ended', ended: s.updated, pr: s.pr });
-    if (said === 'closed') this.miss(r, 'Its pull request was closed and not merged.', now);
-    else this.set(r, { merged: new Date(said).toISOString() });
+    const pr = s?.pr || r.pr;
+    if (r.state === 'open' && s?.state === 'done') this.set(r, { state: 'ended', ended: s.updated });
+    const began = this.own(r)[0]?.started ?? r.at;
+    if (said === null) this.set(r, { pr });
+    else if (said === 'closed') this.miss(r, 'Its pull request was closed and not merged.', now);
+    // What was merged before it began is somebody else's work.
+    else if (said === 'other' || Date.parse(said) < Date.parse(began)) this.set(r, { pr: 0 });
+    else this.set(r, { pr, merged: new Date(said).toISOString() });
   }
 
   /**
@@ -336,15 +296,40 @@ export class KeeperRepairs {
       .map(({ repair, about }) => ({ repair, about }));
   }
   /** Keeps what was read for a repair; a question is the owner's, and no job starts. */
-  hand(r: Repair, said: Evidence, now: Date): void {
-    if ('owner' in said) return this.answer(r, { outcome: 'owner', matter: 'risk', question: said.owner }, {}, now);
-    this.db
-      .prepare('INSERT OR REPLACE INTO keeper_evidence VALUES(?,?,?,?)')
-      .run(r.n, stepOf(r), now.toISOString(), 'text' in said ? said.text : null);
+  hand(r: Repair, said: RepairRead, now: Date): void {
+    const without = ('without' in said && said.without) || [];
+    const fresh = this.read.ask(r.repo, without, now, 'owner' in said);
+    if (!('owner' in said)) return this.read.keep(r.n, stepOf(r), said, now);
+    this.answer(r, { outcome: 'owner', matter: 'risk', question: said.owner }, {}, now);
+    if (without.length && !fresh) this.told(this.about(r), now);
   }
-  private evidence = (r: Repair) =>
-    this.db.prepare('SELECT at,text FROM keeper_evidence WHERE repair=? AND step=?').get(r.n, stepOf(r)) as
-      { at: string; text: string | null } | undefined;
+  private evidence = (r: Repair) => this.read.of(r.n, stepOf(r));
+
+  /** Repairs of a pull request that a queue has and whose job has not begun. */
+  waiting(): { repair: Repair; about: OutcomeRow[] }[] {
+    return this.repairs()
+      .filter((r) => r.state === 'open' && ROUTES[r.kind].replaces)
+      .filter((r) => this.queued(r)?.state === 'open' && !this.begun(r))
+      .map((repair) => ({ repair, about: this.about(repair) }));
+  }
+  /** What was read of one of them now: only whether somebody has it in hand, or that it is the owner's, changes it. */
+  again(r: Repair, said: RepairRead, now: Date): void {
+    if ('owner' in said) this.hand(r, said, now);
+    else if (!('unread' in said)) this.read.hold(r.n, 'held' in said ? said.held : null);
+  }
+
+  /** It can touch a weakness, by its kind or by what was read; so can one that nobody knows. */
+  delicate(n: number): boolean {
+    const r = this.repairs().find((x) => x.n === n);
+    return !r || !!ROUTES[r.kind].delicate || !!this.read.of(n)?.delicate;
+  }
+  /** Its push was refused: the owner is asked once, its work stays, and no other job starts for it. */
+  refused(n: number, question: string, now: Date): void {
+    const r = this.repairs().find((x) => x.n === n);
+    if (r?.state !== 'open' && r?.state !== 'ended') return;
+    this.say(r, { outcome: 'owner', matter: 'risk', question: `${r.repo}: ${question}` }, {}, now);
+    this.set(r, { state: 'kept' });
+  }
 
   /** Repairs with more findings than a job can be told in full: they are not offered. */
   tooLong(): Repair[] {
@@ -373,15 +358,18 @@ export class KeeperRepairs {
 
   /** An answer that holds: the same for all the findings of the repair. `by`: who gave it and who confirmed it. */
   answer(r: Repair, a: Answer, by: { author?: string; reader?: string }, now: Date): void {
+    if (this.begun(r)) this.tried(r, this.about(r), now);
+    this.say(r, a, by, now);
+    this.set(r, { state: 'over' });
+  }
+  private say(r: Repair, a: Answer, by: { author?: string; reader?: string }, now: Date): void {
     const [why, proof] =
       a.outcome === 'owner' ? [a.question, a.matter] : a.outcome === 'step' ? [null, a.proof] : [a.why, a.proof];
-    if (this.begun(r)) this.tried(r, this.about(r), now);
     this.db
       .prepare(
         'UPDATE keeper_outcomes SET outcome=?,at=?,why=?,proof=?,author=?,reader=?,told=NULL WHERE repair=? AND cleared IS NULL',
       )
       .run(a.outcome, now.toISOString(), why && redactOutput(why), proof, by.author ?? null, by.reader ?? null, r.n);
-    this.set(r, { state: 'over' });
   }
 
   /** An attempt with nothing to show: tried again under a new step, unless its findings had their tries. */
@@ -393,8 +381,8 @@ export class KeeperRepairs {
   /** Stops each finding that had its tries; the repair ends with the last one. */
   private halt(r: Repair, why: string, now: Date): boolean {
     const about = this.about(r);
-    const spent = about.filter((o) => this.triesOf(o, now) >= TRIES);
-    for (const o of spent) this.stop(o, r.n, why, null, now);
+    const spent = about.filter((o) => this.tries.spent(o, now));
+    for (const o of spent) this.stop(o, r.n, this.noChance(r) ? this.tries.spent(o, now) : why, null, now);
     if (!spent.length || spent.length < about.length) return false;
     this.set(r, { state: 'stopped' });
     return true;
@@ -492,11 +480,12 @@ export class KeeperRepairs {
 
   /** One that came back after its tries stays stopped, and is not told again. */
   private spent(f: KeeperFinding, now: Date): boolean {
-    if (this.triesOf(f, now) < TRIES) return false;
+    const why = this.tries.spent(f, now);
+    if (!why) return false;
     const before = this.outcomes().find((o) => idOf(o) === idOf(f));
     const told = before?.outcome === 'stopped' ? before.told : null;
     this.put(f, 'stopped', before?.repair ?? null, now);
-    this.stop(f, before?.repair ?? null, before?.why ?? 'It was tried twice.', told, now);
+    this.stop(f, before?.repair ?? null, before?.why ?? why, told, now);
     return true;
   }
 
@@ -550,26 +539,29 @@ export class KeeperRepairs {
     const r = this.repairs().find((x) => stepOf(x) === step);
     if (!r) return undefined;
     const last = r.misses ? ' An earlier try left the finding standing: do it another way.' : '';
-    const read = ROUTES[r.kind].evidence && this.evidence(r)?.text;
+    const have = ROUTES[r.kind].evidence ? this.evidence(r) : undefined;
+    const read = have?.text ? { text: have.text, mark: have.mark } : null;
     return repairNote(
-      { found: this.sayAll(r) ?? '', read: read || null, brief: `${ROUTES[r.kind].brief}${last}` },
+      { found: this.sayAll(r) ?? '', read, brief: `${ROUTES[r.kind].brief}${last}`, delicate: this.delicate(r.n) },
       language,
     );
   }
 
   /** What the owner has not been told: repaired, answered, stopped, and what is his. */
   untold(): OutcomeRow[] {
-    return this.outcomes().filter(
+    const rows = this.outcomes().filter(
       (o) =>
         !o.told &&
         (o.cleared
           ? o.outcome === 'repair'
           : o.outcome === 'declined' || o.outcome === 'nothing' || o.outcome === 'stopped' || o.outcome === 'owner'),
     );
+    return [...rows, ...this.read.asks()];
   }
   told(rows: readonly OutcomeRow[], now: Date): void {
     const mark = this.db.prepare('UPDATE keeper_outcomes SET told=? WHERE project=? AND kind=? AND subject=? AND at=?');
     for (const o of rows) mark.run(now.toISOString(), o.project, o.kind, o.subject, o.at);
+    this.read.told(rows, now);
   }
 }
 

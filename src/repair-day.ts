@@ -19,6 +19,11 @@ export const NEXT_DAY = 'It waits for the next day: the repairs of the last 24 h
 /** Why a queue lets a repair go when the repairs are off; no failed try either. */
 export const REPAIRS_OFF = 'The repairs are switched off, or the look of the project keepers is paused.';
 
+/** Why a queue lets a repair go when somebody has it in hand at its start; no failed try. */
+export const REPAIR_HELD = 'Somebody has it in hand, or it waits for the owner.';
+/** None of them is a try. */
+export const LET_GO: readonly string[] = [NEXT_DAY, REPAIRS_OFF, REPAIR_HELD];
+
 export interface RepairDay {
   ran: number;
   limit: number;

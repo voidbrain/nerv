@@ -11,10 +11,11 @@ import { prNumber } from './at-work.ts';
 import { gitCommandEnv } from './coding-job-git-env.ts';
 import { redactOutput } from './coding-job-output.ts';
 import type { FindingKind } from './keeper-duties.ts';
-import type { Evidence } from './keeper-repair.ts';
 import { neutralText } from './neutral-words.ts';
 import { waitsForOwner } from './owner-answer.ts';
 import { PrReviews } from './pr-reviews.ts';
+import type { RepairRead } from './repair-evidence.ts';
+import { prReviewClass } from './review-class.ts';
 import type { GhRun } from './released-prerequisites.ts';
 
 export interface EvidenceAsk {
@@ -60,13 +61,26 @@ async function logs(gh: GhRun, repo: string, runs: readonly { id: string; name: 
   return more.length ? [...parts, `Also failed: ${more.join(', ')}`] : parts;
 }
 
-async function redMain(gh: GhRun, repo: string): Promise<Evidence> {
-  const fields = 'databaseId,workflowName,conclusion,status,headSha';
+async function redMain(gh: GhRun, repo: string): Promise<RepairRead> {
+  const fields = 'databaseId,workflowName,conclusion,status,headSha,event';
   const list = JSON.parse(
-    await gh(['run', 'list', ...at(repo), '--branch', 'main', '--limit', '40', '--json', fields]),
-  ) as { databaseId: number; workflowName: string; conclusion: string | null; status: string; headSha: string }[];
+    await gh(['run', 'list', ...at(repo), '--branch', 'main', '--event', 'push', '--limit', '40', '--json', fields]),
+  ) as {
+    databaseId: number;
+    workflowName: string;
+    conclusion: string | null;
+    status: string;
+    headSha: string;
+    event: string;
+  }[];
+  // Only a push to our own main says how it is.
   const ended = list.filter(
-    (r) => r.status === 'completed' && r.conclusion !== 'cancelled' && r.conclusion !== 'skipped',
+    (r) =>
+      r.event === 'push' &&
+      r.status === 'completed' &&
+      r.conclusion !== 'action_required' &&
+      r.conclusion !== 'cancelled' &&
+      r.conclusion !== 'skipped',
   );
   if (!ended.length) return { text: 'GitHub shows no run on main that has ended.' };
   // The newest ended run of each workflow says how it is now.
@@ -90,25 +104,27 @@ interface Pr {
   baseRefName?: string;
   title?: string;
   body?: string;
+  isDraft?: boolean;
+  isCrossRepository?: boolean;
   mergeable: string;
   files?: { path: string }[];
   statusCheckRollup: { name?: string; context?: string; conclusion?: string; state?: string; detailsUrl?: string }[];
 }
 
-async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string): Promise<Evidence> {
+async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string): Promise<RepairRead> {
   const n = prNumber(subject);
   if (n === null) return { unread: `${subject} is no pull request` };
-  const fields = 'state,headRefName,headRefOid,baseRefName,title,body,mergeable,files,statusCheckRollup';
+  const fields =
+    'state,headRefName,headRefOid,baseRefName,title,body,isDraft,isCrossRepository,mergeable,files,statusCheckRollup';
   const pr = JSON.parse(await gh(['pr', 'view', String(n), ...at(repo), '--json', fields])) as Pr;
   if (pr.state !== 'OPEN') return { unread: `${subject} is no longer open` };
+  if (pr.isDraft) return { held: 'it is a draft' };
+  if (pr.isCrossRepository) return { held: 'it is not ours' };
   const { title = '', body = '', baseRefName: base = 'main' } = pr;
   const asked = { repo, title, body, branch: pr.headRefName, head: pr.headRefOid, base };
-  const waits = await waitsForOwner(
-    gh,
-    asked,
-    (pr.files ?? []).map((f) => f.path),
-  );
-  if (waits) return { unread: `${subject} ${waits}` };
+  const files = (pr.files ?? []).map((f) => f.path);
+  const waits = await waitsForOwner(gh, asked, files);
+  if (waits) return { held: waits };
   const parts = [`Pull request ${subject}, branch ${pr.headRefName}, commit ${pr.headRefOid}.`];
   if (pr.mergeable === 'CONFLICTING') parts.push(`It conflicts with ${base}.`);
   const review = new PrReviews(db)
@@ -143,14 +159,16 @@ async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string
       [...runs].map(([id, name]) => ({ id, name })),
     )),
   );
-  return { text: parts.join('\n\n') };
+  // A change of what is guarded, or one that says so itself, can touch a weakness.
+  const guarded = review?.class === 'security' || (files.length > 0 && prReviewClass(files) === 'security');
+  return { text: parts.join('\n\n'), delicate: guarded || !neutralText(`${title}\n${body}`) };
 }
 
 const PACKAGE = /^(?:@[\w.-]+\/)?[\w.-]+(?:[/:][\w.-]+)*$/;
 const VERSION = /^\d+(?:\.\d+)*(?:[-+.][\w.-]+)?$/;
 const newer = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }) > 0;
 
-async function packages(gh: GhRun, repo: string): Promise<Evidence> {
+async function packages(gh: GhRun, repo: string): Promise<RepairRead> {
   const list = JSON.parse(
     await gh([
       'api',
@@ -161,19 +179,23 @@ async function packages(gh: GhRun, repo: string): Promise<Evidence> {
   ) as { name: unknown; fixed: unknown }[];
   if (!Array.isArray(list)) throw new Unread('GitHub answered something that is not a list');
   const to = new Map<string, string>();
+  const without = new Set<string>();
   for (const { name, fixed } of list) {
-    if (typeof name !== 'string' || typeof fixed !== 'string' || !PACKAGE.test(name) || !VERSION.test(fixed)) continue;
-    if (!to.has(name) || newer(fixed, to.get(name)!)) to.set(name, fixed);
+    if (typeof name !== 'string' || !PACKAGE.test(name)) continue;
+    if (typeof fixed !== 'string' || !VERSION.test(fixed)) without.add(name);
+    else if (!to.has(name) || newer(fixed, to.get(name)!)) to.set(name, fixed);
   }
   const text = [...to].map(([name, fixed]) => `Update ${name} to ${fixed} or newer.`).join('\n');
   // What no version repairs, or what is no package, is not for a job.
-  return to.size && neutralText(text)
-    ? { text }
-    : { owner: `${repo} has open security alerts that no newer version of a package repairs. Who repairs them?` };
+  const names = [...without].sort();
+  if (to.size && neutralText(text)) return { text, delicate: true, without: names };
+  return names.length
+    ? { owner: `${repo}: no newer version repairs ${names.join(', ')}. What should happen with them?`, without: names }
+    : { owner: `${repo} has open alerts that name no package a job can update. Who looks at them?` };
 }
 
 /** What NERV reads for a repair; `unread` when it could not, so that it is read again and no job starts. */
-export async function evidenceOf(db: DatabaseSync, gh: GhRun, ask: EvidenceAsk): Promise<Evidence> {
+export async function evidenceOf(db: DatabaseSync, gh: GhRun, ask: EvidenceAsk): Promise<RepairRead> {
   try {
     if (ask.kind === 'main-ci') return await redMain(gh, ask.repo);
     if (ask.kind === 'idle-prs') return await openPr(db, gh, ask.repo, ask.subjects[0] ?? '');

@@ -1468,7 +1468,7 @@ export class QueueStore {
   jobPr(jobId: string, pr: number): void {
     this.db
       .prepare(
-        'UPDATE queue_steps SET pr = ? WHERE pr IS NULL AND (queue, batch, step) IN ' +
+        "UPDATE queue_steps SET pr = ? WHERE (pr IS NULL OR step LIKE '%:K-%') AND (queue, batch, step) IN " +
           '(SELECT queue, batch, step FROM queue_jobs WHERE job_id = ?)',
       )
       .run(pr, jobId);

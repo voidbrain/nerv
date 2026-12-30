@@ -4317,14 +4317,35 @@
     {
       "id": "finding-outcome",
       "what": "The one outcome of each finding of the project keepers, with its proof, and its repair",
-      "truth": "NERV SQLite keeper_outcomes, keeper_repairs, keeper_tries, keeper_evidence and keeper_unread (F-256-T13)",
-      "module": "src/keeper-repair.ts (KeeperRepairs), src/keeper-round.ts (KeeperRound)",
+      "truth": "NERV SQLite keeper_outcomes, keeper_repairs, keeper_tries, keeper_evidence, keeper_asks and keeper_unread (F-256-T13)",
+      "module": "src/keeper-repair.ts (KeeperRepairs), src/keeper-round.ts (KeeperRound), src/keeper-tries.ts, src/repair-evidence.ts",
+      "repeats": [],
+      "file": "src/keeper-outcome.ts",
+      "names": [
+        "OutcomeRow",
+        "Repair"
+      ]
+    },
+    {
+      "id": "finding-repairs",
+      "what": "The repairs of the keepers' findings: offered, tried, ended, stopped or kept for the owner",
+      "truth": "The same tables as finding-outcome (F-256-T13)",
+      "module": "src/keeper-repair.ts (KeeperRepairs)",
       "repeats": [],
       "file": "src/keeper-repair.ts",
       "names": [
-        "OutcomeRow",
-        "Repair",
         "KeeperRepairs"
+      ]
+    },
+    {
+      "id": "repair-evidence",
+      "what": "What NERV read for a repair before its job starts, or why there is none",
+      "truth": "NERV SQLite keeper_evidence and keeper_asks (F-256-T13)",
+      "module": "src/repair-evidence.ts (RepairEvidence), read by src/keeper-evidence.ts",
+      "repeats": [],
+      "file": "src/repair-evidence.ts",
+      "names": [
+        "RepairRead"
       ]
     },
     {

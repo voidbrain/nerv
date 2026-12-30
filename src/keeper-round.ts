@@ -12,12 +12,13 @@ import { secondReader, type Reader } from './keeper-answer.ts';
 import { inClone, mainOf } from './keeper-clones.ts';
 import { dayMessage, TELL_FROM_MINUTES } from './keeper-day.ts';
 import { evidenceOf, ghLogs, type EvidenceAsk } from './keeper-evidence.ts';
-import { KeeperRepairs, type Evidence, type Pending } from './keeper-repair.ts';
+import { KeeperRepairs, type Pending } from './keeper-repair.ts';
 import { KeeperStore } from './keeper.ts';
 import type { LiveIndexGraphView, WorkGraphNode } from './live-index.ts';
 import type { Ask } from './model.ts';
 import type { NoticeLevel } from './notice-level.ts';
 import { repairsOff } from './repair-day.ts';
+import type { RepairRead } from './repair-evidence.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { LOOKED_FOR, SolutionLook, solutionReaders, type SolutionReaders } from './solution-look.ts';
 
@@ -29,10 +30,13 @@ export interface RoundDeps {
   /** What a proof holds on a project's main; null when it is not there; rejects when the project cannot be read. */
   proof(repo: string, proof: string): Promise<string | null>;
   read: Reader;
-  /** When it was merged; 'closed' without that; null while it is open. Rejects when nobody can say. */
-  merged(repo: string, pr: number): Promise<string | null>;
+  /**
+   * When it was merged; 'closed' without that; null while it is open; 'other' when it is not from the branch of the job
+   * of `step`. Rejects when nobody can say.
+   */
+  merged(repo: string, pr: number, step: string): Promise<string | null>;
   /** What the job of a repair is told of its finding (src/keeper-evidence.ts). */
-  evidence(ask: EvidenceAsk): Promise<Evidence>;
+  evidence(ask: EvidenceAsk): Promise<RepairRead>;
   /** The repairs are switched off: nothing is read for them. */
   off?(): boolean;
   solution: SolutionReaders;
@@ -125,7 +129,7 @@ export class KeeperRound {
         continue;
       }
       try {
-        this.repairs.mergeSeen(r.n, await this.deps.merged(r.repo, r.pr), now);
+        this.repairs.mergeSeen(r.n, await this.deps.merged(r.repo, r.pr, r.step), now);
       } catch (e) {
         unsure.add(r.n);
         this.miss(`merged:${r.repo}`, e);
@@ -152,9 +156,16 @@ export class KeeperRound {
       if (!this.due(`evidence:${repo}`, `evidence ${repair.n} ${repair.attempt}`, now)) continue;
       const got = await this.deps
         .evidence({ repo, kind, subjects: about.map((o) => o.subject) })
-        .catch((e: unknown): Evidence => ({ unread: said(e) }));
+        .catch((e: unknown): RepairRead => ({ unread: said(e) }));
       this.repairs.hand(repair, got, now);
       if ('unread' in got) this.miss(`evidence:${repo}`, got.unread);
+    }
+    // In a queue and not begun: a draft since, or the owner's now, is looked at before its job starts.
+    for (const { repair, about } of this.repairs.waiting()) {
+      const { repo, kind } = repair;
+      if (!this.due(`evidence:${repo}`, `again ${repair.n} ${repair.attempt}`, now)) continue;
+      const got = await this.deps.evidence({ repo, kind, subjects: about.map((o) => o.subject) }).catch(() => null);
+      if (got) this.repairs.again(repair, got, now);
     }
     for (const r of this.repairs.tooLong()) this.miss(`evidence:${r.repo}`, 'the findings are too many for one job');
   }
@@ -252,6 +263,22 @@ export async function proofOnMain(clones: string, repo: string, proof: string): 
     : null;
 }
 
+/** What GitHub says of the pull request of a repair, held against the branch of its job. */
+export async function mergedOf(gh: GhRun, repo: string, pr: number, step: string): Promise<string | null> {
+  const fields = 'state,mergedAt,headRefName,isCrossRepository';
+  const said = JSON.parse(
+    await gh(['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', fields]),
+  ) as Record<string, unknown>;
+  const { state, mergedAt, headRefName: branch } = said;
+  if (typeof branch !== 'string') throw new Error('GitHub gave no branch');
+  const own = `coding/${step.slice(step.indexOf(':') + 1).toLowerCase()}-`;
+  if (said['isCrossRepository'] !== false || !branch.startsWith(own)) return 'other';
+  if (state === 'OPEN') return null;
+  if (state === 'CLOSED') return 'closed';
+  if (state !== 'MERGED' || Number.isNaN(Date.parse(String(mergedAt)))) throw new Error('GitHub gave no state');
+  return String(mergedAt);
+}
+
 /** The round of the running NERV. */
 export function keeperRoundOf(
   db: DatabaseSync,
@@ -272,14 +299,7 @@ export function keeperRoundOf(
     },
     proof: (repo, proof) => proofOnMain(clones, repo, proof),
     read: (ask) => nerv.askModel({ ...ask, privacy: 'local-only', route: 'local', think: false }),
-    async merged(repo, pr) {
-      const args = ['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', 'state,mergedAt'];
-      const { state, mergedAt } = JSON.parse(await gh(args)) as { state?: unknown; mergedAt?: unknown };
-      if (state === 'OPEN') return null;
-      if (state === 'CLOSED') return 'closed';
-      if (state !== 'MERGED' || Number.isNaN(Date.parse(String(mergedAt)))) throw new Error('GitHub gave no state');
-      return String(mergedAt);
-    },
+    merged: (repo, pr, step) => mergedOf(gh, repo, pr, step),
     evidence: (ask) => evidenceOf(db, (args) => (args.includes('--log-failed') ? ghLogs(args) : gh(args)), ask),
     off: () => repairsOff(db, nerv.home ? readConfig(nerv.home) : {}),
     solution: solutionReaders(gh, allowed),

@@ -25,6 +25,7 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
     'at-work': 'own',
     'repair-day': 'own',
     'repair-off': 'own',
+    'repair-held': 'own',
     'jobs-all': 'own',
     'same-record': 'own',
     'same-area': 'own',

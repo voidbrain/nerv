@@ -22,6 +22,8 @@ export interface Route {
   replaces?: true;
   /** NERV reads what is to be repaired and hands it over (src/keeper-evidence.ts); without it no job starts. */
   evidence?: true;
+  /** It can touch a weakness: what others would read of it is looked at before the push (src/repair-push.ts). */
+  delicate?: true;
   /** What others may read of it, when the finding itself is not for them. */
   title?: string;
   /** What the job is told beside the finding. */
@@ -31,6 +33,7 @@ export interface Route {
 export const ROUTES: Record<FindingKind, Route> = {
   'main-ci': {
     evidence: true,
+    delicate: true,
     brief: 'Find why the last run on main is red and repair the cause. Never skip or loosen a check.',
   },
   'service-behind': {
@@ -40,6 +43,7 @@ export const ROUTES: Record<FindingKind, Route> = {
   },
   'security-alerts': {
     evidence: true,
+    delicate: true,
     title: 'Packages have a newer version that is needed.',
     brief:
       'Bring each package named to at least its version, repair what that breaks and run the checks. Branch, commit, pull request and record say only the packages and their versions, never why.',

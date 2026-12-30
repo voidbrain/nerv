@@ -5,5 +5,6 @@
 const TELLS =
   /\b(?:CVE-\d{4}-\d+|GHSA-[\w-]+|CWE-\d+|secur\w*|insecur\w*|sicurezza|vulnerab\w*|exploit\w*|advisor(?:y|ies)|dependabot|XSS|CSRF|SSRF|RCE)\b/i;
 
-/** Whether a text may be read by anyone. */
-export const neutralText = (text: string): boolean => !TELLS.test(text);
+/** The word that tells it; null when anyone may read the text. */
+export const tellingWord = (text: string): string | null => TELLS.exec(text)?.[0] ?? null;
+export const neutralText = (text: string): boolean => tellingWord(text) === null;

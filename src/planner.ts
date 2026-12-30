@@ -6,7 +6,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { KeeperFinding } from './keeper.ts';
-import type { OutcomeRow, Repair } from './keeper-repair.ts';
+import type { OutcomeRow, Repair } from './keeper-outcome.ts';
 import { agentCanStart, inProgress, isOwnersStep, type WorkGraphNode, type WorkGraphRecord } from './live-index.ts';
 import type { Unowned } from './solution-look.ts';
 import type { UsageProvider } from './usage-allowance.ts';

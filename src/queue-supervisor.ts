@@ -62,7 +62,7 @@ import {
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { Switches } from './config-switches.ts';
-import { NEXT_DAY, REPAIRS_OFF } from './repair-day.ts';
+import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
 import { waitFor, waitForNothing, type QueueStatus } from './queue-status.ts';
@@ -2109,7 +2109,11 @@ export class QueueSupervisor {
       return waitFor(st, busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()), 'github-busy');
     }
     // F-256-T13: a repair over the limit of the day would hold the batch until tomorrow: the queue lets it go.
-    const letGo: Partial<Record<JobWait['cause'], string>> = { 'repair-day': NEXT_DAY, 'repair-off': REPAIRS_OFF };
+    const letGo: Partial<Record<JobWait['cause'], string>> = {
+      'repair-day': NEXT_DAY,
+      'repair-off': REPAIRS_OFF,
+      'repair-held': REPAIR_HELD,
+    };
     for (const s of next.skipped) {
       const note = s.wait && letGo[s.wait.cause];
       if (note) this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);

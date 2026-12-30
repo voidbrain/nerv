@@ -61,6 +61,7 @@ import {
   type ApplyReplicationBatchOptions,
   type ReplicationBatch,
 } from './coordinator-replication.ts';
+import { checkRepairText } from './repair-push.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
@@ -501,6 +502,7 @@ export class Store {
   prNotNamed(naming: PrNaming, error: string): void {
     this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
   }
+  publicText = (args: Record<string, unknown>): void => checkRepairText(this.db, args);
   /** B-511-T01: the PR NERV opened on a queue job's branch names that job's step. */
   jobPrOpened(branch: string, prUrl: string): void {
     const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);

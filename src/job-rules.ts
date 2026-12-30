@@ -25,6 +25,8 @@ export type JobWait =
   | { cause: 'repair-day'; repo: string; day: RepairDay }
   /** F-256-T13: the repairs are switched off, or the keepers' look is paused. */
   | { cause: 'repair-off'; repo: string }
+  /** F-256-T13: somebody has what the repair is for in hand, or it waits for the owner. */
+  | { cause: 'repair-held'; repo: string }
   /** F-239-T06: as many coding jobs run over all repositories as the rule allows. */
   | { cause: 'jobs-all'; repo: string; running: number; limit: number }
   | { cause: 'repo-held'; repo: string; running: number; limit: number }
@@ -102,6 +104,7 @@ const TEXT = {
     day: (d: RepairDay) =>
       `waits for the next day: ${d.ran} of at most ${d.limit} repairs and ${millions(d.tokens, 'en')} of at most ${millions(d.tokenLimit, 'en')} million tokens in 24 hours`,
     off: 'the repairs are switched off',
+    held: 'somebody has it in hand, or it waits for the owner',
     busy: (repo: string) => `repository ${repo} busy`,
     full: (repo: string, n: number, limit: number) => `repository ${repo} runs ${n} of ${limit} jobs`,
     unread: (repo: string) => `repository ${repo}: the files its running jobs change are not read yet`,
@@ -121,6 +124,7 @@ const TEXT = {
     day: (d: RepairDay) =>
       `aspetta il giorno dopo: ${d.ran} riparazioni su al massimo ${d.limit} e ${millions(d.tokens, 'it')} milioni di token su al massimo ${millions(d.tokenLimit, 'it')} in 24 ore`,
     off: 'le riparazioni sono spente',
+    held: 'qualcuno ci sta lavorando, o aspetta il proprietario',
     busy: (repo: string) => `repository ${repo} occupato`,
     full: (repo: string, n: number, limit: number) => `repository ${repo}: ${n} job in corso su ${limit}`,
     unread: (repo: string) => `repository ${repo}: i file che i job in corso cambiano non sono ancora letti`,
@@ -139,6 +143,7 @@ export function jobWaitText(w: JobWait, language: DateLanguage): string {
   if (w.cause === 'at-work') return t.by(w.by);
   if (w.cause === 'repair-day') return t.day(w.day);
   if (w.cause === 'repair-off') return t.off;
+  if (w.cause === 'repair-held') return t.held;
   if (w.cause === 'jobs-all') return t.all(w.limit);
   if (w.cause === 'same-record') return t.record(w.on);
   if (w.cause === 'same-area') return t.area(w.on, w.area);
