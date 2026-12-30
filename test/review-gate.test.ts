@@ -244,6 +244,39 @@ describe('F-241-T06 what may land', () => {
     assert.equal(await code.why(), waits);
   });
 
+  it("a change of records alone that takes a step off the owner's step waits for his card", async () => {
+    const his = { status: 'planned', dependsOn: [], effort: { ownerKind: 'decision' } };
+    const needs = (...dependsOn: string[]) => ({ status: 'planned', dependsOn, effort: {} });
+    const steps = {
+      'F-050-T01': needs('F-050-T02', 'F-050-T04', 'F-050-T05'),
+      'F-050-T02': his,
+      'F-050-T04': { ...his, status: 'closed' },
+      'F-050-T05': needs(),
+    };
+    const at = (kept: Record<string, object | null>) => ({
+      headRefName: 'bot/tidy-2030-01-08',
+      files: ['docs/work/tasks/F-050-T01.json'],
+      steps,
+      stepsAt: { [HEAD]: kept },
+    });
+    const waits = "waits for the owner's answer: F-050-T02";
+    for (const [name, kept] of [
+      ['taken off', needs('F-050-T04', 'F-050-T05')],
+      ['the step is gone', null],
+      ['its needs are gone', { status: 'planned', effort: {} }],
+      ['closed meanwhile', { ...needs('F-050-T04'), status: 'closed' }],
+    ] as const) {
+      const w = world(at({ 'F-050-T01': kept }));
+      assert.equal(await w.why(), waits, name);
+      w.state.owner = [{ head: HEAD, at: T(2).getTime() }];
+      assert.equal(await w.why(), null, `${name}: his card on this commit`);
+    }
+    // Off a step that he answered, or that was never his: nothing of his is passed over.
+    assert.equal(await world(at({ 'F-050-T01': needs('F-050-T02') })).why(), null);
+    const other = { ...at({ 'F-050-T01': needs() }), steps: { ...steps, 'F-050-T01': needs('alpha:F-050-T02') } };
+    assert.equal(await world(other).why(), "waits for the owner's answer: alpha:F-050-T02", 'named with its project');
+  });
+
   it("a lander that starts by itself takes only the owner's own, and none of the harness; his card still counts", async () => {
     const lock = { files: ['package-lock.json'] };
     const w = world({ ...lock, author: { login: 'dependabot' } });
