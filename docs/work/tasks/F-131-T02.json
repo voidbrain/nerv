@@ -10,7 +10,8 @@
     "A surface result renders with the web/src surface renderer (bricks surface components) in NERV's theme tokens; an MCP Apps page or link opens as such; an unavailable command says so",
     "A test across the API and the component with a fake MCP result; checked at desktop and phone width, light and dark",
     "From the F-131 design review (2026-12-15): the returned payload is untrusted data from another project: render it with 🧱 Bricks surface components, never as HTML; allow a link only when it is http: or https:; MCP Apps pages open only through F-234's sandboxed host; a second tap waits while a run is in flight; a needed Bricks part that does not exist is recorded in Bricks, not built locally",
-    "2026-12-28: waits on F-234-T02, the sandboxed page MCP Apps open in; the design-review line above asked for it and dependsOn did not (a job skipped this step for that)"
+    "2026-12-28: waits on F-234-T02, the sandboxed page MCP Apps open in; the design-review line above asked for it and dependsOn did not (a job skipped this step for that)",
+    "2026-12-30, partly overtaken: the owner left the simple view as it is (2026-12-15, F-130-T16), so the buttons go on the full dashboard only"
   ],
   "dependsOn": [
     "F-131-T01",
@@ -44,7 +45,7 @@
     "size": "medium",
     "estimate": "2 h",
     "basis": "Estimated 2026-11-25: one component over the existing surface renderer in both layouts, with a join test. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
+    "reviewed": "2026-12-30",
     "agentHours": 2,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2

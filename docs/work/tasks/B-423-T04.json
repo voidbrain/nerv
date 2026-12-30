@@ -6,7 +6,8 @@
   "goal": "The reorder's PR exists, is closed unmerged, and the evidence is recorded",
   "status": "planned",
   "acceptance": [
-    "The agent reads the approved reorder's sortie: it ends with a coordinator PR link and no 'gh auth login' message; the agent closes that PR unmerged (the order stays unchanged) and records the sortie id and PR number in B-423"
+    "The agent reads the approved reorder's sortie: it ends with a coordinator PR link and no 'gh auth login' message; the agent closes that PR unmerged (the order stays unchanged) and records the sortie id and PR number in B-423",
+    "2026-12-30, the same reading answers B-192 and B-196: no \"node: not found\" and no \"spawnSync gh ENOENT\" in the events, and a link to a new pull request at the end"
   ],
   "dependsOn": [
     "B-423-T03"
@@ -28,7 +29,7 @@
     "size": "small",
     "estimate": "0.25 h agent",
     "basis": "Split 2026-12-21 (owner-step triage): the agent's part after the owner's approval. Not a measurement.",
-    "reviewed": "2026-12-21",
+    "reviewed": "2026-12-30",
     "agentHours": 0.25
   },
   "category": "evaluation",
@@ -40,5 +41,17 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "relates": [
+    {
+      "step": "B-192-T02",
+      "kind": "supersedes",
+      "why": "reads the same run; its line is in this step's acceptance"
+    },
+    {
+      "step": "B-196-T02",
+      "kind": "supersedes",
+      "why": "reads the same run; its line is in this step's acceptance"
+    }
   ]
 }

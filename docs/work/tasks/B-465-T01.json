@@ -4,12 +4,13 @@
   "parent": "B-465",
   "title": "Confirm the sweep removes the ops install, then keep it (lock the worktree or a sweep rule with a failing test first)",
   "goal": "Confirm the sweep removes the ops install, then keep it (lock the worktree or a sweep rule with a failing test first)",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Confirm the cause from the sweep's output; a long-lived worktree keeps its install (it is locked with git worktree lock, which the sweep never touches, or the sweep skips it by rule); failing test first if the sweep changes.",
     "2026-12-28, cause reproduced on branch coding/b-465-t01-641812c1, in a throwaway repository with invented worktrees (sweep() of tools/worktree-sweep.mjs, apply, an empty process list): clean, pushed worktrees, one detached and one on a branch without commits, keep node_modules 10 minutes after their last use and are 'freed' at 31 minutes; the same worktree with git worktree lock says 'locked: kept' and keeps it. The sweep on the real ops worktree was not seen: the job's sandbox hides the other worktrees.",
     "2026-12-28, way chosen: the lock. The sweep already keeps a locked worktree, so the tool (a Harness copy) does not change and no failing test is due.",
-    "2026-12-28, still to do, outside a coding job (its sandbox cannot write another worktree's Git folder): find the ops worktree with git worktree list, run git worktree lock --reason 'long-lived, keeps its install' <its path>, run npm run deps:install in it if its node_modules is gone, then npm run worktree:sweep (a dry run) must say 'locked: kept' for it."
+    "2026-12-28, still to do, outside a coding job (its sandbox cannot write another worktree's Git folder): find the ops worktree with git worktree list, run git worktree lock --reason 'long-lived, keeps its install' <its path>, run npm run deps:install in it if its node_modules is gone, then npm run worktree:sweep (a dry run) must say 'locked: kept' for it.",
+    "2026-12-30, closed: no longer makes sense. The cause was confirmed on 2026-12-28 and the way chosen (git worktree lock, which the sweep respects); the ops worktree it was still to be used on no longer exists (git worktree list, 2026-12-30). The next long-lived worktree is locked when it is made. No test: nothing in the code changed, the sweep already keeps a locked worktree"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 1
   },
   "category": "code",
   "prs": [

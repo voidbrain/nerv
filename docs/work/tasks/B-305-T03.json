@@ -8,7 +8,8 @@
   "acceptance": [
     "Alert 148 (js/stack-trace-exposure, src/server.ts reply sink) traced through its SARIF code flow; if a stack or internal path can reach a reply, a failing test first and the fix",
     "Alert 146 (js/shell-command-injection-from-environment, src/node-lifecycle-execution.ts command(): spawn with an argument array, no shell) and alerts 150/151 (js/incomplete-sanitization, src/chronicle.ts pilot.promoted: a display replace of the first '>') each confirmed or refuted with the reason in docs/verification.md#codeql-alert-triage-b305, with the dismissal commands for the owner",
-    "The open count on main is then 0 or only alerts this record names"
+    "The open count on main is then 0 or only alerts this record names",
+    "2026-12-30, nearly done: 150 and 151 are fixed since 2026-12-24 and 148 since 2026-12-27, read at GitHub. Left: 146, judged a false positive, waits for the owner to dismiss it with the line in docs/verification.md#codeql-alert-triage-b305-t03"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 1.5
+    "estimate": "0 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Re-estimated 2026-12-30: what is left. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0
   },
   "category": "code",
   "prs": [

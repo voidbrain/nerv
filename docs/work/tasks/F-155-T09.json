@@ -8,7 +8,8 @@
   "acceptance": [
     "2026-12-12: the owner's pilot table says file-management (pack multi-step-agent) has no choice: gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini have no ledger run. Run the pack on each through tools/gauntlet.mjs (heavy-test lock), record the rows in the ledger, and show the new table; the owner confirms the choice in F-155-T05's way",
     "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), skipped: it runs real local models (the multi-step-agent pack on gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini), an evaluation that needs the owner's approval",
-    "2026-12-15 (Queue ND), skipped: the run is a real model run on three local models, which needs the owner's approval; no model was run. Owner copy-paste in a development checkout once approved, once per candidate: npm run gauntlet:model-run -- --pack=multi-step-agent --profile=<candidate profile> --allow-models --execute --out=/private/tmp/nerv-msa-<model>.json && npm run gauntlet:ledger -- --report=/private/tmp/nerv-msa-<model>.json --pack=multi-step-agent; expected: npm run gauntlet:pending lists no multi-step-agent/ line for that model, and nerv models pilot-choice shows a choice for file-management"
+    "2026-12-15 (Queue ND), skipped: the run is a real model run on three local models, which needs the owner's approval; no model was run. Owner copy-paste in a development checkout once approved, once per candidate: npm run gauntlet:model-run -- --pack=multi-step-agent --profile=<candidate profile> --allow-models --execute --out=/private/tmp/nerv-msa-<model>.json && npm run gauntlet:ledger -- --report=/private/tmp/nerv-msa-<model>.json --pack=multi-step-agent; expected: npm run gauntlet:pending lists no multi-step-agent/ line for that model, and nerv models pilot-choice shows a choice for file-management",
+    "2026-12-30, its goal is met: file-management has a choice, inkling-2-mini, 4 of 4 on 2026-12-11. Left: the owner's yes to that model for file-management, which runs on gemma4:12b today, and a new run of the pack coding for coder, whose results are out of date in the table. The other two models need no run for this"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 1.5
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Re-estimated 2026-12-30: what is left. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.75,
+    "estimateAgentHours": 0.75
   },
   "category": "evaluation",
   "prs": [

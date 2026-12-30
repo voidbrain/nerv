@@ -4,9 +4,10 @@
   "parent": "B-449",
   "title": "POST /api/queues/N/next answers within the server's 15 s timeout",
   "goal": "readQueueNext (live index plus releases.unreleased) runs past server.requestTimeout (src/server.ts ~l.2161), so the request drops. Make it answer within the timeout.",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Failing test first: with a slow index the route still answers before the 15 s request timeout (cache or bounded wait), and the result is the same when the index is fast."
+    "Failing test first: with a slow index the route still answers before the 15 s request timeout (cache or bounded wait), and the result is the same when the index is fast.",
+    "2026-12-30, closed: built by B-441-T09. The route answers after 10 s at most (QUEUE_NEXT_DEADLINE_MS, src/runtime-tools.ts), \"still freezing, retry\", and the next call joins the same freeze; test/queue-next-open-batch.test.ts shows both, with a slow read and with an open batch"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [],

@@ -4,10 +4,11 @@
   "parent": "B-212",
   "title": "Live look: the steps chart names projects by name, as the Coordinator does",
   "goal": "Live look: the steps chart names projects by name, as the Coordinator does",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "On the live Workshop after the update that carries the fix: the steps chart names projects by name, as the Coordinator does",
-    "Waits for an agent allowed to read the live service or the live index (queue agents may not, 2026-12-09 queue rules), or a development NERV built from main with the live index as F-167-T02 did; evidence is the screenshot and what it shows"
+    "Waits for an agent allowed to read the live service or the live index (queue agents may not, 2026-12-09 queue rules), or a development NERV built from main with the live index as F-167-T02 did; evidence is the screenshot and what it shows",
+    "2026-12-30, closed: overtaken by F-164-T09. The fix is tested; the look moves there, one look at the Workshop instead of six, once Bricks draws it (F-235). The test that keeps the repair: test/work-graph.browser.mjs"
   ],
   "dependsOn": [
     "B-212-T01"
@@ -27,10 +28,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0.25
   },
   "category": "research",
   "prs": [],

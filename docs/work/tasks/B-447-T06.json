@@ -4,9 +4,10 @@
   "parent": "B-447",
   "title": "Failing test first: a job on opencode-local under a standing approval asks with its own card",
   "goal": "Failing test first: a job on opencode-local under a standing approval asks with its own card",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner decision B-447-T04 (2 B): under a standing queue approval a job whose runner is opencode-local (unsandboxed, src/coding-agents.ts) is not covered; it waits on its own card that names the reason; other runners keep running with no card; a test fails before the change"
+    "Owner decision B-447-T04 (2 B): under a standing queue approval a job whose runner is opencode-local (unsandboxed, src/coding-agents.ts) is not covered; it waits on its own card that names the reason; other runners keep running with no card; a test fails before the change",
+    "2026-12-30, closed: built in #2252, read by one who did not build it. A queue on opencode-local never runs under the owner's Save: its batch asks with its own card, which says why (src/queue-supervisor.ts underGrant; test/queue-standing-grant.test.ts, \"B-447-T06\"). The two points its review left are gone with F-268-T04: a step's own runner is no longer used in another queue, and the queue.allow card no longer exists"
   ],
   "dependsOn": [
     "B-447-T04"
@@ -26,10 +27,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [

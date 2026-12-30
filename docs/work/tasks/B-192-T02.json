@@ -4,10 +4,11 @@
   "parent": "B-192",
   "title": "Agent: the approved live reorder (B-423-T03) opens its coordinator PR",
   "goal": "The push hook finds node from the service",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The agent reads the sortie of the reorder B-423-T03 approved: the card ends with a link to a new pull request in voidbrain/coordinator and the sortie events show no `node: not found`; the sortie id and PR number go in B-192 Verification",
-    "2026-12-21 (owner-step triage): relabelled: the one owner action (approving the reorder's card) is B-423-T03; this step reads the result."
+    "2026-12-21 (owner-step triage): relabelled: the one owner action (approving the reorder's card) is B-423-T03; this step reads the result.",
+    "2026-12-30, closed: overtaken by B-423-T04. It reads the same run. Its own part was seen on 2026-12-15 (sortie 25d541f1): the push worked, no \"node: not found\"; the pull request itself waits for B-423. The test that keeps the repair: test/coding-job.test.ts"
   ],
   "dependsOn": [
     "B-192-T01",
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement. 2026-12-21: relabelled as agent work, 0.25 h agent (owner-step triage). Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 0.25,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement. 2026-12-21: relabelled as agent work, 0.25 h agent (owner-step triage). Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25,
     "ownerHours": 0

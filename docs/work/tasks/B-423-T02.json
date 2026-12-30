@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "After a lifecycle update that carries B-431-T01: the agent opens the Workshop Order tab on the live service, moves one item and chooses Commit order, so an Orange card waits for approval; it writes B-423-T03's copy-paste (which card, what to tap, what it should then show) in the B-423 record and names the card in chat",
-    "2026-12-21 (owner-step triage): relabelled: the agent starts the reorder and checks the result; only the Orange card's approval is the owner's (B-423-T03). The agent closes the PR in B-423-T04."
+    "2026-12-21 (owner-step triage): relabelled: the agent starts the reorder and checks the result; only the Orange card's approval is the owner's (B-423-T03). The agent closes the PR in B-423-T04.",
+    "2026-12-30, the Order tab goes away (F-164-T45): Commit positions in the Workshop opens its pull request the same way and is as good a proof. The last try on the live service was on 2026-12-15 and failed at the sign-in of gh; none since"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "size": "small",
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. 2026-12-21: relabelled as agent work, 0.25 h agent (owner-step triage). Not a measurement.",
-    "reviewed": "2026-12-21",
+    "reviewed": "2026-12-30",
     "agentHours": 0.25,
     "ownerHours": 0
   },
