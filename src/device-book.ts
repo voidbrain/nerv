@@ -14,7 +14,24 @@ export const MAX_DEVICES = 10;
 const NAME_MAX = 40;
 
 export type DeviceInfo = { id: string; name: string; created: number; lastUse: number; expires: number };
-type Device = { id: string; name: string; created: number; lastUse: number };
+/**
+ * F-130-T59: of a signed-in browser: the part of its half that counts now, how often it was replaced, the ones just
+ * before with when each was, and which cookie it goes with. Hashes only.
+ */
+type Turn = { now: string; count: number; past: [string, number][]; cookie: string };
+type Device = { id: string; name: string; created: number; lastUse: number; turn?: Turn };
+/** Tabs that ask at the same moment still hold the part that one of them just replaced. */
+const TURN_OVERLAP_MS = MINUTE;
+const MAX_PAST = 100;
+const HASH = /^[a-f0-9]{64}$/;
+
+function savedTurn(value: unknown): Turn | undefined {
+  const t = value as Partial<Turn> | null | undefined;
+  if (!t || typeof t !== 'object' || !Array.isArray(t.past) || !Number.isInteger(t.count)) return undefined;
+  if (typeof t.now !== 'string' || !HASH.test(t.now) || typeof t.cookie !== 'string') return undefined;
+  if (!t.past.every((p) => Array.isArray(p) && typeof p[0] === 'string' && Number.isFinite(p[1]))) return undefined;
+  return { now: t.now, count: t.count!, past: t.past, cookie: t.cookie };
+}
 
 /** A device name as shown in Settings: trimmed, 1–40 characters, no control or invisible formatting characters. */
 export function deviceName(value: unknown): string | undefined {
@@ -69,7 +86,11 @@ export class DeviceBook {
           // Never a use in the future (that would stretch the limit), never created after the last use.
           const lastUse = Math.min(d.lastUse!, now);
           if (now - lastUse >= this.idleMs) continue;
-          valid.push([hash, { id: d.id, name, created: Math.min(d.created!, lastUse), lastUse }]);
+          const turn = savedTurn(d.turn);
+          valid.push([
+            hash,
+            { id: d.id, name, created: Math.min(d.created!, lastUse), lastUse, ...(turn && { turn }) },
+          ]);
         }
         // Never more than the cap: the most recently used win.
         valid.sort((a, b) => a[1].lastUse - b[1].lastUse);
@@ -112,8 +133,8 @@ export class DeviceBook {
     if (changed) this.save();
   }
 
-  /** Pairs a device; undefined when the name is invalid or the book is full (revoke one first). */
-  pair(name: unknown): { id: string; name: string; credential: string } | undefined {
+  /** `part`: of a signed-in browser, the first part that changes. Pairs a device; undefined when the name is invalid or the book is full (revoke one first). */
+  pair(name: unknown, part?: string): { id: string; name: string; credential: string } | undefined {
     const clean = deviceName(name);
     if (!clean) return undefined;
     const book = this.current();
@@ -122,7 +143,9 @@ export class DeviceBook {
     if (book.size >= this.max) return undefined;
     const credential = randomBytes(32).toString('hex');
     const id = randomBytes(8).toString('hex');
-    book.set(sha256(credential), { id, name: clean, created: now, lastUse: now });
+    const cookie = sha256(credential.slice(0, 32));
+    const first = part === undefined ? {} : { turn: { now: sha256(part), count: 0, past: [], cookie } };
+    book.set(sha256(credential), { id, name: clean, created: now, lastUse: now, ...first });
     this.save();
     return { id, name: clean, credential };
   }
@@ -167,13 +190,49 @@ export class DeviceBook {
     this.dropLapsed(book, this.now());
     return [...book.values()]
       .sort((a, b) => a.created - b.created)
-      .map((d) => ({ ...d, expires: d.lastUse + this.idleMs }));
+      .map(({ id, name, created, lastUse }) => ({ id, name, created, lastUse, expires: lastUse + this.idleMs }));
   }
 
   /** The ID of a live device credential, so Settings can mark "this device"; undefined otherwise. */
   idOf(credential: string): string | undefined {
     if (!credential || !this.has(credential)) return undefined;
     return this.current().get(sha256(credential))?.id;
+  }
+
+  /**
+   * F-130-T59: a browser shows the part of its half that changes, and names the next one. `turned`: the next one counts
+   * from now on, also when this very request came before and its answer was lost. `same`: another tab replaced it a
+   * moment ago, or `next` is missing. `old`: it was replaced longer ago. `wrong`: `next` is not one count further.
+   */
+  turn(credential: string, part: string, next?: string): 'turned' | 'same' | 'old' | 'wrong' | undefined {
+    const book = this.current();
+    const d = this.has(credential) ? book.get(sha256(credential)) : undefined;
+    if (!d?.turn) return undefined;
+    const now = this.now();
+    const { turn } = d;
+    const hash = sha256(part);
+    // A clock that was set back never makes the moment longer than it is.
+    for (const p of turn.past) p[1] = Math.min(p[1], now);
+    if (hash === turn.now) {
+      if (next === undefined) return 'same';
+      if (parseInt(next.slice(0, 8), 16) !== turn.count + 1) return 'wrong';
+      const before = { ...d };
+      const past = [...turn.past.filter(([, at]) => now - at < TURN_OVERLAP_MS), [hash, now] as [string, number]];
+      d.turn = { ...turn, now: sha256(next), count: turn.count + 1, past: past.slice(-MAX_PAST) };
+      d.lastUse = now;
+      if (this.save()) return 'turned';
+      // Not written: after a restart only the one before would count.
+      Object.assign(d, before);
+      return 'same';
+    }
+    if (next !== undefined && sha256(next) === turn.now && turn.past.at(-1)?.[0] === hash) return 'turned';
+    return turn.past.some(([h, at]) => h === hash && now - at < TURN_OVERLAP_MS) ? 'same' : 'old';
+  }
+
+  /** F-130-T59: the signed-in browser that holds this cookie. */
+  idOfCookie(cookie: string): string | undefined {
+    const hash = sha256(cookie);
+    return [...this.current().values()].find((d) => d.turn?.cookie === hash)?.id;
   }
 
   /** Revokes one device by its ID; false when there is none. */

@@ -193,7 +193,7 @@
       "check": "test/device-pairing.test.ts",
       "proof": "test/device-pairing.test.ts"
     },
-    "2e54b346": {
+    "a7e9f853": {
       "rule": "A browser stays signed in for 30 days, renewed when used (F-130-T59, [decision](",
       "by": "check",
       "check": "test/browser-sign-in.test.ts",

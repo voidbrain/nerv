@@ -911,6 +911,7 @@ try {
             terminals,
             hostNames,
             onAttack,
+            onOldSignIn: (name) => attackAlert('old-sign-in', name),
             apps: appsApi(
               apps,
               process.platform,

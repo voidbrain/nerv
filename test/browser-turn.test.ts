@@ -152,6 +152,19 @@ test('where the browser could not be signed in, the tab keeps the token in memor
   assert.deepEqual([own.map.size, shared.map.size], [0, 0]);
 });
 
+test('Sign out while the browser is being signed in keeps nothing of it', async () => {
+  const shared = storage();
+  let signOut = () => {};
+  const { session, own } = tab(shared, (path) => {
+    if (path === 'session/remember') signOut();
+    return [201, { page: HALF, token: 's1' }];
+  });
+  signOut = () => session.end('elsewhere');
+  await session.signIn(ADMIN);
+  await session.remember();
+  assert.deepEqual([session.token(), own.map.size, shared.map.size], ['', 0, 0]);
+});
+
 test('the page keeps what it asks for before it asks, repeats it after no answer, then replaces it once more', async () => {
   const shared = storage();
   shared.setItem('nerv.browser', HALF + '00000005' + 'd'.repeat(32));

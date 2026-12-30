@@ -10,7 +10,8 @@
     "Failing test first, in Chrome with two tabs: signed in on Coding, the Workshop opened in a new tab is signed in and never shows the sign-in box; signed out in one, the other is signed out too and a new tab asks",
     "test/browser-sign-in.test.ts: a restart of NERV keeps it, 30 days without use end it, a use renews it, a revoked one is refused with its sessions, neither half works alone, another site or port cannot use it, and a session cannot make one",
     "Settings lists the signed-in browsers beside the paired devices, with Sign out for this one and Revoke for the others; `nerv devices` lists and revokes them; `nerv sessions revoke` ends them all",
-    "`nerv open` opens the default browser, and `nerv open chrome`, `firefox`, `safari` or `edge` that one on a Mac, with a plain sentence when it is not installed (test/open-browser.test.ts)"
+    "`nerv open` opens the default browser, and `nerv open chrome`, `firefox`, `safari` or `edge` that one on a Mac, with a plain sentence when it is not installed (test/open-browser.test.ts)",
+    "Added after the first security reading: test/browser-turn.test.ts: each renewal replaces the page's half and an older one ends the sign-in, 12 renewals together and an answer that never came sign nobody out; a tab where the admin token was pasted goes on with an ordinary session, in both dashboards"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,9 @@
     "test/browser-sign-in.browser.mjs",
     "test/open-browser.test.ts",
     "web/src/browser-sign-in-words.ts",
-    "docs/security/agentic-threats.md"
+    "docs/security/agentic-threats.md",
+    "src/browser-half.ts",
+    "test/browser-turn.test.ts"
   ],
   "capabilities": [
     "bounded-edit",

@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { BxButton } from '@voidbrain/bricks/components';
+import { BROWSER_WORDS } from './browser-sign-in-words.ts';
 import { Language } from './language.ts';
 import { Session, type SignInFailure } from './session.ts';
 
@@ -77,7 +78,8 @@ import { Session, type SignInFailure } from './session.ts';
 })
 export class SignIn {
   protected readonly session = inject(Session);
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
   private readonly failure = signal<SignInFailure | null>(null);
   /** The same words for the same failures everywhere (i18n.ts). */
   protected readonly message = computed(() => {
@@ -93,12 +95,13 @@ export class SignIn {
         pair: t.pairError,
         code: t.codeError,
       }[failure];
+    if (ended === 'old') return BROWSER_WORDS[this.language.lang()].old;
     return ended === 'device' ? t.deviceEnded : ended === 'session' ? t.sessionEnded : '';
   });
 
   protected async submit(value: string) {
     this.failure.set(await this.session.signIn(value));
-    // F-130-T59: a pasted token signs the browser in.
+    // F-130-T59: a pasted token signs the browser in, and the tab lets it go.
     void this.session.remember();
   }
 }

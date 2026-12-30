@@ -73,6 +73,8 @@ export type ServerOptions = {
   hostNames?: HostNames;
   /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
   onAttack?: (detail: string) => void;
+  /** F-130-T59: an outdated half of a browser's sign-in came back and the sign-in was ended: the browser's name. */
+  onOldSignIn?: (name: string) => void;
   /** F-174-T24: the owner's SSH config, read only when a host is added; none by default, so no test reads it. */
   sshConfig?: string;
   /** F-256-T14: the live index's clones of the projects, read for the rules map; none by default, so no test reads them. */

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-130-T60",
+  "parent": "F-130",
+  "title": "Browser sign-in: a clock that jumps, and pairing a device from a session",
+  "goal": "The 30 days of a browser hold when the computer's clock jumps, and the owner decides whether pairing a device needs more than an open page",
+  "status": "planned",
+  "acceptance": [
+    "Found by the reader of PR #3129, not built there. Failing test first: a clock that jumps ahead and back neither ends a browser's sign-in early nor makes it longer than 30 days without use",
+    "A dashboard session can pair a device, which then shows in the list and is revoked there (docs/decisions/browser-sign-in.md). The owner is asked whether that stays, or needs a new login code; nothing changes before his answer",
+    "The count starts from the last use as written, at most an hour late",
+    "A list put back from an older copy is noticed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/device-book.ts",
+    "src/browser-sign-in.ts",
+    "docs/decisions/browser-sign-in.md",
+    "test/browser-turn.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

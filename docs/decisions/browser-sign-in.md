@@ -23,7 +23,7 @@ The credential has two halves of 128 bits; NERV wants both.
 | Half | Where | Who can read it |
 |---|---|---|
 | One | A cookie: `HttpOnly`, `SameSite=Strict`, for this host only, sent only to `/api/session/`, `Secure` where the address is https | The browser. No script, not NERV's own either |
-| Two | `localStorage` of NERV's own address, port included | Scripts of NERV's own pages |
+| Two | `localStorage` of NERV's own address, port included. Each renewal replaces it | Scripts of NERV's own pages |
 
 It opens nothing by itself. `POST /api/session/resume` swaps it for the 12-hour dashboard session of before, which a tab still keeps in its `sessionStorage`.
 
@@ -36,10 +36,23 @@ Why two halves:
 
 Handing the session from tab to tab was planned first and is not built: it needs a tab that is still open, and this makes it unnecessary.
 
+## The page's half is replaced at each renewal
+
+- A part of it stays, and says which sign-in it is of. The rest is a count and random bits, and each renewal replaces it.
+- **One that was replaced before and comes back ends the sign-in, with every session of it.** The page says so, and NERV's inbox tells the owner. So a copy and the browser cannot both go on: whoever renews second is found out.
+- **Tabs that ask at the same moment** still hold the one that was just replaced. It is taken for one minute more, for a session only, and is not replaced from there.
+- **An answer that never came** signs nobody out. The page keeps the next half before it asks for it, and asks the same again, however late. After such a gap the half is replaced once more.
+- The count only goes up, so no request can bring an earlier half back into use.
+- Where NERV cannot write the new half to its file, the one before goes on counting.
+- **It can sign the owner out by mistake in one case: a crash.** A browser writes what a page keeps to disk a little later, up to about a minute. If the browser or the computer crashes in that time, just after a renewal, the browser starts again with the half of before, and NERV takes it for a copy. The owner then signs in once more with `nerv open`; the message names the crash. A browser profile put back from a backup does the same. Closing the browser as usual does not.
+
 ## Rules
 
 - NERV keeps a hash only, in `browsers.json` beside `devices.json`, bound to the admin token as those are. The file is new: no released file or table changes its form in a way an older NERV cannot read. It lasts through restarts and updates.
-- Only a login code or the admin token makes one. A dashboard session cannot, so a stolen 12-hour session does not become 30 days. A paired device cannot either.
+- Only a login code or the admin token makes one. A dashboard session or a paired device cannot. A dashboard session can still pair a device, as before; that one shows in the list of paired devices and is revoked there.
+- A tab where the admin token was pasted goes on with an ordinary session and lets the token go, so Sign out and Revoke end that tab too. Where the browser could not be signed in, the token stays in that tab's memory until it is closed or reloaded, and the page says so.
+- A login code that was used before is said on the page, also where the browser is signed in anyway.
+- Sign out ends the sign-in of the tab and the one the browser holds now, when they differ. A new sign-in of the same browser takes the place of the one before.
 - The page asks for it; a program that swaps a login code without asking gets a session and nothing more.
 - Another site or another port cannot use, renew or end it: JSON only, the `Origin` must be the very address asked, and `Sec-Fetch-Site`, where the browser sends it, must be `same-origin`.
 - A refused try counts in the failures that limit pairing codes. A right credential is never held up by them, so nobody can lock the owner out.

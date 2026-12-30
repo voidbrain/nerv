@@ -1,6 +1,7 @@
 // F-130-T59 (docs/decisions/browser-sign-in.md): a browser stays signed in for 30 days, renewed when it is used. Its
 // credential has two halves: a cookie no script can read, which the browser also gives to other ports of this host, and
-// a part only NERV's own pages can read. Together they are worth one thing: the next 12-hour dashboard session.
+// a part only NERV's own pages can read (src/browser-half.ts), replaced at every renewal. Together they are worth one
+// thing: the next 12-hour dashboard session.
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { DeviceBook, type DeviceInfo } from './device-book.ts';
@@ -12,6 +13,10 @@ export const MAX_BROWSERS = 20;
 /** A dashboard is open in many tabs, and each has a session of its own. */
 export const MAX_SESSIONS = 64;
 const HALF = /^[a-f0-9]{32}$/;
+const PAGE = /^[a-f0-9]{72}$/;
+const NEXT = /^[a-f0-9]{40}$/;
+/** The page's half: what stays of it, for the credential of the book, then what each renewal replaces. */
+const STAYS = 32;
 
 /** The name in the list: the browser and the kind of computer, never anything personal. */
 export function browserName(userAgent = ''): string {
@@ -54,25 +59,46 @@ function setCookie(req: IncomingMessage, res: RouteContext['res'], half: string)
 export const browserBook = (token: () => string, file?: string, now?: () => number): DeviceBook =>
   new DeviceBook(token, file, { idleMs: BROWSER_IDLE_MS, max: MAX_BROWSERS, now, label: 'Signed-in browsers' });
 
-type Shared = Pick<RouteContext, 'req' | 'res' | 'browsers'>;
+type Shared = Pick<RouteContext, 'req' | 'res' | 'browsers' | 'sessions' | 'options'>;
+type Shown = { id: string; how: 'turned' | 'same' };
 
-/** The sign-in this browser shows with both halves, and its 30 days start again; undefined when it has none. */
-function used({ req, res, browsers }: Shared, page: string): string | undefined {
-  const cookie = cookieHalf(req);
-  if (!HALF.test(cookie) || !HALF.test(page) || !browsers.use(cookie + page)) return undefined;
-  setCookie(req, res, cookie);
-  return browsers.idOf(cookie + page);
+/**
+ * The sign-in this browser shows with both halves, and its 30 days start again; undefined when it has none. With `next`
+ * the page's half is replaced. One that was replaced before ends the sign-in: somebody else may hold it.
+ */
+function shown(c: Shared, page: string, next?: string): Shown | 'old' | 'wrong' | undefined {
+  const cookie = cookieHalf(c.req);
+  if (!HALF.test(cookie) || !PAGE.test(page)) return undefined;
+  const credential = cookie + page.slice(0, STAYS);
+  const id = c.browsers.idOf(credential);
+  const how = c.browsers.turn(credential, page.slice(STAYS), next);
+  if (!id || !how) return undefined;
+  if (how === 'wrong') return how;
+  if (how === 'old') {
+    const name = c.browsers.list().find((b) => b.id === id)?.name ?? '';
+    endBrowser(c, id);
+    setCookie(c.req, c.res, '');
+    c.options.onOldSignIn?.(name);
+    return how;
+  }
+  c.browsers.use(credential);
+  setCookie(c.req, c.res, cookie);
+  return { id, how };
 }
 
 /** Signs this browser in: the sign-in it has already, or a new one, in the place of the one unused the longest. */
-function remember(c: Shared & Pick<RouteContext, 'sessions'>, page: string): { id: string; page: string } | undefined {
-  const known = used(c, page);
-  if (known) return { id: known, page };
+function remember(c: Shared, page: string): { id: string; page?: string } | undefined {
+  const known = shown(c, page);
+  if (typeof known === 'object') return { id: known.id };
+  // The sign-in this browser had and lost the page's half of.
+  const lost = c.browsers.idOfCookie(cookieHalf(c.req));
+  if (lost) endBrowser(c, lost);
   if (c.browsers.full()) endBrowser(c, c.browsers.list().sort((a, b) => a.lastUse - b.lastUse)[0]!.id);
-  const made = c.browsers.pair(browserName(c.req.headers['user-agent']));
+  const part = '00000000' + randomBytes(16).toString('hex');
+  const made = c.browsers.pair(browserName(c.req.headers['user-agent']), part);
   if (!made) return undefined;
   setCookie(c.req, c.res, made.credential.slice(0, 32));
-  return { id: made.id, page: made.credential.slice(32) };
+  return { id: made.id, page: made.credential.slice(32) + part };
 }
 
 /** Ends a browser's sign-in with every session it opened. */
@@ -84,26 +110,30 @@ export function endBrowser({ browsers, sessions }: Pick<RouteContext, 'browsers'
 
 const PAGES_ONLY = { error: 'Only a page of this address can ask this.' };
 
+/** Answers with a new dashboard session, of a signed-in browser or of none. */
+function openSession(
+  { sessions, sessionTtl, reply }: Pick<RouteContext, 'sessions' | 'sessionTtl' | 'reply'>,
+  browser?: { id: string; page?: string; turned?: boolean },
+  status = 200,
+): void {
+  const token = randomBytes(32).toString('hex');
+  sessions.add(token, Date.now() + sessionTtl, MAX_SESSIONS, browser?.id);
+  const { page, turned } = browser ?? {};
+  reply(status, { token, expiresInMs: sessionTtl, ...(page && { page }), ...(turned !== undefined && { turned }) });
+}
+
 /** The two requests that need no sign-in yet: a login code, and a browser that is signed in, each for a session. */
 export async function handleSignIn(
-  c: Shared &
-    Pick<
-      RouteContext,
-      'options' | 'path' | 'reply' | 'body' | 'sessions' | 'pairing' | 'loginCodes' | 'dropExpired' | 'sessionTtl'
-    >,
+  c: Shared & Pick<RouteContext, 'path' | 'reply' | 'body' | 'pairing' | 'loginCodes' | 'dropExpired' | 'sessionTtl'>,
 ): Promise<boolean> {
-  const { req, res, path, reply, sessions, pairing, loginCodes } = c;
+  const { req, res, path, reply, pairing, loginCodes } = c;
   if (c.options.native || req.method !== 'POST') return false;
   if (path !== '/api/session/exchange' && path !== '/api/session/resume') return false;
-  const open = (browser?: { id: string; page: string }) => {
-    const token = randomBytes(32).toString('hex');
-    sessions.add(token, Date.now() + c.sessionTtl, MAX_SESSIONS, browser?.id);
-    reply(200, { token, expiresInMs: c.sessionTtl, ...(browser && { page: browser.page }) });
-  };
   try {
-    const { code, page, ...more } = await c.body(req, 1024);
+    const { code, page, next, ...more } = await c.body(req, 1024);
     c.dropExpired();
     if (Object.keys(more).length || (page !== undefined && typeof page !== 'string')) throw new Error('Invalid.');
+    if (path === '/api/session/exchange' && next !== undefined) throw new Error('Invalid.');
     if (path === '/api/session/exchange') {
       // The browser half of `open`: a valid code is swapped once for a session, never for the admin token.
       if (typeof code !== 'string' || !loginCodes.has(code)) {
@@ -111,18 +141,24 @@ export async function handleSignIn(
         return true;
       }
       loginCodes.delete(code);
-      open(page !== undefined && fromOwnPage(req) ? remember(c, page) : undefined);
+      openSession(c, page !== undefined && fromOwnPage(req) ? remember(c, page) : undefined);
       return true;
     }
-    if (code !== undefined || page === undefined) throw new Error('Invalid.');
+    if (code !== undefined || page === undefined || typeof next !== 'string' || !NEXT.test(next))
+      throw new Error('Invalid.');
     if (!fromOwnPage(req)) {
       c.options.onAttack?.(`${req.method} ${path} from ${(req.headers.origin ?? 'no page').slice(0, 60)}`);
       reply(403, PAGES_ONLY);
       return true;
     }
-    const id = used(c, page);
-    if (id) {
-      open({ id, page });
+    const known = shown(c, page, next);
+    if (known === 'wrong') throw new Error('Invalid.');
+    if (known === 'old') {
+      reply(401, { error: 'An outdated sign-in of this browser came back, so it was ended.', old: true });
+      return true;
+    }
+    if (known) {
+      openSession(c, { id: known.id, turned: known.how === 'turned' });
       return true;
     }
     // A right credential is never held up; a wrong one counts with the wrong pairing codes.
@@ -156,11 +192,15 @@ export async function handleBrowserRoutes(c: RouteContext): Promise<boolean> {
     if (!root) reply(403, { error: 'Only a login code or the admin token signs a browser in.' });
     else {
       const made = remember(c, page);
-      reply(made ? 201 : 500, made ? { page: made.page } : { error: 'Not signed in.' });
+      // An ordinary session with it: the page drops the admin token.
+      if (made) openSession(c, made, 201);
+      else reply(500, { error: 'Not signed in.' });
     }
   } else {
-    const id = sessions.browserOf(bearer) ?? used(c, page);
-    if (id) endBrowser(c, id);
+    // The sign-in of this tab, and the one the browser holds now: they differ after a new sign-in in another tab.
+    const held = shown(c, page);
+    for (const id of new Set([sessions.browserOf(bearer), typeof held === 'object' ? held.id : undefined]))
+      if (id) endBrowser(c, id);
     sessions.end(bearer);
     setCookie(req, res, '');
     reply(200, { ended: true });
