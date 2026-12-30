@@ -275,7 +275,8 @@
         "test/workshop-plan-scroll.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/queue-needs-save.browser.mjs",
-        "test/workshop-treemap-fit.browser.mjs"
+        "test/workshop-treemap-fit.browser.mjs",
+        "test/terminal-scroll.browser.mjs"
       ],
       "families": [
         "workshop-turn",
@@ -284,7 +285,7 @@
         "waiting-state",
         "accessibility"
       ],
-      "minimumTests": 43
+      "minimumTests": 46
     },
     {
       "id": "browser-workshop-e",
@@ -503,7 +504,6 @@
         "test/workshop-dep-status.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/terminal-close.browser.mjs",
-        "test/terminal-scroll.browser.mjs",
         "test/workshop-list-controls.browser.mjs",
         "test/skills-panel.browser.mjs",
         "test/open-database.browser.mjs"
@@ -513,7 +513,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 21
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-n",
