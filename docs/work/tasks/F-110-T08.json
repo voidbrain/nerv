@@ -4,7 +4,7 @@
   "parent": "F-110",
   "title": "Sync Ratio threshold as a dashboard setting, guarded as the owner chose",
   "goal": "The owner changes MAGI's Sync Ratio threshold without editing scrolls.json, and a change cannot quietly relax the gate",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split 2026-12-09 from F-110-T04 (Queue A): the threshold (default 80 %) is the policy's syncThreshold in scrolls.json, the gate's file: startup stops when it is invalid or writable by others, and the ledger reads it once at start",
     "Guarded as F-110-T07 decides",

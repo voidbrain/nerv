@@ -1,4 +1,6 @@
 import type { Tool, Trust } from './policy.ts';
+import { agendaResult } from './agenda.ts';
+import { executeSyncTool, LOWER_SYNC_ABOUT } from './sync-threshold.ts';
 import { GITHUB_LIMITS, OutcomeUnknown, type ActionLine } from './late-action.ts';
 import { DOCUMENTS_IN } from './outside-text.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
@@ -324,6 +326,7 @@ export const builtinTools: Tool[] = [
   { name: 'queue.change', effect: 'write-local', owner: true },
   // F-268-T07: the owner's Go on anyway for a queue past 90% of a subscription's window: only Store.saveQueueGoOn makes it.
   { name: 'queue.go_on', effect: 'write-local', owner: true },
+  { name: 'policy.lower_sync', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -458,6 +461,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'queue.start_batch': 'agency',
   'queue.set': 'agency',
   'queue.go_on': 'agency',
+  'policy.lower_sync': 'agency',
   'queue.change': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
@@ -1054,6 +1058,7 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
       "The owner's Go on anyway on the page or the phone: one queue starts jobs past 90% of a subscription's window until it renews; null takes it back; nothing else can propose it.",
     args: '{"queue": 1-8, "provider": "claude" or "codex", "until": ISO time or null}',
   },
+  'policy.lower_sync': LOWER_SYNC_ABOUT,
   'memory.forget_episode': {
     about: 'Stops recalling an episode; it stays in history. Owner card.',
     args: '{"id": episode id}',
@@ -2194,27 +2199,6 @@ function executeRaw(
       });
     }
     default:
-      throw new Error('No executor for this tool.');
+      return executeSyncTool(backend, tool, args, context.ownerApproved);
   }
-}
-
-/** F-171-T04: the agenda for Misato, its projects by label; why not, when the service could not read it. */
-function agendaResult(view: unknown): unknown {
-  const v = view as
-    | { state: 'ready'; agenda: Record<string, unknown>; repos?: { id: string; label: string }[]; commands?: string[] }
-    | { state: string; reason?: string; commands?: string[] }
-    | undefined;
-  if (!v || typeof v !== 'object') throw new Error('The agenda is not available here.');
-  if (v.state !== 'ready' || !('agenda' in v))
-    throw new Error(
-      `The agenda cannot be read now: ${('reason' in v && v.reason) || v.commands?.join(', ') || v.state}`.slice(
-        0,
-        300,
-      ),
-    );
-  return {
-    ...v.agenda,
-    projects: (v.repos ?? []).map((r) => ({ id: r.id, label: r.label })),
-    ...(v.commands?.length ? { toEnable: v.commands } : {}),
-  };
 }

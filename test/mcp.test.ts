@@ -24,8 +24,8 @@ test("NERV's own tools expose stable versioned descriptors in the tool registry 
   // F-087-T16: only the owner's own words start printer.pause and printer.resume.
   assert.equal(
     builtinToolDescriptors.length,
-    toolDocs.length + 11,
-    'printer.status, printer.pause, printer.resume, kaji.run, lane.approve, queue.start_batch, queue.set, queue.go_on, memory.forget_episode, memory.restore_episode and coding.install_package are not in the planner docs',
+    toolDocs.length + 12,
+    'printer.status, printer.pause, printer.resume, kaji.run, lane.approve, queue.start_batch, queue.set, queue.go_on, policy.lower_sync (F-110-T08), memory.forget_episode, memory.restore_episode and coding.install_package are not in the planner docs',
   );
   assert.ok(builtinToolDescriptors.every((tool) => tool.source === 'nerv'));
   assert.ok(builtinToolDescriptors.every((tool) => /^[0-9a-f]{16}$/.test(tool.version)));
