@@ -32,8 +32,29 @@ const MACHINES = [
   { base: 'NERV-12', here: false, looks: [look('machine-load', 'unread', { at: null, why: 'Invented silence.' })] },
 ];
 
+/** F-256-T18: two invented apps: one behind and not allowed, one whose update cannot be proven. */
+const unit = (id, more = {}) => ({
+  id,
+  name: id,
+  running: 'a'.repeat(40),
+  newest: 'b'.repeat(40),
+  behind: at,
+  allowed: false,
+  startable: true,
+  hold: null,
+  look: look('unit-version', 'ok'),
+  last: null,
+  ...more,
+});
+const UNITS = [
+  unit('Oven', { hold: 'Invented hold.' }),
+  unit('Lamp', { behind: null, last: { to: 'b'.repeat(40), state: 'done', why: null, proven: false } }),
+];
+
 const WORDS = {
   en: {
+    allow: ['Allow', 'Do not allow'],
+    notRuns: /but that is not what runs now/,
     looks: ['Good', 'To see', 'Late', 'Not proven', 'Not read'],
     notGood: 'Not good: 4 of 5.',
     db: 'Central Dogma (SQLite)',
@@ -52,6 +73,8 @@ const WORDS = {
     ],
   },
   it: {
+    allow: ['Permetti', 'Non permettere'],
+    notRuns: /ma ora non è quella in uso/,
     looks: ['A posto', 'Da vedere', 'In ritardo', 'Non provato', 'Non letto'],
     notGood: 'Non a posto: 4 su 5.',
     db: 'Central Dogma (SQLite)',
@@ -94,9 +117,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         pollCount: 4,
       });
       store.linkLoad.recordBytes('NERV-02', 512, 2048);
-      Object.assign(store, { machines: () => MACHINES });
+      const units = structuredClone(UNITS);
+      const updater = {
+        page: async () => units,
+        unit: async (id) => ({ target: `app:${id}` }),
+      };
+      Object.assign(store, { machines: () => MACHINES, updater });
+      let policy = { enabled: false, channels: [], targets: [] };
+      const saveUpdatePolicy = (next) => {
+        for (const u of units) u.allowed = next.targets.includes(`app:${u.id}`);
+        return (policy = next);
+      };
       const token = 'h'.repeat(32);
-      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      const server = makeServer(store, token, {
+        webRoot: root,
+        language,
+        timeZone: 'Europe/Rome',
+        readUpdatePolicy: () => policy,
+        saveUpdatePolicy,
+      });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const panel = `document.querySelector('nerv-health-panel')`;
@@ -136,6 +175,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             w.notGood,
           );
           assert.match(await evaluate(`${looks}.querySelector('tbody').textContent`), /12\.3 GB.*Invented silence\./s);
+          // F-256-T18: the versions that run; the owner's permission is pressed here and starts off.
+          const versions = `${panel}.querySelector('nerv-versions-looks')`;
+          await until(`${versions}?.querySelectorAll('tbody tr').length === 2`, 10000);
+          const oven = `[...${versions}.querySelectorAll('tbody tr')].find((r) => r.textContent.includes('Oven'))`;
+          assert.match(await evaluate(`${oven}.textContent`), /aaaaaaaaa.*bbbbbbbbb.*Invented hold\./s);
+          assert.match(await evaluate(`${versions}.querySelector('tbody').textContent`), w.notRuns);
+          const act = `[...${oven}.querySelectorAll('button')].find((b) => ${JSON.stringify(w.allow)}.includes(b.textContent.trim()))`;
+          assert.equal(await evaluate(`${act}.textContent.trim()`), w.allow[0]);
+          await evaluate(`${act}.click()`);
+          await until(`${act}?.textContent.trim() === ${JSON.stringify(w.allow[1])}`, 10000);
+          assert.deepEqual([policy.enabled, policy.targets], [true, ['app:Oven']]);
           await evaluate(`${panel}.querySelector('[data-testid="hl-run-doctor"] button').click()`);
           await until(`!!${panel}.querySelector('[data-testid="hl-chat-line"]')`, 10000);
           assert.match(
