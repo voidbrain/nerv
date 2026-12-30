@@ -49,7 +49,7 @@ export class LandingService {
       lander: host.lander,
       rounds: this.rounds,
       prs: new LandingPrs(ghAsync),
-      mayLand: (repo, pr) => host.reviewGate.mayLand(repo, pr),
+      mayLand: (repo, pr) => host.reviewGate.landing.mayLand(repo, pr),
       listed: readOpenPrList,
       outside: outsideLander,
       viewer: ghViewer,

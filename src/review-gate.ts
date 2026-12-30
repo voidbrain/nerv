@@ -10,6 +10,7 @@ import type { IncomingMessage } from 'node:http';
 import { readConfig } from './config.ts';
 import { ghAsync } from './flaky-rerun.ts';
 import { waitsForOwner } from './owner-answer.ts';
+import { OWN_REVIEW } from './landing-prs.ts';
 import { isOwnMachine } from './pr-wait.ts';
 import { reviewStand, REVIEW_TRIES, type PrReviews, type ReviewRow } from './pr-reviews.ts';
 import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
@@ -75,8 +76,13 @@ export class ReviewGate {
     this.reads = new ReviewReads(deps.gh);
   }
 
-  /** Whether the newest commit of a PR may land. A GitHub that does not answer throws: the caller then keeps it out. */
-  async mayLand(repo: string, n: number): Promise<MayLand> {
+  /**
+   * Whether the newest commit of a PR may land. A GitHub that does not answer throws: the caller then keeps it out.
+   * `alone`: a lander that starts by itself asks. It takes only what the owner's own user opened, and nothing of the
+   * harness, unless the owner approved that commit.
+   */
+  async mayLand(repo: string, n: number, alone = false): Promise<MayLand> {
+    if (alone && OWN_REVIEW.includes(repo)) return { verdict: 'NONE', head: null, why: `${repo} has its own review` };
     if (!this.deps.repos().includes(repo)) throw new Error(`${repo} is not one of codingRepos`);
     const pr = await readReviewPr(this.deps.gh, repo, n);
     const { head } = pr;
@@ -90,11 +96,12 @@ export class ReviewGate {
     if (back && (!back.head || back.head === head || onlyBaseMergedAfter(pr, back.head)))
       return no('changes requested', 'CHANGES');
     const kind = await this.reads.classOf(pr);
-    if (kind === 'none') return { verdict: 'APPROVE', head, why: null };
     // Changes asked after the approval end it, whatever commit they name.
     const later = (when: number) => back !== null && !(Date.parse(back.at ?? '') <= when);
     if (this.deps.ownerApproved(repo, n).some((o) => o.head === head && !later(o.at)))
       return { verdict: 'APPROVE', head, why: null };
+    if (alone && `${pr.author}/` !== OWNER) return no(`not ours: ${pr.author || 'somebody else'} opened it`);
+    if (kind === 'none') return { verdict: 'APPROVE', head, why: null };
     // No model's approval, and no small change, stands in for the owner's own answer.
     const owner = await waitsForOwner(this.deps.gh, pr);
     if (owner) return no(owner);
@@ -127,7 +134,7 @@ export class ReviewGate {
     list: readOpenPrList,
     outside: outsideLander,
     viewer: ghViewer,
-    mayLand: (repo: string, pr: number) => this.mayLand(repo, pr),
+    mayLand: (repo: string, pr: number) => this.mayLand(repo, pr, true),
   };
 
   /** The same for a lander that names the commit it would merge: null when it may, else the reason. */
