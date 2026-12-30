@@ -10,7 +10,9 @@
     "The three CI jobs stay under their 20 minutes",
     "2026-12-27, implemented: 35 files moved between the 30 groups that exist. Group H had failed twice on #2906 (run 52151658328, 164 s) with every test passed, and that run's second job took 1,194 of its 1,200 s. By each file's time in runs 52151658328, 52153590709, 52153352032, 52149012059, 52144902214, 52143471945, 52142771819 and 52141416533, every group takes 112 s or less in the slowest of them, and each job at most 1,102 s of groups. What no CI run has measured yet is assumed: 15 s for test/page-history.browser.mjs and 18 s more in four files that grew. minimumTests is the real number of tests in every group touched. The groups are full: the next long test needs a new group and a fourth job, not another move. Still to see: the groups' times in CI",
     "2026-12-30, read on main by a reader who did not build it, planned again. Missing: groups levelled again. In six full CI runs of 2026-12-29 and 30 about 24 of 32 groups passed 110 s at least once; the slowest were F 146 s, M 137 s and J 134 s of the 150 s allowed",
-    "2026-12-30, run 52791025007: 19 of the groups took over 120 s of their 150 s; part 2 reached its 20 minutes and was cut off, part 4 took 14. Group AB moved from part 2 to part 4 (#3158). To do: groups levelled by their measured time, and the plan refuses a part that would pass 17 minutes, before it is cut off"
+    "2026-12-30, run 52791025007: 19 of the groups took over 120 s of their 150 s; part 2 reached its 20 minutes and was cut off, part 4 took 14. Group AB moved from part 2 to part 4 (#3158). To do: groups levelled by their measured time, and the plan refuses a part that would pass 17 minutes, before it is cut off",
+    "2026-12-30, for now: five parts of 13 to 15 minutes in place of four (part 4 had been cut off too, run 52798651256, with every test passed), a new group AH, and one long test out of each of S, AE and I",
+    "To do, so that nobody levels by hand again (done five times): each run keeps the time of each browser file; a script deals the files over groups and parts from the slowest of the last ten runs and writes evals/suite.json, the workflow and the lists of groups; a check refuses a deal whose slowest group passes 110 s or whose slowest part passes 16 minutes, and says it on the pull request, before anything is cut off. Tests with invented times, failing first"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 3
   },
   "category": "code",
   "prs": [

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-256-T85",
+  "parent": "F-256",
+  "title": "The brief of an agent outside the queues comes from a step of the plan",
+  "goal": "Every agent starts from the plan",
+  "status": "planned",
+  "acceptance": [
+    "The brief of an agent outside the queues is made from a step of the plan and brings its record, decisions and earlier findings; NERV shows the agent on that step. Without a step there is no brief. The template's part goes to Project Harness first",
+    "The part of the template is built in project-harness by a queue of that project; a job here builds what the brief brings and the agent shown on its step",
+    "Failing tests first, in test/step-brief.test.ts: a brief without a step; one with a step holds its record, its decisions and its findings"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/step-brief.ts",
+    "src/outside-agents.ts",
+    "test/step-brief.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T46 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

@@ -10,10 +10,13 @@ import type { NoticeLevel } from './notice-level.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import {
   REVIEW_DAY_TOKENS,
+  REVIEW_LARGE_TOKENS,
   REVIEW_LIMIT_MS,
+  REVIEW_RANK,
   REVIEW_RUN_TOKENS,
   reviewStand,
   type PrReviews,
+  type ReviewFinding,
   type ReviewRow,
   type ReviewVerdict,
 } from './pr-reviews.ts';
@@ -22,8 +25,17 @@ import { waitsForOwner } from './owner-answer.ts';
 import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
+import { partsOf, readInParts, short } from './review-parts.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
-import { budgetNotice, failedNotice, keptNotice, lateNotice, manyNotice, verdictComment } from './review-words.ts';
+import {
+  budgetNotice,
+  failedNotice,
+  keptNotice,
+  lateNotice,
+  manyNotice,
+  unreadNotice,
+  verdictComment,
+} from './review-words.ts';
 import { rounds } from './watch-rounds.ts';
 
 export const REVIEW_EVERY_MS = 5 * 60_000;
@@ -31,6 +43,9 @@ export const REVIEW_EVERY_MS = 5 * 60_000;
 const NO_CHECKS_MS = 15 * 60_000;
 
 const PAUSE_MS = 2 * 60_000;
+/** A subscription whose use cannot be read: no start for this long, then one reader at a time, this far apart. */
+const UNREAD_WAIT_MS = 30 * 60_000;
+const UNREAD_SLOW_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 /** How soon a reader at work ends once the owner switched the reviews off. */
 const OFF_EVERY_MS = 10_000;
@@ -48,10 +63,12 @@ export interface ReviewJobsDeps {
   read(
     repoPath: string,
     task: ReviewTask,
-    o: { signal: AbortSignal; limitMs: number; tokens: number },
+    o: { signal: AbortSignal; limitMs: number; tokens: number; onUse?: (tokens: number) => void },
   ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }>;
   /** Why no reader may start now: the subscription's window is used up, say. Null: one may. */
   held(now: Date): string | null;
+  /** Whether the use of the subscription cannot be read now. Asked only when `held` has no reason. */
+  unreadable?(now: Date): boolean;
   /** Why NERV reviews nothing at all: the owner switched it off, or another base works. It ends the readers at work too. */
   off?(): string | null;
   offEveryMs?: number;
@@ -100,6 +117,10 @@ export class ReviewJobs {
   private fills = 0;
   /** After a run with no verdict none starts for a while, longer each time: what broke it may break the next one too. */
   private pause = { until: 0, runs: 0 };
+  /** The tokens each reader at work used so far, by reader. */
+  private readonly soFar = new Map<string, number>();
+  /** Since when the use of the subscription cannot be read, whether the owner was told, and the last start in that state. */
+  private unread: { since: number; told: boolean; last: number } | null = null;
 
   constructor(deps: ReviewJobsDeps) {
     this.deps = deps;
@@ -377,18 +398,47 @@ export class ReviewJobs {
 
   private held(): string | null {
     const now = this.now();
-    return now.getTime() < this.pause.until ? 'the last review broke off; NERV waits a little' : this.deps.held(now);
+    if (now.getTime() < this.pause.until) return 'the last review broke off; NERV waits a little';
+    return this.deps.held(now) ?? this.unreadable(now);
+  }
+
+  /** F-192-T21: with no reading of the subscription nothing starts for 30 minutes; then one at a time, slowly. */
+  private unreadable(now: Date): string | null {
+    let unreadable: boolean;
+    try {
+      unreadable = this.deps.unreadable?.(now) ?? false;
+    } catch {
+      unreadable = true; // what cannot be answered is a no
+    }
+    if (!unreadable) {
+      this.unread = null;
+      return null;
+    }
+    const at = now.getTime();
+    const state = (this.unread ??= { since: at, told: false, last: 0 });
+    if (at - state.since < UNREAD_WAIT_MS) return "the Claude subscription's use cannot be read; NERV waits a little";
+    if (!state.told) {
+      state.told = true;
+      this.deps.notify(unreadNotice(this.deps.language()), 'important');
+    }
+    return this.active.size || at - state.last < UNREAD_SLOW_MS
+      ? "the Claude subscription's use cannot be read; NERV goes on slowly"
+      : null;
   }
 
   /** F-192-T19: more tokens in 24 hours than planned for a day stop no review; the owner is told, once in 24 hours. */
   private tellDay(): void {
-    if (this.active.size) return; // what runs counts as its whole share until it ends
     const { reviews } = this.deps;
     const now = this.now();
     const budget = this.deps.dayTokens ?? REVIEW_DAY_TOKENS;
-    const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS));
+    // What ended counts as used, what runs as what it used so far.
+    const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS), this.soFar);
     if (used <= budget || now.getTime() - reviews.toldBudget() < DAY_MS) return;
-    this.deps.notify(budgetNotice(used, budget, this.deps.language()), 'important');
+    const since = now.getTime() - DAY_MS;
+    const big = reviews
+      .newest(500)
+      .filter((r) => r.tokens > REVIEW_LARGE_TOKENS && Date.parse(r.ended ?? r.started ?? r.asked) >= since);
+    this.deps.notify(budgetNotice(used, budget, this.deps.language(), big), 'important');
     reviews.tellsBudget(now);
   }
 
@@ -398,6 +448,7 @@ export class ReviewJobs {
     const { reviews } = this.deps;
     const reader = randomUUID();
     if (!reviews.begins(row.id, { reader, ...on }, this.now(), this.share())) return;
+    if (this.unread) this.unread.last = this.now().getTime();
     const stop = new AbortController();
     const done = this.run(row, reader, on.model, path, stop.signal)
       .catch((e: unknown) => {
@@ -415,6 +466,33 @@ export class ReviewJobs {
     this.offTimer ??= rounds('Reviews', () => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
   }
 
+  /**
+   * F-192-T20: the reading of this PR before that was read whole, when its base did not move under it: the new reading
+   * starts from its head. `known`: what a later one that was not read whole found.
+   */
+  private async earlier(row: ReviewRow, from: string): Promise<Pick<ReviewTask, 'since' | 'known'>> {
+    const said = this.deps.reviews
+      .of(row.repo, row.pr)
+      .filter((r) => r.id < row.id && r.base === row.base && (r.state === 'approved' || r.state === 'changes'));
+    const before = said.filter((r) => !r.partly).at(-1);
+    const found = said
+      .filter((r) => r.partly && r.id > (before?.id ?? 0))
+      .flatMap((r) => r.findings.filter((f) => f.blocking));
+    const since = await this.wholeBefore(row, from, before);
+    return { ...(since ? { since } : {}), ...(found.length ? { known: found } : {}) };
+  }
+
+  private async wholeBefore(row: ReviewRow, from: string, before?: ReviewRow): Promise<ReviewTask['since']> {
+    // What a lighter class read is read again once the change is of a stricter one.
+    if (!before || REVIEW_RANK[before.class] < REVIEW_RANK[row.class]) return undefined;
+    try {
+      if ((await mergeBase(this.deps.gh, row.repo, row.base, before.head)) !== from) return undefined;
+    } catch {
+      return undefined; // what cannot be known is read whole
+    }
+    return { head: before.head, findings: before.findings };
+  }
+
   private async run(row: ReviewRow, reader: string, model: string, path: string, signal: AbortSignal): Promise<void> {
     const { reviews } = this.deps;
     const limitMs = this.deps.limitMs ?? REVIEW_LIMIT_MS;
@@ -422,25 +500,44 @@ export class ReviewJobs {
     let said = false;
     /** Why NERV reviews nothing any more, once it says so. */
     let off: string | null = null;
-    // A reader that ignores its limit too is given up here, so none holds a place for ever.
-    let timer: NodeJS.Timeout | undefined;
-    const limit = new Promise<never>((_, fail) => {
-      timer = setTimeout(() => fail(new NoVerdict('the reader did not end at its limit', null)), limitMs + 60_000);
-      timer.unref();
-    });
+    let found: readonly ReviewFinding[] = [];
     try {
       const from = await mergeBase(this.deps.gh, row.repo, row.base, row.head);
       if (signal.aborted) throw new NoVerdict('NERV stopped it', 0);
-      const title = this.prs.get(`${row.repo}#${row.pr}`)?.title ?? '';
-      const task: ReviewTask = { repo: row.repo, pr: row.pr, title, class: row.class, head: row.head, from, model };
-      const v = await Promise.race([this.deps.read(path, task, { signal, limitMs, tokens: this.share() }), limit]);
+      const pr = this.prs.get(`${row.repo}#${row.pr}`);
+      const base: ReviewTask = {
+        repo: row.repo,
+        pr: row.pr,
+        title: pr?.title ?? '',
+        class: row.class,
+        head: row.head,
+        from,
+        model,
+      };
+      const { since, known } = await this.earlier(row, from);
+      const task = { ...base, ...(known ? { known } : {}), ...(since ? { from: since.head, since } : {}) };
+      // A second reading is only the difference; a first one of a large change is read in parts, unless its list of files
+      // is not whole: then one reader gets the whole diff, or gives no verdict.
+      const files = since || !pr ? [] : [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort();
+      const parts = partsOf(files);
+      const v = await readInParts(this.deps.read, this.share(), path, task, files, parts, {
+        signal,
+        limitMs,
+        onUse: (tokens) => void this.soFar.set(reader, tokens),
+        before: reviews.of(row.repo, row.pr).find((r) => r.id === row.id)?.findings ?? [],
+        onFound: (now) => this.stopped || reviews.finds(row.id, reader, now),
+        onRead: () => this.stopped || reviews.reads(row.id, reader, this.now()),
+      }).catch((e: unknown) => {
+        if (e instanceof NoVerdict) found = e.found;
+        throw e;
+      });
       if (this.stopped) return;
       usage = v.usage;
       // Switched off, nothing is recorded or written, though it answered.
       off = this.off();
       if (off) throw new NoVerdict(off, v.tokens || null, usage);
       said = reviews.says(row.id, reader, v, this.now());
-      this.pause = { until: 0, runs: 0 };
+      if (!v.broken) this.pause = { until: 0, runs: 0 };
     } catch (e) {
       if (this.stopped) return; // the database may be closed; `recover` counts the try at the next start
       if (e instanceof NoVerdict) usage = e.usage;
@@ -452,9 +549,9 @@ export class ReviewJobs {
       // Another error than `NoVerdict` came before the reader began.
       const [tokens, last] = e instanceof NoVerdict ? [e.tokens, e.last] : [0, false];
       if (off) reviews.halted(row.id, reader, off, tokens, this.now());
-      else reviews.broke(row.id, reader, short(e), tokens, this.now(), last);
+      else reviews.broke(row.id, reader, short(e), tokens, this.now(), last, found);
     } finally {
-      clearTimeout(timer);
+      this.soFar.delete(reader);
     }
     const now = reviews.of(row.repo, row.pr).find((r) => r.id === row.id)!;
     await this.deps.spent?.(now, usage, said ? 'done' : 'failed');
@@ -462,10 +559,4 @@ export class ReviewJobs {
     if (said) await this.showOne(now);
     else if (now.state === 'failed') this.tell();
   }
-}
-
-/** The first line of what went wrong; gh's own words may hold a path, so only its kind is kept. */
-function short(e: unknown): string {
-  const words = e instanceof Error ? e.message : String(e);
-  return /^Command failed/.test(words) ? 'a command did not answer' : words.split('\n')[0]!.slice(0, 200);
 }

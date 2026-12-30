@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-203-T06",
+  "parent": "F-203",
+  "title": "Split web/src/work-graph.ts: the graph, the Kanban, the treemap and the Tree have a module of their own",
+  "goal": "The drawing stands apart from the rest",
+  "status": "planned",
+  "acceptance": [
+    "The graph's module, by the rules of F-203-T01: the same tests, unchanged, pass before and after; under 600 lines where a seam allows",
+    "Test: test/work-graph.browser.mjs, test/workshop-layouts.browser.mjs and test/workshop-tree-move.browser.mjs, unchanged"
+  ],
+  "dependsOn": [
+    "F-235-T13"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/workshop-graph.ts",
+    "docs/source-sizes.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-203-T01 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

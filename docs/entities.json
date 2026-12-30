@@ -4743,6 +4743,16 @@
       "name": "PixelMark",
       "file": "web/src/pixel-mark.ts",
       "reason": "A common word that other files use for other things; here: A crew member's or EVA unit's picture under Eva"
+    },
+    {
+      "name": "NoVerdict",
+      "file": "src/review-run.ts",
+      "reason": "F-192-T20: what one reading is asked and why it ends without a verdict; the reading in parts and the jobs that start it use the same words, and it is no kept thing of its own"
+    },
+    {
+      "name": "ReviewTask",
+      "file": "src/review-run.ts",
+      "reason": "F-192-T20: what one reading is asked and why it ends without a verdict; the reading in parts and the jobs that start it use the same words, and it is no kept thing of its own"
     }
   ]
 }

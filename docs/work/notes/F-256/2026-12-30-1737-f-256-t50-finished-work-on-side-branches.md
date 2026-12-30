@@ -1,0 +1,1 @@
+F-256-T50: finished work on side branches is named by the project keeper after seven days (src/side-branches.ts, test/keeper-readers.test.ts), and each branch found has its step or its reason. Built by a queue job in #3170. The step it added for the owner, to read the page of who does what, is left out: the owner knows that page and only one line of it changed.

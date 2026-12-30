@@ -41,7 +41,7 @@
   },
   "category": "code",
   "dependsOn": [
-    "F-235-T06"
+    "F-235-T07"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [

@@ -24,32 +24,32 @@
     "rules-enforced"
   ],
   "id": "F-256-T46",
-  "title": "A change of the plan is in the live index at once, and every agent starts from it",
-  "goal": "Nobody has to remember where the plan is: the way to change it and the way to start work are the same for the owner, Misato and every agent",
+  "title": "A step added, changed or moved with one command is in NERV and the live index at once",
+  "goal": "Nobody has to remember where the plan is: a change is seen when it is made",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30: \"it was not nerv main plan? told you yesterday that all the docs, plans, etc nerv related must be in nerv, what best of nerv to do plan since it is one of its main purpuse???\" The clean-up they had put before new features was only in a conversation; NERV still showed the order of 26 December above it",
     "Owner 2026-12-30, asked about a rule for it: \"do we really need a rule? nerv plan changes / inserts / reorder / ... first go in live index. analysis, findings, new plans, new roles, new tables, new logic in the flow, go to nerv db / folder / git and are reference for future agents.\" So it is built as the way it works, with no new rule",
-    "One command and one tool of Misato's add, change and move a step. NERV and the live index show the change at once, marked as not yet in Git; the pull request follows by itself. Today a change is seen only after its checks and merge",
-    "The order is one list owned by NERV; today it is two files in Coordinator (docs/solution-positions.json and the older docs/solution-order.json). Moved without losing a place",
-    "The brief of an agent outside the queues is made from a step of the plan and brings its record, decisions and earlier findings; NERV shows the agent on that step. Without a step there is no brief. The template's part goes to Project Harness first",
-    "Failing tests first: a moved step seen before its merge, a refused change that leaves the plan as it was, a brief without a step"
+    "One command can add, change and move a step. NERV and the live index show the change at once, marked as not yet in Git; the pull request follows by itself. Today a change is seen only after its checks and merge",
+    "Failing tests first, in test/plan-change.test.ts: a moved step seen before its merge, a refused change that leaves the plan as it was",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T83, F-256-T84, F-256-T85"
   ],
   "dependsOn": [],
   "resources": [
-    "src/workshop-order.ts",
-    "src/workshop-positions.ts",
-    "docs/decisions/standing-decisions.md",
-    "test/standing-decisions.test.ts"
+    "src/plan-change.ts",
+    "src/live-index.ts",
+    "src/cli-commands.ts",
+    "test/plan-change.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "8 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 8 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 8,
-    "ownerHours": 0
+    "agentHours": 2.5,
+    "baselineAgentHours": 8,
+    "estimateAgentHours": 2.5
   },
   "prs": [
     {

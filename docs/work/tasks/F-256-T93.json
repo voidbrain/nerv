@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-256-T93",
+  "parent": "F-256",
+  "title": "A find without a project stands in the solution's ideas and reaches the owner through Misato",
+  "goal": "A good idea without a project has a place and reaches the owner",
+  "status": "planned",
+  "acceptance": [
+    "\"None\" goes to the solution's ideas, which the Coordinator holds already (docs/ideas/README.md there, one row an idea): no new kind of document. The live index shows it as \"No project yet\"",
+    "A find with no project never opens a repository or a step by itself: it is an idea for the owner through Misato, with why and the hours. On his yes it becomes a project or a record, and the keepers' check for a yes with no step behind it watches that it does",
+    "Failing test first: an invented find that fits no project lands in the solution's ideas, not in the nearest project and not nowhere: test/research-idea.test.ts",
+    "The row in the Coordinator's ideas and its sign in the live index are changes of that repository, made by a queue of that project; a job here writes the order for them and what Misato says"
+  ],
+  "dependsOn": [
+    "F-256-T21",
+    "F-256-T22"
+  ],
+  "resources": [
+    "src/research-idea.ts",
+    "src/researcher.ts",
+    "test/research-idea.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T22 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

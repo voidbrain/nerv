@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "A Dashboard panel with one row per host (the Mac first, then each base by name): CPU, GPU, memory and each disk volume on 🧱 Bricks bx-usage-meter with a sparkline of the last 5 minutes (kept in the browser, at most 150 samples a metric); 'not available' with the reason (e.g. 'needs sudo', 'no GPU') where a value is missing; Italian and English strings",
-    "Refreshes every 2–5 s only while the panel is visible (IntersectionObserver plus document.visibilityState); a hidden page or a scrolled-away panel makes no request; a test across GET /api/host-usage and the component, and a screenshot of the panel in the dark and light themes"
+    "Refreshes every 2–5 s only while the panel is visible (IntersectionObserver plus document.visibilityState); a hidden page or a scrolled-away panel makes no request; a test across GET /api/host-usage and the component, and a screenshot of the panel in the dark and light themes",
+    "2026-12-30 (F-256-T50): a draft of the design, not shown to the owner, stands on the branch feat/f-215-t03-host-panel (265fff702, docs/design/F-215: the brief and the page). Start from it"
   ],
   "dependsOn": [
     "F-215-T01",

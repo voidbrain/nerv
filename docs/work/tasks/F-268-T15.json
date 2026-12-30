@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-268-T15",
+  "parent": "F-268",
+  "title": "The other agent is offered for a step its own agent's usage limit stopped, also when that step used up the queue's job limit",
+  "goal": "A queue with a job limit does not wait for a Save with a step undone while another agent has room",
+  "status": "planned",
+  "acceptance": [
+    "Tried in the review of F-268-T11 and T14 with a job limit of 1, claude then codex: the agent's usage limit stops the step that used up the queue's job limit, the switch is not offered, and the queue waits for a Save with the step undone. The last step of any limit looks the same in the code, not tried",
+    "A failing test first (test/queue-standing-grant.test.ts): the card of the switch is asked for such a step, and the approved switch runs that step and no other. Counting a step tried on both agents once (F-268-T14) allows it",
+    "With no step of that kind left, a queue whose limit is used up still offers nothing and waits for a Save"
+  ],
+  "dependsOn": [
+    "F-268-T14"
+  ],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/queue-grants.ts",
+    "test/queue-standing-grant.test.ts",
+    "docs/work/tasks/F-268-T15.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 from the review and the code read. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

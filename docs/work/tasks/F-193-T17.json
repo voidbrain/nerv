@@ -15,32 +15,33 @@
     "rules-enforced"
   ],
   "id": "F-193-T17",
-  "title": "NERV and Misato propose the pilot for a step, and a reviewer that is not the builder",
-  "goal": "NERV and Misato propose the pilot for a step, and a reviewer that is not the builder",
+  "title": "NERV and Misato propose the pilot for a step, and say why",
+  "goal": "The right pilot is offered without a search",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-29: \"more coding pilots with different rights (and models? local / claude) so they are picked in coding page and everywhere for coding?\" Plan: docs/design/F-193-coding-pilots.md",
     "The proposal follows the step's size, files and capabilities, and what each pilot finished before (runs, repeats, tokens, minutes)",
     "A local model is proposed only for kinds it passed (F-126-T13, F-126-T14); a failed job never moves to a paid model by itself",
-    "The review goes to another pilot on another model",
-    "Owner 2026-12-29: \"so this is a 2 models jobs? is it the only case? how do we design that? is enforced?\" A step keeps who built it and who read it: both pilots, both models and the exact commit that was read. The landing is refused when the reading is missing where it is due, when both models are the same, or when the code changed after it",
-    "It is due only where a mistake is costly: code with a P1 record, security, harness files, and findings declined or closed with nothing to do. What a script can prove needs no second model"
+    "Failing tests first, in test/coding-pilot-proposal.test.ts: a small text, a large change, a kind no local model passed, a job that failed",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-193-T21"
   ],
   "dependsOn": [
     "F-193-T15"
   ],
   "resources": [
-    "src/**",
-    "web/**",
-    "test/**"
+    "src/coding-pilot-proposal.ts",
+    "src/step-tier.ts",
+    "test/coding-pilot-proposal.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 4
+    "estimate": "2.25 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.25,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2.25
   },
   "prs": [
     {

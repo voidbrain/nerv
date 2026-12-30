@@ -50,7 +50,8 @@ async function withNerv(work, { starts = 1 } = {}) {
               (await page('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
             const until = async (/** @type {string} */ expression, ms = 20000) => {
               for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 50)))
-                if (await evaluate(expression)) return;
+                // A page that loads again in the middle of the question has no answer yet (as `until` of the first tab).
+                if (await evaluate(expression).catch(() => false)) return;
               throw Error(`${expression} at ${await evaluate('location.href')}`);
             };
             await page('Page.enable');

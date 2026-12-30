@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-260-T08",
+  "parent": "F-260",
+  "title": "One notice when an outage of GitHub starts to hold the work, and one when it ends",
+  "goal": "The owner is told once, not once for each queue",
+  "status": "planned",
+  "acceptance": [
+    "One notice when an outage starts to hold the work for over 30 minutes and one when it ends, not one for each queue",
+    "Failing test first, in test/github-outage.test.ts: five queues held for 31 minutes give one notice, 29 minutes give none, the end gives one"
+  ],
+  "dependsOn": [
+    "F-260-T04"
+  ],
+  "resources": [
+    "src/github-outage.ts",
+    "test/github-outage.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Split 2026-12-30 from F-260-T04 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.75
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

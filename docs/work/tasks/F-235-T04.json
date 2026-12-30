@@ -6,13 +6,19 @@
   "goal": "Workshop treemap on bx-work-graph",
   "status": "planned",
   "acceptance": [
-    "The treemap draws through bx-work-graph (treemapColorBy category, treemapSizeBy hours or steps); its browser suites pass"
+    "The treemap draws through bx-work-graph (treemapColorBy category, treemapSizeBy hours or steps); its browser suites pass",
+    "There already: each box is a bx-step-card of size box (web/src/work-graph.ts:1148). Left: the levels, the heads and the places of the boxes, which NERV still works out itself",
+    "Test: test/workshop-treemap.browser.mjs, test/workshop-treemap-category.browser.mjs, test/workshop-treemap-fill.browser.mjs and test/workshop-treemap-fit.browser.mjs"
   ],
   "dependsOn": [
-    "F-235-T03"
+    "F-235-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/work-graph.ts",
+    "test/workshop-treemap.browser.mjs",
+    "test/workshop-treemap-category.browser.mjs",
+    "test/workshop-treemap-fill.browser.mjs",
+    "test/workshop-treemap-fit.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
@@ -26,10 +32,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [

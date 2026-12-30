@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-185-T56",
+  "parent": "F-185",
+  "title": "Look at the installed NERV: a queue passes a step of the owner",
+  "goal": "What the tests say is seen in the running NERV",
+  "status": "planned",
+  "acceptance": [
+    "Live check, not for a queue's job, which cannot see the running NERV: the session that updates the installed NERV makes it after the update that holds F-185-T50",
+    "On the installed NERV: a batch with one step of the owner in it, and the next batch starts"
+  ],
+  "dependsOn": [
+    "F-185-T50"
+  ],
+  "resources": [
+    "docs/work/tasks/F-185-T56.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "evaluation",
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

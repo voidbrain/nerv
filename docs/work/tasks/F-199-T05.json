@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-199-T05",
+  "parent": "F-199",
+  "title": "Charts of tokens and time, total and median, per day and week, with releases and rules as marks",
+  "goal": "The owner sees whether the work gets cheaper over time",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"token saving / tasks duration , can we have an idea if during time new rules worked? whats the average per time? can have a graph? global and per proj? in summary too?\" and \"absolute and median.. all the needed for the summary\"",
+    "Tokens and time, each as a total and as a median, per session and per finished step (repairs and repeats counted in), per day and per week, for all projects together and for each; every harness release and new rule is a mark on the chart",
+    "Tokens read again from the cache are shown apart from new ones: they are most of the count and the least of the cost",
+    "A change after a rule is shown, never called its effect: the text says how many sessions stand behind each side, and says nothing under ten",
+    "A day without jobs is an empty place, not a line across it, and a change of the program or model that runs the jobs is a mark like a rule is: on 22 December it was the reason, not the rules",
+    "Failing tests first: test/usage-trend.test.ts, and test/usage-trend.browser.mjs in Italian and English, axe"
+  ],
+  "dependsOn": [
+    "F-199-T01",
+    "F-199-T04"
+  ],
+  "resources": [
+    "src/usage-trend.ts",
+    "web/src/usage-trend.ts",
+    "test/usage-trend.test.ts",
+    "test/usage-trend.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-199-T02 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

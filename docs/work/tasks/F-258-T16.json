@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-258-T16",
+  "parent": "F-258",
+  "title": "After a week of queue jobs: installing, format and the fast checks are gone from what jobs do by hand",
+  "goal": "The saving is measured and not assumed",
+  "status": "planned",
+  "acceptance": [
+    "job:friction shows both gone",
+    "Live check, a week after F-258-T07 is in the installed NERV: npm run job:friction reads the logs of the jobs on the Mac, which a queue's job cannot reach: an agent session runs it"
+  ],
+  "dependsOn": [
+    "F-258-T07"
+  ],
+  "resources": [
+    "tools/job-friction.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "evaluation",
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Split 2026-12-30 from F-258-T07 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
+  },
+  "prs": [],
+  "areas": [
+    "later-checks"
+  ]
+}

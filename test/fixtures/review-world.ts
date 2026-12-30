@@ -13,6 +13,8 @@ export interface FakePr {
   head: string;
   branch: string;
   files: string[];
+  /** How many files GitHub says it changes, when it does not list them all. */
+  changed?: number;
   draft?: boolean;
   /** Somebody made it a draft again on GitHub. */
   held?: boolean;
@@ -40,6 +42,8 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     answer: 'APPROVE' as ReviewVerdict['verdict'] | Error,
     /** Which of its calls GitHub does not answer. */
     refuse: (_call: string): boolean => false,
+    /** The commit a head was branched from, when it is not the first one. */
+    bases: {} as Record<string, string>,
   };
   const find = (n: string | undefined) => prs.find((p) => String(p.number) === n)!;
   const gh = async (args: string[]): Promise<string> => {
@@ -64,7 +68,7 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
                   headRefOid: p.head,
                   headRefName: p.branch,
                   baseRefName: p.base ?? 'main',
-                  changedFiles: p.files.length,
+                  changedFiles: p.changed ?? p.files.length,
                   mergeable: p.mergeable ?? 'MERGEABLE',
                   author: { login: p.author ?? 'voidbrain' },
                   commits: {
@@ -106,7 +110,7 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
       return JSON.stringify(kept);
     }
     const compared = /\/compare\/([^.]+)\.\.\.([0-9a-f]{40})$/.exec(path);
-    if (compared && args.includes('.merge_base_commit.sha')) return `${sha('0')}\n`;
+    if (compared && args.includes('.merge_base_commit.sha')) return `${state.bases[compared[2]!] ?? sha('0')}\n`;
     if (compared) return prs.map((p) => p.diffs?.[compared[2]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
     const pr = find(/\/pulls\/(\d+)/.exec(path)?.[1]);
     return path.includes('/files') ? pr.files.map((f) => JSON.stringify([f])).join('\n') : `${pr.head}\n`;

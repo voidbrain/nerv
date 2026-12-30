@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-256-T63",
+  "parent": "F-256",
+  "title": "The agents of a session go to the queues too, and one started beside them is named",
+  "goal": "Nobody starts agents beside NERV unseen",
+  "status": "planned",
+  "acceptance": [
+    "The agents that a session of the owner's assistant wants to start go here too; one started beside it is seen and named by the nightly count (F-256-T60)",
+    "Failing test first, in test/hand-work.test.ts: an agent started beside the queues is named by the nightly count, one ordered as an item is not"
+  ],
+  "dependsOn": [
+    "F-256-T64",
+    "F-256-T60"
+  ],
+  "resources": [
+    "src/hand-work.ts",
+    "src/outside-agents.ts",
+    "test/hand-work.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Split 2026-12-30 from F-256-T52 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.75
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

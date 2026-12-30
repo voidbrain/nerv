@@ -224,12 +224,12 @@ describe('F-185-T48 the repairs of three projects in one batch', () => {
   const packages = (p: string) =>
     Array.from({ length: 60 }, (_, n) => `Update ${p}-part-${n} to 4.17.${n} or newer.`).join('\n');
   /** The keepers' tables in the queue's own database, a repair of each project in its batch. */
-  const world = async (language: 'en' | 'it' = 'en') => {
+  const world = async (language: 'en' | 'it' = 'en', deps: Partial<QueueSupervisorDeps> = {}) => {
     const card = (s: string) => repairs().onCard(s, language);
     const h = queue(
       [],
       {},
-      { repos: () => PROJECTS, note: card, language: () => language },
+      { repos: () => PROJECTS, note: card, language: () => language, ...deps },
       K.map((k) => node(k)),
       (db, step, told) => repairText(db, step, told),
     );
@@ -335,6 +335,42 @@ describe('F-185-T48 the repairs of three projects in one batch', () => {
     assert.deepEqual(h.status().causes, ['start-failed'], 'which the keeper finds after 30 minutes');
   });
 
+  it('F-185-T49: only the changed repair that starts is marked as asked again', async () => {
+    const h = await world();
+    let changes = 0;
+    h.covered = () => {
+      changes++;
+      if (changes === 1) h.say(K[0]!, 'Update first to 9.0.0 or newer.');
+      if (changes <= 2) h.say(K[1]!, `Update second-${changes} to 9.0.0 or newer.`);
+    };
+    await h.supervisor.tick();
+    for (let i = 0; i < 4; i++) await h.done();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [K[2], K[0], K[1]],
+    );
+    assert.equal(h.queues.grants.get(1, 1)!.round, 3);
+  });
+
+  it('F-185-T49: the new card says that the text changed, not that the steps did not fit', async () => {
+    const asked: string[] = [];
+    const h = await world('en', {
+      coverBatch: undefined,
+      approval: () => ({ decision: null, expires: '2031-01-01T00:00:00.000Z' }) as never,
+      act: async ({ request }) => {
+        asked.push(request);
+        return { approvalId: `ap${asked.length}` } as never;
+      },
+    });
+    await h.supervisor.tick();
+    h.queues.grants.approve(1, 1, 'ap1', NOW);
+    for (const step of K) h.say(step, 'Update first to 9.0.0 or newer.');
+    await h.supervisor.tick();
+    assert.equal(asked.length, 2);
+    assert.match(asked[1]!, /text .*changed/i);
+    assert.doesNotMatch(asked[1]!, /did not fit/);
+  });
+
   it('text that changed once starts under the new card', async () => {
     const h = await world();
     let changed = false;
@@ -396,6 +432,39 @@ describe('F-185-T48 a step finished elsewhere in a batch with work left', () => 
     await h.supervisor.tick();
     assert.deepEqual(h.states(), ['open', 'open']);
     assert.equal(h.starts.length, 1);
+  });
+});
+
+describe('F-185-T49 a finished step that somebody holds', () => {
+  const claim = { owner: 'another session', branch: null, since: null, expires: '2030-01-09T00:00:00.000Z' };
+  const holding = (calls = { n: 0 }) => ({
+    taken: async () => {
+      calls.n++;
+      return {
+        prs: [],
+        claims: new Map([[S[0]!, claim]]),
+        onMain: async (s: string) => (s === S[0] ? 'closed' : null),
+      };
+    },
+  });
+  const waits = node(S[1]!, { state: 'locked', dependsOn: ['alpha:F-009-T01'] });
+  const other = node('alpha:F-009-T01');
+
+  it('keeps saying who holds it at every pass, not only at the first', async () => {
+    const h = queue([S[0]!], {}, holding(), [other]);
+    await h.supervisor.tick();
+    const first = h.status().wait;
+    assert.match(first!, /another session/);
+    await h.supervisor.tick();
+    assert.equal(h.status().wait, first);
+  });
+
+  it('does not ask GitHub at every pass while it is held beside other work', async () => {
+    const calls = { n: 0 };
+    const h = queue(S, {}, holding(calls), [waits, other]);
+    for (let i = 0; i < 3; i++) await h.supervisor.tick();
+    // A pass reads GitHub twice: once for what main says of the step, once for who holds it. Three passes read no more.
+    assert.equal(calls.n, 2);
   });
 });
 

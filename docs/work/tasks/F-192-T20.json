@@ -12,13 +12,19 @@
     "A change too large for one reading is split by files that belong together before it starts, each part with its own share and verdict; the change is approved when every part is, and one last short look reads how the parts meet. Test: test/review-starts.test.ts, committed failing first",
     "A reading that passes its share keeps what it found so far and goes on with the rest; it is never lost. Test: test/review-starts.test.ts, committed failing first",
     "The page of a review and the Summary name a review that used more than 3 million tokens, with its change",
-    "A security reading loses nothing: what was not read is named, never taken as read"
+    "A security reading loses nothing: what was not read is named, never taken as read",
+    "Built 2026-12-30 on job branch coding/f-192-t20-c0ec9c1d, tests in test/review-starts.test.ts: the second reading from the head of the first with its findings (whole again when the base moved), parts of at most 50 files by directory with a last look at the joins, a part over its share split in halves with the other parts' findings kept on the row, unread files named in the failure, and reviews over 3 million tokens named on `nerv review` and in the day's notice. Not built: the reader asking for the whole change again with a reason, which needs a field in the reader's answer; the hold of a day's tokens counts one share per review, not one per part; a review in parts still shows as stuck after 27 minutes. 1 h left.",
+    "2026-12-30: that the review page and the Summary name a costly review is F-192-T24",
+    "2026-12-30, after an independent reading of #3178, failing tests first (test/review-in-parts.test.ts): a finding that must be mended ends the review as a no whatever happens to later parts; each reading has its own limit and is stopped at it; a review in parts is at work for as long as its parts go on; a change whose files GitHub does not list whole goes to one reader; a lighter first reading does not count for a change that became a security one",
+    "2026-12-30, after a second reading, failing tests first: a blocking finding is kept on the row as soon as a part has it; an error of another kind, a switch-off, a restart or a later try of the same commit does not lose it; a first reading of a lighter class does not count for a stricter one",
+    "2026-12-30, after a third reading, failing tests first: a change that was not read whole is marked on its row and read whole at its next commit; the joins are read after a no too; the tokens of a reading before an error count",
+    "Left, 1.5 h: a second reading that passes its share is split like a first one; a last look at the joins that passes its fifth of a share gets a whole one; after a no, a commit that changes nothing is read whole and does not fail; the reader can ask for the whole change with a reason; one large change is tried with a real reader. Tests failing first"
   ],
   "dependsOn": [],
   "resources": [
     "src/review-jobs.ts",
-    "src/pr-reviews.ts",
-    "src/review-words.ts",
+    "src/review-reads.ts",
+    "src/review-run.ts",
     "test/review-starts.test.ts"
   ],
   "capabilities": [
@@ -42,10 +48,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "5 h agent",
+    "estimate": "1.5 h left",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 5
+    "agentHours": 1.5,
+    "baselineAgentHours": 5,
+    "estimateAgentHours": 1.5
   },
   "category": "code",
   "areas": [
@@ -55,6 +63,10 @@
     {
       "pr": 3138,
       "note": "recorded"
+    },
+    {
+      "pr": 3177,
+      "note": "opened by NERV from coding/f-192-t20-c0ec9c1d"
     }
   ]
 }

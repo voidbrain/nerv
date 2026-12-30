@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-193-T22",
+  "parent": "F-193",
+  "title": "The Eva cages show the coding pilots at work",
+  "goal": "The owner sees who works on what",
+  "status": "planned",
+  "acceptance": [
+    "A cage for each running coding job: pilot, step, project, model, time and tokens so far; waiting, stopped and finished differ in words and form, not only in colour",
+    "It reads the same source as the lanes (F-276-T02); a poll that changes nothing moves nothing (B-144)",
+    "every theme, 390 px, axe, a browser test that fails first: test/eva-cages.browser.mjs"
+  ],
+  "dependsOn": [
+    "F-193-T15",
+    "F-193-T18"
+  ],
+  "resources": [
+    "src/eva-cages-view.ts",
+    "web/src/eva-cages-panel.ts",
+    "test/eva-cages-view.test.ts",
+    "test/eva-cages.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-193-T18 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

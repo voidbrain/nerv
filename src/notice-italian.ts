@@ -27,7 +27,14 @@ const REVIEWS: readonly Pair[] = [
   ['other reviews run now', 'altre revisioni sono in corso'],
   ['its project is not on this computer', 'il suo progetto non è su questo computer'],
   ['the last review broke off; NERV waits a little', 'l’ultima revisione si è interrotta; NERV aspetta un poco'],
-  ["the tokens of the last 24 hours' reviews are used up", 'i token delle revisioni delle ultime 24 ore sono finiti'],
+  [
+    "the Claude subscription's use cannot be read; NERV waits a little",
+    "l'uso dell'abbonamento Claude non si può leggere; NERV aspetta un poco",
+  ],
+  [
+    "the Claude subscription's use cannot be read; NERV goes on slowly",
+    "l'uso dell'abbonamento Claude non si può leggere; NERV va avanti piano",
+  ],
   ['NERV stopped while it was read', 'NERV si è fermato durante la lettura'],
   ['NERV stopped it', 'NERV l’ha fermata'],
   ['a command did not answer', 'un comando non ha risposto'],

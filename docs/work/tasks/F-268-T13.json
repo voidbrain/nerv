@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-268-T13",
+  "parent": "F-268",
+  "title": "A job stopped by its subscription's limit is not resumed after the queue's end",
+  "goal": "After the end the owner set for a queue nothing of it starts, a resumed session included",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-24 by reading the code: a queue's Claude job stopped by its subscription's usage limit is recorded for one resume after the reset (CodingJobs.handOff), and the resume pass (runSessionLimitTick) does not look at the queue's end. Tried the same day: today NERV refuses that resume for every coding job, because the job's worktree is not on its branch (HEAD is detached since B-392) and the resume checks the branch; the owner reads \"Needs attention\". So nothing runs after the end now, and it would once that is repaired",
+    "Tests first, failing, stand-ins only: the reset comes after the queue's end, and the session is not started; before the end it resumes once, as now; a session of no queue resumes as now",
+    "The owner is told once, in English or Italian, that the job stopped at the limit and that the queue's end has passed, and where its work is",
+    "Not before B-608 is on main: it changes the same resume code"
+  ],
+  "dependsOn": [
+    "F-268-T11"
+  ],
+  "resources": [
+    "src/session-limit-resume.ts",
+    "src/coding-job-runner.ts",
+    "src/nervous-process.ts",
+    "test/session-limit-resume.test.ts",
+    "docs/decisions/queue-setting-approval.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-24 from F-268-T11. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
