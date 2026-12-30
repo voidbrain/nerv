@@ -70,8 +70,8 @@ export function manyNotice(what: 'late' | 'failed', rows: readonly ReviewRow[], 
 export function budgetNotice(tokens: number, budget: number, language: LanguageCode): string {
   const m = (n: number) => `${Math.round(n / 1e6)}`;
   return language === 'it'
-    ? `Le revisioni di oggi hanno usato ${m(tokens)} milioni di token, il limite del giorno è ${m(budget)}. Le altre partono domani.`
-    : `Today's reviews used ${m(tokens)} million tokens, the day's limit is ${m(budget)}. The others start tomorrow.`;
+    ? `Le revisioni di oggi hanno usato ${m(tokens)} dei ${m(budget)} milioni di token del giorno: non bastano per un'altra. Le altre partono domani.`
+    : `Today's reviews used ${m(tokens)} of the day's ${m(budget)} million tokens: too few are left for another. The others start tomorrow.`;
 }
 
 /** One review as `nerv review list` prints it. */

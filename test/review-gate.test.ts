@@ -221,7 +221,7 @@ describe('F-241-T06 what may land', () => {
     const waits = /^waits for the owner's answer: /;
     assert.match((await world({ ...records, body: 'Waits for the owner: is it right?' }).why())!, waits);
     assert.match((await world({ ...records, steps: { 'F-050-T02': his } }).why())!, waits);
-    const at = (kept: object) => ({ steps: { 'F-050-T02': his }, stepsAt: { [HEAD]: kept } });
+    const at = (kept: Record<string, object>) => ({ steps: { 'F-050-T02': his }, stepsAt: { [HEAD]: kept } });
     assert.equal(await world({ ...records, ...at({ 'F-050-T02': answered }) }).why(), null);
     // The answer stands beside the step that waits for it.
     const beside = { ...records, headRefName: 'answer/f-050-t01', steps: { 'F-050-T01': mine, 'F-050-T02': his } };

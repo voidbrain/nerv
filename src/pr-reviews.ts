@@ -17,6 +17,14 @@ CREATE TABLE IF NOT EXISTS pr_reviews(
   tries INTEGER NOT NULL DEFAULT 0, asked TEXT NOT NULL, started TEXT, ended TEXT, note TEXT,
   tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT,
   UNIQUE(repo, pr, head, base))`;
+/** Every run of a reader with its tokens: its whole share while it runs, and what it used once that is known. */
+const RUNS = `
+CREATE TABLE IF NOT EXISTS pr_review_runs(
+  reader TEXT PRIMARY KEY, review INTEGER NOT NULL, began TEXT NOT NULL, ended TEXT, tokens INTEGER NOT NULL)`;
+/** The last look at the pull requests: when one was whole, when one was tried, and why that one was not whole. */
+const LOOKS = `
+CREATE TABLE IF NOT EXISTS pr_review_looks(
+  id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT, tried TEXT NOT NULL, why TEXT, since TEXT)`;
 
 export type ReviewState = 'waiting' | 'running' | 'approved' | 'changes' | 'failed' | 'gone';
 
@@ -65,6 +73,12 @@ export const REVIEW_LIMIT_MS = 25 * 60_000;
 export const REVIEW_LATE_MS = 60 * 60_000;
 /** Runs without a verdict before NERV stops trying one commit. */
 export const REVIEW_TRIES = 3;
+/**
+ * The tokens of one day's reviews (docs/design/F-248.md, "Token budget per day"), and the most one run may use. Input
+ * read from the cache counts whole, as NERV's usage record counts it.
+ */
+export const REVIEW_DAY_TOKENS = 25_000_000;
+export const REVIEW_RUN_TOKENS = 5_000_000;
 
 export type ReviewStand = 'approved' | 'changes' | 'failed' | 'running' | 'stuck' | 'waiting' | 'late';
 
@@ -83,6 +97,14 @@ export interface ReviewVerdict {
   tokens: number;
 }
 
+/** A look at the pull requests; `at`: the last whole one. `why`: the last try was not whole, `since` when. */
+export interface ReviewLook {
+  at: string | null;
+  tried: string;
+  why: string | null;
+  since: string | null;
+}
+
 type Key = Pick<ReviewRow, 'repo' | 'pr' | 'head' | 'base'>;
 
 export class PrReviews {
@@ -90,6 +112,8 @@ export class PrReviews {
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(SCHEMA);
+    db.exec(RUNS);
+    db.exec(LOOKS);
   }
 
   private read(where: string, ...values: (string | number)[]): ReviewRow[] {
@@ -150,40 +174,100 @@ export class PrReviews {
     this.db.prepare("UPDATE pr_reviews SET note=? WHERE id=? AND state='waiting'").run(note, id);
   }
 
-  /** The start of a run: only of a review that waits, and each is a try. */
-  begins(id: number, run: { reader: string; model: string; why: string }, now: Date): boolean {
+  /** The start of a run: only of a review that waits, and each is a try. It holds its whole share of the day's tokens. */
+  begins(
+    id: number,
+    run: { reader: string; model: string; why: string },
+    now: Date,
+    share = REVIEW_RUN_TOKENS,
+  ): boolean {
+    return transaction(this.db, () => {
+      const { changes } = this.db
+        .prepare(
+          "UPDATE pr_reviews SET state='running', tries=tries+1, reader=?, model=?, why=?, started=?, note=NULL WHERE id=? AND state='waiting'",
+        )
+        .run(run.reader, run.model, run.why, now.toISOString(), id);
+      if (Number(changes) !== 1) return false;
+      this.db
+        .prepare('INSERT INTO pr_review_runs(reader,review,began,tokens) VALUES(?,?,?,?)')
+        .run(run.reader, id, now.toISOString(), share);
+      return true;
+    });
+  }
+
+  /** The end of a run, once; what it used, or its whole share when nobody knows (null). Its tokens go to its review. */
+  private ends(id: number, reader: string, tokens: number | null, now: Date): void {
     const { changes } = this.db
-      .prepare(
-        "UPDATE pr_reviews SET state='running', tries=tries+1, reader=?, model=?, why=?, started=?, note=NULL WHERE id=? AND state='waiting'",
-      )
-      .run(run.reader, run.model, run.why, now.toISOString(), id);
-    return Number(changes) === 1;
+      .prepare('UPDATE pr_review_runs SET ended=?, tokens=COALESCE(?, tokens) WHERE reader=? AND ended IS NULL')
+      .run(now.toISOString(), tokens, reader);
+    if (Number(changes) === 1)
+      this.db
+        .prepare('UPDATE pr_reviews SET tokens=tokens+(SELECT tokens FROM pr_review_runs WHERE reader=?) WHERE id=?')
+        .run(reader, id);
   }
 
   /** The verdict of the run that is running, and of no other. */
   says(id: number, reader: string, v: ReviewVerdict, now: Date): boolean {
-    const { changes } = this.db
-      .prepare(
-        "UPDATE pr_reviews SET state=?, ended=?, findings=?, tokens=tokens+?, note=NULL WHERE id=? AND reader=? AND state='running'",
-      )
-      .run(
-        v.verdict === 'APPROVE' ? 'approved' : 'changes',
-        now.toISOString(),
-        JSON.stringify(v.findings),
-        v.tokens,
-        id,
-        reader,
-      );
-    return Number(changes) === 1;
+    return transaction(this.db, () => {
+      this.ends(id, reader, v.tokens || null, now);
+      const { changes } = this.db
+        .prepare(
+          "UPDATE pr_reviews SET state=?, ended=?, findings=?, note=NULL WHERE id=? AND reader=? AND state='running'",
+        )
+        .run(
+          v.verdict === 'APPROVE' ? 'approved' : 'changes',
+          now.toISOString(),
+          JSON.stringify(v.findings),
+          id,
+          reader,
+        );
+      return Number(changes) === 1;
+    });
   }
 
-  /** A run that ended with no verdict: it waits for another try, or has failed after `REVIEW_TRIES`. */
-  broke(id: number, reader: string, why: string, tokens: number, now: Date): void {
+  /**
+   * A run that ended with no verdict: it waits for another try, or has failed after `REVIEW_TRIES`, or at once when no
+   * other try can mend it (`last`). `tokens` null: nobody knows what it used.
+   */
+  broke(id: number, reader: string, why: string, tokens: number | null, now: Date, last = false): void {
+    transaction(this.db, () => {
+      this.ends(id, reader, tokens, now);
+      this.db
+        .prepare(
+          "UPDATE pr_reviews SET state=CASE WHEN ? OR tries>=? THEN 'failed' ELSE 'waiting' END, ended=?, note=? WHERE id=? AND reader=? AND state='running'",
+        )
+        .run(last ? 1 : 0, REVIEW_TRIES, now.toISOString(), why.slice(0, 300), id, reader);
+    });
+  }
+
+  /** The runs that have no end, of any review: the ones NERV holds no reader of were cut by its stop. */
+  runsOpen(): { review: number; reader: string }[] {
+    return this.db.prepare('SELECT review, reader FROM pr_review_runs WHERE ended IS NULL').all() as {
+      review: number;
+      reader: string;
+    }[];
+  }
+
+  /** A look begins; it is whole only once `looked` says so. */
+  looks(now: Date): void {
     this.db
-      .prepare(
-        "UPDATE pr_reviews SET state=CASE WHEN tries>=? THEN 'failed' ELSE 'waiting' END, ended=?, note=?, tokens=tokens+? WHERE id=? AND reader=? AND state='running'",
-      )
-      .run(REVIEW_TRIES, now.toISOString(), why.slice(0, 300), tokens, id, reader);
+      .prepare('INSERT INTO pr_review_looks(id,tried) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET tried=excluded.tried')
+      .run(now.toISOString());
+  }
+
+  /** The look ended: whole, or why it was not. */
+  looked(why: string | null, now: Date): void {
+    const at = now.toISOString();
+    if (why === null) this.db.prepare('UPDATE pr_review_looks SET at=?, why=NULL, since=NULL WHERE id=1').run(at);
+    else
+      this.db
+        .prepare('UPDATE pr_review_looks SET why=?, since=COALESCE(since, ?) WHERE id=1')
+        .run(why.slice(0, 300), at);
+  }
+
+  lastLook(): ReviewLook | null {
+    const row = this.db.prepare('SELECT at, tried, why, since FROM pr_review_looks WHERE id=1').get();
+    return row ? { ...(row as unknown as ReviewLook) } : null;
   }
 
   /** The PR was closed, or has a newer commit: no verdict of this commit is needed. A verdict stays. */
@@ -221,11 +305,11 @@ export class PrReviews {
     return Number(changes);
   }
 
-  /** The tokens of the reviews that ended since. */
+  /** The tokens of every run that ended since, whatever came of it, and the whole share of each that runs. */
   tokensSince(at: Date): number {
-    const row = this.db.prepare('SELECT SUM(tokens) AS n FROM pr_reviews WHERE ended>=?').get(at.toISOString()) as {
-      n: number | null;
-    };
+    const row = this.db
+      .prepare('SELECT SUM(tokens) AS n FROM pr_review_runs WHERE ended IS NULL OR ended>=?')
+      .get(at.toISOString()) as { n: number | null };
     return row.n ?? 0;
   }
 }

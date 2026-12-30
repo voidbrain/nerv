@@ -62,7 +62,7 @@ const folder = (name: string) => {
 describe('what the reader is given', { skip }, () => {
   it('the files at the commit and the diff: no link, no Git folder, and nothing an attribute could hide', async () => {
     const at = folder('laid');
-    assert.deepEqual(await layOut(repo, task, at), ['a.txt', 'hidden.txt', 'link']);
+    assert.deepEqual(await layOut(repo, task, at), { changed: ['a.txt', 'hidden.txt', 'link'], open: [], removed: [] });
     assert.deepEqual(readdirSync(at).sort(), ['change.diff', 'files']);
     assert.deepEqual(readdirSync(join(at, 'files')).sort(), ['.gitattributes', 'a.txt', 'hidden.txt', 'link']);
     assert.ok(!lstatSync(join(at, 'files', 'link')).isSymbolicLink());
