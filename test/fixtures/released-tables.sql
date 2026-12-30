@@ -504,6 +504,8 @@ CREATE TABLE spares(
 );
 CREATE TABLE ssh_hosts(alias TEXT PRIMARY KEY, label TEXT NOT NULL);
 CREATE TABLE stall_notices(key TEXT PRIMARY KEY, kind TEXT NOT NULL, repo TEXT, what TEXT NOT NULL, night INTEGER NOT NULL, since TEXT NOT NULL, raised TEXT);
+CREATE TABLE step_holds(job_id TEXT PRIMARY KEY, step TEXT NOT NULL,
+  since TEXT NOT NULL, pr INTEGER, ended TEXT, why TEXT);
 CREATE TABLE terminal_commands (
   line TEXT PRIMARY KEY,
   first_run TEXT NOT NULL

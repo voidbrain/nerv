@@ -256,6 +256,7 @@ export const methodSchemas = {
     properties: { repo: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' } },
     additionalProperties: false,
   },
+  'queue.checkHolds': empty,
   'queue.stopJob': {
     type: 'object',
     required: ['queue'],
@@ -593,11 +594,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'batteries.cards': {
-    type: 'object',
-    properties: {},
-    additionalProperties: false,
-  },
+  'batteries.cards': empty,
   'batteries.register': {
     type: 'object',
     required: ['packNumber', 'brand', 'batteryType', 'cellCount', 'capacityMah', 'purchaseDate'],

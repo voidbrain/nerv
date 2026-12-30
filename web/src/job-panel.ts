@@ -58,9 +58,9 @@ interface JobView {
   branch: string;
   baseBranch: string;
   worktreePath: string;
-  /** F-191-T19: the commit the diff describes; the PR cards approve it. */
-  head: string;
+  head: string; // F-191-T19: the commit the diff describes; the PR cards approve it.
   pr: { number: number; state: string; url: string } | null;
+  newWork: boolean; // B-516-T08: its PR is merged or closed, and the branch has a commit that PR does not.
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
   hidden: number;
@@ -227,7 +227,7 @@ interface JobView {
                 }
                 @if (offersJobActions(j.state)) {
                   <div class="actions" data-testid="cj-actions">
-                    @if (!v.pr) {
+                    @if (!v.pr || v.newWork) {
                       <bx-button variant="secondary" size="sm" data-testid="cj-open-pr" (pressed)="openPr(v)">{{ t().cjOpenPr }}</bx-button>
                     } @else if (v.pr.state === 'OPEN') {
                       <bx-button variant="secondary" size="sm" data-testid="cj-approve" (pressed)="act('coding.approve_pr', { jobId: j.worktreeJob, repo: j.repoId, pr: v.pr!.number, head: v.head })">{{ t().cjApprove }}</bx-button>

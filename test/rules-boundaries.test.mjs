@@ -72,6 +72,8 @@ const READS_KEPT_ARGS = {
   'src/queue-start.ts': 1,
   'src/queue-supervisor.ts': 1,
   'src/review-gate.ts': 1,
+  // B-516-T08: finds the newest Open PR card of a job's branch.
+  'src/step-holds.ts': 1,
   'src/step-taken.ts': 1,
   'src/store-sorties.ts': 6,
   'src/store.ts': 2,

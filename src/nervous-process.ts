@@ -312,10 +312,11 @@ process.on('message', (value: unknown) => {
         return store.reviewGate.refusals(params.repo as string, params.prs as { pr: number; head: string }[]);
       case 'queue.openSweepPr':
         return inFixedWords(store.openSweepPr(params.repo as string));
+      case 'queue.checkHolds':
+        return store.checkStepHolds().then(() => null);
       case 'queue.stopJob':
         return store.queueStopJob(params.queue as number);
-      case 'coding.modelLeases':
-        // F-090-T14: local model slots held by running coding jobs, for the brain's per-model budget.
+      case 'coding.modelLeases': // F-090-T14: local model slots held by running coding jobs, for the brain's budget.
         return store.codingJobs?.modelLeases() ?? {};
       case 'orchestration.modelReply':
         pieceModel.answered(params as unknown as PieceModelReply & { id: string });

@@ -123,6 +123,7 @@ export const communicationGraph = [
       'queue.landGreen',
       'landing.mayMerge',
       'queue.openSweepPr',
+      'queue.checkHolds',
       'queue.stopJob',
       'runtime.ping',
       'runtime.doctor',

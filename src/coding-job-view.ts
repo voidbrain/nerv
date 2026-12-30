@@ -32,6 +32,8 @@ export interface CodingJobView {
   /** F-191-T19: the commit the diff describes; the PR cards approve this one. */
   head: string;
   pr: { number: number; state: string; url: string } | null;
+  /** B-516-T08: the PR is merged or closed and the branch's newest commit is not in it: the job ran again. */
+  newWork: boolean;
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
   diff: string;
@@ -123,6 +125,7 @@ interface GhPr {
   number: number;
   state: string;
   url: string;
+  commits?: { oid: string }[];
   statusCheckRollup?: { name?: string; context?: string; status?: string; state?: string; conclusion?: string }[];
   reviews?: { author?: { login?: string }; state?: string; body?: string }[];
   comments?: { author?: { login?: string }; body?: string }[];
@@ -133,7 +136,7 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   let pr: GhPr | null;
   try {
     pr = JSON.parse(
-      gh(['pr', 'view', branch, '--json', 'number,state,url,statusCheckRollup,reviews,comments'], repoPath),
+      gh(['pr', 'view', branch, '--json', 'number,state,url,statusCheckRollup,reviews,comments,commits'], repoPath),
     ) as GhPr;
   } catch {
     pr = null; // no PR yet, or gh unavailable
@@ -163,6 +166,7 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
     worktreePath,
     head,
     pr: pr ? { number: pr.number, state: pr.state, url: pr.url } : null,
+    newWork: !!pr?.commits && pr.state !== 'OPEN' && !pr.commits.some((c) => c.oid === head),
     checks: (pr?.statusCheckRollup ?? []).map((c) => ({
       name: redactOutput(c.name ?? c.context ?? ''),
       status: c.status ?? c.state ?? '',

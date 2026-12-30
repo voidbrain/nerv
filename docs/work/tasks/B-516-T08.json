@@ -4,7 +4,7 @@
   "parent": "B-516",
   "title": "The stored hold: a finished job's step waits until its PR is seen or the owner lets it go",
   "goal": "A finished job's step never starts again while its work is on the way to a PR, or after a push that failed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Design first: docs/design/B-516-T08.md. The table and its migration get a data review before the code lands",
     "Failing tests first, one for each way out in the design's table: no commit to open, card rejected, card expired, push succeeded and PR seen, push refused for another PR, PR closed without merge, branch gone, and nerv queue release. A read that fails ends nothing",
@@ -12,7 +12,9 @@
     "The hold is written in the transaction that frees the repository's lock, and the pass and queue.startStep read it where they read the lock",
     "Safe without the button: a test shows that a new card for a job whose push failed can be made from the job view, and that rejecting it lets the step go",
     "waitingJobCards as a gate (B-516-T03) and the look at the cards in startQueueStep (B-516-T07) go; their tests stay and pass unchanged",
-    "The queue's existing line says in plain words why the step is held, in English and Italian"
+    "The queue's existing line says in plain words why the step is held, in English and Italian",
+    "2026-12-30: found finished on the local branch local/b-516-t08-stored-hold of 2026-12-23 (never pushed; its B-516-T11 is folded in here, since that number is another step on main), compared with main and ported: src/step-holds.ts, with the table copied to the standby base, nerv queue release and Open PR on a job whose merged or closed PR lacks its newest commit. Fitted to what main got since: the card is made before the repository is free (B-564), several jobs per repository (F-239), a push that waits for its run after a restart (B-436), a push tried again after GitHub's limit (B-516-T15), a job that adds to an open PR (F-191-T27) and the owner's Save (F-268). Tests: test/step-holds.test.ts, test/step-holds-ways-out.test.ts, test/step-holds-standby.test.ts, test/coding-job-new-work.test.ts",
+    "Before it lands: the second data review of the finished code, by someone who did not build it. When it lands: update the standby base first, then the main (docs/design/B-516-T08.md, \"Where the row lives\")"
   ],
   "dependsOn": [
     "B-516-T07"
@@ -23,7 +25,13 @@
     "src/queue-start.ts",
     "src/queue-supervisor.ts",
     "src/step-taken.ts",
-    "src/coordinator-snapshot.ts"
+    "src/coordinator-snapshot.ts",
+    "src/step-holds.ts",
+    "src/coding-job-runner.ts",
+    "src/job-pr.ts",
+    "src/store.ts",
+    "src/queue-holds.ts",
+    "src/job-holds.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -37,13 +45,19 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "6 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 6
+    "estimate": "0.5 h agent remaining",
+    "basis": "Estimated 2026-12-23 at agent speed (6 h). 2026-12-30: ported; left are the data review of the finished code and closing. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5,
+    "estimateAgentHours": 6
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3135,
+      "note": "the stored hold, brought from a local branch"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

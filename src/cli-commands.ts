@@ -84,6 +84,7 @@ import { requestLanguage } from './misato.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readPrices } from './model-usage.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { QUEUE_USAGE, releaseStep } from './cli-queue.ts';
 import { OWNER_SOURCE, Store } from './store.ts';
 import { argsHash } from './ledger.ts';
 import { formatDevices, matchDevice, type DeviceInfo } from './device-book.ts';
@@ -287,18 +288,13 @@ export async function tryRunCliCommand(
     }
   } else if (command === 'queue') {
     // F-185-T01: agents read their batch and write progress back, instead of editing a queue file.
-    const usage =
-      'Usage: queue N [--json] | queue N freeze STEP… [--note TEXT] [--brief STEP=TEXT]… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
-      ' | queue N start STEP --runner R | queue N end' +
-      ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- [--hours H [--context-out]] | queue N report --template' +
-      ' | queue N sweep [--json] | queue N next | queue N brief';
     const json = args.includes('--json');
     const rest = args.filter((a) => a !== '--json');
     const flag = (name: string) => {
       const i = rest.indexOf('--' + name);
       if (i < 0) return null;
       const v = rest[i + 1];
-      if (v === undefined) throw new Error(usage);
+      if (v === undefined) throw new Error(QUEUE_USAGE);
       rest.splice(i, 2);
       return v;
     };
@@ -310,7 +306,7 @@ export async function tryRunCliCommand(
     const hours = flag('hours');
     const contextOut = rest.includes('--context-out');
     if (contextOut) rest.splice(rest.indexOf('--context-out'), 1);
-    if ((hours !== null || contextOut) && rest[1] !== 'report') throw new Error(usage);
+    if ((hours !== null || contextOut) && rest[1] !== 'report') throw new Error(QUEUE_USAGE);
     if (contextOut && hours === null) throw new Error('--context-out goes with --hours H.');
     if (hours !== null && !/^\d+(\.\d+)?$/.test(hours)) throw new Error('--hours is a number of hours, as 3.5.');
     // F-185-T07: a freeze's brief per step, --brief STEP=TEXT, as often as there are steps to brief.
@@ -323,7 +319,8 @@ export async function tryRunCliCommand(
     const template = rest.includes('--template');
     if (template) rest.splice(rest.indexOf('--template'), 1);
     const [n, sub, ...steps] = rest;
-    if (!n) throw new Error(usage);
+    if (!n) throw new Error(QUEUE_USAGE);
+    if (n === 'release') return releaseStep(home, sub, steps);
     const queue = parseQueueArg(n);
     // F-185-T05: the report's headings, to fill in and pass back with --file.
     if (sub === 'report' && template && !steps.length && file === null) {
@@ -383,12 +380,12 @@ export async function tryRunCliCommand(
       // B-368-T02: an agent outside NERV's runner says when it starts, advances (start the next step) and ends.
       if (sub === 'start' || sub === 'end') {
         if (sub === 'start' ? steps.length !== 1 || runner === null : steps.length || runner !== null)
-          throw new Error(usage);
-        if (pr !== null || note !== null || file !== null) throw new Error(usage);
+          throw new Error(QUEUE_USAGE);
+        if (pr !== null || note !== null || file !== null) throw new Error(QUEUE_USAGE);
         if (sub === 'start') q.start(queue, steps[0]!, runner!);
         else q.end(queue);
-      } else if (runner !== null) throw new Error(usage);
-      else if (Object.keys(briefs).length && sub !== 'freeze') throw new Error(usage);
+      } else if (runner !== null) throw new Error(QUEUE_USAGE);
+      else if (Object.keys(briefs).length && sub !== 'freeze') throw new Error(QUEUE_USAGE);
       else if (sub === 'freeze') q.freeze(queue, steps, new Date(), { note, briefs });
       else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1)
         q.progress(queue, steps[0]!, {
@@ -407,7 +404,8 @@ export async function tryRunCliCommand(
         );
         said = await next().catch((e: Error) => e.message);
       } else if (sub === 'next' && !steps.length && pr === null && note === null && file === null) said = await next();
-      else if (sub !== undefined || pr !== null || note !== null || file !== null || template) throw new Error(usage);
+      else if (sub !== undefined || pr !== null || note !== null || file !== null || template)
+        throw new Error(QUEUE_USAGE);
       const b = q.current(queue);
       const closing = q.closing(queue);
       // F-185-T11: before an agent takes its next step, the open PRs of that step's repository.

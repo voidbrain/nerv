@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { existsSync } from 'node:fs';
-import type { DatabaseSync } from 'node:sqlite';
 import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
 import {
   jobBranchWork,
@@ -16,7 +15,7 @@ import {
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
 import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
-import { CodingJobSteps, codingJobStepsSchema, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
+import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
 import { neighboursOf, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
 import { gitFailure, jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
@@ -33,6 +32,9 @@ import {
   type CodingJobSummary,
   type OutputRead,
 } from './coding-job-output.ts';
+import { LEASES_SCHEMA } from './coding-jobs-schema.ts';
+import { checkJobHolds } from './job-holds.ts';
+import { endHold, type JobHold } from './step-holds.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
@@ -184,24 +186,6 @@ export interface CodingJobDeps extends NeighbourDeps {
 
 /** F-228: how many times one job is restarted after a package install. */
 const MAX_PACKAGE_RESTARTS = 3;
-
-/**
- * F-090-T14: OpenCode talks to Ollama directly, so the brain's per-model budget never sees its calls. A job on a local
- * model writes its lease here for its whole run; the service reads it before each model call and the brain counts it.
- * Operational state only: a lease dies with its job, and a service start clears what a crash left.
- */
-const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
-  job_id TEXT PRIMARY KEY,
-  model TEXT NOT NULL,
-  started TEXT NOT NULL)`;
-
-/** B-444-T11: the tables of the jobs that run here and their receipts, made while the Store opens. */
-export function codingJobsSchema(db: DatabaseSync): void {
-  new EvaJobs(db);
-  codingJobStepsSchema(db);
-  new JobsOnPrs(db);
-  db.exec(LEASES_SCHEMA);
-}
 
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
@@ -694,6 +678,7 @@ export class CodingJobs {
       why: string,
       came: CodingRunEnd,
       receipt = state,
+      hold?: JobHold,
     ) => {
       over();
       if (summary.state === 'running') {
@@ -703,7 +688,7 @@ export class CodingJobs {
         parser.finish();
       }
       record(came);
-      this.jobs.finish(`coding-${runId}`, receipt, `${why} ${actedBy}`);
+      this.jobs.finish(`coding-${runId}`, receipt, `${why} ${actedBy}`, new Date(), hold);
     };
     let reported = false;
     const end = (outcome: { result?: CodingJobResult; error?: string }) => {
@@ -883,8 +868,11 @@ export class CodingJobs {
             `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
             `${tokensText}${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
           let proposed = false;
+          // B-516-T08: finished work holds its step from here on: before its card is made, which this run's hold is about.
+          const since = new Date();
+          const finished = completed && !sentBack && !skipped;
           try {
-            if (completed && !sentBack && !skipped) {
+            if (finished) {
               if (stepId) await this.ownerCheck(repo, res, stepId, signal);
               // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
               const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
@@ -892,7 +880,10 @@ export class CodingJobs {
               proposed = await proposeJobPr(job, jobLine, { ...this.deps, onPrs: this.onPrs });
             }
           } finally {
-            ended(state, sentBack ?? skippedNote ?? detail, came, sentBack ? 'failed' : state);
+            const hold = finished && stepId ? { jobId, step: `${repo.id}:${stepId}`, since } : undefined;
+            ended(state, sentBack ?? skippedNote ?? detail, came, sentBack ? 'failed' : state, hold);
+            // No commit to open, so nothing to hold for.
+            if (hold && !proposed && this.deps.proposePr) endHold(this.deps.db, jobId, 'no-commit');
           }
           if (sentBack) {
             const line = `Coding job ${runId} (${repo.id}) sent back, no PR: ${sentBack}`;
@@ -1218,6 +1209,9 @@ export class CodingJobs {
       console.error(`Coding job ${runId}: its end was not recorded: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+
+  /** B-516-T08: the holds of finished jobs that no card and no PR ends (src/job-holds.ts). */
+  checkHolds = (now = new Date()): Promise<void> => checkJobHolds({ ...this.deps, onPrs: this.onPrs }, now);
 
   /** B-464: a failure to add the owner-check step is told in the inbox; it never changes the job's own outcome. */
   private async ownerCheck(

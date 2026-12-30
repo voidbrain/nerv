@@ -75,16 +75,9 @@ import { busyText, jobWaitText, prWaitText, type JobWait } from './job-rules.ts'
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
-import {
-  TakenUnread,
-  unreadPr,
-  unsureStart,
-  waitingJobCards,
-  withTaken,
-  type TakenSteps,
-  type WaitingJobCard,
-} from './step-taken.ts';
+import { TakenUnread, unreadPr, unsureStart, withTaken, type TakenSteps } from './step-taken.ts';
 import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
+import { holdWait, QueueHolds, type QueueHoldsDeps } from './queue-holds.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 import { VerifyJobs } from './verify-job.ts';
 import { rounds } from './watch-rounds.ts';
@@ -92,7 +85,7 @@ export { verifyWiring } from './verify-job.ts';
 export type { StartStepReply } from './queue-start.ts';
 export type { QueueStatus } from './queue-status.ts';
 
-export interface QueueSupervisorDeps {
+export interface QueueSupervisorDeps extends QueueHoldsDeps {
   /** The service's database: the queue tables and the EVA receipts (the repository locks). */
   db: DatabaseSync;
   /** F-268-T03: this base's id (absent: none configured). */
@@ -254,7 +247,6 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
-    jobCardWait: (step: string, job: string) => `${step} is done in ${job}, whose Open PR card waits for you`,
     // B-602-T02: a batch from before, whose open steps were finished elsewhere.
     finishedOutside: (how: 'closed' | 'implemented') => `finished outside this queue: ${how} in the work graph`,
     oldBatchHeld: (batch: number, why: string) =>
@@ -277,7 +269,6 @@ const WORDS = {
               'record-blocked': `the record ${by.id} is marked Blocked`,
             }[by.kind]
           }`,
-    jobOpeningWait: (step: string, job: string) => `${step} is done in ${job}, and its approved PR is not open yet`,
     takenCut: (repo: string, n: number) =>
       `${repo} has more than ${n} open PRs and the list was cut: nothing starts there until fewer are open`,
     takenFilesCut: (step: string, pr: number) =>
@@ -383,7 +374,6 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
-    jobCardWait: (step: string, job: string) => `${step} è fatto in ${job}: la carta per aprire la sua PR ti aspetta`,
     finishedOutside: (how: 'closed' | 'implemented') =>
       `finito fuori da questa coda: ${how === 'closed' ? 'chiuso' : 'implementato'} nel grafo del lavoro`,
     oldBatchHeld: (batch: number, why: string) =>
@@ -405,8 +395,6 @@ const WORDS = {
               'record-blocked': `il record ${by.id} è segnato Bloccato`,
             }[by.kind]
           }`,
-    jobOpeningWait: (step: string, job: string) =>
-      `${step} è fatto in ${job}: la sua PR è approvata ma non ancora aperta`,
     takenCut: (repo: string, n: number) =>
       `${repo} ha più di ${n} PR aperte e l'elenco è tagliato: lì non parte nulla finché non sono meno`,
     takenFilesCut: (step: string, pr: number) =>
@@ -564,7 +552,7 @@ export class QueueSupervisor {
   private readonly weeks: WeekNotices;
   private readonly sweepPrs: SweepPrAsks;
   private readonly verifyJobs: VerifyJobs;
-
+  private readonly stepHolds: QueueHolds;
   private readonly beside: BesideJobs;
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
@@ -576,6 +564,7 @@ export class QueueSupervisor {
     });
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
+    this.stepHolds = new QueueHolds(deps);
     this.verifyJobs = new VerifyJobs(this.store);
     new EvaJobs(deps.db);
     this.sweepPrs = new SweepPrAsks(deps.db);
@@ -713,6 +702,7 @@ export class QueueSupervisor {
     this.takeBackUnsaid();
     this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
+    await this.stepHolds.check(now, graph);
     this.heldOn.clear();
     this.busyRead = undefined;
     this.nightlySweep(now);
@@ -910,11 +900,13 @@ export class QueueSupervisor {
     const w = this.words;
     const local = (): { why: string; cause: QueueCause; approval?: string } | null => {
       if (this.uncertain(queue)) return { why: w.reconcile, cause: 'update-uncertain' };
-      const cards = this.jobCards(now);
+      const cards = this.stepHolds.steps(now);
       for (const { step } of watched) {
         const card = cards.get(step);
-        if (card?.opening) return { why: w.jobOpeningWait(step, card.job), cause: 'in-pr' };
-        if (card) return { why: w.jobCardWait(step, card.job), cause: 'card', approval: card.approval };
+        if (card?.state === 'opening' || card?.approval) {
+          const { wait: why, cause } = holdWait(this.deps.language(), step, card);
+          return { why, cause, ...(card.approval ? { approval: card.approval } : {}) };
+        }
         // A job whose step its name does not tell may be on this one.
         const repo = step.slice(0, step.indexOf(':'));
         if (this.beside.isOn(repo, step)) return { why: busyText(repo, this.deps.language()), cause: 'repo-held' };
@@ -2043,7 +2035,7 @@ export class QueueSupervisor {
             .map((r) => [r, this.deps.openPrs!(r)]),
         )
       : undefined;
-    let cards = this.jobCards(ctx.now);
+    let cards = this.stepHolds.steps(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
         batches,
@@ -2097,9 +2089,9 @@ export class QueueSupervisor {
         }
         asked.add(step);
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
-        // A job may have ended meanwhile: its lock is gone and its Open PR card holds the step (locks first, then cards).
+        // A job may have ended meanwhile: its lock is gone and its work holds the step (locks first, then holds).
         running = this.beside.running(nodes);
-        cards = this.jobCards(ctx.now);
+        cards = this.stepHolds.steps(ctx.now);
         next = pick(live);
       }
     }
@@ -2219,12 +2211,10 @@ export class QueueSupervisor {
       } else if (s.kind === 'claim') {
         waits.push(w.claimedWait(s.step, s.by));
         causes.add('claimed');
-      } else if (s.kind === 'card' && s.card!.opening) {
-        waits.push(w.jobOpeningWait(s.step, s.card!.job));
-        causes.add('in-pr');
       } else if (s.kind === 'card') {
-        waits.push(w.jobCardWait(s.step, s.card!.job));
-        causes.add('card');
+        const { wait, cause } = holdWait(this.deps.language(), s.step, s.card!);
+        waits.push(wait);
+        causes.add(cause);
         st.approval ??= s.card!.approval;
       } else if (!sayBlocked(s.step)) {
         waits.push(w.notReadyWait(s.step));
@@ -2303,10 +2293,5 @@ export class QueueSupervisor {
 
   private keepsApprovals(): boolean {
     return !!this.deps.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'approvals'").get();
-  }
-
-  /** B-516-T03: the steps a finished job's waiting Open PR card holds; none on a database that keeps no approvals. */
-  private jobCards(now: Date): Map<string, WaitingJobCard> {
-    return this.keepsApprovals() ? waitingJobCards(this.deps.db, now) : new Map();
   }
 }

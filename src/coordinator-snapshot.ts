@@ -37,8 +37,7 @@ export const REPLICATED_COORDINATOR_TABLES = [
   'alert_episodes',
   'alert_reads',
   'daily_briefs',
-  // F-249-T02: each notice's level and the days a digest went out, so a new main repeats none.
-  'delivery_levels',
+  'delivery_levels', // F-249-T02: each notice's level and the days a digest went out, so a new main repeats none.
   'notice_digests',
   'approval_deliveries',
   'kaji_outbox',
@@ -57,6 +56,7 @@ export const REPLICATED_COORDINATOR_TABLES = [
   'sortie_controls',
   'actions',
   'approvals',
+  'step_holds', // B-516-T08: the steps whose finished work waits for its PR, so a new main does none again.
   'events',
   'grants',
   'facts',

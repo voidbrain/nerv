@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { redactOutput } from './coding-job-output.ts';
 import type { Ledger } from './ledger.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { holdStep, jobHold, STEP_HOLDS_SCHEMA, type JobHold } from './step-holds.ts';
 import type { Eva03JobResult, Eva03LedgerEvent } from './eva-runner.ts';
 import { formatDate } from './dates.ts';
 import { MAX_CODING_JOBS } from './job-rules.ts';
@@ -247,6 +248,7 @@ export class EvaJobs {
       runner_started TEXT NOT NULL DEFAULT '');
       CREATE INDEX IF NOT EXISTS eva_jobs_lock ON eva_jobs(lock_key,state);`);
     db.exec(DRAIN_SCHEMA);
+    db.exec(STEP_HOLDS_SCHEMA);
   }
 
   receipt(id: string): EvaReceipt | undefined {
@@ -304,18 +306,23 @@ export class EvaJobs {
   /**
    * Ends a running job; an uncertain effect keeps the lock (state `uncertain`) until the owner reconciles it. Returns
    * false when the receipt was already settled (recovery marked it uncertain): that settlement stands.
+   * B-516-T08: `hold` is the step whose finished work waits for its PR: held in the transaction that frees the lock.
    */
   finish(
     id: string,
     state: Exclude<EvaReceiptState, 'running' | 'reconciled'>,
     detail?: string,
     now = new Date(),
+    hold?: JobHold,
   ): boolean {
-    return (
-      this.db
-        .prepare("UPDATE eva_jobs SET state=?,ended=?,detail=? WHERE id=? AND state='running'")
-        .run(state, now.toISOString(), detail?.slice(0, 600) ?? null, id).changes > 0
-    );
+    return transaction(this.db, () => {
+      const ended =
+        this.db
+          .prepare("UPDATE eva_jobs SET state=?,ended=?,detail=? WHERE id=? AND state='running'")
+          .run(state, now.toISOString(), detail?.slice(0, 600) ?? null, id).changes > 0;
+      if (ended && hold) holdStep(this.db, hold, now);
+      return ended;
+    });
   }
 
   /**
@@ -348,7 +355,10 @@ export class EvaJobs {
     });
   }
 
-  /** The owner's decision on an uncertain job: what they confirmed is kept, and the lock is released. */
+  /**
+   * The owner's decision on an uncertain job: what they confirmed is kept, and the lock is released. B-516-T08: a coding
+   * job's branch may have its work, so its step is held until that branch is read (CodingJobs.checkHolds).
+   */
   reconcile(ledger: Ledger, id: string, confirmed: string, now = new Date()): EvaReceipt {
     if (!confirmed.trim()) throw new Error('Say what you confirmed about the job (what it did or did not do).');
     return transaction(this.db, () => {
@@ -357,6 +367,10 @@ export class EvaJobs {
       this.db
         .prepare("UPDATE eva_jobs SET state='reconciled',detail=? WHERE id=?")
         .run(`${r.detail ?? ''} Reconciled: ${confirmed}`.trim().slice(0, 600), id);
+      const { key } = this.db.prepare('SELECT lock_key AS key FROM eva_jobs WHERE id=?').get(id) as { key: string };
+      const repo = /^coding:(.+)$/.exec(key)?.[1];
+      const hold = repo && jobHold(repo, id.replace(/^coding-/, ''));
+      if (hold) holdStep(this.db, hold, now);
       // The effect stays as uncertain as it was; reconciling records the owner's word and frees the resource.
       ledger.evaJob(r.sortieId, 'eva03.reconciled', event(id, true, `Owner: ${confirmed}`.slice(0, 600)), now);
       return this.receipt(id)!;

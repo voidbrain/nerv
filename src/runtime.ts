@@ -227,7 +227,7 @@ import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows, type QueueControlAction } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
-import { readTaken } from './step-taken.ts';
+import { readBranchPr, readTaken } from './step-taken.ts';
 import type { LandGreenResult } from './queue-land.ts';
 import type { OpenPrCount, PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
@@ -2328,6 +2328,8 @@ export class Runtime implements StoreApi {
       // B-444-T10: under its own source, so the ledger does not say the owner declined it.
       cancelCard: (id) => this.decide(id, 'reject', 'queue-supervisor'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
+      // B-516-T08: it reads Git for each hold it looks at, so the usual 5 s can be too short.
+      checkHolds: () => this.nervous.call('queue.checkHolds', {}, 30_000),
       // F-185-T34: each batch under the owner's Save starts in the nervous process with no card.
       coverBatch: (params) =>
         this.nervous.call('queue.coverBatch', { ...params, card: { ...params.card } }) as Promise<{
@@ -2352,6 +2354,7 @@ export class Runtime implements StoreApi {
         ? {}
         : {
             taken: (repo: string) => readTaken(repo),
+            branchPr: (repo: string, branch: string) => readBranchPr(repo, branch),
             waitingChecks: (repos: readonly string[]) => waiting.read(repos),
           }),
       ...(config()?.queueWaitingChecksLimit !== undefined

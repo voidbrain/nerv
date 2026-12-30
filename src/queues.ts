@@ -77,10 +77,20 @@ export interface QueueSkip {
   pr?: number;
   /** The claim's owner (kind 'claim'), when known. */
   by?: string;
-  /** B-516-T03: the finished job's Open PR card (kind 'card'). */
-  card?: { approval: string; job: string; opening?: boolean };
   /** F-239-T02: the jobs that run in its repository (kind 'job'). */
   wait?: JobWait;
+  /** B-516-T08: the finished job's work that holds the step (kind 'card'). */
+  card?: HeldWork;
+}
+
+/** B-516-T08: what the queue needs of a hold (src/step-holds.ts StepHold). */
+export interface HeldWork {
+  job: string;
+  state: 'ending' | 'card' | 'opening' | 'failed' | 'unopened' | 'open';
+  approval?: string;
+  /** The job ran on another base. */
+  away?: true;
+  pr?: number;
 }
 
 export interface NextInQueue {
@@ -417,8 +427,8 @@ export function nextInQueue(
     verify?: ReadonlySet<string>;
     /** B-516-T01: for the claim's lease (live-index liveClaim). */
     now?: Date;
-    /** B-516-T03: the steps whose finished job waits on its Open PR card (step-taken waitingJobCards). */
-    cards?: ReadonlyMap<string, { approval: string; job: string; opening?: boolean }>;
+    /** B-516-T08: the steps a finished job's work holds (src/step-holds.ts). */
+    cards?: ReadonlyMap<string, HeldWork>;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
