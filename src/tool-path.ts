@@ -21,7 +21,10 @@ export function gitCommandEnv(
   base: NodeJS.ProcessEnv = process.env,
   dirs: readonly string[] = toolDirs(base.HOME),
 ): NodeJS.ProcessEnv {
-  const listed = (base.PATH ?? '').split(delimiter).filter(Boolean);
+  // Windows names it Path, and process.env in a worker thread finds a name only letter for letter.
+  const name = Object.keys(base).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  const { [name]: path = '', ...rest } = base;
+  const listed = path.split(delimiter).filter(Boolean);
   const extra = dirs.filter((d) => !listed.includes(d) && existsSync(d));
-  return { ...base, PATH: [dirname(process.execPath), ...listed, ...extra].join(delimiter) };
+  return { ...rest, PATH: [dirname(process.execPath), ...listed, ...extra].join(delimiter) };
 }
