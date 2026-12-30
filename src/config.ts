@@ -109,6 +109,8 @@ export interface Config extends QueueLimits {
    * a queue that waits on its limit of open PRs (`queueOpenPrLimit`) still lands the green, reviewed ones.
    */
   autoLand?: boolean;
+  /** F-192-T04: NERV reviews the open pull requests by itself; on when absent. Off, what needs a review does not land. */
+  autoReview?: boolean;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
@@ -165,6 +167,7 @@ const SETTINGS: Record<keyof Config, true> = {
   alerts: true,
   quickCommands: true,
   autoLand: true,
+  autoReview: true,
   queueRunner: true,
 };
 export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
@@ -272,6 +275,10 @@ export function readConfig(home: string): Config {
   if ('quickCommands' in raw) config.quickCommands = validateQuickCommands(raw.quickCommands);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
   Object.assign(config, validateQueueLimits(raw as Record<string, unknown>));
+  if ('autoReview' in raw) {
+    if (typeof raw.autoReview !== 'boolean') throw new Error('Invalid autoReview: true or false.');
+    config.autoReview = raw.autoReview;
+  }
   if ('autoLand' in raw) {
     if (typeof raw.autoLand !== 'boolean') throw new Error('Invalid autoLand: true or false.');
     config.autoLand = raw.autoLand;

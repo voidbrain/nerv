@@ -110,18 +110,20 @@ async function closingRefusal(gh: GhRun, repo: string, pull: Raw): Promise<strin
   return outside === null ? null : `it changes ${outside.slice(0, 120)}, which is not the backlog`;
 }
 
+const NO_CHECK = 'no check has run on it yet';
+const WAITS = 'it waits for GitHub’s runners';
+const RUNS = 'its checks still run';
+
 /** What holds a pull request apart from its review, from its own answer and its checks. */
 function heldByChecks(repo: string, row: Raw, base: string): string | null {
   const pr = parsePrState(repo, row.number as number, row);
   if (pr.status === 'conflict') return `it conflicts with ${base}`;
   if (pr.checks === 'failed') return `a check is red: ${pr.failed.slice(0, 5).join(', ')}`;
-  if (pr.checks === 'none') return 'no check has run on it yet';
+  if (pr.checks === 'none') return NO_CHECK;
   if (pr.checks !== 'pending') return null;
   // None of them runs: what they wait for is a free machine at GitHub.
   const open = (row.statusCheckRollup as Raw[]).filter((c) => c.status !== undefined && c.status !== 'COMPLETED');
-  return open.length && open.every((c) => c.status === 'QUEUED')
-    ? 'it waits for GitHub’s runners'
-    : 'its checks still run';
+  return open.length && open.every((c) => c.status === 'QUEUED') ? WAITS : RUNS;
 }
 
 /** One pull request read whole. The files are of the head that is judged: a push meanwhile throws. */
@@ -141,6 +143,8 @@ async function readOne(gh: GhRun, repo: string, number: number, base: string): P
   return { ...known, mine: true, closing: refusal === null, why: why ?? refusal, row };
 }
 
+/** What ends by itself, and does not change when GitHub says that the pull request did: read again each round. */
+const SOON: readonly string[] = [NO_CHECK, WAITS, RUNS];
 /** Another pull request than a closing is read whole again after this long, or when it changed. */
 const AGAIN_MS = 15 * 60_000;
 
@@ -151,8 +155,8 @@ export class LandingPrs {
     this.gh = gh;
   }
 
-  /** Every open pull request of the repository; `all`: none from memory. */
-  async read(repo: string, base: string, all: boolean, now = Date.now()): Promise<LandingPr[]> {
+  /** Every open pull request of the repository; from memory only what a check or a conflict holds. */
+  async read(repo: string, base: string, now = Date.now()): Promise<LandingPr[]> {
     const open = await pages(this.gh, `repos/${OWNER}/${repo}/pulls?state=open`);
     const out: LandingPr[] = [];
     for (const pull of open) {
@@ -166,7 +170,8 @@ export class LandingPrs {
       const key = `${repo}#${number}`;
       const updated = `${head} ${text(pull.updated_at)}`;
       let kept = this.kept.get(key);
-      if (!kept || all || SWEEP_BRANCH.test(branch) || kept.updated !== updated || now - kept.at >= AGAIN_MS)
+      const held = kept?.pr.why && !SOON.includes(kept.pr.why);
+      if (!kept || !held || SWEEP_BRANCH.test(branch) || kept.updated !== updated || now - kept.at >= AGAIN_MS)
         this.kept.set(key, (kept = { at: now, updated, pr: await readOne(this.gh, repo, number, base) }));
       out.push(kept.pr);
     }
@@ -186,25 +191,6 @@ export class LandingPrs {
     const pr = await this.one(repo, number, base);
     if (pr.head !== head) return 'it has a new commit';
     return pr.why ?? (pr.closing ? null : 'it is not a closing of the backlog');
-  }
-
-  /** The row with its comments and what GitHub's own reviews ask, for the verdict readers of src/queue-land.ts. */
-  async withReview(repo: string, pr: LandingPr): Promise<Raw> {
-    const comments = await pages(this.gh, `repos/${OWNER}/${repo}/issues/${pr.number}/comments`);
-    const reviews = await pages(this.gh, `repos/${OWNER}/${repo}/pulls/${pr.number}/reviews`);
-    const last = new Map<string, string>();
-    for (const r of reviews)
-      if (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(text(r.state)))
-        last.set(text(of(r.user, 'login')), text(r.state));
-    return {
-      ...pr.row,
-      reviewDecision: [...last.values()].includes('CHANGES_REQUESTED') ? 'CHANGES_REQUESTED' : '',
-      comments: comments.map((c) => ({
-        author: { login: text(of(c.user, 'login')) },
-        authorAssociation: c.author_association,
-        body: c.body,
-      })),
-    };
   }
 
   /** Whether the project's default branch holds a commit: the proof that a landing took place. */

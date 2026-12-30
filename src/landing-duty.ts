@@ -1,44 +1,26 @@
 /**
  * F-192-T06: the lander role. For each project of the solution, a round every few minutes: the open pull requests are
  * read, those that may land are given to the project's one lander (src/lander.ts), and every other one gets its reason.
- * What lands by itself: the derived closings; a push the owner approved (F-191-T11); and, once the review rule is here,
- * everything of ours that it lets through (owner, 2026-12-25 and 2026-12-30). Plain TypeScript.
+ * What lands by itself: the derived closings, and everything of ours that src/review-gate.ts lets through (owner,
+ * 2026-12-25 and 2026-12-30). What others or bots opened, and project-harness, never do. Plain TypeScript.
  */
 import type { ApprovedPush } from './auto-land.ts';
 import { jobOfBranch } from './lander.ts';
 import { followupPrompt } from './lander-words.ts';
 import { OWN_REVIEW, type LandingPr, type LandingPrs } from './landing-prs.ts';
 import type { LandingRounds, LandingWord } from './landing-rounds.ts';
-import {
-  landFailure,
-  landGreenPrs,
-  prReviewed,
-  prSentBack,
-  type LanderLike,
-  type LandGreenResult,
-} from './queue-land.ts';
+import type { MayLand } from './review-gate.ts';
+import { landFailure, landGreenPrs, type LanderLike, type LandGreenResult } from './queue-land.ts';
 
 type Row = Record<string, unknown>;
 type Project = { repo: string; base: string };
-
-/**
- * Why a pull request may not land as far as its review goes, or null when it may. `row` has the fields of
- * `gh pr list --json` with its comments (LandingPrs.withReview).
- */
-export type ReviewRule = (repo: string, row: Row) => string | null;
-
-/**
- * The review rule of F-192-T04 and F-241-T06, which own what counts as reviewed. While it is null, only closings and
- * the pushes the owner approved land by themselves, and every other green pull request says so.
- */
-export const REVIEW_RULE: ReviewRule | null = null;
-export const RULE_MISSING = 'green, but it does not land by itself: the review rule is not in NERV yet';
 
 export interface LandingDutyDeps {
   lander: LanderLike;
   rounds: LandingRounds;
   prs: LandingPrs;
-  rule: ReviewRule | null;
+  /** F-241-T06: whether a pull request has the approval it needs (src/review-gate.ts). */
+  mayLand(repo: string, pr: number): Promise<MayLand>;
   /** The open pull requests with their comments, for the pushes the owner approved. */
   listed(repo: string): Promise<unknown>;
   outside(repo: string): { pid: number; prs: number[] } | null;
@@ -49,17 +31,6 @@ export interface LandingDutyDeps {
   /** Proposes the repair of a pull request to the coding job that made it; false when it did not. */
   repair(job: string, prompt: string): boolean;
   tell(message: string): void;
-}
-
-/** Where an approved push stands with its review; null when it is approved. */
-function reviewWords(row: Row): string | null {
-  if (prSentBack(row)) return 'its review asks for changes';
-  const said = prReviewed(row);
-  return said === 'approved'
-    ? null
-    : said === 'outdated'
-      ? 'its review is of an older commit'
-      : 'no review approves it';
 }
 
 const WHERE = {
@@ -83,7 +54,7 @@ export class LandingDuty {
     let open: LandingPr[] | null = null;
     let error: string | null = null;
     try {
-      open = await this.deps.prs.read(repo, base, this.deps.rule !== null);
+      open = await this.deps.prs.read(repo, base);
     } catch (e) {
       error = `Its pull requests were not read: ${landFailure(e)}.`;
     }
@@ -108,16 +79,18 @@ export class LandingDuty {
     open: LandingPr[] | null,
     approved: readonly ApprovedPush[],
   ): Promise<LandingWord[]> {
-    const { lander, rule } = this.deps;
+    const { lander } = this.deps;
     const rows = new Map<number, Row>((open ?? []).map((p) => [p.number, p.row]));
-    const reviewed = new Map<number, string | null>();
-    if (rule && !OWN_REVIEW.includes(repo))
-      for (const p of open ?? [])
-        if (!p.closing && !p.why) {
-          const row = await this.deps.prs.withReview(repo, p);
-          rows.set(p.number, row);
-          reviewed.set(p.number, rule(repo, row));
-        }
+    // One answer for each pull request in a round; the lander asks again just before it lands.
+    const answers = new Map<number, MayLand>();
+    const mayLand = async (n: number): Promise<MayLand> => {
+      const no = { verdict: 'NONE', head: null, why: 'its review could not be read' } as const;
+      const said = answers.get(n) ?? (await this.deps.mayLand(repo, n).catch(() => no));
+      answers.set(n, said);
+      return said;
+    };
+    const ownReview = OWN_REVIEW.includes(repo);
+    if (!ownReview) for (const p of open ?? []) if (!p.why) await mayLand(p.number);
     if (approved.length) {
       const listed = await this.deps.listed(repo);
       for (const row of Array.isArray(listed) ? (listed as Row[]) : []) rows.set(row.number as number, row);
@@ -126,11 +99,15 @@ export class LandingDuty {
     const pushed = (pr: number, head: string) => approved.some((p) => p.pr === pr && p.heads.includes(head));
     /** What this role answers for: the rest is only told why it waits. */
     const ours = (pr: number, head: string, to: unknown) =>
-      to === base && (closings.has(pr) || pushed(pr, head) || reviewed.get(pr) === null);
+      to === base &&
+      !ownReview &&
+      (closings.has(pr) ||
+        pushed(pr, head) ||
+        (answers.get(pr)?.verdict === 'APPROVE' && answers.get(pr)?.head === head));
     const oursRow = (pr: number) => {
       const row = rows.get(pr);
-      // A red one was not asked for its review: with the rule on, each of the owner's own is repaired.
-      const own = rule !== null && !OWN_REVIEW.includes(repo) && open?.some((p) => p.number === pr && p.mine);
+      // A red one was not asked for its review: each of the owner's own is repaired.
+      const own = !ownReview && open?.some((p) => p.number === pr && p.mine);
       return !!row && row.baseRefName === base && (own || ours(pr, String(row.headRefOid), base));
     };
     const result = await landGreenPrs(repo, {
@@ -143,9 +120,10 @@ export class LandingDuty {
       rerun: async (t) => (oursRow(t.pr) ? this.deps.rerun(t) : null),
       only: (g) => ours(g.pr, g.head, g.base),
       closings,
+      mayLand: (_repo, n) => mayLand(n),
     });
     const back = this.sendBack(repo, base, rows, result, oursRow);
-    return (open ?? []).map((p) => this.word(repo, p, rows.get(p.number)!, result, back, reviewed, pushed));
+    return (open ?? []).map((p) => this.word(repo, p, result, back, answers.get(p.number)));
   }
 
   /** Each of ours that failed goes to a repair once, then to the owner. */
@@ -190,11 +168,9 @@ export class LandingDuty {
   private word(
     repo: string,
     p: LandingPr,
-    row: Row,
     result: LandGreenResult,
     back: ReadonlyMap<number, string>,
-    reviewed: ReadonlyMap<number, string | null>,
-    pushed: (pr: number, head: string) => boolean,
+    said: MayLand | undefined,
   ): LandingWord {
     const waits = (why: string) => ({ pr: p.number, lands: false, why });
     const own = this.deps.lander
@@ -210,16 +186,10 @@ export class LandingDuty {
     if (result.reran?.some((r) => r.pr === p.number)) return waits('a check known to be unsteady runs once more');
     const held = back.get(p.number) ?? p.why;
     if (held) return waits(held);
-    const review = p.closing
-      ? null
-      : pushed(p.number, p.head)
-        ? reviewWords(row)
-        : OWN_REVIEW.includes(repo)
-          ? `${repo} has its own review`
-          : this.deps.rule
-            ? (reviewed.get(p.number) ?? null)
-            : RULE_MISSING;
-    if (review) return waits(review);
+    if (OWN_REVIEW.includes(repo)) return waits(`${repo} has its own review`);
+    if (said?.verdict !== 'APPROVE' && !(p.closing && said?.verdict === 'NONE' && said.head === p.head))
+      return waits(said?.why ?? 'it has no approval');
+    if (said.head !== p.head) return waits('it has a new commit');
     const sentBack = result.failing.find((f) => f.pr === p.number);
     if (sentBack) return waits(sentBack.why);
     const why = result.outside
@@ -230,12 +200,11 @@ export class LandingDuty {
     return { pr: p.number, lands: true, why };
   }
 
-  /** Just before it lands: why a pull request the role asked for may not land any more, or null. */
+  /** Just before it lands: why a pull request the role asked for may not land any more, or null; the lander asks the gate. */
   async refusal({ repo, base }: Project, pr: number, head: string, closing: boolean): Promise<string | null> {
     if (closing) return this.deps.prs.refusal(repo, pr, head, base);
-    if (!this.deps.rule || OWN_REVIEW.includes(repo)) return 'its approval no longer holds';
+    if (OWN_REVIEW.includes(repo)) return `${repo} has its own review`;
     const now = await this.deps.prs.one(repo, pr, base);
-    if (now.head !== head) return 'it has a new commit';
-    return now.why ?? this.deps.rule(repo, await this.deps.prs.withReview(repo, now));
+    return now.head === head ? now.why : 'it has a new commit';
   }
 }

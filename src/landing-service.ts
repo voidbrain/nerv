@@ -9,7 +9,7 @@ import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import { ghAsync, type FlakeRerunner, type KnownFlakes } from './flaky-rerun.ts';
 import { KeeperStore } from './keeper.ts';
 import { ghPr } from './lander.ts';
-import { LandingDuty, REVIEW_RULE } from './landing-duty.ts';
+import { LandingDuty } from './landing-duty.ts';
 import { LandingPrs } from './landing-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { parsePrState } from './pr-state.ts';
@@ -24,6 +24,7 @@ type Host = Pick<
   | 'queueGrantHolds'
   | 'assertActiveCoordinator'
   | 'proposeFollowupCard'
+  | 'reviewGate'
   | 'addBrief'
   | 'stopping'
 >;
@@ -48,7 +49,7 @@ export class LandingService {
       lander: host.lander,
       rounds: this.rounds,
       prs: new LandingPrs(ghAsync),
-      rule: REVIEW_RULE,
+      mayLand: (repo, pr) => host.reviewGate.mayLand(repo, pr),
       listed: readOpenPrList,
       outside: outsideLander,
       viewer: ghViewer,

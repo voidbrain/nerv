@@ -51,6 +51,7 @@ export function startReviews(store: Store): () => void {
         ? "the Claude subscription's limit is nearly used up"
         : null,
     here: () => {
+      if (readConfig(home).autoReview === false) return false;
       try {
         store.assertActiveCoordinator();
       } catch (e) {

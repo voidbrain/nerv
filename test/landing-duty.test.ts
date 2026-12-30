@@ -9,9 +9,13 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { Lander, type LanderDeps } from '../src/lander.ts';
-import { LandingDuty, REVIEW_RULE, RULE_MISSING, type ReviewRule } from '../src/landing-duty.ts';
+import { LandingDuty } from '../src/landing-duty.ts';
 import { LandingPrs, outsideBacklog } from '../src/landing-prs.ts';
 import { landingFindings, LandingRounds, landingText, ROUND_LIMIT_MS } from '../src/landing-rounds.ts';
+import { partitionPrs } from '../src/queue-land.ts';
+import { PrReviews, REVIEW_LIMIT_MS, REVIEW_TRIES } from '../src/pr-reviews.ts';
+import { ReviewGate } from '../src/review-gate.ts';
+import { ghAnswer } from './fixtures/gh-prs.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'nerv-landing-duty-'));
 const path = process.env.PATH;
@@ -47,6 +51,7 @@ interface Pull {
   checks: [name: string, status: string, conclusion: string | null][];
   files: { filename: string; previous_filename?: string }[];
   comments: unknown[];
+  body?: string;
 }
 const pull = (number: number, more: Partial<Pull> = {}): Pull => ({
   number,
@@ -71,7 +76,7 @@ const closing = (number: number, more: Partial<Pull> = {}) =>
   });
 
 let tools = 0;
-function world(pulls: Pull[], options: { rule?: ReviewRule | null; lander?: Partial<LanderDeps> } = {}) {
+function world(pulls: Pull[], options: { lander?: Partial<LanderDeps> } = {}) {
   const db = new DatabaseSync(':memory:');
   const said: string[] = [];
   const repairs: string[] = [];
@@ -101,7 +106,7 @@ function world(pulls: Pull[], options: { rule?: ReviewRule | null; lander?: Part
     assert.equal(args[0], 'api');
     assert.ok(!args.includes('-X'), 'the role itself writes nothing on GitHub');
     if (now.down) throw Object.assign(new Error('no'), { stderr: 'error connecting to api.github.com' });
-    const at = args[1]!.replace('repos/voidbrain/alpha/', '').split('?')[0]!;
+    const at = args[1]!.replace(/^repos\/voidbrain\/[a-z-]+\//, '').split('?')[0]!;
     if (at === 'pulls') return JSON.stringify(pulls.filter((p) => p.state === 'open').map(raw));
     const compare = /^compare\/([0-9a-f]{40})\.\.\.main$/.exec(at);
     if (compare) return now.main.has(compare[1]!) ? 'ahead\n' : 'diverged\n';
@@ -142,14 +147,36 @@ function world(pulls: Pull[], options: { rule?: ReviewRule | null; lander?: Part
       if (now.merges.has(n)) p.state = 'closed';
       return row(p);
     },
-    readVerdict: async (_repo, n) => {
-      const body = (pulls.find((p) => p.number === n)!.comments.at(-1) as { body?: string } | undefined)?.body ?? '';
-      const m = /^Review verdict: (APPROVE|CHANGES)\nhead (\w+)/.exec(body);
-      return m && { verdict: m[1] as 'APPROVE' | 'CHANGES', head: m[2]! };
-    },
+    readVerdict: (repo, n) => gate.mayLand(repo, n),
     autoRefusal: (repo, n, head, by) => duty.refusal({ repo, base: 'main' }, n, head, by === 'closing'),
     tool,
     ...options.lander,
+  };
+  const reviews = new PrReviews(db);
+  // The real gate over NERV's own reviews: what NERV recorded decides.
+  const gate = new ReviewGate({
+    reviews: () => reviews,
+    gh: async (args) =>
+      ghAnswer(
+        pulls.map((p) => ({
+          ...row(p),
+          number: p.number,
+          body: p.body ?? '',
+          comments: p.comments,
+          files: p.files.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]),
+        })),
+        args,
+      ),
+    repos: () => ['alpha', 'project-harness'],
+    viewer: async () => 'voidbrain',
+    ownerApproved: () => [],
+  });
+  /** NERV's own review of a commit, as `end` leaves it. */
+  const read = (n: number, end: 'APPROVE' | 'CHANGES' | 'broke' | 'running', head = sha(n), at = new Date()) => {
+    const asked = reviews.ask({ repo: 'alpha', pr: n, head, base: 'main', class: 'design', builders: ['one'] }, at);
+    reviews.begins(asked.id, { reader: 'r', model: 'two', why: 'w' }, at);
+    if (end === 'broke') reviews.broke(asked.id, 'r', 'it gave no verdict', 0, at);
+    else if (end !== 'running') reviews.says(asked.id, 'r', { verdict: end, findings: [], tokens: 1 }, at);
   };
   const lander = new Lander(deps);
   const rounds = new LandingRounds(db);
@@ -157,7 +184,7 @@ function world(pulls: Pull[], options: { rule?: ReviewRule | null; lander?: Part
     lander,
     rounds,
     prs,
-    rule: options.rule === undefined ? REVIEW_RULE : options.rule,
+    mayLand: (repo, n) => gate.mayLand(repo, n),
     listed: async () => [],
     outside: () => null,
     viewer: async () => 'voidbrain',
@@ -174,15 +201,15 @@ function world(pulls: Pull[], options: { rule?: ReviewRule | null; lander?: Part
     tell: (m) => said.push(m),
   });
   /** One round and the lander run it starts; the stub tool merges nothing, `merges` is what GitHub then says. */
-  const round = async (merges: number[] = []) => {
+  const round = async (merges: number[] = [], repo = 'alpha') => {
     writeFileSync(tool, now.tool);
     now.merges = new Set(merges);
-    await duty.round({ repo: 'alpha', base: 'main' }, []);
-    await lander.settled('alpha');
+    await duty.round({ repo, base: 'main' }, []);
+    await lander.settled(repo);
   };
   const words = () => Object.fromEntries(rounds.view()[0]!.prs.map((w) => [w.pr, w.why]));
   const landed = () => lander.rows().map((r) => [r.pr, r.state, r.asked_by]);
-  return { db, lander, rounds, round, words, landed, said, repairs, asked, now, pulls, deps };
+  return { db, read, row, lander, rounds, round, words, landed, said, repairs, asked, now, pulls, deps };
 }
 
 describe('F-192-T06 what lands by itself', () => {
@@ -250,7 +277,7 @@ describe('F-192-T06 what lands by itself', () => {
     assert.match(w.lander.rows()[0]!.reason!, /changes AGENTS\.md/);
   });
 
-  it('each other pull request says in words why it waits; without the review rule a green one says that', async () => {
+  it('each other pull request says in words why it waits; a green one that nobody read says that', async () => {
     const w = world([
       pull(1, { comments: [APPROVE(sha(1))] }),
       pull(2, { draft: true }),
@@ -269,12 +296,11 @@ describe('F-192-T06 what lands by itself', () => {
       }),
     ]);
     await w.round();
-    assert.equal(REVIEW_RULE, null);
     assert.deepEqual(w.words(), {
-      1: RULE_MISSING,
+      1: 'its newest commit has no review yet: NERV has it read once its checks are green',
       2: 'it is a draft',
-      3: 'a check is red: build',
-      4: 'it conflicts with main',
+      3: 'check failed: build; its one repair is asked for',
+      4: 'it conflicts with main; its one repair is asked for',
       5: 'its checks still run',
       6: 'not ours: dependabot[bot] opened it',
       7: 'it goes to feature/x, not to main',
@@ -282,23 +308,68 @@ describe('F-192-T06 what lands by itself', () => {
       9: 'no check has run on it yet',
       10: 'it waits for GitHub’s runners',
     });
-    assert.deepEqual([w.landed(), w.repairs], [[], []], 'what the role does not answer for is left alone');
+    assert.deepEqual([w.landed(), w.repairs], [[], ['job-3', 'job-4']], 'only ours are repaired');
     const calls = w.asked.length;
     await w.round();
-    assert.equal(w.asked.length - calls, 1, 'unchanged pull requests are not read again at once');
+    const again = w.asked.slice(calls).join('\n');
+    assert.doesNotMatch(again, /pulls\/[3467]\b/, 'what a check or a conflict holds is not read again at once');
+    assert.match(again, /pulls\/5\b/, 'checks that run are');
   });
 
-  it('with the review rule, ours land together when it lets them through and an approval names their head', async () => {
-    const rule: ReviewRule = (_repo, row) => (row.number === 2 ? 'nobody has read it' : null);
-    const w = world([pull(1, { comments: [APPROVE(sha(1))] }), pull(2), pull(3, { comments: [APPROVE(sha(3))] })], {
-      rule,
-    });
-    await w.round([1, 3]);
+  it('across the review and the lander: only a recorded approval of the newest commit lands', async () => {
+    const w = world([
+      pull(1),
+      pull(2, { head: sha(22) }),
+      pull(3),
+      pull(4, { comments: [{ ...APPROVE(sha(4)), author: { login: 'voidbrain' }, authorAssociation: 'OWNER' }] }),
+      pull(5),
+      pull(6),
+      pull(7, { body: 'Waits for the owner: which colour' }),
+      pull(8, { by: 'dependabot[bot]', files: [{ filename: 'package-lock.json' }] }),
+      pull(9),
+    ]);
+    for (const n of [1, 7, 8, 9]) w.read(n, 'APPROVE');
+    w.read(2, 'APPROVE', sha(2)); // an older commit
+    w.read(3, 'CHANGES');
+    for (let i = 0; i < REVIEW_TRIES; i++) w.read(5, 'broke');
+    w.read(6, 'running', sha(6), new Date(Date.now() - 2 * REVIEW_LIMIT_MS));
+    await w.round([1, 9]);
     assert.deepEqual(w.landed(), [
       [1, 'merged', 'auto'],
-      [3, 'merged', 'auto'],
+      [9, 'merged', 'auto'],
     ]);
-    assert.equal(w.words()[2], 'nobody has read it');
+    const said = w.words();
+    for (const [n, why] of [
+      [2, /approval is of another commit/],
+      [3, /^changes requested$/],
+      [4, /has no review yet/],
+      [5, /review failed 3 times/],
+      [6, /review is stuck since/],
+      [7, /^waits for the owner's answer/],
+      [8, /^not ours: dependabot/],
+    ] as const)
+      assert.match(said[n]!, why);
+    assert.deepEqual(w.repairs, [], 'a missing review is no failure to repair');
+  });
+
+  it('a pull request of the harness never lands by itself, reviewed or not', async () => {
+    const w = world([pull(1), closing(2)].map((p) => ({ ...p, from: 'voidbrain/project-harness' })));
+    w.read(1, 'APPROVE');
+    await w.round([], 'project-harness');
+    assert.deepEqual(w.landed(), []);
+    assert.deepEqual(w.words(), {
+      1: 'project-harness has its own review',
+      2: 'project-harness has its own review',
+    });
+  });
+
+  it('a closing needs no approval where its project calls the backlog no documentation, but its head must be known', () => {
+    const w = world([closing(1)]);
+    const list = [{ ...w.row(w.pulls[0]!), number: 1, mergeStateStatus: 'BEHIND' }];
+    const green = (closings: number[], head: string | null) =>
+      partitionPrs('alpha', list, null, new Map([[1, { verdict: 'NONE', head, why: 'no review' }]]), new Set(closings))
+        .green.length;
+    assert.deepEqual([green([1], sha(1)), green([1], null), green([], sha(1))], [1, 0, 0]);
   });
 
   it('one that may land and has not for an hour is a finding, since it was ready', () => {
@@ -331,11 +402,10 @@ describe('F-192-T06 what lands by itself', () => {
 });
 
 describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
-  const rule: ReviewRule = () => null;
   const red = (n: number) => pull(n, { checks: [['build', 'completed', 'failure']] });
 
   it('one repair for its coding job, never a second; the owner is told once', async () => {
-    const w = world([red(1)], { rule });
+    const w = world([red(1)]);
     for (let i = 0; i < 3; i++) await w.round();
     assert.deepEqual(w.repairs, ['job-1']);
     assert.match(w.words()[1]!, /check failed: build; its one repair is asked for/);
@@ -355,9 +425,10 @@ describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
   });
 
   it('with no coding job to ask, or a refused card, whoever opened it has a day; what is not ours is left alone', async () => {
-    const w = world([pull(1, { branch: 'feat/x', mergeable: false }), red(2), { ...red(3), by: 'dependabot[bot]' }], {
-      rule,
-    });
+    const w = world(
+      [pull(1, { branch: 'feat/x', mergeable: false }), red(2), { ...red(3), by: 'dependabot[bot]' }],
+      {},
+    );
     w.now.repairs = false;
     await w.round();
     w.pulls[0]!.head = sha(11);
@@ -392,7 +463,7 @@ describe('F-192-T06 a failure goes to one repair, then to the owner', () => {
   });
 
   it('a check known to be unsteady runs once more first', async () => {
-    const w = world([pull(1, { checks: [['windows', 'completed', 'failure']] })], { rule });
+    const w = world([pull(1, { checks: [['windows', 'completed', 'failure']] })]);
     await w.round();
     assert.deepEqual(w.repairs, ['rerun #1']);
     assert.equal(w.words()[1], 'a check known to be unsteady runs once more');
