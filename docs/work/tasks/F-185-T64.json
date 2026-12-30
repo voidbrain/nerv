@@ -9,7 +9,7 @@
     "Owner, 2026-12-30: \"in queues header u see agent but not model, will be per queue, per batch, per step? depending on where, will be visible?\"",
     "The head says the agent and the model in short: the one the owner chose (\"Claude, Sonnet 5.5\"), or, on the agent's default, that the steps choose and up to which (\"Claude, by step, up to Opus 5.6\"). A batch that runs says in its own head the model it really runs on, as F-185-T25 built it; a step says its strength",
     "The same words in the Run block, the queue's menu and on a phone; a narrow head shortens the model, never the queue's number, and its tooltip holds the whole",
-    "The queue's mark is explained in its tooltip: four colours, and from the fifth queue on the same colours as a bar",
+    "Each of the eight queues has a colour of its own, so no colour stands for two queues. Owner, 2026-12-30: \"there are only four colours. well..\" Today Bricks has four (--bx-river-queue-1 to -4) and the fifth begins again as a bar. The other four are a step of Bricks (bx-river, readable in every theme and for a colour-blind eye; the bar stays as the second sign beside the colour); it is opened there before this step begins",
     "The parts are Bricks' own: `meta` of the River's queue. Look in the catalogue first. A picture is shown to the owner with the change",
     "Tests failing first, in their own commit; the River's browser test in both themes at 390 px and 1440 px"
   ],
