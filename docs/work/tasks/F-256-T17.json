@@ -17,7 +17,7 @@
   "id": "F-256-T17",
   "title": "A planner proposes which step comes next, and says why",
   "goal": "The order of the work follows the facts of the day and stays the owner's",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-29, on the list of roles without anybody: \"approve all, implement all, enforce all\"",
     "Plain code reads the solution order, what waits on what, the hours left, the findings of the keepers and the room on each subscription, and proposes the next steps: first what repairs something broken, then what is half done, then new work",
@@ -52,6 +52,10 @@
     {
       "pr": 3067,
       "note": "planned"
+    },
+    {
+      "pr": 3114,
+      "note": "built, joined"
     }
   ]
 }
