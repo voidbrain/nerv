@@ -106,6 +106,45 @@ test('B-647-T08: modes a program set before the kept part are sent first, withou
   assert.ok(!frames[0]!.includes('secret'));
 });
 
+/** What a page that joins now gets, in one piece. */
+const joined = (kept: KeptOutput): string => {
+  const frames: Buffer[] = [];
+  kept.send((f) => frames.push(Buffer.from(f)), false);
+  return Buffer.concat(frames).toString();
+};
+
+test('B-647-T08: a code that the limit cuts, one byte at a time, is not lost, and a page that joins inside it gets it whole', () => {
+  const kept = new KeptOutput(4);
+  const size = { cols: 120, rows: 30 };
+  const on = '\x1b[?1049h\x1b[?1000;1006h';
+  for (const c of on + '....') kept.add(buf(c), size);
+  assert.equal(joined(kept), '\x1b[?1049h\x1b[?1000h\x1b[?1006h....');
+  // The page joins while the code that ends the own screen is cut in two: its first part goes out before the rest.
+  for (const c of '\x1b[?1049l') kept.add(buf(c), size);
+  assert.equal(joined(kept), '\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[?1049l');
+  for (const c of '....') kept.add(buf(c), size);
+  assert.equal(joined(kept), '\x1b[?1000h\x1b[?1006h....');
+  const drawn: string[] = [];
+  for (const c of '\x1b[?2004h') kept.add(buf(c), size);
+  kept.send((f) => drawn.push(f.toString()), true);
+  assert.deepEqual(drawn.slice(0, 3), ['\x1b[?1000h\x1b[?1006h', '{"drawn":{"cols":120,"rows":30}}', '\x1b[?2004h']);
+});
+
+test('B-647-T08: a full reset forgets the modes, and one of a kind replaces the other', () => {
+  const size = { cols: 120, rows: 30 };
+  const after = (codes: string) => {
+    const kept = new KeptOutput(4);
+    kept.add(buf(codes), size);
+    kept.add(buf('....'), size);
+    return joined(kept).slice(0, -4);
+  };
+  assert.equal(after('\x1b[?1049h\x1b[?1003h\x1bc'), '');
+  assert.equal(after('\x1b[?47h\x1b[?1049l'), '');
+  assert.equal(after('\x1b[?1003h\x1b[?1000h'), '\x1b[?1000h');
+  assert.equal(after('\x1b[?1000h\x1b[?1002h\x1b[?1002l'), '');
+  assert.equal(after('\x1b[?1004h\x1b[?25l'), '\x1b[?1004h');
+});
+
 test('B-647: ten thousand full lines, all that a page can hold, come back', () => {
   const kept = new KeptOutput();
   const lines = Array.from({ length: 10_000 }, (_, i) => `line ${i + 1} `.padEnd(120, '.'));

@@ -388,7 +388,10 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
 
   it('twenty-five steps do not hold the process: every wait for git is off its thread', async () => {
     const steps = Array.from({ length: 25 }, (_, i) => `alpha:F-004-T${String(i + 1).padStart(2, '0')}`);
-    const w = world({ tasks: Object.fromEntries(steps.map((s) => [s, task(s)])) });
+    // A step of the record stays open, so none of the twenty-five is its last (F-185-T47).
+    const rest = 'alpha:F-004-T99';
+    const open = { [rest]: task(rest, { status: 'planned', prs: [] }) };
+    const w = world({ tasks: { ...Object.fromEntries(steps.map((s) => [s, task(s)])), ...open } });
     const { SweepPrs } = await import('../src/queue-sweep-prs.ts');
     new SweepPrs(w.store.db).add(
       1,
