@@ -18,3 +18,24 @@ test('pageCheck lists every route of web/src/app.ts, and one that is missing is 
   const without = { ...pages, routes: pages.routes.filter((/** @type {string} */ route) => route !== '/apps') };
   assert.deepEqual(unlisted(paths, without), ['/apps']);
 });
+
+/** Routes the axe pass leaves out: none is a main page. */
+const NO_MAIN_PAGE = {
+  '/apps/open': 'the tab that waits until an app answers',
+  '/coding/jobs': 'a page under Coding',
+  '/coding/jobs/:job': 'a page under Coding',
+};
+
+test('the axe pass opens every main route of web/src/app.ts, and one that is missing is named', () => {
+  const said = read('test/axe-routes.browser.mjs');
+  assert.match(said, /^test\('@axe /m);
+  assert.match(said, /axeRoutes\(Object\.keys\(ROUTES\)/);
+  const list = /^const ROUTES = \{\n([\s\S]*?)^\};/m.exec(said)?.[1] ?? '';
+  const opened = [...list.matchAll(/^ {2}'([^']+)':/gm)].map((m) => m[1]);
+  const missing = (/** @type {string[]} */ open) =>
+    routePaths(ts, 'web/src/app.ts', read, existsSync).filter(
+      (r) => !open.includes(r) && !Object.hasOwn(NO_MAIN_PAGE, r),
+    );
+  assert.deepEqual(missing(opened), []);
+  assert.deepEqual(missing(opened.filter((r) => r !== '/print')), ['/print']);
+});

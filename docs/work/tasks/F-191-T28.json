@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-191-T28",
+  "parent": "F-191",
+  "title": "A browser test opens every page of NERV with the page check, and CI keeps the pictures",
+  "goal": "What a person sees at once is found by a check, on every page",
+  "status": "planned",
+  "acceptance": [
+    "test/page-check.browser.mjs calls checkPages of tools/page-check.mjs with pageCheck of .harness.json, on invented data and on the browser driver of test/fixtures/browser.mjs; its header shows the call. It runs in a browser group of evals/suite.json whose measured time leaves room, with a longer time limit",
+    "Every route of pageCheck, in English and Italian, at the three widths, light and dark, with long words and with the keyboard. What it finds is repaired, or stands in pageCheck.except with its reason; a false finding goes to the harness, never into a changed copy",
+    "CI uploads page-pictures/ as the artifact page-pictures, also when the test fails, with the action pins the workflow has",
+    "Until this is closed, NERV has the settings and nothing runs them. The harness counts 0 findings for pages-checked and axe-per-route because both look only for a file named app.routes.ts, and the routes of NERV stand in web/src/app.ts: that 0 means \"not looked at\". test/page-check-settings.test.mjs compares the routes with both lists; whether a page passes is seen by nothing yet",
+    "docs/rules-enforced.json cannot say \"open\" for it: check:rules refuses to replace an answer of the harness by anything but a check, and to raise the count of open instructions. Its note says that this one is open here; the note and the last sentence of the project line in docs/agents/angular.md go when this step closes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/page-check.browser.mjs",
+    "evals/suite.json",
+    ".github/workflows/ci.yml",
+    ".harness.json",
+    "docs/agents/angular.md",
+    "docs/rules-enforced.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30: the test 1 h, the first findings 2 h; more findings than that are steps of their own. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
