@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { gatherBrief, composeBrief } from '../src/brief.ts';
 import { builtinTools } from '../src/executors.ts';
 import { rowsForBase } from '../src/picture-blanks.ts';
+import { RuntimePeers } from '../src/runtime-peers.ts';
 import type { StoreApi } from '../src/runtime.ts';
 import { OWNER_SOURCE, settledOutcome, type Store } from '../src/store.ts';
 import { asked, CODE, keptStore, OTHER, waitingCard } from './fixtures/kept-requests.ts';
@@ -115,4 +116,34 @@ for (const [word, kept] of [
     const back = (store.workerJobs.claim('NERV-01', item, context) as { result?: { outcome?: string } }).result;
     assert.match(back?.outcome ?? '', /^(reject|uncertain)$/, 'how it ended is said');
     assert.equal(JSON.stringify(back).includes(word), !kept);
+  });
+
+for (const [word, kept] of [
+  [CODE, true],
+  [OTHER, false],
+] as const)
+  test(`one approved on the base that asked, and run here at once, goes back ${kept ? 'without its words' : 'whole'}`, async (t) => {
+    const { store } = keptStore(t);
+    const approvalId = waitingCard(store, asked(store, word, kept), word);
+    let readable = true;
+    const peers = new RuntimePeers({
+      nervous: {
+        call: async (method: string, { ids }: { ids: string[] }) => {
+          if (method === 'worker.claim') return { state: 'claimed', lease: { id: 'x' } };
+          assert.equal(method, 'sorties.kept');
+          if (!readable) throw new Error('No answer.');
+          return store.keptHere(ids);
+        },
+      },
+      getSelfKey: () => 'key',
+      act: async () => ({ outcome: 'grant', approvalId, result: { text: word } }),
+    } as never);
+    const context = { session: randomUUID(), epoch: 1, expires: Date.now() + 60_000, ownerKey: 'owner' };
+    const item = { id: randomUUID(), request: 'Do it', tool: 'reminders.add', args: {} };
+    const ask = () => peers.runFromPeer('NERV-01', item as never, ['reminders.add'], context as never);
+    const back = (await ask()) as { outcome?: string; approvalId?: string };
+    assert.deepEqual([back.outcome, back.approvalId], ['grant', approvalId]);
+    assert.equal(JSON.stringify(back).includes(word), !kept);
+    readable = false;
+    assert.ok(!JSON.stringify(await ask()).includes(word), 'while the mark cannot be read, no words go');
   });

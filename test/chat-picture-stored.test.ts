@@ -159,7 +159,8 @@ test('the turn of a phone photo is read from its hidden data, which the page the
 });
 
 test('a photo saved on its side and sent on Telegram as a file is not read like that: the owner hears how to send it', async (t) => {
-  const pictures = new ChatPictures(folder(t));
+  const home = folder(t);
+  const pictures = new ChatPictures(home);
   const send = (bytes: Buffer, caption: string) =>
     readPhoto(
       { downloadFile: async () => bytes } as unknown as Parameters<typeof readPhoto>[0],
@@ -174,5 +175,6 @@ test('a photo saved on its side and sent on Telegram as a file is not read like 
   }
   const english = await send(drawnJpeg(true, 6), 'What do you see here?');
   assert.match('said' in english ? english.said : 'it was kept', /as a photo, not as a file/);
+  assert.deepEqual(readdirSync(home), [], 'nothing of it is kept');
   assert.ok('id' in (await send(drawnJpeg(true, 1), 'Che cosa vedi qui?')), 'one that stands upright is read');
 });
