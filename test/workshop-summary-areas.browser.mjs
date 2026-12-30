@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 for (const [language, words] of /** @type {const} */ ([
@@ -75,6 +76,7 @@ for (const [language, words] of /** @type {const} */ ([
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
+          ...measuredSteps(),
           node(1, 'core', 1),
           node(2, 'docs', 2),
           node(3, 'docs', 3, {
@@ -311,23 +313,26 @@ for (const [language, head, macro] of /** @type {const} */ ([
     ];
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
-      nodes: plan.map(([area, macroArea, remainingHours], i) => ({
-        id: `alpha:F-001-T0${i + 1}`,
-        repo: 'alpha',
-        stepId: `F-001-T0${i + 1}`,
-        parent: 'F-001',
-        kind: 'step',
-        title: `Invented step ${i + 1}`,
-        status: 'planned',
-        state: i ? 'blocked' : 'available',
-        areas: [area],
-        area,
-        placement: i + 1,
-        remainingHours,
-        dependsOn: i ? [`alpha:F-001-T0${i}`] : [],
-        macroArea,
-        source: { file: `docs/work/tasks/F-001-T0${i + 1}.json`, url: null },
-      })),
+      nodes: [
+        ...measuredSteps(),
+        ...plan.map(([area, macroArea, remainingHours], i) => ({
+          id: `alpha:F-001-T0${i + 1}`,
+          repo: 'alpha',
+          stepId: `F-001-T0${i + 1}`,
+          parent: 'F-001',
+          kind: 'step',
+          title: `Invented step ${i + 1}`,
+          status: 'planned',
+          state: i ? 'blocked' : 'available',
+          areas: [area],
+          area,
+          placement: i + 1,
+          remainingHours,
+          dependsOn: i ? [`alpha:F-001-T0${i}`] : [],
+          macroArea,
+          source: { file: `docs/work/tasks/F-001-T0${i + 1}.json`, url: null },
+        })),
+      ],
       edges: plan
         .slice(1)
         .map((_, i) => ({ from: `alpha:F-001-T0${i + 1}`, to: `alpha:F-001-T0${i + 2}`, kind: 'dependency' })),

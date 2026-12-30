@@ -7,7 +7,7 @@
  * session at 19:00 and a night run at 23:00. Plain TypeScript, no I/O.
  */
 import { queueName } from './queue-runs.ts';
-import { stepHours, type Forecast } from './forecast.ts';
+import { landsAt, landsHigh, stepHours, type Forecast, type ForecastItem } from './forecast.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
@@ -108,7 +108,7 @@ const PINNED = 'now';
  * F-170-T37: the bars of `items` with their rows by first start or last landing, and the bars of a row the same way; the
  * pins stay first, and equal instants keep the order given.
  */
-function inOrder<T extends { id: string; start: number; endHigh: number }>(
+function inOrder<T extends ForecastItem>(
   items: readonly T[],
   bar: (item: T) => TimelineBar,
   order: TimelineOrder,
@@ -116,7 +116,7 @@ function inOrder<T extends { id: string; start: number; endHigh: number }>(
 ): TimelineBar[] {
   const list = items.map((i) => ({
     bar: bar(i),
-    at: order === 'closes' ? i.endHigh : running.has(i.id) ? 0 : i.start,
+    at: order === 'closes' ? landsHigh(i) : running.has(i.id) ? 0 : i.start,
   }));
   if (order === 'solution') return list.map((x) => x.bar);
   const rows = new Map<string, number>();
@@ -150,8 +150,9 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
     const name = input.areaTitle(repo, area);
     return k ? `${name} · ${w.toVerify.replace('{n}', String(k))}` : name;
   };
+  // Too few measured steps give no date (F-258-T10), so no bar.
   const items = f.items.filter((i) => {
-    const n = byId.get(i.id);
+    const n = f.tooFew === undefined ? byId.get(i.id) : undefined;
     return n !== undefined && stepHours(n) !== 0;
   });
   const rank = (i: (typeof items)[number]) =>
@@ -178,8 +179,8 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
             : i.held && input.queueLabel
               ? input.queueLabel(i.queue)
               : queueName(i.queue);
-      const lo = input.when(i.end);
-      const hi = input.when(i.endHigh);
+      const lo = input.when(landsAt(i));
+      const hi = input.when(landsHigh(i));
       const lands = (i.atLeast ? w.atLeast + ' ' : '') + (lo === hi ? lo : `${lo}–${hi}`);
       const group =
         rows === 'step'
@@ -207,7 +208,7 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
         short: n.stepId,
         detail: `${n.stepId} · ${i.title} · ${who} · ${input.when(i.start)} → ${lands} · ${hoursText(stepHours(n))}${i.critical ? ' · ' + w.critical : ''}`,
         start: localInstant(i.start),
-        end: localInstant(i.endHigh),
+        end: localInstant(landsHigh(i)),
         tone: i.lane === 'owner' ? 'warn' : i.critical ? 'danger' : i.atLeast ? 'neutral' : 'accent',
       };
     },

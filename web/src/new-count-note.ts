@@ -22,9 +22,11 @@ import { newCountText } from './measured-words.ts';
 })
 export class NewCountNote {
   readonly nodes = input.required<readonly WorkGraphNode[]>();
+  /** Every step, where a search or a filter can narrow `nodes`. */
+  readonly all = input<readonly WorkGraphNode[] | null>(null);
   private readonly language = inject(Language);
   protected readonly text = computed(() => {
     const c = newCount(this.nodes());
-    return c && newCountText(c, this.language.lang());
+    return c && newCountText(c, this.language.lang(), this.nodes().length < (this.all()?.length ?? 0));
   });
 }

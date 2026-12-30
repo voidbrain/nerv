@@ -104,6 +104,7 @@ import { PositionsDraft } from './positions-draft.ts';
 import { hoverHold } from '../../src/hover-hold.ts';
 import { WorkshopStatus } from './workshop-status.ts';
 import { ForecastStore } from './forecast-store.ts';
+import { noDateText } from './measured-words.ts';
 import { QueueHealthReading } from './queue-health.ts';
 import { QueueRows, queueActionLabel, type QueueButton } from './queue-rows.ts';
 import { QueueStop } from './queue-stop.ts';
@@ -3508,7 +3509,10 @@ export class WorkGraphView {
     const parts = [t.wgPicked.replace('{n}', '' + s.steps)];
     if (s.agentHours) parts.push(`${s.agentHours} ${t.wgHours}`);
     if (s.ownerHours) parts.push(t.wgRecapOwner.replace('{h}', '' + s.ownerHours));
-    if (s.finish !== null) parts.push(t.wgPickFinish.replace('{d}', this.day(new Date(s.finish).toISOString()).short));
+    const none = noDateText(this.allForecast(), this.language.lang());
+    if (s.finish !== null && none) parts.push(none);
+    else if (s.finish !== null)
+      parts.push(t.wgPickFinish.replace('{d}', this.day(new Date(s.finish).toISOString()).short));
     return parts.join(' · ');
   });
   /** F-164-T13: the bulk actions menu and the reason a change the repositories cannot take yet is refused. */

@@ -16,7 +16,7 @@ import {
   type Speed,
 } from '../../src/forecast.ts';
 import type { PastBatchInput, ServedLane } from '../../src/batch-river.ts';
-import { forecastPlan } from '../../src/forecast-plan.ts';
+import { forecastPlan, type ForecastSources } from '../../src/forecast-plan.ts';
 import type { BatchBudget, PrWait } from '../../src/queues.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
@@ -72,6 +72,8 @@ export class ForecastStore {
   private served: Partial<ForecastSettings> = {};
   /** The last save did not reach the service: the change holds on this page only. */
   readonly unsaved = signal(false);
+  /** F-258-T10: every step the Workshop read, before its filters; null until it reads them. */
+  readonly measured = signal<ForecastSources['measured']>(null);
   /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
   readonly baselinesSaved = signal(0);
   /** B-283-T02: the average number of queues that ran a day (14 days); one until the service answers. */
@@ -295,6 +297,7 @@ export class ForecastStore {
       nodes,
       {
         saved: this.saved(),
+        measured: this.measured(),
         queuesRan: this.queuesRan(),
         landingHours: this.landingHours(),
         landingRepos: this.landingRepos(),
@@ -463,7 +466,7 @@ export class ForecastStore {
 
   /**
    * F-170-T04: saves today's forecast of every open step as a baseline in NERV's SQLite, by hand or on a committed
-   * reorder (one automatic baseline a day).
+   * reorder (one automatic baseline a day). Nothing while the forecast has no dates (F-258-T10).
    */
   async saveBaseline(
     nodes: readonly WorkGraphNode[],
@@ -473,6 +476,7 @@ export class ForecastStore {
     const now = Date.now();
     const { speed, settings } = this.plan(nodes, now);
     const f = forecast(nodes, settings, speed, now);
+    if (f.tooFew !== undefined) return;
     await this.session.request('live-index/baselines', {
       method: 'POST',
       body: JSON.stringify({ reason, items: baselineItems(f, nodes, goal) }),

@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { formatDate } from '../src/dates.ts';
 import { pinClock } from './fixtures/clock.mjs';
@@ -131,6 +132,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
+          ...measuredSteps(),
           // 22 ready steps: two queues of ten running, and two more for queue 1's next batch.
           ...Array.from({ length: 22 }, (_, i) =>
             // F-181-T07: an agent's live claim on step 3 marks it running.

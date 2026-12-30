@@ -5,11 +5,9 @@
 import type { Speed } from './forecast.ts';
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { doneHours } from './real-hours.ts';
+import { MIN_SAMPLES } from './step-actuals.ts';
 
 const DAY = 86_400_000;
-/** With fewer than this many measured steps the ratios fall back to 1 and 1.5 and say so. */
-const MIN_SAMPLES = 5;
-
 /** A step's hours left: the owner's for an owner step, else the agent's. */
 export const stepHours = (n: WorkGraphNode): number | null =>
   isOwnersStep(n) ? (n.ownerHours ?? n.remainingHours) : (n.remainingHours ?? n.agentHours);
@@ -19,16 +17,28 @@ export const stepHours = (n: WorkGraphNode): number | null =>
  */
 export const plannedHours = (n: WorkGraphNode): number | null =>
   n.hoursRecount ? n.hoursRecount.before : stepHours(n);
+/** Since when hours are counted anew; the same open work now and as it was counted before; the steps that had no hours. */
+export interface NewCount {
+  on: string;
+  now: number;
+  before: number;
+  none: number;
+}
 /**
- * Since when the hours left are counted anew, and what the same open work is now and was before; null while no open
- * step is. A lower figure is then not work done.
+ * What the new way of counting changed in the agents' open work, so a lower figure is not read as work done; null while
+ * no open step is counted anew. Finished work and the owner's own steps are not in it; a step without hours before has
+ * nothing to compare, so it is only counted.
  */
-export function newCount(nodes: readonly WorkGraphNode[]): { on: string; now: number; before: number } | null {
-  const open = nodes.filter((n) => n.kind === 'step' && n.state !== 'done');
-  const days = open.flatMap((n) => n.hoursRecount?.on ?? []).sort();
+export function newCount(nodes: readonly WorkGraphNode[]): NewCount | null {
+  const open = nodes.filter(
+    (n) => n.kind === 'step' && n.state !== 'done' && n.status !== 'implemented' && !isOwnersStep(n),
+  );
+  const on = open.flatMap((n) => n.hoursRecount?.on ?? []).sort()[0];
+  if (!on) return null;
+  const had = open.filter((n) => plannedHours(n) !== null);
   const sum = (of: (n: WorkGraphNode) => number | null) =>
-    Math.round(open.reduce((t, n) => t + (of(n) ?? 0), 0) * 10) / 10;
-  return days.length ? { on: days[0]!, now: sum(stepHours), before: sum(plannedHours) } : null;
+    Math.round(had.reduce((t, n) => t + (of(n) ?? 0), 0) * 100) / 100;
+  return { on, now: sum(stepHours), before: sum(plannedHours), none: open.length - had.length };
 }
 /** The least an agent step is estimated at (F-258-T10). */
 const LEAST_HOURS = 0.05;
@@ -68,9 +78,10 @@ export function measuredSpeed(
   const enough = ratios.length >= MIN_SAMPLES;
   const medianRatio = enough ? quantile(ratios, 0.5) : 1;
   const hours = recent.reduce((t, n) => t + doneHours(n, medianRatio), 0);
-  const total = hours > 0 ? Math.round((hours / 14) * 10) / 10 : null;
+  // One that rounds to 0 measures nothing.
+  const total = Math.round((hours / 14) * 10) / 10 || null;
   return {
-    hoursPerDay: total === null ? null : Math.round((hours / 14 / (queuesRan ?? 1)) * 10) / 10,
+    hoursPerDay: Math.round((hours / 14 / (queuesRan ?? 1)) * 10) / 10 || null,
     ...(queuesRan === undefined ? {} : { queuesRan, measuredTotal: total }),
     medianRatio,
     highRatio: enough ? Math.max(quantile(ratios, 0.8), quantile(ratios, 0.5)) : 1.5,

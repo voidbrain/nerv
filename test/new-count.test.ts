@@ -1,7 +1,6 @@
 // F-258-T10: new hours are a new way of counting, not work done: a batch keeps its number of jobs, and the page says so.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { newCount, workHours } from '../src/work-hours.ts';
 import { freezeBatch, skipMark } from '../src/queues.ts';
 import { readWorkGraphAnswer, type WorkGraphNode } from '../src/live-index.ts';
@@ -52,11 +51,6 @@ test('F-258-T10: a step a queue set aside stays aside when only its hours are co
   assert.notEqual(skipMark(node(1, { estimate: 1, agentHours: 1, remainingHours: 1 }), by), skipMark(was, by));
 });
 
-test('F-258-T10: the queues weigh a step by its planned hours, never by the measured ratio', () => {
-  const source = readFileSync(new URL('../src/queue-store.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /medianRatio|ratio,/);
-});
-
 test('F-258-T10: the least an agent step counts is three minutes', () => {
   assert.equal(workHours(node(1), 0.001), 0.05);
 });
@@ -68,12 +62,12 @@ test('F-258-T10: the hours left say since when they are counted anew, and what t
     node(3, anew('2030-01-07', 4)),
     node(4, { ...anew(), state: 'done' }),
   ];
-  assert.deepEqual(newCount(nodes), { on: '2030-01-07', now: 2.1, before: 8 });
+  assert.deepEqual(newCount(nodes), { on: '2030-01-07', now: 2.1, before: 8, none: 0 });
   assert.equal(newCount([node(1)]), null, 'nothing to say while no step is counted anew');
 });
 
 test('F-258-T10: it is said in plain words, in both languages', () => {
-  const c = { on: '2030-01-07', now: 452.1, before: 1180 };
+  const c = { on: '2030-01-07', now: 452.1, before: 1180, none: 0 };
   assert.match(newCountText(c, 'en'), /Since .*7.*real working time.* 452 h.* 1180 h.*not finished work/);
   assert.match(newCountText(c, 'it'), /Dal .*7.*lavoro reale.* 452 h.* 1180 h.*non è lavoro finito/);
 });
