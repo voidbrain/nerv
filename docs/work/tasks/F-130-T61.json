@@ -40,5 +40,12 @@
       "note": "opened by NERV from coding/f-130-t54-fbcd9246"
     }
   ],
-  "ownerLink": "docs/decisions/one-iphone-app.md"
+  "ownerLink": "docs/decisions/one-iphone-app.md",
+  "relates": [
+    {
+      "step": "coordinator:F-069-T02",
+      "kind": "distinct",
+      "why": "another page of another project; only the wording of an owner review is the same"
+    }
+  ]
 }
