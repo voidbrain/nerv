@@ -13,6 +13,7 @@ import {
 import { cancelledLine, queuedLine, type TraceLine } from '../../src/comms-trace.ts';
 import { memoryLine, olderPage, type SaidIn } from '../../src/older-messages.ts';
 import { Language } from './language.ts';
+import { PictureDraft } from './picture-draft.ts';
 import { RequestError, Session } from './session.ts';
 
 /** B-175: the conversation is kept for this tab, under the same key as the old dashboard, so a reload stays in it. */
@@ -50,6 +51,7 @@ export type Ask = (request: { conversation: string; requestId: string }) => Prom
 export class MisatoChat {
   private readonly session = inject(Session);
   private readonly language = inject(Language);
+  private readonly draft = inject(PictureDraft);
   private readonly lang = computed(() => this.language.lang());
   /** Whether the floating chat is open; it stays so from page to page. */
   readonly open = signal(false);
@@ -126,8 +128,11 @@ export class MisatoChat {
     this.open.set(true);
   }
 
-  /** Sends to Misato (or a slash command to Maya); the reply's sortie, when there is one. */
-  async send(text: string, about = '', ask?: Ask): Promise<string> {
+  /**
+   * Sends to Misato (or a slash command to Maya); the reply's sortie, when there is one. `withPicture`: the owner sent it
+   * from a chat that shows the chosen picture, which then goes too.
+   */
+  async send(text: string, about = '', ask?: Ask, withPicture = false): Promise<string> {
     const message = text.trim();
     if (!message) return '';
     const lang = this.lang();
@@ -136,6 +141,9 @@ export class MisatoChat {
     const signIn = this.signIn;
     const add = (progress: boolean, ...lines: (CommsLine & Pick<Said, 'cancel' | 'answers' | 'exchange'>)[]) =>
       signIn === this.signIn && this.add(conversation, lines, progress);
+    // F-142-T05: the picture goes first, and the message then names it.
+    const picture = withPicture ? this.draft.send() : undefined;
+    picture?.catch(() => {});
     const asked = `tab:${this.seq}`;
     add(false, { who: 'you', text: message, tone: 'none' });
     add(true, pendingLine(message, lang));
@@ -154,6 +162,7 @@ export class MisatoChat {
           if (queued && !settled) add(true, { who: 'misato', text: queued, tone: 'warn', cancel: requestId });
         }, 60);
     try {
+      const id = await picture;
       const reply = ask
         ? await ask({ conversation, requestId })
         : await this.session.request('chat', {
@@ -163,6 +172,7 @@ export class MisatoChat {
               conversation,
               requestId,
               ...(about ? { about: about.slice(0, 300) } : {}),
+              ...(id ? { picture: id } : {}),
             }),
           });
       const sortie = (reply as { sortieId?: unknown } | null)?.sortieId;

@@ -2,6 +2,7 @@ import { afterNextRender, Component, computed, ElementRef, inject, Injector, sig
 import { BxButton, BxChat, BxChatPopover, type ChatMessage } from '@voidbrain/bricks/components';
 import { speaker, type CommsWho } from '../../src/comms-view.ts';
 import { saidAt, saidFrom } from '../../src/older-messages.ts';
+import { ChatPicture } from './chat-picture.ts';
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { showOlder } from './older-scroll.ts';
@@ -16,7 +17,7 @@ import { showOlder } from './older-scroll.ts';
   selector: 'nerv-workshop-chat',
   // Bricks' own component colours (the message list's) follow the tokens below only under a marked host.
   host: { 'data-bx-host': '', '[inert]': 'drawing()' },
-  imports: [BxButton, BxChat, BxChatPopover],
+  imports: [BxButton, BxChat, BxChatPopover, ChatPicture],
   template: `
     <bx-chat-popover [buttonLabel]="t().wcButton" [panelLabel]="t().wcTitle" [(open)]="chat.open">
       <div class="wc-head">
@@ -50,9 +51,10 @@ import { showOlder } from './older-scroll.ts';
         [composerLabel]="t().wcMessage"
         [placeholder]="t().wcPlaceholder"
         [sendLabel]="t().wcSend"
-        (send)="chat.send($event, chat.about())"
+        (send)="chat.send($event, chat.about(), undefined, true)"
         (contextClear)="chat.about.set('')"
       />
+      <nerv-chat-picture />
     </bx-chat-popover>
   `,
   // B-318: Bricks reads its own tokens; without these the popover took Bricks' defaults (a white panel, a blue accent)

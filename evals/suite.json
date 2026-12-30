@@ -306,6 +306,8 @@
         "test/paste-blocks-phone.browser.mjs",
         "test/dashboard-dates.browser.mjs",
         "test/gauntlet-page.browser.mjs",
+        "test/chat-picture-page.browser.mjs",
+        "test/gauntlet-picture-drawn.browser.mjs",
         "test/forecast-one-source.browser.mjs",
         "test/forecast-saves-order.browser.mjs",
         "test/workshop-summary.browser.mjs"
@@ -315,7 +317,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 36
+      "minimumTests": 45
     },
     {
       "id": "browser-workshop-f",

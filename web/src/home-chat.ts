@@ -16,6 +16,7 @@ import { composerCommands, failureLine, speaker, type CommsWho } from '../../src
 import { traceLines, type TraceSurface } from '../../src/comms-trace.ts';
 import { shortId } from '../../src/dashboard-view.ts';
 import { saidAt, saidFrom } from '../../src/older-messages.ts';
+import { ChatPicture } from './chat-picture.ts';
 import { HeldKey } from './held-key.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
@@ -40,7 +41,7 @@ interface Tick {
  */
 @Component({
   selector: 'nerv-home-chat',
-  imports: [BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxSurface, BxToggle, OwnerQuestions],
+  imports: [BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxSurface, BxToggle, ChatPicture, OwnerQuestions],
   template: `
     <bx-card heading="Misato" [headingLevel]="2" [stretch]="true">
       @if (chat.more()) {
@@ -97,6 +98,7 @@ interface Tick {
             </p>
           </div>
         }
+        <nerv-chat-picture />
         <bx-composer
           [label]="t().cmLabel"
           [placeholder]="t().hmPlaceholder"
@@ -318,7 +320,7 @@ export class HomeChat {
   }
 
   protected send(text: string): void {
-    void this.chat.send(text).then(() => this.feed.refresh());
+    void this.chat.send(text, '', undefined, true).then(() => this.feed.refresh());
   }
 
   /**
