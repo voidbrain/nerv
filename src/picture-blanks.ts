@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { isKept } from './kept-here.ts';
+import { isKept, keptHere } from './kept-here.ts';
 import { NOT_SHOWN } from './kept-requests.ts';
 
 /**
@@ -87,6 +87,6 @@ export function rowsForBase(db: DatabaseSync): (table: string, row: Row) => Row 
   };
 }
 
-/** The result of an action that another base asked for, as that base gets it. */
+/** The result of an action that another base asked for, as that base gets it; `id`: its request, or that one's card. */
 export const forBase = <T>(db: DatabaseSync, id: string | undefined, result: T): T =>
-  id && isKept(db, id) ? (withoutWords(result) as T) : result;
+  id && keptHere(db, [id]).length ? (withoutWords(result) as T) : result;
