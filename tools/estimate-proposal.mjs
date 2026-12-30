@@ -12,7 +12,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { inWork, make, newestMains, reviewOf, risesText, saysBefore, textOf, WORDS, write } from './estimate-make.mjs';
+import { inWork, make, newestMains, reviewOf, saysBefore, textOf, WORDS, write } from './estimate-make.mjs';
 import { projectOf, SOURCES } from './step-evidence.mjs';
 
 const WEEK = 7 * 24 * 3_600_000;
@@ -59,7 +59,7 @@ async function main(argv) {
       );
     const taken = await inWork(projectOf(o.repo), o.db);
     const done = write(o.repo, p, { review, writer: by, ownerSaidYes: o['owner-said-yes'], taken });
-    return console.log([w.wrote(done.wrote, done.left, done.taken), ...risesText(done.waiting, w)].join('\n'));
+    return console.log(w.wrote(done.wrote, done.left, done.taken));
   }
   if (o.weekly) {
     if (!o.save) throw Error('--weekly needs --save.');

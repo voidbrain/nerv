@@ -1,1 +1,0 @@
-F-130-T54: security review done on the decision page (section 'Security review'): eight findings, each answered; verdict: the plan holds. Gates F-130-T55. The seven-days question stays with the owner.

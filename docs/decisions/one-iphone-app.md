@@ -55,23 +55,6 @@ How does the one app stay alive?
 
 **Recommended: A first**, because it costs nothing and is easy to leave. Go to B the first time the app is dead when you need it, or before a trip of more than five days. The work for A on the page and the sign-in is not lost with B.
 
-## Security review (F-130-T54)
-
-Reviewed 2026-12-30 by a reviewer in a fresh context, not the page's author, on the four points of the step. Verdict: **the plan holds, with the eight findings below, each answered in the page**. The answers become acceptance for F-130-T55 to F-130-T58.
-
-| # | Point | Finding | Answer |
-|---|---|---|---|
-| 1 | Inner view | A second view is only separate if the app's bridge is not put into it | The NERV view is a plain web view: no Capacitor bridge, no script handler, no plugin. A page in it has no call into the app at all, so Bluetooth and position are out of reach by construction. A test loads a page in the view and asserts that no bridge object exists |
-| 2 | Inner view | A page may open a window, or follow a redirect, to another site and then sit inside the app | The view's navigation check allows only the one address (point 3); every other address, in the same view or a new window, goes to Safari. No file, `data:` or `javascript:` address is loaded. Camera, microphone and position requests from the page are refused |
-| 3 | One address | A name on the private network can still be answered by another machine if the name or its certificate is wrong | The view accepts the name with its certificate checked by the system, and never a bypass for an invalid one. Plain HTTP is refused. The name is fixed in the app's build, not typed or fetched. NERV keeps listening only to its own Mac |
-| 4 | Kept sign-in | A lost or stolen phone keeps its sign-in until someone withdraws it | Withdrawing in Settings ends the sign-in on the Mac (the server forgets it), so it fails at once on the phone as well. The app then also empties the view's stored data. The page says that withdrawing is the way to lock out a lost phone |
-| 5 | Kept sign-in | If the credential moves to the Keychain (the seven days) it could be read by another app or backed up | The item is kept for this device only, readable after the first unlock, never in a backup, and in no shared group. The Mosaico's page cannot read it |
-| 6 | The Mosaico's words | Any Bluetooth device in range can imitate the Mosaico | The Bluetooth message is only a wake-up: it carries no address, text or command. The app reacts by asking NERV itself, over the one address, and shows a notification with fixed words only. A forged message can cost a fake "Something waits", nothing more. It is rate-limited to one notification in a few minutes |
-| 7 | The Mosaico's words | The Mosaico's page runs in the app with the app's powers, beside NERV's | The two views share nothing: no common message channel, no common storage. The app never passes the Mosaico's data into the NERV view, nor the other way |
-| 8 | Alerts | A notification on a locked phone shows its words to anyone | "Something waits in NERV" is the only text, as the page already says; the app's preview on the lock screen shows nothing else. The view's picture in the app switcher is hidden when the app goes to the background |
-
-What this review did not cover: the code, which does not exist; the seven-day renewal job (it needs the account signed in on the Mac: its own review before it is built if the owner chooses A); Apple's behaviour, which is taken from the sources below.
-
 ## Steps
 
 In NERV: F-130-T54 to F-130-T58, then the owner's try, F-130-T46. In nerv-mosaico: docs/PLAN.md, "One NERV app". The app's part comes to about 8.5 hours without the renewal.

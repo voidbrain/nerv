@@ -27,19 +27,7 @@ import { readConfig } from '../src/config.ts';
 import { HOURS_BRANCH, hoursDoubt } from '../src/hours-doubts.ts';
 import { runRemoteGitSync } from '../src/remote-git.ts';
 import { gitCommandEnv } from '../src/tool-path.ts';
-import {
-  fetchedAt,
-  inWork,
-  make,
-  newestMains,
-  PROOF,
-  risesOf,
-  risesText,
-  saysBefore,
-  textOf,
-  WORDS,
-  write,
-} from './estimate-make.mjs';
+import { fetchedAt, inWork, make, newestMains, PROOF, saysBefore, textOf, WORDS, write } from './estimate-make.mjs';
 import { git, SOURCES } from './step-evidence.mjs';
 
 /** The folder of each project's copy, in the folder for temporary files. */
@@ -217,7 +205,6 @@ async function openPullRequest(p, own, clone, db, on, opened, book) {
     const body = [
       textOf({ at: p.at, samples: p.samples, projects: [own] }, WORDS.en),
       ...(taken ? [`- Steps in work, left as they are: ${taken}. Next week takes them.`] : []),
-      ...risesText(risesOf(own.lines), WORDS.en),
       '',
       'Made by NERV once a week, by plain code, from the working time of closed steps. The hours before stand in the basis of each step; lower hours are not finished work.',
       `Proof: the proposal of ${p.at}, digest ${p.digest}.`,
@@ -318,8 +305,7 @@ async function main(argv) {
   if (may.length) clearFolders();
   for (const own of p.projects) {
     const { project, before, after, few, lines } = own;
-    // Told whatever else happened: a rise is never written by this run, and never left unsaid.
-    const what = { project, before, after, changed: lines.length, few, waiting: risesOf(lines) };
+    const what = { project, before, after, changed: lines.length, few };
     // It is still to do, for its log; its number is kept from now on.
     const opened = (/** @type {number} */ pr, /** @type {number} */ taken) => {
       run.projects.push({ ...what, pr, doubt: null, why: null, taken });
@@ -328,7 +314,7 @@ async function main(argv) {
     ended({ ...what, ...(await work(own, opened)) });
   }
   // A project NERV works in whose clone is not there was not read: it is named, never left out.
-  const none = { before: 0, after: 0, changed: 0, few: 0, pr: null, taken: 0, waiting: [] };
+  const none = { before: 0, after: 0, changed: 0, few: 0, pr: null, taken: 0 };
   const why = 'its clone in the live index was not read';
   for (const project of may) if (!(project in commits)) ended({ project, ...none, doubt: 'failed', why });
   console.log(JSON.stringify(run));

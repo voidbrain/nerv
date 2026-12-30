@@ -50,9 +50,6 @@ export const WORDS = {
     fresh: 'The last proposal is less than a week old.',
     wrote: (/** @type {number} */ n, /** @type {number} */ left, /** @type {number} */ taken) =>
       `${n} step files were written; ${left} left as they are: changed since, or waiting for the owner; ${taken} in work: a later proposal takes them.`,
-    waiting: 'More hours than planned, left out: they wait for the owner, who says yes or no.',
-    rise: (/** @type {string} */ id, /** @type {number} */ from, /** @type {number} */ to) =>
-      `- ${id}: ${from} h to ${to} h`,
   },
   it: {
     head: (/** @type {string} */ day, /** @type {number} */ n) => `Ore nuove, proposte il ${day} da ${n} passi chiusi`,
@@ -72,9 +69,6 @@ export const WORDS = {
     fresh: "L'ultima proposta ha meno di una settimana.",
     wrote: (/** @type {number} */ n, /** @type {number} */ left, /** @type {number} */ taken) =>
       `Scritti ${n} file di passi; ${left} lasciati come sono: cambiati nel frattempo, o in attesa del proprietario; ${taken} in corso: li prende una proposta successiva.`,
-    waiting: 'Più ore del previsto, lasciate fuori: attendono il proprietario, che dice sì o no.',
-    rise: (/** @type {string} */ id, /** @type {number} */ from, /** @type {number} */ to) =>
-      `- ${id}: da ${from} h a ${to} h`,
   },
 };
 
@@ -284,18 +278,12 @@ export function write(repo, p, { review, writer, ownerSaidYes, taken, project = 
   let later = 0;
   /** @type {Map<string, string>} */
   const texts = new Map();
-  /** The rises left out for the owner, to be named in the review and to the person who writes. */
-  const waiting = /** @type {ReturnType<typeof waitingOf>[]} */ ([]);
   for (const l of own.lines) {
     const file = join(repo, TASKS, `${l.id}.json`);
-    if (!existsSync(file)) continue;
+    if (!existsSync(file) || (isRise(l) && !ownerSaidYes)) continue;
     const task = JSON.parse(readFileSync(file, 'utf8'));
     const e = task.effort;
     if (!['planned', 'ready'].includes(task.status) || (e.agentHours ?? null) !== l.old) continue;
-    if (isRise(l) && !ownerSaidYes) {
-      waiting.push(waitingOf(l));
-      continue;
-    }
     if (taken(l.id)) {
       inHand += 1;
       later += l.new - (l.old ?? 0);
@@ -331,22 +319,11 @@ export function write(repo, p, { review, writer, ownerSaidYes, taken, project = 
   if (wrote && review) {
     const kept = join(repo, REVIEWS, `${p.digest.slice(0, 12)}.json`);
     mkdirSync(dirname(kept), { recursive: true });
-    texts.set(kept, `${JSON.stringify({ ...review, writer, project, before, after, less, more, waiting }, null, 2)}\n`);
+    texts.set(kept, `${JSON.stringify({ ...review, writer, project, before, after, less, more }, null, 2)}\n`);
   }
   writeChecked(repo, texts);
-  return { wrote, left: own.lines.length - wrote - inHand, taken: inHand, waiting };
+  return { wrote, left: own.lines.length - wrote - inHand, taken: inHand };
 }
-
-/** A rise that waits for the owner: the step, and its hours before and after. @param {Pick<import('../src/new-hours.ts').NewHours, 'id' | 'old' | 'planned' | 'new'>} l */
-export function waitingOf(l) {
-  return { id: l.id, from: l.old ?? l.planned ?? 0, to: l.new };
-}
-
-/** The rises left out, in words: none, no lines. @param {ReturnType<typeof waitingOf>[]} rises @param {typeof WORDS.en | typeof WORDS.it} w */
-export const risesText = (rises, w) => (rises.length ? [w.waiting, ...rises.map((r) => w.rise(r.id, r.from, r.to))] : []);
-
-/** The rises of a project's proposal, which wait for the owner. @param {import('../src/new-hours.ts').NewHours[]} lines */
-export const risesOf = (lines) => lines.filter(isRise).map(waitingOf);
 
 /** The commit of each project's main that the live index holds. @param {string} clones @param {string} index @returns {Record<string, string>} */
 export function newestMains(clones, index) {

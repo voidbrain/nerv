@@ -234,12 +234,3 @@ test('F-258-T10: the owner reads how many steps were in work, that next week tak
   assert.match(weekText({ ...w, fetched: { relay: after(-0.1).toISOString() } }, 'en'), /at most 3 h old/);
   assert.match(weekText(week(START, { pr: null, doubt: 'off' }), 'en'), /switched off/);
 });
-
-test('F-258-T11: the owner reads each rise that waits for them, with its hours before and after, in both languages', () => {
-  const waiting = [{ id: 'B-002-T01', from: 0.3, to: 0.5 }];
-  const only = week(START, { pr: null, waiting });
-  assert.match(weekText(only, 'en'), /B-002-T01: 0\.3 h to 0\.5 h/);
-  assert.match(weekText(only, 'en'), /waits? for you/);
-  assert.match(weekText(week(START, { waiting }), 'it'), /B-002-T01: da 0\.3 h a 0\.5 h/);
-  assert.match(weekText(week(START, { waiting }), 'it'), /attend/);
-});
