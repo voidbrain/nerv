@@ -47,5 +47,11 @@
       "kind": "supersedes",
       "why": "the same count to zero, for every hand-built part and not only the controls"
     }
+  ],
+  "prs": [
+    {
+      "pr": 3123,
+      "note": "reworded"
+    }
   ]
 }

@@ -43,6 +43,10 @@
     {
       "pr": 2864,
       "note": "recorded"
+    },
+    {
+      "pr": 3123,
+      "note": "closed as overtaken"
     }
   ],
   "ownerLink": "docs/decisions/web-terminals.md"

@@ -44,6 +44,10 @@
     {
       "pr": 1825,
       "note": "Queue QA6 2026-12-16"
+    },
+    {
+      "pr": 3123,
+      "note": "closed as overtaken"
     }
   ],
   "areas": [
