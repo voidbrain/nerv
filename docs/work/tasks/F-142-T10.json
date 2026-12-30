@@ -39,7 +39,12 @@
     "agentHours": 0.75
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3111,
+      "note": "plan"
+    }
+  ],
   "areas": [
     "assistant-skills"
   ]
