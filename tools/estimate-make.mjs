@@ -14,6 +14,7 @@ import {
   dayOf,
   firstEstimates,
   git,
+  hoursBeforeCounted,
   kindOf,
   measure,
   projectOf,
@@ -88,13 +89,7 @@ function wroteBefore(clone, commit, project) {
   });
 }
 
-/** The hours a step was planned with, as its first new hours said them. @param {unknown} basis @returns {{ planned?: number | undefined }} */
-function plannedBefore(basis) {
-  const said = /New hours from closed steps \d{4}-\d{2}-\d{2}: [^;]*; (\d+(?:\.\d+)?|no) h before,/.exec(String(basis));
-  return said ? { planned: said[1] === 'no' ? undefined : Number(said[1]) } : {};
-}
-
-/** Of the new hours a step got week after week, the first says what it was planned with; the last is written anew. @param {string} basis */
+/** For the reader of a basis: of the new hours a step got week after week, the first says what it was planned with; the last is written anew. @param {string} basis */
 function firstOnly(basis) {
   let n = 0;
   return basis.replace(
@@ -112,14 +107,21 @@ export function make(o, { at, commits }) {
   const read = Object.entries(commits).map(([project, commit]) => {
     const clone = join(o.clones, `${project}.git`);
     const tasks = tasksAt(clone, commit);
-    return { project, tasks, counted: wroteBefore(clone, commit, project), estimates: tasks.length ? firstEstimates(clone, commit) : new Map() };
+    const counted = wroteBefore(clone, commit, project);
+    return {
+      project,
+      tasks,
+      counted,
+      estimates: tasks.length ? firstEstimates(clone, commit) : new Map(),
+      planned: counted ? hoursBeforeCounted(clone, commit, [REVIEWS, PROOF]) : new Map(),
+    };
   });
   const measured = read.flatMap(({ project, tasks, estimates }) =>
     measure(project, tasks, estimates, evidence).flatMap(({ task, estimate, actual }) =>
       actual.known && estimate ? [{ project, kind: kindOf(task), estimate, workingHours: actual.workingHours }] : [],
     ),
   );
-  const projects = read.map(({ project, tasks, estimates, counted }) => {
+  const projects = read.map(({ project, tasks, estimates, counted, planned }) => {
     const open = tasks
       .filter((t) => t.status === 'planned' || t.status === 'ready')
       // The same rule as the page's hours: the owner's own steps have no hours of an agent.
@@ -130,7 +132,7 @@ export function make(o, { at, commits }) {
         first: t.effort.baselineAgentHours || (estimates.get(t.id) ?? null),
         size: t.effort.size,
         hours: t.effort.agentHours ?? null,
-        ...plannedBefore(t.effort.basis),
+        planned: planned.get(t.id),
       }));
     return { project, open: open.length, counted, ...propose(project, open, measured, sizeOf) };
   });
