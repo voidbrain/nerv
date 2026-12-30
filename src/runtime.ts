@@ -147,14 +147,7 @@ import type {
   LiveIndexSearchView,
   LiveIndexView,
 } from './live-index.ts';
-import {
-  proposeAreaEditFromOrigin,
-  proposeFromOrigin,
-  proposePositionsFromOrigin,
-  proposeNotesFromOrigin,
-  proposeNewRecordFromOrigin,
-  showPositionsFromOrigin,
-} from './solution-order-job.ts';
+import { offLoop } from './off-loop.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
 import { suggestRunnersFromEvidence } from './step-runner.ts';
 import { parsePositionsRequest, withOpenPins, type PositionsProposal } from './workshop-positions.ts';
@@ -1291,20 +1284,23 @@ export class Runtime implements StoreApi {
       throw new Error(
         'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
       );
-    return proposeFromOrigin({ checkout, ...parseReorderRequest(input) });
+    return await offLoop('proposeFromOrigin', { checkout, ...parseReorderRequest(input) });
   }
   /** F-164-T26: the pins (B-630: the closed ones left out), area positions and area order as origin has them now. */
   async liveIndexPositions() {
-    return withOpenPins(showPositionsFromOrigin({ checkout: this.solutionCheckout() }), await this.liveIndexGraph());
+    const view = await offLoop('showPositionsFromOrigin', { checkout: this.solutionCheckout() });
+    return withOpenPins(view, await this.liveIndexGraph());
   }
   async proposePositions(input: unknown): Promise<PositionsProposal> {
-    return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposePositionsFromOrigin', { checkout, ...parsePositionsRequest(input) });
   }
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
   async proposeNotes(
     input: unknown,
   ): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }> {
-    return proposeNotesFromOrigin({ checkout: this.solutionCheckout(), ...parseNotesPrRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeNotesFromOrigin', { checkout, ...parseNotesPrRequest(input) });
   }
   /**
    * F-185-T03: a runner proposed for steps from the Gauntlet coding pack (F-155 selector, the CLI's 0.9 threshold and
@@ -1317,10 +1313,12 @@ export class Runtime implements StoreApi {
   async proposeNewRecord(
     input: unknown,
   ): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }> {
-    return proposeNewRecordFromOrigin({ checkout: this.solutionCheckout(), ...parseNewRecordRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeNewRecordFromOrigin', { checkout, ...parseNewRecordRequest(input) });
   }
   async proposeAreaEdit(input: unknown): Promise<AreaEditProposal> {
-    return proposeAreaEditFromOrigin({ checkout: this.solutionCheckout(), ...parseAreaEditRequest(input) });
+    const checkout = this.solutionCheckout();
+    return await offLoop('proposeAreaEditFromOrigin', { checkout, ...parseAreaEditRequest(input) });
   }
   private solutionCheckout(): string {
     const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
