@@ -2565,7 +2565,7 @@ export class RiverView {
     if (
       this.health()
         .get(queue)
-        ?.causes.some((c) => c !== 'other' && !(c === 'needs-save' && approval === 'save'))
+        ?.causes.some((c) => c !== 'other' && c !== 'no-work' && !(c === 'needs-save' && approval === 'save'))
     )
       return null;
     if (approval === 'save') return NEEDS_SAVE[this.language()];

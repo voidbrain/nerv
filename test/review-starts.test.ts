@@ -142,6 +142,23 @@ describe("the day's tokens", () => {
     assert.equal(w.tasks.length, 4);
   });
 
+  it('a restart does not tell it again; the next time it runs out it is told', async () => {
+    const w = world(jobs(4), { dayTokens: 1500, runTokens: 1000 });
+    const told = () => w.notices.filter((n) => /^The reviews of the last 24 hours/.test(n)).length;
+    await w.look();
+    await w.look();
+    assert.equal(told(), 1);
+    for (let i = 0; i < 3; i++) {
+      w.state.now += 60 * 60_000;
+      await w.look(w.start());
+    }
+    assert.equal(told(), 1, 'three restarts');
+    w.state.now = T0 + 25 * 60 * 60_000;
+    await w.look(w.start());
+    await w.look(w.start());
+    assert.equal(told(), 2);
+  });
+
   it('no start could pass the limit: what runs holds its whole share', async () => {
     let asked = 0;
     const w = world(jobs(8), {

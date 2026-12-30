@@ -21,10 +21,13 @@ CREATE TABLE IF NOT EXISTS pr_reviews(
 const RUNS = `
 CREATE TABLE IF NOT EXISTS pr_review_runs(
   id INTEGER PRIMARY KEY, reader TEXT NOT NULL, review INTEGER NOT NULL, began TEXT NOT NULL, ended TEXT, tokens INTEGER NOT NULL)`;
-/** The last look at the pull requests: when one was whole, when one was tried, and why that one was not whole. */
+/**
+ * The last look at the pull requests: when one was whole, when one was tried, and why that one was not whole; and when the
+ * owner was last told that the day's tokens are used up.
+ */
 const LOOKS = `
 CREATE TABLE IF NOT EXISTS pr_review_looks(
-  id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT, tried TEXT NOT NULL, why TEXT, since TEXT)`;
+  id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT, tried TEXT NOT NULL, why TEXT, since TEXT, budget TEXT)`;
 
 export type ReviewState = 'waiting' | 'running' | 'approved' | 'changes' | 'failed' | 'gone';
 
@@ -284,6 +287,20 @@ export class PrReviews {
   lastLook(): ReviewLook | null {
     const row = this.db.prepare('SELECT at, tried, why, since FROM pr_review_looks WHERE id=1').get();
     return row ? { ...(row as unknown as ReviewLook) } : null;
+  }
+
+  /** When the owner was last told that the day's tokens are used up (epoch ms); 0: never. */
+  toldBudget(): number {
+    const row = this.db.prepare('SELECT budget FROM pr_review_looks WHERE id=1').get() as
+      { budget: string | null } | undefined;
+    return Date.parse(row?.budget ?? '') || 0;
+  }
+
+  tellsBudget(now: Date): void {
+    const at = now.toISOString();
+    this.db
+      .prepare('INSERT INTO pr_review_looks(id,tried,budget) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET budget=?')
+      .run(at, at, at);
   }
 
   /** The PR was closed, or has a newer commit: no verdict of this commit is needed. A verdict stays. */

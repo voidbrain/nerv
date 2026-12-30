@@ -257,9 +257,10 @@ export function stallLine(
       if (stall.key.startsWith('idle:queue:')) {
         const [wait, action] = stall.what;
         const q = stall.key.slice('idle:queue:'.length);
+        const does = action ? ` NERV ${action}.` : '';
         return it
-          ? `${queueName(Number(q))} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
-          : `${queueName(Number(q))} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
+          ? `${queueName(Number(q))} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}.${does}`
+          : `${queueName(Number(q))} starts nothing since ${when}: ${wait || 'no reason known'}.${does}`;
       }
       return it
         ? `Nessun agente al lavoro da ${when}: ${n} ${n === 1 ? 'passo pronto aspetta' : 'passi pronti aspettano'} (${what}).`

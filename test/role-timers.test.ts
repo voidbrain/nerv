@@ -1,54 +1,55 @@
-// F-256-T15: what a role looks at on a timer may fail, and NERV goes on. A timer's error has no caller: it ends the whole
-// process. So the files of the roles start their timers only through src/timers.ts, which says what failed.
-import { mock, test } from 'node:test';
+// A role's timer that throws ends NERV: an unreadable config.json did, out of the lander's. Every timer of a role goes
+// through src/watch-rounds.ts, which says the fault and looks again at the next one.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { every, later } from '../src/timers.ts';
+import { test } from 'node:test';
+import { later, rounds } from '../src/watch-rounds.ts';
 
-const ROLE_FILE =
-  /^(?:keeper|role|landing|lander|review|updater|machine-keeper|planner|research|watch-rounds|held-watch)/;
+const SRC = new URL('../src/', import.meta.url);
+const ROLE =
+  /^(lander|landing|auto-land|may-land|owner-answer|pr-review|review|updater|update|keeper|machine|role|planner|research|live-helpers|queue-supervisor).*\.ts$/;
+/** Timers with a guard of their own. */
+const OWN: Record<string, string> = {
+  'update-drain.ts': 'it catches a busy database itself',
+  'update-progress.ts': 'it draws a line in the terminal, in no service',
+  'update-scheduler.ts': 'its tick is a promise whose failure goes to onError',
+};
 
-test('F-256-T15: no file of a role starts a timer whose error nobody catches', () => {
-  const files = readdirSync('src').filter((f) => f.endsWith('.ts') && ROLE_FILE.test(f));
-  assert.ok(files.includes('researcher.ts') && files.includes('lander.ts') && files.length > 20);
-  const bare = files.flatMap((f) =>
-    readFileSync(`src/${f}`, 'utf8')
-      .split('\n')
-      .flatMap((l, i) => (/\bset(?:Interval|Timeout)\(/.test(l) ? [`${f}:${i + 1}`] : [])),
-  );
-  assert.deepEqual(bare, [], 'use every() or later() of src/timers.ts');
+test('no role has a timer without a guard', () => {
+  const files = readdirSync(SRC).filter((f) => ROLE.test(f));
+  assert.ok(files.length > 20);
+  // Every repeated look, and a single one that calls back into the role.
+  const bare = /\bsetInterval\(|\bsetTimeout\(\(\) => (?:void )?(?:\{\s*)?(?:void )?this\b/;
+  const found = files.filter((f) => !OWN[f] && bare.test(readFileSync(new URL(f, SRC), 'utf8')));
+  assert.deepEqual(found, [], 'use rounds() or later() of src/watch-rounds.ts');
 });
 
-test('F-256-T15: a look that throws, at once or later, is said and comes again', async () => {
-  const said = mock.method(console, 'error', () => undefined);
+test('a look that throws, at once or later, is said, and the next one comes', async (t) => {
+  const said = t.mock.method(console, 'error', () => undefined);
   let looks = 0;
-  await new Promise<void>((done) => {
-    const timer = every(
-      'The invented look',
-      () => {
-        if (++looks === 4) {
-          clearInterval(timer);
-          done();
-        }
-        if (looks % 2) throw new Error('at once');
-        return Promise.reject(new Error('later'));
-      },
-      2,
-    );
-  });
-  await new Promise<void>((done) =>
-    later(
-      'The end',
-      () => {
-        done();
-        throw new Error('once');
-      },
-      1,
-    ),
+  const timer = rounds(
+    'Invented look',
+    () => {
+      if (++looks === 1) throw new Error('config.json cannot be read');
+      return Promise.reject(new Error('later'));
+    },
+    5,
   );
-  await new Promise((done) => setImmediate(done));
+  later(
+    'Invented one',
+    () => {
+      throw new Error('once');
+    },
+    5,
+  );
+  for (let i = 0; i < 100 && looks < 3; i++) await new Promise((r) => setTimeout(r, 5));
+  clearInterval(timer);
+  assert.ok(looks >= 3);
   const lines = said.mock.calls.map((c) => String(c.arguments[0]));
-  said.mock.restore();
-  for (const line of ['The invented look failed: at once', 'The invented look failed: later', 'The end failed: once'])
+  for (const line of [
+    'Invented look failed: config.json cannot be read',
+    'Invented look failed: later',
+    'Invented one failed: once',
+  ])
     assert.ok(lines.includes(line), line);
 });

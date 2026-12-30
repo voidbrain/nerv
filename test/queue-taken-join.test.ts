@@ -357,6 +357,15 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     }
     const cut = await pass([T(1)], { prs: others(201) }, 'en', undefined, 1000);
     assert.deepEqual(cut.causes, ['pr-limit'], 'a list that was cut ends only when fewer are open');
+    // An error of NERV's own is no silence of GitHub.
+    const broken = await pass([T(1)], {}, 'en', async () => Promise.reject(new TypeError('invented')));
+    assert.deepEqual([broken.started, broken.causes], [[], ['other']]);
+    assert.ok(broken.wait);
+    // A step in doubt waits for the pull request or the index, neither of which an update touched.
+    const files = Array.from({ length: 100 }, (_, i) => ({ path: `docs/a/${String(i).padStart(3, '0')}.md` }));
+    const doubt = await pass([T(1)], { prs: [{ ...unnamed, files, changedFiles: 101 }] });
+    assert.deepEqual(doubt.causes, ['in-pr']);
+    assert.deepEqual((await pass([T(1)], { main: { 'F-001-T01': 'implemented' } })).causes, ['not-ready']);
   });
 
   it('B-638: main is not asked for a step an open PR holds, so its failed read does not hold the next step', async () => {

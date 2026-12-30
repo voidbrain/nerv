@@ -9,7 +9,7 @@ import { formatDate } from './dates.ts';
 import { RESEARCHER_CHECK, Schedules } from './schedules.ts';
 import { whyOf as reason, type Find, type Note } from './research-round.ts';
 import { OWN_SCHEDULE } from './research-state.ts';
-import { every } from './timers.ts';
+import { rounds } from './watch-rounds.ts';
 
 export interface ResearchSettings {
   on: boolean;
@@ -223,7 +223,7 @@ export class Researcher {
             reject(why);
             stop.abort();
           };
-          timer = every('The switch of the researcher', look, this.checkMs);
+          timer = rounds('The switch of the researcher', look, this.checkMs);
         }),
       ]);
     } finally {

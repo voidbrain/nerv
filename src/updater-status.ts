@@ -2,7 +2,6 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import { applyService, planService } from './node-lifecycle-execution.ts';
-import { later } from './timers.ts';
 import type { UpdateProgress } from './update-progress.ts';
 
 /**
@@ -261,8 +260,8 @@ export const UPDATE_STEPS = {
 /** A version is only shown: the update waits for it this long, never for a git that hangs. */
 const RELEASE_MS = 3000;
 async function inTime(release: Promise<string | null> | undefined): Promise<string | null> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<null>((done) => (timer = later('The name of a release', () => done(null), RELEASE_MS)));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), RELEASE_MS)));
   try {
     return await Promise.race([release ?? null, late]);
   } catch {

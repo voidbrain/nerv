@@ -21,7 +21,6 @@ import {
   readBefore,
   type MainReader,
 } from './updater-units.ts';
-import { every } from './timers.ts';
 import { rounds } from './watch-rounds.ts';
 
 const ROUND_MS = 5 * 60_000;
@@ -79,12 +78,12 @@ export function startUpdaterRole(from: {
   const { runtime, home, apps, control, port } = from;
   // B-108-T02: report the result the outside updater left (Update now, the scheduled apply, a terminal run): the update
   // restarts this service before the updater finishes, so look every 30 s, report once.
-  const report = every(
+  const report = rounds(
     'Updater result',
-    () => {
+    async () => {
       const live = readConfig(home);
       const language = live.language === 'it' ? 'it' : 'en';
-      return reportUpdaterResult(home, (message, level) => runtime.notice(message, { level }), language, live.timeZone);
+      await reportUpdaterResult(home, (message, level) => runtime.notice(message, { level }), language, live.timeZone);
     },
     30_000,
   );

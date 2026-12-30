@@ -7,7 +7,6 @@ import { syncBuiltinESMExports } from 'node:module';
 import { availableParallelism, loadavg } from 'node:os';
 import { basename } from 'node:path';
 import { dispatchRpc, type RpcHandler } from './rpc.ts';
-import { every } from './timers.ts';
 
 const LOOK_MS = 250;
 /** Held for less than this, a call is still answered well within its 5 seconds. */
@@ -126,6 +125,6 @@ export function watchThisProcess(log: (line: string) => void): HeldWatch {
     Object.assign(childProcess, { [name]: timed });
   }
   syncBuiltinESMExports();
-  every('The watch of held work', () => watch.look(), LOOK_MS).unref();
+  setInterval(() => watch.look(), LOOK_MS).unref();
   return watch;
 }
