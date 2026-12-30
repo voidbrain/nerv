@@ -135,6 +135,12 @@ export const mergeBase = async (gh: GhRun, repo: string, base: string, head: str
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('GitHub named no common commit');
   return sha;
 };
+/** The files that changed between two commits of a branch, as GitHub lists them; null when it does not list them whole. */
+export const filesBetween = async (gh: GhRun, repo: string, from: string, head: string): Promise<string[] | null> => {
+  const said = await gh(['api', compare(repo, from, head), '--jq', '.files[].filename']);
+  const files = said.split('\n').filter(Boolean);
+  return files.length && files.length < 300 ? files.sort() : null;
+};
 const compare = (repo: string, base: string, head: string) =>
   `repos/${OWNER}/${repo}/compare/${encodeURIComponent(base)}...${head}`;
 

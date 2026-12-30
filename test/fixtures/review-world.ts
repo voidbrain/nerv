@@ -111,6 +111,8 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     }
     const compared = /\/compare\/([^.]+)\.\.\.([0-9a-f]{40})$/.exec(path);
     if (compared && args.includes('.merge_base_commit.sha')) return `${state.bases[compared[2]!] ?? sha('0')}\n`;
+    if (compared && args.includes('.files[].filename'))
+      return prs.map((p) => p.files.join('\n')).find(Boolean) + '\n';
     if (compared) return prs.map((p) => p.diffs?.[compared[2]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
     const pr = find(/\/pulls\/(\d+)/.exec(path)?.[1]);
     return path.includes('/files') ? pr.files.map((f) => JSON.stringify([f])).join('\n') : `${pr.head}\n`;
