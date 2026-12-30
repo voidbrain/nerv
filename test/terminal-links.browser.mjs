@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createSocket } from 'node:dgram';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -29,7 +30,7 @@ const WORDS = {
       `NERV does not show ${x}: it is outside the folders it may show, or it may hold keys.`,
     gone: (/** @type {string} */ x) => `${x} is not there, or not any more.`,
     kind: 'NERV does not open this kind of address: javascript:alert(1)',
-    apart: 'This page is shut in: it reaches neither the network nor NERV. What it loads from outside is missing.',
+    apart: 'Shown without its scripts, so that it reaches neither the network nor NERV: what they draw is missing.',
   },
   it: {
     links: 'Link',
@@ -40,7 +41,7 @@ const WORDS = {
       `NERV non mostra ${x}: è fuori dalle cartelle che può mostrare, o può contenere chiavi.`,
     gone: (/** @type {string} */ x) => `${x} non c’è, o non più.`,
     kind: 'NERV non apre questo tipo di indirizzo: javascript:alert(1)',
-    apart: 'Questa pagina è chiusa a parte: non raggiunge la rete né NERV. Quello che carica da fuori manca.',
+    apart: 'Mostrata senza i suoi script, così non raggiunge né la rete né NERV: quello che disegnano manca.',
   },
 };
 const PNG = Buffer.from(
@@ -79,31 +80,21 @@ async function withPage(language, work) {
   });
   await new Promise((done) => other.listen(0, '127.0.0.1', () => done(undefined)));
   const away = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (other.address()).port}`;
+  // WebRTC sends without asking a page's policy (found by a security review), so a page runs no script.
+  const udp = createSocket('udp4', () => outside.push('udp'));
+  await new Promise((done) => udp.bind(0, '127.0.0.1', () => done(undefined)));
+  const udpPort = udp.address().port;
   put(
     'code/previews/rules-map/index.html',
-    `<!doctype html><title>Rules</title><style>h1{color:rgb(1,2,3)}</style><h1>Rules map</h1><button onclick="this.textContent='pressed'">Press</button>
-<img src="${away}/picture"><link rel="stylesheet" href="${away}/style"><script src="${away}/script"></script>
+    `<!doctype html><title>Rules</title><style>h1{color:rgb(1,2,3)}</style><h1>Rules map</h1>
+<meta http-equiv="refresh" content="1;url=${away}/refresh"><a id="go" href="${away}/link" ping="${away}/ping">Go</a>
+<img src="${away}/picture"><link rel="stylesheet" href="${away}/style"><link rel="preconnect" href="${away}">
 <iframe src="${away}/frame"></iframe><form action="${away}/form"><input name="a"></form>
+<script src="${away}/script"></script>
 <script>
-(async () => {
-  const tries = {
-    storage: () => localStorage.length, session: () => sessionStorage.length, cookie: () => document.cookie,
-    page: () => parent.document.title, token: () => parent.sessionStorage.getItem('nerv.session'),
-    where: () => parent.location.href, files: async () => (await fetch('/api/files')).status,
-    away: async () => (await fetch('${away}/fetch', { mode: 'no-cors' })).type,
-    socket: () => new Promise((done, fail) => { const s = new WebSocket('${away.replace('http', 'ws')}/socket'); s.onopen = done; s.onerror = () => fail(Error('no socket')); }),
-    window: () => { if (!open('${away}/window')) throw Error('no window'); return 'open'; },
-    top: () => { top.location = '${away}/top'; return 'gone'; },
-    form: () => { document.forms[0].submit(); throw Error('nothing came'); },
-    worker: () => new Worker(URL.createObjectURL(new Blob(['fetch("${away}/worker")']))) && 'worker',
-  };
-  const got = { origin: String(self.origin) };
-  for (const [name, attempt] of Object.entries(tries))
-    try { got[name] = 'YES ' + await attempt(); } catch (e) { got[name] = 'no'; }
-  parent.postMessage({ got }, '*');
-  parent.postMessage({ kind: 'nerv-own-window-auth-ask', id: 'compare' }, '*');
-  setTimeout(() => { location = '${away}/self?' + document.title; }, 300);
-})();
+parent.postMessage({ ran: true }, '*');
+new RTCPeerConnection({ iceServers: [{ urls: 'stun:127.0.0.1:${udpPort}' }] }).createDataChannel('x');
+fetch('${away}/fetch', { mode: 'no-cors' });
 </script>`,
   );
   const store = new Store(':memory:', undefined, { home });
@@ -244,6 +235,7 @@ async function withPage(language, work) {
       assert.deepEqual(on.errors, []);
     });
   } finally {
+    udp.close();
     await terminals.stop();
     for (const s of [server, other])
       await new Promise((done) => {
@@ -390,6 +382,23 @@ test(
       );
       await back();
 
+      // A long address cannot hide where it leads in the list, and one with a name before its host does not open.
+      const long = `https://${'relay-pull-requests-'.repeat(3)}x.example.org/voidbrain/relay/pull/3117/files-changed-in-it`;
+      await say('\x1b[?1049l\x1b[?1000l');
+      await prints(
+        `\x1b]8;;${long}\x07PR one\x1b]8;;\x07 \x1b]8;;https://github.com:relay@evil.example/a\x07PR two\x1b]8;;\x07 end`,
+      );
+      await evaluate(`${of('tm-links')}.querySelector('button').click()`);
+      const named = `[...document.querySelectorAll('[role=menu] [role=menuitem]')]`;
+      await until(`${named}.length === 2`);
+      const labels = await evaluate(`${named}.map((x) => x.textContent.trim())`);
+      assert.ok(labels[0].startsWith(new URL(long).origin + '/'), labels[0]);
+      assert.ok(labels[1].startsWith('https://evil.example/'), labels[1]);
+      await evaluate(`${named}[1].click()`);
+      await until(`${text('tm-link')}.includes('evil.example')`);
+      assert.deepEqual(await evaluate('window.tabs'), []);
+      await say('\x1b[?1049h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h');
+
       // Without a key or a mouse: the list of what is on the screen, by touch and by keyboard.
       await prints(rows.join('\r\n'));
       assert.equal(await evaluate(text('tm-links')), words.links);
@@ -469,41 +478,31 @@ test(
 
 test('B-647: an HTML file shows as a page that reaches neither NERV nor the network', { timeout: 240000 }, async () => {
   await withPage('en', async (on) => {
-    const { evaluate, until, show, open, prints, press, words, outside, picture, id } = on;
+    const { evaluate, until, show, open, prints, press, words, outside, picture, id, call } = on;
     await show('/coding');
     await open();
-    await evaluate(
-      `addEventListener('message', (e) => e.data?.got && (window.got = { ...e.data.got, seen: e.origin })), 0`,
-    );
+    await evaluate(`addEventListener('message', (e) => e.data?.ran && (window.ran = e.origin)), 0`);
     await prints('drawn in ~/code/previews/rules-map/index.html now');
     await press('~/code');
-    await until(`!!window.got`, 20000);
-    const got = await evaluate('window.got');
-    assert.deepEqual(got, {
-      origin: 'null',
-      seen: 'null',
-      ...Object.fromEntries(
-        [
-          'storage',
-          'session',
-          'cookie',
-          'page',
-          'token',
-          'where',
-          'files',
-          'away',
-          'socket',
-          'window',
-          'top',
-          'form',
-          'worker',
-        ].map((x) => [x, 'no']),
-      ),
-    });
+    await until(`!!document.querySelector('[data-testid="fp-page"] iframe')`, 20000);
     assert.equal(await evaluate(text('fp-apart')), words.apart);
+    // It is drawn: its own words, read from inside the frame.
+    const drawn = async () => {
+      const { targetInfos } = await call('Target.getTargets');
+      const frame = targetInfos.find(
+        (/** @type {any} */ t) => t.type === 'iframe' && t.url.includes('/api/files/page'),
+      );
+      if (!frame) return '';
+      const { sessionId } = await call('Target.attachToTarget', { targetId: frame.targetId, flatten: true });
+      return JSON.stringify(await call('DOM.getDocument', { depth: -1 }, sessionId));
+    };
+    for (let k = 0; k < 40 && !(await drawn()).includes('Rules map'); k++)
+      await new Promise((done) => setTimeout(done, 100));
+    assert.match(await drawn(), /Rules map/);
     await picture('html');
-    // Going away by itself is refused as well; the page is still NERV's.
-    await new Promise((done) => setTimeout(done, 1500));
+    // Its script, its refresh and what it loads: nothing comes of them.
+    await new Promise((done) => setTimeout(done, 2500));
+    assert.equal(await evaluate('window.ran ?? null'), null, 'no script ran');
     assert.deepEqual(outside, [], 'nothing left this page');
     assert.match(await evaluate('location.pathname'), /^\/coding/);
 
