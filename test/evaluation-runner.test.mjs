@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, realpathSync, mkdirSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { options, readSuite, writeReport, sourceInputs, runProcess } from '../tools/evaluate.mjs';
+import { options, readSuite, writeReport, sourceInputs, runProcess, tooFewError } from '../tools/evaluate.mjs';
 import { corpus } from '../tools/evaluate-model.mjs';
 test('F-029: suite references owned scenarios and records unsupported branches explicitly', () => {
   const suite = readSuite();
@@ -190,4 +190,10 @@ test('B-053: descendant liveness check decides on one observation per process an
 
   const realSurvivor = await waitUntilAllExited([4242], () => true, 30, 5);
   assert.deepEqual(realSurvivor, [4242]);
+});
+
+test('a group that ran fewer tests than it must says so, with both numbers', () => {
+  const group = { id: 'browser-invented', minimumTests: 27 };
+  assert.match(tooFewError(group, 23) ?? '', /browser-invented ran 23 tests; .* at least 27/);
+  assert.equal(tooFewError(group, 27), null);
 });

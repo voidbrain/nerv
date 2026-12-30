@@ -60,6 +60,8 @@ export function writeReport(report,output){
  mkdirSync(dirname(path),{recursive:true,mode:0o700});writeFileSync(path,JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});return path;
 }
 // B-350: a group past half its time budget fails, so a growing group is split before CI cuts it off.
+/** A group that ran fewer tests than it must: its files moved to another group without their count, or tests are gone. */
+export function tooFewError(group,ran){return ran<group.minimumTests?`Group ${group.id} ran ${ran} tests; evals/suite.json asks for at least ${group.minimumTests}. When files moved to another group, move their number too.`:null;}
 function budgetError(id,durationMs,groupTimeoutMs){const half=Math.floor(groupTimeoutMs/2);return durationMs>half?`Group ${id} exceeded 50% of time budget (${durationMs}ms > ${half}ms)`:null;}
 // B-369: over 80% of that half still passes, and is said as a CI warning.
 function warnBudget(id,durationMs,groupTimeoutMs){const half=groupTimeoutMs/2;if(durationMs>half*0.8&&durationMs<=half)process.stderr.write(`::warning::Group ${id} took ${Math.round(durationMs/1000)} s, over 80% of its ${half/1000} s limit\n`);}
@@ -96,8 +98,9 @@ export async function run(args=[],{supervised=false}={}){
    const childEnv={...process.env,NERV_EVAL_SEED:String((config.seed+iteration)>>>0)};delete childEnv.NODE_TEST_CONTEXT;
    const begin=performance.now();const child=await runProcess(['--test','--import','./test/fixtures/temp-folder.ts','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(groupTimeoutMs,deadline-Date.now()),env:childEnv,supervised});
    const durationMs=Math.round(performance.now()-begin);
-   const overBudget=child.error?null:budgetError(group.id,durationMs,groupTimeoutMs),effectiveError=child.error||overBudget;
    const output=(child.stdout||'')+'\n'+(child.stderr||'');const count=key=>Number(new RegExp('^# '+key+' (\\d+)','m').exec(output)?.[1]||0);
+   const overBudget=child.error?null:budgetError(group.id,durationMs,groupTimeoutMs),tooFew=child.status===0?tooFewError(group,count('tests')):null,effectiveError=child.error||overBudget||tooFew;
+   if(tooFew)process.stderr.write(tooFew+'\n');
    if(child.status!==0)process.stderr.write(clean(output)+'\n');
    if(overBudget)process.stderr.write(overBudget+'\n');else warnBudget(group.id,durationMs,groupTimeoutMs);
    results.push({id:group.id,iteration:iteration+1,families:group.families,files:group.files,status:!effectiveError&&child.status===0&&count('tests')>=group.minimumTests&&count('pass')>0&&count('fail')===0?'passed':'failed',counts:{tests:count('tests'),passed:count('pass'),failed:count('fail'),skipped:count('skipped')},durationMs,exitCode:child.status,error:effectiveError?clean(effectiveError):null,evidenceTruncated:output.length>24000,evidenceBytes:Buffer.byteLength(output),evidence:clean(output)});
