@@ -45,6 +45,7 @@ import {
 } from './queue-start.ts';
 import { clockWhen, nearWhen } from './dates.ts';
 import {
+  changedCardNote,
   changedRepairs,
   fitCard,
   lateCard,
@@ -92,6 +93,7 @@ import {
   type TakenSteps,
   type WaitingJobCard,
   finishedOnMain,
+  readHeld,
 } from './step-taken.ts';
 import { agyReadingDue, jobCause } from './queue-job-cause.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
@@ -572,7 +574,8 @@ export class QueueSupervisor {
   /** B-441-T12: when each repository's lander was last asked for (ms). */
   private readonly landAsked = new Map<string, number>();
   /** F-185-T48: when main was last asked of a step that the work graph has no work for. */
-  private readonly mainAsked = new Map<string, number>();
+  private readonly mainAsked = new Map<string, { at: number; status: string | null }>();
+  private readonly heldRead = new Map<string, { at: number; taken: TakenSteps }>();
   /** F-185-T48: the repairs asked for again, as their text changed after their card; until one starts. */
   private readonly reasked = new Set<string>();
   /** B-544: what the next pass takes back first: the marks of the notices the inbox did not take. */
@@ -973,7 +976,7 @@ export class QueueSupervisor {
       for (const repo of new Set(steps.map((n) => n.id.slice(0, n.id.indexOf(':'))))) {
         let taken: TakenSteps;
         try {
-          taken = await this.deps.taken(repo);
+          taken = await readHeld(this.deps.taken, repo, this.heldRead, now);
         } catch (e) {
           return holds(takenWait(w, repo, e));
         }
@@ -1830,7 +1833,7 @@ export class QueueSupervisor {
     if (made) return waits(made);
     try {
       const res = await this.deps.act({
-        request: `${ctx.rest ? `${this.words.restCard} ` : ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language(), !ctx.switchTo)}` : ''}`,
+        request: `${ctx.rest ? `${ctx.rest.changed ? changedCardNote(this.deps.language()) : this.words.restCard} ` : ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language(), !ctx.switchTo)}` : ''}`,
         tool: 'queue.start_batch',
         args: { ...card },
       });
@@ -2151,8 +2154,9 @@ export class QueueSupervisor {
       if (this.windowHeld(entry?.runner ?? runner, ctx)) return;
       if (!entry) {
         const steps = [...new Set([next.step, ...rest, ...candidates])];
-        for (const step of changed) this.reasked.add(step);
-        return this.startRest(queue, b, g, ctx, { round: g.round, steps });
+        const text = changed.has(next.step);
+        if (text) this.reasked.add(next.step);
+        return this.startRest(queue, b, g, ctx, { round: g.round, steps, ...(text ? { changed: true } : {}) });
       }
       let reply: StartStepReply;
       try {

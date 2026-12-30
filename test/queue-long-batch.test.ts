@@ -463,7 +463,8 @@ describe('F-185-T49 a finished step that somebody holds', () => {
     const calls = { n: 0 };
     const h = queue(S, {}, holding(calls), [waits, other]);
     for (let i = 0; i < 3; i++) await h.supervisor.tick();
-    assert.equal(calls.n, 1);
+    // A pass reads GitHub twice: once for what main says of the step, once for who holds it. Three passes read no more.
+    assert.equal(calls.n, 2);
   });
 });
 

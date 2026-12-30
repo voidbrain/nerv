@@ -18,6 +18,7 @@ import { prNumber, REPAIR_STEP, REPAIRS_AT_ONCE } from './at-work.ts';
 import { KeeperTries } from './keeper-tries.ts';
 import { LET_GO } from './repair-day.ts';
 import { RepairEvidence, type RepairRead } from './repair-evidence.ts';
+import { promptHash } from './session-limit-resume.ts';
 import { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -34,6 +35,8 @@ const HOUR = 3_600_000;
 const AGAIN_MS = HOUR;
 /** The findings of one repair, as its job is told them. */
 const FINDINGS_MAX = 5_000;
+const overLimit = (step: string) =>
+  `${step}: its findings are too many (over ${FINDINGS_MAX} characters) to tell its job whole: nothing starts`;
 /** An ended repair must be seen in a look within this: its pull request is read, tested and merged meanwhile. */
 const SEEN_WITHIN_MS = 72 * HOUR;
 /** What the harness repairs reaches the projects with its next version. */
@@ -541,6 +544,8 @@ export class KeeperRepairs {
   note(step: string, language: 'en' | 'it' = 'en'): string | undefined {
     const r = this.repairs().find((x) => stepOf(x) === step);
     if (!r) return undefined;
+    // F-185-T49: findings that outgrew the limit while a queue holds the repair: its job is never told them empty.
+    if (this.sayAll(r) === null) throw new Error(overLimit(step));
     const last = r.misses ? ' An earlier try left the finding standing: do it another way.' : '';
     const have = ROUTES[r.kind].evidence ? this.evidence(r) : undefined;
     const read = have?.text ? { text: have.text, mark: have.mark } : null;
@@ -555,6 +560,9 @@ export class KeeperRepairs {
     const r = this.repairs().find((x) => stepOf(x) === step);
     if (!r) return undefined;
     const { title, brief } = ROUTES[r.kind];
+    // F-185-T49: the card names it, and the start refuses it (`note`), so no job starts with an empty "What was found".
+    if (this.sayAll(r) === null)
+      return { note: overLimit(step), told: promptHash(JSON.stringify([step, language, 'over'])) };
     const about = this.about(r).map((o) => ({ ...o, what: redactOutput(title ?? o.what), same: same(o.what) }));
     const read = this.evidence(r)?.text ?? '';
     return repairOnCard({ step, about, read, rest: [brief, r.misses > 0, this.delicate(r.n)] }, language);
