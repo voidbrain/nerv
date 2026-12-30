@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "parent": "B-444",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-444-T17",
+  "title": "The quick check reads its lists without the tools that start test suites",
+  "goal": "The quick check stays a small run beside a big one, also with harness 18.1.0",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-30, found by the review of harness 18.1.0: its dispatcher follows a check's imports, and two parts of `check:fast` (`check:test-lists`, `check:gauntlet-ledger`) import `tools/macos-node-tests.mjs` and `tools/evaluate.mjs`, which can start a suite. The quick check would then wait in the line for big runs",
+    "What is only read stands in files of its own: `tools/evaluate-inputs.mjs` (`readSuite`, `sourceInputs`) and `tools/macos-node-list.mjs` (`MACOS_NODE_TESTS`, `darwinOnlyTests`, `verdict`); the two parts import only those, directly or through others; behaviour stays the same",
+    "A test follows the imports of both parts and refuses either starting tool. Test: test/quick-check-imports.test.mjs"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/evaluate.mjs",
+    "tools/macos-node-tests.mjs",
+    "test/quick-check-imports.test.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3103,
+      "note": "built"
+    }
+  ]
+}
