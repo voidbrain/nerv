@@ -4,7 +4,7 @@
   "parent": "F-142",
   "title": "Image intake in chat: API, Telegram, storage and retention",
   "goal": "An image sent in chat is checked, stripped, stored locally and handed to the vision turn",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
@@ -63,7 +63,7 @@
   "effort": {
     "size": "medium",
     "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-30 after the design (was 1.25 h): the picture travels by ID through a new upload and a new brain method, hidden data is removed for three formats without a picture library, and Telegram files are added. Not a measurement.",
+    "basis": "Estimated 2026-12-30 after the design (was 1.25 h): the picture travels by ID through a new upload and a new brain method, hidden data is removed for three formats without a picture library, and Telegram files are added. Not a measurement. Closed 2026-12-30. No actual: verified on main by reading, no time measured.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
@@ -86,6 +86,10 @@
     {
       "pr": 3158,
       "note": "built"
+    },
+    {
+      "pr": 3184,
+      "note": "opened by NERV from coding/f-142-t03-85a5aec1"
     }
   ],
   "areas": [
