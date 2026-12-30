@@ -358,7 +358,7 @@ test('B-403-T03, B-369-T09: each browser group runs in one of four parallel jobs
     const next = workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
     return workflow.slice(start, next < 0 ? undefined : start + 2 + next);
   };
-  const dealt = ['b c i l m v ac', 'f g h j k n aa ab af', 'p q r s t u y ad', 'a d e o w x z ae'].map((part) =>
+  const dealt = ['b c i l m v ac ag', 'f g h j k n aa ab af', 'p q r s t u y ad', 'a d e o w x z ae'].map((part) =>
       part.split(' ').map((group) => 'browser-workshop-' + group),
     ),
     parts = dealt.map((_, i) => job('browser-extended-' + (i + 1))),
