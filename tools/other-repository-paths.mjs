@@ -67,7 +67,14 @@ export const listOf = (root) => JSON.parse(readFileSync(join(root, LIST), 'utf8'
 export const hereIn = (root) => (path) =>
   existsSync(join(root, path)) || git(root, 'check-ignore', '-q', '--', path).status === 0;
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const at = process.argv.indexOf('--read');
   const wrong = check(pagesOf(root), listOf(root), hereIn(root));
