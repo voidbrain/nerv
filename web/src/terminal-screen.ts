@@ -10,7 +10,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { BxIconButton, BxToolbar } from '@voidbrain/bricks/components';
+import { BxIconButton, BxToolbar, BxToolbarGroup } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { QuestionPlace } from '../../src/terminal-question.ts';
 import { Language } from './language.ts';
@@ -23,28 +23,32 @@ import { Language } from './language.ts';
  */
 @Component({
   selector: 'nerv-terminal-screen',
-  imports: [BxIconButton, BxTerminal, BxToolbar],
+  imports: [BxIconButton, BxTerminal, BxToolbar, BxToolbarGroup],
   template: `
     <!-- A press with the mouse leaves the typing where it is. -->
-    <bx-toolbar class="asked" [label]="t().tmAsked" (mousedown)="$event.preventDefault()">
+    <div class="asked" (mousedown)="$event.preventDefault()">
       <span role="status" data-testid="tm-asked">{{ nowhere() }}</span>
-      <bx-icon-button
-        icon="chevron-up"
-        size="sm"
-        data-testid="tm-previous"
-        [disabled]="whole()"
-        [label]="whole() ? t().tmAskedOff : t().tmAskedPrevious"
-        (pressed)="go(-1)"
-      />
-      <bx-icon-button
-        icon="chevron-down"
-        size="sm"
-        data-testid="tm-next"
-        [disabled]="whole()"
-        [label]="whole() ? t().tmAskedOff : t().tmAskedNext"
-        (pressed)="go(1)"
-      />
-    </bx-toolbar>
+      <bx-toolbar [label]="t().tmAsked">
+        <bx-toolbar-group>
+          <bx-icon-button
+            icon="chevron-up"
+            size="sm"
+            data-testid="tm-previous"
+            [disabled]="whole()"
+            [label]="whole() ? t().tmAskedOff : t().tmAskedPrevious"
+            (pressed)="go(-1)"
+          />
+          <bx-icon-button
+            icon="chevron-down"
+            size="sm"
+            data-testid="tm-next"
+            [disabled]="whole()"
+            [label]="whole() ? t().tmAskedOff : t().tmAskedNext"
+            (pressed)="go(1)"
+          />
+        </bx-toolbar-group>
+      </bx-toolbar>
+    </div>
     <div class="room" #room>
       <bx-terminal
         data-testid="tm-screen"
@@ -67,7 +71,10 @@ import { Language } from './language.ts';
       min-height: 0;
     }
     .asked {
+      display: flex;
+      align-items: center;
       justify-content: flex-end;
+      gap: 8px;
       padding: 2px 8px;
       font-size: 12px;
       color: var(--muted);
