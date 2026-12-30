@@ -680,7 +680,7 @@ export class Runtime implements StoreApi {
     })).start(everyMs);
   }
   /** The lanes' database, on the same connection as the order draft. */
-  private laneDb(): DatabaseSync {
+  laneDb(): DatabaseSync {
     this.orderDrafts();
     return this.healthDb!;
   }
@@ -2451,7 +2451,9 @@ export class Runtime implements StoreApi {
   private machine?: ReturnType<typeof startMachineKeeper>;
   /** F-256-T19: what the keeper of the machine last read of each base; null: it does not run here. */
   machines = () => this.machine?.keeper.view() ?? null;
-  private watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
+  /** F-256-T18: what brings the apps and services to main; set by src/updater-start.ts. */
+  updater?: import('./updater-role.ts').Updater;
+  watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
   async checkStalls(now = new Date()): Promise<string[]> {
     // F-191-T17: only the active main checks and says stalls; a standby would read the same sources and say them twice.

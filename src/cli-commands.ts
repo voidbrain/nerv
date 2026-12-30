@@ -1776,11 +1776,11 @@ export async function tryRunCliCommand(
       console.log(JSON.stringify(current, null, 2));
     } else if (mode === 'on' || mode === 'off') {
       const channel = ctx.flag('--channel') ?? current.channels[0] ?? 'main';
-      const target = ctx.flag('--target') ?? current.targets[0] ?? config.base.id;
+      const target = ctx.flag('--target') ?? current.targets.find((t) => !t.includes(':')) ?? config.base.id;
       const next = setUpdatePolicy(home, {
         enabled: mode === 'on',
         channels: mode === 'on' ? [channel] : current.channels,
-        targets: mode === 'on' ? [target] : current.targets,
+        targets: mode === 'on' ? [target, ...current.targets.filter((t) => t.includes(':'))] : current.targets,
         ...(mode === 'on' ? { acceptedAt: current.acceptedAt ?? new Date().toISOString() } : {}),
         ...(current.schedule ? { schedule: current.schedule } : {}),
       });
