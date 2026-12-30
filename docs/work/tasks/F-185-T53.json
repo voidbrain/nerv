@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-185-T53",
+  "parent": "F-185",
+  "title": "NERV makes a look itself where its own data already answers it",
+  "goal": "No step waits for a person to look at what NERV already knows",
+  "status": "planned",
+  "acceptance": [
+    "NERV does that look itself where the table of roles or a page's data already answers it, and marks the step with what it saw and when; where it cannot, the look is named with what to look at",
+    "Failing test first, committed first, in test/own-look.test.ts: a look that is already answered; one that the data do not answer stays open, with what to look at"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/own-look.ts",
+    "src/role-times.ts",
+    "test/own-look.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
