@@ -208,6 +208,56 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     }
   });
 
+  it('why a part broke stays inside NERV: the comment on GitHub has fixed words and no path of this computer', async () => {
+    let n = 0;
+    const why = "its commits could not be fetched: fatal: '/invented/home/someone/repo' is no repository";
+    const w = world([job(1, { files: many })], {
+      read: async () => {
+        if (++n === 1) return { ...yes, verdict: 'CHANGES', findings: [{ ...wrong, security: false }] };
+        throw new Error(why);
+      },
+    });
+    await w.look();
+    assert.equal(w.comments.length, 1);
+    assert.doesNotMatch(w.comments[0]!.body, /invented|someone|fatal/);
+    assert.match(w.comments[0]!.body, /part of it could not be read/);
+    assert.equal(w.row(1)!.note, why, 'the reason is kept on its row');
+    assert.doesNotMatch(JSON.stringify(w.row(1)!.findings), /someone/);
+  });
+
+  it('what a review that was not read whole found is told to the next reader, to check', async () => {
+    for (const older of [false, true]) {
+      const pr = job(1, { files: older ? ['src/a.ts'] : many });
+      let cut = !older;
+      const last: ReviewTask[] = [];
+      let n = 0;
+      const w = world([pr], {
+        read: async (_p, task) => {
+          last.push(task);
+          if (!cut) return yes;
+          if (++n === 1) return { ...yes, verdict: 'CHANGES', findings: [wrong] };
+          throw new Error('its commits could not be fetched');
+        },
+      });
+      await w.look();
+      if (older) {
+        // A stop in a difference that was split is not built yet, so the row is marked as such a review leaves it.
+        pr.head = sha('b');
+        await w.look();
+        w.db
+          .prepare("UPDATE pr_reviews SET state='changes', partly=1, findings=? WHERE head=?")
+          .run(JSON.stringify([wrong]), sha('b'));
+      }
+      cut = false;
+      last.length = 0;
+      pr.head = sha('c');
+      await w.look();
+      assert.ok(last.length);
+      assert.equal(last[0]!.since?.head, older ? sha('a') : undefined);
+      assert.deepEqual(last[0]!.known, [wrong]);
+    }
+  });
+
   it('how the parts meet is read after a no too, so the next commit needs only the difference', async () => {
     const w = world([job(1, { files: many })], {
       read: async (_p, task) => {
