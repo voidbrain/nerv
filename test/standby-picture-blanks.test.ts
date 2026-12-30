@@ -168,7 +168,12 @@ const peer = (store: Store, more: object = {}) =>
     getAoba: () => undefined,
     bases: async () => [],
     decide: async () => ({ decision: 'approve', result: { title: CODE } }),
-    chat: async () => ({ sortieId: 'pic', reply: `Dice ${CODE}.`, steps: [{ result: CODE }], waiting: [{ reason: CODE }] }),
+    chat: async () => ({
+      sortieId: 'pic',
+      reply: `Dice ${CODE}.`,
+      steps: [{ result: CODE }],
+      waiting: [{ reason: CODE }],
+    }),
     sortie: async (id: string) => store.sortie(id) ?? null,
     events: async (id: string, after: number, limit: number) => store.events(id, after, limit),
     kept: async (ids: string[]) => store.keptHere(ids),

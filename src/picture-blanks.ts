@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { isKept } from './kept-here.ts';
 import { NOT_SHOWN } from './kept-requests.ts';
 
 /**
@@ -40,8 +41,6 @@ const json = (text: unknown): string => {
   }
 };
 
-const MARKED = `SELECT 1 FROM events WHERE sortie_id=? AND kind='misato.request'
-  AND CASE WHEN json_valid(payload) THEN json_extract(payload,'$.kept') END='picture' LIMIT 1`;
 /** One of Misato's that is open and whose first record, which says what it is about, is not written yet. */
 const NEW = `SELECT 1 FROM sorties s WHERE id=? AND source='misato' AND status='open'
   AND NOT EXISTS (SELECT 1 FROM events WHERE sortie_id=s.id AND kind='misato.request')`;
@@ -62,7 +61,7 @@ const OF_REQUEST: Record<string, (db: DatabaseSync, row: Row) => unknown> = {
 export function rowsForBase(db: DatabaseSync): (table: string, row: Row) => Row {
   const known = new Map<string, boolean>();
   const isMarked = (id: string) => {
-    if (!known.has(id)) known.set(id, !!db.prepare(MARKED).get(id));
+    if (!known.has(id)) known.set(id, isKept(db, id));
     return known.get(id)!;
   };
   return (table, row) => {
@@ -88,10 +87,6 @@ export function rowsForBase(db: DatabaseSync): (table: string, row: Row) => Row 
   };
 }
 
-/** A request as another base reads it when it asks for one. */
-export function recordForBase<S, E>(found: { sortie: S; events: E[] }): { sortie: S; events: E[] } {
-  const marked = (found.events as { kind?: string; payload?: { kept?: string } }[]).some(
-    (e) => e.kind === 'misato.request' && e.payload?.kept === 'picture',
-  );
-  return marked ? (withoutWords(found) as { sortie: S; events: E[] }) : found;
-}
+/** The result of an action that another base asked for, as that base gets it. */
+export const forBase = <T>(db: DatabaseSync, id: string | undefined, result: T): T =>
+  id && isKept(db, id) ? (withoutWords(result) as T) : result;

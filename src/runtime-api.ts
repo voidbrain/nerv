@@ -143,6 +143,8 @@ export interface ChatReply {
   steps: Step[];
   waiting: { approvalId: string; tool: string; reason: string }[];
   confirmSpear?: { sortieId: string; ref: string; goal: string };
+  /** The requests a command read: their words are in the reply. */
+  about?: string[];
   logLevel?: LogVerbosity;
   /** Set when the main base handled the request (F-036 dispatch): its sortie, cards and memory are there. */
   base?: { id: string; name: string };
@@ -194,13 +196,7 @@ export function runExtraSeat(spec: ExtraSeatSpec, ask: VerdictAsk): PeerSeat {
   });
   const asked = Promise.resolve()
     .then(() => spec.ask(ask, controller.signal))
-    .then(
-      (v) =>
-        sanitizeVerdict(v) ?? {
-          vote: 'abstain' as const,
-          reason: 'invalid verdict',
-        },
-    )
+    .then((v) => sanitizeVerdict(v) ?? { vote: 'abstain' as const, reason: 'invalid verdict' })
     .catch((err: unknown): PeerVerdict => ({
       vote: 'abstain',
       reason:
@@ -208,10 +204,7 @@ export function runExtraSeat(spec: ExtraSeatSpec, ask: VerdictAsk): PeerSeat {
           ? err.message.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 200)
           : 'seat unavailable',
     }))
-    .then((v) => ({
-      ...v,
-      durationMs: v.durationMs ?? Math.max(0, Math.round(performance.now() - t0)),
-    }))
+    .then((v) => ({ ...v, durationMs: v.durationMs ?? Math.max(0, Math.round(performance.now() - t0)) }))
     .finally(() => {
       if (timer) clearTimeout(timer);
     });
@@ -245,7 +238,6 @@ export interface StoreApi extends ChatHistoryApi {
   setModule?(id: string, on: boolean): Promise<import('./modules.ts').ModuleRow[]>;
   /** Regrant MCP tools whose description changed since their grant, keeping effect and EVA. */
   regrantTools?(): Promise<import('./tools-regrant.ts').RegrantResult>;
-  /** F-147: the coordinator's live index, read through its granted MCP read tools. */
   /** F-131-T01: the saved quick commands, each marked available or why not. */
   quickCommands?(): Promise<import('./quick-command-run.ts').QuickCommandView[]>;
   /** F-131-T01: replace the list; a new or changed command must be a granted read that can run now. */
@@ -487,6 +479,8 @@ export interface StoreApi extends ChatHistoryApi {
   doctor(): object | Promise<object>;
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
+  /** F-142-T04: of these requests or cards, those whose words stay on this computer (src/kept-here.ts). */
+  keptHere: import('./kept-asks.ts').AsksKept;
   approvals(limit?: number, offset?: number): Approval[] | Promise<Approval[]>;
   /** F-249-T03: cards held in quiet hours: their time counts from when these end. */
   holdApprovals?(ids: string[]): void | Promise<void>;

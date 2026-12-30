@@ -13,7 +13,7 @@ import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { PlanCards } from './plan-cards.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
-import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
+import { Store, settledOutcome } from './store.ts';
 import { decideCard } from './decide-card.ts';
 import {
   forgetOpenTerminal,
@@ -42,6 +42,7 @@ import { readConfig, readScrolls } from './config.ts';
 import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
 import { factKey } from './memory.ts';
+import { openRequest } from './kept-here.ts';
 import { readConversation } from './conversation-reads.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
@@ -440,6 +441,8 @@ process.on('message', (value: unknown) => {
         return store.expiredApprovals(params.since as string);
       case 'approvals.pendingIds':
         return store.pendingApprovalIds(params.ids as string[]);
+      case 'sorties.kept':
+        return store.keptHere(params.ids as string[], params.to as 'telegram' | undefined);
       case 'approvals.hold':
         return store.holdApprovals(params.ids as string[]);
       case 'approvals.pending':
@@ -505,17 +508,7 @@ process.on('message', (value: unknown) => {
       case 'watch.finish':
         return store.watchFinish(params.sortieId as string, params.status as 'done' | 'failed', params.reply as string);
       case 'sorties.open':
-        return store.ledger.openSortie(
-          params.source === 'misato'
-            ? MISATO_SOURCE
-            : params.source === 'instrumentality'
-              ? 'instrumentality'
-              : params.source === 'marduk'
-                ? 'marduk'
-                : OWNER_SOURCE,
-          params.title as string,
-          'trusted',
-        );
+        return openRequest(store.ledger, params as { title: string; source?: string; from?: string[] });
       case 'sorties.finish': {
         const id = params.sortieId as string;
         if (params.reply && store.sortie(id)?.status !== 'revoked')
@@ -641,8 +634,7 @@ process.on('message', (value: unknown) => {
         store.assertWorkerAuthority(params.owner as string, params.key as string, params.ownerKey as string);
         return store.cancelWorker(params.owner as string, params.id as string, params.reason as string, 'coordinator');
       case 'worker.finish':
-        store.workerJobs.finish(params.lease as unknown as WorkerLease, params.result);
-        return true;
+        return store.workerJobs.finish(params.lease as unknown as WorkerLease, params.result);
       case 'kaji.add': {
         const r = registry();
         let added = 0;

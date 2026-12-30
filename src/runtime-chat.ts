@@ -41,13 +41,13 @@ import {
   type PrinterControl,
 } from './printer-control.ts';
 import { isPrinterStatusAsk } from './printer-status.ts';
-import { withPictures, pictureTurn, routeAfterWait, type PictureTurnHost } from './picture-turn.ts';
+import { keptBy, withPictures, pictureTurn, routeAfterWait, type PictureTurnHost } from './picture-turn.ts';
 import type { PausedPrinter } from './store-sorties.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
 import { RpcFault } from './rpc.ts';
 import type { ChatReply, LogVerbosity } from './runtime-api.ts';
-import { askedWhy, explainRecord } from './why.ts';
+import { askedWhy, explainRecord, namedIn } from './why.ts';
 import type { StepTokens } from './run-trace.ts';
 
 export interface RuntimeChatHost extends PictureTurnHost {
@@ -266,6 +266,7 @@ export class RuntimeChat {
       const it = requestLanguage(message, [], ownerLanguage(this.host.home)) === 'it';
       const lang: 'en' | 'it' = it ? 'it' : 'en';
       let reply: string;
+      let read: string[] = [];
       if (command.name === 'status') {
         let bases: StatusBase[] = await this.host.bases();
         if (!bases.length) {
@@ -326,6 +327,7 @@ export class RuntimeChat {
           const found = (await this.host.nervous.call('sorties.explain', { ref })) as Parameters<
             typeof explainRecord
           >[0];
+          read = namedIn(found);
           reply = explainRecord(
             found,
             ref,
@@ -372,6 +374,7 @@ export class RuntimeChat {
             sortieId: '',
             reply,
             confirmSpear: { sortieId: target.id, ref, goal: target.title },
+            about: [target.id],
             steps: [],
             waiting: [],
           };
@@ -382,10 +385,7 @@ export class RuntimeChat {
           const key = conversation ?? 'cli';
           this.logLevels.set(key, level);
           await this.host.nervous
-            .call('sorties.open', {
-              source: 'owner',
-              title: `Log verbosity set to ${level} (${key})`,
-            })
+            .call('sorties.open', { source: 'owner', title: `Log verbosity set to ${level} (${key})` })
             .then((id) =>
               this.host.nervous.call('sorties.finish', {
                 sortieId: id,
@@ -414,7 +414,7 @@ export class RuntimeChat {
           (command.name === 'unknown' ? (it ? 'Comando non supportato.\n' : 'Unknown command.\n') : '') +
           helpText(lang);
       }
-      return { command: true, sortieId: '', reply, steps: [], waiting: [] };
+      return { command: true, sortieId: '', reply, ...(read.length ? { about: read } : {}), steps: [], waiting: [] };
     }
     // F-083-T06 / F-083-T07: a cooking session answers from the saved recipe and manages session timers; with no session or no such recipe, it is chat.
     const packsConfig = this.host.home ? readConfig(this.host.home).packs : undefined;
@@ -529,8 +529,8 @@ export class RuntimeChat {
     const found = ref
       ? ((await this.host.nervous.call('sorties.explain', { ref })) as Parameters<typeof explainRecord>[0])
       : undefined;
-    // The record repeats what that request keeps here.
-    const recorded = found?.found === 'one' ? await this.clarificationHistory(found.record.id) : undefined;
+    // The record repeats what those requests keep here.
+    const recorded = found ? await keptBy(this.host.nervous, namedIn(found)) : undefined;
     let contextErrorNoted = false;
     const noteContextError = async (id: string) => {
       if (!contextError || !conversation || contextErrorNoted) return;
@@ -542,7 +542,8 @@ export class RuntimeChat {
       ...(about ? { about } : {}),
       ...(stop?.route ? { route: stop.route } : {}),
       ...pictures,
-      ...(recorded?.kept ? { route: 'local', kept: recorded.kept } : {}),
+      ...recorded,
+      ...(pictures && recorded ? { of: [...pictures.of, ...recorded.of] } : {}),
     };
     const asked = { text: message, ...(conversation ? { conversation } : {}), ...kept };
     let forwarded: string | undefined;
@@ -701,7 +702,6 @@ export class RuntimeChat {
       conversation: request?.kind === 'misato.request' ? request.payload.conversation : undefined,
       original,
       route: await routeAfterWait(this.host, events),
-      kept: request?.kind === 'misato.request' ? request.payload.kept : undefined,
       /** All the owner wrote here before the current answer, whole and without the page: `context` holds less. */
       said: [original, ...events.flatMap((e) => (e.kind === 'misato.answered' ? [e.payload.text] : [])).slice(0, -1)],
     };

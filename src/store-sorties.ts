@@ -1,5 +1,6 @@
 import { markKept } from './kept-requests.ts';
 import { keptOf } from './ledger-approvals.ts';
+import { keepWith, keptHere } from './kept-here.ts';
 import { leftPrint, printEnded, type DecideOptions } from './approved-print.ts';
 import { firstOf, oneLine } from './outside-text.ts';
 import { checkActionAgain, checkSendAgain, sendableAgain } from './sortie-retry.ts';
@@ -294,13 +295,12 @@ export class StoreSorties {
           (b) => b.baseId.toLowerCase() === target.toLowerCase() || b.name.toLowerCase() === target.toLowerCase(),
         )
       : bases;
-    return {
-      health,
-      bases: filtered,
-      ...(target && !filtered.length ? { notFound: target } : {}),
-    };
+    return { health, bases: filtered, ...(target && !filtered.length ? { notFound: target } : {}) };
   }
 
+  keptHere(ids: string[], to?: 'telegram') {
+    return keptHere(this.host.db, ids, to);
+  }
   pendingApprovalIds(ids: string[]) {
     return this.host.ledger.pendingApprovalIds(ids);
   }
@@ -896,10 +896,7 @@ export class StoreSorties {
             sortieId,
             {
               ...proposal,
-              args: {
-                text: cleanText,
-                ...(suggested && suggested !== cleanText ? { suggestedText: suggested } : {}),
-              },
+              args: { text: cleanText, ...(suggested && suggested !== cleanText ? { suggestedText: suggested } : {}) },
             },
             new Date(),
             approvalUntil,
@@ -1259,7 +1256,9 @@ export class StoreSorties {
           }
         }),
       });
-      raw = markKept(tool, raw, (id) => keptOf(this.host.db, id));
+      const read: string[] = [];
+      raw = markKept(tool, raw, (id) => keptOf(this.host.db, id, read));
+      keepWith(this.host.ledger, sortieId, read);
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
     }
@@ -1422,6 +1421,7 @@ export class StoreSorties {
       const { title, trust, tool, attempt, repeat } = this.failedAction(sortieId)!;
       const id = this.host.ledger.openSortie(OWNER_SOURCE, title, trust);
       this.host.ledger.retried(id, { of: sortieId, attempt, repeat });
+      keepWith(this.host.ledger, id, [sortieId]);
       const known = repeat
         ? `NERV does not know whether ${tool} took effect the first time: check before you approve.`
         : `${tool} only reads, so the first try changed nothing.`;

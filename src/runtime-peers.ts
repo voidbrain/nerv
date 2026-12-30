@@ -365,7 +365,7 @@ export class RuntimePeers {
     if ('settled' in result) return { refused: result.refused };
     if ('approvalId' in result && result.approvalId) return result;
     try {
-      await this.host.nervous.call('worker.finish', { lease, result: result as Record<string, unknown> });
+      return await this.host.nervous.call('worker.finish', { lease, result: result as Record<string, unknown> });
     } catch {
       const uncertain = {
         outcome: 'uncertain',
@@ -375,6 +375,5 @@ export class RuntimePeers {
       await this.host.nervous.call('worker.finish', { lease, result: uncertain });
       return uncertain;
     }
-    return result;
   }
 }

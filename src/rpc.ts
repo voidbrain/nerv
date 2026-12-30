@@ -161,6 +161,7 @@ export const communicationGraph = [
       'inbox.page',
       'approvals.pending',
       'approvals.pendingIds',
+      'sorties.kept',
       'approvals.hold',
       'approvals.expired',
       'approvals.decide',

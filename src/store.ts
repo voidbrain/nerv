@@ -1530,6 +1530,7 @@ export class Store {
       watch: this.watch,
       decideCore: (id, decision, source, options) => this.sortiesController.decideCore(id, decision, source, options),
       verifyWatchOutboxAuthority: (sortieId) => this.watchController.verifyWatchOutboxAuthority(sortieId),
+      queueNotice: (id, sortieId, message) => this.watchController.queueNotice(id, sortieId, message),
     }));
   }
   queueRemote(
@@ -1697,6 +1698,9 @@ export class Store {
   }
   agencyStatus(target?: string, live?: AgencySnapshot) {
     return this.sortiesController.agencyStatus(target, live);
+  }
+  keptHere(ids: string[], to?: 'telegram') {
+    return this.sortiesController.keptHere(ids, to);
   }
   pendingApprovalIds(ids: string[]) {
     return this.sortiesController.pendingApprovalIds(ids);
@@ -2133,14 +2137,12 @@ export class Store {
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, in this database. */
   workshopViews(): WorkshopViewStore {
-    this.workshopViewStore ??= new WorkshopViewStore(this.db);
-    return this.workshopViewStore;
+    return (this.workshopViewStore ??= new WorkshopViewStore(this.db));
   }
   private sshHostStore?: SshHostStore;
   /** F-174-T24: the saved SSH hosts, in this database. */
   sshHosts(): SshHostStore {
-    this.sshHostStore ??= new SshHostStore(this.db);
-    return this.sshHostStore;
+    return (this.sshHostStore ??= new SshHostStore(this.db));
   }
   private outsideAgentStore?: OutsideAgents;
   /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
@@ -2150,8 +2152,7 @@ export class Store {
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
   queues(): QueueStore {
-    this.queueStore ??= new QueueStore(this.db, () => this.baseId());
-    return this.queueStore;
+    return (this.queueStore ??= new QueueStore(this.db, () => this.baseId()));
   }
   /** F-268-T03: this base's id; null where none is configured (a test's bare store). */
   private baseId(): string | null {
@@ -2547,55 +2548,46 @@ export class Store {
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, in this database. */
   indexCache(): LiveIndexCache {
-    this.indexCacheStore ??= new LiveIndexCache(this.db);
-    return this.indexCacheStore;
+    return (this.indexCacheStore ??= new LiveIndexCache(this.db));
   }
   /** F-164: the Workshop's order draft, in this database. */
   orderDrafts(): OrderDraftStore {
-    this.orderDraftStore ??= new OrderDraftStore(this.db);
-    return this.orderDraftStore;
+    return (this.orderDraftStore ??= new OrderDraftStore(this.db));
   }
   private positionsDraftStore?: PositionsDraftStore;
   /** F-164-T26: the Workshop's positions draft, in this database. */
   positionsDrafts(): PositionsDraftStore {
-    this.positionsDraftStore ??= new PositionsDraftStore(this.db);
-    return this.positionsDraftStore;
+    return (this.positionsDraftStore ??= new PositionsDraftStore(this.db));
   }
   private stepNoteStore?: StepNoteStore;
   /** F-169-T02: the owner's notes on steps, in this database. */
   stepNotes(): StepNoteStore {
-    this.stepNoteStore ??= new StepNoteStore(this.db);
-    return this.stepNoteStore;
+    return (this.stepNoteStore ??= new StepNoteStore(this.db));
   }
   private gapDecisionStore?: GapDecisionStore;
   /** F-166-T17: the owner's decisions on Gap review proposals, in this database. */
   gapDecisions(): GapDecisionStore {
-    this.gapDecisionStore ??= new GapDecisionStore(this.db);
-    return this.gapDecisionStore;
+    return (this.gapDecisionStore ??= new GapDecisionStore(this.db));
   }
   private findingDecisionStore?: FindingDecisionStore;
   /** F-166-T18: the owner's decisions on review findings, in this database. */
   findingDecisions(): FindingDecisionStore {
-    this.findingDecisionStore ??= new FindingDecisionStore(this.db);
-    return this.findingDecisionStore;
+    return (this.findingDecisionStore ??= new FindingDecisionStore(this.db));
   }
   private forecastSettingsStore?: ForecastSettingsStore;
   /** F-170-T10: the forecast settings the owner saved, in this database. */
   forecastSettings(): ForecastSettingsStore {
-    this.forecastSettingsStore ??= new ForecastSettingsStore(this.db);
-    return this.forecastSettingsStore;
+    return (this.forecastSettingsStore ??= new ForecastSettingsStore(this.db));
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, in this database. */
   baselines(): BaselineStore {
-    this.baselineStore ??= new BaselineStore(this.db);
-    return this.baselineStore;
+    return (this.baselineStore ??= new BaselineStore(this.db));
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, in this database. */
   reviewMarks(): ReviewMarkStore {
-    this.reviewMarkStore ??= new ReviewMarkStore(this.db);
-    return this.reviewMarkStore;
+    return (this.reviewMarkStore ??= new ReviewMarkStore(this.db));
   }
   close() {
     this.landerValue?.stop();

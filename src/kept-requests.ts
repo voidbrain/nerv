@@ -1,9 +1,9 @@
 /**
  * F-011-T20: Misato's own lists of requests and approvals name what was asked. The entries of a request sent as Local, or
- * asked or answered by another base, are marked where the list is made; a cloud model then reads the entry without words.
+ * about a picture, or asked or answered by another base, are marked where the list is made; a cloud model then reads the entry without words.
  * No imports: the dashboard's build reads this too.
  */
-export type Kept = 'local' | 'peer';
+export type Kept = 'local' | 'peer' | 'picture';
 type Entry = Record<string, unknown> & { kept?: Kept };
 
 const LISTS = ['sorties.explain', 'approvals.list'];
@@ -42,6 +42,10 @@ export function markKept(tool: string, result: unknown, keptOf: (id: string) => 
     return kept ? { ...entry, kept } : entry;
   });
 }
+
+/** Whether a step shows an entry about a picture. */
+export const showsPicture = (step: { result?: unknown }): boolean =>
+  !!JSON.stringify(step.result)?.includes('"kept":"picture"');
 
 /** A step as a cloud model reads it. */
 export function withoutKept<S extends { tool?: string; result?: unknown }>(step: S): S {

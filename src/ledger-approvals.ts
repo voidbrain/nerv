@@ -1,3 +1,4 @@
+import { isKept } from './kept-here.ts';
 import type { Kept } from './kept-requests.ts';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -51,14 +52,16 @@ export const NOT_TAKEN_BACK =
 
 /** F-011-T20: the owner named Local for this sortie's request, or first with an answer in it; or a list it read shows one. */
 export const AS_LOCAL =
-  "SELECT 1 FROM events WHERE sortie_id=? AND ((kind IN ('misato.request','misato.answered') AND json_extract(payload,'$.route')='local') OR (kind='action.done' AND payload LIKE '%\"kept\":\"local\"%')) LIMIT 1";
+  "SELECT 1 FROM events WHERE sortie_id=? AND ((kind IN ('misato.request','misato.answered','sortie.kept') AND json_extract(payload,'$.route')='local') OR (kind='action.done' AND payload LIKE '%\"kept\":\"local\"%')) LIMIT 1";
 /** F-154-T08: another base asked this sortie's request, or its answer, its result or its chat is in it. */
 export const FROM_PEER =
   "SELECT 1 FROM events WHERE sortie_id=? AND (kind IN ('kaji.forwarded','kaji.answered','kaji.result') OR (kind='misato.request' AND json_extract(payload,'$.conversation') LIKE 'kaji:%') OR (kind='action.done' AND (json_extract(payload,'$.tool')='fleet.chat' OR payload LIKE '%\"kept\":\"peer\"%'))) LIMIT 1";
-/** F-011-T20: whether the words of the request whose id starts so are not for a cloud model. */
-export function keptOf(db: DatabaseSync, id: string): Kept | undefined {
+/** F-011-T20: whether the words of the request whose id starts so are not for a cloud model; `read` gets their ids. */
+export function keptOf(db: DatabaseSync, id: string, read: string[] = []): Kept | undefined {
   if (!/^[0-9a-f-]{8,36}$/.test(id)) return undefined;
   const rows = db.prepare('SELECT id FROM sorties WHERE id LIKE ?').all(id + '%') as { id: string }[];
+  read.push(...rows.map((r) => r.id));
+  if (rows.some((r) => isKept(db, r.id))) return 'picture';
   if (rows.some((r) => db.prepare(AS_LOCAL).get(r.id))) return 'local';
   return rows.some((r) => db.prepare(FROM_PEER).get(r.id)) ? 'peer' : undefined;
 }

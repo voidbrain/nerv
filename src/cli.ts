@@ -174,7 +174,6 @@ function baseFlags(list: string[]): Base | undefined {
   if (!id || !name) throw new Error('Give both --base ID and --name "Name".');
   return { id: id.toUpperCase(), name };
 }
-/** A secret typed without echo (or one line from stdin with --passphrase-stdin, for scripts and tests). Never from argv or env. */
 /** After a change: the running service re-reads its models in place; when it is not running, the change waits for its start. */
 async function reloadIfRunning(homeDir: string, port: number): Promise<string> {
   const response = await fetch(`http://127.0.0.1:${port}/api/models/reload`, {
@@ -1279,6 +1278,7 @@ try {
                 runtime.chat(message, conversation, about ? { about } : undefined),
               sortie: (sortieId) => runtime.sortie(sortieId),
               events: (sortieId, after, limit) => runtime.events(sortieId, after, limit),
+              kept: (ids) => runtime.keptHere(ids),
             }),
             onPendingApprovals: (ids) => runtime.pendingApprovalIds(ids),
             // Dispatch, on the main base: a request asked on another base, with its own conversation per base and channel.

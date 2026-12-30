@@ -1,6 +1,6 @@
 import { STAYS_HERE } from './chosen-route.ts';
 import { MODEL_OPERATIONS } from './rpc-model-schemas.ts';
-import { readKeptPicture } from './picture-turn.ts';
+import { modelsPrint, readKeptPicture } from './picture-turn.ts';
 import { ClaudeSubscription } from './claude-subscription.ts';
 import { subscriptionSeat } from './subscription-route.ts';
 import type { MisatoRoute } from './misato-routes.ts';
@@ -311,6 +311,7 @@ process.on('message', (value: unknown) => {
           role: 'brain',
           pid: process.pid,
           models: configError ? { error: configError } : describe(models, !!key),
+          loaded: modelsPrint(models),
           routes: watch.snapshot(),
           firstToken: firstTokens.summary(),
           agentLoop: 'not implemented',

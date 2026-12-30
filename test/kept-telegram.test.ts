@@ -65,16 +65,25 @@ test('an answer, a stop and a decision there do not repeat it', async (t) => {
   await b.tap(`a:${card}`);
   assert.ok(!b.said.join('\n').includes(CODE), b.said.join('\n'));
   assert.ok(b.said.includes(ANSWER) && b.said.includes('Approved.'));
-  assert.ok(b.said.some((s) => s.includes(`S-${id.slice(0, 4).toUpperCase()}`)), 'it says which one it would stop');
+  assert.ok(
+    b.said.some((s) => s.includes(`S-${id.slice(0, 4).toUpperCase()}`)),
+    'it says which one it would stop',
+  );
 });
 
 test('the main base is given no more to show on its own Telegram', async (t) => {
   const { store, home } = keptStore(t);
   const relayed: { text: string; cards: object[] }[] = [];
-  const b = telegram(t, store, home, {}, {
-    quiet: async () => true,
-    relay: async (text, cards) => (relayed.push({ text, cards }), true),
-  });
+  const b = telegram(
+    t,
+    store,
+    home,
+    {},
+    {
+      quiet: async () => true,
+      relay: async (text, cards) => (relayed.push({ text, cards }), true),
+    },
+  );
   waitingCard(store, asked(store, CODE, true), CODE);
   await b.channel.start(60_000);
   await b.followUp({ sortieId: asked(store, CODE, true), reply: `Dice ${CODE}.` });

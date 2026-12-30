@@ -91,6 +91,8 @@ export interface EventPayloads {
     route?: string;
     /** F-142-T04: its answer comes from a picture the owner gave, here or in an earlier request. */
     kept?: 'picture';
+    /** The marked requests it knows, when it has no picture of its own. */
+    of?: string[];
     picture?: { id: string; sha256?: string };
   };
   /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
@@ -187,6 +189,8 @@ export interface EventPayloads {
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
+  /** F-142-T04: this sortie was made from these marked requests, or has read them (src/kept-here.ts). */
+  'sortie.kept': { kept: 'picture'; route: 'local'; of: string[] };
   /** F-216-T11: the owner's press that started this coding job without a card, and why it started none. */
   'owner.press': { press: string; from: 'dashboard' | 'phone' };
   'owner.press_refused': { reason: string };
@@ -251,6 +255,7 @@ export const EVENT_KINDS = [
   'file.save',
   'sortie.done',
   'sortie.retried',
+  'sortie.kept',
   'owner.press',
   'owner.press_refused',
   'sortie.failed',

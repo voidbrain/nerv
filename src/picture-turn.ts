@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ChatStop } from './chat-options.ts';
 import { openedFor, spearedReply } from './chat-options.ts';
 import { ChatPictures } from './chat-pictures.ts';
@@ -5,8 +6,11 @@ import { cutText } from './chat-secrets.ts';
 import { keptRoute, PICTURE_MOVED } from './chosen-route.ts';
 import { ownerLanguage, readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
+import { keptOf, repliedFrom } from './kept-asks.ts';
+import { NOT_SHOWN, showsPicture, withoutKept } from './kept-requests.ts';
 import type { Lang } from './lang.ts';
-import { requestLanguage, type Turn } from './misato.ts';
+import { requestLanguage, type Step, type Turn } from './misato.ts';
+import { isMisatoRoute } from './misato-routes.ts';
 import { forRole, type Ask, type Models, type Reply } from './model.ts';
 import { detectOllama, ollamaUrlOf } from './model-setup.ts';
 import { runsElsewhere } from './picture-guard.ts';
@@ -27,6 +31,7 @@ export interface PictureTurnHost {
   readonly home?: string;
   readonly pictures?: ChatPictures;
   pilots?(): Pilot[];
+  readonly brain?: ProcessClient;
   /** The brain's `misato.picture`. */
   askPicture?(params: { sortieId: string; picture: string; question: string; language: Lang }): Promise<unknown>;
 }
@@ -95,10 +100,17 @@ export async function readKeptPicture(
   return readPicture({ picture: kept.bytes, question, language }, models, run);
 }
 
+/** The model settings as one short text: whether the ones in use are the ones in the file. */
+export const modelsPrint = (models: Models): string =>
+  createHash('sha256').update(JSON.stringify(models)).digest('hex');
+
 /** Whether each model that a request kept here may ask runs on this computer. What cannot be told counts as a no. */
 export async function modelsHere(host: PictureTurnHost): Promise<boolean> {
   try {
     const models = host.home ? readConfig(host.home).models : {};
+    // Settings that were changed and not loaded: what the brain asks is not what the file says.
+    if (((await host.brain!.call('runtime.ping', {}, 2000)) as { loaded?: string }).loaded !== modelsPrint(models))
+      return false;
     const roles = (['misato', 'consultant', 'casper'] as const).map((role) => forRole(models, role).local?.model);
     const pilots = (host.pilots?.() ?? []).map((p) => p.model || models.local?.model);
     const installed = await detectOllama(ollamaUrlOf(models));
@@ -111,6 +123,32 @@ export async function modelsHere(host: PictureTurnHost): Promise<boolean> {
   }
 }
 
+type KeptRoute = { route: 'local'; kept: 'picture'; of: string[] };
+const KEPT = { route: 'local', kept: 'picture' } as const;
+/** The mark of a request that repeats what these say, when one of them has it. */
+export async function keptBy(nervous: ProcessClient, ids: string[]): Promise<KeptRoute | undefined> {
+  const of = await keptOf((asked) => nervous.call('sorties.kept', { ids: asked }) as Promise<string[]>, ids);
+  return of.length ? { ...KEPT, of } : undefined;
+}
+
+/**
+ * A step as the request may go on with it, and by which route. The store has marked a request that read one about a
+ * picture: its planner here reads the words and stays here; any other gets the step without them.
+ */
+export async function pictureRead(
+  host: PictureTurnHost,
+  sortieId: string,
+  step: Step,
+  route: string | undefined,
+): Promise<{ step: Step; route: string | undefined }> {
+  const script = step.tool === 'script.plan' && step.result !== undefined;
+  if (!showsPicture(step) && !(script && (await keptBy(host.nervous, [sortieId])))) return { step, route };
+  const models = host.home ? readConfig(host.home).models : {};
+  const planned = plannedOn(models, isMisatoRoute(route) ? { route } : {});
+  if (planned.route !== 'cloud' && (await modelsHere(host))) return { step, route: 'local' };
+  return { step: script ? { ...step, result: NOT_SHOWN } : withoutKept(step), route };
+}
+
 /**
  * What a request may know of earlier pictures, by who plans it. A cloud route is not told of them at all, nor is anyone
  * here whose words go back to it, such as the judge of an action. A model here is told, when every model that may read
@@ -121,12 +159,13 @@ export async function withPictures(
   host: PictureTurnHost,
   context: Turn[],
   stop: ChatStop | undefined,
-): Promise<{ context: Turn[]; kept?: { route: 'local'; kept: 'picture' } }> {
+): Promise<{ context: Turn[]; kept?: KeptRoute }> {
   if (!context.some((t) => t.picture)) return { context };
   const models = host.home ? readConfig(host.home).models : {};
   const { route } = plannedOn(models, stop?.route ? { route: stop.route } : {});
   if (route === 'cloud' || !(await modelsHere(host))) return { context: context.filter((t) => !t.picture) };
-  return { context, kept: { route: 'local', kept: 'picture' } };
+  const of = context.flatMap((t) => (t.picture && t.source ? [t.source] : []));
+  return { context, kept: { ...KEPT, of } };
 }
 
 /**
@@ -134,16 +173,12 @@ export async function withPictures(
  * this computer. When the record cannot be read it counts as marked.
  */
 export async function pictureMarked(nervous: ProcessClient, reply: ChatReply): Promise<ChatReply & { picture?: true }> {
-  if (!reply.sortieId) return reply;
-  const marked = await nervous.call('misato.said', { sortieId: reply.sortieId, after: 0 }).then(
-    (events) => (events as SortieEvent[]).some((e) => e.kind === 'misato.request' && e.payload.kept),
-    () => true,
-  );
-  return marked ? { ...reply, picture: true } : reply;
+  return (await keptBy(nervous, repliedFrom(reply))) ? { ...reply, picture: true } : reply;
 }
 
 /** The route of a request that goes on after a wait: one that knows a picture goes on only with the models here. */
-export const routeAfterWait = async (host: PictureTurnHost, events: SortieEvent[]): Promise<string | undefined> =>
-  events.some((e) => e.kind === 'misato.request' && e.payload.kept) && !(await modelsHere(host))
-    ? PICTURE_MOVED
-    : keptRoute(events);
+export async function routeAfterWait(host: PictureTurnHost, events: SortieEvent[]): Promise<string | undefined> {
+  const read = events.some((e) => e.kind === 'misato.step' && showsPicture(e.payload.step));
+  if (!read && !events.some((e) => e.kind === 'misato.request' && e.payload.kept)) return keptRoute(events);
+  return (await modelsHere(host)) ? 'local' : PICTURE_MOVED;
+}

@@ -64,3 +64,14 @@ export const misatoPicture = {
   },
   additionalProperties: false,
 } as const;
+
+/** F-142-T04: `sorties.kept`, the question before the words of these requests, or of their cards, leave. */
+export const KEPT_SCHEMA = {
+  type: 'object',
+  required: ['ids'],
+  properties: {
+    ids: { type: 'array', maxItems: 200, items: { type: 'string', minLength: 1, maxLength: 100 } },
+    to: { enum: ['telegram'] },
+  },
+  additionalProperties: false,
+} as const;
