@@ -172,7 +172,7 @@ test('a Markdown file made to be slow is drawn in no time', () => {
 });
 
 test('a link of Markdown whose words are another address says where it leads', () => {
-  const drawn = (text: string) => renderMarkdown(text).replace(/<[^>]*>/g, '');
+  const drawn = (text: string) => renderMarkdown(text).replace(/<\/?(?:p|a|strong|em|code)(?: [^<>]*)?>/g, '');
   assert.equal(
     drawn('[https://bank.example/in](https://away.example/x)'),
     'https://bank.example/in (https://away.example)',

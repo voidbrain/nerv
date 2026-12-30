@@ -23,7 +23,7 @@ const plainWords = (said: string): boolean =>
 function leads(words: string, href: string): string {
   const url = /^(?:https?:|[\\/]{2})/i.test(href) ? URL.parse(unescaped(href), 'https://nerv.invalid') : null;
   if (!url) return '';
-  const said = unescaped(words.replace(/<[^>]*>/g, ''))
+  const said = unescaped(words.replace(/<\/?(?:code|strong|em)>/g, ''))
     .trim()
     .toLowerCase();
   const start = [url.origin, url.host].find((x) => said.startsWith(x));

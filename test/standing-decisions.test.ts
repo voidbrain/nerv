@@ -26,7 +26,8 @@ function problems(page: string, stepStatus: Status = status): string[] {
     if (!/^20\d\d-\d\d-\d\d$/.test(date)) out.push(`${name}: no date`);
     if (!reaches) out.push(`${name}: it does not say how far it reaches`);
     const files = [...by.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-    const steps = [...by.matchAll(/\b[FB]-\d{3}-T\d{2}\b/g)].map((m) => m[0]);
+    // A step of another project (project-harness:F-173-T46) cannot be read here, so it does not count as what enforces it.
+    const steps = [...by.matchAll(/(?<![\w-]:)\b[FB]-\d{3}-T\d{2}\b/g)].map((m) => m[0]);
     for (const f of files) if (!existsSync(new URL(f, root))) out.push(`${name}: ${f} does not exist`);
     for (const s of steps) if (stepStatus(s) === null) out.push(`${name}: ${s} is not in the backlog`);
     if (!files.length && !steps.some((s) => !CLOSED.includes(stepStatus(s) ?? 'closed')))
@@ -48,6 +49,8 @@ test('a decision with nothing behind it, a file that is gone and a finished step
   assert.match(say(line('')), /nothing enforces it/);
   assert.match(say(line('F-001-T02')), /nothing enforces it/);
   assert.match(say(line('F-009-T09')), /not in the backlog/);
+  assert.equal(say(line('lamp-works:F-009-T09, F-001-T01')), '');
+  assert.match(say(line('lamp-works:F-009-T09')), /nothing enforces it/);
   assert.match(say(line('`test/no-such-lamp.test.ts`')), /does not exist/);
   assert.match(say(line('F-001-T01', 'once')), /no date/);
   assert.match(say(line('F-001-T01', '')), /no date/);
