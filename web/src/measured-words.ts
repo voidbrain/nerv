@@ -10,12 +10,18 @@ export const measuredWords = {
     tlFewSamples: 'troppo pochi passi misurati',
     tlNoSamples: 'ancora nessun passo misurato',
     tlWaitApart: 'le ore contano solo il lavoro; le date aggiungono l’attesa del rilascio',
+    ffDraftNoDate:
+      'Bozza salvata; di quanti giorni arriva prima non si sa: {why}. Conferma invia la proposta di riordino; Scarta torna all’ordine di prima.',
+    rvNoDayYet: 'ancora senza data',
   },
   en: {
     tlRatio: 'actual / estimated hours',
     tlFewSamples: 'too few measured steps',
     tlNoSamples: 'no samples yet',
     tlWaitApart: 'hours count the work only; dates add the wait to land',
+    ffDraftNoDate:
+      'Draft saved; how many days sooner is not known: {why}. Confirm sends the reorder proposal; Discard goes back to the order before.',
+    rvNoDayYet: 'no date yet',
   },
 };
 

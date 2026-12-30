@@ -97,3 +97,18 @@ export function positionsAfterBulk(positions: Positions, picked: readonly string
     parked: [...parked, ...picked],
   };
 }
+
+/** F-164-T13: the selection's bar: its steps, agent and owner hours, and the day it ends, or why no day is said. */
+export function selectionText(
+  s: ReturnType<typeof selectionTotals>,
+  t: Record<'wgPicked' | 'wgHours' | 'wgRecapOwner' | 'wgPickFinish', string>,
+  day: (at: number) => string,
+  noDate: string,
+): string {
+  return [
+    t.wgPicked.replace('{n}', String(s.steps)),
+    ...(s.agentHours ? [`${s.agentHours} ${t.wgHours}`] : []),
+    ...(s.ownerHours ? [t.wgRecapOwner.replace('{h}', String(s.ownerHours))] : []),
+    ...(s.finish === null ? [] : [noDate || t.wgPickFinish.replace('{d}', day(s.finish))]),
+  ].join(' · ');
+}

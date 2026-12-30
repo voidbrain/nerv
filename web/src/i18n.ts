@@ -1277,8 +1277,6 @@ export const messages = {
       'Propone un ordine che finisce prima l’obiettivo scelto: le catene più lunghe prima, mai un passo prima di un suo prerequisito. È una bozza: nulla cambia fino a Conferma.',
     ffDraft:
       'Bozza salvata: l’obiettivo arriva {days} giorni prima. Conferma invia la proposta di riordino; Scarta torna all’ordine di prima.',
-    ffDraftNoDate:
-      'Bozza salvata; di quanti giorni arriva prima non si sa: {why}. Conferma invia la proposta di riordino; Scarta torna all’ordine di prima.',
     ffPins: 'Fissa: {steps}.',
     ffNoPositions: 'Le posizioni non si leggono ora: riprova più tardi.',
     ffGains: 'Giorni guadagnati per area',
@@ -1605,7 +1603,6 @@ export const messages = {
     rvPoolAll: 'tutto il lavoro previsto',
     rvNoDayWaits: 'senza giorno: aspetta {queue}',
     rvNoDayHeld: 'senza giorno: in {queue}',
-    rvNoDayYet: 'ancora senza data',
     rvRunsIn: 'in corso in {queue}',
     rvMsArea: '{when} · area {name} completata',
     rvMsFeature: '{when} · {ref} completata',
@@ -3556,8 +3553,6 @@ export const messages = {
       'Proposes an order that ends the chosen goal soonest: the longest chains first, never a step before its prerequisite. It is a draft: nothing changes until Confirm.',
     ffDraft:
       'Draft saved: the goal lands {days} days sooner. Confirm sends the reorder proposal; Discard goes back to the order before.',
-    ffDraftNoDate:
-      'Draft saved; how many days sooner is not known: {why}. Confirm sends the reorder proposal; Discard goes back to the order before.',
     ffPins: 'Pins: {steps}.',
     ffNoPositions: 'The positions cannot be read now: try again later.',
     ffGains: 'Days gained per area',
@@ -3880,7 +3875,6 @@ export const messages = {
     rvPoolAll: 'all forecast work',
     rvNoDayWaits: 'no day: waits on {queue}',
     rvNoDayHeld: 'no day: in {queue}',
-    rvNoDayYet: 'no date yet',
     rvRunsIn: 'runs in {queue}',
     rvMsArea: '{when} · area {name} complete',
     rvMsFeature: '{when} · {ref} complete',

@@ -46,7 +46,6 @@ import {
   riverFind,
   riverPast,
   riverPlan,
-  riverCardLands,
   riverPool,
   riverTimes,
   knownWaitEnds,
@@ -97,7 +96,7 @@ import {
   waitsNote,
   waitsThrough,
 } from '../../src/river-reasons.ts';
-import { batchLanding, landingParts, stepPrLine, type BatchLanding } from '../../src/batch-landing.ts';
+import { batchLanding, landingParts, riverCardLands, stepPrLine, type BatchLanding } from '../../src/batch-landing.ts';
 import type { PrLanding, StepLanding } from '../../src/step-landing.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
@@ -122,6 +121,14 @@ import { QueueForm } from './queue-form.ts';
 import { onQueuesMoved, QueueHealthReading } from './queue-health.ts';
 import { jobText } from './queue-rows.ts';
 import { RunBlock } from './run-block.ts';
+import {
+  OPEN_CARDS_KEY,
+  OPEN_GROUPS_KEY,
+  PLAN_WIDE_KEY,
+  storedFlag,
+  storedOpenCards,
+  storedOpenGroups,
+} from './river-kept.ts';
 import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import {
@@ -151,49 +158,10 @@ import { expectedMerge, laneName, pastBand, riverTrain, trainId, trainPanelLabel
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
-/**
- * F-238-T07 (compact-1440.png): the cards opened on this device, batches by their label ("Q-01·14"), landers and trains
- * by their River id; every other card is compact.
- */
-const OPEN_CARDS_KEY = 'nerv.river.openCards';
 /** F-238-T04: how long the River waits for its first landing read, so that the landers have their place from the start. */
 const FIRST_READ_MS = 1000;
 /** The same for a later read, before the River says that its landers are old. */
 const SLOW_READ_MS = 5000;
-/** F-181-T26: the plan column widened on this device. */
-const PLAN_WIDE_KEY = 'nerv.river.planWide';
-/** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
-const OPEN_GROUPS_KEY = 'nerv.river.openGroups';
-
-/** F-181-T28: the open pool groups and milestones kept on this device; null before any fold, bx-river's default. */
-function storedOpenGroups(): string[] | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? 'null') as unknown;
-    return Array.isArray(v) ? v.filter((g): g is string => typeof g === 'string') : null;
-  } catch {
-    return null;
-  }
-}
-
-function storedOpenCards(): string[] {
-  try {
-    // The choices kept before the River opened compact: they said which cards were folded.
-    localStorage.removeItem('nerv.river.folded');
-    const v = JSON.parse(localStorage.getItem(OPEN_CARDS_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function storedFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === 'true';
-  } catch {
-    return false;
-  }
-}
-
 /** F-181-T07: a queue's latest batch as GET /api/live-index/queue-batches serves it. */
 interface ServedBatch extends ServedLane {
   /** F-185-T07: the freeze's note. */
