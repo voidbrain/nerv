@@ -32,7 +32,7 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       tab: 'Summary',
-      sections: ['Charts', 'Projects', 'Areas'],
+      sections: ['Charts', 'Projects', 'Rules', 'Areas'],
       queues: 'Queues in parallel',
       open: 'Open · Records by state',
       all: 'All (history) · Records by state',
@@ -45,7 +45,7 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       tab: 'Riepilogo',
-      sections: ['Grafici', 'Progetti', 'Aree'],
+      sections: ['Grafici', 'Progetti', 'Regole', 'Aree'],
       queues: 'Code in parallelo',
       open: 'Aperti · Schede per stato',
       all: 'Tutti (storico) · Schede per stato',
@@ -155,16 +155,16 @@ for (const [language, words] of /** @type {const} */ ([
               30000,
             );
             await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-            await until(`${sections}.length === 3`, 15000);
+            await until(`${sections}.length === 4`, 15000);
           };
           await open();
 
-          // Charts, Projects and Areas in that order, each a fold, open by default.
+          // Charts, Projects, Rules (F-256-T14) and Areas in that order, each a fold, open by default.
           assert.deepEqual(
             await evaluate(`${sections}.map((s) => s.querySelector('summary').textContent.trim())`),
             words.sections,
           );
-          for (const id of ['charts', 'projects', 'areas'])
+          for (const id of ['charts', 'projects', 'rules', 'areas'])
             assert.equal(await evaluate(`${details(id)}.open`), true, id);
           // The whole solution first in Projects, then the projects compared.
           await until(
@@ -178,7 +178,7 @@ for (const [language, words] of /** @type {const} */ ([
             'li-summary-solution,li-summary-projects',
           );
 
-          // The bar names the three sections and stays at the top while the tab scrolls.
+          // The bar names the four sections and stays at the top while the tab scrolls.
           const bar = `document.querySelector('[data-testid="sm-bar"]')`;
           assert.deepEqual(
             await evaluate(`[...${bar}.querySelectorAll('button')].map((b) => b.textContent.trim())`),
@@ -251,7 +251,7 @@ for (const [language, words] of /** @type {const} */ ([
           await until(`!!${details('areas')}`, 5000);
           assert.equal(await evaluate(`${details('areas')}.open`), false, 'the fold is kept');
           assert.equal(await evaluate(`${details('charts')}.open`), true);
-          await evaluate(`[...${bar}.querySelectorAll('button')][2].click()`);
+          await evaluate(`[...${bar}.querySelectorAll('button')][3].click()`);
           await until(`${details('areas')}.open`, 5000);
           await until(
             `document.querySelector('[data-testid="sm-sec-areas"]').getBoundingClientRect().top < window.innerHeight`,

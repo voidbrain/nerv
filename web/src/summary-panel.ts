@@ -17,7 +17,6 @@ import {
 import {
   BxDataTable,
   type TableActionItem,
-  type TableCell,
   type TableCellActionEvent,
   type TableColumn,
   type TableMarkState,
@@ -48,15 +47,15 @@ import {
 } from '../../src/live-index-charts.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import {
-  procedureCell,
   procedureColumns,
   projectProcedures,
-  versionMark,
+  projectTableCells,
   optInColumns,
   solutionGuide,
   type OptIn,
   reviewJob,
   summaryRows,
+  unreadCountCell,
   type Activity,
   type ActivityState,
   type SummaryRow,
@@ -84,7 +83,7 @@ import {
   openPrWork,
   type AreaForecast,
 } from '../../src/forecast.ts';
-import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { areaReadErrors, unreadAreaRows, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { sortAreas } from '../../src/area-sort.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
 import { coarseWhen, formatDate, type FormattedDate } from '../../src/dates.ts';
@@ -102,7 +101,9 @@ import { ownerLegend, ownerMarks } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { procedureColumn } from './procedure-icon.ts';
-import { sectionOpen, setSectionOpen } from './side-sections.ts';
+import { RulesMap } from './rules-map.ts';
+import { rulesTitle } from './rules-words.ts';
+import { setSectionOpen, SUMMARY_SECTIONS, summaryFolds, type SummarySection } from './side-sections.ts';
 import { SummaryToCheck } from './summary-to-check.ts';
 
 /**
@@ -119,9 +120,6 @@ const STATE_TONE: Record<WorkGraphNodeState, ChartTone> = {
   locked: 'info',
   done: 'ok',
 };
-
-type SummarySection = 'charts' | 'projects' | 'areas';
-const SECTION_KEYS = { charts: 'summaryCharts', projects: 'summaryProjects', areas: 'summaryAreas' } as const;
 
 export const underDialog = (html: string): string =>
   html.replace(/<(\/?)h([1-6])\b/g, (_, slash: string, n: string) => `<${slash}h${Math.min(6, Number(n) + 2)}`);
@@ -142,6 +140,7 @@ export const underDialog = (html: string): string =>
     BxStackedBarChart,
     BxSunburstChart,
     BxToggle,
+    RulesMap,
     SummaryToCheck,
   ],
   template: `
@@ -405,6 +404,8 @@ export const underDialog = (html: string): string =>
           }
         }
       </bx-disclosure>
+      <nerv-rules-map id="sm-sec-rules" class="sm-sec" data-testid="sm-sec-rules" [view]="view()" [repos]="repos()"
+        [open]="folds().rules" (openChange)="fold('rules', $event)" />
       @if (areaRows().length) {
         <bx-disclosure
           id="sm-sec-areas"
@@ -468,6 +469,9 @@ export const underDialog = (html: string): string =>
         @if (rowOf(row.id); as r) {
         <article class="project" data-testid="li-summary-project" [attr.data-repo]="r.repo">
           <h3 class="name">{{ r.emoji ? r.emoji + ' ' : '' }}{{ r.label }}</h3>
+          @if (r.readError) {
+            <p class="warn" data-testid="li-summary-read-error">{{ t().smCannotRead }}: {{ r.readError }}</p>
+          }
           @if (panelRows().get(r.repo)?.length) {
             <!-- Every procedure the project runs, in the columns' order; a click focuses its button (Safari does not),
                  so the result dialog returns focus there. -->
@@ -1253,15 +1257,18 @@ export class SummaryPanel {
     for (const n of this.nodes()) if (n.macroArea) macroOf.set(`${n.repo}:${n.area}`, n.macroArea);
     const words = this.macroWords();
     const colours = areaTokens(this.nodes());
-    const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>, refs: readonly string[]) => {
+    const readErrors = areaReadErrors(v);
+    const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>, refs: readonly string[], readError?: string) => {
       const from = a.start === null ? null : when(a.start, a.start);
       const to = a.end === null || a.endHigh === null ? null : when(a.end, a.endHigh);
       const least = a.atLeast ? t.wgAtLeast + ' ' : '';
+      // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
+      const verify = a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : '';
+      const done = `${a.done + a.implemented} / ${a.total}${verify}`;
       return {
-        // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
-        done: `${a.done + a.implemented} / ${a.total}${a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : ''}`,
-        percent: `${a.percent}%`,
-        hours: `${Math.round(a.hoursLeft * 10) / 10} h`,
+        done: unreadCountCell(done, readError, t.smCannotRead),
+        percent: unreadCountCell(`${a.percent}%`, readError, t.smCannotRead),
+        hours: unreadCountCell(`${Math.round(a.hoursLeft * 10) / 10} h`, readError, t.smCannotRead),
         // F-166-T41: the dates alone; the whole ones on hover and for screen readers.
         start: from ? { kind: 'text' as const, label: from.short, hint: from.full } : '–',
         end: to
@@ -1294,7 +1301,7 @@ export class SummaryPanel {
           label: a.title,
           colorToken: colours.get(a.ref.slice(a.repo.length + 1)) ?? '--muted',
         },
-        ...cells(a, [a.ref]),
+        ...cells(a, [a.ref], readErrors.get(a.repo)),
         // F-166-T40: the button's name says which area it opens (Bricks TableActionItem.name).
         open: {
           kind: 'actions' as const,
@@ -1310,21 +1317,24 @@ export class SummaryPanel {
       area: (a) => a.title,
     };
     const value = by ? values[by.column] : undefined;
-    const rows = value
-      ? sortAreas(fixed, value, down).map(areaRow)
-      : sortAreaGroups(groups, by?.column ?? null, down).flatMap((g) => [
-          {
-            id: 'macro:' + g.macro,
-            cells: {
-              order: '',
-              macro: macroWord(g.macro),
-              project: '',
-              area: t.smMacroAll,
-              ...cells(g.total, refsOf(g.areas)),
+    const rows = [
+      ...(value
+        ? sortAreas(fixed, value, down).map(areaRow)
+        : sortAreaGroups(groups, by?.column ?? null, down).flatMap((g) => [
+            {
+              id: 'macro:' + g.macro,
+              cells: {
+                order: '',
+                macro: macroWord(g.macro),
+                project: '',
+                area: t.smMacroAll,
+                ...cells(g.total, refsOf(g.areas), g.areas.map((a) => readErrors.get(a.repo)).find(Boolean)),
+              },
             },
-          },
-          ...g.areas.map(areaRow),
-        ]);
+            ...g.areas.map(areaRow),
+          ])),
+      ...unreadAreaRows(v, (repo) => repoMark(this.repos(), repo).name, t.smCannotRead),
+    ];
     // The table sorts by each row's place in this order (negated going down, so its own descending sort keeps it); the
     // Macro-area column it sorts by its words, each subtotal before its areas.
     return by && (value || by.column === 'order')
@@ -1549,20 +1559,17 @@ export class SummaryPanel {
   protected readonly shownSections = computed((): SummarySection[] => [
     ...(this.activeCharts() ? (['charts'] as const) : []),
     'projects',
+    'rules',
     ...(this.areaRows().length ? (['areas'] as const) : []),
   ]);
-  protected readonly folds = signal<Record<SummarySection, boolean>>({
-    charts: sectionOpen('summaryCharts'),
-    projects: sectionOpen('summaryProjects'),
-    areas: sectionOpen('summaryAreas'),
-  });
+  protected readonly folds = signal(summaryFolds());
   protected sectionName(s: SummarySection): string {
     const t = this.t();
-    return { charts: t.smCharts, projects: t.smProjects, areas: t.smAreas }[s];
+    return { charts: t.smCharts, projects: t.smProjects, rules: rulesTitle(this.language.lang()), areas: t.smAreas }[s];
   }
   protected fold(s: SummarySection, open: boolean): void {
     this.folds.update((f) => ({ ...f, [s]: open }));
-    setSectionOpen(SECTION_KEYS[s], open);
+    setSectionOpen(SUMMARY_SECTIONS[s], open);
   }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected jump(s: SummarySection): void {
@@ -1800,20 +1807,6 @@ export class SummaryPanel {
   private readonly procedures = computed(() => procedureColumns(this.rows()));
   protected readonly onlySome = computed(() => this.procedures().some((c) => !c.shared));
 
-  /**
-   * F-166-T25 (owner 2026-12-08: "✓ if last, ✗ if old, - if not used"): a version as a mark, the version itself on hover
-   * and for screen readers; "–" when the project does not use it, ? when the index does not say.
-   */
-  private versionCell(version: string | null | undefined, latest: string | null | undefined): TableCell {
-    const t = this.t();
-    const mark = versionMark(version, latest);
-    if (mark === 'unused') return '–';
-    if (mark === 'unknown')
-      return { kind: 'mark', state: 'unknown', label: version ?? t.smNotServed, hint: version ?? t.smNotServed };
-    const label = mark === 'latest' ? `${version} · ${t.smLatest}` : `${version} · ${t.smBehind} ${latest}`;
-    return { kind: 'mark', state: mark === 'latest' ? 'fine' : 'overdue', label, hint: label };
-  }
-
   /** A procedure's state in words with its last run: the day alone when fine, "never" when it never ran. */
   private stateText(state: ActivityState, last: string | null): string {
     const t = this.t();
@@ -1869,38 +1862,20 @@ export class SummaryPanel {
     return this.optHelps().get(k) ?? this.optName(k);
   }
 
-  protected readonly projectRows = computed((): TableRow[] =>
-    this.rows().map((r) => {
-      const cells: Record<string, TableCell> = {
-        project: { kind: 'icon', icon: r.emoji ?? r.label.charAt(0), name: r.label },
-        open: String(r.openSteps),
-        yours: String(r.ownerSteps),
-        runway: r.agentHours === null ? '–' : `${r.atLeast ? this.t().wgAtLeast + ' ' : ''}${r.agentHours} h`,
-        harness: this.versionCell(r.harnessVersion, r.latestHarness),
-        bricks: this.versionCell(r.bricksVersion, r.latestBricks),
-        audit: r.lastAudit ? this.day(r.lastAudit).short : this.t().smNever,
-      };
-      for (const c of this.procedures()) {
-        const cell = procedureCell(r, c.kind);
-        cells[`p:${c.kind}`] = cell
-          ? { kind: 'mark', state: SummaryPanel.mark(cell.state), label: this.stateText(cell.state, cell.last) }
-          : '–';
-      }
-      // F-166-T38: adopted ✓, turned off or not named •, ? when the index does not serve the opt-ins.
-      const t = this.t();
-      for (const k of optInColumns) {
-        const state = r.harnessOptIns?.[k];
-        cells[`o:${k}`] = !state
-          ? { kind: 'mark', state: 'unknown', label: t.smNotServed }
-          : state === 'on'
-            ? { kind: 'mark', state: 'fine', label: t.smOptInOn }
-            : { kind: 'mark', state: 'due', label: state === 'off' ? t.smOptInOff : t.smOptInAbsent };
-      }
+  protected readonly projectRows = computed((): TableRow[] => {
+    const t = this.t();
+    const fmt = {
+      day: (iso: string) => this.day(iso).short,
+      stateText: (state: ActivityState, last: string | null) => this.stateText(state, last),
+    };
+    return this.rows().map((r) => ({
+      id: r.repo,
+      cells: projectTableCells(r, this.procedures(), t, fmt),
       // The versions sort by their own words, not by the mark's glyph.
-      const sort = { harness: r.harnessVersion ?? '', bricks: r.bricksVersion ?? '' };
-      return { id: r.repo, cells, sort, expandable: true };
-    }),
-  );
+      sort: { harness: r.harnessVersion ?? '', bricks: r.bricksVersion ?? '' },
+      expandable: true,
+    }));
+  });
 
   /** F-166-T24: the project panel's table of procedures. */
   protected readonly panelColumns = computed((): TableColumn[] => {

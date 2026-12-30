@@ -175,6 +175,7 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
   for (const o of outside) md += `| ${cell(o.what)} | ${cell(o.affects)} | ${cell(o.noticed ?? 'nothing')} |\n`;
   if (!outside.length) md += '| (none listed) | | |\n';
   mkdirSync(dirname(fileURLToPath(page)), { recursive: true });
+  if (process.argv.includes('--check')) process.exit(existsSync(page) && readFileSync(page, 'utf8') === md ? 0 : 1);
   writeFileSync(page, md);
   console.log(
     `${fileURLToPath(page)}: ${rows.length} row(s), ${couplings.length} coupling(s), ${outside.length} outside`,

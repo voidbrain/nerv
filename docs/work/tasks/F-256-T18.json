@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T18",
+  "title": "An updater brings apps and services to the version on main",
+  "goal": "What runs on this Mac is what was built",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29, on the list of roles without anybody: \"approve all, implement all, enforce all\"",
+    "It uses the updates that exist (NERV's own, the apps', Coordinator's) and writes no second way",
+    "It knows for each app and service which commit runs and which one is on main with every check passed. Behind for more than a day is shown with its age",
+    "It updates by itself only what the owner allowed for that app, at a quiet moment: no terminal, agent or job is ended by it. What would end one waits and says so. An app whose update takes away its Open button is not updated by itself",
+    "After an update it looks: the page answers, the Summary has every project with its steps, the queues go on. If not, it goes back to the version before and says so",
+    "The permission per app is a setting of the owner and starts off; restarting a service that has no permission is asked",
+    "It is a duty in the table of roles (F-256-T15) with a check that it was done; not done in its time is a finding of the keeper",
+    "Failing tests first, on invented data"
+  ],
+  "dependsOn": [
+    "F-256-T12"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": [
+    {
+      "pr": 3067,
+      "note": "planned"
+    }
+  ]
+}
