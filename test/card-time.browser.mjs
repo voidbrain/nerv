@@ -13,6 +13,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 
 // B-221: on Linux axe cannot read the background behind a critical card's slack text (the time line overlaps it);
 // textContrast measures the card's text instead.
@@ -48,6 +49,7 @@ for (const [language, words] of /** @type {const} */ ([
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
+          ...measuredSteps('gamma-project'), // F-258-T13: a day needs five measured steps
           step('gamma-project:F-104-T12', { earliestStart: 16.5, earliestStartAtLeast: true, slack: 120.25 }),
           step('gamma-project:F-104-T13', { earliestStart: 16.5, earliestStartAtLeast: true, onCriticalPath: true }),
         ],
