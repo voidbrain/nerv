@@ -40,5 +40,8 @@
       "note": "opened by NERV from coding/f-192-t21-ac127566"
     }
   ],
-  "ownerLink": "docs/design/telegram-notice-levels.md"
+  "ownerLink": "docs/design/telegram-notice-levels.md",
+  "areas": [
+    "coding-agents"
+  ]
 }
