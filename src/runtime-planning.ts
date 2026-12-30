@@ -38,8 +38,7 @@ import { cloudAllows, cloudStepInput } from './cloud-privacy.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { stepTokens, type StepTokens } from './run-trace.ts';
 import { otherAdvice } from './other-adviser.ts';
-import { isMisatoRoute } from './misato-routes.ts';
-import { failedReply, heardFrom, stillLocal, UNKNOWN_ROUTE, withoutAdviser } from './chosen-route.ts';
+import { failedReply, heardFrom, routeProblem, stillLocal, withoutAdviser } from './chosen-route.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
@@ -441,7 +440,8 @@ export class RuntimePlanning {
     // F-042: the consultant is not asked for questions about the agency itself; pilots, consultant, and Misato get enrolled base names as data (B-012).
     // F-045: the specialist pilot whose keywords fit the request advises; none fits, the generic pilot (roles.consultant).
     const named = await this.host.baseNames();
-    if (chosen && !isMisatoRoute(chosen)) return finish('failed', undefined, UNKNOWN_ROUTE);
+    const noRoute = routeProblem(chosen);
+    if (noRoute) return finish('failed', undefined, noRoute);
     const consult = (followup?.consult ?? steps.length === 0) && !isAgencyQuestion(message, named);
     const roster = consult ? this.host.pilots() : [];
     const ranked = !consult

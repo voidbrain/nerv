@@ -27,6 +27,8 @@ export interface LocalModel {
   family?: string;
   families?: string[];
   capabilities?: string[];
+  /** Ollama passes its calls on to another computer. */
+  elsewhere?: true;
 }
 export interface Detected {
   reachable: boolean;

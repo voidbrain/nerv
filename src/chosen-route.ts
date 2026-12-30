@@ -1,7 +1,7 @@
 import type { ChatStop } from './chat-options.ts';
 import { toolDocs } from './executors.ts';
 import { doneReply, type Step } from './misato.ts';
-import { routeName } from './misato-routes.ts';
+import { isMisatoRoute, routeName } from './misato-routes.ts';
 import type { SortieEvent } from './events.ts';
 import type { UsageObservation } from './model-usage.ts';
 import { stepTokens } from './run-trace.ts';
@@ -29,9 +29,20 @@ export const unknownRoute = (language: 'it' | 'en'): string =>
 
 /** F-011-T20: why a request ends that keeps a route this NERV does not know. */
 export const UNKNOWN_ROUTE = 'The route kept with this request is not known here.';
+/** F-142-T04: the route of a request that knows a picture, once one of the models it may ask runs elsewhere. */
+export const PICTURE_MOVED = 'picture-moved';
+const MOVED_WHY = 'A model that this request may ask no longer runs on this computer, and the request knows a picture.';
+/** Why a request with this route cannot go on; undefined for a route that this NERV has. */
+export const routeProblem = (route: string | undefined): string | undefined =>
+  !route || isMisatoRoute(route) ? undefined : route === PICTURE_MOVED ? MOVED_WHY : UNKNOWN_ROUTE;
 
 const WHY: [RegExp, it: string, en: string][] = [
   [/^The route kept with this request/, unknownRoute('it'), unknownRoute('en')],
+  [
+    /^A model that this request may ask/,
+    'La richiesta parla di un’immagine, e ora uno dei modelli di NERV non lavora più su questo computer.',
+    'The request is about a picture, and one of the models of NERV no longer runs on this computer.',
+  ],
   [/^Local route/, "In NERV non c'è un modello locale.", 'NERV has no local model.'],
   [/route \(Umbilical\) is disabled/, 'Claude è spento in NERV.', 'Claude is off in NERV.'],
   [/has no API key/, 'NERV non ha una chiave di Claude.', 'NERV has no Claude key.'],
@@ -100,7 +111,9 @@ function chosenRouteWhy(
           language,
           did.map((s) => ({ tool: s.tool!, args: s.args ?? {} })),
         )
-      : route !== 'local' && (it ? 'Con "Locale" risponde questo computer.' : 'With "Local" this computer answers.'),
+      : route !== 'local' &&
+        route !== PICTURE_MOVED &&
+        (it ? 'Con "Locale" risponde questo computer.' : 'With "Local" this computer answers.'),
   ]
     .filter(Boolean)
     .join(' ');

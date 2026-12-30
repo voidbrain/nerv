@@ -875,6 +875,7 @@ export class Runtime implements StoreApi {
       nervous: this.nervous,
       home: this.home,
       pictures: this.pictures,
+      pilots: () => this.pilots?.() ?? [],
       kaji: this.kaji,
       requestQueue: this.requestQueue,
       operatorDirectoryState: this.basesController.operatorDirectoryState,

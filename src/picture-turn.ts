@@ -2,12 +2,17 @@ import type { ChatStop } from './chat-options.ts';
 import { openedFor, spearedReply } from './chat-options.ts';
 import { ChatPictures } from './chat-pictures.ts';
 import { cutText } from './chat-secrets.ts';
+import { keptRoute, PICTURE_MOVED } from './chosen-route.ts';
 import { ownerLanguage, readConfig } from './config.ts';
+import type { SortieEvent } from './events.ts';
 import type { Lang } from './lang.ts';
 import { requestLanguage, type Turn } from './misato.ts';
-import type { Ask, Models, Reply } from './model.ts';
+import { forRole, type Ask, type Models, type Reply } from './model.ts';
+import { detectOllama, ollamaUrlOf } from './model-setup.ts';
+import { runsElsewhere } from './picture-guard.ts';
 import { readPicture, type PictureReply } from './picture-route.ts';
 import { pictureWords } from './picture-words.ts';
+import type { Pilot } from './pilots.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { ChatReply } from './runtime-api.ts';
 import { plannedOn } from './subscription-config.ts';
@@ -21,6 +26,7 @@ export interface PictureTurnHost {
   readonly nervous: ProcessClient;
   readonly home?: string;
   readonly pictures?: ChatPictures;
+  pilots?(): Pilot[];
   /** The brain's `misato.picture`. */
   askPicture?(params: { sortieId: string; picture: string; question: string; language: Lang }): Promise<unknown>;
 }
@@ -89,19 +95,42 @@ export async function readKeptPicture(
   return readPicture({ picture: kept.bytes, question, language }, models, run);
 }
 
+/** Whether each model that a request kept here may ask runs on this computer. What cannot be told counts as a no. */
+export async function modelsHere(host: PictureTurnHost): Promise<boolean> {
+  try {
+    const models = host.home ? readConfig(host.home).models : {};
+    const roles = (['misato', 'consultant', 'casper'] as const).map((role) => forRole(models, role).local?.model);
+    const pilots = (host.pilots?.() ?? []).map((p) => p.model || models.local?.model);
+    const installed = await detectOllama(ollamaUrlOf(models));
+    return [models.local?.model, ...roles, ...pilots].every((name) => {
+      const found = installed.models.find((m) => m.name === name || m.name === `${name}:latest`);
+      return !!found && !found.elsewhere && !runsElsewhere(found.name);
+    });
+  } catch {
+    return false;
+  }
+}
+
 /**
  * What a request may know of earlier pictures, by who plans it. A cloud route is not told of them at all, nor is anyone
- * here whose words go back to it, such as the judge of an action. A model here is told: then the whole request stays
- * here, its answer included, because that may repeat what the picture said.
+ * here whose words go back to it, such as the judge of an action. A model here is told, when every model that may read
+ * the request is here: then the whole request stays here, its answer included, because that may repeat what the picture
+ * said.
  */
-export function withPictures(
+export async function withPictures(
   host: PictureTurnHost,
   context: Turn[],
   stop: ChatStop | undefined,
-): { context: Turn[]; kept?: { route: 'local'; kept: 'picture' } } {
+): Promise<{ context: Turn[]; kept?: { route: 'local'; kept: 'picture' } }> {
   if (!context.some((t) => t.picture)) return { context };
   const models = host.home ? readConfig(host.home).models : {};
-  if (plannedOn(models, stop?.route ? { route: stop.route } : {}).route === 'cloud')
-    return { context: context.filter((t) => !t.picture) };
+  const { route } = plannedOn(models, stop?.route ? { route: stop.route } : {});
+  if (route === 'cloud' || !(await modelsHere(host))) return { context: context.filter((t) => !t.picture) };
   return { context, kept: { route: 'local', kept: 'picture' } };
 }
+
+/** The route of a request that goes on after a wait: one that knows a picture goes on only with the models here. */
+export const routeAfterWait = async (host: PictureTurnHost, events: SortieEvent[]): Promise<string | undefined> =>
+  events.some((e) => e.kind === 'misato.request' && e.payload.kept) && !(await modelsHere(host))
+    ? PICTURE_MOVED
+    : keptRoute(events);

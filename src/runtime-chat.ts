@@ -8,7 +8,7 @@ import {
   type ChatStop,
   type LoopOptions,
 } from './chat-options.ts';
-import { keptRoute, notLocalWhy, otherBaseWhy } from './chosen-route.ts';
+import { notLocalWhy, otherBaseWhy, PICTURE_MOVED } from './chosen-route.ts';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import {
   helpText,
@@ -41,7 +41,7 @@ import {
   type PrinterControl,
 } from './printer-control.ts';
 import { isPrinterStatusAsk } from './printer-status.ts';
-import { withPictures, pictureTurn, type PictureTurnHost } from './picture-turn.ts';
+import { withPictures, pictureTurn, routeAfterWait, type PictureTurnHost } from './picture-turn.ts';
 import type { PausedPrinter } from './store-sorties.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
@@ -472,7 +472,7 @@ export class RuntimeChat {
     if (question && !question.forwarded) {
       // F-011-T20: the request keeps its route, so an answer sent as Local does not go to one that a cloud model plans.
       const kept = stop?.route === 'local' ? (await this.clarificationHistory(question.sortieId)).route : undefined;
-      if (kept && kept !== 'local') {
+      if (kept && kept !== 'local' && kept !== PICTURE_MOVED) {
         const error = notLocalWhy(requestLanguage(message, [question.text], ownerLanguage(this.host.home)));
         return { sortieId: question.sortieId, reply: error, error, steps: [], waiting: [] };
       }
@@ -523,7 +523,7 @@ export class RuntimeChat {
     // Earlier exchanges of the same conversation (read before this request is recorded), so "yes" has its question.
     const earlier = await earlierTurns(this.host.nervous, conversation);
     const { error: contextError, secretGone } = earlier;
-    const { context, kept: pictures } = withPictures(this.host, earlier.context, stop);
+    const { context, kept: pictures } = await withPictures(this.host, earlier.context, stop);
     let contextErrorNoted = false;
     const noteContextError = async (id: string) => {
       if (!contextError || !conversation || contextErrorNoted) return;
@@ -695,7 +695,7 @@ export class RuntimeChat {
       advice: advice?.kind === 'misato.consult' ? advice.payload.advice : undefined,
       conversation: request?.kind === 'misato.request' ? request.payload.conversation : undefined,
       original,
-      route: keptRoute(events),
+      route: await routeAfterWait(this.host, events),
       /** All the owner wrote here before the current answer, whole and without the page: `context` holds less. */
       said: [original, ...events.flatMap((e) => (e.kind === 'misato.answered' ? [e.payload.text] : [])).slice(0, -1)],
     };
