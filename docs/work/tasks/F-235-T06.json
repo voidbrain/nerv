@@ -6,7 +6,8 @@
   "goal": "Remove the Workshop stage and its tests, adopt the Bricks hooks",
   "status": "planned",
   "acceptance": [
-    "web/src/work-graph.ts keeps only the Workshop data and controls; work-graph-layout.ts replaced parts, their unit tests and the F-178 interim line are removed with no dead code; each suite hook moves to bx-work-graph with a named reason; browser tests pass in behaviour; axe clean; npm run check:fast, npm test and npm run build pass"
+    "web/src/work-graph.ts keeps only the Workshop data and controls; work-graph-layout.ts replaced parts, their unit tests and the F-178 interim line are removed with no dead code; each suite hook moves to bx-work-graph with a named reason; browser tests pass in behaviour; axe clean; npm run check:fast, npm test and npm run build pass",
+    "2026-12-30, taken over from F-178-T16: the Graph and Kanban draw each step as bx-step-card size full, and the local wg-node markup and its CSS are gone; a browser test for both, in Italian and English, with axe"
   ],
   "dependsOn": [
     "F-235-T05"
@@ -36,9 +37,20 @@
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 3123,
+      "note": "reworded"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-178-T16",
+      "kind": "supersedes",
+      "why": "it only waited for this step to remove the old cards"
+    }
   ]
 }

@@ -19,7 +19,9 @@
     "Owner, 2026-12-29: \"dont duplicate things, use bricks, dont repeat\".",
     "File by file, those with the most first: each part from Bricks; what Bricks lacks is added there first. Each pull request lowers the counts (node tools/check-conventions.mjs --baseline) and shows before and after in a picture where a page looks different.",
     "docs/ui-baseline.json counts nothing, or what stays is named with the owner's yes. The interim list of F-178 goes with it.",
-    "2026-12-29: 1322 counted when the check came; the one header (F-245-T08) took 31 away."
+    "2026-12-29: 1322 counted when the check came; the one header (F-245-T08) took 31 away.",
+    "2026-12-30, taken over from F-178-T09 (owner, 2026-12-10: \"why we wasted tokens and time reconciling with bricks!?! ARE THERE OTHER BY HANDS!?!?!\"): the buttons, inputs, selects and tables of the browser itself reach zero too, or a reason is listed for each file. Left there: the toggles, rows and fields, which need their own Bricks part first",
+    "About ten files at a time, each with its browser tests passing; no visual regression in any theme, mode and accent, the old dashboard included. A Bricks button counts in the stylesheets as `.nerv-act :where(button)`, or the contrast under the pointer is lost again in EVA (test/eva-old-look.browser.mjs)"
   ],
   "dependsOn": [
     "F-245-T04"
@@ -38,5 +40,18 @@
   "category": "code",
   "areas": [
     "one-version"
+  ],
+  "relates": [
+    {
+      "step": "F-178-T09",
+      "kind": "supersedes",
+      "why": "the same count to zero, for every hand-built part and not only the controls"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 3123,
+      "note": "reworded"
+    }
   ]
 }

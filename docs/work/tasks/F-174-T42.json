@@ -15,7 +15,9 @@
     "A question reaches the other agent only when it waits for input with an empty prompt; while it works, the question waits. It is refused while that agent shows a permission question or the owner has text at the prompt; an unknown state counts as refused",
     "Every message starts with who asks and that it is another agent, not the owner. Control characters and a forged end of paste are taken out, secrets hidden, at most 8 KB; tests for each",
     "After 10 messages the connection stops until the owner allows 10 more with one press (question 3, the owner 2026-12-23 in chat: \"ok\"); one open question at a time in each direction. A test shows that two agents that always reply stop there",
-    "Tried once with the real Claude Code and Codex on their subscriptions, in two worktrees made for it; what was seen goes in the record"
+    "Tried once with the real Claude Code and Codex on their subscriptions, in two worktrees made for it; what was seen goes in the record",
+    "2026-12-30, what is there and what is left. Built with F-174-T41: list, ask, answer and wait, the stop after 10 messages, End, the page and the ledger. Left: a question that reaches the other agent's prompt, `screen`, and the try with the real programs",
+    "Taken over from F-174-T43: before Connect is pressed, and while the connection lasts, the page says that the two agents can read each other's screen, and that only known kinds of secrets are hidden; browser test in Italian and English, with axe"
   ],
   "dependsOn": [
     "F-174-T41"
@@ -47,9 +49,20 @@
     {
       "pr": 2495,
       "note": "recorded"
+    },
+    {
+      "pr": 3123,
+      "note": "reworded"
     }
   ],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-174-T43",
+      "kind": "supersedes",
+      "why": "its page is built; only the words about reading the screen were left"
+    }
   ]
 }
