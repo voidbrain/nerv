@@ -34,9 +34,11 @@ const COUNTED =
 
 /**
  * relay: five closed bugs of 2 h that took half an hour each; one open bug, first 2 h, and one feature nobody can compare.
- * @param {import('node:test').TestContext} t @param {{ basis?: string, hours?: number, feature?: number, started?: boolean }} [o]
+ * The open bug had `before` hours until a person's first write counted them anew.
+ * @param {import('node:test').TestContext} t
+ * @param {{ basis?: string, before?: number, hours?: number, feature?: number, started?: boolean }} [o]
  */
-function world(t, { basis = COUNTED, hours = 0.6, feature = 5, started = true } = {}) {
+function world(t, { basis = COUNTED, before = 4, hours = 0.6, feature = 5, started = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-weekly-'));
   const clones = join(root, 'clones');
   const work = join(root, 'relay');
@@ -85,7 +87,9 @@ function world(t, { basis = COUNTED, hours = 0.6, feature = 5, started = true } 
     rmSync(root, { recursive: true, force: true });
   });
   writeFileSync(join(work, 'docs/archive/reconciliation-2026.md'), '# Reconciliation log 2026\n');
-  // What a person's first write leaves in the project.
+  put('B-002-T01', 'planned', before, { baselineAgentHours: 2 });
+  publish();
+  // What a person's first write leaves in the project, in one commit with the new hours.
   if (started) {
     mkdirSync(join(work, 'docs/work/hours-reviews'));
     const kept = {
@@ -243,9 +247,27 @@ test('F-258-T10: the first write is never automatic, also when a step has the se
 test('F-258-T10: more than a quarter of the hours changing is left to a person', (t) =>
   nothing(world(t, { hours: 1, feature: 0.25 }), 'much'));
 test('F-258-T10: a rise above the planned hours is left to a person', (t) => {
-  const w = world(t, { basis: COUNTED.replace('4 h before', '2 h before'), feature: 90 });
+  const w = world(t, { before: 2, feature: 90 });
   w.db.exec("UPDATE coding_runs SET started = '2020-03-10T08:30:00.000Z', ended = '2020-03-10T11:00:00.000Z'");
   nothing(w, 'rise');
+});
+test('F-258-T15: the hours before are the same whatever the words in the basis say', (t) => {
+  for (const basis of [COUNTED, COUNTED.replace('4 h before', '9 h before'), 'Counted anew; it was four hours.']) {
+    const w = world(t, { basis });
+    const planned = () => {
+      assert.equal(w.node('estimate-proposal.mjs', '--save', w.saved).status, 0);
+      return JSON.parse(readFileSync(w.saved, 'utf8')).projects[0].lines[0].planned;
+    };
+    assert.equal(planned(), 4, basis);
+    // Hours that a person changes later are not what it was planned with.
+    w.put('B-002-T01', 'planned', 0.7, { baselineAgentHours: 2, basis });
+    w.publish();
+    assert.equal(planned(), 4, basis);
+  }
+  // Without new hours from closed steps, a change of hours is only a person's.
+  const never = world(t, { started: false });
+  assert.equal(never.node('estimate-proposal.mjs', '--save', never.saved).status, 0);
+  assert.equal(JSON.parse(readFileSync(never.saved, 'utf8')).projects[0].lines[0].planned, undefined);
 });
 test('F-258-T10: a live index without the hours before is left to a person', (t) => {
   const w = world(t);

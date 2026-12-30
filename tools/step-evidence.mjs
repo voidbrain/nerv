@@ -87,6 +87,33 @@ export function firstEstimates(repo, commit = 'HEAD') {
   return first;
 }
 
+/**
+ * The hours each step had before they were first counted from closed steps: what the first commit that changed them took
+ * away, among the commits that also changed one of `proofs`, the files every such write leaves. Undefined when it had none.
+ * @param {string} repo @param {string} commit @param {string[]} proofs
+ */
+export function hoursBeforeCounted(repo, commit, proofs) {
+  /** @type {Map<string, number | undefined>} */
+  const before = new Map();
+  const counting = new Set(git(repo, ['log', '--no-merges', '--format=%H', commit, '--', ...proofs]).split('\n'));
+  let counts = false;
+  let id = '';
+  /** @type {number | undefined} */
+  let old;
+  const options = ['--reverse', '--no-merges', '--no-ext-diff', '--format=commit %H', '-p', '-U0'];
+  for (const line of git(repo, ['log', ...options, commit, '--', TASKS]).split('\n')) {
+    if (line.startsWith('commit ')) counts = counting.has(line.slice(7));
+    if (line.startsWith('diff --git ')) {
+      id = /\/([BF]-\d{3}-T\d{2})\.json$/.exec(line)?.[1] ?? '';
+      old = undefined;
+    }
+    const hours = /^([-+]) +"agentHours": ([\d.]+)/.exec(line);
+    if (hours?.[1] === '-') old = Number(hours[2]);
+    else if (hours && counts && id && !before.has(id)) before.set(id, old);
+  }
+  return before;
+}
+
 /** The jobs and merges up to `until`, of every project. @param {string} nerv @param {string} index @param {number} [until] */
 export function readEvidence(nerv, index, until = Infinity) {
   const db = new DatabaseSync(nerv, { readOnly: true });
