@@ -367,7 +367,8 @@ export class RuntimePeers {
     if ('approvalId' in result && result.approvalId) return result;
     try {
       const told = await this.host.nervous.call('worker.finish', { lease, result: result as Record<string, unknown> });
-      return told ?? withoutWords(result);
+      // No answer: the mark is unknown, so only this base's own refusal, which ran nothing, keeps its words.
+      return told ?? (Object.keys(result).join() === 'refused' ? result : withoutWords(result));
     } catch {
       const uncertain = {
         outcome: 'uncertain',
