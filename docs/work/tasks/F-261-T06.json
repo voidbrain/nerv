@@ -2,17 +2,19 @@
   "version": 1,
   "id": "F-261-T06",
   "parent": "F-261",
-  "title": "Every panel on every page can be minimised and detached, with the same two buttons",
+  "title": "The River's whole right column, then the panels of every page, minimise and detach with the same buttons",
   "goal": "The owner arranges each page as they need it and finds it so again",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-30: \"river right col and basically all panels should be detachable / minimizable\". The River's right column can do both since F-261-T01 (a click on the title, dragging out, the menu of the grip), without a button that says so; the other pages cannot",
+    "Owner 2026-12-30: \"river right col and basically all panels should be detachable / minimizable\", and then \"tanlking about the whole col.\". Today the column keeps its 320 px even with every panel folded; one panel folds and floats only by a click on its title, dragging, or the menu of its grip",
+    "First the River's whole right column, as one: minimised it is a narrow strip and the River takes its room; detached it lies over the River. Owner 2026-12-30: \"tanlking about the whole col.\"",
+    "The River first: its right column minimises to a narrow strip, and the queues get the room; it detaches as one piece and comes back. Both are remembered. A failing browser test measures the queues' width before and after",
     "Read as: minimised to its title line, and detached to lie over the same page. A panel in a window of its own, for a second screen, is not part of this step: the Coding page has it for terminals",
     "First a list of the panels of each page (Summary, River, Coding, Misato, Agents, Printer, Settings and the rest) in the style guide's UI families table: each gets both buttons, or the reason why not (a dialog, a single form, an approval that must stay in sight)",
     "All of them use 🧱 Bricks' part (bricks:F-056-T08); nothing is built by hand, and a hand-built panel that this replaces goes. check:conventions refuses a new panel without it",
     "The arrangement is kept for each page in the browser, with one \"Back to the default\" for each page. A minimised or detached panel still shows that it needs the owner (its count or mark stays on the title line)",
     "On the phone panels only minimise. Failing browser tests first, English and Italian, axe, keyboard only, 1440 and 390 px",
-    "Built after the clean-up, page by page: the Summary first"
+    "Built after the clean-up: the River's column first, then page by page from the Summary"
   ],
   "dependsOn": [
     "bricks:F-056-T08"
