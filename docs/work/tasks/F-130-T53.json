@@ -35,7 +35,8 @@
     "Each control works with keyboard, touch and a screen reader, says its value in words, has a calm form for reduced motion, and never replaces an approval; sound stays off unless switched on",
     "Parts come from Bricks; each part the picture shows is looked up in its catalogue first, and a missing one is named as a new Bricks part, not drawn here",
     "Ideas only from outside: the page says its code is MIT but names no owner or repository; no code, font, name or artwork is taken from it. Its looks were read as text on 2026-12-29 and seen on 2026-12-30, in 18 screenshots the owner sent (\"some screenshots from https://www.ff.bio/ui/evangelion/ since you said cant visually see them\"): what they show, the Bricks part for each and the rules for our picture are in docs/design/F-130/interactive-dashboard-ideas.md. The screenshots are the site's and are not committed",
-    "It adds to the new dashboard after the old one is retired; it does not delay that. The picture itself may come earlier"
+    "It adds to the new dashboard after the old one is retired; it does not delay that. The picture itself may come earlier",
+    "2026-12-30: the first drawing, what is missing in it and the ideas behind it are in docs/design/F-130-T53/ (index.html, NOTES.md, ideas.md). Stopped until the clean-up is done"
   ],
   "resources": [
     "docs/STYLE-GUIDE.md",
