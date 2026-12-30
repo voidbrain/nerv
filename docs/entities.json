@@ -4241,6 +4241,19 @@
         "ReviewVerdict",
         "ReviewFinding"
       ]
+    },
+    {
+      "id": "review-reads",
+      "what": "What GitHub says of a pull request that needs a review: its class, its commits, whether an approval still holds",
+      "truth": "GitHub, read at the PR's newest commit",
+      "module": "src/review-reads.ts (ReviewReads)",
+      "repeats": [],
+      "proposal": "Keep: the reviews and the gate read alike.",
+      "file": "src/review-reads.ts",
+      "names": [
+        "ReviewReads",
+        "ReviewPr"
+      ]
     }
   ],
   "overlaps": [

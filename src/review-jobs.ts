@@ -16,6 +16,7 @@ import {
   type ReviewRow,
   type ReviewVerdict,
 } from './pr-reviews.ts';
+import { waitsForOwner } from './owner-answer.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
@@ -204,14 +205,20 @@ export class ReviewJobs {
       if (words) this.deps.notify(words, row.state === 'changes' ? 'important' : 'info');
     }
     const pr = this.prs.get(`${row.repo}#${row.pr}`);
-    const wanted = row.state === 'changes' && row.class !== 'quick';
+    const approved = row.state === 'approved';
+    const newest = pr && (pr.head === row.head || (approved && (await this.reads.approval(pr, row.class, [row]))));
+    // An approval of a model never stands in for the owner's answer: the PR stays a draft, and each look asks again.
+    const owner = newest && approved ? await waitsForOwner(gh, pr) : null;
+    if (this.stopped) return;
+    reviews.notes(row.id, owner);
+    const wanted = owner !== null || (!approved && row.class !== 'quick');
     // Ready on an approval of its newest commit, a draft again when changes are asked. A PR that is not a job's is its
     // author's to mark.
-    if (pr && pr.head === row.head && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT) && pr.draft !== wanted) {
+    if (newest && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT) && pr.draft !== wanted) {
       await gh(['pr', 'ready', String(row.pr), ...(wanted ? ['--undo'] : []), '--repo', `voidbrain/${row.repo}`]);
       pr.draft = wanted;
     }
-    if (!this.stopped) reviews.mark(row.id, 'shown', this.now());
+    if (!this.stopped && !owner) reviews.mark(row.id, 'shown', this.now());
   }
 
   /** The owner hears once of each review that is late or failed, and of many at once in one message. */
