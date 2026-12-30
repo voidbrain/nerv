@@ -24,7 +24,12 @@
     "The owner's card or notice names them once, with why, and stays until they answer",
     "Failing tests first: a proposal with a cut and a rise, and the same rise in the next week",
     "2026-12-30: a first build (#3154, branch coding/f-258-t11-393318f7) was closed unmerged: it changed tools/estimate-proposal.mjs as it was before the weekly run, and the writing now stands in tools/estimate-make.mjs. Its tests and its words can be taken over",
-    "The weekly run (tools/estimate-weekly.mjs) leaves a rise out too: its pull request names each one, and the owner gets one card or notice in NERV, not only a printed line"
+    "The weekly run (tools/estimate-weekly.mjs) leaves a rise out too: its pull request names each one, and the owner gets one card or notice in NERV, not only a printed line",
+    "2026-12-30: a second build (#3185, branch coding/f-258-t11-4137c80e, head 0b80cd418c40d5245ae9cdf555866f7db62fcc43) names each rise, and no rise can be written without the owner's yes. An independent reading asked four repairs; it was closed unmerged. Take its commits over with cherry-pick -n, then repair, each with a failing test first",
+    "The part of the hours that changes is measured without the rises that are left out: 100 h left, a cut of 5 h beside a rise of 25 h, is no doubt and the cut lands (src/hours-doubts.ts, changedPart)",
+    "The notice is short: how many steps would rise and by how many hours in all, at most three of them by title, a link to the rest, why, and one sentence that says how to answer. Its hours are those that were written, without the rises",
+    "A rise is told once: again only when it is new or its hours changed. The yes or no is kept, for one step or for all; a no is not asked again at the same hours",
+    "A run kept by an older version with a doubt that has no words any more is still told, in general words"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,10 +40,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "2.5 h agent",
     "basis": "Estimated 2026-12-30. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "agentHours": 2.5
   },
   "prs": [
     {
