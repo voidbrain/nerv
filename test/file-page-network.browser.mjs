@@ -11,6 +11,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FILE_PAGE_POLICY } from '../src/file-page.ts';
+import { cleaned } from '../src/page-clean.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
@@ -26,6 +27,22 @@ const HINTS = [
   ...['prerender', 'preconnect', 'preconnect-cors', 'preconnect-in-a-frame', 'press'],
   ...AHEAD.flatMap((x) => [`comment in ${x}`, `attribute in ${x}`]),
 ];
+/**
+ * Text that goes out as it stands, inside an element of a drawing or a formula: each is a page of its own. Between the
+ * two stands an element in which a drawing or a formula holds HTML.
+ */
+const NESTED = ['svg', 'math'].flatMap((around) =>
+  ['title', 'style', 'textarea', 'xmp', 'noembed', 'noframes'].flatMap((outer) =>
+    ['style', 'xmp', 'noembed', 'noframes'].map((inner) => [around, outer, inner]),
+  ),
+);
+/** What the cleaning must leave as it looks: `<` in a text and in a picture of the style, and a drawing. */
+const NORMAL = `<!doctype html><style><!--
+h1::before{content:"a < b "}
+div{width:80px;height:40px;background:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="green"/></svg>')}
+--></style><h1>Look</h1><div></div><pre>
+
+ two lines down</pre><svg width="90" height="90"><style>circle{fill:red}</style><circle cx="40" cy="40" r="30"/><title>a &lt; b</title></svg>`;
 /** @typedef {string} Hint */
 
 /** @param {import('node:net').Server | import('node:http').Server} server */
@@ -92,14 +109,28 @@ test('an HTML page that NERV shows opens no connection, also when it is pressed'
   const nerv = await listen(server);
   const [there, control] = [await places(), await places()];
   writeFileSync(join(home, 'code/map.html'), there.html);
+  /** How many connections each nested form opened, as it stands and cleaned. */
+  const nested = { raw: NESTED.map(() => 0), clean: NESTED.map(() => 0) };
+  /** @type {import('node:net').Server[]} */
+  const doors = [];
+  /** @type {Record<string, string>} */
+  const pages = { '/page': control.html, '/normal': NORMAL, '/normal-clean': cleaned(NORMAL) ?? 'refused' };
+  for (const kind of /** @type {const} */ (['raw', 'clean']))
+    for (const [i, [around, outer, inner]] of NESTED.entries()) {
+      const door = createServer((socket) => void (nested[kind][i]++, socket.destroy()));
+      doors.push(door);
+      const holds = around === 'svg' ? 'desc' : 'mi';
+      const page = `<${around}><${outer}><${holds}><${inner}></${outer}><link rel=preconnect href="${await listen(door)}"></${inner}></${holds}></${outer}></${around}>`;
+      pages[`/${kind}/${i}`] = kind === 'raw' ? page : (cleaned(page) ?? 'refused');
+    }
   // As NERV sent it once: the policy, and the file as it stands.
   const plain = createHttp((req, res) => {
-    const page = req.url === '/page';
+    const page = pages[req.url ?? ''];
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
-      ...(page && { 'Content-Security-Policy': FILE_PAGE_POLICY, 'Referrer-Policy': 'no-referrer' }),
+      ...(page !== undefined && { 'Content-Security-Policy': FILE_PAGE_POLICY, 'Referrer-Policy': 'no-referrer' }),
     });
-    res.end(page ? control.html : '<!doctype html><title>Host</title>');
+    res.end(page ?? '<!doctype html><title>Host</title>');
   });
   const other = await listen(plain);
   const call = async (/** @type {string} */ path, /** @type {string} */ bearer, /** @type {unknown} */ value) =>
@@ -115,6 +146,8 @@ test('an HTML page that NERV shows opens no connection, also when it is pressed'
     const { code } = await call('session/codes', token, {});
     const session = (await call('session/exchange', '', { code })).token;
     const { ticket } = await call('files/page', session, { place: 'home', path: 'code/map.html' });
+    /** @type {string[]} */
+    let looks = [];
     await browser(
       async ({ page, evaluate, until }) => {
         const show = async (/** @type {string} */ origin, /** @type {string} */ path) => {
@@ -133,6 +166,21 @@ test('an HTML page that NERV shows opens no connection, also when it is pressed'
             await page('Input.dispatchMouseEvent', { type, x: 400, y: 400, button: 'left', clickCount: 1 });
           await new Promise((done) => setTimeout(done, 2000));
         };
+        const frames = async (/** @type {string[]} */ paths) => {
+          await page('Page.navigate', { url: `${other}/` });
+          await until(`document.readyState === 'complete'`);
+          await evaluate(`Promise.all(${JSON.stringify(paths)}.map((path) => new Promise((done) => {
+            const frame = document.createElement('iframe');
+            frame.setAttribute('sandbox', '');
+            frame.onload = () => done(true);
+            frame.src = path;
+            document.body.append(frame);
+          }))).then(() => true)`);
+          await new Promise((done) => setTimeout(done, 1500));
+          return (await page('Page.captureScreenshot', { format: 'png' })).data;
+        };
+        for (const kind of ['raw', 'clean']) await frames(NESTED.map((_, i) => `/${kind}/${i}`));
+        looks = [await frames(['/normal']), await frames(['/normal-clean']), await frames(['/none'])];
         await show(other, '/page');
         await show(nerv, `/api/files/page?ticket=${ticket}`);
       },
@@ -142,6 +190,12 @@ test('an HTML page that NERV shows opens no connection, also when it is pressed'
     t.diagnostic(`from NERV: ${JSON.stringify(there.count)}`);
     assert.deepEqual(there.count, Object.fromEntries(HINTS.map((hint) => [hint, 0])));
     assert.equal(there.held(), 0, 'styles, pictures and films');
+    const opened = (/** @type {number[]} */ counts) => NESTED.filter((_, i) => counts[i]).map((x) => x.join(' '));
+    t.diagnostic(`nested, as they stand: ${opened(nested.raw).length} of ${NESTED.length}`);
+    assert.deepEqual(opened(nested.clean), [], 'nested forms');
+    assert.ok(looks[0] === looks[1] && looks[0] !== looks[2], 'a normal page looks the same');
+    // Not every nested form deceives this browser; with none that does, the others say nothing.
+    if (!opened(nested.raw).length) unproven(t, 'this browser does not act on any nested form');
     const idle = HINTS.filter((hint) => !control.count[hint]);
     if (idle.length) unproven(t, `this browser does not act on: ${idle.join(', ')}`);
   } finally {
@@ -151,6 +205,7 @@ test('an HTML page that NERV shows opens no connection, also when it is pressed'
     plain.close();
     there.close();
     control.close();
+    doors.forEach((s) => s.close());
     store.close();
     rmSync(home, { recursive: true, force: true });
   }

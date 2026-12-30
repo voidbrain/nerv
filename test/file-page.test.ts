@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5';
+import { cleaned } from '../src/page-clean.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
@@ -102,11 +103,14 @@ async function base(t: { after: (f: () => unknown) => void }) {
     return (await answer.json()) as Record<string, string>;
   };
   const session = (await call('session/exchange', '', { code: (await call('session/codes', token, {})).code })).token!;
-  return async (html: string) => {
+  let asText: unknown;
+  const served = async (html: string) => {
     writeFileSync(join(home, 'code/a.html'), html);
-    const { ticket } = await call('files/page', session, { place: 'home', path: 'code/a.html' });
-    return (await fetch(`${api}files/page?ticket=${ticket}`)).text();
+    const said = await call('files/page', session, { place: 'home', path: 'code/a.html' });
+    ({ asText } = said);
+    return (await fetch(`${api}files/page?ticket=${said.ticket}`)).text();
   };
+  return Object.assign(served, { asText: () => asText });
 }
 
 /** The link elements in a page as a browser without scripts reads it. */
@@ -154,14 +158,35 @@ test('no comment goes out, wherever it stands', async (t) => {
     `<!--${hidden}--><p>a<!--b--></p><!--c-->`,
     '<template><!--b-->a</template><?xml b?>a<!b>',
     '<style><!-- h1{color:red} --></style>a',
+    '<style>\n<!-- h1{color:red} --></style>a',
     '<xmp><!-- b --></xmp><noembed><!-- b --></noembed><noframes><!<!----</noframes>a',
     ...forms,
   ]) {
     const page = await served(file);
     assert.ok(page.includes('a'), file);
-    assert.ok(!page.includes('<!--') && !page.includes('preconnect'), `${file}: ${page}`);
+    assert.ok(!page.includes('<!--') && !page.includes('<link'), `${file}: ${page}`);
   }
   assert.match(await served('<style><!-- h1{color:red} --></style>'), /h1\{color:red\}/, 'the style itself stays');
+});
+
+test('only a style goes out with its text as it stands, and that has no mark of a tag in it', () => {
+  const body = (html: string) => /<body>([^]*)<\/body>/.exec(cleaned(html) ?? '')?.[1];
+  assert.equal(
+    body('<p></p><style>a::before{content:"<b>"}</style>'),
+    '<p></p><style>a::before{content:"\\3c b>"}</style>',
+  );
+  for (const name of ['xmp', 'noembed', 'noframes', 'plaintext'])
+    assert.equal(body(`<p></p><${name}>a<b>`), '<p></p><pre>a&lt;b&gt;</pre>', name);
+  assert.equal(body('<svg><xmp>a</xmp></svg>'), '<svg><g>a</g></svg>');
+  assert.equal(body('<p></p><pre>\n\n\n\n\n\n\n\n\na</pre>'), `<p></p><pre>${'\n'.repeat(9)}a</pre>`);
+});
+
+test('a page that cannot go out as one goes out as its text, and the base says so', async (t) => {
+  const served = await base(t);
+  assert.equal(await served('<x<link>a'), '<!doctype html><pre>&lt;x&lt;link&gt;a</pre>');
+  assert.equal(served.asText(), true);
+  await served('<p>a');
+  assert.equal(served.asText(), false);
 });
 
 test('a page made to be slow or deep is answered, without its links', async (t) => {

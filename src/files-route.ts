@@ -58,9 +58,9 @@ export async function handleFilesRoute(
     } else if (path === FILE_PAGE_PATH && req.method === 'POST' && pages) {
       const read = await look('read');
       if (!isHtml(read.name) || !('text' in read)) throw new FilesRefused('not-shown');
-      const page = await cleanPage(read.text);
+      const { page, asText } = await cleanPage(read.text);
       if (!who()) throw new FilesRefused('off');
-      reply(200, { ticket: pages.keep(page) });
+      reply(200, { ticket: pages.keep(page), asText });
     } else if (path === '/api/files/write' && req.method === 'POST' && saves) {
       const value = await input(WRITE_LIMIT);
       const device = who()!.device;

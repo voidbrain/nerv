@@ -31,6 +31,7 @@ const WORDS = {
     gone: (/** @type {string} */ x) => `${x} is not there, or not any more.`,
     kind: 'NERV does not open this kind of address: javascript:alert(1)',
     apart: 'Shown without its scripts and what it would load from the network; its links lead nowhere.',
+    asText: 'NERV cannot show this page safely, so this is its text.',
   },
   it: {
     links: 'Link',
@@ -43,6 +44,7 @@ const WORDS = {
     kind: 'NERV non apre questo tipo di indirizzo: javascript:alert(1)',
     apart:
       'Mostrata senza i suoi script e senza quello che caricherebbe dalla rete; i suoi link non portano da nessuna parte.',
+    asText: 'NERV non può mostrare questa pagina in modo sicuro: questo è il suo testo.',
   },
 };
 const PNG = Buffer.from(
@@ -98,6 +100,8 @@ new RTCPeerConnection({ iceServers: [{ urls: 'stun:127.0.0.1:${udpPort}' }] }).c
 fetch('${away}/fetch', { mode: 'no-cors' });
 </script>`,
   );
+  // No page that NERV can let out: a name with the start of a tag in it.
+  put('code/previews/odd.html', '<x<y>odd');
   const store = new Store(':memory:', undefined, { home });
   const files = () => ({
     home,
@@ -548,5 +552,10 @@ test('B-647: an HTML file shows as a page that reaches neither NERV nor the netw
     await picture('own-window');
     await evaluate(`${of('lf-close')}.querySelector('button').click()`);
     await until(`!document.querySelector('[data-testid="lf-panel"]')`);
+
+    await prints('and ~/code/previews/odd.html now');
+    await press('~/code');
+    await until(`${text('fp-apart')} === ${JSON.stringify(words.asText)}`, 20000);
+    await picture('as-text');
   });
 });

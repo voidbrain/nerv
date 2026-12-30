@@ -25,7 +25,7 @@ const AGAIN_MS = 2000;
       <p role="status" data-testid="fv-note">{{ said() }}</p>
     }
     @if (kind() === 'html') {
-      <p data-testid="fp-apart">{{ t().fpApart }}</p>
+      <p data-testid="fp-apart">{{ asText() ? t().fpAsText : t().fpApart }}</p>
     }
     @if (kind() === 'markdown' || frame() || picture()) {
       <bx-document-view
@@ -79,6 +79,8 @@ export class FilePage {
   );
   protected readonly html = computed(() => (this.kind() === 'markdown' ? renderMarkdown(this.text()) : ''));
   protected readonly frame = signal<SafeResourceUrl | null>(null);
+  /** The base could not let the page out as one. */
+  protected readonly asText = signal(false);
   protected readonly picture = signal('');
   protected readonly said = signal('');
   /** Goes up with each file, so that an answer about the one before is not taken for this one's. */
@@ -95,6 +97,7 @@ export class FilePage {
       untracked(() => {
         this.said.set('');
         this.frame.set(null);
+        this.asText.set(false);
         this.picture.set('');
         if (kind === 'html') void this.frames();
         if (kind === 'picture') void this.draws();
@@ -115,8 +118,9 @@ export class FilePage {
 
   private frames(): Promise<void> {
     this.asked = Date.now();
-    return this.ask<{ ticket: string }>('page', ({ ticket }) => {
+    return this.ask<{ ticket: string; asText?: boolean }>('page', ({ ticket, asText }) => {
       this.fresh = true;
+      this.asText.set(!!asText);
       // NERV's own address and nothing of the file in it.
       const url = `/api/files/page?ticket=${encodeURIComponent(ticket)}`;
       this.frame.set(this.sanitizer.bypassSecurityTrustResourceUrl(url));

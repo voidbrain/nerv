@@ -10,6 +10,7 @@ export const FILE_WINDOW_WORDS = {
     fpText: 'Testo',
     fpApart:
       'Mostrata senza i suoi script e senza quello che caricherebbe dalla rete; i suoi link non portano da nessuna parte.',
+    fpAsText: 'NERV non può mostrare questa pagina in modo sicuro: questo è il suo testo.',
     fpNoPicture: 'Questo file non è un’immagine che NERV sa mostrare.',
     fpLargePicture: 'Questa immagine è troppo grande per mostrarla qui (oltre 10 MB).',
     fpClose: 'Chiudi il file',
@@ -72,6 +73,7 @@ export const FILE_WINDOW_WORDS = {
     fpPage: 'Page',
     fpText: 'Text',
     fpApart: 'Shown without its scripts and what it would load from the network; its links lead nowhere.',
+    fpAsText: 'NERV cannot show this page safely, so this is its text.',
     fpNoPicture: 'This file is not a picture that NERV can show.',
     fpLargePicture: 'This picture is too large to show here (over 10 MB).',
     fpClose: 'Close the file',
