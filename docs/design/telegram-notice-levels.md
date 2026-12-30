@@ -99,6 +99,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 22b | An app or service is behind main for a day and has no permission (F-256-T18), once while it lasts | "Hobo runs 4103fa115; 7ada5ec68 is on main…" | `updater-role.ts` | info | it still works |
 | 22c | After an update something does not work: it went back, waits to go back, or could not (F-256-T18) | "Coordinator is back at acb7dad18: …" | `updater-role.ts` | **important** | something may be down |
 | 22e | What the researcher found, once a round (F-256-T16) | "Alpha: two ideas from outside…" | `research-runner.ts` | none | inbox only: nothing goes to the phone |
+| 22f | What the estimator's weekly run did, or why it kept new hours back (F-258-T10) | "New hours for the open steps, 4 Jan…" | `estimator.ts` | none | inbox only: nothing goes to the phone |
 
 ### Queues
 
