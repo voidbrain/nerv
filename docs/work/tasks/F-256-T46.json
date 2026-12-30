@@ -15,16 +15,16 @@
     "rules-enforced"
   ],
   "id": "F-256-T46",
-  "title": "One plan, in NERV: its order is changed when the owner says it, and no agent works outside it",
-  "goal": "The owner says an order once, and what NERV shows, what the queues take and what every agent does follow it",
+  "title": "A change of the plan is in the live index at once, and every agent starts from it",
+  "goal": "Nobody has to remember where the plan is: the way to change it and the way to start work are the same for the owner, Misato and every agent",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30: \"it was not nerv main plan? told you yesterday that all the docs, plans, etc nerv related must be in nerv, what best of nerv to do plan since it is one of its main purpuse???\" The clean-up they had put before new features was only in a conversation; NERV still showed the order of 26 December above it",
-    "The order is kept in NERV. Today it is two files in Coordinator (docs/solution-positions.json and the older docs/solution-order.json), and NERV shows and changes them. They become one, owned by NERV; Coordinator reads it. Moved without losing a place; nothing is dropped",
-    "An order the owner gives, to Misato or to an agent in a terminal, changes the plan at once, before the work, and the answer names what now stands first",
-    "An agent outside the queues starts with a step of the plan: tools/new.mjs brief asks for it, the guard refuses an agent without one, and NERV shows it as working on that step. The brief's part goes to Project Harness first. Something new gets its step first",
-    "When work runs on a step while others stand before it, NERV shows it and says why",
-    "Failing tests first: an agent started without a step, an order given that the plan does not show, and the two old files read as one"
+    "Owner 2026-12-30, asked about a rule for it: \"do we really need a rule? nerv plan changes / inserts / reorder / ... first go in live index. analysis, findings, new plans, new roles, new tables, new logic in the flow, go to nerv db / folder / git and are reference for future agents.\" So it is built as the way it works, with no new rule",
+    "One command and one tool of Misato's add, change and move a step. NERV and the live index show the change at once, marked as not yet in Git; the pull request follows by itself. Today a change is seen only after its checks and merge",
+    "The order is one list owned by NERV; today it is two files in Coordinator (docs/solution-positions.json and the older docs/solution-order.json). Moved without losing a place",
+    "The brief of an agent outside the queues is made from a step of the plan and brings its record, decisions and earlier findings; NERV shows the agent on that step. Without a step there is no brief. The template's part goes to Project Harness first",
+    "Failing tests first: a moved step seen before its merge, a refused change that leaves the plan as it was, a brief without a step"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +36,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "6 h agent",
+    "estimate": "8 h agent",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 6,
+    "agentHours": 8,
     "ownerHours": 0
   },
   "prs": [
