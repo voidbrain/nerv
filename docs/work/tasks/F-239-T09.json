@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-239-T09",
+  "parent": "F-239",
+  "title": "A queue's next batch is chosen beside the other queues, so two queues do not plan steps that hold each other",
+  "goal": "A queue's next batch is chosen beside the other queues, so two queues do not plan steps that hold each other",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"Q-03 waits for Q-02's step. so shouldnt peak in parallel, if in diff queues and happens bcs a delay ok but should be better planned, no?\" Seen the same evening: Q-01 and Q-03 held five steps of project-harness F-173 between them, and waited for each other on README.md and .harness.json",
+    "When a batch is chosen (`plan` in src/queues.ts), a step that would wait beside an open or running step of another queue, by the rule of src/job-rules.ts (a shared file, or one record or area without named files), is passed over for the next step in the pinned order that would not. The pinned order decides between steps that are both free",
+    "With nothing free, the step is taken all the same and the queue's note names what it waits for and in which queue; no queue stays empty because of this",
+    "Steps that hold each other go into one queue, one after the other, when a batch has room for them",
+    "A queue whose whole batch waits for another queue takes a free step meanwhile, within its places (three jobs in one project, five in all); a wait that comes only from a job that takes longer than planned stays a wait",
+    "What is not known is not taken as free: a step whose files were not read counts as holding",
+    "Tests failing first, in their own commit: two queues and a pinned order in which the first steps share a file, with invented steps; the evening above as a fixture",
+    "Seen on the running NERV: over one day, the minutes that queues waited for each other, before and after"
+  ],
+  "dependsOn": [
+    "F-239-T08"
+  ],
+  "resources": [
+    "src/queues.ts",
+    "src/queue-beside.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-batches-beside.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
