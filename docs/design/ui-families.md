@@ -112,4 +112,6 @@ The same file holds other `::ng-deep` rules that style NERV's own rendered HTML 
 4. **One side panel**: a Bricks side-panel part for the task panel and the river side panel (the task panel as a Bricks part is F-178-T04).
 5. **Blocks**: problem lines to `bx-alert`, empty states to `bx-empty-state`, health rows to `bx-status-row`, needs cards to `bx-approval-card`.
 
+**Answered** 2026-12-30 in chat, "groups 1 and 2 ok": 3, 4 and 5 are adopted (F-178-T23).
+
 Merges 1 and 2 are already planned steps. Merges 3, 4 and 5 become steps with an estimate in F-178 when the owner picks them.

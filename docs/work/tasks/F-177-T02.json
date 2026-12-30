@@ -4,10 +4,11 @@
   "parent": "F-177",
   "title": "Owner decision: keep native services, or try a container on the Linux base",
   "goal": "Owner decision: keep native services, or try a container on the Linux base",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner reads docs/architecture/2026-12-09-docker-review.md and answers: retain the native services (recommended) or try a container on the Linux base",
-    "A yes to the experiment becomes build steps; the live index part belongs to 🚦 Coordinator"
+    "A yes to the experiment becomes build steps; the live index part belongs to 🚦 Coordinator",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 27 of docs/acceptance/owner-list-2026-12-30.md: \"Shall NERV stay without Docker?\"; recommended: yes). The native services stay."
   ],
   "dependsOn": [
     "F-177-T01"
@@ -29,9 +30,9 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement.",
-    "reviewed": "2026-12-10",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",

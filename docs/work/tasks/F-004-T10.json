@@ -8,10 +8,12 @@
   "acceptance": [
     "Procedure steps 1-4 of the push-first section pass on the owner's phone with the deployed service; result recorded in F-004",
     "The tapped reminder of step 1 is marked done in the app it opened (moved from F-004-T06, closed 2026-11-26)",
-    "2026-12-23 (owner-step check): holds the phone session: this step and B-128-T02, B-149-T03, B-170-T06, B-180-T02, B-182-T03, B-183-T02, B-194-T03, F-082-T04, F-133-T04, F-152-T10 and F-181-T59 in one sitting, with every command and expected result on the linked page"
+    "2026-12-23 (owner-step check): holds the phone session: this step and B-128-T02, B-149-T03, B-170-T06, B-180-T02, B-182-T03, B-183-T02, B-194-T03, F-082-T04, F-133-T04, F-152-T10 and F-181-T59 in one sitting, with every command and expected result on the linked page",
+    "2026-12-30: it waits for the one iPhone app (F-130-T46). Points 1 to 6, 10 and 11 of the sitting test web push, which a page inside that app cannot receive; the sitting is written again for it. F-118-T04 is joined to this step and closed"
   ],
   "dependsOn": [
-    "F-004-T09"
+    "F-004-T09",
+    "F-130-T46"
   ],
   "resources": [
     "docs/acceptance/f004-t06-phone-push-procedure.md",

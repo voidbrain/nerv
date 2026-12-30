@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Failing tests first, across the page and the service: the queue's menu lets the held step go after a confirmation, and the next pass can start it",
-    "The page matches the drawing of B-516-T09 side by side, in English and Italian, at 1440 and 390 px"
+    "The page matches the drawing of B-516-T09 side by side, in English and Italian, at 1440 and 390 px",
+    "2026-12-30, the words, after the owner misread the first ones (\"33 'lascia andare lo step'. what does this do? re-put in backlog?\"): \"Put back in the queue…\" / \"Rimetti in coda…\" in the title, the button, the confirmation, the result and the failure, as docs/design/B-516-T09 now draws them. The confirmation says that the step is done again from the start and that the finished work stays on its branch, unused"
   ],
   "dependsOn": [
     "B-516-T08",

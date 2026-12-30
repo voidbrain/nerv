@@ -4,10 +4,11 @@
   "parent": "F-090",
   "title": "Owner decision: confirm F-090-T12's reading of the job view's approve",
   "goal": "Owner decision: confirm F-090-T12's reading of the job view's approve",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The record's Decision cue until 2026-12-10, word for word in its Notes: confirm F-090-T12's reading of approve (taken while the owner was away, cheap to undo): Open the PR (the coding.push_pr card) while the job has no PR, then Approve the PR (gh pr review --approve, a card) once it has one; merging only through merge-when-green, never a button",
-    "Reply in chat 'F-090 ok', or say which one to keep"
+    "Reply in chat 'F-090 ok', or say which one to keep",
+    "2026-12-30, answered by the owner in chat. First \"24. a finished job's button? where is it?\"; then, to \"Are 24, 30 and 37 fine as I suggest?\", \"yes\" (question 24 of docs/acceptance/owner-list-2026-12-30.md). It stays as built: Open the PR first, then Approve the PR."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,9 +28,9 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-10. Not a measurement.",
-    "reviewed": "2026-12-10",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",

@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The owner follows docs/acceptance/f174-t97-keychain.md on the Mac: one Save and one Remove with invented values. \"Saved.\" means that the password was also read back; in Keychain Access the entry nerv-db is there after the first and gone after the second",
-    "If macOS shows a question of its own, or NERV says that the Keychain did not do it, the owner says which words. A repair then gets a step of its own before F-174-T80 closes, since F-174-T80 reads these passwords"
+    "If macOS shows a question of its own, or NERV says that the Keychain did not do it, the owner says which words. A repair then gets a step of its own before F-174-T80 closes, since F-174-T80 reads these passwords",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-browser; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f174-t97-keychain.md"
   ],
   "dependsOn": [
     "F-174-T79"
@@ -44,5 +45,5 @@
   "areas": [
     "coding-agents"
   ],
-  "ownerLink": "docs/acceptance/f174-t97-keychain.md"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-browser"
 }

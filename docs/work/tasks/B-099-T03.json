@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The procedure page names each command and its expected output: a hidden service user `_nervjob` (no password, no login, no home), `/Users/Shared/nerv-eva`, and a sudoers file allowing only `/usr/bin/sandbox-exec` and `/bin/kill` as `_nervjob`",
-    "`sudo -n -u _nervjob /usr/bin/true` is refused and `sudo -n -u _nervjob /bin/kill -0 -1` is allowed, as the page says"
+    "`sudo -n -u _nervjob /usr/bin/true` is refused and `sudo -n -u _nervjob /bin/kill -0 -1` is allowed, as the page says",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-terminal; its result is recorded here from that one answer. The steps themselves: docs/guides/eva-job-user.md"
   ],
   "dependsOn": [
     "B-099-T02"
@@ -27,7 +28,7 @@
   "escalation": [
     "The machine is office-monitored: the owner decided to set it up and see whether it is noticed (2026-11-19)"
   ],
-  "ownerLink": "docs/guides/eva-job-user.md",
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-terminal",
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",

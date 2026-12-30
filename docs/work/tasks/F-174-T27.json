@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner check (docs/decisions/coding-remote-hosts.md section 7, 0.25 h owner): on NERV-01's Coding page open the saved host NERV-02. Expected: a terminal opens there without a password question, its folders show, and a file dragged from that tree onto the terminal pastes its quoted path. Reply \"ssh ok\" or what is wrong",
     "2026-12-27: it waits for F-174-T85 too, which brings the drag this check asks for; the page has none yet.",
-    "2026-12-28: F-174-T85 is closed, so the check can be made once the base runs a NERV version with it"
+    "2026-12-28: F-174-T85 is closed, so the check can be made once the base runs a NERV version with it",
+    "2026-12-30, not the owner's turn yet: it needs the second computer, which the owner put aside for now (\"yes\", 2026-12-30, F-263-T10). Looked at again on 2027-06-30, or sooner when it is there"
   ],
   "dependsOn": [
     "F-174-T25",
@@ -51,5 +52,6 @@
   ],
   "areas": [
     "coding-agents"
-  ]
+  ],
+  "notBefore": "2027-06-30"
 }

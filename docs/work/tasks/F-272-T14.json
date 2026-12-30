@@ -4,9 +4,10 @@
   "parent": "F-272",
   "title": "Owner: review docs/decisions/session-limits.md",
   "goal": "Owner: review docs/decisions/session-limits.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/decisions/session-limits.md, written by F-272-T02 on branch coding/f-272-t02-6892b7d9, and answers ok, changes or no in chat; the answer and its date go in F-272's Notes."
+    "The owner reads docs/decisions/session-limits.md, written by F-272-T02 on branch coding/f-272-t02-6892b7d9, and answers ok, changes or no in chat; the answer and its date go in F-272's Notes.",
+    "2026-12-30, closed: answered before it was asked. docs/decisions/session-limits.md, Status: decided by the owner on 2026-12-23 and 24. What is still open there is F-272-T12"
   ],
   "dependsOn": [
     "F-272-T02"
@@ -37,7 +38,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-26",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"

@@ -4,10 +4,11 @@
   "parent": "F-174",
   "title": "🧑 Owner decision: may a database address be pasted with its password in it?",
   "goal": "The owner decides how a password may be typed; nothing is built here",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner decision: a pasted address shows its password until Save, since that field is plain text. May it stay so, as decided 2026-12-19 and as built (a), or is an address with a password in it refused, so that a password is typed only in its own hidden field (b)? With (b) a small step is planned for it",
-    "Known either way: a browser may offer to keep what is typed in the Password field in its own store; the answer to that is no"
+    "Known either way: a browser may offer to keep what is typed in the Password field in its own store; the answer to that is no",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 25 of docs/acceptance/owner-list-2026-12-30.md: \"May you go on pasting a database address with its password in it?\"; recommended: yes). Answer (a): stays as built."
   ],
   "dependsOn": [
     "F-174-T79"
@@ -29,10 +30,10 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-28. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerKind": "decision",
-    "ownerHours": 0.25
+    "ownerHours": 0
   },
   "category": "code",
   "prs": [

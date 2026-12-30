@@ -4,9 +4,10 @@
   "parent": "F-174",
   "title": "Owner: review docs/decisions/coding-context-and-windows.md",
   "goal": "Owner: review docs/decisions/coding-context-and-windows.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/decisions/coding-context-and-windows.md, written by F-174-T44 on branch coding/f-174-t44-abbc1257, and answers ok, changes or no in chat; the answer and its date go in F-174's Notes."
+    "The owner reads docs/decisions/coding-context-and-windows.md, written by F-174-T44 on branch coding/f-174-t44-abbc1257, and answers ok, changes or no in chat; the answer and its date go in F-174's Notes.",
+    "2026-12-30, closed: answered before it was asked. The owner's five answers of 2026-12-23 are in docs/decisions/coding-context-and-windows.md, \"Owner answers\"; what was added later only tells what was built"
   ],
   "dependsOn": [
     "F-174-T44"
@@ -28,7 +29,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"

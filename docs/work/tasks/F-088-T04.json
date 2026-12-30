@@ -6,7 +6,8 @@
   "goal": "The rule works with a real card",
   "status": "planned",
   "acceptance": [
-    "Owner inserts a card twice; the second insert copies nothing"
+    "Owner inserts a card twice; the second insert copies nothing",
+    "2026-12-30, not the owner's turn yet: it needs a memory card from a day of flying. Looked at again on 2027-03-15, or sooner when it is there"
   ],
   "dependsOn": [
     "F-088-T03"
@@ -39,5 +40,6 @@
   "areas": [
     "assistant-skills"
   ],
-  "ownerLink": "docs/acceptance/owner-steps-2026-11-26.md"
+  "ownerLink": "docs/acceptance/owner-steps-2026-11-26.md",
+  "notBefore": "2027-03-15"
 }

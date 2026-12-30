@@ -2,12 +2,15 @@
   "version": 1,
   "id": "F-174-T83",
   "parent": "F-174",
-  "title": "Owner: may the Files window also show NERV's installed folder?",
-  "goal": "The Files window follows one answer about ~/.nerv-app",
+  "title": "The Files window shows NERV's installed folder, read-only, in a place of its own",
+  "goal": "The owner reads NERV's installed files in the Files window, and nothing there can be changed",
   "status": "planned",
   "acceptance": [
     "Moved word for word from F-174-T13 on 2026-12-27: \"Open question to the owner, 2026-12-24: this step said ~/.nerv-app is shown read-only, docs/decisions/coding-remote-hosts.md that the denied folders never are. Until the answer it is not shown. Proposal: its own read-only place, never reached through \"Open folder\"\"",
-    "The answer and its date are written in docs/decisions/coding-remote-hosts.md. A yes adds a step that builds it, with a failing test first and a security review; a no leaves the folder not shown, as src/files.ts does now"
+    "The answer and its date are written in docs/decisions/coding-remote-hosts.md. A yes adds a step that builds it, with a failing test first and a security review; a no leaves the folder not shown, as src/files.ts does now",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 18 of docs/acceptance/owner-list-2026-12-30.md: \"May the Files window show NERV's installed folder, read-only, in a place of its own?\"; recommended: yes). His line \"18\" of that day speaks of FPVBuddy and belongs to question 19. This step now builds it, because F-174 has no free step number",
+    "Failing test first: its own place in the Files window lists and opens ~/.nerv-app and nothing beside it; \"Open folder\", an upload, a drag, a job and an agent's message cannot reach it or write there; links are followed nowhere; secrets that src/files.ts hides elsewhere stay hidden here; English and Italian, axe",
+    "A security review in a fresh context before it is switched on"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,14 +28,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "decision"
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
   },
-  "category": "owner-check",
+  "category": "code",
   "prs": [
     {
       "pr": 2842,
@@ -41,6 +42,5 @@
   ],
   "areas": [
     "coding-agents"
-  ],
-  "ownerLink": "docs/decisions/coding-remote-hosts.md#question-for-the-owner-nervs-installed-folder"
+  ]
 }

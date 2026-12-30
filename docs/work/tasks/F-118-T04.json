@@ -4,10 +4,11 @@
   "parent": "F-118",
   "title": "Phone procedure: Tailscale serve, pairing and push, then the owner check",
   "goal": "The phone procedure works as written",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "docs/acceptance/f004-t06-phone-push-procedure.md covers enabling HTTPS certificates, tailscale serve, pairing the installed workspace and push",
-    "F-004-T06 owner check runs on it"
+    "F-004-T06 owner check runs on it",
+    "2026-12-30, closed: item 1 is on main (read 2026-12-29); item 2, the check on a real iPhone, is F-004-T10, which holds it since 2026-12-23"
   ],
   "dependsOn": [
     "F-118-T02"
@@ -41,9 +42,9 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-11-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-11-23",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerKind": "procedure"

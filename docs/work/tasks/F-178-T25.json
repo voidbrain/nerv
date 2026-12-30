@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-178-T25",
+  "parent": "F-178",
+  "title": "One step group from Bricks for session, night, Your turn, area and record",
+  "goal": "One step group from Bricks for session, night, Your turn, area and record",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"groups 1 and 2 ok\" (F-178-T23)",
+    "Merge 3 of docs/design/ui-families.md: the Bricks part (a heading, a count, a fold, step cards) is looked for in the catalogue first; if it is missing, its own step in Bricks comes first. NERV's hand-made groups go; the batch band and the Kanban column stay",
+    "Browser tests in both languages at 1440 and 390 px, axe; docs/bricks-interims.json only gets shorter"
+  ],
+  "dependsOn": [
+    "F-178-T23"
+  ],
+  "resources": [
+    "docs/design/ui-families.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

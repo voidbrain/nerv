@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-249-T07",
+  "parent": "F-249",
+  "title": "The 04:00 update goes on when an open run has been quiet for two hours",
+  "goal": "The 04:00 update goes on when an open run has been quiet for two hours",
+  "status": "planned",
+  "acceptance": [
+    "Answer b of F-249-T06 (owner, 2026-12-30): failing tests first with a test clock. A run on which nothing worked for two hours no longer holds the update; it stays open and the update names it",
+    "Unchanged: a running action, an action whose outcome is not known, a coding job at work and a question asked in the last two hours still hold it; the gate of F-249-T05 stays"
+  ],
+  "dependsOn": [
+    "F-249-T06"
+  ],
+  "resources": [
+    "src/update-scheduler.ts",
+    "docs/work/records/F-249.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

@@ -6,7 +6,8 @@
   "goal": "It replaces reading several places",
   "status": "planned",
   "acceptance": [
-    "The owner starts one morning from the agenda and asks Misato \"cosa c'è oggi?\"; recorded"
+    "The owner starts one morning from the agenda and asks Misato \"cosa c'è oggi?\"; recorded",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-morning; its result is recorded here from that one answer. The steps themselves: docs/acceptance/forecast-and-agenda.md"
   ],
   "dependsOn": [
     "F-171-T02"
@@ -49,5 +50,5 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "ownerLink": "docs/acceptance/forecast-and-agenda.md"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-morning"
 }

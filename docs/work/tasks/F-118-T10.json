@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-118-T10",
+  "parent": "F-118",
+  "title": "The one app, with NERV's pages in it, is on the owner's iPhone",
+  "goal": "The one app, with NERV's pages in it, is on the owner's iPhone",
+  "status": "planned",
+  "acceptance": [
+    "The parts 1 to 4 of \"One NERV app\" in nerv-mosaico's docs/PLAN.md are built and tested there; this step records the commit and what was seen on the simulator, with invented data",
+    "It is put on the iPhone together with the owner at the start of F-130-T46; nothing is installed before",
+    "docs/acceptance/f130-t46-new-app-on-the-phone.md is written again for the one app"
+  ],
+  "dependsOn": [
+    "F-118-T07"
+  ],
+  "resources": [
+    "docs/decisions/one-iphone-app.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

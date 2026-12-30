@@ -1,10 +1,34 @@
 # Your list, 30 December 2026
 
-The list showed 108 steps and 34.5 hours of yours. Read one by one, they are **38 questions** (30 of them need one answer together) and **7 sittings**. 26 steps leave your list: 15 wait for something, 6 you had already answered, 5 go to an agent first.
+The list showed 108 steps and 34.5 hours of yours. Read one by one, they are **38 questions** (30 of them need one answer together) and **7 sittings**. 25 steps leave your list: 15 wait for something, 5 you had already answered, 5 go to an agent first.
 
-This page is a reading of that day. It changes no step and answers nothing for you.
+## Your answers, 30 December
 
-**Fastest way:** write `first group ok`. If you disagree with some, write `first group ok, except 4 and 9`.
+You answered 37 of the 38 questions the same day. Only 38 is open. Nothing of what follows is built yet, except where it says so.
+
+Your words: "18. fpv buddy will be a server + client (native or pwa) on phone. so why notif on mac? / 24. a finished job's button? where is it? / 30. what about? / groups 1 and 2 ok / 32 take a picture means upload or take a screenshot? buttons ok btw. / 33 "lascia andare lo step". what does this do? re-put in backlog? / 34 no. (…)", then "35 ok / 36 yes / 37 second computer for what? / 38 ?". Asked again whether 24, 30 and 37 are fine as suggested: "yes".
+
+| # | Your answer | What follows |
+|---|---|---|
+| 1 to 17, 20, 21, 23, 25 to 29, 31 | Yes, as recommended | Recorded in each step. What was waiting can start; where nothing was planned yet, a step now is (16, 17, 20, 21, 23) |
+| 18 | Yes, with the group. Your line "18" speaks of question 19 | F-174-T83 builds it |
+| 19 | **Not on the Mac.** The reminder belongs on your phone, in FPVBuddy's own app there | FPVBuddy as a server and a client on the phone is a new record. The reminder waits for it |
+| 22 | Yes | The settings are listed first, one by one, then set |
+| 24 | Yes: first open the pull request, then approve it | Nothing changes. The button is on a finished job, in Coding |
+| 30 | Yes: none of them is tested | The list is closed |
+| 32 | Buttons yes. It is a screenshot of the page you look at; nothing is uploaded | Its name is now "Take a screenshot" / "Fai uno screenshot" |
+| 33 | Drawing yes. It puts the step back in the queue: it is done again from the start, and the finished work stays on its branch, unused | The words are now "Put back in the queue…" / "Rimetti in coda…" |
+| 34 | **No** for the resistance chart: six lines, one for each cell, over weeks or months, a bad cell marked; and the battery's state over time, its colour by how long it stayed there | A new page is being drawn. The Italian pages are still to be looked at |
+| 35 | Yes | The preview window can be built |
+| 36 | Yes | Reading a page can be built |
+| 37 | Yes: the second computer is put aside for now | Its key is closed and its four checks wait |
+| 38 | Open | Only this question is left |
+
+And on the phone sitting, "The new NERV app. no we added another app for mosaico, that can incorportate the iphone pwa app so we have only one.": so NERV is not added to the Home Screen as a second app. The plan is [one iPhone app](../decisions/one-iphone-app.md). It leaves one short question for you, about the seven days.
+
+@@COUNT@@
+
+Below is the list as you read it. Only the sittings are changed.
 
 "Frees" is the agent work that waits behind the answer, in hours. Some of it waits for other things too. A step without a project name is NERV's.
 
@@ -71,20 +95,23 @@ I recommend **yes, as drawn**. About ten minutes together.
 
 The times are estimates. Answer with the sitting's name and what was different, for example `phone ok, 4 jumped`.
 
-### 1. Phone, about 75 minutes, mostly waiting
+### Sitting: phone
 
-An agent first makes FPVBuddy open on the phone and checks that Grover answers.
+About 45 minutes, mostly waiting.
 
-1. **The new NERV app:** on the Mac `nerv open --phone --qr`. Scan it, add it to the Home Screen, type the code, turn notifications on. The rest is on [its page](f130-t46-new-app-on-the-phone.md). This one frees most: 14.75 hours. (F-130-T46)
-2. **Reminders:** the eleven points of the [phone session](owner-sessions-2026-12-23.md#phone). Do the points below while you wait. (F-004-T10, F-118-T04)
-3. **Header and old-screen effect:** two pictures and one look, on [this page](f130-t52-crt-look.md). (F-130-T52)
-4. **River:** flick through it while a train lands. Does it ever jump away? (bricks:B-096-T03)
-5. **FPVBuddy:** open Batteries, one battery, Drones and Warehouse, switch EN and IT, then open it once in airplane mode. [Its page](https://github.com/voidbrain/FPVBuddy/blob/main/docs/acceptance/f-008-t08-phone-look.md). (fpvbuddy:F-007-T04, fpvbuddy:F-008-T08)
-6. **Grover:** add it to the Home Screen and open it once in airplane mode. Is the timed switch under a light or fan fine? Then turn on Setup → Notifications. (grover:F-019-T03, grover:B-040-T01)
-7. **Update:** keep NERV open on the phone while an agent updates it. It should say so and reload once by itself. (B-190-T02)
-8. **Last, with no terminal open in NERV:** close Grover, type `nerv service stop` on the Mac, wait 31 minutes, then `nerv service start`. Did one notification come? (grover:F-008-T07)
+An agent first makes FPVBuddy open on the phone and checks that Grover answers. NERV is opened in Safari here, not installed: on the Mac `nerv open --phone --qr`, then scan it. Nobody has tried this on your phone yet; if it does not open, leave 1 and 2.
 
-### 2. Browser on the Mac, about 60 minutes
+1. **Header and old-screen effect:** two pictures and one look, on [this page](f130-t52-crt-look.md). (F-130-T52)
+2. **River:** flick through it while a train lands. Does it ever jump away? (bricks:B-096-T03)
+3. **FPVBuddy:** open Batteries, one battery, Drones and Warehouse, switch EN and IT, then open it once in airplane mode. [Its page](https://github.com/voidbrain/FPVBuddy/blob/main/docs/acceptance/f-008-t08-phone-look.md). (fpvbuddy:F-007-T04, fpvbuddy:F-008-T08)
+4. **Grover:** add it to the Home Screen and open it once in airplane mode. Is the timed switch under a light or fan fine? Then turn on Setup → Notifications. (grover:F-019-T03, grover:B-040-T01)
+5. **Last, with no terminal open in NERV:** close Grover, type `nerv service stop` on the Mac, wait 31 minutes, then `nerv service start`. Did one notification come? (grover:F-008-T07)
+
+**After the one iPhone app is there** (not your turn before): trying it (F-130-T46), the [reminders](owner-sessions-2026-12-23.md#phone) in the way they reach you then (F-004-T10), and how it goes through an update (B-190-T02).
+
+### Sitting: browser
+
+About 60 minutes, on the Mac.
 
 1. **Coding:** put two terminals side by side, drag a file onto one, reload. [Page](f174-t06-terminals.md). (F-174-T06)
 2. **Coding:** the [three tries](coding-owner-checks.md). You have worked without the guard and in an own window since 29 December, so say only what is wrong there. (F-174-T90)
@@ -97,7 +124,9 @@ An agent first makes FPVBuddy open on the phone and checks that Grover answers.
 9. **OpenBando, demo flight:** pin three moments and correct one height. [Page](https://github.com/voidbrain/openbando/blob/main/docs/owner-checks.md#b-017-villetta-replay-pinned-to-the-video). (openbando:B-017-T01)
 10. **Grover → Setup → Nutrient colours:** give each tank its product's colour. (grover:F-017-T03)
 
-### 3. Terminal on the Mac, about 60 minutes, with your password and an external disk
+### Sitting: terminal
+
+About 60 minutes, on the Mac, with your password and an external disk.
 
 1. **Hobo:** it is installed and running, so start at step 3 of [its page](https://github.com/voidbrain/hobo/blob/main/docs/acceptance/f-037-t02-hobo-service.md). Check the numbers, choose your home, then connect NERV. (hobo:F-037-T02)
 2. **Blueprints:** `nerv apps add blueprints`, type `blueprints`, then press Open in Apps. (blueprints:F-028-T02)
@@ -108,25 +137,33 @@ An agent first makes FPVBuddy open on the phone and checks that Grover answers.
 7. **User account for NERV's jobs:** three blocks to paste. Read the warning at the top of [the page](../guides/eva-job-user.md) first. (B-099-T03)
 8. **Test captures without a password:** `brew install --cask wireshark-chmodbpf`, then log out and in. (F-172-T08)
 
-### 4. Mac app and voice, about 65 minutes, in a quiet room
+### Sitting: mac app
+
+About 65 minutes, in a quiet room: the Mac app and your voice.
 
 1. **Mac app:** install the new build, then four checks. [Page](owner-sessions-2026-12-23.md#mac-app). Its log-out can be the one of sitting 3. (B-543-T02)
 2. **Voice:** say twelve sentences, press Review and never Confirm. [Page](f007-t05-voice-corpus-procedure.md). (F-007-T05)
 
-### 5. Accounts and keys, about 60 minutes
+### Sitting: accounts
+
+About 60 minutes: accounts and keys.
 
 1. **OpenBando:** a new AI key and proxy token, or answer "no proxy". [Step](https://github.com/voidbrain/openbando/blob/main/docs/work/tasks/F-061-T01.json). (openbando:F-061-T01)
 2. **Hobo:** a new key for routes. [Step](https://github.com/voidbrain/hobo/blob/main/docs/work/tasks/F-021-T01.json). (hobo:F-021-T01)
 3. **Gmail:** connect it, search, and send one draft to yourself. [Page](f086-gmail.md). (F-086-T04)
 4. **GitHub:** create the bot's own app. Not urgent. [Page](https://github.com/voidbrain/coordinator/blob/main/docs/acceptance/bot-github-app.md). (coordinator:F-059-T02)
 
-### 6. Printer and parts, about 45 minutes
+### Sitting: printer
+
+About 45 minutes: the printer and parts.
 
 1. **Print one part** from chat. [Page](owner-sessions-2026-12-23.md#print-one). (F-121-T03)
 2. **AOS 5 files:** tell an agent in Blueprints the folder with the soft parts you print for these drones. (blueprints:F-001-T09)
 3. **Spares:** tell an agent in FPVBuddy where your list is. It imports it and shows you the differences. (fpvbuddy:F-010-T09)
 
-### 7. One morning, about 15 minutes
+### Sitting: morning
+
+About 15 minutes, one morning.
 
 Plan a session in the calendar's week, open Agenda, and ask Misato `cosa c'è oggi?`. [Page](forecast-and-agenda.md). (F-170-T05, F-171-T03)
 
@@ -139,9 +176,9 @@ These should not count as your turn until the thing they wait for is there.
 | A day of flying | One survey flight, the real path on a hidden bando, two devices racing, and the memory card copied twice | openbando:F-053-T02, openbando:B-018-T01, openbando:F-009-T01, F-088-T04 |
 | The wing's maiden flight | Its first mission | blueprints:F-009-T03 |
 | The second small computer in the tent | Choose the water-level sensor, write down the pump wiring, install | grover:F-005-T04, grover:F-003-T01, grover:F-018-T01 |
-| The second computer, if you say no to 37 | One sitting: this Mac off for half an hour, switch on the phone, a terminal there, name it as stand-in | F-006-T35, F-163-T04, F-174-T27, B-172-T03 |
+| The second computer, which you put aside | One sitting: this Mac off for half an hour, switch on the phone, a terminal there, name it as stand-in | F-006-T35, F-163-T04, F-174-T27, B-172-T03 |
 | Your own 5" frame | Hand over its files when it is ready | blueprints:F-008-T05 |
-| Paid cloud answers, if you say no to 8 | Add the price of Opus 5.6 and send one question | F-259-T05 |
+| Paid cloud answers, which stay off for now | Add the price of Opus 5.6 and send one question | F-259-T05 |
 | The stuck video, if it comes back | Note the browser and the clicks; tests did not find it | openbando:B-045-T02 |
 
 ## Taken off your list
@@ -155,13 +192,14 @@ These should not count as your turn until the thing they wait for is there.
 | F-193-T11 | [Specialist orchestration](../decisions/specialist-orchestration.md), Status: "approve design, plan", 9 December |
 | F-191-T21 | [F-191-T05](../work/tasks/F-191-T05.json) and [F-191-T11](../work/tasks/F-191-T11.json): the split adopted, landing on by default and only for pushes you approved, 11 December |
 | B-493-T22 | [Coding jobs](../decisions/coding-jobs.md), Status: accepted, 27 November. Its one open point is question 24 |
-| coordinator:F-056-T01 | [Mosaico](https://github.com/voidbrain/coordinator/blob/main/docs/ideas/mosaico.md), your words of 24 December: NERV's status first, and position without a GPS module. It has its own project and runs on your device |
+
+coordinator:F-056-T01 stood here by mistake. NERV's status first and a project of its own are answered; whether the Mosaico gets a GPS module is not, in no words of yours. It stays open.
 
 ### An agent goes first
 
 | Step | What the agent does | What proves it |
 |---|---|---|
-| F-120-T20 | Runs the four Arduino tests one night. The tool and both versions it asks for have been on this Mac since 25 November | Four results in the test ledger |
+| F-120-T20 | Closed: the tool and both versions it asks for have been on this Mac since 25 November. The four Arduino tests run one night (F-120-T06) | Four results in the test ledger |
 | F-090-T03 | Reads NERV's own log the next time a session stops at its limit | One resume after the reset, not two |
 | blueprints:F-005-T06 | Looks up propellers, battery and board order in FPVBuddy, and motor positions in the frame's published data | A filled line with sources. You are asked only for what is missing |
 | openbando:F-025-T01 | Draws a proposal for the Fly checklist | One picture, and one yes or no |

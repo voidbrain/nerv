@@ -4,10 +4,11 @@
   "parent": "F-254",
   "title": "Owner: may a yes given offline be refused after an hour?",
   "goal": "The owner decides how long a card waits for a yes given offline",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner answers the question in docs/decisions/pwa-offline.md in chat: a card lives one hour, so a yes given offline and sent later is refused and asked again. Keep that (proposed), or let some cards wait longer, and which?",
-    "The answer and its date go in F-254's Notes, and the decision is marked accepted or changed"
+    "The answer and its date go in F-254's Notes, and the decision is marked accepted or changed",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 4 of docs/acceptance/owner-list-2026-12-30.md: \"If you approve something offline and the phone sends it more than an hour later, should NERV refuse it and ask again?\"; recommended: yes). One hour for every card."
   ],
   "dependsOn": [
     "F-254-T01"
@@ -29,9 +30,9 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-28. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",

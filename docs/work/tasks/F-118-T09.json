@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-118-T09",
+  "parent": "F-118",
+  "title": "Owner: how does the one iPhone app stay alive after seven days?",
+  "goal": "Owner: how does the one iPhone app stay alive after seven days?",
+  "status": "planned",
+  "acceptance": [
+    "The question in docs/decisions/one-iphone-app.md: A, free and renewed by the Mac by itself; B, Apple's paid programme, 99 USD a year; C, by hand each week. Recommended: A first, B the first time the app is dead when it is needed",
+    "The answer, its words and its date are written there and here"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/decisions/one-iphone-app.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ],
+  "ownerLink": "docs/decisions/one-iphone-app.md#question-for-the-owner-the-seven-days"
+}

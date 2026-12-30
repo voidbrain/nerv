@@ -4,9 +4,10 @@
   "parent": "F-241",
   "title": "🧑 Owner decision: who posts the comment that says a review of a PR has started?",
   "goal": "The owner decides whether NERV shows \"review running\", and who writes it down; nothing is built here",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner decision: NERV can say \"review running\" on a PR only if something says that a review started, and today only its end is posted (tools/post-review.mjs). Who posts the start: (a) each reviewer, before it reads; (b) whoever starts the reviewer; or (c) nobody, and NERV never shows that state?"
+    "Owner decision: NERV can say \"review running\" on a PR only if something says that a review started, and today only its end is posted (tools/post-review.mjs). Who posts the start: (a) each reviewer, before it reads; (b) whoever starts the reviewer; or (c) nobody, and NERV never shows that state?",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 12 of docs/acceptance/owner-list-2026-12-30.md: \"Should each reviewer write on the pull request that it has started?\"; recommended: yes). Answer (a): each reviewer, before it reads."
   ],
   "dependsOn": [
     "F-241-T03"
@@ -28,10 +29,10 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerKind": "decision",
-    "ownerHours": 0.25
+    "ownerHours": 0
   },
   "category": "code",
   "prs": [

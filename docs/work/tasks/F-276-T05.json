@@ -14,6 +14,7 @@
     "Owner, 2026-12-30: \"without telling what they do, would ner handle them?\" Yes, and that is the default: a lane with no task takes the next free step in the closing order that its agent may and can do, finishes it and takes the next. The block shows what it is on and what it would take next. The owner may narrow a lane to a project, an area or named steps. A lane with nothing it can do says why and gives its limit back",
     "What it does not repeat: the choice of the next step is the one the queues use today, one code for both; the picture says how a lane and a queue belong together, and what goes away (the length of a queue in its menu, the night lane of the calendar)",
     "Made with parts from 🧱 Bricks; what is missing there is named. At 390 px it is a list with the same facts and actions; every drag has a way by keyboard and by touch",
+    "Owner, 2026-12-30, on the roles: \"will i see they while working? where, in river? (and their results / conclusions if any)\". The picture has lanes for the runs of the roles too (keepers, reviewer, lander, researcher and the others of the roles table): what it does now, since when, and its last result. A bar opens its conclusion and proof, as F-256-T44 shows them. The River says \"working now\", with the role's name, on a queue or a landing it acts on, and nowhere else",
     "Shown to the owner as one page; the owner's answer is written in the record"
   ],
   "dependsOn": [
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed, before the picture is approved. Not a measurement.",
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed, before the picture is approved; half an hour is for the roles. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 3
+    "agentHours": 3.5
   },
   "category": "docs",
   "areas": [

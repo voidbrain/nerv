@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The owner powers the configured base off and sees the installed PWA offer the switch to the reachable base (\"NERV-01 is off, NERV-02 is up\"), switches with one tap (nothing switches by itself), switches explicitly and back, reads both bases' versions and updates the serving base; the result is recorded",
-    "2026-12-27: the page with the steps is written in F-163-T09, which this step waits for."
+    "2026-12-27: the page with the steps is written in F-163-T09, which this step waits for.",
+    "2026-12-30, not the owner's turn yet: it needs the second computer, which the owner put aside for now (\"yes\", 2026-12-30, F-263-T10). Looked at again on 2027-06-30, or sooner when it is there"
   ],
   "dependsOn": [
     "F-163-T02",
@@ -57,5 +58,6 @@
       "pr": 2856,
       "note": "opened by NERV"
     }
-  ]
+  ],
+  "notBefore": "2027-06-30"
 }

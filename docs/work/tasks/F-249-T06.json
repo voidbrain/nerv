@@ -4,9 +4,10 @@
   "parent": "F-249",
   "title": "Decide: may the 04:00 update go on when a run is open but nothing works on it",
   "goal": "The owner answers the question left open on 2026-12-23",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner chooses a, b or c of the open question of 2026-12-23 in this record's notes (a: the update waits, as now; b: it goes on once the run has been quiet for 2 hours, the run stays open and is named; c: as b, and NERV closes the run as failed; proposed: b). His words and the date go here; b or c gets a build step"
+    "The owner chooses a, b or c of the open question of 2026-12-23 in this record's notes (a: the update waits, as now; b: it goes on once the run has been quiet for 2 hours, the run stays open and is named; c: as b, and NERV closes the run as failed; proposed: b). His words and the date go here; b or c gets a build step",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 16 of docs/acceptance/owner-list-2026-12-30.md: \"May the 04:00 update go on when a run is open but nothing has worked on it for two hours?\"; recommended: yes). Answer b; built in the step that names this one."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,11 +27,11 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-27. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",

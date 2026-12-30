@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The owner follows docs/acceptance/f130-t52-crt-look.md: the CRT in Eva, dark and light, and the full dashboard's header on their phone; ok, or what to change",
-    "A change gets a step of its own. The end of the old dashboard (F-130-T13) does not wait for it"
+    "A change gets a step of its own. The end of the old dashboard (F-130-T13) does not wait for it",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-phone; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f130-t52-crt-look.md"
   ],
   "dependsOn": [
     "F-130-T12"
@@ -44,5 +45,5 @@
   "areas": [
     "old-dashboard-migration"
   ],
-  "ownerLink": "docs/acceptance/f130-t52-crt-look.md"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-phone"
 }
