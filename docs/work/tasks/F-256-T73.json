@@ -4,16 +4,22 @@
   "parent": "F-256",
   "title": "A fixed limit says what happens when it is reached, and is a finding at 80 %",
   "goal": "No ceiling is hit without a word before",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A fixed limit names what happens when it is reached, and is a finding at 80 %",
     "Failing tests first, committed first: test/fixed-limits.test.ts, a limit without its words is refused and one at 80 % is a finding; browser test in Italian and English at 1440 and 390 px where a page changes",
-    "2026-12-31, a part is built and not landed, because nothing in NERV uses it yet and check:conventions refuses that: the check of a limit's words and the finding at 80 %, src/fixed-limits.ts, on the branch coding/f-256-t73-7b3ecd4b (#3247). Start by merging that branch, then connect it: the list of the fixed limits, each with how its use is measured (first the open and the draft pull requests of a project, src/queues.ts, at which its queues take no new step there), and the look that shows the findings. To mend while connecting: a limit that was not measured is left out in silence and has to say so; its words are English only; a finding about a limit must not start a repair job"
+    "2026-12-31, a part is built and not landed, because nothing in NERV uses it yet and check:conventions refuses that: the check of a limit's words and the finding at 80 %, src/fixed-limits.ts, on the branch coding/f-256-t73-7b3ecd4b (#3247). Start by merging that branch, then connect it: the list of the fixed limits, each with how its use is measured (first the open and the draft pull requests of a project, src/queues.ts, at which its queues take no new step there), and the look that shows the findings. To mend while connecting: a limit that was not measured is left out in silence and has to say so; its words are English only; a finding about a limit must not start a repair job",
+    "2026-12-31, built and connected on the branch coding/f-256-t73-567cb76a: src/fixed-limits.ts lists the three limits of a project's open pull requests, each with how its use is measured and what happens when it is reached, and refuses one without those words in English and Italian. The project keeper reads them every hour (duty limits-near) from the list it already asks GitHub for; one at 80 % is a finding on the Workshop's Summary in both languages, starts no repair, and what could not be measured is said by name. The branch of #3247 was not merged (a job may not merge): its check was written anew here. The list holds only these limits; another one is a new step. The browser test (test/workshop-summary-rules.browser.mjs, both languages, 1440 and 390 px) runs in CI only. After the update NERV sees whether the duty runs on the live service [look: duty limits-near]"
   ],
   "dependsOn": [],
   "resources": [
     "src/fixed-limits.ts",
-    "test/fixed-limits.test.ts"
+    "test/fixed-limits.test.ts",
+    "src/keeper-readers.ts",
+    "src/keeper-prs.ts",
+    "src/keeper-routes.ts",
+    "src/keeper-italian.ts",
+    "test/workshop-summary-rules.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
@@ -28,10 +34,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h left",
+    "estimate": "0 h left",
     "basis": "Split 2026-12-30 from F-256-T55 (8 h) so that one queue job can finish it. 2026-12-31: the check is built, the list and its place are left. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 1.25,
+    "agentHours": 0,
     "baselineAgentHours": 1.5
   },
   "prs": [

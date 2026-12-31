@@ -28,6 +28,7 @@ export const FINDING_KINDS = [
   'idle-prs',
   'landing',
   'queues-stopped',
+  'limits-near',
   'security-alerts',
   'folders-left',
   'branches-left',

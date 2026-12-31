@@ -10,7 +10,7 @@ import type { FindingKind } from './keeper-duties.ts';
 export const HARNESS = 'project-harness';
 
 export interface Route {
-  /** Something in NERV or Coordinator clears it by itself; a job starts only when it still stands after these hours. */
+  /** Something in NERV or Coordinator clears it by itself; a job starts only when it still stands after these hours (Infinity: never). */
   byItself?: number;
   /** Its cause may be the harness: the same finding in two projects is one repair there. */
   shared?: true;
@@ -92,6 +92,8 @@ export const ROUTES: Record<FindingKind, Route> = {
     brief:
       "A coding queue has work and starts none of it. Find why in NERV's code and repair that, so that the queue goes on by itself. Never touch the running service, its database or the queue.",
   },
+  // F-256-T73: a word before, not a fault: no job is ever started for it, and landing or closing pull requests ends it.
+  'limits-near': { byItself: Infinity, brief: 'Nothing is repaired here.' },
   'approvals-open': {
     each: true,
     brief: 'Record the step that carries out what the owner agreed to, and name it beside his yes. Build nothing here.',

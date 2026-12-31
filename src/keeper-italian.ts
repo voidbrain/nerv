@@ -53,6 +53,21 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
     '{0}, lotto {1}, non avvia niente da più di 30 minuti: {2}.',
   ],
   ['{0} has started nothing for over 30 minutes: {1}.', '{0} non avvia niente da più di 30 minuti: {1}.'],
+  [
+    'The limit of {0} is at {1} of {2}. When it is reached, {3}.',
+    'Il limite di {0} è a {1} su {2}. Quando è raggiunto, {3}.',
+  ],
+  ['open pull requests that are ready', 'pull request aperte e pronte'],
+  ['drafts that can still move', 'bozze che possono ancora andare avanti'],
+  ['drafts in all', 'bozze in tutto'],
+  [
+    'the queues take no new step in this project once one more is open',
+    'le code non prendono altri passi in questo progetto appena se ne apre un’altra',
+  ],
+  [
+    'the queues take no new step in this project until there are fewer',
+    'le code non prendono altri passi in questo progetto finché non sono di meno',
+  ],
   ['Landing does not go on. {0}', 'L’integrazione non va avanti. {0}'],
   [
     'Pull request {0} may land and has not for over an hour: {1}.',
