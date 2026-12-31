@@ -1,4 +1,4 @@
-import type { Behind, BehindCounts, RuleProblem } from '../../src/rules-view.ts';
+import type { Behind, ProcedureCounts, RuleProblem } from '../../src/rules-view.ts';
 
 /** F-256-T14: the words of the Summary's rules map (rules-map.ts). */
 export interface RulesWords {
@@ -18,6 +18,8 @@ export interface RulesWords {
   counts: Record<'open' | 'check' | 'judgement' | 'text', { label: string; hint: string }>;
   procedures: string;
   procedureCounts: string;
+  /** Follows the counts when a check of the harness has no tool in the project. */
+  procedureAway: string;
   proceduresNone: string;
   ci: string;
   ciHint: string;
@@ -67,6 +69,7 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
     },
     procedures: 'Procedures',
     procedureCounts: '{check} checked, {judgement} judged, {open} open',
+    procedureAway: ', {away} with a tool this project does not have',
     proceduresNone: 'Not counted yet',
     ci: 'CI of main',
     ciHint: 'The last run on main, which runs the checks',
@@ -119,6 +122,7 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
     },
     procedures: 'Procedure',
     procedureCounts: '{check} controllate, {judgement} giudicate, {open} aperte',
+    procedureAway: ', {away} con uno strumento che questo progetto non ha',
     proceduresNone: 'Non ancora contate',
     ci: 'CI di main',
     ciHint: 'L’ultima esecuzione su main, che esegue i controlli',
@@ -146,10 +150,11 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
 };
 
 /** How many instructions of a project have what behind them, in words. */
-export const proceduresText = (w: RulesWords, c: BehindCounts): string =>
-  w.procedureCounts
+export const proceduresText = (w: RulesWords, c: ProcedureCounts): string =>
+  (w.procedureCounts + (c.away ? w.procedureAway : ''))
     .replace('{check}', String(c.check))
     .replace('{judgement}', String(c.judgement))
-    .replace('{open}', String(c.open + c.none));
+    .replace('{open}', String(c.open + c.none))
+    .replace('{away}', String(c.away));
 
 export const rulesTitle = (language: 'en' | 'it'): string => RULES_WORDS[language].title;
