@@ -8,6 +8,7 @@ import type { StoreApi } from '../src/runtime-api.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { MAX_WAITS, PR_WAIT_PATH, waitForPrEvent } from '../src/pr-wait.ts';
+import { MERGE_CHECK_PATH } from '../src/review-gate.ts';
 import type { PrSnapshot } from '../src/pr-threads.ts';
 
 // F-173-T07: tools/merge-when-green.mjs (Harness `landing.waitService`) POSTs { repo, prs, timeoutSeconds } to a local
@@ -17,7 +18,7 @@ import type { PrSnapshot } from '../src/pr-threads.ts';
 const TOKEN = 's'.repeat(32);
 const open: PrSnapshot = { state: 'OPEN', mergeable: 'MERGEABLE', reviewDecision: '', statusCheckRollup: [] };
 
-async function setup() {
+async function setup(silentMs?: number) {
   const store = new Store(':memory:');
   // The service's Runtime sends prWatch to the nervous process, which leases on the store's threads (rpc 'prs.watch').
   const server = makeServer(
@@ -26,10 +27,11 @@ async function setup() {
     }),
     TOKEN,
   );
+  if (silentMs) server.timeout = silentMs;
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  const ask = (body: unknown, headers: Record<string, string> = {}) =>
-    fetch(origin + PR_WAIT_PATH, {
+  const ask = (body: unknown, headers: Record<string, string> = {}, path = PR_WAIT_PATH) =>
+    fetch(origin + path, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
@@ -66,6 +68,34 @@ test('F-173-T07: with no event the wait answers at its timeout', async () => {
     const res = await t.ask({ repo: 'example/sample', prs: [7], timeoutSeconds: 1 });
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { woken: false });
+  } finally {
+    await t.close();
+  }
+});
+
+test('B-653: a wait outlives the time after which the server closes a silent connection', async () => {
+  const t = await setup(300);
+  try {
+    const res = await t.ask({ repo: 'example/sample', prs: [7], timeoutSeconds: 1 });
+    assert.deepEqual(await res.json(), { woken: false });
+  } finally {
+    await t.close();
+  }
+});
+
+test('B-653: so does the question what may merge, while NERV reads GitHub for it', async () => {
+  const t = await setup(300);
+  try {
+    Object.assign(t.store, {
+      mayMerge: async (_repo: string, prs: { pr: number; head: string }[]) => {
+        // As slow as a wait of one second, which is longer than the server's 300 ms.
+        await t.ask({ repo: 'example/sample', prs: [7], timeoutSeconds: 1 });
+        return prs.map((p) => ({ ...p, why: null }));
+      },
+    });
+    const head = 'a'.repeat(40);
+    const res = await t.ask({ repo: 'voidbrain/sample', prs: [{ pr: 7, head }] }, {}, MERGE_CHECK_PATH);
+    assert.deepEqual(await res.json(), { prs: [{ pr: 7, head, ok: true, why: null }] });
   } finally {
     await t.close();
   }

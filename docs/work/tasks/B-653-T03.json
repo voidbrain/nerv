@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-653-T03",
+  "parent": "B-653",
+  "title": "A landing's wait on NERV is no longer cut after 15 seconds",
+  "goal": "A landing waits on NERV's events and asks GitHub only when something happened",
+  "status": "implemented",
+  "acceptance": [
+    "NERV's server closed a connection silent for 15 seconds, and a landing asks to wait about a minute: seen live on 2026-12-31 (UND_ERR_SOCKET after 15008 ms) and in every landing's log as 'did not answer (fetch failed): polling GitHub every 60 s'. Both landing routes, the wait and the merge question, may stay silent for ten minutes",
+    "Failing first: test/pr-wait-service.test.ts, the two tests of B-653",
+    "It closes when a landing on the installed NERV waits longer than 15 seconds and its log no longer says that it polls",
+    "2026-12-31, 2026-12-31, implemented. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/pr-wait.ts",
+    "src/server.ts",
+    "test/pr-wait-service.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3330,
+      "train": 3346,
+      "commit": "8602b77e8dd0f65f179e0c0a14237f3b45762638"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Left: CI",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3330,
+      "note": "built"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
