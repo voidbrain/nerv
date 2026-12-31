@@ -23,7 +23,13 @@ export interface Trouble {
 
 /** The faults and hand-made work of 29 and 30 December 2026, by role. */
 export const TROUBLES: readonly Trouble[] = [
-  { id: 'queue-stands', what: 'A queue stands, or stops whole for one step', role: 'dispatcher', steps: ['F-185-T50'] },
+  {
+    id: 'queue-stands',
+    what: 'A queue stands, or stops whole for one step',
+    role: 'dispatcher',
+    seenBy: 'The look of the project keeper at the queues that start nothing',
+    endedBy: 'The step that waits is put aside with its reason, and the queue goes on',
+  },
   { id: 'queue-wrong-cause', what: 'A queue names a wrong cause', role: 'dispatcher', steps: ['F-185-T52'] },
   {
     id: 'built-waits-confirm',
@@ -93,7 +99,7 @@ export const TROUBLES: readonly Trouble[] = [
     what: 'After an update, somebody looks whether everything works',
     role: 'updater',
     seenBy: 'Its own look, not what a finished step promised to show',
-    steps: ['F-185-T53'],
+    endedBy: 'NERV marks the step with what it saw; after three days without it the owner gets the look',
   },
   {
     id: 'work-beside-the-queues',
