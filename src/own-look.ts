@@ -9,9 +9,10 @@ import { buildInfo } from './build.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 import { inClone, INDEX_CLONES } from './keeper-clones.ts';
 import { DUTIES, ROLES } from './keeper-duties.ts';
-import type { QueueBatch } from './queue-store.ts';
-import { readSweepEvidence, type Look } from './queue-sweep.ts';
+import type { QueueBatch, QueueStore } from './queue-store.ts';
+import { readSweepEvidence, type Look, type StepEvidence, type SweepItem } from './queue-sweep.ts';
 import { roleState, type RoleTimes } from './role-times.ts';
+import { whyFailed } from './why-failed.ts';
 
 /** What the roles and duties last left, and since when the service runs the step's change. */
 export interface LookData {
@@ -86,7 +87,7 @@ export function ownLook(look: Look, data: LookData | null, clock: Clock, languag
 }
 
 /** What a late sweep says of a step whose only open point is its looks. */
-export function settleLooks(
+function settleLooks(
   looks: readonly Look[],
   data: LookData | null,
   mergedAt: string | null | undefined,
@@ -105,10 +106,36 @@ export function settleLooks(
 }
 
 /** What NERV saw is on the done step itself, after its note; when it was done stays as it is. */
-export function markLooked(db: DatabaseSync, step: string, saw: string): void {
+function markLooked(db: DatabaseSync, step: string, saw: string): void {
   db.prepare(
     "UPDATE queue_steps SET note = substr(COALESCE(note || ' · ', '') || ?, 1, 500) WHERE step = ? AND state = 'done'",
   ).run(saw, step);
+}
+
+/** The swept steps that only a look keeps: each gets its verdict; one that cannot be looked at is named and waits. */
+export async function settleSwept(
+  items: readonly SweepItem[],
+  evidence: ReadonlyMap<string, StepEvidence>,
+  deps: {
+    db: DatabaseSync;
+    lookData?(repo: string, commit: string): Promise<LookData | null>;
+    language(): DateLanguage;
+  },
+  store: Pick<QueueStore, 'recordLate'>,
+  clock: Clock,
+): Promise<void> {
+  for (const i of items) {
+    const main = evidence.get(i.step)?.pr;
+    if (!i.looks || !deps.lookData || !main || typeof main === 'string') continue;
+    try {
+      const data = await deps.lookData(i.step.slice(0, i.step.indexOf(':')), main.mergeCommit!);
+      const made = settleLooks(i.looks, data, main.mergedAt, clock, deps.language());
+      store.recordLate([{ step: i.step, pr: i.pr, ...made }], clock.now);
+      if (made.verdict === 'close') markLooked(deps.db, i.step, made.reason);
+    } catch (e) {
+      console.error(`The look of ${i.step} failed: ${whyFailed(e)}; tried again later.`);
+    }
+  }
 }
 
 /** What the running service, started at `since`, gives the supervisor's sweeps: the evidence, and the data for a look. */

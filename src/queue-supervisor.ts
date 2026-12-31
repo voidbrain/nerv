@@ -70,7 +70,7 @@ import {
   type QueueNext,
   type StuckReason,
 } from './queue-store.ts';
-import { LOOKED, markLooked, settleLooks, type LookData } from './own-look.ts';
+import { LOOKED, settleSwept, type LookData } from './own-look.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { Switches } from './config-switches.ts';
 import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
@@ -1169,20 +1169,8 @@ export class QueueSupervisor {
             })),
             now,
           );
-          for (const i of items) {
-            const main = evidence.get(i.step)?.pr;
-            if (!i.looks || !this.deps.lookData || !main || typeof main === 'string') continue;
-            const data = await this.deps.lookData(i.step.slice(0, i.step.indexOf(':')), main.mergeCommit!);
-            const made = settleLooks(
-              i.looks,
-              data,
-              main.mergedAt,
-              { now, timeZone: this.deps.timeZone?.() },
-              this.deps.language(),
-            );
-            this.store.recordLate([{ step: i.step, pr: i.pr, ...made }], now);
-            if (made.verdict === 'close') markLooked(this.deps.db, i.step, made.reason);
-          }
+          const clock = { now, timeZone: this.deps.timeZone?.() };
+          await settleSwept(items, evidence, this.deps, this.store, clock);
         } catch (e) {
           console.error(`Late closing sweep failed: ${e instanceof Error ? e.message : String(e)}; tried again later.`);
         }

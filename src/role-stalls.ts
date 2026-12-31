@@ -51,14 +51,14 @@ export function roleLine([id, result, why]: readonly string[], when: string, lan
 }
 
 /**
- * The last runs now, and beside them whether each purpose is reached (F-256-T51); each commit a reading names is looked up in the
+ * The last runs now, and with the `index` whether each purpose is reached (F-256-T51); each commit a reading names is looked up in the
  * live index's clone.
  */
 export async function roleTimesNow(
   db: DatabaseSync,
   projects: readonly string[],
-  limits: RepairLimits,
-  index: () => Promise<LiveIndexGraphView>,
+  limits: RepairLimits = {},
+  index?: () => Promise<LiveIndexGraphView>,
   now = new Date(),
   clones = INDEX_CLONES,
 ): Promise<RoleTimes> {
@@ -74,6 +74,7 @@ export async function roleTimesNow(
     }),
   );
   const times = readRoleTimes(db, { now, projects, limits, commit: (project, sha) => known.has(`${project} ${sha}`) });
+  if (!index) return times;
   const facts = readPurposeFacts(db, await index().catch(() => null), now);
   return { ...times, purposes: rolePurposes(ROLES, times.roles, facts, now) };
 }

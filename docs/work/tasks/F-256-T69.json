@@ -8,7 +8,8 @@
   "acceptance": [
     "The same question has the same answer on every page: \"your turn\", steps, hours, tokens, what runs. A test asks each page and compares",
     "Before a change lands, and not only once a day: a set of invented states (a queue that checks built steps, one that waits, one that stopped, a refused check, a source not read) is put through every page that shows them, and each page must say what the data say. It runs for each pull request that touches those pages or their data; a state that once was shown wrongly is added to the set",
-    "Failing tests first, committed first: test/shown-states.test.ts for the answers, test/shown-states.browser.mjs for the pages"
+    "Failing tests first, committed first: test/shown-states.test.ts for the answers, test/shown-states.browser.mjs for the pages",
+    "2026-12-31, a part on #3239: invented states of whose turn it is go through the Your turn tab and the agenda, which share one answer (isOwnersTurnNow, src/workshop-turn.ts); the agenda listed a step that waits for its day. Left, 1.5 h: the tokens and what runs, and the states of the queues (one that checks built steps, one that waits, one that stopped, a refused check, a source not read) on every page that shows them"
   ],
   "dependsOn": [],
   "resources": [

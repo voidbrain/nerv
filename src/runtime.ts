@@ -2337,7 +2337,7 @@ export class Runtime implements StoreApi {
           approvalId: string;
         }>,
       // F-185-T37: a finished batch closes by itself (report and sweep from the queue's data), then the next freezes.
-      ...sweepReads(this.startedAt, () => this.roleTimes()), // F-185-T53: and the data for a look
+      ...sweepReads(this.startedAt, () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings())),
       ...verifyWiring(() => this.landingDb()),
       next: (queue) => this.queueNext(queue),
       timeZone: () => config()?.timeZone,
@@ -2468,7 +2468,7 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       queueHealth: () => this.queueHealth(),
-      roles: () => this.roleTimes(),
+      roles: () => roleTimesNow(db, this.codingRepoIds(), this.settings()),
       updater: () => (this.home ? readUpdaterStatus(this.home) : null),
       // F-170-T15: the night queues live beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
