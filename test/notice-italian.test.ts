@@ -113,7 +113,15 @@ test('no reason of those parts is without its Italian', () => {
 test('no finding, question or reason of the project keepers is without its Italian', () => {
   const missing: string[] = [];
   let read = 0;
-  const sources = ['keeper', 'keeper-prs', 'keeper-readers', 'keeper-service', 'keeper-outcomes', 'landing-rounds'];
+  const sources = [
+    'keeper',
+    'keeper-prs',
+    'keeper-readers',
+    'keeper-service',
+    'keeper-outcomes',
+    'landing-rounds',
+    'late-looks',
+  ];
   const places: [RegExp, string[]][] = [
     [/\bwhat: (['"`])(.+?)\1,?$/gm, [...sources, 'step-actuals']],
     [/\bconst what = (['"`])(.+?)\1;$/gm, sources],

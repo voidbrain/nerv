@@ -442,6 +442,7 @@ export type QueuePreviewView =
 export async function readQueuePreview(
   options: { home?: string; toolsProcess: () => ProcessClient },
   count: number,
+  order?: ReadonlyMap<string, number>,
 ): Promise<QueuePreviewView> {
   if (!Number.isInteger(count) || count < 1 || count > 8) throw new Error('Queues: a whole number from 1 to 8.');
   const view = await readLiveIndexGraph(options);
@@ -450,7 +451,7 @@ export async function readQueuePreview(
   const batches = new Map<number, string[]>();
   const taken = new Set<string>();
   for (let q = 1; q <= count; q++) {
-    const batch = freezeBatch(nodes, { taken });
+    const batch = freezeBatch(nodes, { taken, order });
     batch.forEach((id) => taken.add(id));
     batches.set(q, batch);
   }

@@ -199,7 +199,7 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
-import { keeperTasks, lastPlan, repairSteps } from './keeper-tasks.ts';
+import { keeperTasks, lastPlan, nextUp, repairSteps } from './keeper-tasks.ts';
 import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
 import { rounds, ticks, watchesHere } from './watch-rounds.ts';
@@ -227,7 +227,7 @@ import type { ForecastSettings } from './forecast.ts';
 import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows, type QueueControlAction } from './queue-runs.ts';
-import { branchPrs } from './open-prs.ts';
+import { branchPrs, type OpenPrCounts } from './open-prs.ts';
 import { countMoving, movingCounts } from './still-drafts.ts';
 import { WaitingChecks } from './github-busy.ts';
 import { readTaken } from './step-taken.ts';
@@ -690,7 +690,9 @@ export class Runtime implements StoreApi {
   }
   askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
   private settings = (): Partial<ReturnType<typeof readConfig>> => (this.home ? readConfig(this.home) : {});
-  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, () => ownerLanguage(this.home));
+  private speaks = () => ownerLanguage(this.home);
+  private openPrs = (repo: string) => (this.openPrCounts ??= movingCounts(this.laneDb())).get(repo);
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, this.speaks, this.openPrs);
   private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
   roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings(), () => this.liveIndexGraph());
@@ -1272,7 +1274,7 @@ export class Runtime implements StoreApi {
   }
   /** F-164-T12: the batches `count` queues would freeze now. */
   queuePreview(count: number): Promise<QueuePreviewView> {
-    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
+    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count, nextUp(this.laneDb()));
   }
   async agenda(): Promise<AgendaView> {
     const jobs = await this.codingJobList().catch(() => []);
@@ -2248,10 +2250,8 @@ export class Runtime implements StoreApi {
   queuePast(): PastQueueBatch[] {
     return this.queues().past();
   }
-  private prRoom = prRoom(
-    () => movingCounts(this.laneDb()),
-    () => this.settings().queueOpenPrLimit,
-  );
+  private openPrCounts?: OpenPrCounts;
+  private prRoom = prRoom(this.openPrs, () => this.settings().queueOpenPrLimit);
   /** F-185-T12: the open PR wait before a batch's next step, from the last count: this read never waits on gh. */
   queuePrWait = (b: QueueBatch): PrWait | null => this.prRoom.wait(b);
   /** F-185-T14: the queue's next batch, once its batch is closed; `room`: F-185-T42, more steps for an open one. */

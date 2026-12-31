@@ -85,11 +85,9 @@ export function batchPrWait(
 }
 
 /** What the open-PR counts say to a queue: the wait of a batch, and which repositories are full. */
-export function prRoom(read: () => { get(repo: string): OpenPrCount | undefined }, limit: () => number | undefined) {
-  let kept: ReturnType<typeof read> | undefined;
-  const counts = () => (kept ??= read());
+export function prRoom(count: (repo: string) => OpenPrCount | undefined, limit: () => number | undefined) {
   return {
-    wait: (b: QueueBatch) => batchPrWait(b, (repo) => counts().get(repo) ?? { open: 0 }, limit()),
-    full: (repos: readonly string[]) => fullRepos(repos, (repo) => counts().get(repo), limit()),
+    wait: (b: QueueBatch) => batchPrWait(b, (repo) => count(repo) ?? { open: 0 }, limit()),
+    full: (repos: readonly string[]) => fullRepos(repos, count, limit()),
   };
 }
