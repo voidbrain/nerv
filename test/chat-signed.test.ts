@@ -67,6 +67,31 @@ test("a name that holds the owner's or one of NERV's own is refused as one word 
     assert.equal(signedChat(['--as', name, 'hello'], {}, owners).ok, true, name);
 });
 
+test('a name that only looks like one that is taken is refused: letters and digits that read alike, in any mix', () => {
+  const owners = ['jane.doe', 'clara'];
+  for (const name of [
+    'MlSATO',
+    'KAJl',
+    'MAGl',
+    'RlTSUKO',
+    'rnisato',
+    'rnagi',
+    'rn1s4t0',
+    'genclo',
+    '9endo',
+    'hyu9a',
+    'm.i-s_a.t.o',
+    'ow1n3r',
+    'lancler',
+    'c1ara',
+    'ciara',
+    'd0e',
+  ])
+    assert.equal(signedChat(['--as', name, 'hello'], {}, owners).ok, false, name);
+  for (const name of ['claude', 'codex', 'gemini-3.1', 'gpt-5', 'opencode', 'doer', 'kimi-k2', 'mistral-7b'])
+    assert.equal(signedChat(['--as', name, 'hello'], {}, owners).ok, true, name);
+});
+
 test('--as=NAME signs; any other form of it is refused, never sent as the owner', () => {
   assert.deepEqual(signedChat(['--as=claude', 'hello'], {}), {
     ok: true,
