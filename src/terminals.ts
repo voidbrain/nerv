@@ -811,7 +811,7 @@ export class Terminals {
       .catch((e: unknown) => console.error(`Terminal command not kept: ${e instanceof Error ? e.message : String(e)}`));
   }
 
-  /** F-174-T04: where a file dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
+  /** F-174-T04: where a file or folder dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
   async dropped(id: string, input: Record<string, unknown>, here = false): Promise<DropAnswer> {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
@@ -824,12 +824,12 @@ export class Terminals {
       const found = quoted === undefined ? [] : [{ label: there, text: `${quoted} ` }];
       return { found, partial: false, unread: [], silent: [], unsafe: !found.length };
     }
-    const file = readDropped(input);
-    if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
+    const what = readDropped(input);
+    if (!what) throw new TerminalRefused(400, "Send a file's name, size and date, or a folder's name and names in it.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
     const folders = this.deps.folders();
     const own = folders.find((f) => f.id === 'home')?.path ?? entry.path;
-    return answerDropped(file, dropRoots(folders, entry), own, shell);
+    return answerDropped(what, dropRoots(folders, entry), own, shell);
   }
 
   /** F-174-T38: selected code at the prompt of an agent, by the owner's press; nothing here presses Enter. */
