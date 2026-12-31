@@ -77,6 +77,7 @@ interface OpenPr {
   isDraft?: boolean;
   isCrossRepository?: boolean;
   files?: { path: string }[];
+  changedFiles?: number;
   headRefName: string;
 }
 

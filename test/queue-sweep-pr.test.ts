@@ -153,12 +153,13 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
 
   it('note drafts (records only) leave the draft cap free, up to their own cap', async () => {
     const record = 'docs/work/tasks/F-1-T01.json';
-    const opens = async (n: number, path: string) => {
+    const opens = async (n: number, path: string, changed = 1) => {
       const w = world();
       w.prs.push(
         ...Array.from({ length: n }, (_, i) => ({
           number: i + 21,
           isDraft: true,
+          changedFiles: changed,
           files: [{ path }],
           headRefName: `coding/x-${i}`,
         })),
@@ -170,6 +171,7 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
     assert.equal(await opens(10, record), 1, 'ten note drafts do not hold it');
     assert.equal(await opens(NOTE_PR_CAP, record), 0, 'the cap of note drafts holds it');
     assert.equal(await opens(10, 'src/a.ts'), 0, 'ten code drafts hold it');
+    assert.equal(await opens(10, record, 101), 0, 'and ten whose list of files is cut');
   });
 
   it('another sweep’s open PR holds it: the coordinator’s own closing PR too', async () => {
