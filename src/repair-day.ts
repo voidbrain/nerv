@@ -9,6 +9,8 @@ import { KEEPERS_SCHEDULE } from './keeper-duties.ts';
 
 export const REPAIRS_PER_DAY = 12;
 export const REPAIR_TOKENS_PER_DAY = 40_000_000;
+/** F-256-T78: how many of them may be late looks at built steps: many are due at once, and none is urgent. */
+export const LATE_LOOKS_PER_DAY = 2;
 /** What one may use: the next one, one that runs, and one that did not say. Nine coding jobs in ten used less. */
 export const REPAIR_SHARE = 4_000_000;
 const DAY_MS = 24 * 3_600_000;
@@ -43,6 +45,25 @@ export const repairsOff = (db: DatabaseSync, { autoRepair = true }: Switches): b
   !autoRepair ||
   (has(db, 'schedules') &&
     db.prepare("SELECT 1 FROM schedules WHERE id=? AND state='paused'").get(KEEPERS_SCHEDULE) !== undefined);
+
+export interface LookDay {
+  ran: number;
+  limit: number;
+}
+/** The late looks that began in the last 24 hours or still run, over all projects. */
+export function lookDay(db: DatabaseSync, now = new Date()): LookDay {
+  const { ran } =
+    has(db, 'eva_jobs') && has(db, 'keeper_repairs')
+      ? (db
+          .prepare(
+            `SELECT count(*) AS ran FROM eva_jobs WHERE id GLOB 'coding-k-[0-9]*' AND lock_key LIKE 'coding:%'
+              AND (started>? OR state IN ('running','uncertain'))
+              AND CAST(substr(id,length('coding-k-')+1) AS INTEGER) IN (SELECT n FROM keeper_repairs WHERE kind='late-looks')`,
+          )
+          .get(new Date(now.getTime() - DAY_MS).toISOString()) as { ran: number })
+      : { ran: 0 };
+  return { ran, limit: LATE_LOOKS_PER_DAY };
+}
 
 export function repairDay(db: DatabaseSync, limits: RepairLimits, now = new Date()): RepairDay {
   const { repairsPerDay: limit = REPAIRS_PER_DAY, repairTokensPerDay: tokenLimit = REPAIR_TOKENS_PER_DAY } = limits;

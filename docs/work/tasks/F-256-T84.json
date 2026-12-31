@@ -8,7 +8,8 @@
   "acceptance": [
     "The order is one list owned by NERV; today it is two files in Coordinator (docs/solution-positions.json and the older docs/solution-order.json). Moved without losing a place",
     "A job here builds NERV's list, its way in and the test that no place is lost, on invented lists. Coordinator reads it from there: that change is made in its repository by a queue of that project",
-    "Failing test first, in test/order-list.test.ts: two old lists in, one list out, each place kept"
+    "Failing test first, in test/order-list.test.ts: two old lists in, one list out, each place kept",
+    "2026-12-31, a part is built and not landed, because nothing reads it yet and it would be a third list beside the two of Coordinator: src/order-list.ts, `nerv order` and `nerv order import`, test/order-list.test.ts, on the branch coding/f-256-t84-0bab2061 (#3264). Read on that day with the two real files: every place is kept. Start by merging that branch on the day Coordinator reads its order from `nerv order`: import, then the Workshop saves here and the two files go"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,12 +31,18 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Split 2026-12-30 from F-256-T46 (8 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2
+    "estimate": "1 h left",
+    "basis": "Split 2026-12-30 from F-256-T46 (8 h). 2026-12-31: the list, its import and the test are built on a branch; joining it with the save of the Workshop is left. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1,
+    "baselineAgentHours": 2
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3264,
+      "note": "opened by NERV from coding/f-256-t84-0bab2061; not landed, its branch is kept"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ],

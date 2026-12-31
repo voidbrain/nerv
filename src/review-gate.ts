@@ -2,8 +2,8 @@
  * F-241-T06, B-472-T01: the one rule that says whether a pull request may land. Every agent posts as the same GitHub
  * user, so a comment proves nothing: an approval counts only when NERV ran the review itself and recorded it
  * (src/pr-reviews.ts), or when the owner approved this very commit on NERV's card. A comment can only hold a PR back.
- * NERV's lander and tools/merge-when-green.mjs (`landing.mergeCheck`) both ask here, just before they merge. What cannot
- * be read may not land. Plain TypeScript.
+ * NERV's lander asks here before it starts and while it runs. tools/merge-when-green.mjs can ask just before each merge
+ * (`landing.mergeCheck`), which is not switched on yet: F-191-T26. What cannot be read may not land. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage } from 'node:http';
@@ -16,6 +16,7 @@ import { reviewStand, type PrReviews, type ReviewRow } from './pr-reviews.ts';
 import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { onlyBaseMergedAfter, readReviewPr, ReviewReads } from './review-reads.ts';
+import { VerdictLook } from './verdict-look.ts';
 
 const at = (iso: string | null) => `${iso?.slice(0, 16).replace('T', ' ')} UTC`;
 
@@ -113,6 +114,16 @@ export class ReviewGate {
       missingReview(own, rows.at(-1), this.deps.now?.() ?? new Date()),
       own?.state === 'changes' ? 'CHANGES' : 'NONE',
     );
+  }
+
+  /** B-653: what one run of a lander watches meanwhile, read whole only when something changed. */
+  watch(): (repo: string, pr: number) => Promise<MayLand> {
+    const look = new VerdictLook({
+      gh: this.deps.gh,
+      mayLand: (repo, pr) => this.mayLand(repo, pr),
+      reviews: (repo, pr) => this.deps.reviews().of(repo, pr),
+    });
+    return (repo, pr) => look.read(repo, pr);
   }
 
   /** Each with the commit that was judged, one after the other: a yes is for the commit that was asked. */

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-280-T07",
+  "parent": "F-280",
+  "title": "A check refuses a new question to GitHub outside the one reader",
+  "goal": "It cannot grow back",
+  "status": "planned",
+  "acceptance": [
+    "A test finds each place in src/ and tools/ of NERV that asks GitHub for pull requests or checks. The ones that must (the reader, the merge, the close, the opening) stand in a list with their reason; another one is refused and told what to use",
+    "The list only gets shorter. The harness gets the same for its own tools, as a step of project-harness",
+    "Failing test first with an invented new caller",
+    "The design is docs/decisions/github-database-first.md"
+  ],
+  "dependsOn": [
+    "F-280-T04",
+    "F-280-T05"
+  ],
+  "resources": [
+    "test/github-callers.test.ts",
+    "docs/agents/parallel-work-landing.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

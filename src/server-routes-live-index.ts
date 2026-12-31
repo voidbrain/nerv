@@ -8,6 +8,8 @@ import { applyFindingDecisions } from './finding-decisions.ts';
 import { servedTiers } from './step-tier.ts';
 import { readRulesMap } from './rules-map.ts';
 import { stepLandings } from './step-landing.ts';
+import type { DatabaseSync } from 'node:sqlite';
+import { KeeperStore } from './keeper.ts';
 import type { Plan } from './planner.ts';
 import type { RoleTimes } from './role-times.ts';
 import type { RouteContext } from './server-route-context.ts';
@@ -96,7 +98,10 @@ export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
     const health = lastHealth.get(store) ?? (await fromIndex('health', '', () => store.liveIndexHealth!()));
     const home = (store as { home?: string }).home;
     const known = (home ? (readConfig(home).codingRepos ?? []) : []).map((r) => r.id);
-    reply(200, await readRulesMap({ health, known, clones: options.indexClones }));
+    // F-256-T14: and what each project's keeper found, with since when; none without a keeper.
+    const db = (store as { laneDb?: () => DatabaseSync }).laneDb?.();
+    const keepers = db ? new KeeperStore(db).view(new Date()) : null;
+    reply(200, await readRulesMap({ health, known, clones: options.indexClones, keepers }));
   } else if (req.method === 'GET' && path === '/api/live-index/roles') {
     // F-256-T15: when each role and duty of src/keeper-duties.ts was last seen done.
     if (url.search) throw new Error('Unknown roles query.');
