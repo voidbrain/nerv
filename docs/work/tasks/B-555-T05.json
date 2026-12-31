@@ -13,6 +13,7 @@
   ],
   "dependsOn": [],
   "resources": [
+    "src/service-startup.ts",
     "src/node-lifecycle-execution.ts",
     "src/node-lifecycle-apply.ts",
     "docs/decisions/node-lifecycle.md",

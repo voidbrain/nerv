@@ -1,92 +1,167 @@
 /**
  * B-555-T05: what happens when the updater's own process was ended after it stopped NERV. The updater cannot start NERV
- * again nor say that it is off, so its job does it (src/updater-job.ts), and NERV itself when the Mac starts it and it
- * may not run.
+ * again nor say that it is off, so the process that watches it does (src/updater-job.ts), and NERV itself when the
+ * service manager starts it and it may not run (src/service-startup.ts).
  */
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readConfig } from './config.ts';
 import { startAgain, type ManualUpdateResult } from './manual-update.ts';
 import {
   area,
-  held,
+  hostKind,
   journal,
-  stored,
+  type HeldReports,
   type HeldStart,
   type ServiceHost,
   type ServiceReceipt,
 } from './node-lifecycle-execution.ts';
-import { processAlive, releaseUntouched, unfinishedSteps } from './node-lifecycle-apply.ts';
+import { handlerGone, heldReceipt, releaseUntouched, unfinishedSteps } from './service-startup.ts';
+import { WATCH } from './updater-job.ts';
+import { noticeStopped, sendNotice } from './updater-notice.ts';
+import { writeUpdaterResult } from './updater-result.ts';
 
-const KILLED = 'The updater was ended before it finished.';
+type Operation = { receipt: ServiceReceipt; action: string };
 
-/** The last operation the journal took, and whether it still holds the service. */
-function lastOperation(host: ServiceHost): { receipt: ServiceReceipt; action: string; holds: boolean } | undefined {
+/** The journal's operations, the newest first. */
+function operations(host: ServiceHost): Operation[] {
   const db = journal(host.context);
   try {
-    const row = db
-      ?.prepare("SELECT digest, plan FROM operations ORDER BY json_extract(receipt,'$.fence') DESC LIMIT 1")
-      .get() as { digest: string; plan: string } | undefined;
-    const receipt = row && stored(db, row.digest);
-    return receipt && { receipt, action: (JSON.parse(row!.plan) as { action: string }).action, holds: held(db) };
+    const rows = (db
+      ?.prepare(
+        "SELECT receipt, json_extract(plan,'$.action') AS action FROM operations ORDER BY json_extract(receipt,'$.fence') DESC",
+      )
+      .all() ?? []) as { receipt: string; action: string }[];
+    return rows.map(({ receipt, action }) => ({ receipt: JSON.parse(receipt) as ServiceReceipt, action }));
   } finally {
     db?.close();
   }
 }
 
-/** The steps by hand; a plan that cannot be read must not keep NERV from saying that it is off. */
-function steps(host: ServiceHost, receipt: ServiceReceipt): string[] {
-  try {
-    return unfinishedSteps(host, receipt);
-  } catch {
-    return [`nerv nodes lifecycle-status --digest ${receipt.digest} says where the update stopped.`];
-  }
-}
-
-function off(host: ServiceHost, revision: string | null, receipt: ServiceReceipt): ManualUpdateResult {
+/** `stopped` only when that was seen; otherwise NERV may be off. */
+function off(
+  host: ServiceHost,
+  revision: string,
+  receipt: ServiceReceipt | undefined,
+  stopped: boolean,
+): ManualUpdateResult {
   return {
     outcome: 'uncertain',
     channel: 'main',
     revision,
-    stopped: true,
-    reasons: [KILLED],
-    recovery: ['NERV is stopped: the update did not finish.', ...steps(host, receipt)],
+    ...(stopped ? { stopped } : { stopAlive: true }),
+    reasons: ['The updater was ended before it finished.'],
+    recovery: [
+      stopped ? 'NERV is stopped: the update did not finish.' : 'NERV may be off: the update did not finish.',
+      ...(receipt ? unfinishedSteps(host, receipt) : ['nerv service status says whether NERV runs.']),
+    ],
   };
 }
 
 /**
- * After the updater with this process id was killed: NERV starts again on the version it had when nothing was changed;
- * otherwise it stays stopped, and the result says what to do. Undefined when that updater did not leave NERV off.
+ * After the updater with this process id was killed: NERV starts again on the version it had when that updater stopped it
+ * and nothing was changed; otherwise it stays as it is, and the result says what to do. Undefined when that updater left
+ * nothing behind, or NERV is registered: then the service manager starts it, and its own guard decides.
  */
 export async function afterKilledUpdater(
   host: ServiceHost,
   revision: string,
   pid: number,
 ): Promise<ManualUpdateResult | undefined> {
-  const last = lastOperation(host);
-  if (!last || last.receipt.pid !== pid) return undefined;
+  const all = operations(host);
+  const last = all[0];
+  if (!last || last.receipt.pid !== pid || !(await handlerGone(host, last.receipt))) return undefined;
   const now = await host.inspect();
-  // Registered: the service manager starts it, and its own guard decides.
   if (now.registration !== 'absent') return undefined;
-  const untouched = last.holds
-    ? releaseUntouched(host, last.receipt.fence, now)
-    : last.action === 'stop' && last.receipt.state === 'completed';
-  if (!untouched) return off(host, revision, last.receipt);
-  return startAgain({}, host, {
+  const { receipt, action } = last;
+  const untouched = heldReceipt(host)
+    ? await releaseUntouched(host, receipt.fence, now)
+    : receipt.state === 'refused' || (action === 'stop' && receipt.state === 'completed');
+  if (!untouched) return off(host, revision, receipt, now.runtime === 'stopped');
+  const refused: ManualUpdateResult = {
     outcome: 'refused',
     channel: 'main',
     revision,
-    reasons: [KILLED],
+    reasons: ['The updater was ended before it changed anything.'],
     recovery: ['Run nerv update again.'],
-  });
+  };
+  // A NERV that the owner had stopped stays stopped.
+  const stoppedIt = all.some(
+    (o) =>
+      o.action === 'stop' &&
+      o.receipt.state === 'completed' &&
+      o.receipt.pid === pid &&
+      o.receipt.identity === receipt.identity,
+  );
+  return stoppedIt ? startAgain({}, host, refused) : refused;
 }
 
-/** The service manager starts NERV every few seconds: the owner hears of one operation once. */
-function firstTime(host: ServiceHost, name: string, fence: number): boolean {
-  const told = join(area(host.context), name);
-  if (existsSync(told) && readFileSync(told, 'utf8') === String(fence)) return false;
-  rmSync(told, { force: true });
-  writeFileSync(told, String(fence), { mode: 0o600, flag: 'wx' });
-  return true;
+/** Runs the updater as a child, and does what it could not do itself when it is killed. */
+export async function watchUpdater(
+  host: ServiceHost,
+  home: string,
+  revision: string,
+  command: string[] = [...process.execArgv, ...process.argv.slice(1)],
+  send?: Parameters<typeof noticeStopped>[2],
+): Promise<unknown> {
+  const { [WATCH]: _watch, ...env } = process.env;
+  const child = spawn(process.execPath, command, { stdio: 'inherit', env });
+  const ended = await new Promise<{ code: number | null; signal: string | null }>((done, fail) => {
+    child.once('error', fail);
+    child.once('exit', (code, signal) => done({ code, signal }));
+  });
+  process.exitCode = ended.code ?? 1;
+  if (!ended.signal) return { updater: 'ended', status: ended.code };
+  const after = await afterKilledUpdater(host, revision, child.pid!).catch((error: unknown) => {
+    console.error(error);
+    return off(host, revision, undefined, false);
+  });
+  if (!after) return { updater: 'killed', nerv: 'left as it is' };
+  await noticeStopped(home, after, send);
+  writeUpdaterResult(home, after);
+  return after;
+}
+
+const TOLD = 'told-stopped.json';
+const RETRY_MS = 60_000;
+/**
+ * NERV was started by the service manager and may not run: the owner is told once for each held operation. The manager
+ * starts it every few seconds, so a text that did not go out (no network yet) is tried again once a minute.
+ */
+export async function tellStopped(
+  host: ServiceHost,
+  home: string,
+  send?: Parameters<typeof sendNotice>[2],
+  now = Date.now(),
+): Promise<void> {
+  const receipt = heldReceipt(host);
+  if (!receipt || !(await handlerGone(host, receipt))) return;
+  // Windows names no process of the service: there NERV must be seen not running.
+  const seen = await host.inspect();
+  if (hostKind(host) === 'windows-service' ? seen.runtime === 'owned' : seen.servicePid !== process.pid) return;
+  const file = join(area(host.context), TOLD);
+  const { fence } = receipt;
+  let told: { fence?: number; sent?: boolean; at?: number } = {};
+  try {
+    told = JSON.parse(readFileSync(file, 'utf8')) as typeof told;
+  } catch {
+    /* none yet, or half written: it is written now */
+  }
+  const again = told.fence === fence;
+  if (again && (told.sent || now - (told.at ?? 0) < RETRY_MS)) return;
+  // Written before the text goes out: without it NERV would write every few seconds.
+  const note = (sent: boolean) => writeFileSync(file, JSON.stringify({ fence, sent, at: now }), { mode: 0o600 });
+  note(false);
+  if (!again)
+    appendFileSync(
+      join(home, 'updater.log'),
+      ['NERV is stopped: an earlier update, start or stop did not finish.', ...unfinishedSteps(host, receipt), ''].join(
+        '\n',
+      ),
+      { mode: 0o600 },
+    );
+  if (await sendNotice(home, 'held', send)) note(true);
 }
 
 const STARTED = {
@@ -103,15 +178,27 @@ const STARTED = {
       'L’ultimo aggiornamento di NERV si è interrotto prima di cambiare qualcosa. NERV è ripartito sulla versione che aveva; l’aggiornamento si può ripetere.',
   },
 };
-/** What NERV tells the owner after it started while an update was held: once for each update. */
-export function startedAgain(host: ServiceHost, start: HeldStart, language: 'en' | 'it'): string | undefined {
-  return firstTime(host, 'told-started', start.fence) ? STARTED[start.version][language](start.fence) : undefined;
-}
+let started: { host: ServiceHost; start: HeldStart; home: string } | undefined;
 
-/** What to tell the owner when NERV was started and may not run: once for each operation whose updater is gone. */
-export async function stoppedStart(host: ServiceHost): Promise<ManualUpdateResult | undefined> {
-  const last = lastOperation(host);
-  if (!last?.holds || processAlive(last.receipt.pid)) return undefined;
-  if (!firstTime(host, 'told-stopped', last.receipt.fence)) return undefined;
-  return off(host, null, last.receipt);
+export const heldReports = (home: string): HeldReports => ({
+  refused: (host) => tellStopped(host, home),
+  started: (host, start) => void (started = { host, start, home }),
+});
+
+/** Once NERV runs: says that it started although an update was held, once for each update. */
+export async function tellStartedAgain(notify: (text: string) => Promise<void>, from = started): Promise<void> {
+  if (!from) return;
+  const { host, start, home } = from;
+  const file = join(area(host.context), 'told-started');
+  try {
+    if (readFileSync(file, 'utf8') === String(start.fence)) return;
+  } catch {
+    /* not told of any yet */
+  }
+  try {
+    await notify(STARTED[start.version][readConfig(home).language === 'it' ? 'it' : 'en'](start.fence));
+    writeFileSync(file, String(start.fence), { mode: 0o600 });
+  } catch (error) {
+    console.error(`The start during an update was not reported: ${error instanceof Error ? error.message : 'error'}`);
+  }
 }

@@ -11,6 +11,12 @@ const TEXT = {
     it: (base: string) =>
       `⚠️ NERV è fermo su ${base}: l’aggiornamento non è finito. Promemoria, schede e avvisi aspettano finché non riparte. Su quel computer, ~/.nerv/updater.log o l’output di nerv update dice cosa fare.`,
   },
+  held: {
+    en: (base: string) =>
+      `⚠️ NERV is off on ${base} and may not start by itself: an earlier update, start or stop of NERV did not finish. Reminders, cards and alerts wait until it runs again. On that computer, ~/.nerv/updater.log says what to do next.`,
+    it: (base: string) =>
+      `⚠️ NERV è spento su ${base} e non può ripartire da solo: un aggiornamento, un avvio o un arresto precedente non è finito. Promemoria, schede e avvisi aspettano finché non riparte. Su quel computer, ~/.nerv/updater.log dice cosa fare.`,
+  },
   stopAlive: {
     en: (base: string) =>
       `⚠️ NERV may be off on ${base}: the update's stop did not finish, and one of NERV's own processes is still running. Reminders, cards and alerts may wait until it runs again. On that computer, ~/.nerv/updater.log or the output of nerv update says what to do next.`,
@@ -31,18 +37,26 @@ const LATE = {
  * unfinished stop leaves one of NERV's own processes alive after the service manager let it go) the updater itself
  * writes to the linked Telegram chat. As in the service (F-016-T19), only the active coordinator calls the Bot API, with
  * one exception (B-555-T04): a coordinator whose lease only ran out sends this one text, which says so. It reads and
- * answers nothing. Never fails the update.
+ * answers nothing. Never fails the update. False only when a text that should go out did not.
  */
 export async function noticeStopped(
   home: string,
   result: ManualUpdateResult,
   send?: (chatId: number, text: string) => Promise<unknown>,
-): Promise<void> {
+): Promise<boolean> {
   const kind = result.stopped ? 'stopped' : result.stopAlive ? 'stopAlive' : undefined;
-  if (!kind) return;
+  return !kind || sendNotice(home, kind, send);
+}
+
+/** `held` (B-555-T05): NERV itself was started and may not run. */
+export async function sendNotice(
+  home: string,
+  kind: keyof typeof TEXT,
+  send?: (chatId: number, text: string) => Promise<unknown>,
+): Promise<boolean> {
   try {
     const config = readConfig(home);
-    if (!config.telegram) return;
+    if (!config.telegram) return true;
     let late = false;
     if (existsSync(databasePath(home))) {
       const authority = coordinatorChannelAuthority({
@@ -53,18 +67,20 @@ export async function noticeStopped(
       });
       try {
         late = authority.ranOut();
-        if (!late && !authority()) return;
+        if (!late && !authority()) return true;
       } finally {
         authority.close();
       }
     }
     const token = readTelegramToken(home);
-    if (!send && !token) return;
+    if (!send && !token) return true;
     const api = send ?? ((chatId, text) => new TelegramApi(token!, telegramBase()).send(chatId, text));
     const language = config.language === 'it' ? 'it' : 'en';
     const { id } = config.base;
     await api(config.telegram.chatId, TEXT[kind][language](id) + (late ? LATE[language](id) : ''));
+    return true;
   } catch {
     /* the update's own result says it too */
+    return false;
   }
 }

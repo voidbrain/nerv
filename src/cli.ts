@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node --use-system-ca
 import { openUrl, type OpenPage } from './open-browser.ts';
-import { startedAgain, stoppedStart } from './updater-killed.ts';
-import { noticeStopped } from './updater-notice.ts';
+import { heldReports, tellStartedAgain } from './updater-killed.ts';
+import { guardCommand } from './service-startup.ts';
 import { finishedNow } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
@@ -79,7 +79,7 @@ import { AppRunner } from './apps-launchd.ts';
 import { appsPlace } from './apps.ts';
 import { attackAlerts } from './attack-alerts.ts';
 
-import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Store, settledOutcome } from './store.ts';
 import type { ActionDetail, SortieSummary } from './ledger.ts';
@@ -125,7 +125,6 @@ import {
 } from './coordinator-serve.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
 import {
-  guardLocalService,
   linuxServiceHost,
   macServiceHost,
   windowsServiceHost,
@@ -153,7 +152,6 @@ import { newestUntried, startUpdaterRole } from './updater-start.ts';
 import { listenPanel, makePanelServer, panelAddress } from './panel-server.ts';
 import { serviceMove } from './install-move-cli.ts';
 import { updateCommand } from './update-cli.ts';
-import { updateResolves } from './lifecycle-unresolved-stop.ts';
 import { initializeNativeTLS, loadNativeTLS, nativeAdmin, NativeAuth, type Invitation } from './native-auth.ts';
 import { Runtime, type ChatReply } from './runtime.ts';
 
@@ -252,8 +250,6 @@ async function openPage(home: string, page: OpenPage, print: boolean, browser?: 
 }
 let store: Store | undefined;
 let running = false;
-/** B-589-T03: what NERV says once it runs, when it started although an update was held. */
-let heldStart: string | undefined;
 try {
   const home = dataHome();
   provideModelLists(() => readModelLists(home)); // F-259-T03
@@ -262,26 +258,7 @@ try {
   if (!(command === 'kaji' && args[0] === 'promote') && !['help', 'service', undefined].includes(command))
     assertNoPromotionInProgress(home);
   if (!['root-migration', 'nodes', 'help'].includes(command ?? 'help')) assertRootMigrationReady(home);
-  if (
-    !['nodes', 'help', 'backup'].includes(command ?? 'help') &&
-    !(command === 'root-migration' && args[0] !== 'apply') &&
-    !(command === 'service' && args[0] === 'status')
-  )
-    await guardLocalService(
-      home,
-      command === 'serve' || command === 'launch',
-      command === 'service',
-      command === 'update' ? updateResolves(args) : undefined,
-      async (host) => {
-        const off = await stoppedStart(host).catch(() => undefined);
-        if (off) {
-          // The notice points to the updater's log for what to do.
-          appendFileSync(join(home, 'updater.log'), off.recovery.join('\n') + '\n', { mode: 0o600 });
-          await noticeStopped(home, off);
-        }
-      },
-      (host, start) => (heldStart = startedAgain(host, start, readConfig(home).language === 'it' ? 'it' : 'en')),
-    );
+  await guardCommand(home, command, args, heldReports(home));
   if (command === 'root-migration') {
     console.log(JSON.stringify(await rootMigrationCommand(home, args), null, 2));
   } else if (command === 'backup') {
@@ -1052,7 +1029,7 @@ try {
           : undefined;
         runtime.setUpdatePostpone((text) => updates?.scheduler.postpone(text));
         const updater = startUpdaterRole({ runtime, home, apps, control, port: config.port });
-        if (heldStart) void runtime.notice(heldStart, { level: 'important' }).catch(() => {});
+        void tellStartedAgain((text) => runtime.notice(text, { level: 'important' }));
         // B-493-T10: what an agy job left running when NERV was killed. No test looks at this machine's programs.
         if (process.platform === 'darwin' && !underTestRunner())
           void lookAgain(

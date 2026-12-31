@@ -33,17 +33,16 @@ export function updaterCommand(c: ServiceContext, r: UpdaterRequest): string[] {
 }
 
 /**
- * B-555-T05: the updater runs under a shell that outlives it. Killed by a signal, it could neither start NERV again nor
- * say that it is off: then the same command runs once more with its process id, and does that (src/updater-killed.ts).
+ * B-555-T05: the job's process only watches: it runs the updater as its child and outlives it (src/updater-killed.ts).
+ * Loaded before the update begins, it still works while the packages are replaced.
  */
-const WATCHED = '"$@" & p=$!; wait "$p"; s=$?; if [ "$s" -gt 128 ]; then "$@" --killed "$p"; fi; exit "$s"';
-const watched = (command: string[]): string[] => ['/bin/sh', '-c', WATCHED, 'nerv-updater', ...command];
+export const WATCH = 'NERV_UPDATER_WATCH';
 
 const xml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** A one-shot launchd job: runs at load, never kept alive, logs next to the service logs. */
 export function updaterPlist(c: ServiceContext, r: UpdaterRequest): string {
-  const args = watched(updaterCommand(c, r))
+  const args = updaterCommand(c, r)
     .map((a) => `    <string>${xml(a)}</string>`)
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -57,7 +56,7 @@ ${args}
   </array>
   <key>WorkingDirectory</key><string>${xml(c.source)}</string>
   <key>EnvironmentVariables</key>
-  <dict><key>NERV_HOME</key><string>${xml(c.home)}</string></dict>
+  <dict><key>NERV_HOME</key><string>${xml(c.home)}</string><key>${WATCH}</key><string>1</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><false/>
   <key>StandardOutPath</key><string>${xml(join(c.home, 'updater.log'))}</string>
@@ -96,8 +95,11 @@ export async function startUpdaterJob(
       '--unit=' + UPDATER_UNIT,
       '--collect',
       '--setenv=NERV_HOME=' + c.home,
+      '--setenv=' + WATCH + '=1',
+      // A killed updater must not take the process that watches it along.
+      '--property=OOMPolicy=continue',
       '--working-directory=' + c.source,
-      ...watched(updaterCommand(c, r)),
+      ...updaterCommand(c, r),
     ]);
     if (started.status !== 0) throw Error('systemd-run of the updater failed: ' + (started.err ?? '').trim());
     return;

@@ -37,7 +37,6 @@ import {
   held,
   hostKind,
   journal,
-  changedNothing,
   journalTransaction,
   object,
   planOf,
@@ -71,7 +70,7 @@ const inspectHint = (p: ServicePlan): string =>
 /** B-367-T01: the fresh start plan, run with the service definition's Node (the plan's), as the exact command. */
 const freshStart = (p: ServicePlan) =>
   `Inspect and apply a fresh start plan with the service's Node: ${withDefinitionNode(p.context.node, p.context.source, ['nodes', 'lifecycle-inspect', '--action', 'start', '--out', 'PLAN.json'])}, then nodes lifecycle-apply.`;
-const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
+export const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
   p.action === 'update'
     ? forwardOnly
       ? [
@@ -96,11 +95,11 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
       ];
 
 /** B-589-T02: an update that ended at its last check may have left a healthy NERV: named before any step that stops it. */
-const confirmRunningStep = (fence: number): string =>
+export const confirmRunningStep = (fence: number): string =>
   `First, if NERV may be running, run nerv update --confirm-running ${fence}: it checks NERV again without stopping it and closes this update when NERV is healthy on the new version. Go on with the next steps only if it says so; when it says to try again, NERV can keep running.`;
 
 /** B-270: a failed stop names the one command that checks nothing it planned is alive and releases it. */
-const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
+export const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
   `When none of the processes this stop planned is alive (pid ${p.before.pids.join(', ') || 'none'}), run nerv update --release-stop ${fence}: it checks them and the stopped service, releases this stop and updates NERV if origin/main is ahead.`,
   'Or release it by hand with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
 ];
@@ -231,7 +230,7 @@ export function verifyUpdateBackup(
  * children (a tools process, a model call) start and end on their own. The service's pid stays, so a restarted service,
  * another registration, definition, revision or handler still refuses with a fresh plan to make.
  */
-function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids' | 'answer'> {
+export function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids' | 'answer'> {
   const { pids: _pids, answer: _answer, ...rest } = o;
   return rest;
 }
@@ -694,71 +693,6 @@ export async function applyService(
         });
       } catch {}
     throw error;
-  } finally {
-    db.close();
-  }
-}
-/** B-555-T05: the steps to take by hand after an update or a stop whose handler is gone, as its own end would name them. */
-export function unfinishedSteps(host: ServiceHost, receipt: ServiceReceipt): string[] {
-  const db = journal(host.context)!;
-  try {
-    const { plan } = db.prepare('SELECT plan FROM operations WHERE digest=?').get(receipt.digest) as { plan: string };
-    const p = planOf(JSON.parse(plan), host);
-    return p.action === 'stop'
-      ? stopRecoverySteps(p, receipt.fence)
-      : manualRecoverySteps(p, receipt.rehearsal?.result?.forwardOnly === true);
-  } finally {
-    db.close();
-  }
-}
-/**
- * B-555-T05: closes as refused the update under this fence whose handler is gone and that changed neither code, data nor
- * service. `now` is compared with the plan; NERV's own start leaves it out, since its guard compared the same things.
- */
-export function releaseUntouched(host: ServiceHost, fence: number, now?: ServiceObservation): boolean {
-  const db = journal(host.context, true)!;
-  try {
-    return journalTransaction(db, () => {
-      const owner = db.prepare('SELECT * FROM resource WHERE id=1').get();
-      const receipt = owner && stored(db, String(owner.digest));
-      if (
-        !receipt ||
-        receipt.fence !== fence ||
-        owner.fence !== fence ||
-        owner.nonce !== receipt.nonce ||
-        owner.pid !== receipt.pid ||
-        !changedNothing(receipt)
-      )
-        return false;
-      const { plan } = db.prepare('SELECT plan FROM operations WHERE digest=?').get(receipt.digest) as { plan: string };
-      const p = planOf(JSON.parse(plan), host);
-      if (p.action !== 'update') return false;
-      if (now && canonical(serviceEvidence(now)) !== canonical(serviceEvidence(p.before))) return false;
-      if (receipt.steps.at(-1) === 'backup:started')
-        rmSync(join(area(host.context), 'backups', p.digest), { recursive: true, force: true });
-      const done = { ...receipt, state: 'refused', refusal: 'The updater was ended before it changed anything.' };
-      db.prepare('UPDATE operations SET receipt=? WHERE digest=?').run(JSON.stringify(done), receipt.digest);
-      db.prepare('DELETE FROM resource WHERE id=1 AND fence=? AND nonce=?').run(receipt.fence, receipt.nonce);
-      return true;
-    });
-  } finally {
-    db.close();
-  }
-}
-/** B-589-T03: an update whose handler ended during the last check becomes uncertain, so that `--confirm-running` can close it. */
-export function leaveUncertain(host: ServiceHost, fence: number): void {
-  const db = journal(host.context, true)!;
-  try {
-    journalTransaction(db, () => {
-      const owner = db.prepare('SELECT * FROM resource WHERE id=1').get();
-      const receipt = owner && stored(db, String(owner.digest));
-      if (receipt?.fence !== fence || receipt.state !== 'running' || processAlive(receipt.pid)) return;
-      const recovery = [confirmRunningStep(fence), ...unfinishedSteps(host, receipt)];
-      db.prepare('UPDATE operations SET receipt=? WHERE digest=?').run(
-        JSON.stringify({ ...receipt, state: 'uncertain', recovery }),
-        receipt.digest,
-      );
-    });
   } finally {
     db.close();
   }
