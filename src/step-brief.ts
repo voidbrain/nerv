@@ -13,6 +13,7 @@ const DECISIONS = 'docs/decisions/';
 const FINDINGS = ['docs/audits/', 'docs/evaluations/'];
 
 interface Task {
+  status?: string;
   title?: string;
   history?: { date?: string; text?: string }[];
 }
@@ -34,6 +35,8 @@ export async function stepBrief(clones: string, step: string, begin?: (title: st
   const texts = await textsOf(clones, repo, main, task, page, notes, DECISIONS, ...FINDINGS);
   const own = texts.get(task);
   if (own === undefined) throw new Error(`${step} is not a step of the plan on the main of ${repo}.`);
+  const { title, status, history: past = [] } = JSON.parse(own) as Task;
+  if (status === 'closed') throw new Error(`${step} is closed: work on it again needs a step of its own.`);
   const said = texts.get(page);
   if (said === undefined)
     throw new Error(`The record of ${step} cannot be read: ${page} is not on the main of ${repo}.`);
@@ -47,7 +50,6 @@ export async function stepBrief(clones: string, step: string, begin?: (title: st
       .map(([path, text]) => [path, parts(text).filter(names)] as const)
       .filter(([, found]) => found.length)
       .map(([path, found]) => `${path}:\n${found.join('\n')}`);
-  const { title, history: past = [] } = JSON.parse(own) as Task;
   const history = past.map((h) => `${h.date}: ${h.text}`);
   const findings = [
     ...(history.length ? [`${task}, history:\n${history.join('\n')}`] : []),
