@@ -43,7 +43,8 @@ import { randomBytes } from 'node:crypto';
 import { commandRefused, promptArgs, unknownControl, type PrinterControl } from './printer-control.ts';
 import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
 import type { ActResult } from './store.ts';
-import { finishLeftPrint, leftPrint, printEnd, type DecidedPrint, type LeftPrint } from './approved-print.ts';
+import { leftPrint, printEnd, type LeftPrint } from './approved-print.ts';
+import { finishDecided } from './late-decision.ts';
 import type { PausedPrinter, ResumeAsked } from './store-sorties.ts';
 import type { WatchWork } from './watch.ts';
 import type { WorkerLease } from './worker-jobs.ts';
@@ -298,17 +299,8 @@ export class RuntimeApprovals {
   }
 
   /** B-585-T08: a print the owner approved on its card is finished as a granted one, before its request goes on. */
-  async finishApproved(decided: Promise<unknown>) {
-    const finish = (v: unknown) =>
-      finishLeftPrint(this.host.nervous, v as DecidedPrint, (print) => this.finishPrint(print));
-    const answer = await decided.catch((e: unknown) => {
-      if (!(e instanceof RpcFault) || !e.late) throw e;
-      // B-651-T02: what comes late is finished as what comes in time.
-      const late = e.late.then(finish);
-      late.catch(() => {});
-      throw new RpcFault(e.code, e.message, late);
-    });
-    return finish(answer);
+  finishApproved(decided: Promise<unknown>) {
+    return finishDecided(this.host.nervous, decided, (print) => this.finishPrint(print));
   }
 
   private async finishPrint(pending: LeftPrint): Promise<PrintPartReply> {
