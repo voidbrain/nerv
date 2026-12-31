@@ -1,7 +1,7 @@
 // F-239-T02: the rules for a job beside others in its repository (docs/decisions/lane-approval.md, "Per-repository job
 // limit"), pure. The joins are in test/jobs-per-repo.test.ts. Invented data.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { describe, it, test } from 'node:test';
 import { receiptJob, nextRunId } from '../src/job-neighbours.ts';
 import { ADD_ONLY_FILES, jobWait, jobWaitText, type JobFacts } from '../src/job-rules.ts';
 
