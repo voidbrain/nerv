@@ -141,6 +141,7 @@ import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
+import { orderCommand } from './order-list.ts';
 import { ownerRecords } from './owner-records.ts';
 import { confirmAtMac } from './owner-confirm.ts';
 import { terminalCalls } from './terminal-calls.ts';
@@ -663,6 +664,9 @@ try {
         break;
       case 'events':
         console.log(JSON.stringify(local().events(args[0] ?? ''), null, 2));
+        break;
+      case 'order':
+        console.log(orderCommand(args, local().db));
         break;
       case 'spear':
         console.log(JSON.stringify(local().spear(args[0] ?? '', args[1] ?? 'cli'), null, 2));

@@ -352,6 +352,12 @@ export const HELP_GROUPS: HelpGroup[] = [
         name: 'landing',
         about: 'What lands by itself in each project, why the rest waits, and what is stuck',
       },
+      {
+        name: 'order',
+        args: '[import --positions FILE --older FILE]',
+        about:
+          'The order of the steps as one list, in JSON; import makes it from the two old files, none of their places lost',
+      },
       { name: 'services', about: 'Public status of GitHub, Anthropic, OpenAI, Tailscale and npm' },
       {
         name: 'update-policy',

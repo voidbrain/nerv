@@ -56,7 +56,12 @@ function list(value: unknown, shape: RegExp, what: string): string[] {
   return [...(value as string[])];
 }
 
-function positionsOf(value: unknown): Positions {
+/** A list of `<repo>:<ID>`, each once. */
+export function refList(value: unknown, what: string): string[] {
+  return list(value, REF, what);
+}
+
+export function positionsOf(value: unknown): Positions {
   const v = value as Record<string, unknown> | null;
   const keys = ['now', 'areas', 'queues', 'parked'];
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !keys.includes(k)))

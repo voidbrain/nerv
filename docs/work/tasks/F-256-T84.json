@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "The order is one list, owned by NERV",
   "goal": "No second list can say something else",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The order is one list owned by NERV; today it is two files in Coordinator (docs/solution-positions.json and the older docs/solution-order.json). Moved without losing a place",
     "A job here builds NERV's list, its way in and the test that no place is lost, on invented lists. Coordinator reads it from there: that change is made in its repository by a queue of that project",
@@ -33,7 +33,8 @@
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 from F-256-T46 (8 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 0,
+    "baselineAgentHours": 2
   },
   "prs": [],
   "areas": [
