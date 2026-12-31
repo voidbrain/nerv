@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-652-T01",
+  "parent": "B-652",
+  "title": "A terminal that is cut off never says that it ended normally",
+  "goal": "A terminal that is cut off never says that it ended normally",
+  "status": "planned",
+  "acceptance": [
+    "The first process of the terminal passes on the end of its shell also when both are told at the same moment; the cause is written here before the repair, with the order of the two signals that shows it every time",
+    "Test: test/terminal-hang-up.test.ts, with a case that fails each time before the repair, committed first; three runs of the Mac check in a row are green after it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/terminal-pty.ts",
+    "test/terminal-hang-up.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
