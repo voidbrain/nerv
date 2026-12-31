@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-659-T01",
+  "parent": "B-659",
+  "title": "Find why the page did not ask for a new sign-in: a slow machine, or a revoke it can miss; failing test first when it can",
+  "goal": "Find why the page did not ask for a new sign-in: a slow machine, or a revoke it can miss; failing test first when it can",
+  "status": "planned",
+  "acceptance": [
+    "A revoked browser shows the sign-in box within a named time, also when the page asks nothing by itself."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3330,
+      "note": "recorded; not repaired here"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
