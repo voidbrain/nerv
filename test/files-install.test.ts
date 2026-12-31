@@ -1,7 +1,16 @@
 /** F-174-T83: NERV's installed folder is shown in a place of its own, read-only. Every folder and file here is invented. */
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
@@ -16,6 +25,7 @@ import {
   type FileRoots,
 } from '../src/files.ts';
 import { uploadFile } from '../src/file-upload.ts';
+import { terminalFolder } from '../web/src/window-title.ts';
 
 const PLACE = 'nerv-app';
 
@@ -35,6 +45,7 @@ function mac(t: TestContext) {
   put('home/.nerv-app/.env', 'TOKEN=invented');
   put('home/.nerv-app/.git/config', 'invented');
   put('home/.nerv-app/server.pem', 'invented');
+  put('home/.nerv-app/.claude/settings.local.json', '{}');
   put('home/Desktop/a.txt');
   put('home/outside/o.txt');
   symlinkSync(join(home, 'outside'), join(install, 'out-link'));
@@ -72,7 +83,8 @@ test('the place lists and opens the installed folder, and leaves out keys, git, 
   );
   const read = await readShownFile(m.roots, { place: PLACE, path: 'src/cli.ts' });
   assert.ok('text' in read && read.text.includes('export const x'));
-  for (const path of ['.env', '.git/config', 'server.pem', 'out-link/o.txt', 'in-link/cli.ts'])
+  const hidden = ['.env', '.git/config', 'server.pem', '.claude/settings.local.json'];
+  for (const path of [...hidden, 'out-link/o.txt', 'in-link/cli.ts'])
     await assert.rejects(readShownFile(m.roots, { place: PLACE, path }), refused('not-shown'), path);
   await assert.rejects(listFolder(m.roots, { place: PLACE, path: 'out-link' }), refused('not-shown'));
   await assert.rejects(listFolder(m.roots, { place: PLACE, path: '.git' }), refused('not-shown'));
@@ -152,4 +164,22 @@ test('an install path that is a link to the program still opens it, and the data
     (await listFolder(roots, { place: PLACE, path: '' })).entries.map((e) => e.name),
     ['src', 'package.json'],
   );
+});
+
+test('a second name of a file of the data folder does not open, and a token in a text is hidden', async (t) => {
+  const m = mac(t);
+  linkSync(m.put('home/.nerv/key.txt', 'data'), join(m.install, 'second.txt'));
+  await assert.rejects(readShownFile(m.roots, { place: PLACE, path: 'second.txt' }), refused('not-shown'));
+  const token = ['ghp', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'].join('_');
+  m.put('home/.nerv-app/notes.txt', `the token is ${token}\n`);
+  const read = await readShownFile(m.roots, { place: PLACE, path: 'notes.txt' });
+  assert.ok('text' in read && !read.text.includes(token), 'the token is not shown');
+});
+
+test('a terminal opens in the folder that was pressed, and never in one of the same name elsewhere', () => {
+  assert.deepEqual(terminalFolder({ place: 'project:alpha', path: 'src' }), { folder: 'alpha', within: 'src' });
+  assert.deepEqual(terminalFolder({ place: 'home', path: 'a/b' }), { folder: 'home', within: 'a/b' });
+  assert.deepEqual(terminalFolder({ place: 'desktop', path: 'x' }), { folder: 'home', within: 'Desktop/x' });
+  for (const path of ['', 'src']) assert.equal(terminalFolder({ place: PLACE, path }), null);
+  assert.equal(terminalFolder({ place: 'a-place-to-come', path: '' }), null);
 });
