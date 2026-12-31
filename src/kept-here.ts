@@ -53,16 +53,14 @@ export function keepWith(ledger: Pick<Ledger, 'db' | 'note'>, id: string, from: 
   if (of.length) ledger.note(id, 'sortie.kept', { kept: 'picture', route: 'local', of });
 }
 
-/** `sorties.open`; its mark is there before anyone can read it: `from`, what it is made from; `kept`, its own picture; `agent`, who signed it (F-256-T87): never
- * taken as typed by the owner. */
+/** `sorties.open`; its mark is there before anyone can read it: `from`, what it is made from; `kept`, its own picture. */
 export const openRequest = (
   ledger: Ledger,
-  ask: { title: string; source?: string; from?: string[]; kept?: 'picture'; agent?: string },
+  ask: { title: string; source?: string; from?: string[]; kept?: 'picture' },
 ): string =>
   transaction(ledger.db, () => {
     const id = ledger.openSortie(ask.source ?? 'owner', ask.title, 'trusted');
     if (ask.kept) ledger.note(id, 'sortie.kept', { kept: ask.kept, route: 'local', of: [] });
-    if (ask.agent) ledger.intake(id, `agent:${ask.agent}`, 'tainted');
     keepWith(ledger, id, ask.from ?? []);
     return id;
   });

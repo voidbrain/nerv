@@ -22,7 +22,7 @@ export const HELP_GROUPS: HelpGroup[] = [
     title: 'Talk to NERV',
     commands: [
       { name: 'ask', args: '[--cloud] "text"', about: 'One question to the model; local unless --cloud' },
-      { name: 'chat', args: '[--as AGENT] "text"', about: 'Chat as you would in Telegram; an agent signs with --as' },
+      { name: 'chat', args: '"text"', about: 'Chat as you would in Telegram or the dashboard' },
       { name: 'act', args: '"request" TOOL [JSON]', about: 'Propose one tool action through the gate' },
       {
         name: 'job',

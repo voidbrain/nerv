@@ -1,7 +1,5 @@
 import { parseLaneNext } from './lane-next.ts';
 import { validPage } from './comms-view.ts';
-import { agentConversation, maySign, signedText } from './agent-name.ts';
-import { ownerNames } from './chat-as.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import { ActionStillRunning, RpcFault } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
@@ -45,7 +43,7 @@ export async function handleChatRoutes(c: RouteContext): Promise<boolean> {
     }
     const b = await body(req, 20000);
     if (
-      Object.keys(b).some((k) => !['message', 'conversation', 'requestId', 'about', 'picture', 'as'].includes(k)) ||
+      Object.keys(b).some((k) => !['message', 'conversation', 'requestId', 'about', 'picture'].includes(k)) ||
       typeof b.message !== 'string' ||
       (!b.message.trim() && b.picture === undefined) ||
       (b.picture !== undefined && (typeof b.picture !== 'string' || !isPictureId.test(b.picture))) ||
@@ -57,17 +55,6 @@ export async function handleChatRoutes(c: RouteContext): Promise<boolean> {
       throw new Error(
         'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>; about is one line, up to 300 characters.',
       );
-    // F-256-T87: an agent signs its message: it goes in a conversation of its own, never in one of the owner's.
-    let [message, conversation] = [b.message.trim(), b.conversation as string | undefined];
-    if (b.as !== undefined) {
-      const { as } = b;
-      if (typeof as !== 'string' || !maySign(as, ownerNames()) || conversation !== undefined || b.picture !== undefined)
-        throw new Error(
-          "as names the agent that writes, never the owner or one of NERV's own; with it, no conversation and no picture.",
-        );
-      [message, conversation] = [signedText(as, message), agentConversation(as)];
-      if (message.length > 4000) throw new Error('Message is too long: up to 4000 characters with its signature.');
-    }
     // Each step may wait for Misato and Casper.
     const budget = MODEL_TIMEOUT_MS * MAX_STEPS * 2 + 5000;
     req.setTimeout(budget);
@@ -80,7 +67,7 @@ export async function handleChatRoutes(c: RouteContext): Promise<boolean> {
     try {
       reply(
         200,
-        await store.chat(message, conversation, {
+        await store.chat(b.message.trim(), b.conversation as string | undefined, {
           ...(typeof b.requestId === 'string' ? { requestId: b.requestId } : {}),
           ...(typeof b.about === 'string' ? { about: b.about } : {}),
           ...(typeof b.picture === 'string' ? { picture: b.picture } : {}),
