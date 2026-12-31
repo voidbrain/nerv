@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { batchBrief, jobBrief } from '../src/batch-brief.ts';
+import { formatDate } from '../src/dates.ts';
 import { DUTIES, ROLES } from '../src/keeper-duties.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { ownLook, type LookData } from '../src/own-look.ts';
@@ -26,6 +27,12 @@ const last = (at: Date | null, result: LastDone['result']): LastDone => ({
   next: null,
   since: null,
 });
+/** A time as the owner reads it: in his zone, never as the computer keeps it. */
+const OWNER = { now: NOW, timeZone: 'Europe/Rome' };
+const read = (at: Date, language: 'en' | 'it' = 'en') => {
+  const { short, time } = formatDate(at.toISOString(), language, OWNER);
+  return `${short} ${time}`;
+};
 /** The service started an hour ago with the step's change. */
 const seen = (l: LastDone): LookData => ({
   times: { roles: { [role.id]: l }, duties: { [duty.id]: l } },
@@ -38,16 +45,16 @@ describe('F-185-T53 a look at what a role or a duty last left', () => {
     { kind: 'duty', id: duty.id },
   ] as const) {
     it(`a ${look.kind} that ran since the service has the change is answered, with what it left and when`, () => {
-      const made = ownLook(look, seen(last(ago(5), 'done')), NOW, 'en');
+      const made = ownLook(look, seen(last(ago(5), 'done')), OWNER, 'en');
       assert.ok(made.answered);
       assert.ok(made.saw.includes(look.id));
-      assert.ok(made.saw.includes(ago(5).toISOString()));
-      assert.ok(made.saw.includes(NOW.toISOString()));
+      assert.ok(made.saw.includes(read(ago(5))));
+      assert.ok(made.saw.includes(read(NOW)));
     });
 
     it(`a ${look.kind} that left nothing, failed, or ran only before the change stays open, with what to look at`, () => {
       for (const l of [last(null, null), last(ago(5), 'failed'), last(ago(5), 'partly'), last(ago(61), 'done')]) {
-        const made = ownLook(look, seen(l), NOW, 'en');
+        const made = ownLook(look, seen(l), OWNER, 'en');
         assert.ok(!made.answered, String(l.result));
         assert.ok(made.lookAt.includes(look.id));
       }
@@ -55,17 +62,18 @@ describe('F-185-T53 a look at what a role or a duty last left', () => {
   }
 
   it('a service that does not run the change yet answers nothing', () => {
-    assert.equal(ownLook({ kind: 'role', id: role.id }, null, NOW, 'en').answered, false);
+    assert.equal(ownLook({ kind: 'role', id: role.id }, null, OWNER, 'en').answered, false);
   });
 
   it('a name that is in no table stays open and is named', () => {
-    const made = ownLook({ kind: 'role', id: 'nobody' }, seen(last(ago(5), 'done')), NOW, 'en');
+    const made = ownLook({ kind: 'role', id: 'nobody' }, seen(last(ago(5), 'done')), OWNER, 'en');
     assert.ok(!made.answered && made.lookAt.includes('nobody'));
   });
 
   it('is said in Italian too', () => {
-    const made = ownLook({ kind: 'role', id: role.id }, seen(last(ago(5), 'done')), NOW, 'it');
+    const made = ownLook({ kind: 'role', id: role.id }, seen(last(ago(5), 'done')), OWNER, 'it');
     assert.ok(made.answered && made.saw.startsWith('ruolo '));
+    assert.ok(made.answered && made.saw.includes(read(ago(5), 'it')));
   });
 
   it('is read only from its exact mark, never guessed from words', () => {
@@ -112,7 +120,7 @@ async function sweep(acceptance: string[], data: LookData | null, mergedAt = ago
     approval: () => null,
     act: async () => ({ approvalId: 'ap-1', outcome: 'approval', reason: 'invented' }),
     startStep: async () => ({ state: 'failed', reason: 'not in this test' }),
-    timeZone: () => 'UTC',
+    timeZone: () => OWNER.timeZone,
     sweepEvidence: () => new Map([[STEP, evidence]]),
     lookData: async (repo, commit) => {
       asked.push(`${repo} ${commit}`);
@@ -135,7 +143,7 @@ describe('F-185-T53 a step that waits for a look', () => {
     assert.equal(r.late.verdict, 'close');
     for (const text of [r.late.reason, r.note, r.said]) {
       assert.ok(text.includes(role.id), text);
-      assert.ok(text.includes(ago(5).toISOString()), text);
+      assert.ok(text.includes(read(ago(5))), text);
     }
     assert.match(r.note, /^built · /);
     assert.doesNotMatch(r.said, /only you can check/);
