@@ -49,7 +49,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         jobs(true);
         await fixture.open(b);
         await until(`!!${later}`, 15000);
-        assert.equal(await evaluate(pressed(later)), 'true', 'the batch planned later is open');
+        const closed = `[...${batches}].filter((x) => ${pressed("x.querySelector('.bx-bb-stack-toggle')")} === 'false').map((x) => x.dataset.batchId)`;
+        assert.deepEqual(await evaluate(closed), [], 'every batch planned later is open');
         assert.equal(await evaluate(pressed(all)), 'true', 'and Stack all stays pressed');
 
         // One card folded by hand: the others stay open, and Stack all is off.
