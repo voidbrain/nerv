@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-472-T02",
+  "parent": "B-472",
+  "title": "The rest of the design review of what may land",
+  "goal": "An approval counts for exactly what was approved",
+  "status": "planned",
+  "acceptance": [
+    "The owner's card names the branch a pull request goes into, and counts for that branch only",
+    "Who built a change is taken from what NERV itself recorded; where it has no record, the reader is chosen as for an unknown builder",
+    "The record of each agent program says what its sandbox closes, and a program whose sandbox leaves more open does not land its own work without the owner's card",
+    "Failing tests first, in test/review-gate.test.ts and test/review-jobs.test.ts; one independent security reading. The details are in the private notes of 2026-12-31"
+  ],
+  "dependsOn": [
+    "B-472-T01"
+  ],
+  "resources": [
+    "src/review-gate.ts",
+    "src/review-reads.ts",
+    "src/approve-pr.ts",
+    "test/review-gate.test.ts",
+    "test/review-jobs.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

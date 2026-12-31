@@ -500,9 +500,10 @@ export class Lander {
     for (const id of ids) mark.run(new Date().toISOString(), id);
     const args = [
       this.deps.tool ?? INSTALLED_TOOL,
-      // B-538: 'one' is --no-join, not --one: only the PRs named land, and the tool may build a train of them alone when
-      // their run was only a selection of the tests (🦺 Harness B-206; with --one it stops with exit 11 instead)
-      ...(waiting[0]!.mode === 'one' ? ['--no-join'] : []),
+      // B-538: --no-join, not --one: only the PRs named land, and the tool may build a train of them alone when their run
+      // was only a selection of the tests (🦺 Harness B-206; with --one it stops with exit 11 instead). B-472: a train of
+      // the owner too, or the tool adds ready PRs whose review nobody asked for
+      '--no-join',
       ...waiting.map((r) => String(r.pr)),
       ...waiting.flatMap((r) => ['--expect', `${r.pr}=${r.head}`]),
       ...(this.deps.every ? ['--every', String(this.deps.every)] : []),

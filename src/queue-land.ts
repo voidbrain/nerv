@@ -56,11 +56,13 @@ export interface CommentVerdict {
 /**
  * The latest "Review verdict:" comment by a reviewer (`viewer`, the gh user NERV runs as, or an OWNER, MEMBER or
  * COLLABORATOR): APPROVE or CHANGES, the head it names and its text; null when there is none.
+ * `only` leaves the other verdict out: every agent posts as this user, so an APPROVE must not hide a CHANGES (B-472).
  */
 export function latestVerdict(
   comments: unknown,
   viewer: string | null,
   reviewers: ReadonlySet<string> = REVIEWERS,
+  only?: 'CHANGES',
 ): CommentVerdict | null {
   let found: CommentVerdict | null = null;
   for (const c of Array.isArray(comments) ? (comments as PrComment[]) : []) {
@@ -73,7 +75,7 @@ export function latestVerdict(
     // review of #2023: the verdict is the comment's first line and its head a line of its own, so a quoted older
     // verdict further down is no verdict
     const v = /^\s*Review verdict:\s*(APPROVE|CHANGES)\b/.exec(body.split('\n', 1)[0]!);
-    if (v)
+    if (v && (!only || v[1] === only))
       found = {
         verdict: v[1] as 'APPROVE' | 'CHANGES',
         head: /^[ \t]*head[ \t]+([0-9a-f]{40})[ \t\r]*$/m.exec(body)?.[1] ?? null,
