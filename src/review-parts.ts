@@ -52,6 +52,8 @@ export async function readInParts(
     limitMs: number;
     /** After its limit a reader has this long to stop; then it is given up. */
     graceMs?: number;
+    /** The tokens of all readings together: the most of one review, and what its earlier tries used of it. */
+    total?: { most: number; used: number };
     onUse?: (tokens: number) => void;
     /** A reading begins: the review is at work. */
     onRead?: () => void;
@@ -106,8 +108,14 @@ export async function readInParts(
       clearTimeout(timer);
     }
   };
+  const left = () => (o.total ? o.total.most - o.total.used - tokens : Infinity);
   /** One reading: true when it gave a verdict, else why it had none. */
-  const attempt = async (t: ReviewTask, tokensOf: number) => {
+  const attempt = async (t: ReviewTask) => {
+    const tokensOf = Math.min(share, left());
+    if (tokensOf <= 0) {
+      const most = (o.total!.most / 1e6).toFixed(1);
+      return new NoVerdict(`it needs more than the ${most} million tokens of one review in all`, 0, [], true);
+    }
     try {
       const before = tokens;
       const onUse = (n: number) => o.onUse?.(before + n);
@@ -140,20 +148,20 @@ export async function readInParts(
   while (queue.length) {
     const only = queue.shift()!;
     if (o.signal.aborted) return ends(new NoVerdict('NERV stopped it', 0));
-    const said = await attempt(only ? { ...task, only: only.flat() } : task, share);
+    const said = await attempt(only ? { ...task, only: only.flat() } : task);
     if (said === true) continue;
     if (!said.over) return ends(said);
-    const left = only ?? files;
-    if (left.length > 1) {
-      const half = Math.ceil(left.length / 2);
-      queue.unshift(left.slice(0, half), left.slice(half));
+    const rest = only ?? files;
+    if (rest.length > 1) {
+      const half = Math.ceil(rest.length / 2);
+      queue.unshift(rest.slice(0, half), rest.slice(half));
       split = true;
-    } else if (left.length === 1) unread.push(...left.flat());
+    } else if (rest.length === 1) unread.push(...rest.flat());
     else return ends(said);
   }
   if (unread.length) return ends(new NoVerdict(`not read: ${unread.join(', ')}`), true);
   if (split) {
-    const said = await attempt({ ...task, joins: true }, share);
+    const said = await attempt({ ...task, joins: true });
     if (said !== true) return ends(said);
   }
   return { verdict: blocks() ? 'CHANGES' : 'APPROVE', findings: found, tokens, usage };

@@ -82,8 +82,8 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.row(1)!.note, 'it needs more than the 0.0 million tokens of one review in all');
     await w.look();
     assert.equal(w.tasks.length, 3, 'it is not tried again by itself');
-    w.reviews.again('alpha', 1, new Date(w.state.now + 1000));
-    w.state.now += 2000;
+    w.state.now += 10 * 60_000; // the pause after a review that failed
+    w.reviews.again('alpha', 1, new Date(w.state.now));
     await w.look();
     assert.equal(w.tasks.length, 6);
   });

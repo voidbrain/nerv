@@ -86,6 +86,8 @@ export const REVIEW_TRIES = 3;
  */
 export const REVIEW_DAY_TOKENS = 25_000_000;
 export const REVIEW_RUN_TOKENS = 5_000_000;
+/** The most one review may use in all, over its parts and tries, until the owner asks for it again (owner 2026-12-31). */
+export const REVIEW_TOTAL_TOKENS = 15_000_000;
 /** A review that used more than this is named, with its change, on its page and in the owner's notice (F-192-T20). */
 export const REVIEW_LARGE_TOKENS = 3_000_000;
 /** A change of more files than this is read in parts, each with its own share. */
@@ -382,6 +384,16 @@ export class PrReviews {
       )
       .run(now.toISOString(), repo, pr);
     return Number(changes);
+  }
+
+  /** The tokens of a review's ended runs since it was asked for, by the look or by the owner again. */
+  usedSinceAsked(id: number): number {
+    const row = this.db
+      .prepare(
+        'SELECT COALESCE(SUM(r.tokens), 0) AS used FROM pr_review_runs r JOIN pr_reviews p ON p.id=r.review WHERE p.id=? AND r.ended IS NOT NULL AND r.began>=p.asked',
+      )
+      .get(id) as { used: number };
+    return row.used;
   }
 
   /**

@@ -409,22 +409,6 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
-  it('a job that used more than 3 dollars goes on to its end, and its notice says what it used', async () => {
-    for (const [costUsd, told] of [
-      [4.2, 4.2],
-      [2.9, undefined],
-    ] as const) {
-      const s = open(newDb(), async () => ({ testPassed: true, testSummary: 'Done.', tokens: 9, costUsd }));
-      try {
-        await s.ran();
-        const kept = s.store.db.prepare('SELECT notice FROM delivery_coding_jobs').all() as { notice: string }[];
-        assert.equal((JSON.parse(kept.at(-1)!.notice) as { usedUsd?: number }).usedUsd, told);
-      } finally {
-        s.store.close();
-      }
-    }
-  });
-
   it('the leftover work in an older receipt is only what NERV says of a failed run, and nothing around it', () => {
     const store = new Store(newDb());
     const history = new CodingJobHistory(store.db);

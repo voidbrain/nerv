@@ -57,6 +57,10 @@ const REVIEWS: readonly Pair[] = [
     'it needs more than the {0} million tokens of one review',
     'le servono più dei {0} milioni di token di una revisione',
   ],
+  [
+    'it needs more than the {0} million tokens of one review in all',
+    'le servono più dei {0} milioni di token di una revisione intera',
+  ],
 ];
 
 const LANDING: readonly Pair[] = [

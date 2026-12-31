@@ -8,12 +8,19 @@ export interface QueueLimits {
   codingAddOnlyFiles?: string[];
   /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
   queueWaitingChecksLimit?: number;
+  /** B-582: the most a claude job on the subscription may use, in dollars at list price; nobody pays them (default 6). */
+  claudeJobUsd?: number;
 }
+/** B-582 (owner 2026-12-31): with 3 dollars, 17 jobs were stopped with most of their work written. */
+export const claudeJobLimitUsd = (limits: QueueLimits): number => limits.claudeJobUsd ?? 6;
+/** A claude job that used more than this is told, and goes on. */
+export const CLAUDE_JOB_LARGE_USD = 3;
 export const QUEUE_LIMIT_KEYS = {
   queueOpenPrLimit: true,
   codingJobsPerRepo: true,
   codingAddOnlyFiles: true,
   queueWaitingChecksLimit: true,
+  claudeJobUsd: true,
 } as const;
 
 /** The limits in `raw`, each checked. */
@@ -42,6 +49,12 @@ export function validateQueueLimits(raw: Record<string, unknown>): QueueLimits {
     if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0 || limit > 1000)
       throw new Error('The waiting checks limit is a whole number from 0 (off) to 1000.');
     config.queueWaitingChecksLimit = limit;
+  }
+  if ('claudeJobUsd' in raw) {
+    const usd = raw.claudeJobUsd;
+    if (typeof usd !== 'number' || !(usd > 0 && usd <= 100))
+      throw new Error('claudeJobUsd is a number of dollars above 0 to 100.');
+    config.claudeJobUsd = usd;
   }
   return config;
 }

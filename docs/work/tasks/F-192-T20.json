@@ -21,7 +21,8 @@
     "2026-12-30, failing test first: a second reading that passes its share is split in halves by the files changed since the first reading (test/review-in-parts.test.ts)",
     "Left, 1 h: after a no, a commit that changes nothing is read whole and does not fail; the reader can ask for the whole change with a reason; one large change is tried with a real reader. Tests failing first",
     "2026-12-31, after a reading, failing tests first (test/review-in-parts.test.ts): a file that moved since the first reading is listed at both its names, which stay in the same half; the limit of 300 counts the files as GitHub lists them",
-    "2026-12-31, failing test first (test/review-in-parts.test.ts): the last look at the joins may use what any reading may, 5 million tokens, in place of a fifth. Owner that day, of the notices \"more than 1.0 million\": \"worth alert without blocking?\". Measured: all three reviews in parts that stopped that day (nerv #3275, #3292, bricks #852) had read every part, then failed at this look, 13.8 million tokens with no verdict. The notice above 3 million stays"
+    "2026-12-31, failing test first (test/review-in-parts.test.ts): the last look at the joins may use what any reading may, 5 million tokens, in place of a fifth. Owner that day, of the notices \"more than 1.0 million\": \"worth alert without blocking?\". Measured: all three reviews in parts that stopped that day (nerv #3275, #3292, bricks #852) had read every part, then failed at this look, 13.8 million tokens with no verdict. A review above 3 million was only marked, and named in the notice of the day",
+    "2026-12-31, owner: \"but now with new plan a review can go infinite?\", then \"yes, build both limits\". Failing tests first: one review ends at 15 million tokens in all, over its parts and tries, until the owner asks for it again; past 3 million the owner is told once and it goes on. Each commit is a review of its own"
   ],
   "dependsOn": [],
   "resources": [
@@ -53,12 +54,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h left",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.5,
+    "estimate": "1 h left",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1,
     "baselineAgentHours": 5,
-    "estimateAgentHours": 1.5
+    "estimateAgentHours": 1
   },
   "category": "code",
   "areas": [

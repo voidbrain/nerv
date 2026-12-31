@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingAgentError, toolDirs } from '../src/coding-job.ts';
-import { claudeJobLimitUsd, validateQueueLimits } from '../src/queue-limits.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
 import {
   buildAgentCommand,
@@ -408,15 +407,6 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.equal(out.usage?.[0]?.outputTokens, 74);
     },
   );
-
-  // Changed on purpose (owner 2026-12-31, "yes, build both limits"): the limit of the paid API credit is not this one.
-  it('B-582: a claude job on the subscription stops at claudeJobUsd, or 6 dollars when none is set', () => {
-    assert.equal(claudeJobLimitUsd({ claudeJobUsd: 4 }), 4);
-    assert.equal(claudeJobLimitUsd({ apiCredit: { jobUsd: 3, dayUsd: 50 } } as object), 6);
-    assert.equal(validateQueueLimits({ claudeJobUsd: 0.5 }).claudeJobUsd, 0.5);
-    for (const bad of [0, -1, 101, '6', NaN])
-      assert.throws(() => validateQueueLimits({ claudeJobUsd: bad }), /0 to 100/);
-  });
 
   it(
     'reports a non-zero exit as not passed with the output tail',

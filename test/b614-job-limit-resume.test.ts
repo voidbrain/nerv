@@ -231,8 +231,8 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
     assert.ok(resumed!.args.includes('--setting-sources='), 'no settings file, neither the job’s nor the owner’s');
     assert.equal(resumed!.cwd, first!.cwd);
     assert.equal(resumed!.secret, null);
-    assert.equal(value(first!.args, '--max-budget-usd'), '3');
-    assert.equal(value(resumed!.args, '--max-budget-usd'), '1.75', 'the first run used 1.25 of 3');
+    assert.equal(value(first!.args, '--max-budget-usd'), '6');
+    assert.equal(value(resumed!.args, '--max-budget-usd'), '4.75', 'the first run used 1.25 of 6');
   });
 
   it('is not promised, nor run, when nothing of its spending limit is left', async () => {
@@ -398,7 +398,7 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
       assert.deepEqual(more, []);
       assert.match(value(third!.args, '-p'), /^invented task\n[^]*NERV installed tiny-date@1\.2\.3/);
       assert.doesNotMatch(value(third!.args, '-p'), /Continue the interrupted task/);
-      assert.equal(value(third!.args, '--max-budget-usd'), '1.25', '1.25 and 0.5 of 3 are used');
+      assert.equal(value(third!.args, '--max-budget-usd'), '4.25', '1.25 and 0.5 of 6 are used');
     });
 
     it('also after the owner approved the package', async () => {
@@ -415,7 +415,7 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
       );
       await laterRuns(store, job.jobId);
       assert.match(value(s.calls()[2]!.args, '-p'), /^invented task\n/);
-      assert.equal(value(s.calls()[2]!.args, '--max-budget-usd'), '1.25');
+      assert.equal(value(s.calls()[2]!.args, '--max-budget-usd'), '4.25');
     });
 
     it('does not start again, and installs nothing, when its cost is not known or nothing is left', async () => {

@@ -84,7 +84,6 @@ import type { ActionDetail, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
 import { makeServer } from './server.ts';
 import {
-  claudeJobLimitUsd,
   dataHome,
   databasePath,
   initialize,
@@ -100,6 +99,7 @@ import {
   type Base,
   setUpdatePolicy,
 } from './config.ts';
+import { claudeJobLimitUsd } from './queue-limits.ts';
 
 import { TelegramApi, TelegramChannel, telegramBase } from './telegram.ts';
 import {
@@ -1468,7 +1468,7 @@ try {
             ? createAgentRunner(agent, {
                 timeoutMs: 30 * 60_000,
                 dataDir: home,
-                maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
+                maxBudgetUsd: claudeJobLimitUsd(readConfig(home)),
                 ...(model !== undefined ? { model } : {}),
               })
             : noRunner('No live coding-agent runner bound in CLI (use --agent).'),
