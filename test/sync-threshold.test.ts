@@ -10,10 +10,13 @@ import { readScrolls } from '../src/config.ts';
 import { writeSyncThreshold } from '../src/sync-threshold.ts';
 import { Store } from '../src/store.ts';
 
-const cleanup: (() => void)[] = [];
-afterEach(() => {
-  for (const c of cleanup.splice(0)) c();
+// Newest first and one after the other: Windows removes no folder whose database is still open.
+const cleanup: (() => unknown)[] = [];
+afterEach(async () => {
+  for (const c of cleanup.splice(0).reverse()) await c();
 });
+/** Windows has no owner, group and others in a file's mode. */
+const posix = process.platform !== 'win32';
 const home = (rules?: object, mode = 0o600) => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-sync-'));
   cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
@@ -41,21 +44,21 @@ describe('F-110-T08 writeSyncThreshold', () => {
     const dir = home({ deny: ['mail.send'], budget: 2 }, 0o640);
     writeSyncThreshold(dir, 90);
     assert.deepEqual(saved(dir), { deny: ['mail.send'], budget: 2, syncThreshold: 90 });
-    assert.equal(statSync(join(dir, 'scrolls.json')).mode & 0o777, 0o640);
+    if (posix) assert.equal(statSync(join(dir, 'scrolls.json')).mode & 0o777, 0o640);
     assert.equal(readScrolls(dir).policy.syncThreshold, 90);
   });
   it('makes a private file when there is none', () => {
     const dir = home();
     writeSyncThreshold(dir, 70);
     assert.deepEqual(saved(dir), { syncThreshold: 70 });
-    assert.equal(statSync(join(dir, 'scrolls.json')).mode & 0o777, 0o600);
+    if (posix) assert.equal(statSync(join(dir, 'scrolls.json')).mode & 0o777, 0o600);
   });
   it('refuses what is not a whole number from 0 to 100, and a file others can write', () => {
     const dir = home({ deny: [] });
     for (const bad of [-1, 101, 80.5, '80', NaN, null, undefined]) assert.throws(() => writeSyncThreshold(dir, bad));
     assert.deepEqual(saved(dir), { deny: [] });
     const open_ = home({ deny: [] }, 0o666);
-    assert.throws(() => writeSyncThreshold(open_, 50), /writable by others/);
+    if (posix) assert.throws(() => writeSyncThreshold(open_, 50), /writable by others/);
   });
 });
 
@@ -64,7 +67,7 @@ describe('F-110-T08 through the nervous process', () => {
     const dir = home({ deny: ['mail.send'], syncThreshold: 70 });
     const { Runtime } = await import('../src/runtime.ts');
     const runtime = new Runtime(join(dir, 'nerv.sqlite'), undefined, dir);
-    cleanup.push(() => void runtime.close());
+    cleanup.push(() => runtime.close());
     await runtime.ready();
     const call = (value: unknown) =>
       runtime.nervous.call('policy.setSyncThreshold', { value }) as Promise<{
