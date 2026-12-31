@@ -197,6 +197,8 @@ export async function readBefore(get: Get): Promise<Before> {
   };
 }
 
+const words = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\.$/, '');
+
 /** The other bases that are on: each with whether it says that all works there. */
 async function readBases(get: Get) {
   const list = (await get('/api/bases')) as {
@@ -214,15 +216,29 @@ async function readBases(get: Get) {
  * before mends neither, so it is said and nothing goes back.
  */
 export const besideNerv = (get: Get, db: DatabaseSync) => ({
-  async now(): Promise<Pick<Before, 'bases' | 'kept'>> {
-    const on = (await readBases(get)).filter((b) => b.online);
-    return {
-      bases: Object.fromEntries(on.map((b) => [b.baseId, b.health?.state !== 'degraded'])),
-      kept: readKept(db),
-    };
+  async now(): Promise<Pick<Before, 'bases' | 'kept' | 'unread'>> {
+    const now: Pick<Before, 'bases' | 'kept'> = {};
+    const unread: string[] = [];
+    try {
+      const on = (await readBases(get)).filter((b) => b.online);
+      now.bases = Object.fromEntries(on.map((b) => [b.baseId, b.health?.state !== 'degraded']));
+    } catch (e) {
+      unread.push(`The other bases were not read before the update: ${words(e)}.`);
+    }
+    try {
+      now.kept = readKept(db);
+    } catch (e) {
+      unread.push(`What was open was not read before the update: ${words(e)}.`);
+    }
+    return { ...now, ...(unread.length ? { unread } : {}) };
   },
   async also(before: Before): Promise<string[]> {
-    const wrong = lostKept(before.kept ?? {}, db);
+    const wrong = [...(before.unread ?? [])];
+    try {
+      wrong.push(...lostKept(before.kept ?? {}, db));
+    } catch (e) {
+      wrong.push(`What is open cannot be read: ${words(e)}.`);
+    }
     try {
       // One that the owner took out meanwhile is not in the list.
       for (const { baseId, online, health } of await readBases(get)) {
@@ -233,7 +249,7 @@ export const besideNerv = (get: Get, db: DatabaseSync) => ({
           wrong.push(`${baseId} works worse since the update: ${health.reasons.join(', ')}.`);
       }
     } catch (e) {
-      wrong.push(`The other bases cannot be read: ${e instanceof Error ? e.message : String(e)}.`);
+      wrong.push(`The other bases cannot be read: ${words(e)}.`);
     }
     return wrong;
   },

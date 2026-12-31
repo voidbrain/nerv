@@ -36,6 +36,8 @@ export interface Before {
   bases?: Record<string, boolean>;
   /** F-256-T72: what was open (src/restart-kept.ts); absent in an older reading. */
   kept?: Record<string, string[]>;
+  /** F-256-T72: which of the two was not read, and why: it is said after the update, and stops none. */
+  unread?: string[];
 }
 export interface Unit {
   id: string;
@@ -215,10 +217,15 @@ export class Updater {
       : await this.sources.look(before ?? { steps: {}, moving: 0, idle: 0 });
     if (!problems.length) {
       if (run.state === 'back') return end('undone', run.why);
-      const beside = before && unit.also ? await unit.also(before) : [];
+      const beside = before && unit.also ? await unit.also(before).catch((e: unknown) => [`${reason(e)}.`]) : [];
       if (!beside.length) return end('done', null);
-      if (age >= GIVE_UP_MS) end('failed', beside.join(' '));
-      return;
+      if (age < GIVE_UP_MS) return;
+      // This one works: the run ends well, or the version would never be tried again. The rest is said, and kept beside it.
+      this.sources.notify(
+        `${unit.name} was updated to ${short(run.to)}, and something beside it is not well: ${beside.join(' ')}`,
+        'important',
+      );
+      return end('done', beside.join(' '));
     }
     if (age < GIVE_UP_MS) return;
     const why = problems.join(' ');

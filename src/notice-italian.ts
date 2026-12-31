@@ -205,6 +205,10 @@ const LANDING: readonly Pair[] = [
 ];
 
 const UPDATES: readonly Pair[] = [
+  [
+    '{0} was updated to {1}, and something beside it is not well: {2}',
+    '{0} è stato aggiornato a {1}, e qualcosa accanto non va bene: {2}',
+  ],
   ['{0} is back at {1}: with {2}, {3}', '{0} è tornato a {1}: con {2}, {3}'],
   ['The update of {0} to {1} did not work: {2}', 'L’aggiornamento di {0} a {1} non è riuscito: {2}'],
   ['The update of {0} to {1} did not start: {2}', 'L’aggiornamento di {0} a {1} non è partito: {2}'],
@@ -234,6 +238,15 @@ const UPDATES: readonly Pair[] = [
   ['{0} did not come back after the update.', '{0} non è tornata dopo l’aggiornamento.'],
   ['{0} works worse since the update: {1}.', '{0} funziona peggio dopo l’aggiornamento: {1}.'],
   ['The other bases cannot be read: {0}.', 'Le altre basi non si possono leggere: {0}.'],
+  [
+    'The other bases were not read before the update: {0}.',
+    'Le altre basi non sono state lette prima dell’aggiornamento: {0}.',
+  ],
+  [
+    'What was open was not read before the update: {0}.',
+    'Quello che era aperto non è stato letto prima dell’aggiornamento: {0}.',
+  ],
+  ['What is open cannot be read: {0}.', 'Quello che è aperto non si può leggere: {0}.'],
   ['Open before and gone now: {0}.', 'Prima aperti e ora spariti: {0}.'],
   ['{0} reminders', '{0} promemoria'],
   ['{0} waiting cards', '{0} carte in attesa'],

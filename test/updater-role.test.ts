@@ -425,10 +425,15 @@ test('F-256-T72: a second base that did not come back is named, and the version 
     await s.round('02:20');
     assert.equal(s.row('02:21').last?.state, 'done', 'this base runs the version well');
     assert.equal(s.row('02:21').last?.why, 'NERV-02 did not come back after the update.', 'the page keeps it');
-    assert.equal(s.notices.at(-1), 'important: Oven runs bbbbbbbbb. NERV-02 did not come back after the update.');
     assert.equal(
-      inItalian('Oven runs bbbbbbbbb. NERV-02 did not come back after the update.'),
-      'Oven ora è alla versione bbbbbbbbb. NERV-02 non è tornata dopo l’aggiornamento.',
+      s.notices.at(-1),
+      'important: Oven was updated to bbbbbbbbb, and something beside it is not well: NERV-02 did not come back after the update.',
+    );
+    assert.equal(
+      inItalian(
+        'Oven was updated to bbbbbbbbb, and something beside it is not well: NERV-02 did not come back after the update.',
+      ),
+      'Oven è stato aggiornato a bbbbbbbbb, e qualcosa accanto non va bene: NERV-02 non è tornata dopo l’aggiornamento.',
     );
     assert.equal(s.updater.triedBadly('oven', B), false, 'a good version is never refused for another base');
     assert.deepEqual(s.asked, ['update b'], 'going back here brings no other base back');
