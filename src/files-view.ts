@@ -86,3 +86,26 @@ export const jobWorksIn = (
   jobs: readonly Pick<CodingJobSummary, 'repoId' | 'worktreeJob' | 'state'>[],
   place: string,
 ): boolean => jobs.some((j) => j.state === 'running' && place === `project:${j.repoId}/job-${j.worktreeJob}`);
+
+/** The places of the Files window that are folders of the home folder; their names are the Mac's own. */
+export const HOME_PLACES: Record<string, string> = {
+  desktop: 'Desktop',
+  downloads: 'Downloads',
+  documents: 'Documents',
+};
+
+/**
+ * The folder a terminal opens in for one of the Files window; null for a place no terminal opens in, such as NERV's
+ * installed folder (F-174-T83) or another computer's.
+ */
+export function terminalFolder({
+  place,
+  path,
+}: {
+  place: string;
+  path: string;
+}): { folder: string; within: string } | null {
+  if (place.startsWith('project:')) return { folder: place.slice('project:'.length), within: path };
+  if (place !== 'home' && !Object.hasOwn(HOME_PLACES, place)) return null;
+  return { folder: 'home', within: [HOME_PLACES[place], path].filter(Boolean).join('/') };
+}

@@ -24,9 +24,14 @@
     "Failing test first, committed first, in test/role-purpose.test.ts: a role that ran on time with five standing queues is red",
     "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T58, F-256-T59, F-256-T60, F-256-T61, F-256-T62",
     "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the comparison of a role's figure with its limit, src/role-purpose.ts; its first use is the reading of the five figures from live data, beside the last run of each role (src/role-times.ts), on the branch coding/f-256-t51-2ecbff73 (#3205). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: a figure that was not read has no state of its own, and a role whose last run failed or hangs is not red",
-    "2026-12-31, the limits on that branch were chosen by the job. They are proposals, not confirmed by the owner, and no page or decision of his names others: no queue with work stands still; a green pull request waits at most 4 hours; no overtaken step in the order; what runs is at most 72 hours behind the newest release; a step waits at most 48 hours for its confirmation"
+    "2026-12-31, the limits on that branch were chosen by the job. They are proposals, not confirmed by the owner, and no page or decision of his names others: no queue with work stands still; a green pull request waits at most 4 hours; no overtaken step in the order; what runs is at most 72 hours behind the newest release; a step waits at most 48 hours for its confirmation",
+    "2026-12-31, checked: #3210 names this step in its records only, and nothing of it was on main. Built now with its first use (branch coding/f-256-t51-6e396edf, from the kept branch of #3205): the answer of GET /api/live-index/roles has `purposes` beside the last runs, each with its figure, its limit, whether it is reached, over or not read, and red. Read from live data: the queues the last look found standing, the oldest pull request that may land, the longest time an app or service is behind, the oldest built step without its confirmation. A figure that was not read says so; a role whose last run is late, failed or hangs is red. Tests: test/role-purpose.test.ts",
+    "2026-12-31, from a second reading: a figure older than the rhythm of its role is not read, and says when it was last read (`readAt`). The answer says that the limits are proposals (`purposeLimits`)",
+    "2026-12-31, left: the planner's figure says not read, because nothing finds an overtaken step before F-256-T45; its count goes into `overtakenInOrder` (src/role-purpose.ts), then this step is done. The owner confirms or changes the five limits. The page shows the purposes with F-256-T59; until then only the answer has them, and a role over its limit sends no message"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-256-T45"
+  ],
   "resources": [
     "src/duty-types.ts",
     "src/role-purpose.ts",
@@ -38,10 +43,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h left",
-    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.5,
+    "estimate": "0.25 h left",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. 2026-12-31: four of the five figures are read; the planner's is left. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.25,
     "baselineAgentHours": 10,
     "estimateAgentHours": 2.5
   },
@@ -53,6 +58,14 @@
     {
       "pr": 3205,
       "note": "opened by NERV from coding/f-256-t51-2ecbff73; not landed, its branch is kept"
+    },
+    {
+      "pr": 3245,
+      "note": "opened by NERV from coding/f-256-t51-6e396edf"
+    },
+    {
+      "pr": 3275,
+      "note": "joined, mended after the reading"
     }
   ],
   "relates": [

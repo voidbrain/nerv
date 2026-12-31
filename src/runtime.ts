@@ -220,7 +220,7 @@ import { OutsideAgents } from './outside-agents.ts';
 import { prWatchOf } from './pr-wait.ts';
 import { mayMergeOf } from './review-gate.ts';
 import { QueueSupervisor, verifyWiring, type StartStepReply } from './queue-supervisor.ts';
-import { readSweepEvidence } from './queue-sweep.ts';
+import { sweepReads } from './own-look.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import type { GoOn } from './window-hold.ts';
 import type { ForecastSettings } from './forecast.ts';
@@ -693,7 +693,7 @@ export class Runtime implements StoreApi {
   private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, () => ownerLanguage(this.home));
   private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
-  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings()); // F-256-T15
+  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings(), () => this.liveIndexGraph());
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
@@ -2337,7 +2337,7 @@ export class Runtime implements StoreApi {
           approvalId: string;
         }>,
       // F-185-T37: a finished batch closes by itself (report and sweep from the queue's data), then the next freezes.
-      sweepEvidence: (batch) => readSweepEvidence(batch),
+      ...sweepReads(this.startedAt, () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings())),
       ...verifyWiring(() => this.landingDb()),
       next: (queue) => this.queueNext(queue),
       timeZone: () => config()?.timeZone,
@@ -2468,7 +2468,7 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       queueHealth: () => this.queueHealth(),
-      roles: () => this.roleTimes(),
+      roles: () => roleTimesNow(db, this.codingRepoIds(), this.settings()),
       updater: () => (this.home ? readUpdaterStatus(this.home) : null),
       // F-170-T15: the night queues live beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),

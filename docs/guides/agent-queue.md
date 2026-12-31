@@ -20,6 +20,8 @@ Once every step is done or skipped, `nerv queue N sweep` prints the closing swee
 
 For a batch NERV closes by itself, NERV opens that PR (F-185-T39): one per repository at a time, with no approval card, for the steps whose PR merged on green CI, those of a later sweep included. It changes only their task files, each as `main` has it then. It closes a step only when the last dated line of its acceptance ends with "Nothing is left to check." and its `prs` name the merged PR; whoever builds the step writes that sentence when it is true. Any other step stays open for a person, and the sweep's note says why. It waits while the repository is at its limit of open PRs or another sweep PR is open. NERV does not merge it.
 
+A step that waits only for a look at a role or a duty of the installed NERV says so with an exact mark in its acceptance: `[look: role planner]` or `[look: duty main-ci]` (F-185-T53, `src/own-look.ts`). Once its PR is merged on green CI and the service runs it, NERV reads what that role or duty last left since the service started: a good run marks the step, in the queue and in the owner's digest, with what NERV saw and when. NERV does not close the step for it. With no good run three days after the merge, or with a name NERV does not have, the owner gets the look with what to look at. A mark on another project's step is never answered from NERV's data.
+
 ## Configure the agent's MCP client
 
 Point the client at the install folder and name the queue (1 to 8). For example:

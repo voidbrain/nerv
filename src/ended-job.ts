@@ -8,6 +8,7 @@ import { repoJobs } from './job-neighbours.ts';
 import type { InstallOutcome } from './package-install.ts';
 import type { PackageRequest } from './package-request.ts';
 import type { QueueJob } from './queue-grants.ts';
+import { toVerify } from './step-state.ts';
 import type { QueueCause } from './queue-idle.ts';
 
 /** An approved card with no result yet installs for this long at most; then nobody knows (npm's own limit is 10 min). */
@@ -15,10 +16,16 @@ const INSTALL_MS = 30 * 60_000;
 /** The approval came after NERV restarted: the request was kept in memory only (`CodingJobs.approvePackage`). */
 const REQUEST_GONE = 'Nothing is waiting for ';
 
+/** NERV opens a job's pull request some seconds after its end: for this long each pass looks for it again. */
+const PR_LATE_MS = 10 * 60_000;
+export const justEnded = (ended: string | null, now: Date): boolean =>
+  ended !== null && now.getTime() - Date.parse(ended) < PR_LATE_MS;
+
 /** The supervisor's own words for a job that did not report its step. */
 export const endedWords = {
   en: {
     tried: 'job ended, step still open: waits for you to mark it done, skip it or start it again',
+    look: (steps: string) => `${steps} is implemented: needs a look at the running NERV`,
     unreported: (letter: string, step: string) =>
       `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
     fromPr: (letter: string, step: string, pr: number) =>
@@ -26,6 +33,7 @@ export const endedWords = {
   },
   it: {
     tried: 'job finito, passo ancora aperto: aspetta che tu lo segni fatto, lo salti o lo riavvii',
+    look: (steps: string) => `${steps} è implementato: serve uno sguardo a NERV in esecuzione`,
     unreported: (letter: string, step: string) =>
       `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
     fromPr: (letter: string, step: string, pr: number) =>
@@ -64,6 +72,29 @@ export function packageMissing(
   if (asked && 'error' in asked) return `NERV cannot read the request: ${asked.error}`;
   if (!asked || !installed || installed.ok || installed.owner || installed.again) return null;
   return `${asked.name}@${asked.version}: ${installed.why}`;
+}
+
+/**
+ * F-185-T52: what steps whose job ended wait for. An implemented step waits for a look at the running NERV (the
+ * owner's); any other still waits for the owner to settle it.
+ */
+export function unsettled(
+  steps: readonly string[],
+  nodes: ReadonlyMap<string, { state: string; status?: string }>,
+  w: { look: (steps: string) => string; tried: string },
+): [string[], QueueCause[]] {
+  const looks = steps.filter((s) => nodes.has(s) && toVerify(nodes.get(s)!));
+  const waits: string[] = [];
+  const causes: QueueCause[] = [];
+  if (looks.length) {
+    waits.push(w.look(looks.join(', ')));
+    causes.push('look');
+  }
+  if (steps.length > looks.length) {
+    waits.push(w.tried);
+    causes.push('run-stopped');
+  }
+  return [waits, causes];
 }
 
 /** What the step waits for; `leave`: the note it is left out with, since the owner cannot settle it on the queue. */

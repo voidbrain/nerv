@@ -32,7 +32,8 @@
     "Proposed, and decided when this step is built: the planner does it (src/planner.ts, src/planner-round.ts, src/keeper-roles.ts), not a new role. It already reads every plan each hour and says what comes next, and a plan that is overtaken is a wrong next step",
     "It covers every open step of every project, not only the pins. A script finds the candidates each round, with no model: for each step closed or added since the last round, the nearest open steps of all projects (the comparison of tools/overlap.mjs, not a second one); each open step whose named files or merged pull requests say it may be built; and each pin of the coordinator's docs/solution-positions.json with nothing open. A pair already judged is not read again until one of the two changes",
     "Failing tests first, with invented steps, in test/overtaken.test.ts: an overtaken one, one that only sounds alike, one across two projects, a dead pin, and a pair already judged",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T94"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T94",
+    "2026-12-31, from F-256-T51: what this script counts is the planner's figure, `overtakenInOrder` in src/role-purpose.ts, which says not read until then"
   ],
   "dependsOn": [
     "F-256-T17"

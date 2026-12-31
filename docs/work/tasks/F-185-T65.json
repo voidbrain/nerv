@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-185-T65",
+  "parent": "F-185",
+  "title": "A step that waits for its proof is put aside like any other wait",
+  "goal": "A step that waits for its proof is put aside like any other wait",
+  "status": "planned",
+  "acceptance": [
+    "A batch whose open steps all wait for a check by somebody else puts them aside with the same mark as every other wait: they come back by themselves when the proof is there, and they never count as skipped twice (today src/queue-supervisor.ts gives them a note of its own, which counts)",
+    "What was put aside is known by a mark of its own, no longer by the first words of its note, which change with the owner's language",
+    "Test: test/queue-hold.test.ts, committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-runs.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-hold.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

@@ -8,7 +8,8 @@
   "acceptance": [
     "Follow-up of F-110-T05 (Queue QA8, 2026-12-16): overrides are written by PUT /api/settings/schedule and POST /api/update/policy when a value changes, but nothing removes one, so a base that once differed keeps its own value after every later common change",
     "A validated route deletes one override (allow-listed key only), the Settings panel offers it next to a setting marked this base, and a regression test covers the route, an unknown key and the value in force afterwards",
-    "2026-12-30, implemented (F-110-T09): DELETE /api/settings/common/overrides/KEY removes one allow-listed value of this base, and Settings offers it beside a value of its own. Tests: test/common-settings.test.ts, test/settings-panel.browser.mjs"
+    "2026-12-30, implemented (F-110-T09): DELETE /api/settings/common/overrides/KEY removes one allow-listed value of this base, and Settings offers it beside a value of its own. Tests: test/common-settings.test.ts, test/settings-panel.browser.mjs",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built with tests (test/common-settings.test.ts, test/settings-panel.browser.mjs); no builder work waits on it."
   ],
   "dependsOn": [
     "F-110-T05"
@@ -31,7 +32,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
     "reviewed": "2026-12-16",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

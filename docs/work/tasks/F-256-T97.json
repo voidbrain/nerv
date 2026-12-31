@@ -4,14 +4,16 @@
   "parent": "F-256",
   "title": "The 40 finished steps that still carry hours are read against main and put right",
   "goal": "A finished step says truly whether a builder has work left",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The rule: since Harness 18.4.0, check:work (tools/finished-steps.mjs) refuses an implemented step that has agent hours, as soon as a branch adds or changes it. Implemented means that nothing is left for a builder; a check by somebody else is no hours",
     "Until this is done, the draft of a queue that touches one of these steps goes red, also when NERV only writes the number of the pull request into it",
     "The steps, counted on 2026-12-30: B-366-T01, B-418-T01, B-436-T14, B-444-T16, B-472-T01, B-483-T03, B-515-T01, B-585-T09, B-623-T01, B-632-T01, B-647-T05, F-011-T20, F-110-T09, F-120-T12, F-130-T59, F-136-T02, F-151-T06, F-158-T02, F-158-T03, F-158-T04, F-185-T27, F-192-T01, F-192-T05, F-192-T17, F-192-T21, F-256-T13, F-256-T16, F-256-T17, F-256-T18, F-256-T19, F-256-T34, F-256-T57, F-258-T13, F-260-T01, F-261-T01, F-261-T02, F-268-T02, F-270-T02, F-272-T11, F-278-T07. One that changed since is read as it stands",
     "Each of these steps is read against main, not from its own words alone. Hours go to 0 when only a check by somebody else is left; the step goes back to planned, with real hours, when a builder has work; it is closed when what it asks was seen, with the evidence and the reader",
     "A dated line in each step says which of the three it was and why",
-    "Done when no implemented step on main has agent hours and npm run check:work passes on the branch"
+    "Done when no implemented step on main has agent hours and npm run check:work passes on the branch",
+    "2026-12-31, implemented (#3221): the 40 steps were read against main. Eight are planned again with 0.25 agent hours each, because an agent still owes a review or a picture; the others have no hours of a builder left and are closed or wait for a look by somebody else. In nine of them the look at the installed NERV of the same day had said more (six closed by it, among them F-192-T21): its words and status stand",
+    "2026-12-31, after NERV's own review of #3221: B-647-T05 names its test files and holds no whole folder; F-272-T11 has its open part back; F-261-T01 has the day it closed. In F-120-T12, F-151-T06 and F-185-T27 the line of 2026-12-30 was changed in place: its question to the owner now says that it is asked once, in F-120-T23"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,10 +35,19 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-30: about two minutes for each step. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3221,
+      "note": "opened by NERV from coding/f-256-t97-db97229b"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

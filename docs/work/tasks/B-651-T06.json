@@ -8,7 +8,10 @@
   "acceptance": [
     "A change of the lockfile that belongs to the named package (its own dependencies) is shown on the card by name and version, and only those are allowed. Anything else is refused as today",
     "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
-    "Failing tests first, committed first, with invented packages: a new version that needs another version of its own dependency, and a change of the lockfile that belongs to no named package"
+    "Failing tests first, committed first, with invented packages: a new version that needs another version of its own dependency, and a change of the lockfile that belongs to no named package",
+    "2026-12-31: since B-651-T01 a package that brings another nobody approved gets no card, because a yes covers the named one alone; here the card names them all and one yes covers them. Seen with minimatch 11.0.25 and 11.0.31, which move @isaacs/nonrecursive-glob-match",
+    "2026-12-31: the card also names the packages that come along and are known already",
+    "From the same reading: when the asked package has an optional dependency that npm leaves out, the look says yes and the install after the owner's yes stops, because package.json and the lockfile do not match. The look refuses a new lockfile that leaves out what its packages name"
   ],
   "dependsOn": [
     "B-651-T01"

@@ -9,7 +9,8 @@
   ],
   "escalation": [
     "A material scope or effort increase goes to the owner",
-    "A visible change in how a section looks or behaves goes to the owner"
+    "A visible change in how a section looks or behaves goes to the owner",
+    "Whole folder: web/src/**, because the page it goes on is chosen with Bricks while building"
   ],
   "areas": [
     "assistant-skills"
@@ -34,8 +35,10 @@
   ],
   "resources": [
     "web/src/**",
-    "src/**",
-    "test/**",
+    "src/schedules.ts",
+    "src/server-routes-queues.ts",
+    "test/schedule-form.browser.mjs",
+    "test/schedules.test.ts",
     "docs/work/records/F-256.md",
     "generated:backlog-views"
   ],

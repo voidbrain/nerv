@@ -16,7 +16,8 @@
     "Made with parts from 🧱 Bricks; what is missing there is named. At 390 px it is a list with the same facts and actions; every drag has a way by keyboard and by touch",
     "Owner, 2026-12-30, on the roles: \"will i see they while working? where, in river? (and their results / conclusions if any)\". The picture has lanes for the runs of the roles too (keepers, reviewer, lander, researcher and the others of the roles table): what it does now, since when, and its last result. A bar opens its conclusion and proof, as F-256-T96 shows them. The River says \"working now\", with the role's name, on a queue or a landing it acts on, and nowhere else",
     "The picture asks one question in words: may one Save approve what is drawn, a later start included (F-185-T46)?",
-    "Shown to the owner as one page; the owner's answer is written in the record"
+    "Shown to the owner as one page; the owner's answer is written in the record",
+    "2026-12-31, drawn on the job branch coding/f-276-t05-0a61b616: docs/design/F-276/plan.html, with what it decides, the missing Bricks parts and how to try it in README.md there. Tried by a script without a browser: the sentences, the forecast, the price limit, Save, Discard and the changes of a block. Left: somebody with a browser runs docs/design/F-276/check.mjs (mouse, touch, keyboard, axe, both widths) and commits the two pictures it writes; the owner looks at the page and answers its question, and the answer is written here"
   ],
   "dependsOn": [
     "F-276-T02"
@@ -48,10 +49,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3.5 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed, before the picture is approved; half an hour is for the roles. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 3.5
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed, before the picture is approved; half an hour is for the roles. Not a measurement. Drawn 2026-12-31, the time was not measured; half an hour is left for the run in a browser and its repairs.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.5
   },
   "category": "docs",
   "areas": [
@@ -61,6 +62,14 @@
     {
       "pr": 3115,
       "note": "recorded"
+    },
+    {
+      "pr": 3228,
+      "note": "opened by NERV from coding/f-276-t05-0a61b616"
+    },
+    {
+      "pr": 3275,
+      "note": "joined, mended after the reading"
     }
   ]
 }

@@ -462,6 +462,7 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
+              dataDir: home,
               maxBudgetUsd,
               ...goesOn,
               ...(model ? { model } : {}),

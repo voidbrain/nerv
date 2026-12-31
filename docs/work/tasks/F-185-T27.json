@@ -11,8 +11,9 @@
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
     "2026-12-22, kept implemented (closing sweep #2390): left: the two-turn flow on the real model: Misato reads the suggestion, then proposes the solution.runner_pr card; the two Gauntlet cases have not run.",
     "2026-12-26, read on main: the step stays open. Left: A live run on the real model: ask Misato to propose a runner for a step and see that it reads the suggestion, then posts the solution.runner_pr card.",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: may Misato be tried once on the local model of this Mac, asked which agent should do a step? Yes or no.",
-    "2026-12-30, not the owner's step any more: the question is asked once, in F-120-T23, with two other sets. After a yes an agent runs the two cases in which Misato is asked which agent does a step in that night and writes the results in the test ledger; a failed case becomes a step"
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: may Misato be tried once on the local model of this Mac, asked which agent should do a step: yes or no (asked once in F-120-T23).",
+    "2026-12-30, not the owner's step any more: the question is asked once, in F-120-T23, with two other sets. After a yes an agent runs the two cases in which Misato is asked which agent does a step in that night and writes the results in the test ledger; a failed case becomes a step",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): everything else is proven; the live two-turn run waits for the owner's answer asked once in F-120-T23, and that run is that step's."
   ],
   "dependsOn": [
     "F-185-T03",
@@ -36,7 +37,7 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "ownerHours": 0
   },
   "category": "code",

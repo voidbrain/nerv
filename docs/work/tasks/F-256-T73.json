@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "A fixed limit names what happens when it is reached, and is a finding at 80 %",
-    "Failing tests first, committed first: test/fixed-limits.test.ts, a limit without its words is refused and one at 80 % is a finding; browser test in Italian and English at 1440 and 390 px where a page changes"
+    "Failing tests first, committed first: test/fixed-limits.test.ts, a limit without its words is refused and one at 80 % is a finding; browser test in Italian and English at 1440 and 390 px where a page changes",
+    "2026-12-31, a part is built and not landed, because nothing in NERV uses it yet and check:conventions refuses that: the check of a limit's words and the finding at 80 %, src/fixed-limits.ts, on the branch coding/f-256-t73-7b3ecd4b (#3247). Start by merging that branch, then connect it: the list of the fixed limits, each with how its use is measured (first the open and the draft pull requests of a project, src/queues.ts, at which its queues take no new step there), and the look that shows the findings. To mend while connecting: a limit that was not measured is left out in silence and has to say so; its words are English only; a finding about a limit must not start a repair job"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,12 +28,18 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Split 2026-12-30 from F-256-T55 (8 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "estimate": "1.25 h left",
+    "basis": "Split 2026-12-30 from F-256-T55 (8 h) so that one queue job can finish it. 2026-12-31: the check is built, the list and its place are left. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.25,
+    "baselineAgentHours": 1.5
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3247,
+      "note": "opened by NERV from coding/f-256-t73-7b3ecd4b; not landed, its branch is kept"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
