@@ -163,6 +163,11 @@ describe('what a job is told about its record (F-185-T62)', () => {
     assert.match(text, /new -- note <RECORD>/);
     assert.match(text, /a note under its record, not the step/);
   });
+  // The night to 2026-12-31: five jobs put a good step aside because a reader has to approve it.
+  it('does not let a job put a step aside for a reader who comes later, or for a detail left open', () => {
+    assert.match(text, /An approval by a reader is no such reason: NERV has your PR read later/);
+    assert.match(text, /open details: choose the smallest that fits and say what you chose/);
+  });
   it('asks that a part is used before it counts as built, and says what an unfinished step gets', () => {
     assert.match(text, /A part lands with its first use/);
     assert.match(text, /it stays "planned" with its remaining hours/);
