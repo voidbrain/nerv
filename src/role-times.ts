@@ -136,7 +136,10 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits 
   const look = (kind: string | null, project: string | null, within?: number): LastDone => {
     const rows = readings.filter((r) => (!kind || r.kind === kind) && (!project || r.project === project));
     if (!rows.length) return NONE;
-    const names = [...new Set([...(project ? [] : projects), ...rows.map((r) => r.project)])];
+    // A duty of some projects only is not short of the others.
+    const only = DUTIES.find((d) => d.id === kind)?.only;
+    const asked = project ? [] : projects.filter((p) => !only || only.includes(p));
+    const names = [...new Set([...asked, ...rows.map((r) => r.project)])];
     const newest = names.flatMap((name) => {
       const good = rows.filter((r) => r.project === name && real(r)).map((r) => r.at);
       return good.length ? [good.sort().at(-1)!] : [];
