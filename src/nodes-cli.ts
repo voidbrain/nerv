@@ -1,4 +1,5 @@
 import { writeUpdaterResult } from './updater-result.ts';
+import { afterKilledUpdater } from './updater-killed.ts';
 import { noticeStopped } from './updater-notice.ts';
 import { updateProgress, type UpdateProgress } from './update-progress.ts';
 import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
@@ -69,7 +70,7 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
     switches = new Set<string>();
   const schema: Record<string, { values: string[]; switches: string[] }> = {
     'update-check': { values: ['channel', 'out'], switches: ['offline'] },
-    'self-update': { values: ['revision', 'channel', 'out'], switches: [] },
+    'self-update': { values: ['revision', 'channel', 'killed', 'out'], switches: [] },
     'node-runtime-plan': { values: ['node', 'home', 'source', 'target-version', 'out'], switches: [] },
     'node-runtime-activate': {
       values: ['home', 'source', 'binary', 'version', 'confirm-choice', 'out'],
@@ -142,6 +143,14 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       // F-117-T02: the same dependencies as `nerv update`, which shares this path. B-123: its steps and an error are
       // kept for the dashboard's Health row (display only; the update itself is unchanged).
       const run = { channel: values.get('channel') ?? 'main', revision: required('revision') };
+      if (values.has('killed')) {
+        const after = await afterKilledUpdater(host, run.revision, Number(required('killed')));
+        if (after) {
+          await noticeStopped(dataHome(), after);
+          writeUpdaterResult(dataHome(), after);
+        }
+        return after ?? null;
+      }
       markUpdaterRunning(dataHome(), run);
       let progress: UpdateProgress | undefined;
       try {

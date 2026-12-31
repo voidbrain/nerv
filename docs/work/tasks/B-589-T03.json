@@ -4,17 +4,19 @@
   "parent": "B-589",
   "title": "Decide and build: NERV starts again after a crash while an update is held",
   "goal": "A crash during or after an uncertain verify does not leave a healthy new version stopped",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Waits for the coordinator's word before any code (2026-12-23)",
     "Finding: assertServiceStartup in src/node-lifecycle-execution.ts lets the managed service start only while the held operation is running and its last step is start:started. Once verify has started, or the update ended uncertain, a crash or a restart of the Mac leaves NERV stopped until someone releases the operation by hand",
-    "The step first writes down which starts would be allowed (same commit, definition, profile and schema as the verified candidate) and which stay refused, and why this cannot start a half-installed version; then a failing test, then the change, then a security review in a fresh context"
+    "The step first writes down which starts would be allowed (same commit, definition, profile and schema as the verified candidate) and which stay refused, and why this cannot start a half-installed version; then a failing test, then the change, then a security review in a fresh context",
+    "2026-12-31, The owner answered \"yes, only in those two cases\": the version just checked, or the old one when nothing was changed yet; the allowed and the refused starts stand in docs/decisions/node-lifecycle.md"
   ],
   "dependsOn": [
     "B-589-T01"
   ],
   "resources": [
     "src/node-lifecycle-execution.ts",
+    "src/node-lifecycle-apply.ts",
     "docs/decisions/node-lifecycle.md"
   ],
   "capabilities": [

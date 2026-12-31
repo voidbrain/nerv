@@ -28,7 +28,7 @@ import { READER_ENTRY, type RehearsalReport } from './upgrade-rehearsal.ts';
 import { macServiceHost } from './node-lifecycle-mac.ts';
 import { linuxServiceHost } from './node-lifecycle-linux.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
-import { processAlive } from './node-lifecycle-apply.ts';
+import { leaveUncertain, processAlive, releaseUntouched } from './node-lifecycle-apply.ts';
 import { isRemoteGitArgs, runRemoteGitAsync } from './remote-git.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -670,17 +670,18 @@ export interface HeldStart {
 }
 /** The steps of an update that change neither code, data nor service. */
 const NOTHING_CHANGED = /^(backup|fetch|rehearse):/;
+/** An unfinished operation that got no further than those; one just accepted counts too. */
+export const changedNothing = (r: ServiceReceipt): boolean =>
+  ['running', 'uncertain'].includes(r.state) && r.steps.every((s) => NOTHING_CHANGED.test(s));
 const mayBeHeldStart = (r: ServiceReceipt): boolean =>
-  ['running', 'uncertain'].includes(r.state) &&
-  r.steps.length > 0 &&
-  (r.steps.at(-1)!.startsWith('verify:') || r.steps.every((s) => NOTHING_CHANGED.test(s)));
+  changedNothing(r) || (['running', 'uncertain'].includes(r.state) && r.steps.at(-1)!.startsWith('verify:'));
 /**
  * The two starts the owner allows while an update is held whose own start is over (2026-12-31): the new version once its
  * health check passed, and the old one when the updater ended before the checkout. Undefined for every other state.
  */
 async function heldStart(host: ServiceHost, r: ServiceReceipt, plan: ServicePlan): Promise<HeldStart | undefined> {
   if (plan.action !== 'update' || !mayBeHeldStart(r)) return undefined;
-  if (r.steps.at(-1)!.startsWith('verify:'))
+  if (!changedNothing(r))
     return r.health?.ok === true && r.health.commit === plan.nextRevision
       ? { version: 'checked', fence: r.fence }
       : undefined;
@@ -771,19 +772,29 @@ export async function guardLocalService(
   managedStart = false,
   actsOnService = false,
   passes?: (host: ServiceHost) => boolean,
-): Promise<HeldStart | undefined> {
+  /** B-555-T05: NERV itself may not start: called before the refusal. */
+  refused?: (host: ServiceHost) => Promise<void>,
+  /** B-589-T03: NERV starts although an update is held. */
+  started?: (host: ServiceHost, start: HeldStart) => void,
+): Promise<void> {
   const serviceHome = resolve(join(homedir(), '.nerv'));
-  if (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') return undefined;
+  if (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') return;
   const own = sameFolder(home, serviceHome);
-  if ((!own && !actsOnService) || !present(join(homedir(), '.nerv-lifecycle'))) return undefined;
+  if ((!own && !actsOnService) || !present(join(homedir(), '.nerv-lifecycle'))) return;
   const host =
     process.platform === 'win32'
       ? windowsServiceHost(serviceHome)
       : process.platform === 'linux'
         ? linuxServiceHost(serviceHome)
         : macServiceHost(serviceHome);
-  if (passes?.(host)) return undefined;
-  return assertServiceStartup(host, managedStart && own);
+  if (passes?.(host)) return;
+  const start = await assertServiceStartup(host, managedStart && own).catch(async (error: unknown) => {
+    if (managedStart && own) await refused?.(host);
+    throw error;
+  });
+  if (start?.version === 'before') releaseUntouched(host, start.fence);
+  if (start?.version === 'checked') leaveUncertain(host, start.fence);
+  if (start) started?.(host, start);
 }
 function sameFolder(a: string, b: string): boolean {
   if (resolve(a) === resolve(b)) return true;

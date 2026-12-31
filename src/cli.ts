@@ -1,5 +1,7 @@
 #!/usr/bin/env -S node --use-system-ca
 import { openUrl, type OpenPage } from './open-browser.ts';
+import { startedAgain, stoppedStart } from './updater-killed.ts';
+import { noticeStopped } from './updater-notice.ts';
 import { finishedNow } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
@@ -77,7 +79,7 @@ import { AppRunner } from './apps-launchd.ts';
 import { appsPlace } from './apps.ts';
 import { attackAlerts } from './attack-alerts.ts';
 
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Store, settledOutcome } from './store.ts';
 import type { ActionDetail, SortieSummary } from './ledger.ts';
@@ -250,6 +252,8 @@ async function openPage(home: string, page: OpenPage, print: boolean, browser?: 
 }
 let store: Store | undefined;
 let running = false;
+/** B-589-T03: what NERV says once it runs, when it started although an update was held. */
+let heldStart: string | undefined;
 try {
   const home = dataHome();
   provideModelLists(() => readModelLists(home)); // F-259-T03
@@ -268,6 +272,15 @@ try {
       command === 'serve' || command === 'launch',
       command === 'service',
       command === 'update' ? updateResolves(args) : undefined,
+      async (host) => {
+        const off = await stoppedStart(host).catch(() => undefined);
+        if (off) {
+          // The notice points to the updater's log for what to do.
+          appendFileSync(join(home, 'updater.log'), off.recovery.join('\n') + '\n', { mode: 0o600 });
+          await noticeStopped(home, off);
+        }
+      },
+      (host, start) => (heldStart = startedAgain(host, start, readConfig(home).language === 'it' ? 'it' : 'en')),
     );
   if (command === 'root-migration') {
     console.log(JSON.stringify(await rootMigrationCommand(home, args), null, 2));
@@ -1039,6 +1052,7 @@ try {
           : undefined;
         runtime.setUpdatePostpone((text) => updates?.scheduler.postpone(text));
         const updater = startUpdaterRole({ runtime, home, apps, control, port: config.port });
+        if (heldStart) void runtime.notice(heldStart, { level: 'important' }).catch(() => {});
         // B-493-T10: what an agy job left running when NERV was killed. No test looks at this machine's programs.
         if (process.platform === 'darwin' && !underTestRunner())
           void lookAgain(

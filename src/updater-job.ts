@@ -32,11 +32,18 @@ export function updaterCommand(c: ServiceContext, r: UpdaterRequest): string[] {
   ];
 }
 
+/**
+ * B-555-T05: the updater runs under a shell that outlives it. Killed by a signal, it could neither start NERV again nor
+ * say that it is off: then the same command runs once more with its process id, and does that (src/updater-killed.ts).
+ */
+const WATCHED = '"$@" & p=$!; wait "$p"; s=$?; if [ "$s" -gt 128 ]; then "$@" --killed "$p"; fi; exit "$s"';
+const watched = (command: string[]): string[] => ['/bin/sh', '-c', WATCHED, 'nerv-updater', ...command];
+
 const xml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** A one-shot launchd job: runs at load, never kept alive, logs next to the service logs. */
 export function updaterPlist(c: ServiceContext, r: UpdaterRequest): string {
-  const args = updaterCommand(c, r)
+  const args = watched(updaterCommand(c, r))
     .map((a) => `    <string>${xml(a)}</string>`)
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -90,7 +97,7 @@ export async function startUpdaterJob(
       '--collect',
       '--setenv=NERV_HOME=' + c.home,
       '--working-directory=' + c.source,
-      ...updaterCommand(c, r),
+      ...watched(updaterCommand(c, r)),
     ]);
     if (started.status !== 0) throw Error('systemd-run of the updater failed: ' + (started.err ?? '').trim());
     return;
