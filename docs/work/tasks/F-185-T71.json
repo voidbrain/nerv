@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-185-T71",
+  "parent": "F-185",
+  "title": "The River and the forecast show the coming batches in the order a freeze takes them",
+  "goal": "What the owner sees next is what starts next",
+  "status": "planned",
+  "acceptance": [
+    "Since 2026-12-31 a freeze takes the steps of an area in the order of the planner (F-256-T29); the River (src/batch-river.ts, web/src/river-view.ts) and the forecast of a batch still draw them in the committed order, so a step can be shown later than it starts",
+    "Both use the same order as the freeze, from one place",
+    "Failing test first, with invented steps: the first batch drawn is the batch a freeze would take"
+  ],
+  "dependsOn": [
+    "F-256-T29"
+  ],
+  "resources": [
+    "src/batch-river.ts",
+    "web/src/river-view.ts",
+    "src/planner.ts",
+    "test/batch-river.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

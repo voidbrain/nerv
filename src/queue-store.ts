@@ -23,13 +23,15 @@ import {
 } from './queues.ts';
 import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
+import { nextUp } from './planner.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
+import { checkStepNote } from './queue-step-note.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { doneByQueue, lateDue, restsFree } from './queue-rest.ts';
-import { toVerify } from './step-state.ts';
+import { queueCanLook, toVerify } from './step-state.ts';
 import { batchTier } from './step-tier.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
 
@@ -898,7 +900,7 @@ export class QueueStore {
    * F-252-T01: the next steps to verify and close: implemented steps whose work merged (`shipped`), those other work
    * waits on first (F-240-T03), then in Workshop order, up to a batch; none a queue holds open, none frozen to verify
    * before (its records-only PR may still be open, or its job left it for the owner), none an open PR names, no night
-   * draft, and none only the owner can check (an owner step or a night run).
+   * draft, and none only the owner can check (his step, one that waits for his answer, or a night run).
    */
   private verifyPlan(
     nodes: readonly WorkGraphNode[],
@@ -928,8 +930,7 @@ export class QueueStore {
           !taken.has(n.id) &&
           !openPrs.has(n.id) &&
           !n.prs.some((p) => p.state?.toLowerCase() === 'open') &&
-          !isOwnersStep(n) &&
-          n.category !== 'night-run',
+          queueCanLook(n),
       )
       .sort(
         (a, b) =>
@@ -1154,8 +1155,7 @@ export class QueueStore {
     const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
-    // F-185-T23: capped by the steps' planned agent hours.
-    const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0);
+    const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0); // F-185-T23: capped by the steps' planned hours.
     const fresh =
       lead.length && carried >= budget
         ? []
@@ -1165,6 +1165,7 @@ export class QueueStore {
             hours: budget - carried,
             unreleased: new Set(unreleased.keys()),
             tier: batchTier(lead.map((s) => node.get(s)?.tier)),
+            order: nextUp(this.db, now),
           });
     // B-445-T05: each step an agent could start but that is taken, with where, in Workshop order (at most TAKEN_SAID).
     const said = open
@@ -1535,12 +1536,7 @@ export class QueueStore {
     if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in ${queueName(queue)}'s batch.`);
     if (!QUEUE_STEP_STATES.includes(state)) throw new Error('state is open, done or skipped.');
     if (pr !== null && (!Number.isSafeInteger(pr) || pr < 1)) throw new Error('pr is a positive whole number.');
-    if (note !== null && (typeof note !== 'string' || note.length > 500))
-      throw new Error('A note is up to 500 characters.');
-    // F-185-T08: a newline would forge lines in the batch text other agents read back.
-    if (note !== null && /[\u0000-\u001f\u007f]/.test(note))
-      throw new Error('A note is one line, with no control characters.');
-    if (state === 'skipped' && !note?.trim()) throw new Error('a skipped step says why (--note).');
+    checkStepNote(state, note);
     this.db
       .prepare(
         'UPDATE queue_steps SET state = ?, pr = ?, note = ?, updated = ? WHERE queue = ? AND batch = ? AND step = ?',
