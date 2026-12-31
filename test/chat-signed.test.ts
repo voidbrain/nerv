@@ -31,3 +31,42 @@ test('an agent that names itself outside a job of NERV is signed all the same', 
   });
   assert.equal(signedChat(['hello', '--as'], {}).ok, false, 'a name that is missing is not sent as the owner');
 });
+
+test("a name that reads as the owner's is refused, in any spelling", () => {
+  const owners = ['jane.doe'];
+  for (const name of ['owner', 'Owner', 'OWNER', 'the-owner', 'o.w.n.e.r', '0wner', 'own3r', 'owner_2', 'ovvner'])
+    assert.equal(signedChat(['--as', name, 'hello'], {}, owners).ok, false, name);
+  for (const name of ['proprietario', 'jane.doe', 'Jane-Doe', 'jane', 'doe', 'janedoe'])
+    assert.equal(signedChat(['--as', name, 'hello'], {}, owners).ok, false, name);
+});
+
+test("a name of one of NERV's own roles is refused", () => {
+  for (const name of ['misato', 'Misato', 'misato-2', 'gendo', 'casper', 'nerv', 'NERV', 'lander', 'project-keeper'])
+    assert.equal(signedChat(['--as', name, 'hello'], {}).ok, false, name);
+  for (const name of ['claude', 'codex', 'gpt-5', 'claude-opus-5.5', 'agent1'])
+    assert.equal(signedChat(['--as', name, 'hello'], {}, ['jane.doe']).ok, true, name);
+});
+
+test('--as=NAME signs; any other form of it is refused, never sent as the owner', () => {
+  assert.deepEqual(signedChat(['--as=claude', 'hello'], {}), {
+    ok: true,
+    message: '[claude] hello',
+    actor: 'claude',
+  });
+  for (const args of [
+    ['--as='],
+    ['--as=', 'hello'],
+    ['--as=owner', 'hello'],
+    ['--AS', 'claude', 'hello'],
+    ['-as', 'claude', 'hello'],
+    ['\u2014as', 'claude', 'hello'],
+    ['--as claude hello'],
+    ['--as', 'claude', '--as=codex', 'hello'],
+  ])
+    assert.equal(signedChat(args, {}).ok, false, args.join(' '));
+});
+
+test("an assistant's own terminal signs its messages too", () => {
+  assert.equal(signedChat(['hello'], { CLAUDECODE: '1' }).ok, false);
+  assert.equal(signedChat(['--as', 'claude', 'hello'], { CLAUDECODE: '1' }).ok, true);
+});
