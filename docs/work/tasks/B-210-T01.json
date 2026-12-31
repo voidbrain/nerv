@@ -17,7 +17,7 @@
   "resources": [
     "web/src/work-graph-layout.ts",
     "web/src/work-graph.ts",
-    "test/**",
+    "test/work-graph.test.ts",
     "docs/work/records/B-210.md",
     "generated:backlog-views"
   ],

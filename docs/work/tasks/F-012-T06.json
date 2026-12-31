@@ -13,10 +13,8 @@
     "F-012-T07"
   ],
   "resources": [
-    "docs/**",
-    "generated:backlog-views",
-    "src/**",
-    "test/**"
+    "docs/work/records/F-012.md",
+    "generated:backlog-views"
   ],
   "capabilities": [
     "bounded-edit",

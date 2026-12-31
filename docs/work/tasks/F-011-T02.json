@@ -13,7 +13,7 @@
     "B-068-T01"
   ],
   "resources": [
-    "docs/**",
+    "docs/work/records/F-011.md",
     "generated:backlog-views"
   ],
   "capabilities": [
