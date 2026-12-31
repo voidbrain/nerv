@@ -149,3 +149,13 @@ export function codingPilots(own: Readonly<Record<string, unknown>> = {}): Codin
   }
   return list;
 }
+
+/** The setting `codingPackages`: npm packages, each at an exact version. */
+export function validateCodingPackages(list: unknown): string[] {
+  const ok = (p: unknown): p is string =>
+    typeof p === 'string' &&
+    /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(p);
+  if (!Array.isArray(list) || !list.every(ok))
+    throw new Error('Invalid codingPackages: a list of npm packages at an exact version, like "left-pad@1.3.0".');
+  return [...list];
+}

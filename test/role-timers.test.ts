@@ -18,9 +18,11 @@ const OWN: Record<string, string> = {
 /** A wait that only settles the promise around it: nothing in it can throw. */
 const WAIT =
   /new Promise(?:<[^()]*>)?\(\(?(\w+)\)? => (?:\(?\w+ = )?set(?:Timeout|Immediate)\((?:\1\b|\(\) => \1\(\w*\)[,)])/g;
+/** The same wait from Node itself, under a name of its own: it answers with a promise. */
+const PAUSE = /^import \{ setTimeout as \w+ \} from 'node:timers\/promises';$/m;
 /** Whether a source has a timer of any kind that is neither such a wait nor behind src/watch-rounds.ts. */
 const bare = (source: string): boolean =>
-  /(?<!typeof )\bset(?:Interval|Timeout|Immediate)\b/.test(source.replace(WAIT, ''));
+  /(?<!typeof )\bset(?:Interval|Timeout|Immediate)\b/.test(source.replace(WAIT, '').replace(PAUSE, ''));
 
 test('no role has a timer without a guard', () => {
   const files = readdirSync(SRC).filter((f) => ROLE.test(f));
@@ -48,6 +50,7 @@ test('F-256-T37: the check refuses every kind of timer, and lets a plain wait be
     'await new Promise<void>((done) => setImmediate(done));',
     'new Promise<null>((done) => (timer = setTimeout(() => done(null), 5)));',
     'let timer: ReturnType<typeof setTimeout> | undefined;',
+    "import { setTimeout as sleep } from 'node:timers/promises';",
     "later('Look', look, 5);",
   ])
     assert.ok(!bare(source), source);
