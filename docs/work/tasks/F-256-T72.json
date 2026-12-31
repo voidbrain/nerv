@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "After a restart or an update all that must be there is there, on each base",
   "goal": "What must survive a restart does",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A list says what must be there after a restart, and a test restarts and compares",
     "After an update each base is looked at, not only the main one",
@@ -33,7 +33,8 @@
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 from F-256-T55 (8 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 0,
+    "baselineAgentHours": 2
   },
   "prs": [],
   "areas": [

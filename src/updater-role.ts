@@ -32,6 +32,10 @@ export interface Before {
   moving: number;
   /** The queues that stand still for no reason that NERV knows. */
   idle: number;
+  /** F-256-T72: the other bases that were on, each with whether all worked there; absent in an older reading. */
+  bases?: Record<string, boolean>;
+  /** F-256-T72: what was open (src/restart-kept.ts); absent in an older reading. */
+  kept?: Record<string, string[]>;
 }
 export interface Unit {
   id: string;
@@ -52,6 +56,8 @@ export interface Unit {
   back?(to: string): Promise<void>;
   /** What does not work after an update; an empty list: all does. Absent: the look at NERV and its pages. */
   look?(): Promise<string[]>;
+  /** What else its update broke that the version before would not mend: it is said, and nothing goes back. */
+  also?(before: Before): Promise<string[]>;
 }
 export interface UpdaterSources {
   units(): Promise<Unit[]>;
@@ -207,7 +213,13 @@ export class Updater {
     const problems = unit.look
       ? await unit.look()
       : await this.sources.look(before ?? { steps: {}, moving: 0, idle: 0 });
-    if (!problems.length) return run.state === 'back' ? end('undone', run.why) : end('done', null);
+    if (!problems.length) {
+      if (run.state === 'back') return end('undone', run.why);
+      const beside = before && unit.also ? await unit.also(before) : [];
+      if (!beside.length) return end('done', null);
+      if (age >= GIVE_UP_MS) end('failed', beside.join(' '));
+      return;
+    }
     if (age < GIVE_UP_MS) return;
     const why = problems.join(' ');
     if (run.state === 'back') return end('failed', `${run.why} The version before does not work either: ${why}`);
