@@ -10,7 +10,7 @@ import type { HeardUsage } from './kaji-link.ts';
 import { KeeperStore, type Found, type KeeperScope, type Reading } from './keeper.ts';
 import { HourlyLook, KeeperProofs } from './keeper-proofs.ts';
 import type { MachineView } from './looks-view.ts';
-import { diskOf, sayObserved } from './reading.ts';
+import { diskOf, loadOf, sayObserved } from './reading.ts';
 import { drillDue, drillTrouble, goodBackup, OFF_HOST, type DataFolder, type Drill } from './restore-drill.ts';
 import { whyFailed } from './why-failed.ts';
 
@@ -86,7 +86,12 @@ function overFor(list: readonly MachineSample[]): MachineSample[] {
   return last;
 }
 
-export function loadReading(list: readonly MachineSample[]): Reading {
+export function loadReading(list: readonly MachineSample[], base?: string, now?: Date): Reading {
+  const last = list.at(-1);
+  if (base && now) {
+    const seen = loadOf(last, base, now);
+    if (seen.state !== 'read') return { unread: sayObserved(seen) };
+  }
   if (list.length < 2) return { unread: 'The load was not written down for ten minutes yet.' };
   const over = overFor(list);
   if (!over.length) return ok;
@@ -304,7 +309,7 @@ export class MachineKeeper {
     const last = list.at(-1);
     const notes = { from: list[0]?.at ?? null, to: last?.at ?? null, notes: list.length };
     const readings: Readings = {
-      'machine-load': silent ? { unread: silent } : loadReading(list),
+      'machine-load': silent ? { unread: silent } : loadReading(list, id, now),
       'machine-disk': silent ? { unread: silent } : diskReading(last, this.sources.minFreeGB, id, now),
       ...(id === this.sources.here
         ? await this.kept(now)
