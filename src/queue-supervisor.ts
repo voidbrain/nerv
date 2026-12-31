@@ -566,7 +566,7 @@ export class QueueSupervisor {
    */
   private readonly freezeWait = new Map<
     number,
-    { batch: number; until: number; ms: number; graph: string | null; count: number }
+    { batch: number; until: number; ms: number; graph: string | null; count: number; why: string }
   >();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
@@ -785,7 +785,9 @@ export class QueueSupervisor {
             .catch(() => console.error(`${queueName(queue)} stop failed; the next pass retries.`));
         const b = this.store.current(queue);
         if (!b) {
-          waitFor(st, this.words.noBatch, 'no-work');
+          // B-663: a queue the owner saved and that never had a batch makes its first one here.
+          if (this.store.grants.standing(queue)?.state === 'approved') await this.freezeNext(queue, 0, count, graph);
+          waitFor(st, this.freezeWait.get(queue)?.why ?? this.words.noBatch, 'no-work');
           continue;
         }
         st.batch = b.batch;
@@ -1060,54 +1062,51 @@ export class QueueSupervisor {
       );
       return;
     }
-    if (!this.deps.next || this.store.control(queue) || queue > count || this.store.night(queue)) return;
+    const next = await this.freezeNext(queue, b.batch, count, graph);
+    const report = this.store.closing(queue, b.batch)?.report;
+    const text = next && report && reportByNerv(report) ? withNextBatch(report, next) : report;
+    if (text && text !== report) this.store.reportNext(queue, b.batch, text);
+  }
+
+  /** Freezes the batch after `last` (0: the queue's first) and says what it did; null when it is not the time to ask. */
+  private async freezeNext(
+    queue: number,
+    last: number,
+    count: number,
+    graph: () => Promise<readonly WorkGraphNode[] | null>,
+  ): Promise<string | null> {
+    if (!this.deps.next || this.store.control(queue) || queue > count || this.store.night(queue)) return null;
+    const now = this.deps.now?.() ?? new Date();
     // B-602: a queue whose limit is used up freezes nothing more; the owner's next Save ends that at the next pass.
     if (this.jobsLeft(queue, now) === 0) {
       this.freezeWait.delete(queue);
-      const said = this.store.closing(queue, b.batch)?.report;
-      const text = said && reportByNerv(said) ? withNextBatch(said, nextBatchText(JOBS_USED_UP, [])) : said;
-      if (text && text !== said) this.store.reportNext(queue, b.batch, text);
-      return;
+      return nextBatchText(JOBS_USED_UP, []);
     }
     const nodes = await graph();
-    const startable = nodes
-      ? nodes
-          .filter(agentCanStart)
-          .map((n) => n.id)
-          .sort()
-          .join(' ')
-      : null;
+    const ready = nodes?.filter(agentCanStart).map((n) => n.id);
+    const startable = ready?.sort().join(' ') ?? null;
     const wait = this.freezeWait.get(queue);
     const changed = !!wait && ((startable !== null && startable !== wait.graph) || count > wait.count);
-    if (wait?.batch === b.batch && now.getTime() < wait.until && !changed) return;
-    const backOff = () => {
-      const ms = wait?.batch === b.batch && !changed ? Math.min(wait.ms * 2, FREEZE_RETRY_MAX_MS) : FREEZE_RETRY_MS;
-      this.freezeWait.set(queue, { batch: b.batch, until: now.getTime() + ms, ms, graph: startable, count });
+    if (wait?.batch === last && now.getTime() < wait.until && !changed) return null;
+    const backOff = (why: string) => {
+      const ms = wait?.batch === last && !changed ? Math.min(wait.ms * 2, FREEZE_RETRY_MAX_MS) : FREEZE_RETRY_MS;
+      this.freezeWait.set(queue, { batch: last, until: now.getTime() + ms, ms, graph: startable, count, why });
       return ms;
     };
-    let next: string;
     try {
       const r = await this.deps.next(queue);
+      const steps = r.frozen && r.batch ? r.batch.steps.map((s) => s.step) : [];
       if (r.frozen && r.batch) {
         this.freezeWait.delete(queue);
         this.again = true;
-        next = nextBatchText(
-          r.note,
-          r.batch.steps.map((s) => s.step),
-        );
-      } else {
-        backOff();
-        next = nextBatchText(r.note, []);
-      }
+      } else backOff(r.note);
+      return nextBatchText(r.note, steps);
     } catch (e) {
-      const ms = backOff();
-      console.error(
-        `${queueName(queue)} closed batch ${b.batch} but could not start the next batch: ${message(e)}; tried again in ${ms / 60_000} min.`,
-      );
-      next = nextBatchText(`could not start the next batch: ${message(e)}`, []);
+      const why = `could not start the next batch: ${e instanceof Error ? e.message : String(e)}`;
+      const ms = backOff(why);
+      console.error(`${queueName(queue)} closed batch ${last} but ${why}; tried again in ${ms / 60_000} min.`);
+      return nextBatchText(why, []);
     }
-    const report = this.store.closing(queue, b.batch)?.report;
-    if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
   }
 
   /**
