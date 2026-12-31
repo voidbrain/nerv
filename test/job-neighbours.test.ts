@@ -2,7 +2,7 @@
 // limit"), pure. The joins are in test/jobs-per-repo.test.ts. Invented data.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { receiptJob } from '../src/job-neighbours.ts';
+import { receiptJob, nextRunId } from '../src/job-neighbours.ts';
 import { ADD_ONLY_FILES, jobWait, jobWaitText, type JobFacts } from '../src/job-rules.ts';
 
 const job = (step: string, over: Partial<JobFacts> = {}): JobFacts => ({
@@ -104,4 +104,22 @@ test("F-239-T02: a job's later runs are the same job", () => {
   for (const later of ['', '-c12ab', '-l12ab', '-p12ab', '-r12ab'])
     assert.deepEqual(receiptJob(`coding-f-001-t01-0a1b2c3d${later}`), { job: 'f-001-t01-0a1b2c3d', step: 'F-001-T01' });
   assert.deepEqual(receiptJob('coding-job-0a1b2c3d'), { job: 'job-0a1b2c3d', step: null });
+});
+
+describe('the number of a later run of a job (F-216-T08)', () => {
+  it('draws again when an earlier run already has it, so no run is refused as a replay', () => {
+    const drawn = ['c961aaaa', 'c961bbbb', '0d17cccc'];
+    const asked: string[] = [];
+    const jobs = {
+      receipt: (id: string) => {
+        asked.push(id);
+        return id === 'coding-job-36baeb66-cc961' ? { id } : undefined;
+      },
+    };
+    assert.equal(
+      nextRunId(jobs, 'job-36baeb66', 'c', () => drawn.shift()!),
+      'job-36baeb66-c0d17',
+    );
+    assert.deepEqual(asked, ['coding-job-36baeb66-cc961', 'coding-job-36baeb66-cc961', 'coding-job-36baeb66-c0d17']);
+  });
 });
