@@ -9,7 +9,8 @@
     "A change of the lockfile that belongs to the named package (its own dependencies) is shown on the card by name and version, and only those are allowed. Anything else is refused as today",
     "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
     "Failing tests first, committed first, with invented packages: a new version that needs another version of its own dependency, and a change of the lockfile that belongs to no named package",
-    "2026-12-31: since B-651-T01 a package that brings another nobody approved gets no card, because a yes covers the named one alone; here the card names them all and one yes covers them. Seen with minimatch 11.0.25 and 11.0.31, which move @isaacs/nonrecursive-glob-match"
+    "2026-12-31: since B-651-T01 a package that brings another nobody approved gets no card, because a yes covers the named one alone; here the card names them all and one yes covers them. Seen with minimatch 11.0.25 and 11.0.31, which move @isaacs/nonrecursive-glob-match",
+    "2026-12-31, from the second reading of #3236: two refusals can still come after a yes, and move before the card: a checksum that differs from the one another repository landed (the look answers for the named package without asking), and the limit of three restarts. Both refuse today, only too late"
   ],
   "dependsOn": [
     "B-651-T01"
