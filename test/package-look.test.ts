@@ -10,11 +10,11 @@ import {
   jobRepo,
   lockOf,
   noMarkers,
+  own,
   registry,
   requests,
   skip,
   tarball,
-  temp,
   worktree,
 } from './package-install-fixture.ts';
 
@@ -76,7 +76,7 @@ const input = (r: { repo: string }, w: { wt: string; branch: string }): InstallI
   request,
   gate: (p) => gatePackage(p, known(), []),
   registry,
-  cache: temp('nerv-b651-cache-'),
+  ...own(),
 });
 const dry = (...at: Parameters<typeof input>) => installApprovedPackage({ ...input(...at), dryRun: true });
 const install = (...at: Parameters<typeof input>) => installApprovedPackage(input(...at));
@@ -163,7 +163,7 @@ describe('B-651-T01 a look before the card', { skip }, () => {
     const r = jobRepo();
     const w = worktree(r.repo, r.root);
     const look = (name: string, version: string) =>
-      lookBeforeCard((o) => installApprovedPackage({ ...o, registry, cache: temp('nerv-b651-cache-') }), {
+      lookBeforeCard((o) => installApprovedPackage({ ...o, ...own(), registry }), {
         repo: { localPath: r.repo, defaultBranch: 'main' },
         res: { worktreePath: w.wt, branch: w.branch },
         pkg: { name, version, dev: false, why: 'new parts' },

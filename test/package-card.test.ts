@@ -36,6 +36,7 @@ function setup(request = REQUEST, more: { allow?: string[]; brings?: string } = 
   const notices: CodingJobNotice[] = [];
   const installs: InstallInput[] = [];
   let runs = 0;
+  let looks = 0;
   store.codingJobs = new CodingJobs({
     db: store.db,
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
@@ -46,8 +47,10 @@ function setup(request = REQUEST, more: { allow?: string[]; brings?: string } = 
     installPackage: async (input) => {
       // B-651-T01: the look before the card is a dry run, which installs nothing.
       if (!input.dryRun) installs.push(input);
+      else looks++;
       const { brings } = more;
-      return brings ? { ok: false, why: `needs your approval: ${brings}`, owner: [brings] } : { ok: true, commit };
+      if (brings) return { ok: false, why: `needs your approval: ${brings}`, owner: [brings] };
+      return { ok: true, commit, integrity: 'sha512-invented' };
     },
     packageAllowlist: () => more.allow ?? [],
     hider: (sortieId) => store.ledger.hider(sortieId),
@@ -74,7 +77,7 @@ function setup(request = REQUEST, more: { allow?: string[]; brings?: string } = 
     await store.codingJobs!.settled(jobId);
     return jobId;
   };
-  return { store, cards, run, inbox, notices, installs };
+  return { store, cards, run, inbox, notices, installs, looks: () => looks };
 }
 
 describe('F-228-T05 the owner card for an unknown package', () => {
@@ -115,6 +118,15 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     }
   });
 
+  it('B-651-T01: no look and no card for a job that was restarted for packages as often as it may', async () => {
+    const { store, cards, run, inbox, looks } = setup();
+    (store.codingJobs as unknown as { packageRestarts: Pick<Map<string, number>, 'get'> }).packageRestarts.get = () =>
+      3;
+    await run();
+    assert.deepEqual([cards(), looks()], [[], 0]);
+    assert.match(inbox.join('\n'), /already restarted 3 times for packages/);
+  });
+
   it('B-598-T03: a secret in the why is hidden, whole or cut, and the request is still read', async () => {
     for (const [why, shown] of [
       ['it opens with pwd=Gufo5521', 'it opens with pwd=[redacted]'],
@@ -137,6 +149,7 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     assert.equal(installs.length, 1, 'installed once');
     const install = installs[0]!;
     assert.deepEqual([install.request.name, install.request.version], ['tiny-date', '1.2.3']);
+    assert.equal(install.integrity, 'sha512-invented', 'B-651-T01: the checksum that the look found');
     assert.equal(install.gate({ name: 'tiny-date', version: '1.2.3' }).decision, 'pre-approved');
     assert.equal(
       install.gate({ name: 'tiny-date', version: '1.2.4' }).decision,

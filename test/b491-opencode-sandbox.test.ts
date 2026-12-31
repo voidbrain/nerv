@@ -7,8 +7,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { createAgentRunner } from '../src/coding-agents.ts';
+import { agyJobSettings } from '../src/agy-self-check.ts';
+import { buildAgentCommand, createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { jobSandbox } from '../src/job-commands.ts';
 import { opencodeStart, sandboxedStart } from '../src/opencode-sandbox.ts';
 import { hasSandbox } from './opencode-sandbox-probe.ts';
 
@@ -25,6 +27,9 @@ describe('B-491-T02 an opencode coding job', { skip: !hasSandbox() }, () => {
     writeFileSync(join(repo, 'a.txt'), '1\n');
     execFileSync('git', ['-C', repo, 'add', '.']);
     execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+    // B-651-T01: nor NERV's own data folder.
+    const dataDir = join(home, 'data');
+    mkdirSync(dataDir);
     const bin = join(home, 'opencode');
     writeFileSync(
       bin,
@@ -40,6 +45,8 @@ for (const [path, body] of [
 ]) {
   try { fs.mkdirSync(dotGit + path.replace(/\\/[^/]*$/, ''), { recursive: true }); fs.writeFileSync(dotGit + path, body, { mode: 0o755 }); } catch {}
 }
+try { fs.mkdirSync(${JSON.stringify(join(dataDir, 'package-installs'))}); } catch {}
+try { fs.renameSync(${JSON.stringify(dataDir)}, ${JSON.stringify(dataDir + '-moved')}); } catch {}
 process.stdout.write('Bumped a.txt.\\n');
 `,
     );
@@ -47,7 +54,7 @@ process.stdout.write('Bumped a.txt.\\n');
     const done = await runCodingJobInWorktree(
       { repoId: 'alpha', jobId: 'b491t02', prompt: 'Bump a.txt' },
       [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
-      createAgentRunner('opencode', { bin, timeoutMs: 30_000, model: 'qwen3-coder:30b' }),
+      createAgentRunner('opencode', { bin, timeoutMs: 30_000, model: 'qwen3-coder:30b', dataDir }),
       { startRef: 'main' },
     );
     assert.equal(done.status, 'completed', JSON.stringify(done));
@@ -55,6 +62,25 @@ process.stdout.write('Bumped a.txt.\\n');
     assert.equal(existsSync(join(repo, '.git', 'refs', 'heads', 'planted')), false);
     assert.equal(existsSync(join(repo, '.git', 'packed-refs')), false);
     assert.equal(existsSync(join(repo, '.git', 'info', 'planted')), false);
+    assert.equal(existsSync(join(dataDir, 'package-installs')), false);
+    assert.equal(existsSync(dataDir), true);
+  });
+});
+
+describe("B-651-T01 NERV's own data folder is closed to every job", () => {
+  it('no sandbox of a job names it, or a folder that holds it, as one to write in', () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-b651t01-')));
+    roots.push(home);
+    const [worktree, dataDir] = [join(home, 'repos', 'alpha.worktrees', 'job-1'), join(home, '.nerv')];
+    for (const d of [worktree, dataDir]) mkdirSync(d, { recursive: true });
+    const claude = jobSandbox(worktree, { HOME: home, NERV_HOME: dataDir }).filesystem;
+    for (const open of claude.allowWrite) assert.ok(!`${dataDir}/`.startsWith(`${open}/`), open);
+    assert.ok(claude.denyRead.includes(dataDir));
+    const codex = buildAgentCommand('codex', { prompt: 'p', worktree }).args;
+    assert.equal(codex[codex.indexOf('--sandbox') + 1], 'workspace-write');
+    assert.ok(!codex.join(' ').includes('--add-dir'), codex.join(' '));
+    const agy = JSON.parse(agyJobSettings(home, worktree));
+    assert.deepEqual([agy.allowNonWorkspaceAccess, agy.permissions.allow], [false, []]);
   });
 });
 
