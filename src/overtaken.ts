@@ -46,6 +46,15 @@ const NEAR = 0.3;
 const NEAREST = 3;
 const CLOSED = ['verified', 'closed', 'implemented'];
 
+/** The steps added or closed since `before`, the status each had at the last round. */
+export const addedOrClosed = (steps: readonly OvertakenStep[], before: ReadonlyMap<string, string>): string[] =>
+  steps
+    .filter((s) => {
+      const was = before.get(s.id);
+      return was === undefined || (CLOSED.includes(s.status ?? '') && !CLOSED.includes(was));
+    })
+    .map((s) => s.id);
+
 export const pairKey = (a: { id: string }, b: { id: string }): string => [a.id, b.id].sort().join(' and ');
 const hash = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16);
 export const pairFingerprint = (a: OverlapStep, b: OverlapStep): string =>
