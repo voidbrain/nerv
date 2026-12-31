@@ -1904,7 +1904,8 @@ export class RiverView {
     const land = this.landings().get(b.id);
     const state = this.phoneState(b, plan, count);
     if (land) return this.landingNote(land, state);
-    if (b.draft?.length && !b.steps.length) return { note: STOPS_AFTER[this.language()](0) };
+    if (!b.steps.length)
+      return { note: joinNote([t.rvDraft, ...(b.stopsAfter === 0 ? [STOPS_AFTER[this.language()](0)] : [])]) };
     if (b.zone === 'running') {
       const now = this.activeStep().get(b.id);
       const open = b.steps.filter((s) => !s.done && !s.skipped && s.id !== now);
@@ -2151,9 +2152,9 @@ export class RiverView {
         // on an agent step that waits on one. Open, each step is a full card (B-338): the done ones folded first into
         // "✓ N done" (F-181-T41, also with Show done off, owner 2026-12-19), then every open one in the same list (owner
         // 2026-12-26, "remove the +n more"); B-435-T02: a skipped step is counted skipped.
-        // F-185-T61: after them, the steps its queue holds past its jobs, as a draft that starts after Save.
-        steps: [...b.steps, ...(b.draft ?? [])].map((s) => {
-          const draft = !!b.draft?.includes(s);
+        // F-185-T61: a draft's band has only the steps that start after Save.
+        steps: (b.steps.length ? b.steps : (b.draft ?? [])).map((s) => {
+          const draft = !b.steps.length;
           const area = workGraphAreaStyle(s.area, this.areas());
           const repoId = s.id.slice(0, s.id.indexOf(':'));
           // F-181-T40 (the mock): "code · to do · 1 h · ~01:00", the day named when not today; an owner step with no kind

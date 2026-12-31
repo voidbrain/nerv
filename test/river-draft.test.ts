@@ -87,3 +87,12 @@ test('F-185-T61: a queue without end, a paused one, a stopped one and one above 
   };
   assert.deepEqual(drawn(paused).plan[0]!.draft, [], 'also with jobs left');
 });
+
+test('F-185-T61: with jobs left, the steps past them are a draft of their own, not more of the batch that runs', () => {
+  const { plan, drafts } = drawn({ queues: 1, limits: new Map([[1, 1]]), current: new Map([[1, kept(1, 4)]]) });
+  assert.deepEqual(ids(plan[0]!.steps), [id(1)]);
+  assert.deepEqual(
+    drafts.map((b) => [b.id, b.number, ids(b.draft), b.stopsAfter]),
+    [['q1-draft', plan[0]!.number + 1, [id(2), id(3), id(4)], null]],
+  );
+});
