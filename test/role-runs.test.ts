@@ -39,7 +39,9 @@ test('F-256-T44: a run without a conclusion says so, and is not shown as nothing
 
 test('F-256-T44: a run that failed says so and does not repeat its detail', () => {
   const db = base();
-  db.exec(`INSERT INTO coding_runs VALUES('r1','F-1-T01','2026-12-30T10:00:00.000Z','failed',0,NULL,NULL,'token=abc123')`);
+  db.exec(
+    `INSERT INTO coding_runs VALUES('r1','F-1-T01','2026-12-30T10:00:00.000Z','failed',0,NULL,NULL,'token=abc123')`,
+  );
   db.exec(`INSERT INTO eva_jobs VALUES('e1','failed','2026-12-30T11:00:00.000Z','password=hunter2')`);
   for (const [table, run] of [
     ['coding-runs', readRoleRuns(db, 'coding-runs')[0]!],
@@ -73,7 +75,9 @@ test('F-256-T44: a review verdict links its pull request; a security detail is n
 test('F-256-T44: only the last runs are listed, and a run that still runs is not one', () => {
   const db = base();
   for (let i = 1; i <= 8; i++)
-    db.exec(`INSERT INTO coding_runs VALUES('r${i}','F-1-T0${i}','2026-12-2${i}T10:00:00.000Z','finished',1,NULL,NULL,NULL)`);
+    db.exec(
+      `INSERT INTO coding_runs VALUES('r${i}','F-1-T0${i}','2026-12-2${i}T10:00:00.000Z','finished',1,NULL,NULL,NULL)`,
+    );
   db.exec(`INSERT INTO coding_runs VALUES('rx','F-1-T09',NULL,'running',0,NULL,NULL,NULL)`);
   const runs = readRoleRuns(db, 'coding-runs');
   assert.equal(runs.length, 5);
