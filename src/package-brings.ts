@@ -10,7 +10,7 @@ export interface Brought {
   path: string;
   name: string;
   version: string;
-  /** The version in use there before; absent for one that is new there. */
+  /** What was in use there before (`name@version`), as the job started; absent for one that is new there. */
   from?: string;
   integrity?: string;
   /** The gate knows it already: in use at this version in another repository, or on the allowlist. */
@@ -35,16 +35,24 @@ const names = (entry: Raw, key: string): string[] => {
   return list && typeof list === 'object' ? Object.keys(list) : [];
 };
 
-/** What comes along with `asked`, or why it may not. `was` and `now` are lockfiles; `known` is the gate's answer. */
+/** The lockfiles compared: at the job's start, on its branch, and as npm makes it now. */
+export interface Locks {
+  start: string;
+  branch: string;
+  now: string;
+}
+
+/** What comes along with `asked`, or why it may not. `known` is the gate's answer. */
 export function broughtBy(
   asked: string,
-  was: string,
-  now: string,
+  locks: Locks,
   known: (p: { name: string; version: string; integrity?: string }) => boolean,
 ): Brought[] | { why: string } {
   const root = `node_modules/${asked}`;
-  const packages = (JSON.parse(now) as { packages: Record<string, Raw> }).packages;
-  const [old, fresh] = [lockEntries(was), lockEntries(now)];
+  const packages = (JSON.parse(locks.now) as { packages: Record<string, Raw> }).packages;
+  // No lockfile where the job started: nothing was in use.
+  const start = lockEntries(locks.start || '{"lockfileVersion":3,"packages":{}}');
+  const [old, fresh] = [lockEntries(locks.branch), lockEntries(locks.now)];
   const changed = (path: string) => !isDeepStrictEqual(old.get(path)?.raw, fresh.get(path)?.raw);
   // The asked package and all it needs, each at the place where it is found.
   const needed = new Set([root]);
@@ -61,13 +69,23 @@ export function broughtBy(
   }
   const brought: Brought[] = [];
   for (const path of [...new Set([...old.keys(), ...fresh.keys()])].sort()) {
-    if (path === root || !changed(path)) continue;
+    if (path === root) continue;
     const entry = fresh.get(path);
-    if (!entry || !needed.has(path)) return { why: `the lockfile changed beyond the named package: ${path}` };
+    if (changed(path) && (!entry || !needed.has(path)))
+      return { why: `the lockfile changed beyond the named package: ${path}` };
+    // In use since the job's start: what the job itself took out or changed on its branch is a move too.
+    const was = start.get(path) ?? old.get(path);
+    if (!entry || (!changed(path) && (!start.has(path) || isDeepStrictEqual(was?.raw, entry.raw)))) continue;
     const { name, version, integrity } = entry;
-    const from = old.get(path)?.version;
+    const id = `${name}@${version}`;
+    if (was?.name === name && was.version === version) {
+      if (was.integrity !== integrity)
+        return { why: `${id} (${path}) would have another checksum than the one in use` };
+      // The same package, for one more use.
+      continue;
+    }
     const p = { name, version, ...(integrity ? { integrity } : {}) };
-    brought.push({ path, ...p, ...(from === undefined ? {} : { from }), known: known(p) });
+    brought.push({ path, ...p, ...(was ? { from: `${was.name}@${was.version}` } : {}), known: known(p) });
   }
   return brought;
 }
@@ -80,8 +98,14 @@ export const sameBrought = (a: readonly Brought[], b: readonly Brought[]): boole
 
 /** As the card names them; what moves a version in use is never among the known. */
 export function broughtOnCard(list: readonly Brought[] = []): { brings?: string[]; bringsKnown?: string[] } {
-  const say = (b: Brought) =>
-    b.from === undefined || b.from === b.version ? `${b.name}@${b.version}` : `${b.name} ${b.from} → ${b.version}`;
+  const say = (b: Brought) => {
+    const under = b.path.slice(b.path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+    const as = under === b.name ? '' : ` (as ${under})`;
+    if (b.from === undefined) return `${b.name}@${b.version}${as}`;
+    return b.from.startsWith(`${b.name}@`)
+      ? `${b.from.replace(/@(?=[^@]+$)/, ' ')} → ${b.version}${as}`
+      : `${b.from} → ${b.name}@${b.version}${as}`;
+  };
   const plain = (b: Brought) => b.known && b.from === undefined;
   const brings = [...new Set(list.filter((b) => !plain(b)).map(say))];
   const bringsKnown = [...new Set(list.filter(plain).map(say))];
@@ -97,6 +121,6 @@ export function broughtText(args: Record<string, unknown>): string {
   return [
     moves.length ? ` It also changes: ${moves.join(', ')}.` : '',
     adds.length ? ` It also brings: ${adds.join(', ')}.` : '',
-    known.length ? ` In use in another repository already: ${known.join(', ')}.` : '',
+    known.length ? ` Known already: ${known.join(', ')}.` : '',
   ].join('');
 }

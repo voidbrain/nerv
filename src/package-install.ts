@@ -431,8 +431,11 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     if (named?.name !== req.name || named.version !== req.version) return { ok: false, why: `npm did not lock ${id}` };
     const brought = broughtBy(
       req.name,
-      before['package-lock.json']!,
-      after['package-lock.json']!,
+      {
+        start: landed?.start['package-lock.json'] ?? '',
+        branch: before['package-lock.json']!,
+        now: after['package-lock.json']!,
+      },
       (p) => input.gate(p).decision === 'pre-approved',
     );
     if ('why' in brought) return { ok: false, why: brought.why };

@@ -185,6 +185,7 @@ describe('B-651-T06 the card names what a package brings', { skip }, () => {
 
   it('a version in use never moves without a card, also when the job took it out of its lockfile or changed it there', async () => {
     addPackage('wants', '1.0.0', { 'tiny-util': '2.0.0' });
+    const at = 'node_modules/tiny-util';
     const edits: Record<string, (packages: Record<string, unknown>) => void> = {
       deleted: (p) => delete p['node_modules/tiny-util'],
       rewritten: (p) => Object.assign(p, entry('tiny-util', '2.0.0')),
@@ -192,7 +193,11 @@ describe('B-651-T06 the card names what a package brings', { skip }, () => {
     for (const [how, edit] of Object.entries(edits)) {
       const r = jobRepo(
         { dependencies: { 'tiny-util': '>=1.0.0' } },
-        lockOf('sample', entry('tiny-util', '1.0.0'), { dependencies: { 'tiny-util': '>=1.0.0' } }),
+        lockOf(
+          'sample',
+          { [at]: { ...entry('tiny-util', '1.0.0')[at], hasInstallScript: true } },
+          { hasInstallScript: true, dependencies: { 'tiny-util': '>=1.0.0' } },
+        ),
       );
       const gate: InstallInput['gate'] = () => ({ decision: 'pre-approved', why: 'all in use elsewhere' });
       const w = worktree(r.repo, r.root);
@@ -201,7 +206,7 @@ describe('B-651-T06 the card names what a package brings', { skip }, () => {
       writeFileSync(join(w.wt, 'package-lock.json'), JSON.stringify(lock, null, 2));
       git(w.wt, 'commit', '-qam', 'the job edits its lockfile');
       git(w.wt, 'branch', '-f', w.branch, 'HEAD');
-      const at = {
+      const input = {
         repoPath: r.repo,
         worktreePath: w.wt,
         branch: w.branch,
@@ -210,7 +215,7 @@ describe('B-651-T06 the card names what a package brings', { skip }, () => {
         registry,
         ...own(),
       };
-      const out = await installApprovedPackage({ ...at, request: ask('wants', '1.0.0') });
+      const out = await installApprovedPackage({ ...input, request: ask('wants', '1.0.0') });
       assert.match(JSON.stringify(out), /needs your approval: it changes tiny-util@2\.0\.0/, how);
       assert.equal(git(r.repo, 'rev-list', '--count', `main..${w.branch}`), '1', `${how}: only the job's own commit`);
     }
