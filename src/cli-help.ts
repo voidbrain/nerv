@@ -179,11 +179,12 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'agent',
-        args: 'start|beat|end [--name NAME] [--step REPO:ID] | list',
+        args: 'start|beat|end|brief [--name NAME] [--step REPO:ID] | list',
         about: 'An agent outside NERV registers itself: it shows read-only in the coding jobs list until it ends',
         usage: [
           'agent start [--name NAME] [--step REPO:ID] --what WORDS [--pr N] | agent beat [--name NAME] [--step REPO:ID]',
           'agent end [--name NAME] [--step REPO:ID] [--result finished|failed|stopped] | agent list [--json]',
+          'agent brief [--name NAME] --step REPO:ID [--what WORDS]: the step with its record, decisions and earlier findings; it also starts the agent on it',
           'It needs a name, a step or both; two agents on one step need names. The same name starting again has gone on to that.',
           'With no beat for 30 minutes it leaves the list and reads "not heard from since". Records stay 30 days.',
         ],
