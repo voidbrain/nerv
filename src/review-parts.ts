@@ -153,7 +153,7 @@ export async function readInParts(
   }
   if (unread.length) return ends(new NoVerdict(`not read: ${unread.join(', ')}`), true);
   if (split) {
-    const said = await attempt({ ...task, joins: true }, Math.floor(share / 5));
+    const said = await attempt({ ...task, joins: true }, share);
     if (said !== true) return ends(said);
   }
   return { verdict: blocks() ? 'CHANGES' : 'APPROVE', findings: found, tokens, usage };
