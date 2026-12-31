@@ -174,7 +174,8 @@ describe("B-651-T01 npm works in NERV's own folder", { skip }, () => {
         assert.ok(args.includes('--ignore-scripts'), args.join(' '));
         assert.equal(args[args.indexOf('--prefix') + 1], cwd);
         const { PATH, npm_config_git: gitFile, ...rest } = env;
-        for (const k of Object.keys(rest)) if (k.startsWith('__')) delete rest[k];
+        // Node itself hands NODE_V8_COVERAGE on to each program it starts while it measures coverage, as CI does.
+        for (const k of Object.keys(rest)) if (k.startsWith('__') || k === 'NODE_V8_COVERAGE') delete rest[k];
         assert.ok(PATH);
         assert.ok(isAbsolute(gitFile ?? '') && existsSync(gitFile!), `git by its whole path: ${gitFile}`);
         assert.deepEqual(rest, {
