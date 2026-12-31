@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startTerminalHost } from '../src/terminal-host.ts';
 import { PasteMode } from '../src/terminal-paste.ts';
-import { quotePath } from '../src/terminal-drop.ts';
+import { askSpotlight, quotePath } from '../src/terminal-drop.ts';
 
 test(
   'in a real zsh, with no language set, a dropped path stands at the prompt and nothing in it runs',
@@ -48,5 +48,25 @@ test(
       assert.equal(existsSync(join(cwd, 'ran')), false, 'nothing ran at Enter');
       out = '';
     }
+  },
+);
+
+test(
+  'B-654: Spotlight takes any name as a name, and runs nothing',
+  { skip: process.platform !== 'darwin' && 'Spotlight is on a Mac' },
+  async (t) => {
+    const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-drop-spotlight-')));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    const ran = join(cwd, 'ran');
+    // A busy Mac may take longer than a drop waits; what is asked here is not the time.
+    const SLOW = 30_000;
+    for (const name of [`$(touch ${ran})`, `"; touch ${ran}; "`, '" || kMDItemFSName == "*', '-onlyin', "it's\n\\"])
+      assert.deepEqual(await askSpotlight(`nerv-invented ${name}`, SLOW), [], name);
+    assert.equal(existsSync(ran), false);
+    await assert.rejects(askSpotlight('a\0b'), 'no name of a file');
+    // Not every Mac has an index: then it names nothing, and the walk follows.
+    const found = await askSpotlight('Calculator.app', SLOW);
+    t.diagnostic(`an app that every Mac has: ${found.length ? 'found' : 'not found, no index here'}`);
+    for (const path of found) assert.match(path, /^\/.*Calculator\.app$/);
   },
 );

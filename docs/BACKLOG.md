@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 9 | 17 | 27 |
+| **This week** | 2 | 9 | 18 | 27 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 130 | 138 |
+| **Open** | 130 | 139 |
 | **Require Human 🧑** | 16 | 2 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1105.5 h agent + 27.75 h owner across 785 open steps of 122 features and 103 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1108.75 h agent + 27.75 h owner across 788 open steps of 122 features and 104 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -273,7 +273,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | [B-456-T03](#b-456-t03), [B-494-T02](#b-494-t02) | 🤖 | — | — |
 
-💻 **→** Next: B-442-T01 — Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV (Planned).
+💻 **→** Next: B-442-T01 — Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV (Ready).
 
 | | |
 |---|---|
@@ -285,17 +285,17 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-442-t01"></a>B-442-T01 — Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV | — | 0 h | 3 h | Planned | — | [B-456-T03](#b-456-t03), [B-494-T02](#b-494-t02) | updates-and-reliability | [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record |
+| 🟡 Medium | <a id="b-442-t01"></a>B-442-T01 — Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV | — | 0 h | 3 h | Ready | — | [B-456-T03](#b-456-t03), [B-494-T02](#b-494-t02) | updates-and-reliability | [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record; [PR #3321](https://github.com/voidbrain/nerv/pull/3321) The updater job for Windows and the test of the notice's whole way |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/B-442.md)
+[Full notes & evidence](work/records/B-442.md) · [Notes](work/notes/B-442/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-442-T01: [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record. — |
+| PR / evidence | Steps: B-442-T01: [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record; [PR #3321](https://github.com/voidbrain/nerv/pull/3321) The updater job for Windows and the test of the notice's whole way. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -1216,47 +1216,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-472"></a>[🐞 B-472](#top)
-
-**A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 0.25 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts (Planned).
-
-| | |
-|---|---|
-| **Issue** | Found in the #2122 follow-up review (2026-12-20): the lander takes a review verdict from the gh user NERV runs as or from an OWNER, MEMBER or COLLABORATOR commenter, first line 'Review verdict: APPROVE' with the head. Queue jobs and agents post PR comments as that same gh user, so a job could write an APPROVE for its own head and the lander would land it. Today the keeper reviews every queue PR, so it has not happened; nothing in the code prevents it. |
-| **Reproduce** | From a coding job's session, post 'Review verdict: APPROVE' plus the PR's head sha as a comment on its own PR; the lander's verdict read (src/queue-land.ts readPrVerdict) accepts it. |
-| **Check** | A failing test first: a verdict written by a coding job (its own PR or any PR) is not accepted; only a review run NERV records (reviewer id, model, head) or the owner counts; the job's tool cannot post a comment starting with 'Review verdict'; a design review of the trust rule. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-472-t01"></a>B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts | — | 0 h | 0.25 h | Planned | security | [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.25 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-472.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-472-T01: [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-19 |
-| Verification | Pending |
-| Reviewed | 2026-12-19 |
-
-</details>
-
----
-
 ### <a id="b-483"></a>[🐞 B-483](#top)
 
 **A chat print request goes to FPVBuddy and Blueprints directly, so the second outside read is refused and no print card comes**
@@ -1921,6 +1880,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-653-T01: [PR #3304](https://github.com/voidbrain/nerv/pull/3304) built · B-653-T02: [PR #3304](https://github.com/voidbrain/nerv/pull/3304) built. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-31 |
+| Verification | Pending |
+| Reviewed | 2026-12-31 |
+
+</details>
+
+---
+
+### <a id="b-654"></a>[🐞 B-654](#top)
+
+**A file or folder dropped from Finder on a terminal does not paste its path**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-654-T01 — A file or a folder dropped from Finder on a terminal pastes its path (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-31: "i cant drag folders and files here in the nerv terminal claude". Three causes, measured on their Mac: a folder was refused on purpose; Desktop and Documents were skipped without a word when a cloud drive keeps them, because their real path is then inside `~/Library`; and all folders shared one count of 100,000 entries, which a projects folder with some 475 worktrees used up alone, so a file lying directly in another folder could be missed. The paste marks were not the cause. |
+| **Reproduce** | On the Coding page, drop a folder on a terminal: the window says that only files are pasted. Drop a file of a Desktop that a cloud drive keeps: it is not found. |
+| **Check** | A folder and a file dropped together from Finder paste both paths, quoted, in their order, with no Enter, also from a Desktop in a cloud drive and in a terminal whose own folder is huge. Proof is the owner's own drop on the running NERV. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-654-t01"></a>B-654-T01 — A file or a folder dropped from Finder on a terminal pastes its path | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3307](https://github.com/voidbrain/nerv/pull/3307) recorded |
+| 🟢 Small | <a id="b-654-t02"></a>B-654-T02 — The Files window opens a Desktop or Documents that a cloud drive keeps | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-654.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-654-T01: [PR #3307](https://github.com/voidbrain/nerv/pull/3307) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-31 |
@@ -2622,6 +2623,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-472"></a>[🐞 B-472](#top)
+
+**A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found in the #2122 follow-up review (2026-12-20): the lander takes a review verdict from the gh user NERV runs as or from an OWNER, MEMBER or COLLABORATOR commenter, first line 'Review verdict: APPROVE' with the head. Queue jobs and agents post PR comments as that same gh user, so a job could write an APPROVE for its own head and the lander would land it. Today the keeper reviews every queue PR, so it has not happened; nothing in the code prevents it. |
+| **Reproduce** | From a coding job's session, post 'Review verdict: APPROVE' plus the PR's head sha as a comment on its own PR; the lander's verdict read (src/queue-land.ts readPrVerdict) accepts it. |
+| **Check** | A failing test first: a verdict written by a coding job (its own PR or any PR) is not accepted; only a review run NERV records (reviewer id, model, head) or the owner counts; the job's tool cannot post a comment starting with 'Review verdict'; a design review of the trust rule. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-472-t01"></a>B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts | — | 0 h | 0 h | Implemented; verification pending | — | [B-472-T02](#b-472-t02) | security | [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built; [PR #3316](https://github.com/voidbrain/nerv/pull/3316) design review done, two points repaired |
+| 🟡 Medium | <a id="b-472-t02"></a>B-472-T02 — The follow-ups of the design review of what may land | — | 0 h | 2.5 h | Planned | [B-472-T01](#b-472-t01) | — | security | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2.5 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-472.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-472-T01: [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built; [PR #3316](https://github.com/voidbrain/nerv/pull/3316) design review done, two points repaired. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
 ### <a id="b-497"></a>[🐞 B-497](#top)
 
 **After a fleet.print clarification a two-part print becomes two slices, and printer.start names only a hashed path, so Casper refuses it and nothing prints**
@@ -2744,7 +2787,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-555-T05 — An updater that ends between the stop and the start does not leave NERV off unsaid (Planned).
+💻 **→** Next: B-555-T05 — An updater that ends between the stop and the start does not leave NERV off unsaid (Ready).
 
 | | |
 |---|---|
@@ -2756,7 +2799,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-555-t05"></a>B-555-T05 — An updater that ends between the stop and the start does not leave NERV off unsaid | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #2825](https://github.com/voidbrain/nerv/pull/2825) recorded |
+| 🟡 Medium | <a id="b-555-t05"></a>B-555-T05 — An updater that ends between the stop and the start does not leave NERV off unsaid | — | 0 h | 2 h | Ready | updates-and-reliability | [PR #2825](https://github.com/voidbrain/nerv/pull/2825) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at |
 | 🟡 Medium | **Total** | — | 0 h (0 of 5 steps recorded) | 2 h | 4 of 5 completed | | |
 
 <details><summary>Done steps (4)</summary>
@@ -2777,7 +2820,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T03: [PR #2710](https://github.com/voidbrain/nerv/pull/2710) implemented · B-555-T04: [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T05: [PR #2825](https://github.com/voidbrain/nerv/pull/2825) recorded. — |
+| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T03: [PR #2710](https://github.com/voidbrain/nerv/pull/2710) implemented · B-555-T04: [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T05: [PR #2825](https://github.com/voidbrain/nerv/pull/2825) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -2796,7 +2839,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-589-T03 — Decide and build: NERV starts again after a crash while an update is held (Planned).
+💻 **→** Next: B-589-T03 — Decide and build: NERV starts again after a crash while an update is held (Ready).
 
 | | |
 |---|---|
@@ -2808,7 +2851,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-589-t03"></a>B-589-T03 — Decide and build: NERV starts again after a crash while an update is held | — | 0 h | 3 h | Planned | updates-and-reliability | [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded |
+| 🟡 Medium | <a id="b-589-t03"></a>B-589-T03 — Decide and build: NERV starts again after a crash while an update is held | — | 0 h | 3 h | Ready | updates-and-reliability | [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at |
 | 🟡 Medium | **Total** | 3 h (1 of 4 steps) | 0 h (0 of 4 steps recorded) | 3 h | 3 of 4 completed | | |
 
 <details><summary>Done steps (3)</summary>
@@ -2828,7 +2871,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-589-T01: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #2757](https://github.com/voidbrain/nerv/pull/2757) recorded · B-589-T02: [PR #2531](https://github.com/voidbrain/nerv/pull/2531) recorded; [PR #2561](https://github.com/voidbrain/nerv/pull/2561) closed, records PR · B-589-T03: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded · B-589-T04: [PR #2561](https://github.com/voidbrain/nerv/pull/2561) recorded; [PR #2708](https://github.com/voidbrain/nerv/pull/2708) implemented. — |
+| PR / evidence | Steps: B-589-T01: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #2757](https://github.com/voidbrain/nerv/pull/2757) recorded · B-589-T02: [PR #2531](https://github.com/voidbrain/nerv/pull/2531) recorded; [PR #2561](https://github.com/voidbrain/nerv/pull/2561) closed, records PR · B-589-T03: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at · B-589-T04: [PR #2561](https://github.com/voidbrain/nerv/pull/2561) recorded; [PR #2708](https://github.com/voidbrain/nerv/pull/2708) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |

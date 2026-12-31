@@ -1,4 +1,6 @@
 import { writeUpdaterResult } from './updater-result.ts';
+import { WATCH } from './updater-job.ts';
+import { watchUpdater } from './updater-killed.ts';
 import { noticeStopped } from './updater-notice.ts';
 import { updateProgress, type UpdateProgress } from './update-progress.ts';
 import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
@@ -142,6 +144,7 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       // F-117-T02: the same dependencies as `nerv update`, which shares this path. B-123: its steps and an error are
       // kept for the dashboard's Health row (display only; the update itself is unchanged).
       const run = { channel: values.get('channel') ?? 'main', revision: required('revision') };
+      if (process.env[WATCH]) return watchUpdater(host, home, run.revision);
       markUpdaterRunning(dataHome(), run);
       let progress: UpdateProgress | undefined;
       try {
