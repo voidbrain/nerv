@@ -510,9 +510,8 @@ export async function readQueueNext(
     tasks?: (steps: readonly string[]) => Promise<ReadonlyMap<string, TaskText>>;
     /** F-256-T13: the repairs of the project keepers, taken before the steps of the live index. */
     first?: () => readonly WorkGraphNode[];
-    /** F-185-T42: those of these repositories that are at their open-PR limit. */
+    /** F-185-T42: those at their open-PR limit; `room`: the open batch stands in these, and gets steps of others. */
     full?: (repos: readonly string[]) => ReadonlySet<string>;
-    /** F-185-T42: the open batch stands in these full repositories: it gets steps of others beside its own. */
     room?: readonly string[] | undefined;
   },
   queues: QueueStore,
