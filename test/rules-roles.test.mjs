@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * F-256-T43: every rule and procedure that has an answer names the role that answers for it, by the id of src/keeper-roles.ts;
  * one with no role, or a role the table does not know, is refused. A rule a person judges is judged by words that role holds.
