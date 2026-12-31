@@ -114,6 +114,7 @@ interface GhPr {
   number: number;
   isDraft?: boolean;
   isCrossRepository?: boolean;
+  changedFiles?: number;
   files?: { path?: unknown }[];
   headRefName: string;
 }
@@ -128,7 +129,7 @@ const gh = (args: string[]): Promise<string> =>
 async function listPrs(host: SweepPrHost, repo: string, ...which: string[]): Promise<GhPr[]> {
   const args = ['pr', 'list', '--repo', `voidbrain/${repo}`, ...which, '--limit', '1000'];
   const list: unknown = JSON.parse(
-    await (host.sweepGh ?? gh)([...args, '--json', 'number,isDraft,isCrossRepository,headRefName,files']),
+    await (host.sweepGh ?? gh)([...args, '--json', 'number,isDraft,isCrossRepository,headRefName,changedFiles,files']),
   );
   if (!Array.isArray(list)) throw new Error('gh answered something that is not a list of PRs');
   return list as GhPr[];

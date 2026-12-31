@@ -52,6 +52,8 @@ export interface PrWait {
   /** The drafts that cannot move: `drafts` leaves them out, or counts them too (`all`). */
   still?: StillDraft[];
   all?: true;
+  /** F-185-T54: `drafts` counts the ones that change records only. */
+  records?: true;
 }
 
 /** F-256-T78: under half of each limit of drafts; a count that is not known is not few. */
@@ -66,7 +68,8 @@ export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT):
   if (count.open === null) return { repo, open: null, limit, why: count.why };
   if (count.open > limit) return { repo, open: count.open, limit };
   const notes = count.notes ?? 0;
-  if (notes >= NOTE_PR_CAP) return { repo, open: count.open, limit, drafts: notes, draftCap: NOTE_PR_CAP };
+  if (notes >= NOTE_PR_CAP)
+    return { repo, open: count.open, limit, drafts: notes, draftCap: NOTE_PR_CAP, records: true };
   const drafts = count.drafts ?? 0;
   const all = drafts + (count.still?.length ?? 0);
   if (drafts < DRAFT_PR_CAP)
