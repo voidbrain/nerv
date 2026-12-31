@@ -1,13 +1,17 @@
 // F-185-T53: NERV makes the look a step waits for where its own data already answers it. The look alone, then across the
 // join: the step's acceptance → sweep proposal → supervisor → the step's mark and the owner's inbox. Invented data.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { batchBrief, jobBrief } from '../src/batch-brief.ts';
 import { formatDate } from '../src/dates.ts';
 import { DUTIES, ROLES } from '../src/keeper-duties.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { ownLook, type LookData } from '../src/own-look.ts';
+import { ownLook, sweepReads, type LookData } from '../src/own-look.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { LATE_SWEEP_EVERY_MS, QueueSupervisor } from '../src/queue-supervisor.ts';
@@ -61,6 +65,31 @@ describe('F-185-T53 a look at what a role or a duty last left', () => {
     });
   }
 
+  it('a role with a step still open is judged by its run: what it left, and how old that is', () => {
+    const open = ROLES.find((r) => r.by?.length && r.seen?.within && r.step)!;
+    const look = { kind: 'role', id: open.id } as const;
+    const of = (l: LastDone, since: Date) =>
+      ownLook(look, { times: { roles: { [open.id]: l }, duties: {} }, since }, OWNER, 'en');
+    assert.equal(of(last(ago(5), 'done'), ago(60)).answered, true);
+    assert.equal(of(last(ago(5), 'found'), ago(60)).answered, true);
+    assert.equal(of(last(ago(5), 'failed'), ago(60)).answered, false);
+    const old = open.seen!.within! * 60 + 1;
+    assert.equal(of(last(ago(old), 'done'), ago(old + 60)).answered, false, 'a run older than its rhythm');
+  });
+
+  for (const [language, said] of [
+    ['en', ['done', 'done, with findings']],
+    ['it', ['fatto', 'fatto, con rilievi']],
+  ] as const)
+    it(`says that it ran, when and with what result, in ${language}`, () => {
+      for (const [i, result] of (['done', 'found'] as const).entries()) {
+        const made = ownLook({ kind: 'role', id: role.id }, seen(last(ago(5), result)), OWNER, language);
+        assert.ok(made.answered);
+        const ran = language === 'en' ? 'ran on' : 'ha girato il';
+        assert.ok(made.saw.includes(`${role.id} ${ran} ${read(ago(5), language)}: ${said[i]};`), made.saw);
+      }
+    });
+
   it('a service that does not run the change yet answers nothing', () => {
     assert.equal(ownLook({ kind: 'role', id: role.id }, null, OWNER, 'en').answered, false);
   });
@@ -87,6 +116,48 @@ describe('F-185-T53 a look at what a role or a duty last left', () => {
   it('every brief says how to write it', () => {
     const batch = { queue: 1, batch: 1, steps: [] };
     for (const text of [jobBrief(batch), batchBrief(batch)]) assert.match(text, /\[look: role <id>\]/);
+  });
+});
+
+describe('F-185-T53 a look that NERV cannot make says why, each cause in its own words', () => {
+  const git = (dir: string, ...args: string[]) =>
+    execFileSync('git', ['-C', dir, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+
+  it('another project, an unknown running commit, an unread copy of the code, a service that is behind', async () => {
+    const clones = mkdtempSync(join(tmpdir(), 'nerv-own-look-'));
+    try {
+      const clone = join(clones, 'nerv.git');
+      execFileSync('git', ['init', '-q', '-b', 'main', clone]);
+      const commit = (m: string) => (
+        git(clone, 'commit', '-q', '--allow-empty', '-m', m),
+        git(clone, 'rev-parse', 'HEAD')
+      );
+      const [first, second] = [commit('one'), commit('two')];
+      const times = async () => seen(last(ago(5), 'done')).times;
+      const ask = (repo: string, merged: string, running: string | null, where = clones) =>
+        sweepReads(ago(60), times, { clones: where, running: () => running }).lookData(repo, merged);
+      const look = { kind: 'role', id: role.id } as const;
+      assert.equal(ownLook(look, await ask('nerv', first, second), OWNER, 'en').answered, true);
+      for (const language of ['en', 'it'] as const) {
+        const said = [
+          await ask('bricks', first, second),
+          await ask('nerv', first, null),
+          await ask('nerv', first, second, join(clones, 'none')),
+          await ask('nerv', second, first),
+          seen(last(null, null)),
+        ].map((data) => ownLook(look, data, OWNER, language));
+        const words = said.map((m) => (m.answered ? '' : m.lookAt));
+        assert.ok(words.every((w) => w.includes(role.id)));
+        assert.equal(new Set(words).size, 5, words.join('\n'));
+        const never = said.map((m) => !m.answered && m.never === true);
+        assert.deepEqual(never, [true, false, false, false, false], 'only another project’s step has no later answer');
+      }
+    } finally {
+      rmSync(clones, { recursive: true, force: true });
+    }
   });
 });
 
@@ -147,6 +218,7 @@ describe('F-185-T53 a step that waits for a look', () => {
     }
     assert.match(r.note, /^built · /);
     assert.doesNotMatch(r.said, /only you can check/);
+    assert.doesNotMatch(r.said, /nothing for you|can be closed/, 'one good run says that it ran, no more');
   });
 
   it('waits while the data may still come, and says nothing yet', async () => {
