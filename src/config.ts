@@ -51,6 +51,7 @@ import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 import { QUEUE_LIMIT_KEYS, validateQueueLimits, type QueueLimits } from './queue-limits.ts';
 import { validatePictureDays } from './chat-pictures.ts';
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
+import { validateCodingPilots } from './coding-pilots.ts';
 import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
 export interface Config extends QueueLimits, Switches {
@@ -76,6 +77,8 @@ export interface Config extends QueueLimits, Switches {
   codingPackages?: string[];
   /** F-128-T04: a coding route's context window per agent and model; it wins over the model's reported length. */
   codingContextWindows?: CodingContextWindows;
+  /** F-193-T15: the owner's changes to the coding pilots, by id; `codingPilots()` (src/coding-pilots.ts) checks each. */
+  codingPilots?: Record<string, unknown>;
   /** F-213-T02: cost caps of claude-sdk jobs on the owner's Console API credit (default DEFAULT_API_CREDIT_CAPS). */
   apiCredit?: ApiCreditCaps;
   pilots?: Pilot[];
@@ -142,6 +145,7 @@ const SETTINGS: Record<keyof Config, true> = {
   ...QUEUE_LIMIT_KEYS,
   codingPackages: true,
   codingContextWindows: true,
+  codingPilots: true,
   apiCredit: true,
   pilots: true,
   tools: true,
@@ -381,6 +385,7 @@ export function readConfig(home: string): Config {
   }
   if ('codingContextWindows' in raw)
     config.codingContextWindows = validateCodingContextWindows(raw.codingContextWindows);
+  if ('codingPilots' in raw) config.codingPilots = validateCodingPilots(raw.codingPilots);
   if ('apiCredit' in raw) config.apiCredit = validateApiCredit(raw.apiCredit);
   if ('brief' in raw) {
     const b = raw.brief as Record<string, unknown>;
