@@ -29,11 +29,17 @@ const node = (id: string, extra: Record<string, unknown> = {}): Record<string, u
   ...extra,
 });
 
+/** The browser test tells one state from the next by the number of steps: two in a row have different numbers. */
 export const STATES: Record<string, ShownState> = {
   'two owner steps ready': {
     nodes: [node('F-001-T01'), node('F-001-T02', { ownerKind: 'decision', ownerHours: 0.5 })],
     yourTurn: ['alpha:F-001-T01', 'alpha:F-001-T02'],
     hours: 1.5,
+  },
+  'nothing for the owner': {
+    nodes: [node('F-004-T01', { ownerKind: null, category: 'code', agentHours: 1, ownerHours: 0 })],
+    yourTurn: [],
+    hours: 0,
   },
   'a step that waits for its day': {
     nodes: [node('F-002-T01'), node('F-002-T02', { notBefore: '2027-03-13', ownerHours: 2 })],
@@ -47,11 +53,6 @@ export const STATES: Record<string, ShownState> = {
       node('F-003-T03', { ownerKind: null, category: 'code', agentHours: 1, ownerHours: 0 }),
       node('F-003-T04', { state: 'blocked' }),
     ],
-    yourTurn: [],
-    hours: 0,
-  },
-  'nothing for the owner': {
-    nodes: [node('F-004-T01', { ownerKind: null, category: 'code', agentHours: 1, ownerHours: 0 })],
     yourTurn: [],
     hours: 0,
   },

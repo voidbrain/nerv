@@ -15,7 +15,11 @@ import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndex, readLiveIndexGraph } from '../src/runtime-tools.ts';
 import { browser } from './fixtures/browser.mjs';
-import { STATES } from './fixtures/shown-states.ts';
+import { pinClock } from './fixtures/clock.mjs';
+import { STATES, TODAY } from './fixtures/shown-states.ts';
+
+// The day of the states, for this process, the server in it and the page: a state that waits for a day waits for ever.
+const CLOCK = pinClock(Date.parse(`${TODAY}T10:00:00Z`));
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
 const TOOLS = [
@@ -91,21 +95,26 @@ test('every invented state is shown as the data say on the Your turn tab', { tim
       const login = await (
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
       ).json();
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       const tab = `document.querySelector('nerv-live-index-card [data-testid="li-tab-todo"]')`;
       await until(`!!${tab}`, 30000);
+      let before = -1;
       for (const [name, state] of Object.entries(STATES)) {
+        assert.notEqual(state.yourTurn.length, before, `${name}: its number tells it from the state before it`);
+        before = state.yourTurn.length;
         current = state;
         await evaluate(`document.querySelector('[data-testid="ws-refresh"] button').click()`);
         // The tab's number is the owner's steps that can be done today.
         await until(`${tab}.textContent.includes('(${state.yourTurn.length})')`, 30000);
         await evaluate(`${tab}.click()`);
-        const view = await evaluate(`document.querySelector('nerv-live-index-card').innerText`);
+        const card = `document.querySelector('nerv-live-index-card').innerText`;
+        for (const n of state.nodes)
+          if (state.yourTurn.includes(String(n.id))) await until(`${card}.includes(${JSON.stringify(n.title)})`, 10000);
+        const view = await evaluate(card);
         for (const n of state.nodes) {
           const shown = view.includes(String(n.title));
-          if (state.yourTurn.includes(String(n.id)))
-            assert.ok(shown, `${name}: ${n.title} is the owner's turn and must be on the tab`);
-          else if (n.state === 'available' && n.notBefore)
+          if (n.state === 'available' && !state.yourTurn.includes(String(n.id)) && n.notBefore)
             assert.ok(!shown, `${name}: ${n.title} waits for its day and must not be on the tab`);
         }
       }
