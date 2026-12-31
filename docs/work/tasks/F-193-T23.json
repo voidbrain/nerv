@@ -37,6 +37,11 @@
   "areas": [
     "rules-enforced"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3298,
+      "note": "opened by NERV from coding/f-193-t15-f37e7ee3"
+    }
+  ],
   "ownerLink": "docs/design/F-193-coding-pilots.md"
 }
