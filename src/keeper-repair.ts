@@ -15,7 +15,7 @@ import { HARNESS, ROUTES } from './keeper-routes.ts';
 import { repairNode, repairNote, repairOnCard } from './keeper-ticket.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { prNumber, REPAIR_STEP, REPAIRS_AT_ONCE } from './at-work.ts';
-import { KeeperTries } from './keeper-tries.ts';
+import { KeeperTries, NOT_ITS_FAULT } from './keeper-tries.ts';
 import { LET_GO } from './repair-day.ts';
 import { RepairEvidence, type RepairRead } from './repair-evidence.ts';
 import { promptHash } from './session-limit-resume.ts';
@@ -41,19 +41,6 @@ const overLimit = (step: string) =>
 const SEEN_WITHIN_MS = 72 * HOUR;
 /** What the harness repairs reaches the projects with its next version. */
 const SEEN_FROM_HARNESS_MS = 7 * 24 * HOUR;
-/** Causes that say nothing about the repair: the job never had its chance. */
-const NOT_ITS_FAULT = [
-  'runner-missing',
-  'signed-out',
-  'bad-config',
-  'quota',
-  'rate-limit',
-  'use-limit',
-  'day-credit',
-  'cancelled',
-  'session-resume',
-  'git-settings',
-];
 const KINDS = Object.keys(ROUTES) as FindingKind[];
 
 /** Numbers move while the finding stays the same. */
