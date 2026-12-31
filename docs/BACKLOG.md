@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1107.75 h agent + 27.75 h owner across 788 open steps of 122 features and 106 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1107.75 h agent + 27.75 h owner across 787 open steps of 122 features and 106 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2673,7 +2673,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts (Implemented; verification pending).
+💻 **→** Next: B-472-T02 — The follow-ups of the design review of what may land (Planned).
 
 | | |
 |---|---|
@@ -2683,20 +2683,27 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-472-t01"></a>B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts | — | 0 h | 0 h | Implemented; verification pending | — | [B-472-T02](#b-472-t02) | security | [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built; [PR #3316](https://github.com/voidbrain/nerv/pull/3316) design review done, two points repaired |
-| 🟡 Medium | <a id="b-472-t02"></a>B-472-T02 — The follow-ups of the design review of what may land | — | 0 h | 2.5 h | Planned | [B-472-T01](#b-472-t01) | — | security | — |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2.5 h | 0 of 2 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-472-t02"></a>B-472-T02 — The follow-ups of the design review of what may land | — | 0 h | 2.5 h | Planned | security | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2.5 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-472-t01"></a>B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts | — | 0 h | Completed | [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built; [PR #3316](https://github.com/voidbrain/nerv/pull/3316) design review done, two points repaired; [PR #3348](https://github.com/voidbrain/nerv/pull/3348) opened by NERV from coding/b-472-t01-3c4be89e |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/B-472.md)
+[Full notes & evidence](work/records/B-472.md) · [Notes](work/notes/B-472/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-472-T01: [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built; [PR #3316](https://github.com/voidbrain/nerv/pull/3316) design review done, two points repaired. — |
+| PR / evidence | Steps: B-472-T01: [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built; [PR #3316](https://github.com/voidbrain/nerv/pull/3316) design review done, two points repaired; [PR #3348](https://github.com/voidbrain/nerv/pull/3348) opened by NERV from coding/b-472-t01-3c4be89e. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
