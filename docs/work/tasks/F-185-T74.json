@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "id": "F-256-T100",
-  "parent": "F-256",
+  "id": "F-185-T74",
+  "parent": "F-185",
   "title": "Owner: review docs/design/F-256-who-does-what.md",
   "goal": "Owner: review docs/design/F-256-who-does-what.md",
   "status": "planned",
   "acceptance": [
-    "The owner reads docs/design/F-256-who-does-what.md, written by F-256-T24 on branch coding/f-256-t24-9c16f097, and answers ok, changes or no in chat; the answer and its date go in F-256's Notes."
+    "The owner reads docs/design/F-256-who-does-what.md, written by F-256-T24 on branch coding/f-256-t24-9c16f097, and answers ok, changes or no in chat; the answer and its date go in F-256's Notes. The step stands here because F-256 has used its 99 numbers."
   ],
   "dependsOn": [
     "F-256-T24"
@@ -39,6 +39,9 @@
       "pr": 3278,
       "note": "opened by NERV from coding/f-256-t24-9c16f097"
     }
+  ],
+  "areas": [
+    "rules-enforced"
   ],
   "ownerLink": "docs/design/F-256-who-does-what.md"
 }
