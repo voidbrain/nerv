@@ -262,6 +262,34 @@ describe('the rules map', () => {
     assert.deepEqual(await problems(health('alpha', { activities: [] })), ['ci-unknown']);
   });
 
+  it("puts the keeper's findings, with since when, on the line; a finding or a look not made is never green", async () => {
+    fixture.commit('alpha', files(answers, shared));
+    const finding = {
+      project: 'alpha',
+      kind: 'late-reviews' as const,
+      subject: 's',
+      what: 'A review is late.',
+      clears: 'Do the review.',
+      since: READ,
+    };
+    const unread = [{ kind: 'coverage' as const, why: 'invented', since: null }];
+    const withKeepers = async (keepers: Parameters<typeof readRulesMap>[0]['keepers']) => {
+      const map = await readRulesMap({ health: health('alpha'), known: [], clones: fixture.clones, keepers });
+      return map.state === 'ready' ? map.projects[0]! : assert.fail();
+    };
+    const look = { project: 'alpha', state: 'green' as const, findings: [], unread: [] };
+    const found = await withKeepers([{ ...look, state: 'found', findings: [finding] }]);
+    assert.deepEqual(found.keeper, { findings: [{ what: 'A review is late.', since: READ }], unread: [] });
+    assert.deepEqual(notGreen(found, NOW), ['found']);
+    assert.deepEqual(notGreen(await withKeepers([look]), NOW), []);
+    assert.deepEqual(notGreen(await withKeepers([{ ...look, state: 'unread', unread }]), NOW), ['keeper-unread']);
+    const both = await withKeepers([{ ...look, state: 'found', findings: [finding], unread }]);
+    assert.deepEqual(notGreen(both, NOW), ['found', 'keeper-unread'], 'what was not read is said beside a finding');
+    assert.deepEqual(both.keeper?.unread, ['coverage']);
+    assert.deepEqual(notGreen(await withKeepers([]), NOW), ['keeper-unread'], 'no look at this project');
+    assert.deepEqual(notGreen(await withKeepers(null), NOW), ['keeper-unread'], 'no keeper at all');
+  });
+
   it('says a rule in plain words', () => {
     assert.equal(
       plainRule('**Lamps**: see `npm test` and [the hall](docs/hall.md). <!-- project -->'),

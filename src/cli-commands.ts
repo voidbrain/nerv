@@ -426,7 +426,7 @@ export async function tryRunCliCommand(
     let store: Store | undefined;
     const open = () => (store = new Store(databasePath(home)));
     try {
-      if (command === 'agent') console.log(agentCommand(args, () => open().outsideAgents()));
+      if (command === 'agent') console.log(await agentCommand(args, () => open().outsideAgents()));
       else console.log(reviewCommand(args, () => open().prThreads.reviews));
     } finally {
       store?.close();

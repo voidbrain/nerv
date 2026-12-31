@@ -2,6 +2,7 @@
  * F-256-T14: the live rules map as the service answers it and the Workshop's Summary shows it: every rule of every
  * project with what stands behind it, and what keeps a project from being green. Plain TypeScript, shared with the page.
  */
+import type { FindingKind } from './duty-types.ts';
 import type { ActivityState, LiveIndexHealthView } from './workshop-health.ts';
 
 /** What stands behind a rule: a check, a person who judges, a step still open, nothing to refuse, or no answer. */
@@ -22,8 +23,16 @@ export interface RuleLine {
   behind: string;
 }
 
+/** What the project's keeper (F-256-T12) found wrong, each with since when, and what it did not read. */
+export interface KeeperLook {
+  findings: { what: string; since: string }[];
+  unread: FindingKind[];
+}
+
 export type ProjectRules = {
   repo: string;
+  /** The keeper's look; null when it has none for this project, so the line is not green; absent: not asked for. */
+  keeper?: KeeperLook | null;
   /** When the live index last read the project; null when it does not say. */
   readAt: string | null;
   /** The last CI run of main as the live index knows it: it runs the checks named here; null when it does not say. */
@@ -45,7 +54,7 @@ export type RulesMapView =
 /** The live index reads every project several times an hour: an older reading says nothing about now. */
 const OLD_MS = 2 * 3_600_000;
 
-export type RuleProblem = 'unread' | 'old' | 'open' | 'uncounted' | 'ci-red' | 'ci-unknown';
+export type RuleProblem = 'unread' | 'old' | 'open' | 'uncounted' | 'ci-red' | 'ci-unknown' | 'found' | 'keeper-unread';
 
 /** What keeps a project from being green, the first the gravest; empty when it is. */
 export function notGreen(p: ProjectRules, now: Date): RuleProblem[] {
@@ -56,6 +65,9 @@ export function notGreen(p: ProjectRules, now: Date): RuleProblem[] {
     ...(openRules(p) ? (['open'] as const) : []),
     ...(p.procedures ? [] : (['uncounted'] as const)),
     ...(ci === 'fine' ? [] : ci === 'overdue' ? (['ci-red'] as const) : (['ci-unknown'] as const)),
+    ...(p.keeper?.findings.length ? (['found'] as const) : []),
+    // A keeper that did not read all, or has no look at all, never makes a green line.
+    ...(p.keeper === null || p.keeper?.unread.length ? (['keeper-unread'] as const) : []),
     ...(old ? (['old'] as const) : []),
   ];
 }
