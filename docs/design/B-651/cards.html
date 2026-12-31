@@ -28,7 +28,7 @@
   .bx-button.primary { border-color:var(--bx-accent); }
   .bx-button.danger { color:var(--bx-danger); }
   .bx-input { width:100%; min-height:64px; padding:8px; border:1px solid var(--bx-accent); border-radius:4px; background:var(--bx-surface-raised); }
-  .phone .bx-button { min-height:44px; flex:1 1 40%; }
+  .phone .bx-button { min-height:44px; flex:1 1 40%; display:grid; place-items:center; }
   .phone { max-width:390px; }
   .old { opacity:.6; }
   /* Telegram: its own look, which NERV does not choose. */
@@ -81,8 +81,8 @@ const KINDS = [
     en: ['Q-02 · 𖣂 NERV', 'F-900-T02 · The list keeps its order', 'Open the pull request of this finished job?', 'it changes 1 file that decides which checks run.', 'it opens on GitHub; nothing is merged.', 'nothing is sent; the work stays on this Mac.'],
     it: ['Q-02 · 𖣂 NERV', 'F-900-T02 · La lista tiene il suo ordine', 'Aprire la pull request di questo job finito?', 'cambia 1 file che decide quali controlli girano.', 'si apre su GitHub; non viene unito niente.', 'non si invia niente; il lavoro resta su questo Mac.'] },
   { id: 'Install a package',
-    en: ['Q-03 · 🧱 Bricks', 'F-901-T01 · The calendar shows week numbers', 'Install the package example-weeks 2.1.0?', 'this project does not use it yet, and a new package is your choice.', 'it is installed for this job only, and the job goes on.', 'the job goes on without it, or stops and says why.'],
-    it: ['Q-03 · 🧱 Bricks', 'F-901-T01 · Il calendario mostra i numeri delle settimane', 'Installare il pacchetto example-weeks 2.1.0?', 'questo progetto non lo usa ancora, e un pacchetto nuovo lo scegli tu.', 'si installa solo per questo job, che poi continua.', 'il job continua senza, o si ferma e dice perché.'] },
+    en: ['Q-03 · 🧱 Bricks', 'F-901-T01 · The calendar shows week numbers', 'Install the package example-weeks 2.1.0?', 'this project does not use it yet, and a new package is your choice.', 'it is installed for this job only, and the job goes on.', 'nothing is installed and the job stops here; its work is kept.'],
+    it: ['Q-03 · 🧱 Bricks', 'F-901-T01 · Il calendario mostra i numeri delle settimane', 'Installare il pacchetto example-weeks 2.1.0?', 'questo progetto non lo usa ancora, e un pacchetto nuovo lo scegli tu.', 'si installa solo per questo job, che poi continua.', 'non si installa niente e il job si ferma qui; il suo lavoro resta.'] },
   { id: 'Update, check again or approve a pull request', change: false,
     en: ['You, from the River · 𖣂 NERV', 'F-900-T02 · The list keeps its order (#9001)', 'Run the failed check of this pull request again?', 'it acts on GitHub in your name.', '1 check runs again; nothing is merged.', 'the check stays failed.'],
     it: ['Tu, dalla River · 𖣂 NERV', 'F-900-T02 · La lista tiene il suo ordine (#9001)', 'Rifare il controllo fallito di questa pull request?', 'agisce su GitHub a nome tuo.', '1 controllo riparte; non viene unito niente.', 'il controllo resta fallito.'] },

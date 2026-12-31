@@ -4,7 +4,7 @@ Drawing for the owner before B-651-T07, T08 and T09 build it. Open [cards.html](
 
 NERV's cards are drawn by hand with the look and colours of 🧱 Bricks' `bx-card`, `bx-button` and `bx-input` (theme Simple). No new part is needed. Telegram's look is its own.
 
-No PNG yet: the job that made the drawing cannot start a browser. The look at 1440 and 390 px was not checked either.
+Two pictures of it: [the first five kinds](kinds-1440.png) and [the same card elsewhere, Change… and a text](change-1440.png). Looked at in a browser on 2026-12-31, at 1440 and 390 px: nothing is cut and nothing runs out of the page. The five lines wrap to seven to ten rows on a narrow card. "Pull request", "job" and "commit" (cards 3 to 7) are words of programmers: the owner says whether they stay.
 
 ## The five lines
 
