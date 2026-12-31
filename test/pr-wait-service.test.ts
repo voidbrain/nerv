@@ -88,7 +88,8 @@ test('B-653: so does the question what may merge, while NERV reads GitHub for it
   try {
     Object.assign(t.store, {
       mayMerge: async (_repo: string, prs: { pr: number; head: string }[]) => {
-        await new Promise((done) => setTimeout(done, 1000));
+        // As slow as a wait of one second, which is longer than the server's 300 ms.
+        await t.ask({ repo: 'example/sample', prs: [7], timeoutSeconds: 1 });
         return prs.map((p) => ({ ...p, why: null }));
       },
     });
