@@ -11,6 +11,7 @@ import {
   type ProjectRole,
 } from './duty-types.ts';
 import { ROLES } from './keeper-roles.ts';
+import { HISTORY, TROUBLES, troubleProblems } from './troubles.ts';
 
 const CLOSED = ['implemented', 'verified', 'closed'];
 
@@ -66,6 +67,8 @@ export function dutyProblems(
   facts?: RoleFacts,
 ): string[] {
   const out = roleProblems(roles, facts);
+  // F-256-T58: what goes wrong is held against the real roles only; a table of test roles has none of its names.
+  if (roles === ROLES) out.push(...troubleProblems(TROUBLES, roles), ...troubleProblems(HISTORY, roles));
   const seen = new Set<string>();
   for (const d of duties) {
     if (seen.has(d.id)) out.push(`${d.id}: named twice`);
