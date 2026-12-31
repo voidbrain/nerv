@@ -17,6 +17,12 @@ const TEXT = {
     it: (base: string) =>
       `⚠️ NERV è spento su ${base} e non può ripartire da solo: un aggiornamento, un avvio o un arresto precedente non è finito. Promemoria, schede e avvisi aspettano finché non riparte. Su quel computer, ~/.nerv/updater.log dice cosa fare.`,
   },
+  unsure: {
+    en: (base: string) =>
+      `⚠️ NERV may be off on ${base}: its updater was ended, and whether NERV runs could not be checked. Reminders, cards and alerts may wait until it runs again. On that computer, nerv service status says whether it runs, and ~/.nerv/updater.log what to do next.`,
+    it: (base: string) =>
+      `⚠️ NERV potrebbe essere spento su ${base}: il suo aggiornamento è stato interrotto e non si è potuto controllare se NERV è in esecuzione. Promemoria, schede e avvisi potrebbero aspettare finché non riparte. Su quel computer, nerv service status dice se è in esecuzione e ~/.nerv/updater.log cosa fare.`,
+  },
   stopAlive: {
     en: (base: string) =>
       `⚠️ NERV may be off on ${base}: the update's stop did not finish, and one of NERV's own processes is still running. Reminders, cards and alerts may wait until it runs again. On that computer, ~/.nerv/updater.log or the output of nerv update says what to do next.`,

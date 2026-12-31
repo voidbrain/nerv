@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { readConfig } from './config.ts';
 import { startAgain, type ManualUpdateResult } from './manual-update.ts';
 import {
@@ -19,9 +20,11 @@ import {
 } from './node-lifecycle-execution.ts';
 import { handlerGone, heldReceipt, releaseUntouched, unfinishedSteps } from './service-startup.ts';
 import { WATCH } from './updater-job.ts';
-import { noticeStopped, sendNotice } from './updater-notice.ts';
+import { sendNotice } from './updater-notice.ts';
 import { writeUpdaterResult } from './updater-result.ts';
+import { markUpdaterFailed } from './updater-status.ts';
 
+const RETRY_MS = 60_000;
 type Operation = { receipt: ServiceReceipt; action: string };
 
 /** The journal's operations, the newest first. */
@@ -39,21 +42,21 @@ function operations(host: ServiceHost): Operation[] {
   }
 }
 
-/** `stopped` only when that was seen; otherwise NERV may be off. */
+/** `stopped` and `stopAlive` only when that was seen. */
 function off(
   host: ServiceHost,
   revision: string,
   receipt: ServiceReceipt | undefined,
-  stopped: boolean,
+  seen: { stopped?: true; stopAlive?: true } = {},
 ): ManualUpdateResult {
   return {
     outcome: 'uncertain',
     channel: 'main',
     revision,
-    ...(stopped ? { stopped } : { stopAlive: true }),
+    ...seen,
     reasons: ['The updater was ended before it finished.'],
     recovery: [
-      stopped ? 'NERV is stopped: the update did not finish.' : 'NERV may be off: the update did not finish.',
+      seen.stopped ? 'NERV is stopped: the update did not finish.' : 'NERV may be off: the update did not finish.',
       ...(receipt ? unfinishedSteps(host, receipt) : ['nerv service status says whether NERV runs.']),
     ],
   };
@@ -78,7 +81,10 @@ export async function afterKilledUpdater(
   const untouched = heldReceipt(host)
     ? await releaseUntouched(host, receipt.fence, now)
     : receipt.state === 'refused' || (action === 'stop' && receipt.state === 'completed');
-  if (!untouched) return off(host, revision, receipt, now.runtime === 'stopped');
+  if (!untouched)
+    return off(host, revision, receipt, {
+      ...(now.runtime === 'stopped' ? { stopped: true } : now.pids.length ? { stopAlive: true } : {}),
+    });
   const refused: ManualUpdateResult = {
     outcome: 'refused',
     channel: 'main',
@@ -103,7 +109,8 @@ export async function watchUpdater(
   home: string,
   revision: string,
   command: string[] = [...process.execArgv, ...process.argv.slice(1)],
-  send?: Parameters<typeof noticeStopped>[2],
+  send?: Parameters<typeof sendNotice>[2],
+  pause: () => Promise<unknown> = () => sleep(RETRY_MS),
 ): Promise<unknown> {
   const { [WATCH]: _watch, ...env } = process.env;
   const child = spawn(process.execPath, command, { stdio: 'inherit', env });
@@ -115,16 +122,29 @@ export async function watchUpdater(
   if (!ended.signal) return { updater: 'ended', status: ended.code };
   const after = await afterKilledUpdater(host, revision, child.pid!).catch((error: unknown) => {
     console.error(error);
-    return off(host, revision, undefined, false);
+    return off(host, revision, undefined);
   });
-  if (!after) return { updater: 'killed', nerv: 'left as it is' };
-  await noticeStopped(home, after, send);
-  writeUpdaterResult(home, after);
+  if (!after) {
+    markUpdaterFailed(home, { channel: 'main', revision }, Error('The updater was ended before it finished.'));
+    return { updater: 'killed', nerv: 'left as it is' };
+  }
+  try {
+    writeUpdaterResult(home, after);
+  } catch (error) {
+    // A full disk: the owner still hears it.
+    console.error(error);
+  }
+  if (after.outcome !== 'uncertain') return after;
+  // NERV is off, so nothing else tries again: an hour for a computer without a network, unless NERV is back before.
+  const kind = after.stopped ? 'stopped' : after.stopAlive ? 'stopAlive' : 'unsure';
+  for (let tries = 1; !(await sendNotice(home, kind, send)) && tries < 60; tries++) {
+    await pause();
+    if ((await host.inspect().catch(() => undefined))?.registration === 'owned') break;
+  }
   return after;
 }
 
 const TOLD = 'told-stopped.json';
-const RETRY_MS = 60_000;
 /**
  * NERV was started by the service manager and may not run: the owner is told once for each held operation. The manager
  * starts it every few seconds, so a text that did not go out (no network yet) is tried again once a minute.

@@ -10,7 +10,9 @@ import { promisify } from 'node:util';
 import { serviceFixture } from './mac-service-fixture.ts';
 import { applyService, planService } from '../src/node-lifecycle-execution.ts';
 import { guardService } from '../src/service-startup.ts';
+import { startUpdaterJob, updaterPlist, WATCH } from '../src/updater-job.ts';
 import { UPDATER_RESULT } from '../src/updater-result.ts';
+import { UPDATER_STATUS } from '../src/updater-status.ts';
 import { afterKilledUpdater, tellStopped, watchUpdater } from '../src/updater-killed.ts';
 
 const supported = { skip: process.platform === 'win32' || process.getuid?.() === 0 };
@@ -173,12 +175,80 @@ test(
       assert.match(said.texts[0]!, /NERV is stopped on BASE-01/);
       assert.match(readFileSync(join(home, UPDATER_RESULT), 'utf8'), /uncertain/);
       assert.equal(await runs(f), false);
+      // One killed before it took anything on leaves only the dashboard's word.
+      await watchUpdater(f.host, home, NEXT, ['-e', "process.kill(process.pid, 'SIGKILL')"], said.send);
+      assert.equal(said.texts.length, 1);
+      assert.match(readFileSync(join(home, UPDATER_STATUS), 'utf8'), /"state":\s*"failed"/);
     } finally {
       process.exitCode = exit;
       f.close();
     }
   },
 );
+
+test('the watching process tries its notice again, and stops when NERV is back', supported, async () => {
+  for (const back of [false, true]) {
+    const f = serviceFixture();
+    const exit = process.exitCode;
+    try {
+      const install = await planService(f.host, 'install');
+      await applyService(f.host, install, install.digest);
+      const said = telegram(f);
+      said.fail = true;
+      let pauses = 0;
+      const pause = async () => {
+        pauses++;
+        if (back) f.setManager(true);
+        else if (pauses === 2) said.fail = false;
+      };
+      const code = updaterCode(f, 'checkout').replace("console.log('there')", "process.kill(process.pid, 'SIGKILL')");
+      const command = ['--input-type=module', '-e', code];
+      await watchUpdater(f.host, f.host.context.home, NEXT, command, said.send, pause);
+      assert.equal(pauses, back ? 1 : 2);
+      assert.equal(said.texts.length, back ? 0 : 1);
+    } finally {
+      process.exitCode = exit;
+      f.close();
+    }
+  }
+});
+
+test('the job watches, and the updater under it does not watch again', supported, async () => {
+  const f = serviceFixture();
+  try {
+    const given: string[] = [];
+    const context = f.host.context;
+    const ran = async (_program: string, args: string[]) => (given.push(...args), { status: 0 });
+    await startUpdaterJob(context, { channel: 'main', revision: NEXT }, ran, 'linux');
+    assert.ok(given.includes(`--setenv=${WATCH}=1`) && given.includes('--property=OOMPolicy=continue'));
+    assert.match(
+      updaterPlist(context, { channel: 'main', revision: NEXT }),
+      new RegExp(`<key>${WATCH}</key><string>1<`),
+    );
+    // The real command, with a stand-in for the process it starts: that one writes down what it was given.
+    const out = join(f.directory, 'child');
+    const child = join(f.directory, 'child.mjs');
+    writeFileSync(
+      child,
+      `import { writeFileSync } from 'node:fs';
+       writeFileSync(${JSON.stringify(out)}, JSON.stringify([process.argv.slice(2), process.env.${WATCH} ?? null]));`,
+    );
+    const code = `
+      const os = (await import('node:os')).default;
+      os.homedir = () => ${JSON.stringify(f.directory)};
+      (await import('node:module')).syncBuiltinESMExports();
+      const { nodesCommand } = await import(${file('../src/nodes-cli.ts')});
+      process.execArgv.length = 0;
+      process.argv = [process.execPath, ${JSON.stringify(child)}, 'nodes', 'self-update', '--revision', '${NEXT}'];
+      await nodesCommand(process.argv.slice(3));`;
+    await promisify(execFile)(process.execPath, ['--input-type=module', '-e', code], {
+      env: { ...process.env, NERV_HOME: context.home, [WATCH]: '1' },
+    });
+    assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')), [['nodes', 'self-update', '--revision', NEXT], null]);
+  } finally {
+    f.close();
+  }
+});
 
 test('a NERV that may not start says so once, and again after a minute when the text did not go out', supported, () =>
   killedAt('checkout', async (f) => {
