@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { adoptionEffect } from '../src/review-marks.ts';
+import { adoptionEffect, largeReviews } from '../src/review-marks.ts';
 import { readReviewTokens } from '../src/review-tokens.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
@@ -124,6 +124,34 @@ describe('F-166-T21 tokens per review session', () => {
     ];
     assert.deepEqual(adoptionEffect(runs, mark, [...before, ...outside]), { state: 'not measured', why: 'tokens' });
     assert.deepEqual(adoptionEffect(runs, mark), { state: 'not measured', why: 'tokens' });
+  });
+
+  it('F-192-T24: a review job names its change, and only a review over 3 million tokens of the project is named', () => {
+    const base = inventedStore();
+    try {
+      writeFileSync(
+        join(base, 'jobs', 'big.json'),
+        JSON.stringify({
+          id: 'big',
+          repository: 'alpha',
+          item: 'alpha#7',
+          activity: 'review',
+          started: '2026-12-01T09:00:00.000Z',
+        }),
+      );
+      writeFileSync(
+        join(base, 'events', 'b'.repeat(64) + '.json'),
+        JSON.stringify({ job: 'big', usage: { inputTokens: 3_000_000, outputTokens: 500_000 } }),
+      );
+      const all = readReviewTokens(base);
+      const big = { repo: 'alpha', started: '2026-12-01T09:00:00.000Z', tokens: 3_500_000, change: 'alpha#7' };
+      assert.deepEqual(all.find((j) => j.change), big);
+      assert.deepEqual(largeReviews(all, 'alpha'), [big]);
+      assert.deepEqual(largeReviews(all, 'beta'), []);
+      assert.deepEqual(largeReviews([{ ...big, tokens: 3_000_000 }], 'alpha'), []);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 
   it('the review marks answer carries the counted review jobs from the store, and none without one', async () => {

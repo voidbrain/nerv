@@ -24,9 +24,9 @@ const AXE = axeRun('nerv-live-index-card', {
   'bx-sunburst-chart svg': CHART_SVG,
 });
 
-for (const [language, words] of /** @type {const} */ ([
-  ['en', 'Adoption (Tokens per session): worked, 1800 → 1000'],
-  ['it', 'Adozione (Token per sessione): ha funzionato, 1800 → 1000'],
+for (const [language, words, big] of /** @type {const} */ ([
+  ['en', 'Adoption (Tokens per session): worked, 1800 → 1000', 'A review used 3.5 million tokens: alpha#7'],
+  ['it', 'Adozione (Token per sessione): ha funzionato, 1800 → 1000', 'Una revisione ha usato 3,5 milioni di token: alpha#7'],
 ])) {
   test(`tokens per session for an accepted result (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-adopt-web-'));
@@ -46,6 +46,25 @@ for (const [language, words] of /** @type {const} */ ([
         JSON.stringify({ job: id, usage: { ...delta, model: null, inputTokens, outputTokens } }),
       );
     }
+    // F-192-T24: a review of 3.5 million tokens, after the next run so the average above stays; it is named with its change.
+    writeFileSync(
+      join(usage, 'jobs', 'big.json'),
+      JSON.stringify({
+        version: 1,
+        id: 'big',
+        repository: 'alpha',
+        item: 'alpha#7',
+        task: null,
+        agent: 'claude',
+        model: null,
+        activity: 'review',
+        started: '2026-12-10T09:00:00.000Z',
+      }),
+    );
+    writeFileSync(
+      join(usage, 'events', 'b'.repeat(64) + '.json'),
+      JSON.stringify({ job: 'big', usage: { version: 1, kind: 'delta', inputTokens: 3_000_000, outputTokens: 500_000 } }),
+    );
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
@@ -121,6 +140,8 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${choose}.click()`);
         await until(`!!(${effect})`, 10000);
         assert.equal(await evaluate(effect), words);
+        const large = `[...document.querySelectorAll('[data-testid="li-summary-large"]')].map((e) => e.textContent.trim())`;
+        assert.deepEqual(await evaluate(large), [big]);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
         assert.deepEqual(errors, [], 'no page errors');
