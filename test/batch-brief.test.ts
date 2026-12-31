@@ -161,11 +161,11 @@ describe('what a job is told about its record (F-185-T62)', () => {
     assert.match(text, /status "implemented", 0 agent hours/);
     assert.doesNotMatch(text, /with the hours that remain/);
     assert.match(text, /new -- note <RECORD>/);
-    assert.match(text, /F-256, not F-256-T49/);
+    assert.match(text, /a note under its record, not the step/);
   });
   it('asks that a part is used before it counts as built, and says what an unfinished step gets', () => {
-    assert.match(text, /something in the product uses/);
-    assert.match(text, /leave the step "planned"/);
+    assert.match(text, /A part lands with its first use/);
+    assert.match(text, /it stays "planned" with its remaining hours/);
   });
   it('the quick check a job runs also refuses a part nothing uses', () => {
     const scripts = (
