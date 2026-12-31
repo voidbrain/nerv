@@ -7,14 +7,15 @@ import { gatePackage, knownPackages } from '../src/package-request.ts';
 import {
   entry,
   git,
+  integrity,
   jobRepo,
   lockOf,
   noMarkers,
+  own,
   registry,
   requests,
   skip,
   tarball,
-  temp,
   worktree,
 } from './package-install-fixture.ts';
 
@@ -76,7 +77,7 @@ const input = (r: { repo: string }, w: { wt: string; branch: string }): InstallI
   request,
   gate: (p) => gatePackage(p, known(), []),
   registry,
-  cache: temp('nerv-b651-cache-'),
+  ...own(),
 });
 const dry = (...at: Parameters<typeof input>) => installApprovedPackage({ ...input(...at), dryRun: true });
 const install = (...at: Parameters<typeof input>) => installApprovedPackage(input(...at));
@@ -87,7 +88,11 @@ describe('B-651-T01 a look before the card', { skip }, () => {
       const r = withNamed(spec(), name, locked());
       const w = worktree(r.repo, r.root);
       const looked = await dry(r, w);
-      assert.deepEqual(looked, { ok: true, commit: '' }, JSON.stringify(looked));
+      assert.deepEqual(
+        looked,
+        { ok: true, commit: '', integrity: integrity.get('tiny-date@1.2.3') },
+        JSON.stringify(looked),
+      );
       assert.equal(git(r.repo, 'rev-list', '--count', `main..${w.branch}`), '0', 'a look writes nothing');
       const out = await install(r, w);
       assert.equal(out.ok, true, JSON.stringify(out));
@@ -163,18 +168,19 @@ describe('B-651-T01 a look before the card', { skip }, () => {
     const r = jobRepo();
     const w = worktree(r.repo, r.root);
     const look = (name: string, version: string) =>
-      lookBeforeCard((o) => installApprovedPackage({ ...o, registry, cache: temp('nerv-b651-cache-') }), {
+      lookBeforeCard((o) => installApprovedPackage({ ...o, ...own(), registry }), {
         repo: { localPath: r.repo, defaultBranch: 'main' },
         res: { worktreePath: w.wt, branch: w.branch },
         pkg: { name, version, dev: false, why: 'new parts' },
         replaces: undefined,
         gate: (p) => gatePackage(p, known(), []),
         signal: new AbortController().signal,
+        dataDir: undefined,
       });
     const refused = await look('newcomer', '1.0.0');
-    assert.ok(refused && !refused.ok && !refused.owner, JSON.stringify(refused));
+    assert.ok(!refused.ok && !refused.owner, JSON.stringify(refused));
     assert.match(refused.why, /stranger@1\.0\.0/);
-    assert.equal(await look('stranger', '1.0.0'), undefined, 'all it brings is known: the card may go');
+    assert.equal((await look('stranger', '1.0.0')).ok, true, 'all it brings is known: the card may go');
     assert.match(JSON.stringify(await look('stranger', '9.9.9')), /could not resolve/, 'a version that does not exist');
   });
 });

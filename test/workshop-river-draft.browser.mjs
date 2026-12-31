@@ -136,17 +136,11 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await wait(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
           await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
         };
-        /** The River has not moved for a second. */
-        const atRest = async () => {
-          await evaluate('window.moved = null');
-          await wait(
-            `(() => { const top = document.querySelector('.bx-rv-scroll').scrollTop + scrollY, now = performance.now(); if (!window.moved || window.moved.top !== top) window.moved = { top, now }; return now - window.moved.now > 1000; })()`,
-            10000,
-          );
-        };
         await toRiver();
         const line = `document.querySelector('[data-testid="rv-jobs-used"]')`;
         const band = `document.querySelector('[data-batch-id="q1-draft"]')`;
+        // The draft has stood in one place for 30 frames: the River has ended its own scrolling.
+        const still = `new Promise((done) => { let at = '', frames = 0; const look = () => { const r = ${band}.getBoundingClientRect(); const now = r.left + ' ' + r.top; frames = now === at ? frames + 1 : 0; at = now; if (frames >= 30) done(true); else requestAnimationFrame(look); }; look(); })`;
         const said = `(${band}?.innerText ?? '').replace(/\\s+/g, ' ')`;
         await wait(`!!${line} && !!${band}`, 30000);
         const show = `${line}.querySelector('[data-testid="rv-show-draft"] button')`;
@@ -174,12 +168,12 @@ for (const language of /** @type {const} */ (['en', 'it']))
             await wait(`!!${line} && !!${band}`, 30000);
             await evaluate(readFileSync(resolve('node_modules/axe-core/axe.min.js'), 'utf8') + ';void 0');
             // The River goes to its now line once it has drawn; the press comes after.
-            await atRest();
+            await evaluate(still);
             await evaluate(`${show}.click()`);
             // Really in sight, and it stays so: what stands at the head of the band is the band.
             const inSight = `(() => { const r = ${band}?.getBoundingClientRect(); return !!r && ${band}.contains(document.elementFromPoint(r.left + 20, r.top + 20)); })()`;
             await wait(inSight, 5000);
-            await atRest();
+            await evaluate(still);
             assert.equal(await evaluate(inSight), true, `${width} ${theme}: still in sight`);
             const found = await evaluate(
               `axe.run('[data-testid="rv-jobs-used"], [data-batch-id="q1-draft"]', { runOnly: ['wcag2a', 'wcag2aa'] }).then((r) => JSON.stringify(r.violations.map((v) => [v.id, v.nodes.map((n) => n.html.slice(0, 160))])))`,

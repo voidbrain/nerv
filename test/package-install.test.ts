@@ -16,10 +16,10 @@ import {
   lockOf,
   noMarkers,
   otherRepo,
+  own,
   registry,
   requests,
   skip,
-  temp,
   worktree,
 } from './package-install-fixture.ts';
 
@@ -42,7 +42,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
       gate: (p) => gatePackage(p, known, []),
       registry,
-      cache: temp('nerv-f228-cache-'),
+      ...own(),
     });
     assert.equal(out.ok, true, JSON.stringify(out));
     noMarkers();
@@ -82,7 +82,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
         request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
         gate: (p) => gatePackage(p, known, []),
         registry,
-        cache: temp('nerv-f228-cache-'),
+        ...own(),
       });
       assert.equal(out.ok, false, JSON.stringify(out));
       assert.match(!out.ok ? out.why : '', /HEAD is not/);
@@ -101,7 +101,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       request: { name: 'tiny-date', version: '1.2.3', dev: true, why: 'dates' },
       gate: (p) => gatePackage(p, known, []),
       registry,
-      cache: temp('nerv-f228-cache-'),
+      ...own(),
     });
     assert.equal(out.ok, false);
     assert.deepEqual(!out.ok && out.owner, ['tiny-util@1.0.0']);
@@ -124,7 +124,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
       gate: (p) => gatePackage(p, known, []),
       registry,
-      cache: temp('nerv-f228-cache-'),
+      ...own(),
     });
     assert.equal(out.ok, false);
     assert.match(!out.ok ? out.why : '', /integrity/);
@@ -154,7 +154,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
       gate: (p) => gatePackage(p, known, []),
       registry,
-      cache: temp('nerv-f228-cache-'),
+      ...own(),
     });
     assert.equal(out.ok, false);
     assert.match(!out.ok ? out.why : '', /beyond/);
@@ -195,7 +195,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
         request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
         gate: (p) => gatePackage(p, known, []),
         registry,
-        cache: temp('nerv-f228-cache-'),
+        ...own(),
       });
     };
 
@@ -242,7 +242,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
         request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
         gate: (p) => gatePackage(p, known, []),
         registry,
-        cache: temp('nerv-f228-cache-'),
+        ...own(),
       });
     const listed = jobRepo({ devDependencies: { 'tiny-date': '1.0.0' } });
     const b = worktree(listed.repo, listed.root);
@@ -268,7 +268,7 @@ describe('F-228 review: a branch the job wrote', { skip }, () => {
       request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
       gate: (p) => gatePackage(p, known(), []),
       registry,
-      cache: temp('nerv-f228-cache-'),
+      ...own(),
     });
   const commitOnBranch = (wt: string, pkg: object, lock: string) => {
     writeFileSync(join(wt, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
@@ -336,7 +336,7 @@ describe('F-228 review: a branch the job wrote', { skip }, () => {
       request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
       gate: (p) => gatePackage(p, knownPackages([]), ['tiny-util@1.0.0', 'tiny-date@1.2.3']),
       registry,
-      cache: temp('nerv-f228-cache-'),
+      ...own(),
     });
     assert.match(!out.ok ? out.why : '', /tiny-util@1\.0\.0.*does not come from/);
     assert.deepEqual(requests, []);
@@ -372,7 +372,7 @@ describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
     const prompts: string[] = [];
     const inbox: string[] = [];
     const ends: CodingJobEnd[] = [];
-    const cache = temp('nerv-f228-cache-');
+    const mine = own();
     const jobs = new CodingJobs({
       db: store.db,
       allowlist: () => [
@@ -403,7 +403,7 @@ describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
       },
       notify: (m) => inbox.push(m),
       onEnded: (e) => ends.push(e),
-      installPackage: (o) => installApprovedPackage({ ...o, registry, cache }),
+      installPackage: (o) => installApprovedPackage({ ...o, ...mine, registry }),
     });
     const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
     return { repo, jobs, sortie, prompts, inbox, ends };
@@ -513,7 +513,7 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
       ...(replaces === undefined ? {} : { replaces }),
       gate: (p) => gatePackage(p, known, []),
       registry,
-      cache: temp('nerv-b640-cache-'),
+      ...own(),
     });
 
   for (const list of ['dependencies', 'devDependencies'] as const)
@@ -743,7 +743,7 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     const store = new Store(join(root, 'nerv.db'));
     stores.push(store);
     const inbox: string[] = [];
-    const cache = temp('nerv-b640-cache-');
+    const mine = own();
     let runs = 0;
     const jobs = new CodingJobs({
       db: store.db,
@@ -763,7 +763,7 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
       notify: (m) => inbox.push(m),
       packageAllowlist: () => [`tiny-date@${version}`],
       requestPackageApproval: (c) => store.proposePackageCard(c),
-      installPackage: (o) => installApprovedPackage({ ...o, registry, cache }),
+      installPackage: (o) => installApprovedPackage({ ...o, ...mine, registry }),
     });
     store.codingJobs = jobs;
     const sortie = store.ledger.openSortie('owner', 'x', 'trusted');

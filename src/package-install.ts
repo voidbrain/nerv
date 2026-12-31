@@ -1,12 +1,21 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
 import { commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
-import { lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
+import { lockEntries, VERSION, type GateVerdict, type PackageRequest } from './package-request.ts';
 import { branchBytes, branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade } from './package-upgrade.ts';
 
 /**
@@ -15,7 +24,8 @@ import { branchBytes, branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade
  * The job wrote its branch, so nothing on it is trusted: before npm runs, every dependency in its package.json (and
  * `overrides`) must be a registry version or range, and every lockfile entry not exactly as it landed on origin's
  * default branch must come from the registry with a sha512 integrity and pass the gate (F-228-T03) itself. Only then
- * do the two files go to a fresh folder (no `.npmrc`, no node_modules) where npm resolves the package with every
+ * do the two files go to a fresh folder in NERV's own data folder, where no job writes (no `.npmrc`, no node_modules,
+ * and named to npm, which then looks in no folder above it), where npm resolves the package with every
  * lifecycle script off, no user or global npm config and the registry named; after it, package.json may differ only by
  * the named dependency, nothing else already locked may change, and every new entry passes the same checks. npm then
  * fetches the tarballs into the cache (integrity checked, scripts off) so the job's `npm ci --offline` finds them, and
@@ -24,9 +34,10 @@ import { branchBytes, branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade
 export const PUBLIC_REGISTRY = 'https://registry.npmjs.org';
 
 export type InstallOutcome =
-  | { ok: true; commit: string }
+  /** `integrity` (B-651-T01): the checksum a look found for the named package. */
+  | { ok: true; commit: string; integrity?: string }
   /** `again` (B-640-T01): the package is not what stopped it, so asking the job again can help; `upgrade`: the owner is asked for one. */
-  | { ok: false; why: string; owner?: string[]; again?: true; upgrade?: Upgrade };
+  | { ok: false; why: string; owner?: string[]; again?: true; upgrade?: Upgrade; integrity?: string | undefined };
 
 export interface InstallInput {
   repoPath: string;
@@ -39,7 +50,13 @@ export interface InstallInput {
   replaces?: string;
   /** The F-228-T03 gate for one resolved package. */
   gate: (pkg: { name: string; version: string; integrity?: string }) => GateVerdict;
+  /** B-651-T01: the checksum the look before the card found, which the install must find too; absent without a card. */
+  integrity?: string | undefined;
+  /** NERV's data folder, which no job may write: npm's folder is made in it, and without it nothing is installed. */
+  dataDir: string | undefined;
   signal?: AbortSignal;
+  /** How long one npm command may take (default ten minutes). */
+  timeoutMs?: number;
   /** Tests serve a registry on loopback; jobs use the public one. */
   registry?: string;
   /** npm's cache folder (default the owner's, which `npm ci --offline` in the job reads). */
@@ -54,8 +71,10 @@ export interface InstallInput {
 
 const run = promisify(execFile);
 const FILES = ['package.json', 'package-lock.json'] as const;
-/** A registry version, range or tag: no URL, path, git, alias (`npm:`) or GitHub shorthand. */
-const REGISTRY_SPEC = /^[A-Za-z0-9_.^~<>=|* -]*$/;
+/** Where in NERV's data folder npm works, each time in a private folder of its own. */
+const FOLDER = 'package-installs';
+/** A registry version, range or tag: no URL, path, file, git, alias (`npm:`) or GitHub shorthand. */
+const REGISTRY_SPEC = /^(?!\s*\.)(?!.*\.(tgz|tar|tar\.gz)\s*$)[A-Za-z0-9_.^~<>=|* -]*$/i;
 /**
  * B-651-T01: the other forms one that landed may have: a tarball in the repository, one at an address, another name for
  * a registry package. A folder and a Git address stay refused: npm would leave the first out of the lockfile, and run
@@ -63,6 +82,15 @@ const REGISTRY_SPEC = /^[A-Za-z0-9_.^~<>=|* -]*$/;
  */
 const LANDED_SPEC = /^((file:|https?:\/\/)[^#?]+\.(tgz|tar\.gz)$|npm:)/;
 const stderr = (e: unknown) => String((e as { stderr?: string }).stderr ?? e).slice(0, 300);
+
+/** git by its whole path, as NERV finds it, so that no settings file names another to npm. */
+function gitFile(path = ''): string | undefined {
+  return path
+    .split(delimiter)
+    .filter(isAbsolute)
+    .map((folder) => join(folder, 'git'))
+    .find((file) => existsSync(file));
+}
 
 /** package.json without `name` in its dependency lists: what must stay as it was. */
 function withoutDep(pkg: Record<string, unknown>, name: string): Record<string, unknown> {
@@ -132,37 +160,43 @@ function foreignSpec(pkg: Record<string, unknown>, landed?: Record<string, unkno
   return undefined;
 }
 
+/** What a coding job's request, look or install, is made of. */
+export interface PackageAsk extends Pick<InstallInput, 'gate' | 'integrity' | 'dataDir'> {
+  repo: { localPath: string; defaultBranch: string };
+  res: { worktreePath: string; branch: string };
+  pkg: PackageRequest;
+  replaces: string | undefined;
+  signal: AbortSignal;
+}
+export const installInput = ({ repo, res, pkg, replaces, ...rest }: PackageAsk): InstallInput => ({
+  repoPath: repo.localPath,
+  worktreePath: res.worktreePath,
+  branch: res.branch,
+  baseBranch: repo.defaultBranch,
+  request: pkg,
+  ...(replaces === undefined ? {} : { replaces }),
+  ...rest,
+});
+
 /**
  * B-651-T01: what can be known without installing, before the owner is asked: the install as a dry run, with the
- * requested package taken as approved. The refusal the job gets, or undefined when the card may go.
+ * owner's yes to the requested package taken as given; what the gate refuses stays refused. The refusal the job gets,
+ * or the checksum the card stands for.
  */
 export async function lookBeforeCard(
   install: (input: InstallInput) => Promise<InstallOutcome>,
-  a: {
-    repo: { localPath: string; defaultBranch: string };
-    res: { worktreePath: string; branch: string };
-    pkg: PackageRequest;
-    replaces: string | undefined;
-    gate: InstallInput['gate'];
-    signal: AbortSignal;
-  },
-): Promise<InstallOutcome | undefined> {
-  const dry = await install({
-    repoPath: a.repo.localPath,
-    worktreePath: a.res.worktreePath,
-    branch: a.res.branch,
-    baseBranch: a.repo.defaultBranch,
-    request: a.pkg,
-    ...(a.replaces === undefined ? {} : { replaces: a.replaces }),
-    gate: (p) =>
-      p.name === a.pkg.name && p.version === a.pkg.version
-        ? { decision: 'pre-approved', why: `${p.name}@${p.version}` }
-        : a.gate(p),
-    signal: a.signal,
-    dryRun: true,
-  });
-  if (a.signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
-  return dry.ok ? undefined : withinCard(dry, a.pkg);
+  ask: PackageAsk,
+): Promise<InstallOutcome> {
+  const { pkg, signal } = ask;
+  const gate: InstallInput['gate'] = (p) => {
+    const verdict = ask.gate(p);
+    return verdict.decision === 'owner' && p.name === pkg.name && p.version === pkg.version
+      ? { decision: 'pre-approved', why: `${p.name}@${p.version}` }
+      : verdict;
+  };
+  const dry = await install({ ...installInput(ask), gate, dryRun: true });
+  if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
+  return withinCard(dry, pkg);
 }
 
 /**
@@ -177,7 +211,8 @@ export function withinCard(out: InstallOutcome, { name, version }: PackageReques
 
 /**
  * B-651-T01: the tarballs in the repository that the lockfile names, for npm's folder, each with the checksum that
- * landed; or why the install cannot work. What comes from another address needs its checksum too.
+ * landed; or why the install cannot work. Only the registry, a web address or a package file is fetched, and what does
+ * not come from the registry needs its checksum.
  */
 async function ownTarballs(
   repoPath: string,
@@ -187,12 +222,26 @@ async function ownTarballs(
 ): Promise<Map<string, Buffer> | { why: string }> {
   const files = new Map<string, Buffer>();
   const { packages } = JSON.parse(lock) as { packages: Record<string, Record<string, unknown>> };
-  for (const { resolved, integrity, link } of Object.values(packages)) {
-    if (link || typeof resolved !== 'string' || resolved.startsWith(`${registry}/`)) continue;
+  for (const [path, { resolved, integrity, link, version }] of Object.entries(packages)) {
+    if (link) {
+      // A workspace, whose folder is an entry of its own and is read with package.json's `workspaces`.
+      if (typeof resolved === 'string' && safeWorkspacePath(resolved) && !resolved.includes('node_modules/'))
+        if (Object.hasOwn(packages, resolved)) continue;
+      return { why: `the lockfile names a folder for ${path}: ${String(resolved)}` };
+    }
+    if (resolved === undefined) {
+      // npm asks the registry for this name and version.
+      if (!path.includes('node_modules/') || (typeof version === 'string' && VERSION.test(version))) continue;
+      return { why: `the lockfile has no exact version for ${path}` };
+    }
+    if (typeof resolved !== 'string' || !/^(https?:\/\/|file:.+\.(tgz|tar\.gz)$)/.test(resolved))
+      return { why: `the lockfile names ${String(resolved)}: only a registry, web or package file address is fetched` };
+    if (resolved.startsWith(`${registry}/`)) continue;
     if (typeof integrity !== 'string' || !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity))
       return { why: `the lockfile has no sha512 checksum for ${resolved}` };
     if (!resolved.startsWith('file:')) continue;
     const file = resolved.slice('file:'.length);
+    // A file git cannot read is not in the repository: the next line refuses it and says so.
     const bytes = safeWorkspacePath(file) && (await branchBytes(repoPath, branch, file).catch(() => undefined));
     if (!bytes || `sha512-${createHash('sha512').update(bytes).digest('base64')}` !== integrity)
       return { why: `${file} is not in the repository as the lockfile names it` };
@@ -298,7 +347,17 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   const own = await ownTarballs(repoPath, input.branch, before['package-lock.json']!, registry);
   if ('why' in own) return { ok: false, why: own.why };
 
-  const dir = mkdtempSync(join(tmpdir(), 'nerv-package-'));
+  if (!input.dataDir) return { ok: false, why: "NERV's data folder is not known, so there is no place to install in" };
+  const folder = join(input.dataDir, FOLDER);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  // One that a stop of NERV left: no install takes an hour.
+  for (const f of readdirSync(folder)) {
+    const at = lstatSync(join(folder, f), { throwIfNoEntry: false });
+    if (f.startsWith('npm-') && at && at.mtimeMs < Date.now() - 60 * 60_000)
+      rmSync(join(folder, f), { recursive: true, force: true });
+  }
+  // Made private (0700); npm gets the path with its links resolved.
+  const dir = realpathSync(mkdtempSync(join(folder, 'npm-')));
   try {
     const asItWas = () => FILES.forEach((f) => writeFileSync(join(dir, f), before[f]!));
     asItWas();
@@ -309,12 +368,17 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     const [user, global] = [join(dir, '.npm-user'), join(dir, '.npm-global')];
     for (const f of [user, global]) writeFileSync(f, '');
     // A clean environment: no owner token, no user or global npm config, no lifecycle script, the registry named.
+    const { PATH } = gitCommandEnv();
+    const git = gitFile(PATH);
     const env: NodeJS.ProcessEnv = {
-      PATH: gitCommandEnv().PATH,
+      PATH,
       HOME: process.env.HOME,
       npm_config_userconfig: user,
       npm_config_globalconfig: global,
       npm_config_ignore_scripts: 'true',
+      npm_config_allow_git: 'none',
+      npm_config_allow_directory: 'none',
+      ...(git ? { npm_config_git: git } : {}),
       npm_config_registry: registry + '/',
       npm_config_audit: 'false',
       npm_config_fund: 'false',
@@ -322,10 +386,10 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       ...(input.cache ? { npm_config_cache: input.cache } : {}),
     };
     const npm = (args: string[]) =>
-      run('npm', [...args, '--ignore-scripts', '--registry', registry + '/'], {
+      run('npm', [...args, '--ignore-scripts', '--registry', registry + '/', '--prefix', dir], {
         cwd: dir,
         env,
-        timeout: 10 * 60_000,
+        timeout: input.timeoutMs ?? 10 * 60_000,
         maxBuffer: 16 * 1024 * 1024,
         ...(input.signal ? { signal: input.signal } : {}),
       });
@@ -366,10 +430,12 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     for (const p of Object.keys(oldLock))
       if (p !== '' && !p.includes('node_modules/') && !isDeepStrictEqual(newLockPackages[p], oldLock[p]))
         return { ok: false, why: `the lockfile changed beyond the named package: workspace ${p}` };
-    if (![...now.values()].some((e) => e.name === req.name && e.version === req.version))
-      return { ok: false, why: `npm did not lock ${id}` };
+    const named = now.get(`node_modules/${req.name}`);
+    if (named?.name !== req.name || named.version !== req.version) return { ok: false, why: `npm did not lock ${id}` };
     const newLock = checkLock(after['package-lock.json']!, base, registry, input.gate);
     if (newLock) return { ok: false, ...newLock };
+    if (input.integrity !== undefined && named.integrity !== input.integrity)
+      return { ok: false, why: `${id} has another checksum now than when the card was made` };
 
     if (input.dryRun) {
       // Only what landed or is approved: the package itself is not fetched before the owner's yes.
@@ -379,7 +445,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       } catch (e) {
         return { ok: false, why: `npm could not fetch what the project already uses: ${stderr(e)}` };
       }
-      return { ok: true, commit: '' };
+      return { ok: true, commit: '', ...(named.integrity ? { integrity: named.integrity } : {}) };
     }
     // Tarballs into the cache, each checked against its lockfile integrity; scripts stay off.
     try {

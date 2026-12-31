@@ -24,6 +24,9 @@ export const temp = (p: string) => {
   return d;
 };
 
+/** B-651-T01: an npm cache and a data home of its own, for one install. */
+export const own = () => ({ cache: temp('nerv-f228-cache-'), dataDir: temp('nerv-f228-home-') });
+
 let server: Server;
 export let registry = '';
 let fixtures = '';
