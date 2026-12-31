@@ -1,1 +1,0 @@
-2026-12-31: drawing page docs/design/F-193-T18/cages.html and README written (state words, signs and frame forms for working, waiting, stopped, finished; Eva and Simple, dark and light). The four pictures (wide and 390 px, Eva and Simple) are not taken yet: no browser runs in a queue job. F-193-T18 stays planned for them.

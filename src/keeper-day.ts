@@ -26,7 +26,7 @@ const WORDS = {
     yours: 'For you to decide',
     more: 'and {n} more',
     repository: 'Repositories on no project list: {names}. Add them, or leave them?',
-    setting: 'Settings of no project that nobody looks at: {names}. Who looks at them, and how often?',
+    setting: 'Settings that belong to no project: {names}. Move them into one, or keep them?',
     matter: { money: 'money', taste: 'taste', risk: 'risk' } satisfies Record<Matter, string>,
   },
   it: {
@@ -39,7 +39,7 @@ const WORDS = {
     yours: 'Da decidere tu',
     more: 'e altri {n}',
     repository: 'Repository in nessun elenco di progetti: {names}. Aggiungerli o lasciarli?',
-    setting: 'Impostazioni di nessun progetto che nessuno guarda: {names}. Chi le guarda, e ogni quanto?',
+    setting: 'Impostazioni che non sono di nessun progetto: {names}. Spostarle in uno o tenerle?',
     matter: { money: 'soldi', taste: 'gusto', risk: 'rischio' } satisfies Record<Matter, string>,
   },
 } as const;
