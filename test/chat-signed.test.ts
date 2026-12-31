@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { signedChat } from '../src/actor.ts';
-import { agentConversation } from '../src/agent-name.ts';
+import { agentConversation } from '../src/chat-as.ts';
 
 // F-256-T87: nobody writes in the owner's name. A terminal of an agent carries NERV_JOB_RUN.
 const agentTerminal = { NERV_JOB_RUN: 'mark-1' };

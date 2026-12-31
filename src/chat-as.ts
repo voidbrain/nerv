@@ -1,7 +1,9 @@
 /** F-256-T87: what `nerv chat` sends, and how this computer knows its owner. */
+import { createHash } from 'node:crypto';
 import { homedir, userInfo } from 'node:os';
 import { basename } from 'node:path';
 import { signedChat } from './actor.ts';
+import { AGENT } from './agent-name.ts';
 
 /** Account names that are plain words, and nobody's name. */
 const PLAIN = new Set(['root', 'runner', 'admin', 'user', 'home', 'ubuntu', 'node', 'mac']);
@@ -28,4 +30,11 @@ export function chatToSend(
     message: signed.message,
     to: signed.actor === 'owner' ? { conversation: 'cli' } : { as: signed.actor },
   };
+}
+
+/** A name that does not fit as it is gets a mark made from the whole of it, so that no two agents share one. */
+export function agentConversation(name: string): string {
+  const plain = name.toLowerCase().replace(/[_.]/g, '-');
+  if (plain === name && name.length <= 30) return AGENT + name;
+  return `${AGENT}${plain.slice(0, 19)}-${createHash('sha256').update(name).digest('hex').slice(0, 10)}`;
 }

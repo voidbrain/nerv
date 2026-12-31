@@ -1,7 +1,7 @@
 import { parseLaneNext } from './lane-next.ts';
 import { validPage } from './comms-view.ts';
-import { agentConversation, maySign, signedText } from './agent-name.ts';
-import { ownerNames } from './chat-as.ts';
+import { maySign, signedText } from './agent-name.ts';
+import { agentConversation, ownerNames } from './chat-as.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import { ActionStillRunning, RpcFault } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';

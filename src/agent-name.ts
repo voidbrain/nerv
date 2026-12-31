@@ -2,7 +2,6 @@
  * F-256-T87: the names an agent may not sign with, and the conversation its messages have. Nobody writes in the owner's
  * name, nor in the name of one of NERV's own. Plain TypeScript.
  */
-import { createHash } from 'node:crypto';
 import { ROLES } from './keeper-roles.ts';
 
 /** NERV's own voices that are no role of the table (src/keeper-roles.ts). */
@@ -52,13 +51,7 @@ export function maySign(name: string, owners: readonly string[] = []): boolean {
 }
 
 /** An agent's messages have a conversation of their own, which no page and no terminal can name. */
-const AGENT = 'agent:';
-/** A name that does not fit as it is gets a mark made from the whole of it, so that no two agents share one. */
-export function agentConversation(name: string): string {
-  const plain = name.toLowerCase().replace(/[_.]/g, '-');
-  if (plain === name && name.length <= 30) return AGENT + name;
-  return `${AGENT}${plain.slice(0, 19)}-${createHash('sha256').update(name).digest('hex').slice(0, 10)}`;
-}
+export const AGENT = 'agent:';
 /** The agent whose conversation this is, or undefined for any other. */
 export const agentOf = (conversation: string | undefined): string | undefined =>
   conversation?.startsWith(AGENT) ? conversation.slice(AGENT.length) : undefined;
