@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 9 | 18 | 27 |
+| **This week** | 2 | 9 | 20 | 27 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 130 | 139 |
+| **Open** | 130 | 141 |
 | **Require Human 🧑** | 16 | 2 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1107.25 h agent + 27.75 h owner across 785 open steps of 122 features and 104 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1107.75 h agent + 27.75 h owner across 788 open steps of 122 features and 106 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1870,7 +1870,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-653-t01"></a>B-653-T01 — Failing test first: a wait on one pull request makes NERV ask for only that one each minute | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #3304](https://github.com/voidbrain/nerv/pull/3304) built |
 | 🟢 Small | <a id="b-653-t02"></a>B-653-T02 — A landing reads its pull requests whole only when they changed, and the stall watch knows the limit | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #3304](https://github.com/voidbrain/nerv/pull/3304) built |
-| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0 h | 0 of 2 completed | | |
+| 🟢 Small | <a id="b-653-t03"></a>B-653-T03 — A landing's wait on NERV is no longer cut after 15 seconds | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #3330](https://github.com/voidbrain/nerv/pull/3330) built |
+| 🟢 Small | **Total** | — | 0 h (0 of 3 steps recorded) | 0 h | 0 of 3 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1879,7 +1880,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-653-T01: [PR #3304](https://github.com/voidbrain/nerv/pull/3304) built · B-653-T02: [PR #3304](https://github.com/voidbrain/nerv/pull/3304) built. — |
+| PR / evidence | Steps: B-653-T01: [PR #3304](https://github.com/voidbrain/nerv/pull/3304) built · B-653-T02: [PR #3304](https://github.com/voidbrain/nerv/pull/3304) built · B-653-T03: [PR #3330](https://github.com/voidbrain/nerv/pull/3330) built. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-31 |
@@ -1922,6 +1923,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-654-T01: [PR #3307](https://github.com/voidbrain/nerv/pull/3307) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-31 |
+| Verification | Pending |
+| Reviewed | 2026-12-31 |
+
+</details>
+
+---
+
+### <a id="b-660"></a>[🐞 B-660](#top)
+
+**The locked-down tools process no longer starts**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-660-T01 — What the tools process loads of NERV is in src/ again, and a test on every pull request holds it (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Since 6adaa069a (F-256-T86, 31 December) NERV's core imports tools/check-step-decisions.mjs. The tools process runs in EVA-03, which may read src/ and node_modules/ alone, so it ends at its start with ERR_MODULE_NOT_FOUND. The native-macos run on main was red on ee282c9e5 and 778c23fbe; it runs after a merge, so no pull request was stopped. |
+| **Reproduce** | On a Mac: node --test test/eva-runner.test.ts. |
+| **Check** | The tools process starts in EVA-03, and an import from outside src/ is refused in a pull request. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-660-t01"></a>B-660-T01 — What the tools process loads of NERV is in src/ again, and a test on every pull request holds it | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3333](https://github.com/voidbrain/nerv/pull/3333) built |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-660.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-660-T01: [PR #3333](https://github.com/voidbrain/nerv/pull/3333) built. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-31 |
@@ -6907,6 +6949,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-30 |
 | Verification | Pending |
 | Reviewed | 2026-12-30 |
+
+</details>
+
+---
+
+### <a id="b-659"></a>[🐞 B-659](#top)
+
+**After a sign-in is revoked from elsewhere, a page once did not ask again within 20 seconds**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-659-T01 — Find why the page did not ask for a new sign-in: a slow machine, or a revoke it can miss; failing test first when it can (Planned).
+
+| | |
+|---|---|
+| **Issue** | On #3330 the browser test 'the token pasted in a page: Revoke from elsewhere ends that tab' (test/browser-sign-in.browser.mjs) was red once: 20 seconds after the revoke the page still showed what it showed before, not the sign-in box. The same test passed 3 of 3 on a Mac with the same code. Not known: whether the machine was slow, or the page can miss a revoke until its next request, which would leave a revoked browser with what it shows for longer than it should. |
+| **Reproduce** | The test, with the page's requests held or slowed; job 164120016469 of nerv. |
+| **Check** | A revoked browser shows the sign-in box within a named time, also when the page asks nothing by itself. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-659-t01"></a>B-659-T01 — Find why the page did not ask for a new sign-in: a slow machine, or a revoke it can miss; failing test first when it can | — | 0 h | 0.5 h | Planned | ci-and-tests | [PR #3330](https://github.com/voidbrain/nerv/pull/3330) recorded; not repaired here |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-659.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-659-T01: [PR #3330](https://github.com/voidbrain/nerv/pull/3330) recorded; not repaired here. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-31 |
+| Verification | Pending |
+| Reviewed | 2026-12-31 |
 
 </details>
 
