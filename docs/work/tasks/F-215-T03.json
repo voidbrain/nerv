@@ -51,5 +51,8 @@
       "kind": "distinct",
       "why": "F-130-T32 draws the bases topology; this shows each host's usage"
     }
+  ],
+  "externalMet": [
+    "bricks:F-057-T02"
   ]
 }
