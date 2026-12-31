@@ -362,6 +362,39 @@ test('F-256-T18: the look after an update reads the pages: every project with it
   ]);
 });
 
+test('F-256-T72: bases or open things that cannot be read stop no update, and it is said after it', async () => {
+  const s = setup();
+  try {
+    const broken = units.besideNerv(async () => {
+      throw new Error('HTTP 503');
+    }, s.store.db);
+    const before = await broken.now();
+    assert.ok(before.kept, 'what could be read is kept');
+    assert.equal(before.bases, undefined, 'not read is not "no other base"');
+    assert.match((await broken.also({ ...BEFORE, ...before })).join(' '), /not read before the update: HTTP 503/);
+
+    const closed = new Store(':memory:');
+    const lost = units.besideNerv(async () => [], closed.db);
+    closed.close();
+    const unread = await lost.now();
+    assert.deepEqual([unread.bases, unread.kept], [{}, undefined]);
+    assert.match((await lost.also({ ...BEFORE, bases: {}, kept: { reminders: ['1'] } })).join(' '), /cannot be read/);
+
+    // A look that throws leaves no run open for ever.
+    s.unit.also = async () => {
+      throw new Error('invented');
+    };
+    await s.start();
+    s.now.runs = B;
+    await s.round('01:50');
+    await s.round('02:20');
+    assert.equal(s.row('02:21').last?.state, 'done');
+    assert.match(s.notices.at(-1)!, /invented/);
+  } finally {
+    s.close();
+  }
+});
+
 /** NERV's update looked at with the real look at the other bases, on an invented list of bases. */
 async function withBases() {
   const s = setup();
@@ -390,11 +423,14 @@ test('F-256-T72: a second base that did not come back is named, and the version 
     await s.round('02:05');
     assert.equal(s.row('02:06').last?.state, 'looking', 'a base takes its time too');
     await s.round('02:20');
-    assert.equal(s.row('02:21').last?.state, 'failed');
+    assert.equal(s.row('02:21').last?.state, 'done', 'this base runs the version well');
+    assert.equal(s.row('02:21').last?.why, 'NERV-02 did not come back after the update.', 'the page keeps it');
+    assert.equal(s.notices.at(-1), 'important: Oven runs bbbbbbbbb. NERV-02 did not come back after the update.');
     assert.equal(
-      s.notices.at(-1),
-      'important: The update of Oven to bbbbbbbbb did not work: NERV-02 did not come back after the update.',
+      inItalian('Oven runs bbbbbbbbb. NERV-02 did not come back after the update.'),
+      'Oven ora è alla versione bbbbbbbbb. NERV-02 non è tornata dopo l’aggiornamento.',
     );
+    assert.equal(s.updater.triedBadly('oven', B), false, 'a good version is never refused for another base');
     assert.deepEqual(s.asked, ['update b'], 'going back here brings no other base back');
   } finally {
     s.close();
