@@ -26,7 +26,7 @@ import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type 
 import { nextUp } from './planner.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
-import { checkSkip } from './keeper-answer.ts';
+import { checkStepNote } from './queue-step-note.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -1536,12 +1536,7 @@ export class QueueStore {
     if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in ${queueName(queue)}'s batch.`);
     if (!QUEUE_STEP_STATES.includes(state)) throw new Error('state is open, done or skipped.');
     if (pr !== null && (!Number.isSafeInteger(pr) || pr < 1)) throw new Error('pr is a positive whole number.');
-    if (note !== null && (typeof note !== 'string' || note.length > 500))
-      throw new Error('A note is up to 500 characters.');
-    // F-185-T08: a newline would forge lines in the batch text other agents read back.
-    if (note !== null && /[\u0000-\u001f\u007f]/.test(note))
-      throw new Error('A note is one line, with no control characters.');
-    if (state === 'skipped') checkSkip(note);
+    checkStepNote(state, note);
     this.db
       .prepare(
         'UPDATE queue_steps SET state = ?, pr = ?, note = ?, updated = ? WHERE queue = ? AND batch = ? AND step = ?',
