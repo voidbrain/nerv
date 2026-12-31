@@ -19,7 +19,8 @@
   "resources": [
     "src/print-job.ts",
     "src/slicer.ts",
-    "test/**"
+    "test/print-misc.test.ts",
+    "test/print-file-hash.test.ts"
   ],
   "capabilities": [
     "typescript",
