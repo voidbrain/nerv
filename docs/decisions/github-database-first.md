@@ -18,7 +18,7 @@ Recorded from 10:52 for seven minutes, with two landings and the queues at work:
 | The stall watch (`src/stall-watch.ts`) | all open pull requests of each project with their checks, every 5 minutes; it did not know the limit before B-653 | 50 |
 | All others | the lander's tool, merges, agents, sessions | about 75 |
 
-The count of waiting checks (`src/github-busy.ts`, 13 points each time) and the landing page (`src/pr-rows.ts`, 1 for each pull request, 31 for a list) ask only while somebody looks at them.
+Not in those seven minutes: the count of waiting checks (`src/github-busy.ts`, 13 points, asked before a queue starts a step, at most every 3 minutes) and the landing page (`src/pr-rows.ts`, 1 point for each pull request, 31 for a list, while somebody looks at it).
 
 GitHub was seen to answer from two counts that renew at different times, so one number read by hand proves little.
 
@@ -46,6 +46,8 @@ Each row says when it was read. Who asks says how old it may be.
 | A page or a count for the owner | 5 minutes; the page says the time when it is older |
 | A lander that waits for checks | 1 minute, only for its own pull requests |
 | **Before a queue starts a step, before a merge, before a branch or a pull request is closed, before a step is closed** | **never from the copy: GitHub itself, at that moment** |
+
+The lander can ask NERV just before each merge, but that question is not switched on yet: F-191-T26 has the order. Until then the look at the verdicts while a landing runs is the last one, and F-280-T04 must not make it slower.
 
 When the row is too old, the reader asks once, and everybody who wants the same thing gets that one answer.
 

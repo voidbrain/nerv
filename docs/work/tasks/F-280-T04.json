@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "The landing page, the count of open pull requests, the count of waiting checks, the reviewer's list, the list of the landings, the look at the verdicts and the stall watch read the table, each with its age from the design; a page says the time when it is older",
-    "A merge, a close, the closing of a step and the start of a step by a queue still ask GitHub itself at that moment: a test shows that an old row never lands or starts anything",
+    "A merge, a close, the closing of a step and the start of a step by a queue still ask GitHub itself at that moment: a test shows that an old row never lands or starts anything. The look at the verdicts while a landing runs sees a verdict taken back within 30 seconds, as today, unless F-191-T26 is closed",
     "Failing test first; the points of a round before and after stand in the step",
     "The design is docs/decisions/github-database-first.md"
   ],

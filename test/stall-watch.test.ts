@@ -720,50 +720,6 @@ describe('readStallInput (F-191-T01)', () => {
     }
   });
 
-  it("B-653: while GitHub's limit is short no pull request is asked for, and a refusal ends the round", async () => {
-    const store = new Store(':memory:');
-    try {
-      const asked: string[] = [];
-      const two: Partial<StallSources> = {
-        allowlist: () => ['alpha', 'beta'],
-        log: () => {},
-      };
-      const read = (over: Partial<StallSources>) =>
-        readStallInput(sources(store, { ...two, ...over }), new Date(), 'UTC');
-      const green = async (repo: string) => {
-        asked.push(repo);
-        return [3];
-      };
-      const short = await read({ green, spare: async () => false });
-      assert.deepEqual(
-        [...(short.green ?? [])],
-        [
-          ['alpha', null],
-          ['beta', null],
-        ],
-        'unread, so its notices stay',
-      );
-      assert.equal(asked.length, 0);
-      const refused = await read({
-        spare: async () => true,
-        green: async (repo) => {
-          asked.push(repo);
-          throw Object.assign(new Error('Command failed'), { stderr: 'GraphQL: API rate limit already exceeded' });
-        },
-      });
-      assert.deepEqual(asked, ['alpha'], 'the next one would be refused as well');
-      assert.deepEqual(
-        [...(refused.green ?? [])],
-        [
-          ['alpha', null],
-          ['beta', null],
-        ],
-      );
-    } finally {
-      store.close();
-    }
-  });
-
   it('a source that fails is unread, never an empty answer', async () => {
     const store = new Store(':memory:');
     try {

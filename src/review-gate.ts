@@ -64,16 +64,9 @@ export interface ReviewGateDeps {
 export class ReviewGate {
   private readonly deps: ReviewGateDeps;
   private readonly reads: ReviewReads;
-  /** What a running lander watches (src/lander.ts), read whole only when it changed. */
-  readonly watched: VerdictLook;
   constructor(deps: ReviewGateDeps) {
     this.deps = deps;
     this.reads = new ReviewReads(deps.gh);
-    this.watched = new VerdictLook({
-      gh: deps.gh,
-      mayLand: (repo, pr) => this.mayLand(repo, pr),
-      reviews: (repo, pr) => deps.reviews().of(repo, pr),
-    });
   }
 
   /**
@@ -121,6 +114,16 @@ export class ReviewGate {
       missingReview(own, rows.at(-1), this.deps.now?.() ?? new Date()),
       own?.state === 'changes' ? 'CHANGES' : 'NONE',
     );
+  }
+
+  /** B-653: what one run of a lander watches meanwhile, read whole only when something changed. */
+  watch(): (repo: string, pr: number) => Promise<MayLand> {
+    const look = new VerdictLook({
+      gh: this.deps.gh,
+      mayLand: (repo, pr) => this.mayLand(repo, pr),
+      reviews: (repo, pr) => this.deps.reviews().of(repo, pr),
+    });
+    return (repo, pr) => look.read(repo, pr);
   }
 
   /** Each with the commit that was judged, one after the other: a yes is for the commit that was asked. */

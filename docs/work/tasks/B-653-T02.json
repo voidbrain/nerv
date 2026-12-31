@@ -6,8 +6,8 @@
   "goal": "A landing never uses up the limit of everybody",
   "status": "implemented",
   "acceptance": [
-    "The look at the verdicts asks over REST whether a pull request changed and reads it whole only then, when a review of NERV itself changed, and every five minutes; the gate just before the merge reads GitHub each time, as before. Test: test/verdict-look.test.ts",
-    "While the limit is short, or once GitHub refused, the stall watch asks nothing and keeps its notices. Test: test/stall-watch.test.ts",
+    "While a landing runs, the look at the verdicts asks over REST whether a pull request or one of its comments changed and reads it whole only then, when a review of NERV itself changed, and every five minutes; the start of a landing reads it whole each time, as before. Tests: test/verdict-look.test.ts, test/lander-watch.test.ts",
+    "While the limit is short, or once GitHub refused, the stall watch asks nothing and keeps its notices. Test: test/stall-watch-limit.test.ts",
     "2026-12-31, implemented. It closes when a recording on the installed NERV, while a landing runs, shows the calls gone. Left: CI"
   ],
   "dependsOn": [],
@@ -15,9 +15,11 @@
     "src/verdict-look.ts",
     "src/review-gate.ts",
     "src/store.ts",
+    "src/lander.ts",
     "src/stall-watch.ts",
     "test/verdict-look.test.ts",
-    "test/stall-watch.test.ts"
+    "test/lander-watch.test.ts",
+    "test/stall-watch-limit.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
