@@ -137,7 +137,8 @@ describe('F-256-T85 the brief of an agent outside the queues comes from a step',
         execFile(
           process.execPath,
           ['src/cli.ts', 'agent', 'brief', ...args],
-          { env: { ...process.env, HOME: user, NERV_HOME: home, NERV_PORT: '9' } },
+          // On Windows the home folder is USERPROFILE.
+          { env: { ...process.env, HOME: user, USERPROFILE: user, NERV_HOME: home, NERV_PORT: '9' } },
           (error, stdout, stderr) => done({ status: error ? 1 : 0, stdout, stderr }),
         ),
       );
