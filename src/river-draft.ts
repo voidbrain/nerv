@@ -17,7 +17,7 @@ export function draftBands(
   const used = [...(options.limits ?? [])]
     .filter(([q, left]) => left === 0 && q <= options.queues && !held.has(q) && !plan.some((b) => b.queue === q))
     .map(([q]) => q);
-  if (!used.length) return past;
+  if (!used.length) return once(past);
   const now = plan.filter((b) => b.round === 1).flatMap((b) => [...b.steps, ...(b.draft ?? [])].map((s) => s.id));
   const next = riverPlan(nodes, {
     ...options,
@@ -28,8 +28,24 @@ export function draftBands(
     const draft = used.includes(b.queue) ? b.steps.filter((s) => !s.done && !s.skipped) : [];
     return draft.length ? [draftBand(b, draft, b.number, 0)] : [];
   });
-  return [...past, ...next];
+  return once([...past, ...next]);
 }
+
+/** A step stands in the first draft that holds it only. */
+function once(bands: RiverPlanBatch[]): RiverPlanBatch[] {
+  const seen = new Set<string>();
+  return bands.flatMap((b) => {
+    const draft = (b.draft ?? []).filter((s) => !seen.has(s.id));
+    draft.forEach((s) => seen.add(s.id));
+    return draft.length ? [{ ...b, draft }] : [];
+  });
+}
+
+/** The drafts whose queue has a Save line to press: a draft asks for a Save, so none is drawn without one. */
+export const draftsOffered = (
+  bands: readonly RiverPlanBatch[],
+  lines: readonly { save: readonly { queue: number }[] }[],
+): RiverPlanBatch[] => bands.filter((b) => lines.some((l) => l.save.some((s) => s.queue === b.queue)));
 
 const draftBand = (
   b: RiverPlanBatch,
