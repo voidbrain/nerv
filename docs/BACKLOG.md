@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 9 | 20 | 27 |
+| **This week** | 2 | 9 | 22 | 27 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 130 | 141 |
+| **Open** | 130 | 143 |
 | **Require Human 🧑** | 16 | 2 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1107.75 h agent + 27.75 h owner across 787 open steps of 122 features and 106 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1107.75 h agent + 27.75 h owner across 789 open steps of 122 features and 108 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2945,14 +2945,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|
 | **Issue** | On #3308 the job browser-extended-4 was red though all 16 tests of its group browser-workshop-af passed: it took 153 seconds, and a group fails past 150, half of its budget (B-350). The same group took 128 to 150 seconds on three other pull requests of that day, so a slower machine of GitHub is enough. |
 | **Reproduce** | The report of that run (2026-12-31, evaluation-evidence-browser-extended-4): browser-workshop-af 152721 ms, no failed test. Others close to it in the same run: d 148, e 143, a 141. |
-| **Check** | No group is above 80 % of the 150 seconds in a usual run, and a run in which only the machine was slow does not turn red. |
+| **Check** | No group is above 120 seconds in a usual run, and a run in which only the machine was slow does not turn red. |
 
 **Steps**
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-658-t01"></a>B-658-T01 — The longest test of the slowest browser group moves to the emptiest one | — | 0 h | 0 h | Implemented; verification pending | rules-enforced | [PR #3313](https://github.com/voidbrain/nerv/pull/3313) one test moves to another group |
-| 🟡 Medium | <a id="b-658-t02"></a>B-658-T02 — A slow machine warns, and only a group that really grew fails | — | 0 h | 1.5 h | Planned | rules-enforced | — |
+| 🟡 Medium | <a id="b-658-t02"></a>B-658-T02 — A slow machine warns, and only a group that really grew fails | — | 0 h | 1.5 h | Planned | rules-enforced | [PR #3308](https://github.com/voidbrain/nerv/pull/3308) a slow machine warns; the script is still to come; [PR #3350](https://github.com/voidbrain/nerv/pull/3350) taken out of #3308 |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | |
 
 <details>
@@ -2962,7 +2962,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-658-T01: [PR #3313](https://github.com/voidbrain/nerv/pull/3313) one test moves to another group. — |
+| PR / evidence | Steps: B-658-T01: [PR #3313](https://github.com/voidbrain/nerv/pull/3313) one test moves to another group · B-658-T02: [PR #3308](https://github.com/voidbrain/nerv/pull/3308) a slow machine warns; the script is still to come; [PR #3350](https://github.com/voidbrain/nerv/pull/3350) taken out of #3308. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-31 |
@@ -6961,6 +6961,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-656"></a>[🐞 B-656](#top)
+
+**The test of the Files window at phone width sometimes measures the page before its windows stand in tabs**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-656-T01 — At phone width the tests wait until the windows stand in tabs (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | test/file-upload.browser.mjs failed once in CI (#3292, 2026-12-31, browser-extended-3, line 342): axe could not decide the colour of 16 names "overlapped by another element". The same code had passed an hour before. |
+| **Reproduce** | After the change to 390 px, read the page at once: the windows still float over it (`.bx-wl-over-page`), and the only tab in `nerv-terminals-panel` is the file viewer's own Page tab. The test takes it for the tab of the Files window and measures: 18 names undecided. At the next look the windows stand in tabs, and none is undecided. |
+| **Check** | The test waits until no window floats over the page; both languages green in CI. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-656-t01"></a>B-656-T01 — At phone width the tests wait until the windows stand in tabs | — | 0 h | 0 h | Implemented; verification pending | rules-enforced | [PR #3308](https://github.com/voidbrain/nerv/pull/3308) the second group of 31 December; [PR #3350](https://github.com/voidbrain/nerv/pull/3350) taken out of #3308 |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-656.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-656-T01: [PR #3308](https://github.com/voidbrain/nerv/pull/3308) the second group of 31 December; [PR #3350](https://github.com/voidbrain/nerv/pull/3350) taken out of #3308. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-31 |
+| Verification | Pending |
+| Reviewed | 2026-12-31 |
+
+</details>
+
+---
+
 ### <a id="b-659"></a>[🐞 B-659](#top)
 
 **After a sign-in is revoked from elsewhere, a page once did not ask again within 20 seconds**
@@ -6992,6 +7033,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-659-T01: [PR #3330](https://github.com/voidbrain/nerv/pull/3330) recorded; not repaired here. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-31 |
+| Verification | Pending |
+| Reviewed | 2026-12-31 |
+
+</details>
+
+---
+
+### <a id="b-662"></a>[🐞 B-662](#top)
+
+**Two tests fail when two things that happen together end in the other order**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-662-T01 — Two tests wait for what they check instead of one lucky order (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Both red once on #3308 on 2026-12-31, on code it does not touch. test/apps-page.browser.mjs expected two Stop requests, sent together, to arrive in the order of the taps. test/push-opened.test.ts counted the kept receipts the moment NERV had recorded one, before the page had its answer and dropped it. |
+| **Reproduce** | Seen on GitHub only: browser-extended-5 and windows-3 of a4a9e6403. |
+| **Check** | Both tests pass in either order, and still fail when a second tap is sent or a receipt is kept. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-662-t01"></a>B-662-T01 — Two tests wait for what they check instead of one lucky order | — | 0 h | 0 h | Implemented; verification pending | rules-enforced | [PR #3308](https://github.com/voidbrain/nerv/pull/3308) built; [PR #3350](https://github.com/voidbrain/nerv/pull/3350) taken out of #3308 |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-662.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-662-T01: [PR #3308](https://github.com/voidbrain/nerv/pull/3308) built; [PR #3350](https://github.com/voidbrain/nerv/pull/3350) taken out of #3308. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-31 |
