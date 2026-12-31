@@ -44,7 +44,8 @@ function setup(request = REQUEST) {
         ? { testPassed: false, testSummary: request, tokens: 1, costUsd: 0 }
         : { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 },
     installPackage: async (input) => {
-      installs.push(input);
+      // B-651-T01: the look before the card is a dry run, which installs nothing.
+      if (!input.dryRun) installs.push(input);
       return { ok: true, commit };
     },
     hider: (sortieId) => store.ledger.hider(sortieId),

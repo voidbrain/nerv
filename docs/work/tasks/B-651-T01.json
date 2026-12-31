@@ -4,14 +4,15 @@
   "parent": "B-651",
   "title": "Failing test first: a package card is sent only when the install can work",
   "goal": "The owner never approves an install that must fail",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Eight of eight installs approved on 2026-12-30 failed after the approval: six because another package of the project is named by a file or an address, two because the new version needs another version of its own dependency",
     "What can be known without installing is looked at before the card: a request that must fail goes back to the job with its reason, and no card is sent",
     "A package that is already in the lockfile by a file or an address, unchanged and with the same checksum, does not stop the install of another one. A new or changed one is refused as today",
     "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
     "Failing tests first, committed first: each of the eight cases, with invented packages, and a package that comes from an address and was changed",
-    "2026-12-30, split: the change of a package's own dependencies is B-651-T06"
+    "2026-12-30, split: the change of a package's own dependencies is B-651-T06",
+    "2026-12-31, a card is sent only after a dry run of the install finds no refusal; an unchanged file or address package no longer stops another one (tests run in CI: the job sandbox cannot run npm pack or git init)"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,11 +35,16 @@
     "estimate": "2.5 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "agentHours": 0,
     "baselineAgentHours": 5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3216,
+      "note": "opened by NERV from coding/b-651-t01-ba2fab16"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

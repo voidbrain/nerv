@@ -1,177 +1,32 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { after, afterEach, before, describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingJobEnd } from '../src/coding-job-runner.ts';
 import { installApprovedPackage } from '../src/package-install.ts';
 import { gatePackage, knownPackages } from '../src/package-request.ts';
 import { Store } from '../src/store.ts';
 import { card } from '../src/telegram.ts';
+import {
+  entry,
+  git,
+  integrity,
+  jobRepo,
+  lockOf,
+  noMarkers,
+  otherRepo,
+  registry,
+  requests,
+  skip,
+  temp,
+  worktree,
+} from './package-install-fixture.ts';
 
-/**
- * F-228-T04: a real npm against a registry on loopback. Every fixture package has install scripts that write a marker:
- * the marker must never appear. Windows runs npm through a shell; coding jobs run on macOS and Linux.
- */
-const skip = process.platform === 'win32';
-
-const dirs: string[] = [];
 const stores: Store[] = [];
 afterEach(() => {
   for (const s of stores.splice(0)) s.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
-const temp = (p: string) => {
-  const d = mkdtempSync(join(tmpdir(), p));
-  dirs.push(d);
-  return d;
-};
-
-let server: Server;
-let registry = '';
-let fixtures = '';
-const marker = (name: string) => join(fixtures, `ran-${name}`);
-const tarballs = new Map<string, Buffer>();
-const packuments = new Map<string, object>();
-const integrity = new Map<string, string>();
-/** Every path the loopback registry was asked for. */
-const requests: string[] = [];
-
-function addPackage(name: string, version: string, dependencies: Record<string, string> = {}) {
-  const dir = join(fixtures, `${name}-${version}`);
-  mkdirSync(dir, { recursive: true });
-  const write = `node -e "require('fs').writeFileSync(${JSON.stringify(marker(name))},'ran')"`;
-  const scripts = { preinstall: write, install: write, postinstall: write };
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, dependencies, scripts }));
-  writeFileSync(join(dir, 'index.js'), 'module.exports = 1;\n');
-  const file = execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', fixtures], {
-    cwd: dir,
-    encoding: 'utf8',
-  }).trim();
-  const tgz = readFileSync(join(fixtures, file));
-  const url = `${registry}/${name}/-/${name}-${version}.tgz`;
-  tarballs.set(new URL(url).pathname, tgz);
-  const sri = 'sha512-' + createHash('sha512').update(tgz).digest('base64');
-  integrity.set(`${name}@${version}`, sri);
-  const dist = { tarball: url, integrity: sri, shasum: createHash('sha1').update(tgz).digest('hex') };
-  const before = packuments.get(`/${name}`) as { versions: object } | undefined;
-  packuments.set(`/${name}`, {
-    name,
-    'dist-tags': { latest: version },
-    versions: { ...before?.versions, [version]: { name, version, dependencies, scripts, dist } },
-  });
-}
-
-before(async () => {
-  if (skip) return;
-  fixtures = mkdtempSync(join(tmpdir(), 'nerv-f228-registry-'));
-  server = createServer((req, res) => {
-    const path = decodeURIComponent((req.url ?? '').split('?')[0]!);
-    requests.push(path);
-    const tgz = tarballs.get(path);
-    const doc = packuments.get(path);
-    if (tgz) res.writeHead(200, { 'content-type': 'application/octet-stream' }).end(tgz);
-    else if (doc) res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(doc));
-    else res.writeHead(404).end('{}');
-  });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  registry = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  addPackage('tiny-util', '1.0.0');
-  addPackage('tiny-date', '1.2.3', { 'tiny-util': '1.0.0' });
-  addPackage('stranger', '1.0.0', { 'tiny-util': '1.0.0' });
-  // B-640-T02: newer versions; 2.0.0 also needs a newer tiny-util.
-  addPackage('tiny-util', '2.0.0');
-  addPackage('tiny-date', '1.0.0', { 'tiny-util': '1.0.0' });
-  addPackage('tiny-date', '1.3.0', { 'tiny-util': '1.0.0' });
-  addPackage('tiny-date', '2.0.0', { 'tiny-util': '2.0.0' });
-});
-after(() => {
-  server?.close();
-  if (fixtures) rmSync(fixtures, { recursive: true, force: true });
-});
-
-const entry = (name: string, version: string, sri = integrity.get(`${name}@${version}`)!) => ({
-  [`node_modules/${name}`]: { version, resolved: `${registry}/${name}/-/${name}-${version}.tgz`, integrity: sri },
-});
-const lockOf = (name: string, packages: Record<string, object> = {}, root: object = {}) =>
-  JSON.stringify(
-    {
-      name,
-      version: '1.0.0',
-      lockfileVersion: 3,
-      requires: true,
-      packages: { '': { name, version: '1.0.0', ...root }, ...packages },
-    },
-    null,
-    2,
-  ) + '\n';
-
-const git = (repo: string, ...args: string[]) =>
-  execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
-    encoding: 'utf8',
-  }).trim();
-
-/** The job's repository and its worktree on coding/<id>, the way a coding job leaves it. */
-function jobRepo(pkg: object = {}, lock = lockOf('sample', {}, { hasInstallScript: true })) {
-  const root = temp('nerv-f228-job-');
-  const repo = join(root, 'sample');
-  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
-  // The owner's repository has an identity; a CI runner has no global one for NERV's own commit to fall back on.
-  execFileSync('git', ['-C', repo, 'config', 'user.email', 't@example.invalid']);
-  execFileSync('git', ['-C', repo, 'config', 'user.name', 't']);
-  const scripts = {
-    postinstall: `node -e "require('fs').writeFileSync(${JSON.stringify(marker('root'))},'ran')"`,
-    prepare: `node -e "require('fs').writeFileSync(${JSON.stringify(marker('root'))},'ran')"`,
-  };
-  writeFileSync(
-    join(repo, 'package.json'),
-    JSON.stringify({ name: 'sample', version: '1.0.0', scripts, ...pkg }, null, 2) + '\n',
-  );
-  writeFileSync(join(repo, 'package-lock.json'), lock);
-  writeFileSync(join(repo, 'a.txt'), '1\n');
-  git(repo, 'add', '.');
-  git(repo, 'commit', '-qm', 'init');
-  withOrigin(repo);
-  return { root, repo };
-}
-
-/** A bare origin holding main: what landed, the base NERV checks the branch against. */
-function withOrigin(repo: string) {
-  const bare = `${repo}-origin.git`;
-  execFileSync('git', ['init', '-q', '--bare', bare]);
-  git(repo, 'remote', 'add', 'origin', bare);
-  git(repo, 'push', '-q', 'origin', 'main');
-}
-
-function otherRepo(root: string, lock: string) {
-  const repo = join(root, 'other');
-  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
-  // The owner's repository has an identity; a CI runner has no global one for NERV's own commit to fall back on.
-  execFileSync('git', ['-C', repo, 'config', 'user.email', 't@example.invalid']);
-  execFileSync('git', ['-C', repo, 'config', 'user.name', 't']);
-  writeFileSync(join(repo, 'package-lock.json'), lock);
-  git(repo, 'add', '.');
-  git(repo, 'commit', '-qm', 'init');
-  withOrigin(repo);
-  return repo;
-}
-
-function worktree(repo: string, root: string, id = 'f-001-t01-abcd') {
-  const wt = join(root, 'sample.worktrees', `job-${id}`);
-  git(repo, 'worktree', 'add', '-q', '-b', `coding/${id}`, wt, 'main');
-  // B-392: a job's HEAD is detached at its branch, as runCodingJobInWorktree leaves it. B-452-T03: after a run, so in
-  // the registered admin folder, with no run folder.
-  git(wt, 'checkout', '-q', '--detach');
-  return { wt, branch: `coding/${id}` };
-}
-
-const noMarkers = () => {
-  for (const n of ['root', 'tiny-date', 'tiny-util', 'stranger'])
-    assert.ok(!existsSync(marker(n)), `${n} ran a script`);
-};
 
 describe('F-228-T04 install outside the sandbox', { skip }, () => {
   it('installs an approved package with --ignore-scripts and commits only package.json and the lockfile', async () => {
@@ -977,5 +832,118 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     assert.match(JSON.stringify(out), /differs from main/);
     assert.equal(git(h.repo, 'rev-list', '--count', `main..coding/${jobId}`), '0');
     assert.equal(h.jobs.list().length, 1);
+  });
+
+  // B-651-T01: eight of eight installs the owner approved on 2026-12-30 failed after the approval, for reasons that
+  // were known before the card.
+  describe('B-651-T01 a card only when the install can work', () => {
+    const SRI = 'sha512-' + 'a'.repeat(86) + '==';
+    const HEX = 'b'.repeat(40);
+    /** Six ways a project names another package by a file or an address: the spec, and what its lockfile holds. */
+    const named: [string, string, () => Record<string, object>][] = [
+      [
+        'file:../unit-a',
+        'unit-a',
+        () => ({
+          'node_modules/unit-a': { resolved: '../unit-a', link: true },
+          '../unit-a': { name: 'unit-a', version: '1.0.0' },
+        }),
+      ],
+      [
+        'https://example.invalid/unit-c.tgz',
+        'unit-c',
+        () => ({
+          'node_modules/unit-c': { version: '1.0.0', resolved: 'https://example.invalid/unit-c.tgz', integrity: SRI },
+        }),
+      ],
+      [
+        `git+ssh://git@example.invalid/unit-d.git#${HEX}`,
+        'unit-d',
+        () => ({
+          'node_modules/unit-d': { version: '1.0.0', resolved: `git+ssh://git@example.invalid/unit-d.git#${HEX}` },
+        }),
+      ],
+      [
+        'github:example/unit-e',
+        'unit-e',
+        () => ({
+          'node_modules/unit-e': { version: '1.0.0', resolved: `git+ssh://git@github.com/example/unit-e.git#${HEX}` },
+        }),
+      ],
+      [
+        `git+https://example.invalid/unit-f.git#${HEX}`,
+        'unit-f',
+        () => ({
+          'node_modules/unit-f': { version: '1.0.0', resolved: `git+https://example.invalid/unit-f.git#${HEX}` },
+        }),
+      ],
+      [
+        'npm:tiny-util@1.0.0',
+        'unit-g',
+        () => ({
+          'node_modules/unit-g': { ...entry('tiny-util', '1.0.0')['node_modules/tiny-util'], name: 'tiny-util' },
+        }),
+      ],
+    ];
+    const withNamed = (spec: string, name: string, locked: Record<string, object>) =>
+      jobRepo({ dependencies: { [name]: spec } }, lockOf('sample', locked, { dependencies: { [name]: spec } }));
+    const known = () =>
+      knownPackages([lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') })]);
+
+    for (const [spec, name, locked] of named)
+      it(`installs another package beside one named by ${spec.split(/[:#]/)[0]}, unchanged`, async () => {
+        const r = withNamed(spec, name, locked());
+        const w = worktree(r.repo, r.root);
+        const out = await install(r, w, '1.2.3', undefined, known());
+        assert.equal(out.ok, true, JSON.stringify(out));
+        noMarkers();
+        const now = JSON.parse(git(r.repo, 'show', `${w.branch}:package.json`));
+        assert.deepEqual(now.dependencies, { [name]: spec, 'tiny-date': '1.2.3' });
+      });
+
+    it('still refuses one named by an address that the job added or changed', async () => {
+      const r = withNamed(named[1]![0], 'unit-c', named[1]![2]());
+      for (const edit of [
+        (pkg: Json) => (pkg.dependencies['unit-c'] = 'https://example.invalid/other.tgz'),
+        (pkg: Json) => (pkg.dependencies['unit-h'] = 'file:../unit-h'),
+      ]) {
+        const w = worktree(r.repo, r.root, `f-${Math.random().toString(16).slice(2, 8)}`);
+        change(w.wt, edit);
+        git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+        requests.length = 0;
+        assert.match(JSON.stringify(await install(r, w, '1.2.3', undefined, known())), /registry version/);
+        assert.deepEqual(requests, []);
+      }
+      // The same address with another checksum in the lockfile.
+      const w = worktree(r.repo, r.root, 'f-0c0c0c');
+      change(
+        w.wt,
+        (_pkg, lock) => (lock.packages['node_modules/unit-c'].integrity = 'sha512-' + 'c'.repeat(86) + '=='),
+      );
+      git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+      assert.match(JSON.stringify(await install(r, w, '1.2.3', undefined, known())), /does not come from/);
+    });
+
+    // Two of the eight: the new version needs another version of its own dependency.
+    for (const list of ['dependencies', 'devDependencies'] as const)
+      it(`makes no card for a version that moves its own dependency, in ${list}`, async () => {
+        const h = upgrade('2.0.0', { list });
+        const jobId = await h.run();
+        assert.equal(h.waiting(), undefined, h.inbox.join('\n'));
+        assert.match(h.inbox.join('\n'), /beyond the named package/);
+        assert.equal(h.jobs.list().length, 1);
+        assert.equal(git(h.repo, 'rev-list', '--count', `main..coding/${jobId}`), '0');
+      });
+
+    it('makes no card when the job changed an address in package.json', async () => {
+      const h = upgrade('1.3.0', {
+        edit: (pkg) => {
+          pkg.dependencies['unit-h'] = 'file:../unit-h';
+        },
+      });
+      await h.run();
+      assert.equal(h.waiting(), undefined, h.inbox.join('\n'));
+      assert.match(h.inbox.join('\n'), /registry version/);
+    });
   });
 });

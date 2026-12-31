@@ -43,6 +43,11 @@ export interface InstallInput {
   registry?: string;
   /** npm's cache folder (default the owner's, which `npm ci --offline` in the job reads). */
   cache?: string;
+  /**
+   * B-651-T01: everything that can be known without installing, for the card: the same reading and the same npm
+   * resolution in a folder of its own, then nothing is fetched, written or committed (`commit` is empty).
+   */
+  dryRun?: true;
 }
 
 const run = promisify(execFile);
@@ -94,22 +99,71 @@ function workspacePatterns(value: unknown): RegExp[] | undefined {
   return out;
 }
 
-/** The first dependency, in the lists or anywhere in `overrides`, that npm would fetch from somewhere else. */
-function foreignSpec(pkg: Record<string, unknown>): string | undefined {
-  const walk = (value: unknown, at: string): string | undefined => {
-    if (typeof value === 'string') return REGISTRY_SPEC.test(value) ? undefined : `${at} by "${value}"`;
+/**
+ * The first dependency, in the lists or anywhere in `overrides`, that npm would fetch from somewhere else. B-651-T01:
+ * one that landed on the default branch exactly so (`landed`: its package.json) is not new, and does not stop another
+ * package; its lockfile entry must be as it landed too (`checkLock`).
+ */
+function foreignSpec(pkg: Record<string, unknown>, landed?: Record<string, unknown>): string | undefined {
+  const walk = (value: unknown, at: string, was: unknown): string | undefined => {
+    if (typeof value === 'string')
+      return REGISTRY_SPEC.test(value) || value === was ? undefined : `${at} by "${value}"`;
     if (value && typeof value === 'object')
       for (const [k, v] of Object.entries(value)) {
-        const bad = walk(v, k);
+        const bad = walk(v, k, was && typeof was === 'object' ? (was as Record<string, unknown>)[k] : undefined);
         if (bad) return bad;
       }
     return undefined;
   };
   for (const key of [...DEP_KEYS, 'overrides']) {
-    const bad = pkg[key] === undefined ? undefined : walk(pkg[key], key);
+    const bad = pkg[key] === undefined ? undefined : walk(pkg[key], key, landed?.[key]);
     if (bad) return bad;
   }
   return undefined;
+}
+
+/**
+ * B-651-T01: what can be known without installing, before the owner is asked: the install as a dry run, with the
+ * requested package taken as approved. The refusal the job gets, or undefined when the card may go; what only the owner
+ * can decide (a dependency of it, not yet approved) is no refusal.
+ */
+export async function lookBeforeCard(
+  install: (input: InstallInput) => Promise<InstallOutcome>,
+  a: {
+    repo: { localPath: string; defaultBranch: string };
+    res: { worktreePath: string; branch: string };
+    pkg: PackageRequest;
+    replaces: string | undefined;
+    gate: InstallInput['gate'];
+    signal: AbortSignal;
+  },
+): Promise<InstallOutcome | undefined> {
+  const dry = await install({
+    repoPath: a.repo.localPath,
+    worktreePath: a.res.worktreePath,
+    branch: a.res.branch,
+    baseBranch: a.repo.defaultBranch,
+    request: a.pkg,
+    ...(a.replaces === undefined ? {} : { replaces: a.replaces }),
+    gate: (p) =>
+      p.name === a.pkg.name && p.version === a.pkg.version
+        ? { decision: 'pre-approved', why: `${p.name}@${p.version}` }
+        : a.gate(p),
+    signal: a.signal,
+    dryRun: true,
+  });
+  if (a.signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
+  return dry.ok || dry.owner ? undefined : dry;
+}
+
+/** package.json as it landed on the default branch; undefined when it cannot be read. */
+function landedPackage(text: string | undefined): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(text || '');
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -169,7 +223,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   if (upgrade?.replaces !== input.replaces)
     return { ok: false, why: `${req.name} is in use at ${upgrade?.replaces ?? 'no version'}, not ${input.replaces}` };
   const dev = upgrade ? upgrade.dev : req.dev;
-  const foreign = foreignSpec(pkg);
+  const foreign = foreignSpec(pkg, landedPackage(landed?.main['package.json']));
   if (foreign) return { ok: false, why: `package.json names ${foreign}: only a registry version or range is allowed` };
   // F-228-T07: npm needs every workspace package.json to resolve; each is read from the branch and checked like the root.
   const members: Record<string, string> = {};
@@ -269,6 +323,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     const newLock = checkLock(after['package-lock.json']!, base, registry, input.gate);
     if (newLock) return { ok: false, ...newLock };
 
+    if (input.dryRun) return { ok: true, commit: '' };
     // Tarballs into the cache, each checked against its lockfile integrity; scripts stay off.
     try {
       await npm(['ci']);
