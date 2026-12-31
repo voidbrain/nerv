@@ -8,8 +8,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Config } from './config.ts';
 import { ROLES } from './keeper-roles.ts';
+import type { OutsideProjects } from './outside-projects.ts';
 import type { GhRun } from './released-prerequisites.ts';
 
 export const LOOKED_FOR = ['repository', 'setting'] as const;
@@ -75,18 +75,20 @@ export function unownedSettings(
 }
 
 /** Somebody looks at a setting only when the role that has it is carried out: an open role looks at nothing. */
-const lookedAt = (settings: NonNullable<Config['outsideProjects']>['settings'], name: string) =>
+const lookedAt = (settings: OutsideProjects['settings'], name: string) =>
   !!settings && Object.hasOwn(settings, name) && ROLES.some((r) => r.id === settings[name]!.who && r.by?.length);
+
+/** What it reads of config.json. Not its `Config`: a page reads this file, and would take the whole service with it. */
+interface SolutionSettings {
+  codingRepos?: readonly { id: string }[];
+  outsideProjects?: OutsideProjects;
+}
 
 export interface SolutionReaders {
   repositories(projects: readonly string[], now: Date): Promise<Names>;
   settings(projects: readonly string[]): Promise<Names>;
 }
-export function solutionReaders(
-  gh: GhRun,
-  config: () => Pick<Config, 'codingRepos' | 'outsideProjects'>,
-  home = homedir(),
-): SolutionReaders {
+export function solutionReaders(gh: GhRun, config: () => SolutionSettings, home = homedir()): SolutionReaders {
   const failed = (e: unknown): Names => ({
     unread: (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200),
   });
