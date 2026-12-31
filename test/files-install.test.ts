@@ -25,7 +25,7 @@ import {
   type FileRoots,
 } from '../src/files.ts';
 import { uploadFile } from '../src/file-upload.ts';
-import { terminalFolder } from '../web/src/window-title.ts';
+import { terminalFolder } from '../src/files-view.ts';
 
 const PLACE = 'nerv-app';
 
