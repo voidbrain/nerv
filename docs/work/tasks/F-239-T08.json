@@ -4,7 +4,7 @@
   "parent": "F-239",
   "title": "Two steps of one record or area run at the same time when both name their files and share none",
   "goal": "Two steps of one record or area run at the same time when both name their files and share none",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner, 2026-12-30: \"yes, if they share no file.\" He was asked whether two steps of the same area may run together when they share no file; the steps of one record count the same, since they always share their area",
     "A step names its files in `resources` of its task file. When both steps do, only a shared file makes one wait, with that file in the sentence; `folder/**` stands for every file in it. What the running job has really changed so far counts too",
@@ -50,10 +50,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h left: the test that decides on contract entries",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "estimate": "0 h left",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. Closed 2026-12-31. No actual: not measured.",
     "reviewed": "2026-12-31",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "baselineAgentHours": 1
   },
   "category": "code",
