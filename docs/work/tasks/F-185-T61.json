@@ -25,7 +25,8 @@
     "test/batch-river.test.ts",
     "src/river-draft.ts",
     "test/river-draft.test.ts",
-    "test/workshop-river-draft.browser.mjs"
+    "test/workshop-river-draft.browser.mjs",
+    "test/workshop-river-added-queue.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
