@@ -147,6 +147,7 @@ import { confirmAtMac } from './owner-confirm.ts';
 import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
+import { adviceForConversation } from './session-fresh-read.ts';
 import { startUpdaterJob } from './updater-job.ts';
 import { newestUntried, startUpdaterRole } from './updater-start.ts';
 import { listenPanel, makePanelServer, panelAddress } from './panel-server.ts';
@@ -881,6 +882,15 @@ try {
           terminals = new Terminals({
             folders,
             finished: finishedNow(gitPlaces),
+            // F-256-T49: counts of each Claude conversation's log on this Mac; the installed version is not read yet.
+            fresh: (conversation, finished) =>
+              adviceForConversation(conversation, {
+                root: join(homedir(), '.claude', 'projects'),
+                maxCompactions: readConfig(home).freshMaxCompactions ?? 3,
+                finished,
+                claudeVersion: '',
+                watched: [join(homedir(), '.claude', 'CLAUDE.md'), join(homedir(), '.claude', 'settings.json')],
+              }),
             find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
             ...terminalCalls(runtime),
             about: (folder) =>
