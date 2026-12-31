@@ -4,7 +4,7 @@
   "parent": "B-585",
   "title": "A slow approved print still gets its result message on Telegram",
   "goal": "The owner who approves on Telegram reads the result also when the action takes longer than Telegram waits for the answer to a tap",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "When Telegram refuses the answer to a tap because it comes late, the buttons of the card still go and the result message is still sent; the same for every slow action approved there",
     "A print approved right after NERV starts, before its first scheduled look, is not told as \"NERV does not know\" while it is still being sliced",
@@ -12,7 +12,8 @@
     "Planned 2026-12-28 from the review of B-585-T08, by reading src/telegram.ts and src/store-sorties.ts. Not measured: how long Telegram waits, and how long the time before the first look is",
     "2026-12-28, implemented on branch coding/b-585-t09-b591f0d0 (PR #2952 held only the plan): src/telegram.ts (the answer to a tap, plain or from another base, is tried and its refusal ignored, so the buttons go and the result is sent), src/store-sorties.ts (an approved print left to the coordinator stays a running action until its end is written, so the first look does not close it as unknown; a print left by an earlier run still does). test/b436-t08-tap-retry.test.ts and test/approved-print.test.ts, failing before. Left to check: a real slow approval on the phone",
     "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: after a slow approval of a print on Telegram, do the buttons go and does its result come: yes or no?",
-    "2026-12-30, not the owner's step any more: the behaviour is proven (test/b436-t08-tap-retry.test.ts and test/approved-print.test.ts, failing before). It repairs a P1 record and no review of it is recorded, so what is left is an agent's: somebody who did not build it reads the change for bugs and security, writes `Review: <how, outcome>` in the record, and closes the step"
+    "2026-12-30, not the owner's step any more: the behaviour is proven (test/b436-t08-tap-retry.test.ts and test/approved-print.test.ts, failing before). It repairs a P1 record and no review of it is recorded, so what is left is an agent's: somebody who did not build it reads the change for bugs and security, writes `Review: <how, outcome>` in the record, and closes the step",
+    "2026-12-31, back to planned (F-256-T97): the behaviour is proven; an agent who did not build it still reads the change for bugs and security and writes Review: <how, outcome> in the record. 0.25 agent hours."
   ],
   "dependsOn": [
     "B-585-T08"

@@ -4,10 +4,11 @@
   "parent": "B-472",
   "title": "A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts",
   "goal": "A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "A failing test first: a verdict written by a coding job (its own PR or any PR) is not accepted; only a review run NERV records (reviewer id, model, head) or the owner counts; the job's tool cannot post a comment starting with 'Review verdict'; a design review of the trust rule.",
-    "2026-12-30, Built on branch feat/review-gate, failing test first (test/review-gate.test.ts). A verdict in a comment approves nothing, whoever wrote it: src/review-gate.ts counts only the review NERV ran and recorded (reader, model, commit, base) or the owner's own card for that commit, decided on a page or his phone. A comment that asks for changes still holds a pull request back. A coding job has no gh and no network for it (test/review-run.test.ts). The pages show an approval only when NERV recorded it. Left: a design review of the trust rule, by a reader other than its builder."
+    "2026-12-30, Built on branch feat/review-gate, failing test first (test/review-gate.test.ts). A verdict in a comment approves nothing, whoever wrote it: src/review-gate.ts counts only the review NERV ran and recorded (reader, model, commit, base) or the owner's own card for that commit, decided on a page or his phone. A comment that asks for changes still holds a pull request back. A coding job has no gh and no network for it (test/review-run.test.ts). The pages show an approval only when NERV recorded it. Left: a design review of the trust rule, by a reader other than its builder.",
+    "2026-12-31, back to planned (F-256-T97): built; a design review of the trust rule by a reader other than its builder is still an agent's work, 0.25 agent hours."
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [

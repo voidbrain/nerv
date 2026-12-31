@@ -53,6 +53,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const level = (/** @type {string} */ batch) => `[data-batch-id="${batch}"] .bx-bb-level`;
         const said = (/** @type {string} */ batch) =>
           evaluate(`document.querySelector('${level(batch)}')?.textContent.trim() ?? null`);
+        // The steps come in parts: until the strong one is there, the band names the model of those it has.
+        await until(`document.querySelector('${level('q1-b1')}')?.textContent.includes('${w.card}')`);
         assert.equal(await said('q1-b1'), `${w.card} · claude-opus-5-6`);
         assert.equal(await said('q2-b1'), `${w.second} · gemini-4-neon-medium`);
         assert.deepEqual(await evaluate(bars(level('q1-b1') + ' bx-level-bars')), [

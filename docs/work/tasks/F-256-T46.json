@@ -32,7 +32,8 @@
     "Owner 2026-12-30, asked about a rule for it: \"do we really need a rule? nerv plan changes / inserts / reorder / ... first go in live index. analysis, findings, new plans, new roles, new tables, new logic in the flow, go to nerv db / folder / git and are reference for future agents.\" So it is built as the way it works, with no new rule",
     "One command can add, change and move a step. NERV and the live index show the change at once, marked as not yet in Git; the pull request follows by itself. Today a change is seen only after its checks and merge",
     "Failing tests first, in test/plan-change.test.ts: a moved step seen before its merge, a refused change that leaves the plan as it was",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T83, F-256-T84, F-256-T85"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T83, F-256-T84, F-256-T85",
+    "2026-12-31, a part is built and not landed, because nothing in NERV reads it yet: src/plan-change.ts, which adds, changes and moves a step in a list, and the command nerv plan, on the branch coding/f-256-t46-2ddf24e6 (#3214). Start by merging that branch, then connect it: its first use is the live index (src/live-index.ts), which shows the change marked as not yet in Git. To mend while connecting: the command says \"shown as not yet in Git\" though no page shows it; without --base, `plan show` ends in an error, and a change of a step that does not exist is taken; the pending changes are a file, while NERV keeps such things in its database"
   ],
   "dependsOn": [],
   "resources": [
@@ -44,10 +45,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "2 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 8 h. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "reviewed": "2026-12-31",
+    "agentHours": 2,
     "baselineAgentHours": 8,
     "estimateAgentHours": 2.5
   },
@@ -55,6 +56,10 @@
     {
       "pr": 3122,
       "note": "planned"
+    },
+    {
+      "pr": 3214,
+      "note": "opened by NERV from coding/f-256-t46-2ddf24e6; not landed, its branch is kept"
     }
   ]
 }

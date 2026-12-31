@@ -45,6 +45,7 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
     '{0}, batch {1}, has started nothing for over 30 minutes: {2}.',
     '{0}, lotto {1}, non avvia niente da più di 30 minuti: {2}.',
   ],
+  ['{0} has started nothing for over 30 minutes: {1}.', '{0} non avvia niente da più di 30 minuti: {1}.'],
   ['Landing does not go on. {0}', 'L’integrazione non va avanti. {0}'],
   [
     'Pull request {0} may land and has not for over an hour: {1}.',

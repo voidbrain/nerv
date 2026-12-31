@@ -12,11 +12,16 @@
     "F-174 has no free step number, so after a yes this step itself becomes the one that builds it (about 1.5 h): failing test first, that its own place lists and opens ~/.nerv-app and nothing beside it, that \"Open folder\", an upload, a drag, a job and an agent's message cannot reach it or write there, that links are followed nowhere and that what src/files.ts hides elsewhere stays hidden; then a security review in a fresh context",
     "2026-12-30, confirmed by name: the three were named to the owner in chat, each with what it loosens, and he answered \"ok\" (2026-12-30). So this step now builds it, as the line above says. It is switched on only after the security review in a fresh context",
     "2026-12-31, after a reading, failing tests first (test/files-install.test.ts): the installed folder's place keeps the data folder closed",
-    "2026-12-31, not closed: installed with 63575fd. The files answer only a signed-in page or a paired phone, so a read-only look with the service's own token is refused, as it should be. The eight tests of its own place passed in CI run 52874515375 (#3210). NERV's own security review of #3210 ended without a result. Still to be seen: the place in the Files window, by somebody signed in, and the outcome of a security review in a fresh context, written here."
+    "2026-12-31, not closed: installed with 63575fd. The files answer only a signed-in page or a paired phone, so a read-only look with the service's own token is refused, as it should be. The eight tests of its own place passed in CI run 52874515375 (#3210). NERV's own security review of #3210 ended without a result. Still to be seen: the place in the Files window, by somebody signed in, and the outcome of a security review in a fresh context, written here.",
+    "2026-12-31, security review in a fresh context of main 63575fd: approved. Nothing beside the installed folder is read (other ways of writing a path, links, second names, 3,000 looks during a swap), nothing is written, and a sign-in is asked for. It came after the change was installed, not before as asked above. Repaired from it, failing tests first (test/files-install.test.ts): \"open a terminal here\" opened one in a folder of the same name in the home folder, and is not offered there now; hidden settings, a second name of a file and a token in a text are tested too",
+    "To see: the Files window on the installed NERV shows the place, opens a file in it and offers no terminal there"
   ],
   "dependsOn": [],
   "resources": [
-    "docs/decisions/coding-remote-hosts.md"
+    "docs/decisions/coding-remote-hosts.md",
+    "src/files-view.ts",
+    "test/files-install.test.ts",
+    "web/src/files-window.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -69,6 +74,10 @@
     {
       "pr": 3226,
       "note": "what is still to be seen"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
     }
   ],
   "areas": [

@@ -9,7 +9,8 @@
     "The verify job ends each step closed with evidence, owner step with copy-paste instructions, or open with a dated reason (docs/decisions/verify-job.md).",
     "A test across the lander rows, supervisor and job shows one landed train leaving its steps closed, handed to the owner or kept with a reason.",
     "It writes through the records-only pull request that the closing sweep has already (src/sweep-pr.ts, src/queue-sweep-prs.ts), no second way",
-    "Failing test first, in test/verify-job.test.ts, with invented steps: the dated line, the owner step and the closing stand in the pull request"
+    "Failing test first, in test/verify-job.test.ts, with invented steps: the dated line, the owner step and the closing stand in the pull request",
+    "2026-12-31, from F-185-T54: the outcomes of several verify jobs stand together in that one pull request, so that no job opens one of its own for a few lines"
   ],
   "dependsOn": [
     "F-240-T05"

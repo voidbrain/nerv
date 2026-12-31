@@ -14,8 +14,10 @@
     "F-249-T01"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/telegram.ts",
+    "src/notice-levels.ts",
+    "src/notice-level.ts",
+    "test/telegram-group-topics.test.ts",
     "docs/work/records/F-255.md",
     "generated:backlog-views"
   ],

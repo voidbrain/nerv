@@ -30,8 +30,8 @@ export function observe<T>(value: T | null | undefined, from: ObserveFrom, now: 
   return { state: 'read', value, source, base, at };
 }
 
-/** A reading of the free disk older than this says nothing about now. */
-export const DISK_LIMIT_MS = 15 * 60_000;
+/** A note of a base (its load, its free disk) older than this says nothing about now. */
+const NOTE_LIMIT_MS = 15 * 60_000;
 
 /** The free bytes of a base's disk from its newest note: its own state when old or not read. */
 export function diskOf(
@@ -41,7 +41,14 @@ export function diskOf(
 ): Observed<number> {
   const source = 'free disk space';
   if (!last) return notObserved('no note of it exists', { source, base });
-  return observe(last.free, { source, base, at: last.at, limitMs: DISK_LIMIT_MS }, now);
+  return observe(last.free, { source, base, at: last.at, limitMs: NOTE_LIMIT_MS }, now);
+}
+
+/** The load of a base from its newest note: its own state when old or not read. */
+export function loadOf(last: { at: string; load: number } | undefined, base: string, now: Date): Observed<number> {
+  const source = 'load';
+  if (!last) return notObserved('no note of it exists', { source, base });
+  return observe(last.load, { source, base, at: last.at, limitMs: NOTE_LIMIT_MS }, now);
 }
 
 /** One line for a person: what it is of, and when or why not. */
