@@ -9,7 +9,7 @@
     "Built but unconfirmed steps that hold others are confirmed first, the one that holds most at the top. On 2026-12-30: 24 built steps held 45 waits; F-256-T13, T12, T15 and T17 alone 22 of them",
     "There already: verifyPlan (src/queue-store.ts:900, F-240-T03) puts the built steps that most open steps wait on first. Left: a test of that order, and a look why the steps named here stood all the same: a step taken once to be verified is not taken again by it",
     "Test, committed first, in test/queue-verify-run.test.ts: of three built steps the one that holds two others is taken first, then the one that holds one",
-    "2026-12-31: the test is in and passes against verifyPlan unchanged (the order was right). Why the named steps stood all the same: verifyPlan leaves out a step a verify brief froze once, one an open PR names, and an owner check, so a step taken once is not taken again. Not changed here; whether to take it again is the owner's to decide."
+    "2026-12-31: the test is in and passes against verifyPlan unchanged (the order was right). Why the named steps stood all the same: verifyPlan leaves out a step a verify brief froze once, one an open PR names, and an owner check, so a step taken once is not taken again. A step gets its next check when what it misses changes: that is F-240-T06, which writes the dated reason a later run reads (docs/decisions/verify-job.md, outcome 3)."
   ],
   "dependsOn": [],
   "resources": [

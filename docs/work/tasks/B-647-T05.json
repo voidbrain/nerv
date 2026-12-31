@@ -9,8 +9,7 @@
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
-    "Material scope growth or effort increase goes to the owner before adoption",
-    "Whole folder: test/**: the review reads the tests of this change, which sit in that folder"
+    "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "areas": [
     "coding-agents"
@@ -40,13 +39,15 @@
     "src/terminal-question.ts",
     "src/terminal-paste.ts",
     "src/terminal-kept.ts",
-    "test/**"
+    "test/terminal-scroll.browser.mjs",
+    "test/terminal-question.test.ts",
+    "test/terminal-kept.test.ts"
   ],
   "effort": {
     "size": "small",
-    "estimate": "3 h agent",
+    "estimate": "0.25 h left: the review",
     "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-29",
+    "reviewed": "2026-12-31",
     "agentHours": 0.25
   },
   "prs": [
