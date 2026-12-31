@@ -3,12 +3,12 @@ import { createInterface } from 'node:readline/promises';
 import { markOwnServer, ownServers, unmarkOwnServer } from './own-servers.ts';
 import { parseQueueArg, queueName } from './queue-runs.ts';
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
-import { signedChatText } from './actor.ts';
 import { batchBrief } from './batch-brief.ts';
 import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
 import { countMoving, countMovingIn } from './still-drafts.ts';
 import { serveQueueMcp } from './mcp-queue-server.ts';
 import { BLUEPRINTS_SERVER } from './blueprints-bom.ts';
+import { chatToSend } from './chat-as.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
 import { assertRootMigrationReady } from './root-migration.ts';
 import { guardLocalService } from './node-lifecycle-execution.ts';
@@ -945,7 +945,7 @@ export async function tryRunCliCommand(
     }
   } else if (command === 'chat') {
     // A request to Misato through the running service. It plans, the gate reviews each action, and the reply comes back.
-    const message = signedChatText(args, process.env);
+    const { message, to } = chatToSend(args, process.env);
     const config = readConfig(home);
     const token = readToken(home);
     const requestId = randomUUID();
@@ -971,7 +971,7 @@ export async function tryRunCliCommand(
       response = await fetch(`http://127.0.0.1:${config.port}/api/chat`, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ message, conversation: 'cli', requestId }),
+        body: JSON.stringify({ message, ...to, requestId }),
       }).catch(() => {
         throw new Error('NERV Agency is not running: start it with serve or service start.');
       });

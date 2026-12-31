@@ -806,6 +806,7 @@ export const methodSchemas = {
       source: { enum: ['owner', 'misato', 'instrumentality', 'marduk'] },
       from: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 100 } },
       kept: { enum: ['picture'] },
+      agent: { type: 'string', pattern: '^[a-z0-9-]{1,30}$' },
     },
     additionalProperties: false,
   },

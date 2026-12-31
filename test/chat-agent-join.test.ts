@@ -5,6 +5,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { chatToSend } from '../src/chat-as.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { thinking } from './fixtures/thinking-runtime.ts';
@@ -72,7 +73,22 @@ test("a signed message runs none of the owner's commands", async (t) => {
   const a = await agency(t);
   const { value } = await a.planned({ message: '/log all', as: 'alpha' }, { reply: 'Not mine to change' });
   assert.equal(value.reply, 'Not mine to change');
-  assert.equal(a.runtime.logLevel('agent:alpha'), 'conversation');
+  assert.equal((value as { command?: boolean }).command, undefined, 'a request, not a command');
+});
+
+test('a name with dots and capitals has a conversation too, and its own next message answers its question', async (t) => {
+  const a = await agency(t);
+  const asked = await a.planned({ message: 'Read it', as: 'Alpha_5.5' }, { ask: 'Which file?' });
+  assert.equal(asked.value.reply, 'Which file?');
+  const answer = await a.planned({ message: 'The first', as: 'Alpha_5.5' }, { reply: 'Done' });
+  assert.equal(answer.value.sortieId, asked.value.sortieId);
+  a.read((store) => assert.equal(store.ledger.gateTrust(asked.value.sortieId), 'tainted'));
+});
+
+test('nerv chat sends a signed message under its name, and the words of the owner in his conversation', () => {
+  assert.deepEqual(chatToSend(['--as', 'alpha', 'yes'], {}), { message: '[alpha] yes', to: { as: 'alpha' } });
+  assert.deepEqual(chatToSend(['yes'], {}), { message: 'yes', to: { conversation: 'cli' } });
+  assert.throws(() => chatToSend(['yes'], { CLAUDECODE: '1' }));
 });
 
 test('the service refuses a signed message with a name of the owner or a conversation of his', async (t) => {
