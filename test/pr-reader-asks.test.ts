@@ -22,6 +22,7 @@ function setup(t: TestContext, { spare = async () => true, gh = () => OPEN }: Pa
   for (const n of [1, 2, 3, 4]) threads.watch(`https://github.com/example/sample/pull/${n}`);
   let now = Date.parse('2030-01-01T10:00:00Z');
   let asked: number[] = [];
+  let refusals = 0;
   const poller = new PrPoller(
     threads,
     (args) => {
@@ -29,12 +30,13 @@ function setup(t: TestContext, { spare = async () => true, gh = () => OPEN }: Pa
       return gh(Number(args[2]));
     },
     undefined,
-    { spare, now: () => now },
+    { spare, refused: () => refusals++, now: () => now },
   );
   return {
     /** A lander waits on this PR, as it does every two seconds. */
     wait: (pr: number) => threads.leasePrs({ repo: 'example/sample', prs: [pr], ttlMs: 30_000 }, now),
     stop: () => poller.stop(),
+    refusals: () => refusals,
     later: (ms: number) => (now += ms),
     /** The PRs one round asks GitHub about. */
     round: async () => {
@@ -96,6 +98,7 @@ test('B-653: a refusal for the limit ends the round: the other PRs are not asked
     },
   });
   assert.equal((await s.round()).length, 1);
+  assert.equal(s.refusals(), 1, 'the other background readers hear of it');
   refuse = false;
   s.later(MINUTE);
   assert.deepEqual((await s.round()).sort(), [1, 2, 3, 4], 'a round that was cut short is made again');
