@@ -1,12 +1,16 @@
 // F-256-T55: one list of the loops that must go on after an item that fails, and name it. Each runs with a broken item
 // in the middle: the items before and after it are still done, and the broken one is said.
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { LandingRounds } from '../src/landing-rounds.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
+import { readStallInput, type StallSources } from '../src/stall-watch.ts';
 import { Store } from '../src/store.ts';
 import { at, keeperWorld, NIGHT } from './fixtures/keeper-round.ts';
 
@@ -62,6 +66,55 @@ test('KeeperRound.look: a solution reading that fails does not stop the other on
     'the other one was read',
   );
   assert.ok(w.db.prepare("SELECT 1 FROM solution_looks WHERE kind='setting'").get(), 'and kept');
+});
+
+test('readStallInput: a reading that fails is unread, the others are read, and the broken one is named', async () => {
+  const store = new Store(':memory:');
+  try {
+    const lines: string[] = [];
+    const down = async () => {
+      throw new Error('GitHub did not answer');
+    };
+    const input = await readStallInput(
+      {
+        db: store.db,
+        graph: async () =>
+          ({
+            state: 'ready',
+            graph: { repos: [{ id: 'alpha' }, { id: 'gamma' }], nodes: [] },
+          }) as unknown as Awaited<ReturnType<StallSources['graph']>>,
+        jobs: async () => [],
+        health: down,
+        queueAgents: () => [],
+        settings: () => ({}),
+        allowlist: () => ['alpha', 'gamma'],
+        green: async (repo) => (repo === 'alpha' ? down() : [3]),
+        lockDir: mkdtempSync(join(tmpdir(), 'nerv-no-locks-')),
+        alive: () => false,
+        log: (line: string) => lines.push(line),
+      } as StallSources,
+      new Date(),
+      'UTC',
+    );
+    assert.deepEqual(
+      [...(input.green ?? [])],
+      [
+        ['alpha', null],
+        ['gamma', [3]],
+      ],
+      'the other repository is read',
+    );
+    assert.ok(
+      lines.some((l) => l.includes('alpha') && l.includes('GitHub did not answer')),
+      'the broken reading is named with its repository',
+    );
+    assert.ok(
+      lines.some((l) => l.includes('health')),
+      'and the health reading',
+    );
+  } finally {
+    store.close();
+  }
 });
 
 test('QueueSupervisor pass: a queue that fails does not stop the queues after it, and is named', async () => {
