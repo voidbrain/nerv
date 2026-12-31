@@ -20,7 +20,12 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3313,
+      "note": "one test moves to another group"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ],
