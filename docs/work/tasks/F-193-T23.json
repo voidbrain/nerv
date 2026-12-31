@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3283,
+      "note": "opened by NERV from coding/f-193-t18-ea4db789"
+    }
+  ],
   "ownerLink": "docs/design/F-193-T18/README.md"
 }
