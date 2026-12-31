@@ -50,28 +50,6 @@ for (const [language, words, big] of /** @type {const} */ ([
         JSON.stringify({ job: id, usage: { ...delta, model: null, inputTokens, outputTokens } }),
       );
     }
-    // F-192-T24: a review of 3.5 million tokens, after the next run so the average above stays; it is named with its change.
-    writeFileSync(
-      join(usage, 'jobs', 'big.json'),
-      JSON.stringify({
-        version: 1,
-        id: 'big',
-        repository: 'alpha',
-        item: 'alpha#7',
-        task: null,
-        agent: 'claude',
-        model: null,
-        activity: 'review',
-        started: '2026-12-10T09:00:00.000Z',
-      }),
-    );
-    writeFileSync(
-      join(usage, 'events', 'b'.repeat(64) + '.json'),
-      JSON.stringify({
-        job: 'big',
-        usage: { version: 1, kind: 'delta', inputTokens: 3_000_000, outputTokens: 500_000 },
-      }),
-    );
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
@@ -94,6 +72,12 @@ for (const [language, words, big] of /** @type {const} */ ([
     });
     const run = (date, openFindings) => ({ date, result: `docs/audits/${date}.md`, skills: null, openFindings });
     const store = new Store(':memory:', undefined, { home });
+    // F-192-T24: a review of 3.5 million tokens, as NERV's own writer keeps it: named with its pull request.
+    const { reviews } = store.prThreads;
+    const asked = { repo: 'alpha', pr: 7, head: 'a'.repeat(40), base: 'main', class: /** @type {const} */ ('design') };
+    const { id } = reviews.ask({ ...asked, builders: [] }, new Date());
+    reviews.begins(id, { reader: 'r7', model: 'invented', why: 'invented' }, new Date());
+    reviews.says(id, 'r7', { verdict: 'APPROVE', findings: [], tokens: 3_500_000 }, new Date());
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
