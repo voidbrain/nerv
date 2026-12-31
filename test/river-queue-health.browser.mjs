@@ -355,8 +355,8 @@ for (const [language, words] of /** @type {const} */ ([
       landing: 'Q-03 landing 1 PR, over the number you set',
       paused: 'Q-04 Paused ⋯ holds 2 steps, over the number you set',
       closed: 'Q-05 landing 1 PR, over the number you set',
-      menu: ['Stack', 'Resume (starts with a higher number)', 'Stop', 'Remove', 'Ask Misato'],
-      stoppedMenu: ['Stack', 'Resume (starts with a higher number)', 'Remove', 'Ask Misato'],
+      menu: ['Resume (starts with a higher number)', 'Stop', 'Remove', 'Ask Misato'],
+      stoppedMenu: ['Resume (starts with a higher number)', 'Remove', 'Ask Misato'],
     },
   ],
   [
@@ -366,8 +366,8 @@ for (const [language, words] of /** @type {const} */ ([
       landing: 'Q-03 1 PR sta atterrando, oltre il numero che hai scelto',
       paused: 'Q-04 In pausa ⋯ tiene 2 passi, oltre il numero che hai scelto',
       closed: 'Q-05 1 PR sta atterrando, oltre il numero che hai scelto',
-      menu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Ferma', 'Rimuovi', 'Chiedi a Misato'],
-      stoppedMenu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Rimuovi', 'Chiedi a Misato'],
+      menu: ['Riprendi (parte con un numero più alto)', 'Ferma', 'Rimuovi', 'Chiedi a Misato'],
+      stoppedMenu: ['Riprendi (parte con un numero più alto)', 'Rimuovi', 'Chiedi a Misato'],
     },
   ],
 ])) {
