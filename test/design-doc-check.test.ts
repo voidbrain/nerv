@@ -55,9 +55,13 @@ describe('B-464 ownerCheckFor', () => {
   it("takes the areas of the job's own step, which the check of the rules asks of an open step", () => {
     const areas = (tasks: Parameters<typeof ownerCheckFor>[0]['tasks']) =>
       (JSON.parse(ownerCheckFor({ ...base, tasks })!.content) as { areas?: string[] }).areas;
-    assert.deepEqual(areas([{ id: 'B-900-T01', areas: ['workshop'] }, { id: 'B-900-T02', areas: ['other'] }]), [
-      'workshop',
-    ]);
+    assert.deepEqual(
+      areas([
+        { id: 'B-900-T01', areas: ['workshop'] },
+        { id: 'B-900-T02', areas: ['other'] },
+      ]),
+      ['workshop'],
+    );
     assert.equal(areas([{ id: 'B-900-T01' }]), undefined, 'a project without areas gets none');
   });
 

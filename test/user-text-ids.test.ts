@@ -30,6 +30,13 @@ const isRoleStep = (file: string, node: ts.Node & { text: string }): boolean =>
   ts.isPropertyAssignment(node.parent) &&
   node.parent.name.getText() === 'step' &&
   /^[BF]-\d{3}-T\d{2}$/.test(node.text);
+// F-256-T58: the same for the steps that will fill a hole in the list of troubles.
+const isTroubleStep = (file: string, node: ts.Node & { text: string }): boolean =>
+  file === 'src/troubles.ts' &&
+  ts.isArrayLiteralExpression(node.parent) &&
+  ts.isPropertyAssignment(node.parent.parent) &&
+  node.parent.parent.name.getText() === 'steps' &&
+  /^(?:project-harness:)?[BF]-\d{3}-T\d{2}$/.test(node.text);
 const files = [...globSync('src/*.ts'), ...globSync('web/src/**/*.ts'), ...globSync('web/public/**/*.js')].map((f) =>
   f.replaceAll('\\', '/'),
 );
@@ -44,7 +51,8 @@ function literalsWithIds(file: string): string[] {
         ts.isTemplateMiddle(node) ||
         ts.isTemplateTail(node)) &&
       ID.test(node.text) &&
-      !isRoleStep(file, node)
+      !isRoleStep(file, node) &&
+      !isTroubleStep(file, node)
     ) {
       const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
       found.push(`${file}:${line}: ${node.text.slice(0, 100)}`);

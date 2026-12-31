@@ -11,9 +11,7 @@ import {
   type ProjectRole,
 } from './duty-types.ts';
 import { ROLES } from './keeper-roles.ts';
-import { HISTORY, TROUBLES, troubleProblems } from './troubles.ts';
-
-const CLOSED = ['implemented', 'verified', 'closed'];
+import { FINISHED, HISTORY, TROUBLES, troubleProblems } from './troubles.ts';
 
 /** What the backlog and the answers of the rules say, to hold the roles against. */
 export interface RoleFacts {
@@ -52,7 +50,7 @@ function roleProblems(roles: readonly ProjectRole[], facts: RoleFacts | undefine
       say(`no duty looks for ${String(evidence.duty)}`);
     const status = r.step && facts ? (facts.steps.get(r.step) ?? null) : undefined;
     if (status === null) say(`its step ${r.step} is not in the backlog`);
-    else if (status && CLOSED.includes(status))
+    else if (status && FINISHED.includes(status))
       say(`its step ${r.step} is closed: say what carries it out, or name the step that will`);
   }
   for (const who of new Set(facts?.judges))
@@ -68,7 +66,7 @@ export function dutyProblems(
 ): string[] {
   const out = roleProblems(roles, facts);
   // F-256-T58: what goes wrong is held against the real roles only; a table of test roles has none of its names.
-  if (roles === ROLES) out.push(...troubleProblems(TROUBLES, roles), ...troubleProblems(HISTORY, roles));
+  if (roles === ROLES) out.push(...troubleProblems([...TROUBLES, ...HISTORY], roles, facts?.steps));
   const seen = new Set<string>();
   for (const d of duties) {
     if (seen.has(d.id)) out.push(`${d.id}: named twice`);

@@ -41,8 +41,8 @@ test('a hole whose steps are all finished or unknown is refused; one that is sti
   ]);
   const of = (...ids: string[]) => troubleProblems([{ ...hole, steps: ids }], ROLES, steps);
   assert.deepEqual(of('F-900-T01', 'F-900-T02'), []);
-  assert.match(of('F-900-T01').join(), /no open step will fill it/);
-  assert.match(of('F-900-T09').join(), /no open step will fill it/);
+  assert.match(of('F-900-T01').join(), /none is open/);
+  assert.match(of('F-900-T09').join(), /none is open/);
   // the backlog of another project is not read here: its step is not called finished
   assert.deepEqual(of('project-harness:F-900-T01'), []);
 });
