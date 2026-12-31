@@ -22,7 +22,7 @@ import { loginShell, terminalEnv } from './terminal-env.ts';
 import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
 import type { Guard } from './terminal-guard.ts';
 import { KEEP_BYTES, KeptOutput } from './terminal-kept.ts';
-import { listed } from './terminal-listed.ts';
+import { type FreshFor, listedOpen } from './terminal-listed.ts';
 import { encodeNote, parseNote, readLayoutChange } from './terminal-layout.ts';
 import type { LayoutOf, LayoutStore, OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
@@ -228,6 +228,7 @@ export class Terminals {
     folders: () => TerminalFolder[];
     /** F-174-T92: the worktrees whose work is over, which stand last in the page's lists. */
     finished?: () => ReadonlySet<string>;
+    fresh?: FreshFor;
     record: {
       open(x: TerminalOpening): Promise<string>;
       close(x: TerminalEnd): Promise<void>;
@@ -340,12 +341,11 @@ export class Terminals {
   /** Waits for the terminals that just ended, so what they moved is in it. `here`: for a page on this Mac (F-174-T73). */
   async list(here = false): Promise<TerminalList> {
     await Promise.all(this.closing);
-    const folders = this.deps.folders();
     const done = this.deps.finished?.();
     return {
       off: this.off(),
-      terminals: [...this.entries.values()].filter((e) => e.open).map((e) => listed(e, here, this.now(), this.talk)),
-      folders: folders.map(({ id, label, readOnly, repo }) => ({
+      terminals: listedOpen(this.entries.values(), here, this.now(), this.talk, this.deps.fresh, done),
+      folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
         id,
         label,
         ...(readOnly && { readOnly }),
