@@ -75,6 +75,11 @@ describe('F-256-T85 the brief of an agent outside the queues comes from a step',
   it('there is none without a step of the plan', async () => {
     await assert.rejects(stepBrief(index.clones, 'beta:F-002-T09'), /beta:F-002-T09 is not a step of the plan/);
     await assert.rejects(stepBrief(index.clones, 'beta:F-002'), /beta:F-002 is not a step of the plan/);
+    index.commit('omega', {
+      'docs/work/tasks/B-001-T01.json': JSON.stringify({ id: 'B-001-T01', title: 'Mend it', status: 'closed' }),
+      'docs/work/records/B-001.md': '# B-001\n',
+    });
+    await assert.rejects(stepBrief(index.clones, 'omega:B-001-T01'), /omega:B-001-T01 is closed/);
     await assert.rejects(stepBrief(index.clones, 'nowhere:F-002-T01'), /plan of nowhere cannot be read/);
   });
 
