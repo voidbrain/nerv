@@ -56,9 +56,11 @@ export interface JobFacts {
 /** A step's record. */
 export const recordOf = (step: string) => step.replace(/-T\d+$/, '');
 
-/** Whether a step's `resources` hold a file that is compared: not only AGENTS.md, what is made by a tool, or added to. */
+/** Whether a step's `resources` hold a file that is compared: not only AGENTS.md, a contract, what is made by a tool, or added to. */
 export const namesFiles = (resources: readonly string[], addOnlyFiles: readonly string[]): boolean =>
-  resources.some((f) => f !== 'AGENTS.md' && !f.startsWith('generated:') && !addOnly(f, addOnlyFiles));
+  resources.some(
+    (f) => f !== 'AGENTS.md' && !f.startsWith('generated:') && !f.startsWith('contract:') && !addOnly(f, addOnlyFiles),
+  );
 
 const addOnly = (file: string, list: readonly string[]) =>
   list.some((p) => (p.endsWith('/**') ? file.startsWith(p.slice(0, -2)) : file === p));
@@ -210,10 +212,14 @@ export interface StillDraft {
 /** More drafts than this are counted, not named. */
 const NAMED_DRAFTS = 5;
 
-/** F-185-T48: the drafts that cannot move, each with who has to act, after the wait's own words; '' for none. */
+/**
+ * After the wait's own words, else '': that the drafts it counts change records only (F-185-T54), or the drafts that
+ * cannot move, each with who has to act (F-185-T48).
+ */
 export function stillText(w: PrWait, language: DateLanguage): string {
-  if (!w.still?.length) return '';
   const it = language === 'it';
+  if (w.records) return it ? '; queste cambiano solo i record del lavoro' : '; these change records only';
+  if (!w.still?.length) return '';
   const who = it
     ? { owner: 'tocca a te', 'project-keeper': 'tocca al custode del progetto' }
     : { owner: 'needs you', 'project-keeper': 'needs the project keeper' };

@@ -4487,6 +4487,17 @@
       ]
     },
     {
+      "id": "outside-projects",
+      "what": "What the owner keeps outside every project: a repository with its reason, a setting with who looks at it and how often",
+      "truth": "config.json, read by src/config.ts",
+      "module": "src/outside-projects.ts",
+      "repeats": [],
+      "file": "src/outside-projects.ts",
+      "names": [
+        "OutsideProjects"
+      ]
+    },
+    {
       "id": "solution-unowned",
       "what": "Repositories and settings that belong to no project, by name",
       "truth": "NERV SQLite solution_unowned (F-256-T13)",
@@ -4758,6 +4769,11 @@
       "name": "OpenPrCounts",
       "file": "src/open-prs.ts",
       "reason": "F-185-T12, T48: the kept count of a project's open pull requests; the runtime holds it and src/still-drafts.ts makes it, one thing used in one way"
+    },
+    {
+      "name": "PictureTurnHost",
+      "file": "src/picture-turn.ts",
+      "reason": "F-256-T87: what the chat and the reading of its answered questions (src/clarification-history.ts, split from src/runtime-chat.ts) need of the runtime; no thing of its own"
     }
   ]
 }

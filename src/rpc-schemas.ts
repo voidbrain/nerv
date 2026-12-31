@@ -134,6 +134,13 @@ const outboxResult = {
   additionalProperties: false,
 };
 /** A name to look for: a document, an item (F-143-T03), its web images (F-143-T05). */
+/** A call that names one request and nothing else. */
+const sortieOnly = {
+  type: 'object',
+  required: ['sortieId'],
+  properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
+  additionalProperties: false,
+};
 const nameQuery = {
   type: 'object',
   required: ['query'],
@@ -776,18 +783,8 @@ export const methodSchemas = {
   'watch.poll': empty,
   'watch.recover': empty,
   'watch.claim': empty,
-  'watch.get': {
-    type: 'object',
-    required: ['sortieId'],
-    properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
-  'watch.plan': {
-    type: 'object',
-    required: ['sortieId'],
-    properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
+  'watch.get': sortieOnly,
+  'watch.plan': sortieOnly,
   'watch.finish': {
     type: 'object',
     required: ['sortieId', 'status', 'reply'],
@@ -806,15 +803,11 @@ export const methodSchemas = {
       source: { enum: ['owner', 'misato', 'instrumentality', 'marduk'] },
       from: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 100 } },
       kept: { enum: ['picture'] },
+      agent: { type: 'string', pattern: '^[a-z0-9-]{1,30}$' },
     },
     additionalProperties: false,
   },
-  'sorties.remoteResults': {
-    type: 'object',
-    required: ['sortieId'],
-    properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
+  'sorties.remoteResults': sortieOnly,
   'documents.find': nameQuery,
   'documents.matches': nameQuery,
   'openverse.search': nameQuery,
@@ -1153,12 +1146,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'misato.claim': {
-    type: 'object',
-    required: ['sortieId'],
-    properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
+  'misato.claim': sortieOnly,
   'misato.picture': misatoPicture,
   'misato.step': {
     type: 'object',

@@ -24,7 +24,7 @@ const listArgs = (repo: string) => [
   '--state',
   'open',
   '--json',
-  'number,isDraft',
+  'number,isDraft,changedFiles,files',
   '--limit',
   '1000',
 ];
@@ -160,19 +160,32 @@ export class OpenPrCounts {
   }
 }
 
+/**
+ * F-185-T54: a PR is a note when every file it changes is a record (docs/work); the words of its step do not count. gh
+ * lists 100 files of a PR at most, so a list shorter than `changedFiles` says nothing of the rest.
+ */
+export const recordsOnly = (p: { changedFiles?: unknown; files?: { path?: unknown }[] }): boolean =>
+  Array.isArray(p.files) &&
+  p.files.length > 0 &&
+  p.files.length === p.changedFiles &&
+  p.files.every((f) => typeof f.path === 'string' && f.path.startsWith('docs/work/'));
+
 function parsed(out: string, stuck: Still): OpenPrCount {
   try {
     const list: unknown = JSON.parse(out);
     if (Array.isArray(list)) {
-      const all = (list as ({ number?: number; isDraft?: unknown } | null)[]).filter((p) => p?.isDraft === true);
+      type Pr = { number?: number; isDraft?: unknown; changedFiles?: unknown; files?: { path?: unknown }[] };
+      const all = (list as (Pr | null)[]).filter((p) => p?.isDraft === true);
       const still = all.flatMap((p) => {
         const who = stuck.get(p!.number!);
         return who ? [{ pr: p!.number!, who }] : [];
       });
-      const drafts = all.length - still.length;
+      const notes = all.filter((p) => !stuck.has(p!.number!) && recordsOnly(p!)).length;
+      const drafts = all.length - still.length - notes;
       return {
         open: list.length - all.length,
         ...(drafts ? { drafts } : {}),
+        ...(notes ? { notes } : {}),
         ...(still.length ? { still } : {}),
       };
     }

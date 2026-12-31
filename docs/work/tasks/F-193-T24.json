@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-193-T24",
+  "parent": "F-193",
+  "title": "Owner: review docs/design/F-193-T18/README.md",
+  "goal": "Owner: review docs/design/F-193-T18/README.md",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/design/F-193-T18/README.md, written by F-193-T18 on branch coding/f-193-t18-ea4db789, and answers ok, changes or no in chat; the answer and its date go in F-193's Notes."
+  ],
+  "dependsOn": [
+    "F-193-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": [
+    {
+      "pr": 3283,
+      "note": "opened by NERV from coding/f-193-t18-ea4db789"
+    }
+  ],
+  "ownerLink": "docs/design/F-193-T18/README.md"
+}

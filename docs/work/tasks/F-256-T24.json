@@ -17,7 +17,7 @@
   "id": "F-256-T24",
   "title": "The keepers also look at what belongs to no project: repositories out of the list, and settings of the solution",
   "goal": "A repository or a setting that is in no list is seen by somebody",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". The project keepers look only at the projects of the list",
     "Read that day: the owner has a repository without the harness and a new one that are in no list, so no keeper names them",
@@ -27,7 +27,8 @@
     "GitHub not readable, or a right that is missing, says so and is never green; a private name stays in NERV and never goes into a public file",
     "It is a duty in src/keeper-duties.ts, seen in the Roles section; the role then no longer says that nobody looks",
     "Failing tests first, on invented repositories",
-    "2026-12-30, read against main: built: the look names repositories and settings of no project, each told once, and says when it cannot read (src/solution-look.ts, test/keeper-repair.test.ts); left: the duty in the Roles section, who looks at each setting and when, and the outcome of each repository"
+    "2026-12-30, read against main: built: the look names repositories and settings of no project, each told once, and says when it cannot read (src/solution-look.ts, test/keeper-repair.test.ts); left: the duty in the Roles section, who looks at each setting and when, and the outcome of each repository",
+    "2026-12-31, built on coding/f-256-t24-9c16f097: the duty solution-look in the Roles section with its last run (late after 36 hours, partly or failed when something could not be read), and outsideProjects in config.json: a repository left out with its reason, a setting with who looks at it and how often; a role nobody carries out counts as nobody (test/solution-look.test.ts). The owner checks it: the duty is seen in the Workshop, Summary, Roles, Project keeper, and config.json names what stays outside and who looks at each setting"
   ],
   "dependsOn": [
     "F-256-T12"
@@ -40,21 +41,28 @@
     "src/role-times.ts",
     "test/keeper-repair.test.ts",
     "test/keeper-duties.test.ts",
-    "src/duty-types.ts"
+    "src/duty-types.ts",
+    "src/outside-projects.ts",
+    "src/config.ts",
+    "test/solution-look.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
     "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-30. Not a measurement. 2026-12-30, read against main: the look is built, about 1.5 h is left.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.5,
+    "basis": "Estimated 2026-12-30. Not a measurement. 2026-12-30, read against main: the look is built, about 1.5 h is left. Built 2026-12-31.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
     "estimateAgentHours": 3
   },
   "prs": [
     {
       "pr": 3071,
       "note": "planned"
+    },
+    {
+      "pr": 3278,
+      "note": "opened by NERV from coding/f-256-t24-9c16f097"
     }
   ]
 }

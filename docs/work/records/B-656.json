@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-656",
+  "kind": "bug",
+  "title": "The test of the Files window at phone width sometimes measures the page before its windows stand in tabs",
+  "priority": "P2",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}

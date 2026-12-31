@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-test('evaluation report guard fails when a group durationMs passes 50% of groupTimeoutMs', () => {
+test('evaluation report guard fails when a group durationMs passes two thirds of groupTimeoutMs', () => {
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-eval-budget-'));
   try {
     const checkReport = (name: string, groupTimeoutMs: number, results: { id: string; durationMs: number }[]) => {
@@ -24,11 +24,11 @@ test('evaluation report guard fails when a group durationMs passes 50% of groupT
     };
 
     const over = checkReport('over.json', 300_000, [{ id: 'browser-workshop-b', durationMs: 276_000 }]);
-    assert.notEqual(over.status, 0, 'group at 276 s of 300 s must fail the 50% budget check');
-    assert.match(over.stderr, /browser-workshop-b.*50%|browser-workshop-b.*150000/i);
+    assert.notEqual(over.status, 0, 'group at 276 s of 300 s must fail');
+    assert.match(over.stderr, /browser-workshop-b.*two thirds.*200000/);
 
-    const edgeOver = checkReport('edge-over.json', 300_000, [{ id: 'browser-workshop-a', durationMs: 150_001 }]);
-    assert.notEqual(edgeOver.status, 0, '1 ms over 50% of groupTimeoutMs must fail');
+    const edgeOver = checkReport('edge-over.json', 300_000, [{ id: 'browser-workshop-a', durationMs: 200_001 }]);
+    assert.notEqual(edgeOver.status, 0, '1 ms over two thirds of groupTimeoutMs must fail');
 
     const within = checkReport('within.json', 300_000, [
       { id: 'browser', durationMs: 112_000 },
@@ -37,14 +37,29 @@ test('evaluation report guard fails when a group durationMs passes 50% of groupT
     ]);
     assert.equal(within.status, 0, within.stderr);
 
-    // Over 80% of the limit (120 s of 150 s) passes, and is said, so a full group is split before it fails a PR.
+    // Over 120 s passes, and is said, so a full group is split before it fails a PR.
     const near = checkReport('near.json', 300_000, [
       { id: 'browser-workshop-a', durationMs: 120_000 },
       { id: 'browser-workshop-b', durationMs: 120_001 },
     ]);
     assert.equal(near.status, 0, near.stderr);
-    assert.match(near.stderr, /^::warning::Group browser-workshop-b took 120 s, over 80% of its 150 s limit$/m);
+    assert.match(
+      near.stderr,
+      /^::warning::Group browser-workshop-b took 120 s: over 120 s is full, over 200 s fails$/m,
+    );
     assert.doesNotMatch(near.stderr, /browser-workshop-a/);
+
+    // B-658-T02: one slow machine of GitHub (163 s for a group that takes 133) warns; past 200 s of its 300 a group fails.
+    const slow = checkReport('slow.json', 300_000, [{ id: 'browser-workshop-a', durationMs: 163_345 }]);
+    assert.equal(slow.status, 0, slow.stderr);
+    assert.match(
+      slow.stderr,
+      /^::warning::Group browser-workshop-a took 163 s: over 120 s is full, over 200 s fails$/m,
+    );
+    assert.equal(checkReport('last.json', 300_000, [{ id: 'browser-workshop-a', durationMs: 200_000 }]).status, 0);
+    const grown = checkReport('grown.json', 300_000, [{ id: 'browser-workshop-a', durationMs: 200_001 }]);
+    assert.notEqual(grown.status, 0);
+    assert.match(grown.stderr, /browser-workshop-a exceeded two thirds of its time budget \(200001ms > 200000ms\)/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

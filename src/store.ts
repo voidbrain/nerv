@@ -85,6 +85,7 @@ import { GitSettings } from './git-settings.ts';
 import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { checkSyncThreshold, writeSyncThreshold } from './sync-threshold.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
+import { codingPilots } from './coding-pilots.ts';
 import {
   approveStartBatch,
   onGrantRunner,
@@ -1962,6 +1963,8 @@ export class Store {
         ? {
             credentials: credentialAges(this.home),
             credentialFailures: authFailureSummary(join(this.home, AUTH_FAILURES_FILE)),
+            // F-193-T15: the coding pilots, and each entry of config.json that is refused, with its reason.
+            codingPilots: codingPilots(readConfig(this.home).codingPilots),
           }
         : {}),
       ...this.coordinatorDoctor(),

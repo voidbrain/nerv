@@ -14,7 +14,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { refWriteGitEnvAsync } from './coding-job-git-env.ts';
 import { gitCommandEnv, protectedPushFiles, type AllowedCodingRepo } from './coding-job.ts';
 import { readConfig } from './config.ts';
-import { DRAFT_PR_CAP, OPEN_PR_LIMIT } from './queues.ts';
+import { recordsOnly } from './open-prs.ts';
+import { DRAFT_PR_CAP, NOTE_PR_CAP, OPEN_PR_LIMIT } from './queues.ts';
 import { landFailure } from './queue-land.ts';
 import { checkWordsIn, openOwnerQuestions, SWEEP_KEEP_CATEGORIES } from './queue-sweep.ts';
 import { SWEEP_PR_STEPS, SweepPrs, type SweepRow } from './queue-sweep-prs.ts';
@@ -113,6 +114,8 @@ interface GhPr {
   number: number;
   isDraft?: boolean;
   isCrossRepository?: boolean;
+  changedFiles?: number;
+  files?: { path?: unknown }[];
   headRefName: string;
 }
 
@@ -126,7 +129,7 @@ const gh = (args: string[]): Promise<string> =>
 async function listPrs(host: SweepPrHost, repo: string, ...which: string[]): Promise<GhPr[]> {
   const args = ['pr', 'list', '--repo', `voidbrain/${repo}`, ...which, '--limit', '1000'];
   const list: unknown = JSON.parse(
-    await (host.sweepGh ?? gh)([...args, '--json', 'number,isDraft,isCrossRepository,headRefName']),
+    await (host.sweepGh ?? gh)([...args, '--json', 'number,isDraft,isCrossRepository,headRefName,changedFiles,files']),
   );
   if (!Array.isArray(list)) throw new Error('gh answered something that is not a list of PRs');
   return list as GhPr[];
@@ -140,7 +143,10 @@ function held(host: SweepPrHost, repo: string, open: readonly GhPr[], now: Date)
   const all = open.filter((p) => p.isDraft === true);
   if (open.length - all.length >= limit) return `${open.length - all.length} PRs are open (limit ${limit})`;
   const still = stillDrafts(host.db, repo, now);
-  const drafts = all.filter((p) => !still.has(p.number)).length;
+  const live = all.filter((p) => !still.has(p.number));
+  const notes = live.filter(recordsOnly).length;
+  if (notes >= NOTE_PR_CAP) return `${notes} record-only draft PRs are open (cap ${NOTE_PR_CAP})`;
+  const drafts = live.length - notes;
   return drafts >= DRAFT_PR_CAP ? `${drafts} draft PRs are open (cap ${DRAFT_PR_CAP})` : null;
 }
 
