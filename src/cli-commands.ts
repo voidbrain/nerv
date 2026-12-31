@@ -143,7 +143,6 @@ import { runPilotChoice } from './pilot-choice-cli.ts';
 import { agentCommand } from './cli-agent.ts';
 import { LandingRounds, landingText } from './landing-rounds.ts';
 import { reviewCommand } from './cli-review.ts';
-
 export interface CliCommandContext {
   readSecret: (prompt: string) => Promise<string>;
   openPage: (home: string, page: OpenPage, print: boolean, browser?: string) => Promise<void>;

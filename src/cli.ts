@@ -13,6 +13,7 @@ import { offersOn } from './modules.ts';
 import { readHostUsage } from './host-usage.ts';
 import { ownDashboard } from './base-own-dashboard.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
+import { planCommand } from './plan-change.ts';
 import { servedHostNames } from './host-check.ts';
 import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
@@ -382,6 +383,7 @@ try {
     } else console.log(JSON.stringify(value, null, 2));
   } else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
   else if (command === 'update') await updateCommand(args, home);
+  else if (command === 'plan') console.log(planCommand(args, home));
   else if (command === 'service') {
     if (!(await serviceCommand(args[0] ?? '', home))) process.exitCode = 1;
   } else if (await tryRunCliCommand(command, args, home, { readSecret, openPage, reloadIfRunning, flag })) {

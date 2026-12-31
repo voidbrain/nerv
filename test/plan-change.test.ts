@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyPlanChange, seenPlan, settlePending, type PlanStep } from '../src/plan-change.ts';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { applyPlanChange, planCommand, seenPlan, settlePending, type PlannedStep } from '../src/plan-change.ts';
 
-const base: PlanStep[] = [
+const base: PlannedStep[] = [
   { id: 'nerv:F-001-T01', title: 'First' },
   { id: 'nerv:F-001-T02', title: 'Second' },
   { id: 'nerv:F-001-T03', title: 'Third' },
 ];
-const ids = (steps: PlanStep[]) => steps.map((s) => s.id);
+const ids = (steps: PlannedStep[]) => steps.map((s) => s.id);
 
 test('a moved step is seen before its merge, marked as not yet in Git', () => {
   const seen = seenPlan(base, [{ kind: 'move', id: 'nerv:F-001-T03', after: null }]);
@@ -48,10 +51,22 @@ test('a pending change that cannot apply is left out of the view', () => {
 });
 
 test('a change already in the plan from Git is settled, the others stay pending', () => {
-  const merged: PlanStep[] = [base[2]!, base[0]!, base[1]!];
+  const merged: PlannedStep[] = [base[2]!, base[0]!, base[1]!];
   const left = settlePending(merged, [
     { kind: 'move', id: 'nerv:F-001-T03', after: null },
     { kind: 'change', id: 'nerv:F-001-T01', title: 'First, renamed' },
   ]);
   assert.deepEqual(left, [{ kind: 'change', id: 'nerv:F-001-T01', title: 'First, renamed' }]);
+});
+
+test('the command records a move and shows it; a refused one records nothing', () => {
+  const home = mkdtempSync(join(tmpdir(), 'plan-change-'));
+  const baseFile = join(home, 'base.json');
+  writeFileSync(baseFile, JSON.stringify(base));
+  planCommand(['move', 'nerv:F-001-T03', '--base', baseFile], home);
+  assert.throws(() => planCommand(['move', 'nerv:F-001-T09', '--base', baseFile], home), /plan is as it was/);
+  const shown = planCommand(['show', '--base', baseFile], home).split('\n');
+  assert.equal(shown.length, 3);
+  assert.match(shown[0]!, /^\* nerv:F-001-T03/);
+  assert.match(shown[1]!, /^ {2}nerv:F-001-T01/);
 });
