@@ -22,3 +22,12 @@ test('an agent cannot sign as the owner', () => {
 test("the owner's own terminal stays his", () => {
   assert.deepEqual(signedChat(['hello'], {}), { ok: true, message: 'hello', actor: 'owner' });
 });
+
+test('an agent that names itself outside a job of NERV is signed all the same', () => {
+  assert.deepEqual(signedChat(['--as', 'claude', 'hello'], {}), {
+    ok: true,
+    message: '[claude] hello',
+    actor: 'claude',
+  });
+  assert.equal(signedChat(['hello', '--as'], {}).ok, false, 'a name that is missing is not sent as the owner');
+});
