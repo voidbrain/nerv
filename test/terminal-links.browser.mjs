@@ -29,6 +29,8 @@ const WORDS = {
     closed: (/** @type {string} */ x) =>
       `NERV does not show ${x}: it is outside the folders it may show, or it may hold keys.`,
     gone: (/** @type {string} */ x) => `${x} is not there, or not any more.`,
+    finder: 'Show in Finder',
+    asked: 'If ~/.ssh/config is there, Finder shows it on this Mac.',
     kind: 'NERV does not open this kind of address: javascript:alert(1)',
     apart: 'Shown without its scripts and what it would load from the network; its links lead nowhere.',
     asText: 'NERV cannot show this page safely, so this is its text.',
@@ -41,6 +43,8 @@ const WORDS = {
     closed: (/** @type {string} */ x) =>
       `NERV non mostra ${x}: è fuori dalle cartelle che può mostrare, o può contenere chiavi.`,
     gone: (/** @type {string} */ x) => `${x} non c’è, o non più.`,
+    finder: 'Mostra nel Finder',
+    asked: 'Se ~/.ssh/config c’è, il Finder lo mostra su questo Mac.',
     kind: 'NERV non apre questo tipo di indirizzo: javascript:alert(1)',
     apart:
       'Mostrata senza i suoi script e senza quello che caricherebbe dalla rete; i suoi link non portano da nessuna parte.',
@@ -110,6 +114,9 @@ fetch('${away}/fetch', { mode: 'no-cors' });
   });
   /** @type {(e: import('../src/terminals.ts').HostEvent) => void} */
   let hear = () => {};
+  /** What Finder was asked to select; the real one is never asked. @type {string[]} */
+  const selected = [];
+  const finder = async (/** @type {string} */ path) => void selected.push(path);
   /** @type {string[]} */
   const typed = [];
   let printed = 0;
@@ -149,7 +156,14 @@ fetch('${away}/fetch', { mode: 'no-cors' });
     },
   });
   const token = 'k'.repeat(32);
-  const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', terminals, files });
+  const server = makeServer(store, token, {
+    webRoot: root,
+    language,
+    timeZone: 'Europe/Rome',
+    terminals,
+    files,
+    finder,
+  });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
   const code = async () =>
@@ -189,6 +203,7 @@ fetch('${away}/fetch', { mode: 'no-cors' });
         id,
         say,
         typed,
+        selected,
         outside,
         away,
         words: WORDS[language],
@@ -287,7 +302,7 @@ const heading = `document.querySelector('[data-testid="fp-page"] h1')?.textConte
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`B-647: a path or an address in a terminal opens with a press (${language})`, { timeout: 240000 }, async () => {
     await withPage(language, async (on) => {
-      const { evaluate, until, show, open, prints, press, words, home, typed, picture } = on;
+      const { page, key, evaluate, until, show, open, prints, press, words, home, typed, selected, picture } = on;
       await show('/coding');
       await open();
       const plan = `${home}/code/relay/docs/plan.md`;
@@ -340,7 +355,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${text('tm-link')} === ${JSON.stringify(why)}`, 10000);
       }
       assert.equal(await evaluate(`!!${of('fv-path')}`), false);
+      assert.equal(await evaluate(`!!${of('tm-finder')}`), false, 'what is not there has no button');
+      // B-655: what stays closed can be shown in Finder, by keyboard too.
+      await prints('in ~/.ssh/config now');
+      await press('~/.ssh');
+      await until(`${text('tm-finder')} === ${JSON.stringify(words.finder)}`, 10000);
       await picture('refused');
+      await evaluate(AXE_SOURCE);
+      const measured = { '.asked': 'as in test/terminal-scroll.browser.mjs' };
+      for (const value of ['dark', 'light']) {
+        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+        assert.deepEqual(await evaluate(axeRun('.asked', measured)), { violations: [], undecided: [] }, value);
+        assert.deepEqual(await evaluate(textContrast('[data-testid="tm-finder"]')), [], value);
+      }
+      assert.deepEqual(selected, [], 'nothing before the press');
+      await evaluate(`${of('tm-finder')}.querySelector('button').focus()`);
+      await key('Enter', 13, { text: '\r' });
+      await until(`${text('tm-link')} === ${JSON.stringify(words.asked)}`, 10000);
+      assert.deepEqual(selected, [join(home, '.ssh/config')]);
+      assert.equal(await evaluate(`${of('tm-finder')}.contains(document.activeElement)`), true, 'the focus stays');
+      await prints(`See ${plan}.`);
+      await press('plan.md');
+      await until(isPlan, 15000);
+      assert.equal(await evaluate(`!!${of('tm-finder')}`), false, 'the next path has its own answer');
+      await close();
       await prints('a \x1b]8;;javascript:alert(1)\x07named link\x1b]8;;\x07 of a program');
       await press('named');
       await until(`${text('tm-link')} === ${JSON.stringify(words.kind)}`, 10000);
@@ -459,7 +497,7 @@ test(
   { timeout: 240000 },
   async () => {
     await withPage('en', async (on) => {
-      const { evaluate, until, show, open, prints, press, words, picture } = on;
+      const { evaluate, until, show, open, prints, press, words, picture, home, selected } = on;
       await show('/coding');
       await open();
       await prints('in ~/code/relay/docs/plan.md now');
@@ -487,6 +525,9 @@ test(
       assert.deepEqual(await evaluate('window.tabs'), [['https://example.org/site', '_blank', 'noopener,noreferrer']]);
       await link('closed');
       await until(`${text('fv-note')} === ${JSON.stringify(words.closed('../../../.ssh/config'))}`);
+      await evaluate(`${of('fv-finder')}.querySelector('button').click()`);
+      await until(`${text('fv-note')}.startsWith('If ')`);
+      assert.deepEqual(selected, [join(home, '.ssh/config')]);
       // To its text and back.
       const way = (/** @type {string} */ name) =>
         evaluate(
