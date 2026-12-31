@@ -39,6 +39,8 @@ export interface LandingProject {
   state: 'done' | 'running' | 'stuck' | 'late' | 'unread';
   /** When the last round that ended did. */
   last: string | null;
+  /** When `prs` was last written; null when a round before that was kept wrote it. */
+  said: string | null;
   /** When what is stuck began; null when nothing is. */
   since: string | null;
   /** Since when no round could read it; null once one did. */
@@ -226,7 +228,7 @@ export class LandingRounds {
     // The lander makes its table when it is first asked for: before that nothing was landed.
     if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='landings'").get()) return [];
     const rounds = this.db
-      .prepare('SELECT repo,started,ended,error,unread,prs FROM landing_rounds ORDER BY repo')
+      .prepare('SELECT repo,started,ended,error,unread,prs,said FROM landing_rounds ORDER BY repo')
       .all() as {
       repo: string;
       started: string;
@@ -234,6 +236,7 @@ export class LandingRounds {
       error: string | null;
       unread: string | null;
       prs: string;
+      said: string | null;
     }[];
     const past = (at: string, ms: number) => now.getTime() - Date.parse(at) > ms;
     const list = (prs: number[]) => prs.map((n) => `#${n}`).join(', ');
@@ -256,6 +259,7 @@ export class LandingRounds {
         repo: r.repo,
         state: stuck ? 'stuck' : late ? 'late' : r.error ? 'unread' : r.ended ? 'done' : 'running',
         last: r.ended,
+        said: r.said,
         since: stuck ? (stuckRun?.started ?? r.started) : null,
         unread: r.unread,
         why: stuck ?? r.error ?? late,

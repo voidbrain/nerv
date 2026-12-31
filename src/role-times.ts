@@ -39,6 +39,8 @@ export interface RoleTimes {
   duties: Record<string, LastDone>;
   /** F-256-T51: whether each role that has a figure reaches its purpose, by its id (src/role-purpose.ts). */
   purposes?: Record<string, RolePurpose>;
+  /** With them: the owner has not confirmed their limits. */
+  purposeLimits?: 'proposed';
   /** The places for coding jobs and reviews, and how many each takes now. */
   places?: PlacesView;
 }

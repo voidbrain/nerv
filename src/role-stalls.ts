@@ -76,5 +76,5 @@ export async function roleTimesNow(
   const times = readRoleTimes(db, { now, projects, limits, commit: (project, sha) => known.has(`${project} ${sha}`) });
   if (!index) return times;
   const facts = readPurposeFacts(db, await index().catch(() => null), now);
-  return { ...times, purposes: rolePurposes(ROLES, times.roles, facts, now) };
+  return { ...times, purposes: rolePurposes(ROLES, times.roles, facts, now), purposeLimits: 'proposed' };
 }

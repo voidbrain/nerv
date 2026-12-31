@@ -5,6 +5,8 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { ProjectRole } from './duty-types.ts';
+import { INDEX_OLD_MS } from './keeper.ts';
+import { ROLES } from './keeper-duties.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { isOwnersStep, type LiveIndexGraphView } from './live-index.ts';
 import { hasTable, roleState, type LastDone, type RoleState } from './role-times.ts';
@@ -21,10 +23,13 @@ export interface PurposeFacts {
   runningAgeHours: number | null;
   /** The age in hours of the oldest step that waits for its confirmation (the reviewer). */
   waitingStepAgeHours: number | null;
+  /** When the figures were read that are null because they are too old. */
+  readAt?: Partial<Record<Fact, string>>;
 }
+type Fact = Exclude<keyof PurposeFacts, 'readAt'>;
 
 interface Purpose {
-  fact: keyof PurposeFacts;
+  fact: Fact;
   /** Red when the figure is above it. */
   limit: number;
 }
@@ -43,6 +48,8 @@ export interface RolePurpose {
   /** The number read from live data, and its limit; null for a role without a purpose figure. */
   figure: number | null;
   limit: number | null;
+  /** When it was last read, for a figure too old to say anything of now; else null. */
+  readAt: string | null;
   /** Whether the purpose is reached; null for a role without a purpose figure. */
   reached: 'reached' | 'over' | 'unread' | null;
   /** Its last run was late, failed or hangs, or the figure is over its limit. */
@@ -67,6 +74,7 @@ export function rolePurpose(
     state,
     figure,
     limit,
+    readAt: (p && facts.readAt?.[p.fact]) ?? null,
     reached,
     red: reached === 'over' || BROKEN.includes(state) || BROKEN.includes(last?.result),
   };
@@ -82,8 +90,8 @@ export const rolePurposes = (
   Object.fromEntries(roles.filter((r) => PURPOSES[r.id]).map((r) => [r.id, rolePurpose(r, times[r.id], facts, now)]));
 
 const HOUR = 3_600_000;
-/** The keepers look every hour: what they found longer ago than this says nothing of now. */
-const LOOK_HOURS = 3;
+/** How many hours a figure says something of now: the rhythm in which its role is seen. */
+const rhythm = (role: string): number => ROLES.find((r) => r.id === role)!.seen!.within!;
 
 /** The oldest age, unless a part was not read and could hold an older one: only over the limit is it known all the same. */
 function oldest(role: string, hours: readonly number[], whole: boolean): number | null {
@@ -94,19 +102,31 @@ function oldest(role: string, hours: readonly number[], whole: boolean): number 
 export function readPurposeFacts(db: DatabaseSync, index: LiveIndexGraphView | null, now: Date): PurposeFacts {
   const age = (at: string | number) => (now.getTime() - new Date(at).getTime()) / HOUR;
   const looked = hasTable(db, 'keeper_readings');
+  const readAt: Partial<Record<Fact, string>> = {};
+  /** The figure, unless it is null and one of its readings is too old: then the date of the oldest is kept. */
+  const dated = (fact: Fact, figure: number | null, old: readonly (string | null)[]): number | null => {
+    const first = old.flatMap((at) => at ?? []).sort()[0];
+    if (figure === null && first) readAt[fact] = first;
+    return figure;
+  };
 
   const standing = (): number | null => {
     const look = looked
       ? (db.prepare("SELECT at, unread FROM keeper_readings WHERE kind = 'queues-stopped'").get() as
           { at: string; unread: string | null } | undefined)
       : undefined;
-    if (!look || look.unread !== null || age(look.at) > LOOK_HOURS) return null;
+    if (!look || look.unread !== null) return null;
+    if (age(look.at) > rhythm('dispatcher')) return dated('standingQueues', null, [look.at]);
     return Number(db.prepare("SELECT count(*) AS n FROM keeper_findings WHERE kind = 'queues-stopped'").get()!['n']);
   };
   const green = (): number | null => {
     const all = hasTable(db, 'landing_rounds') ? new LandingRounds(db).view(now) : [];
-    const ready = all.flatMap((p) => p.prs.filter((w) => w.lands).map((w) => age(w.since)));
-    return oldest('lander', ready, all.length > 0 && all.every((p) => p.unread === null));
+    // Of what a round said last, not of when one last began or ended: that says nothing new when GitHub was silent.
+    const fresh = all.filter((p) => p.said && age(p.said) <= rhythm('lander'));
+    const ready = fresh.flatMap((p) => p.prs.filter((w) => w.lands).map((w) => age(w.since)));
+    const whole = all.length > 0 && fresh.length === all.length && all.every((p) => p.unread === null);
+    const old = all.filter((p) => !fresh.includes(p)).map((p) => p.said);
+    return dated('greenPrAgeHours', oldest('lander', ready, whole), old);
   };
   const running = (): number | null => {
     if (!looked || !hasTable(db, 'keeper_proofs')) return null;
@@ -115,17 +135,21 @@ export function readPurposeFacts(db: DatabaseSync, index: LiveIndexGraphView | n
         "SELECT r.unread, p.at, json_extract(p.read, '$.behind') AS behind FROM keeper_readings r LEFT JOIN keeper_proofs p ON p.project = r.project AND p.kind = r.kind WHERE r.kind = 'unit-version'",
       )
       .all() as { unread: string | null; at: string | null; behind: string | null }[];
-    const behind = units.flatMap((u) => (u.behind ? [age(u.behind)] : []));
-    return oldest('updater', behind, units.length > 0 && units.every((u) => u.unread === null && u.at !== null));
+    const fresh = units.filter((u) => u.at !== null && age(u.at) <= rhythm('updater'));
+    const behind = fresh.flatMap((u) => (u.behind ? [age(u.behind)] : []));
+    const whole = units.length > 0 && fresh.length === units.length && units.every((u) => u.unread === null);
+    const old = units.filter((u) => !fresh.includes(u)).map((u) => u.at);
+    return dated('runningAgeHours', oldest('updater', behind, whole), old);
   };
   const waiting = (): number | null => {
-    if (index?.state !== 'ready') return null;
+    if (index?.state !== 'ready' || !index.snapshot) return null;
+    if (age(index.snapshot) * HOUR > INDEX_OLD_MS) return dated('waitingStepAgeHours', null, [index.snapshot]);
     const built = index.graph.nodes.filter((n) => n.kind === 'step' && n.status === 'implemented' && !isOwnersStep(n));
     // Only the day is known: it counts from its end, so nothing is over its limit too early.
     const ages = built.flatMap((n) => (n.implementedOn ? [age(Date.parse(n.implementedOn) + 24 * HOUR)] : []));
     return oldest('reviewer', ages, !index.unknown.length && ages.length === built.length);
   };
-  return {
+  const figures = {
     standingQueues: standing(),
     greenPrAgeHours: green(),
     // Nothing finds an overtaken step yet: F-256-T45 does, and gives its count here.
@@ -133,4 +157,5 @@ export function readPurposeFacts(db: DatabaseSync, index: LiveIndexGraphView | n
     runningAgeHours: running(),
     waitingStepAgeHours: waiting(),
   };
+  return { ...figures, ...(Object.keys(readAt).length ? { readAt } : {}) };
 }
