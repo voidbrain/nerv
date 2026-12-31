@@ -38,8 +38,15 @@ export interface SweepTask {
   category?: string;
   /** The task's ownerKind; `decision` marks a step that waits on the owner's decision. */
   ownerKind?: string;
+  /** F-185-T67: what its record on main says once its pull request merged. */
+  status?: string;
+  hoursLeft?: number;
   acceptance: string[];
 }
+/** How the reason of a step begins whose pull request merged and did only a part of it. */
+export const LEFT = 'part of it is left: ';
+const partLeft = ({ status, hoursLeft = 0 }: SweepTask): boolean =>
+  hoursLeft > 0 && (status === 'planned' || status === 'ready');
 export interface SweepPr {
   state: string;
   mergeCommit: string | null;
@@ -156,6 +163,10 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
       keep('no PR named');
       continue;
     }
+    if (ev.pr !== null && typeof ev.pr !== 'string' && ev.pr.state === 'MERGED' && partLeft(ev.task)) {
+      keep(`${LEFT}${ev.task.hoursLeft} h`);
+      continue;
+    }
     if (ev.task.category && (SWEEP_KEEP_CATEGORIES as readonly string[]).includes(ev.task.category)) {
       keep(`category ${ev.task.category}: a merge does not check it`);
       continue;
@@ -256,11 +267,19 @@ export async function readSweepEvidence(
           'Accept: application/vnd.github.raw+json',
           `repos/${repo}/contents/docs/work/tasks/${id}.json?ref=main`,
         ]),
-      ) as { category?: unknown; ownerKind?: unknown; acceptance?: unknown };
+      ) as {
+        category?: unknown;
+        ownerKind?: unknown;
+        acceptance?: unknown;
+        status?: unknown;
+        effort?: { agentHours?: unknown };
+      };
       task = Array.isArray(raw.acceptance)
         ? {
             category: typeof raw.category === 'string' ? raw.category : undefined,
             ownerKind: typeof raw.ownerKind === 'string' ? raw.ownerKind : undefined,
+            ...(typeof raw.status === 'string' ? { status: raw.status } : {}),
+            ...(typeof raw.effort?.agentHours === 'number' ? { hoursLeft: raw.effort.agentHours } : {}),
             acceptance: raw.acceptance.map(String),
           }
         : 'the task file on main has no acceptance';
