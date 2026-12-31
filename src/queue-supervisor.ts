@@ -518,7 +518,7 @@ const STUCK_CAUSE: Record<RunFailure['cause'], QueueCause> = {
   'bad-config': 'run-failed',
   'not-resumed': 'run-failed',
   crash: 'run-failed',
-  'signed-out': 'run-stopped',
+  'signed-out': 'signed-out',
   quota: 'run-stopped',
   'rate-limit': 'run-stopped',
   timeout: 'run-stopped',

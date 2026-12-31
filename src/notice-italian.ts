@@ -231,6 +231,30 @@ const UPDATES: readonly Pair[] = [
   ['{0} has no steps in the Summary.', '{0} non ha passi nel Riepilogo.'],
   ['No queue starts anything any more.', 'Nessuna coda avvia più niente.'],
   ['The Rules page has nothing to show.', 'La pagina delle Regole non ha niente da mostrare.'],
+  [
+    'After the update no queue starts anything: their agents are signed out.',
+    'Dopo l’aggiornamento nessuna coda avvia niente: i loro agenti non hanno un accesso attivo.',
+  ],
+  [
+    'Sign in with the command that each queue shows in the River, then press Pause, then Resume, on it.',
+    'Accedi con il comando che ogni coda mostra nel River, poi premi Metti in pausa e poi Riprendi sulla coda.',
+  ],
+  [
+    'After the update no queue starts anything: the agent or the project of their steps is not set up.',
+    'Dopo l’aggiornamento nessuna coda avvia niente: l’agente o il progetto dei loro passi non è configurato.',
+  ],
+  [
+    'Add what each queue names in the River to config.json; they then go on by themselves.',
+    'Aggiungi a config.json quello che ogni coda indica nel River; poi ripartono da sole.',
+  ],
+  [
+    'After the update no queue starts anything: NERV cannot read GitHub.',
+    'Dopo l’aggiornamento nessuna coda avvia niente: NERV non riesce a leggere GitHub.',
+  ],
+  [
+    'Run “gh auth status” in Terminal and sign in with “gh auth login” if it asks for it; they go on by themselves once GitHub answers.',
+    'Esegui “gh auth status” nel Terminale e accedi con “gh auth login” se lo chiede; ripartono da sole quando GitHub risponde.',
+  ],
   ['Its folder is not on main.', 'La sua cartella non è su main.'],
   ['Its folder has changes nobody committed.', 'La sua cartella ha modifiche che nessuno ha registrato.'],
   ['Its packages changed: they must be installed by hand.', 'I suoi pacchetti sono cambiati: vanno installati a mano.'],

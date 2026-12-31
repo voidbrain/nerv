@@ -15,6 +15,7 @@ import { Updater, type Unit } from './updater-role.ts';
 import {
   appUnits,
   coordinatorUnit,
+  lacking,
   lookAfter,
   mainReader,
   ownPages,
@@ -109,6 +110,7 @@ export function startUpdaterRole(from: {
     ],
     now: () => readBefore(pages),
     look: (before) => lookAfter(pages, before),
+    lacking: () => lacking(pages),
     policy: () => readConfig(home).updatePolicy ?? defaultAutoUpdatePolicy(),
     timeZone: () => runtime.scheduleSettings().timeZone,
     notify: (message, level) => void runtime.notice(inLanguage(message, spoken()), { level }).catch(() => {}),
