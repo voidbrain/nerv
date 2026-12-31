@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, before, describe, it } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import { broughtBy, broughtOnCard, type Brought } from '../src/package-brings.ts';
 import { installApprovedPackage, lookBeforeCard, type InstallInput } from '../src/package-install.ts';
 import { gatePackage, knownPackages } from '../src/package-request.ts';
 import { Store } from '../src/store.ts';
@@ -114,10 +116,7 @@ describe('B-651-T06 the card names what a package brings', { skip }, () => {
     assert.ok(asked, h.inbox.join('\n'));
     assert.deepEqual(asked.card.args.brings, ['stranger@1.0.0']);
     assert.deepEqual(asked.card.args.bringsKnown, ['tiny-util@1.0.0']);
-    assert.match(
-      card(asked).text,
-      /It also brings: stranger@1\.0\.0\. In use in another repository already: tiny-util@1\.0\.0\./,
-    );
+    assert.match(card(asked).text, /It also brings: stranger@1\.0\.0\. Known already: tiny-util@1\.0\.0\./);
     const packages = await h.yes(jobId);
     assert.deepEqual(Object.keys(packages).sort(), [
       '',
@@ -182,6 +181,62 @@ describe('B-651-T06 the card names what a package brings', { skip }, () => {
     assert.equal(out.ok, false);
     assert.match(JSON.stringify(out), /beyond the named package: node_modules\/tiny-util/);
     assert.ok(untouched());
+  });
+
+  it('a version in use never moves without a card, also when the job took it out of its lockfile or changed it there', async () => {
+    addPackage('wants', '1.0.0', { 'tiny-util': '2.0.0' });
+    const edits: Record<string, (packages: Record<string, unknown>) => void> = {
+      deleted: (p) => delete p['node_modules/tiny-util'],
+      rewritten: (p) => Object.assign(p, entry('tiny-util', '2.0.0')),
+    };
+    for (const [how, edit] of Object.entries(edits)) {
+      const r = jobRepo(
+        { dependencies: { 'tiny-util': '>=1.0.0' } },
+        lockOf('sample', entry('tiny-util', '1.0.0'), { dependencies: { 'tiny-util': '>=1.0.0' } }),
+      );
+      const gate: InstallInput['gate'] = () => ({ decision: 'pre-approved', why: 'all in use elsewhere' });
+      const w = worktree(r.repo, r.root);
+      const lock = JSON.parse(readFileSync(join(w.wt, 'package-lock.json'), 'utf8'));
+      edit(lock.packages);
+      writeFileSync(join(w.wt, 'package-lock.json'), JSON.stringify(lock, null, 2));
+      git(w.wt, 'commit', '-qam', 'the job edits its lockfile');
+      git(w.wt, 'branch', '-f', w.branch, 'HEAD');
+      const at = {
+        repoPath: r.repo,
+        worktreePath: w.wt,
+        branch: w.branch,
+        baseBranch: 'main',
+        gate,
+        registry,
+        ...own(),
+      };
+      const out = await installApprovedPackage({ ...at, request: ask('wants', '1.0.0') });
+      assert.match(JSON.stringify(out), /needs your approval: it changes tiny-util@2\.0\.0/, how);
+      assert.equal(git(r.repo, 'rev-list', '--count', `main..${w.branch}`), '1', `${how}: only the job's own commit`);
+    }
+  });
+
+  const lock = (packages: Record<string, object>) =>
+    JSON.stringify({ lockfileVersion: 3, packages: { '': {}, ...packages } });
+  const said = (was: Record<string, object>, now: Record<string, object>) => {
+    const out = broughtBy('top', { start: lock(was), branch: lock(was), now: lock(now) }, () => false);
+    return 'why' in out ? out : broughtOnCard(out as Brought[]);
+  };
+  const top = { 'node_modules/top': { version: '1.0.0', dependencies: { colour: '^1.0.0' } } };
+  const colour = { version: '1.0.0', integrity: 'sha512-a', resolved: 'x' };
+
+  it('says which package gives way when another takes its place, and the name it is used under', () => {
+    const other = { ...colour, name: 'paint', version: '3.0.0', integrity: 'sha512-b' };
+    assert.deepEqual(said({ ...top, 'node_modules/colour': colour }, { ...top, 'node_modules/colour': other }), {
+      brings: ['colour@1.0.0 → paint@3.0.0 (as colour)'],
+    });
+    assert.deepEqual(said({}, { ...top, 'node_modules/colour': other }), { brings: ['paint@3.0.0 (as colour)'] });
+  });
+
+  it('refuses other content at the same version, and names no package that only serves one more use', () => {
+    const at = (e: object) => said({ ...top, 'node_modules/colour': colour }, { ...top, 'node_modules/colour': e });
+    assert.match(JSON.stringify(at({ ...colour, integrity: 'sha512-b' })), /colour@1\.0\.0 .*another checksum/);
+    assert.deepEqual(at({ ...colour, dev: true }), {});
   });
 
   it('stops when what comes along is no longer what the card said', async () => {
