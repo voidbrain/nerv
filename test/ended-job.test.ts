@@ -25,7 +25,7 @@ afterEach(() => {
 
 const S1 = 'sample:F-001-T01';
 const S2 = 'sample:F-001-T02';
-const node = (id: string): WorkGraphNode =>
+const node = (id: string, status = 'planned'): WorkGraphNode =>
   ({
     id,
     repo: 'sample',
@@ -33,7 +33,7 @@ const node = (id: string): WorkGraphNode =>
     kind: 'step',
     title: `Invented ${id}`,
     state: 'available',
-    status: 'planned',
+    status,
     remainingHours: 1,
     dependsOn: [],
     category: 'code',
@@ -46,7 +46,13 @@ const REQUEST =
 /** A queue with a batch of `steps`; the first job's agent answers `reply`, a later one waits for `finish`. */
 function setup(
   reply: string,
-  options: { steps?: string[]; install?: InstallOutcome; approved?: string[]; language?: 'en' | 'it' } = {},
+  options: {
+    steps?: string[];
+    install?: InstallOutcome;
+    approved?: string[];
+    language?: 'en' | 'it';
+    status?: string;
+  } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-ended-job-'));
   dirs.push(root);
@@ -85,7 +91,7 @@ function setup(
   const supervisor = new QueueSupervisor({
     db: store.db,
     settings: () => ({ queues: 1 }),
-    nodes: async () => steps.map(node),
+    nodes: async () => steps.map((id) => node(id, options.status)),
     repos: () => ['sample'],
     queueRunner: () => DEFAULT_QUEUE_RUNNER,
     localModel: () => undefined,
@@ -218,6 +224,20 @@ describe('B-640-T01 a job that ended with its step still open', () => {
     assert.equal(h.step().state, 'skipped');
     assert.match(h.step().note!, /tiny-date@1\.2\.3: npm could not resolve/);
   });
+
+  // F-185-T52: a step that is implemented and waits for a look is not waiting "to be marked done".
+  for (const [language, said] of [
+    ['en', /needs a look at the running NERV/],
+    ['it', /serve uno sguardo a NERV in esecuzione/],
+  ] as const)
+    it(`names the look at the running NERV for an implemented step, in ${language}`, async () => {
+      const h = setup('I looked at it.', { status: 'implemented', language });
+      await h.firstJob();
+      await h.tick();
+      assert.match(h.status().wait!, said);
+      assert.deepEqual(h.status().causes, ['look']);
+      assert.doesNotMatch(h.status().wait!, NOT_YOURS);
+    });
 
   it('names the decision for a job that only did not report its step', async () => {
     const h = setup('I looked at it.');

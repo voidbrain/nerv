@@ -80,7 +80,7 @@ import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
-import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
+import { endedJob, endedWords, unsettled, type EndedWait } from './ended-job.ts';
 import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
@@ -2239,10 +2239,10 @@ export class QueueSupervisor {
       causes.add(a.cause);
       st.approval ??= a.approval;
     }
-    if (open.some((s) => tried.has(s.step) && !asks.has(s.step))) {
-      waits.push(w.tried);
-      causes.add('run-stopped');
-    }
+    const stuck = open.map((s) => s.step).filter((s) => tried.has(s) && !asks.has(s));
+    const [more, why] = unsettled(stuck, byId, w);
+    waits.push(...more);
+    why.forEach((c) => causes.add(c));
     // B-602-T02: a queue that starts nothing always says why.
     if (!waits.length) {
       const left = open.filter((s) => !sayBlocked(s.step));

@@ -61,6 +61,8 @@ export type QueueCause =
   // The job of a step ended in a way that only the owner settles, and no fault of NERV: a limit whose end is unknown, a
   // sign-in, a step out of time, a fix without its test.
   | 'run-stopped'
+  // F-185-T52: the step is implemented and only waits for a look at the running NERV, which is the owner's.
+  | 'look'
   // A run that broke: the agent is missing, its settings are refused, it crashed.
   | 'run-failed'
   // NERV could not make the start card, or could not start the step.
@@ -190,6 +192,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   credit: 'normal',
   'usage-unread': 'normal',
   'run-stopped': 'own',
+  look: 'own',
   'run-failed': 'broken',
   'start-failed': 'broken',
   'nerv-busy': 'broken',
@@ -245,6 +248,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     credit: 'goes on by itself when there is credit again',
     'usage-unread': 'goes on by itself after that reading',
     'run-stopped': 'starts nothing until then',
+    look: 'waits for your look at the running NERV',
     'run-failed': 'starts nothing until then',
     'start-failed': 'checks again every minute',
     'nerv-busy': null,
@@ -292,6 +296,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     credit: "riparte da sola quando c'è di nuovo credito",
     'usage-unread': 'riparte da sola dopo quella lettura',
     'run-stopped': 'non avvia niente fino ad allora',
+    look: 'aspetta il tuo sguardo a NERV in esecuzione',
     'run-failed': 'non avvia niente fino ad allora',
     'start-failed': 'ricontrolla ogni minuto',
     'nerv-busy': null,
@@ -427,8 +432,10 @@ export interface QueueHealthWords {
   rvHealthIdleDay: string;
 }
 
-/** The causes that end only when the owner acts: a decision or step, a card, a Save, a reconcile. */
-const OWNERS: ReadonlySet<QueueCause> = new Set([
+/** F-185-T52: who ends a cause: the owner, NERV by itself, an agent, or nobody (the queue is simply not to work). */
+export type CauseActor = 'owner' | 'nerv' | 'agent' | 'nobody';
+
+const OWNER_CAUSES: readonly QueueCause[] = [
   'owner',
   'card',
   'needs-save',
@@ -437,9 +444,24 @@ const OWNERS: ReadonlySet<QueueCause> = new Set([
   'git-settings',
   'run-over',
   'declined',
-]);
+  'look',
+  'run-stopped',
+];
+const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready'];
+const NOBODY_CAUSES: readonly QueueCause[] = ['paused', 'above', 'no-work'];
+
+/** Who acts on a cause: a decision, step, card, Save, reconcile or look is the owner's; everything else NERV ends. */
+export const causeActor = (c: QueueCause): CauseActor =>
+  OWNER_CAUSES.includes(c)
+    ? 'owner'
+    : AGENT_CAUSES.includes(c)
+      ? 'agent'
+      : NOBODY_CAUSES.includes(c)
+        ? 'nobody'
+        : 'nerv';
+
 const needsOwner = (h: QueueHealth): boolean =>
-  (h.state === 'waiting' || h.state === 'idle') && h.causes.some((c) => OWNERS.has(c));
+  (h.state === 'waiting' || h.state === 'idle') && h.causes.some((c) => causeActor(c) === 'owner');
 
 /** B-441-T06: how the queue does, for its mark on the River: it works, waits, is stuck, or needs the owner. */
 export function queueHealthTone(h: QueueHealth): 'ok' | 'waiting' | 'stuck' | 'owner' {
