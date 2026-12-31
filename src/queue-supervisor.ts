@@ -1173,7 +1173,13 @@ export class QueueSupervisor {
             const main = evidence.get(i.step)?.pr;
             if (!i.looks || !this.deps.lookData || !main || typeof main === 'string') continue;
             const data = await this.deps.lookData(i.step.slice(0, i.step.indexOf(':')), main.mergeCommit!);
-            const made = settleLooks(i.looks, data, main.mergedAt, now, this.deps.language());
+            const made = settleLooks(
+              i.looks,
+              data,
+              main.mergedAt,
+              { now, timeZone: this.deps.timeZone?.() },
+              this.deps.language(),
+            );
             this.store.recordLate([{ step: i.step, pr: i.pr, ...made }], now);
             if (made.verdict === 'close') markLooked(this.deps.db, i.step, made.reason);
           }

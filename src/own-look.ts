@@ -6,7 +6,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { buildInfo } from './build.ts';
-import type { DateLanguage } from './dates.ts';
+import { formatDate, type DateLanguage } from './dates.ts';
 import { inClone, INDEX_CLONES } from './keeper-clones.ts';
 import { DUTIES, ROLES } from './keeper-duties.ts';
 import type { QueueBatch } from './queue-store.ts';
@@ -17,6 +17,12 @@ import { roleState, type RoleTimes } from './role-times.ts';
 export interface LookData {
   times: RoleTimes;
   since: Date;
+}
+
+/** Now, and the owner's time zone: what he reads has his clock. */
+interface Clock {
+  now: Date;
+  timeZone?: string;
 }
 
 type OwnLook =
@@ -37,7 +43,7 @@ const WORDS = {
     done: 'done',
     found: 'done, with findings',
     saw: (what: string, result: string, at: string, now: string) =>
-      `${what}: ${result} at ${at}, seen by NERV at ${now}`,
+      `${what}: ${result} on ${at}, seen by NERV on ${now}`,
     unknown: (what: string) => `${what}: NERV has none of that name`,
     old: (what: string, does: string) => `look at the ${what} (${does}): no run yet since the service has the change`,
     state: (what: string, does: string, state: string) => `look at the ${what} (${does}): its last run is "${state}"`,
@@ -48,7 +54,7 @@ const WORDS = {
     done: 'fatto',
     found: 'fatto, con rilievi',
     saw: (what: string, result: string, at: string, now: string) =>
-      `${what}: ${result} alle ${at}, visto da NERV alle ${now}`,
+      `${what}: ${result} il ${at}, visto da NERV il ${now}`,
     unknown: (what: string) => `${what}: NERV non ne ha con questo nome`,
     old: (what: string, does: string) =>
       `guarda il ${what} (${does}): nessun giro da quando il servizio ha la modifica`,
@@ -58,7 +64,12 @@ const WORDS = {
 };
 
 /** `data` null: the service does not run the step's change yet. */
-export function ownLook(look: Look, data: LookData | null, now: Date, language: DateLanguage): OwnLook {
+export function ownLook(look: Look, data: LookData | null, clock: Clock, language: DateLanguage): OwnLook {
+  const { now } = clock;
+  const when = (at: string) => {
+    const { short, time } = formatDate(at, language, clock);
+    return `${short} ${time}`;
+  };
   const w = WORDS[language];
   const what = `${w[look.kind]} ${look.id}`;
   const role = look.kind === 'role' ? ROLES.find((r) => r.id === look.id) : undefined;
@@ -70,7 +81,7 @@ export function ownLook(look: Look, data: LookData | null, now: Date, language: 
     return { answered: false, lookAt: w.old(what, does) };
   const state = role ? roleState(role, last, now) : last.result;
   if ((last.result === 'done' || last.result === 'found') && (state === 'filled' || state === last.result))
-    return { answered: true, saw: w.saw(what, w[last.result], last.at, now.toISOString()) };
+    return { answered: true, saw: w.saw(what, w[last.result], when(last.at), when(now.toISOString())) };
   return { answered: false, lookAt: w.state(what, does, String(state)) };
 }
 
@@ -79,14 +90,14 @@ export function settleLooks(
   looks: readonly Look[],
   data: LookData | null,
   mergedAt: string | null | undefined,
-  now: Date,
+  clock: Clock,
   language: DateLanguage,
 ): { verdict: 'close' | 'owner' | 'wait'; reason: string } {
-  const made = looks.map((l) => ownLook(l, data, now, language));
+  const made = looks.map((l) => ownLook(l, data, clock, language));
   const open = made.flatMap((m) => (m.answered ? [] : [m]));
   if (!open.length)
     return { verdict: 'close', reason: LOOKED + made.flatMap((m) => (m.answered ? [m.saw] : [])).join('; ') };
-  const late = !!mergedAt && now.getTime() - Date.parse(mergedAt) > WAIT_MS;
+  const late = !!mergedAt && clock.now.getTime() - Date.parse(mergedAt) > WAIT_MS;
   return {
     verdict: late || open.some((m) => m.never) ? 'owner' : 'wait',
     reason: open.map((m) => m.lookAt).join('; '),
