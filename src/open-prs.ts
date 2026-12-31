@@ -56,7 +56,8 @@ export function countOpenPrs(
 let badJsonLogged = false;
 
 /**
- * B-441-T11: the open and merged PRs opened from `branch` in voidbrain/`repo`, the merged ones first. A gh failure
+ * B-441-T11: the open and merged PRs opened from `branch` in voidbrain/`repo`, the merged ones first; only the
+ * repository's own count, and one GitHub does not name as such is not one. A gh failure
  * rejects, so a caller can tell "no PR" from "no answer" (B-441-T17); an answer that is not a JSON list reads as none
  * and is logged once.
  */
@@ -75,15 +76,17 @@ export function branchPrs(
     '--state',
     'all',
     '--json',
-    'number,state',
+    'number,state,isCrossRepository',
   ];
   return run(args).then((out) => {
     try {
       const list: unknown = JSON.parse(out);
       if (Array.isArray(list)) {
-        const prs = list as { number?: unknown; state?: unknown }[];
+        const prs = list as { number?: unknown; state?: unknown; isCrossRepository?: unknown }[];
         const of = (state: string) =>
-          prs.flatMap((p) => (p?.state === state && typeof p.number === 'number' ? [p.number] : []));
+          prs.flatMap((p) =>
+            p?.state === state && p.isCrossRepository === false && typeof p.number === 'number' ? [p.number] : [],
+          );
         return [...of('MERGED'), ...of('OPEN')];
       }
     } catch {
