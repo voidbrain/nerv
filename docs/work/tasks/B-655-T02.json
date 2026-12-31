@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-655-T02",
+  "parent": "B-655",
+  "title": "\"Show in Finder\" is offered only where it can work",
+  "goal": "No button ends in a refusal",
+  "status": "planned",
+  "acceptance": [
+    "A link of another computer (`file://other-host/…`) gets no button: today src/files-route.ts offers it for every path that is not shown, and pressing it can never work. Failing test first, in test/finder.test.ts",
+    "docs/decisions/web-terminals.md says in one sentence that the owner's own `ssh -L` tunnel counts as this Mac, so the button opens Finder on the Mac and not on the computer in front of them",
+    "The same page says, or the code changes, that a terminal started in the home folder does not look for a relative path in the worktrees"
+  ],
+  "dependsOn": [
+    "B-655-T01"
+  ],
+  "resources": [
+    "src/files-route.ts",
+    "test/finder.test.ts",
+    "docs/decisions/web-terminals.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
