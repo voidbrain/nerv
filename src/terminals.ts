@@ -825,11 +825,7 @@ export class Terminals {
       return { found, partial: false, unread: [], silent: [], unsafe: !found.length };
     }
     const what = readDropped(input);
-    if (!what)
-      throw new TerminalRefused(
-        400,
-        'Send the name, size and date of a file, or the name of a folder and names in it.',
-      );
+    if (!what) throw new TerminalRefused(400, "Send a file's name, size and date, or a folder's name and names in it.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
     const folders = this.deps.folders();
     const own = folders.find((f) => f.id === 'home')?.path ?? entry.path;

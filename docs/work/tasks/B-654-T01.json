@@ -9,8 +9,9 @@
     "On a Mac Spotlight is asked first, then the folders are walked side by side with an equal share each; only the folders and rules of docs/decisions/web-terminals.md, section 5, count for both. The whole search ends within about 4 seconds",
     "Desktop, Documents and Downloads are searched also when a cloud drive keeps them; nothing else under ~/Library opens. The pasted path is the short one, and no file is opened, so none is downloaded",
     "A folder is told by its name and names in it, never their contents. Several matches, or a folder known only by its name, give the choice; files and folders paste together in their order",
-    "Test: test/terminal-drop.test.ts, 11 of its new tests failing before the repair and committed first; test/terminal-drop-macos.test.ts; test/terminal-drop.browser.mjs with a folder and a file dropped together, English and Italian",
-    "2026-12-31, tried read-only on the owner's Mac with a file of the Desktop, one of Downloads and a folder of the projects folder: all three found, one match each, in 0.13 to 0.34 seconds; before, the file of the Desktop was not found. Left: the owner's own drop on the running NERV"
+    "Test: test/terminal-drop-folders.test.ts, 11 of its tests failing before the repair and committed first; test/terminal-drop-macos.test.ts; test/terminal-drop.browser.mjs with a folder and a file dropped together, English and Italian",
+    "2026-12-31, tried read-only on the owner's Mac with a file of the Desktop, one of Downloads and a folder of the projects folder: all three found, one match each, in 0.13 to 0.34 seconds; before, the file of the Desktop was not found. Left: CI",
+    "Closes only with proof on the running NERV: the owner's own drop of a folder and a file from Finder"
   ],
   "dependsOn": [],
   "resources": [
@@ -21,6 +22,7 @@
     "web/src/terminal-drop-words.ts",
     "web/src/terminal-window.ts",
     "test/terminal-drop.test.ts",
+    "test/terminal-drop-folders.test.ts",
     "test/terminal-drop-macos.test.ts",
     "test/terminal-drop.browser.mjs",
     "docs/decisions/web-terminals.md"
