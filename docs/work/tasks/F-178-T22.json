@@ -49,6 +49,10 @@
     {
       "pr": 2608,
       "note": "recorded"
+    },
+    {
+      "pr": 3328,
+      "note": "Bricks 0.42.0 from npm"
     }
   ],
   "areas": [
