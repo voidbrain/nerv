@@ -9,7 +9,8 @@
     "Left: a chat message sent by an agent is signed as the agent's or refused, never as the owner's; failing test first",
     "Test: test/chat-signed.test.ts: a message from a terminal of an agent without its name is refused, one with it is shown as the agent's, one of the owner stays his",
     "2026-12-31, mended after a second reading: a signed message goes to POST /api/chat with `as`, and has a conversation of its own (agent:<name>). It answers no question asked to the owner, runs none of his commands, stays on this base, and the gate reads it as text from outside, named on its cards; tests from the request to the ledger in test/chat-agent-join.test.ts. A name that reads as the owner's (also by the account NERV runs in), as Misato's or as another role's is refused (src/agent-name.ts); --as=NAME is read and any other form refused; a terminal of Claude Code (CLAUDECODE) must sign, as one of a coding job must",
-    "What cannot be recognised: an agent of another maker in a terminal without NERV_JOB_RUN or CLAUDECODE, one that removes these marks, and a program that reads NERV's token and writes to /api/chat by itself without `as`. Their messages still read as the owner's. NERV knows its owner only by the name of the account, not by his other names"
+    "What cannot be recognised: an agent of another maker in a terminal without NERV_JOB_RUN or CLAUDECODE, one that removes these marks, and a program that reads NERV's token and writes to /api/chat by itself without `as`. Their messages still read as the owner's. NERV knows its owner only by the name of the account, not by his other names",
+    "The history does not name the agent yet: older messages and the trace show a signed message without its name. That is B-657-T01"
   ],
   "dependsOn": [],
   "resources": [
