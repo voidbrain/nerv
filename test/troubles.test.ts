@@ -30,7 +30,21 @@ test('a trouble whose role does not exist is refused', () => {
 test('a trouble without what sees it or what ends it is a hole that needs an open step', () => {
   const out = troubleProblems([{ ...whole, seenBy: undefined, endedBy: undefined }], ROLES);
   assert.ok(out.some((p) => p.includes('hole') && p.includes('no step')));
-  assert.deepEqual(troubleProblems([{ ...whole, seenBy: undefined, step: 'F-256-T50' }], ROLES), []);
+  assert.deepEqual(troubleProblems([{ ...whole, seenBy: undefined, steps: ['F-256-T50'] }], ROLES), []);
+});
+
+test('a hole whose steps are all finished or unknown is refused; one that is still open is enough', () => {
+  const hole = { ...whole, endedBy: undefined };
+  const steps = new Map([
+    ['F-900-T01', 'closed'],
+    ['F-900-T02', 'planned'],
+  ]);
+  const of = (...ids: string[]) => troubleProblems([{ ...hole, steps: ids }], ROLES, steps);
+  assert.deepEqual(of('F-900-T01', 'F-900-T02'), []);
+  assert.match(of('F-900-T01').join(), /no open step will fill it/);
+  assert.match(of('F-900-T09').join(), /no open step will fill it/);
+  // the backlog of another project is not read here: its step is not called finished
+  assert.deepEqual(of('project-harness:F-900-T01'), []);
 });
 
 test('a trouble named twice is refused', () => {
