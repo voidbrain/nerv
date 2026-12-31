@@ -34,7 +34,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3310,
+      "note": "Stack all also opens later batches"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
