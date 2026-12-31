@@ -2144,7 +2144,9 @@ export class RiverView {
         // on an agent step that waits on one. Open, each step is a full card (B-338): the done ones folded first into
         // "✓ N done" (F-181-T41, also with Show done off, owner 2026-12-19), then every open one in the same list (owner
         // 2026-12-26, "remove the +n more"); B-435-T02: a skipped step is counted skipped.
-        steps: b.steps.map((s) => {
+        // F-185-T61: after them, the steps its queue holds past its jobs, as a draft that starts after Save.
+        steps: [...b.steps, ...(b.draft ?? [])].map((s) => {
+          const draft = !!b.draft?.includes(s);
           const area = workGraphAreaStyle(s.area, this.areas());
           const repoId = s.id.slice(0, s.id.indexOf(':'));
           // F-181-T40 (the mock): "code · to do · 1 h · ~01:00", the day named when not today; an owner step with no kind
@@ -2152,7 +2154,7 @@ export class RiverView {
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           const face = s.owner ? ownerFaceWord(s.ownerKind, t) : null;
           const end =
-            noEnd.has(b.queue) || this.noDate()
+            draft || noEnd.has(b.queue) || this.noDate()
               ? undefined
               : riverCardLands(
                   times.steps.get(s.id),
@@ -2172,14 +2174,16 @@ export class RiverView {
                     (carried.reason ? `: ${carried.reason}` : ''),
                 ]
               : []),
-            ...(s.done
-              ? [t.rvBandDone]
-              : s.skipped
-                ? [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')]
-                : [
-                    active.get(b.id) === s.id ? t.rvCardNow : t.rvBandTodo,
-                    ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-                  ]),
+            ...(draft
+              ? [t.rvDraft]
+              : s.done
+                ? [t.rvBandDone]
+                : s.skipped
+                  ? [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')]
+                  : [
+                      active.get(b.id) === s.id ? t.rvCardNow : t.rvBandTodo,
+                      ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                    ]),
           ]);
           const finish = s.done || s.skipped || end === undefined ? '' : '~' + this.eta(end);
           // F-185-T07: the step's brief from the freeze, on the running batch's card.

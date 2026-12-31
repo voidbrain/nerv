@@ -20,6 +20,7 @@ import { batchTier, type StepTier } from './step-tier.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
 export { APPROVAL_NEXT, JOBS_USED, NEEDS_SAVE, STOPS_AFTER } from './river-words.ts';
+export { noEndSteps } from './river-no-end.ts';
 
 export interface RiverPlanStep {
   id: string;
@@ -77,6 +78,11 @@ export interface RiverPlanBatch {
   needs: { step: string; needs: string; batch: string }[];
   /** B-602: the jobs left before its queue's limit stops it, when the batch holds more steps than that; else null. */
   stopsAfter?: number | null;
+  /**
+   * F-185-T61: the steps its queue holds past its number of jobs, up to a batch, in its order: drawn as a draft that
+   * starts after Save. They carry no time, and are in no count of `steps`, `done` or `hoursLeft`.
+   */
+  draft?: RiverPlanStep[];
 }
 
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
@@ -460,32 +466,6 @@ export function pastLimit(
 }
 
 /**
- * B-505-T03: the open steps with no day to give, each with the queue whose wait has no known end (`unknown`,
- * unknownWaitQueues): that queue's own open steps, those a queue without a lane holds (heldElsewhere), and every step
- * that needs one of them, also through others.
- */
-export function noEndSteps(
-  nodes: readonly WorkGraphNode[],
-  plan: readonly RiverPlanBatch[],
-  unknown: ReadonlySet<number>,
-  held: ReadonlyMap<string, number>,
-): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const b of plan)
-    if (unknown.has(b.queue)) for (const s of b.steps) if (!s.done && !s.skipped) out.set(s.id, b.queue);
-  for (const n of nodes)
-    if (n.state !== 'done' && !awaitsVerification(n) && held.has(n.id)) out.set(n.id, held.get(n.id)!);
-  for (let before = -1; before !== out.size;) {
-    before = out.size;
-    for (const n of nodes) {
-      const on = n.state === 'done' || out.has(n.id) ? undefined : n.dependsOn.find((d) => out.has(d));
-      if (on !== undefined) out.set(n.id, out.get(on)!);
-    }
-  }
-  return out;
-}
-
-/**
  * `rounds` batches per queue at most: round 1 is each queue's batch now, round 2 the next refill, later rounds the
  * future. A later round takes the agent steps whose prerequisites are done or in an earlier round's batch. F-181-T07:
  * a queue's batch kept in NERV's queue state (`current`) is its round 1 while it has an open step, done steps included.
@@ -632,6 +612,8 @@ export function riverPlan(
   const left = new Map(limits);
   const hidden = new Set<string>();
   const stopsAfter = new Map<number, number>();
+  // F-185-T61: the steps held past the limit, in the queue's order: drawn as a draft of what a Save would start.
+  const drafts = new Map<number, string[]>();
   for (const [queue, n] of limits) {
     // B-612: a queue above the number (or stopped) keeps its lane's open steps as they are, with no limit applied.
     if (queue > queues || stopped.has(queue)) continue;
@@ -652,6 +634,7 @@ export function riverPlan(
     // With none that can start now, the first ones in its order.
     const over = [...runs, ...fresh.filter((id) => !runs.includes(id))].slice(n);
     over.forEach((id) => hidden.add(id));
+    drafts.set(queue, over.slice(0, BATCH_SIZE));
     stopsAfter.set(queue, own.length - over.length);
     kept.set(
       queue,
@@ -667,6 +650,29 @@ export function riverPlan(
     }).steps;
   // The freeze leaves out a step with an open PR; for a queue with a limit it would be the wrong one of few.
   const inPr = nodes.filter((n) => (n.prs ?? []).some((p) => p.state === 'open')).map((n) => n.id);
+  const cardOf = (n: WorkGraphNode, next: boolean, skippedHere: boolean): RiverPlanStep => ({
+    id: n.id,
+    title: n.title,
+    area: n.area,
+    hours: hoursOf(n),
+    next,
+    verify: awaitsVerification(n),
+    // B-602: a skipped step is not done, whatever the graph says of it.
+    done: shownDone(n) && !skippedHere,
+    skipped: skippedHere,
+    reason: (skippedHere && reasons.get(n.id)) || null,
+    waiting: !isDone(n) && !agentCanStart(n),
+    owner: isOwnersStep(n),
+    ownerKind: n.ownerKind ?? null,
+    waitsOnOwner:
+      !isOwnersStep(n) &&
+      n.dependsOn.some((d) => {
+        const p = byId.get(d);
+        return !!p && isOwnersStep(p) && !isDone(p);
+      }),
+    category: n.category,
+    tier: n.tier ?? null,
+  });
   for (let round = 1; round <= rounds; round++) {
     // Nothing says when a queue above the number or a step held past its limit ends: what needs them waits too.
     const finished = new Set([...taken].filter((id) => !hidden.has(id) && !elsewhere.has(id)));
@@ -736,29 +742,8 @@ export function riverPlan(
         // B-334: only a batch kept in NERV's queue store runs; a queue with none shows its first batch as planned.
         zone: kept.has(queue) && round === 1 ? 'running' : round <= 2 ? 'queued' : 'future',
         status: kept.has(queue) && round === 1 ? (ended.has(queue) ? 'done' : 'running') : 'waiting',
-        steps: own.map((n) => ({
-          id: n.id,
-          title: n.title,
-          area: n.area,
-          hours: hoursOf(n),
-          next: n.id === next,
-          verify: awaitsVerification(n),
-          // B-602: a skipped step is not done, whatever the graph says of it.
-          done: shownDone(n) && !(round === 1 && skipped.has(n.id)),
-          skipped: round === 1 && skipped.has(n.id),
-          reason: (round === 1 && skipped.has(n.id) && reasons.get(n.id)) || null,
-          waiting: !isDone(n) && !agentCanStart(n),
-          owner: isOwnersStep(n),
-          ownerKind: n.ownerKind ?? null,
-          waitsOnOwner:
-            !isOwnersStep(n) &&
-            n.dependsOn.some((d) => {
-              const p = byId.get(d);
-              return !!p && isOwnersStep(p) && !isDone(p);
-            }),
-          category: n.category,
-          tier: n.tier ?? null,
-        })),
+        steps: own.map((n) => cardOf(n, n.id === next, round === 1 && skipped.has(n.id))),
+        draft: round === 1 ? (drafts.get(queue) ?? []).map((id) => cardOf(byId.get(id)!, false, false)) : [],
         tier: batchTier(own.filter((n) => !(round === 1 && skipped.has(n.id))).map((n) => n.tier)),
         done: own.filter((n) => shownDone(n) && !(round === 1 && skipped.has(n.id))).length,
         hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
