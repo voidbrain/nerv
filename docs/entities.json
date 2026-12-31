@@ -4712,6 +4712,11 @@
   ],
   "allow": [
     {
+      "name": "Brought",
+      "file": "src/package-brings.ts",
+      "reason": "B-651-T06: what comes along with a package, found by the install and kept by the job until the owner's yes"
+    },
+    {
       "name": "WeekRun",
       "file": "src/week-run.ts",
       "reason": "F-258-T10: what one weekly run of the estimator leaves, kept and read back by the two files of that role"
