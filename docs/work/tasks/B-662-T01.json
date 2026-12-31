@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-662-T01",
+  "parent": "B-662",
+  "title": "Two tests wait for what they check instead of one lucky order",
+  "goal": "Two tests wait for what they check instead of one lucky order",
+  "status": "implemented",
+  "acceptance": [
+    "Both tests pass in either order, and still fail when a second tap is sent or a receipt is kept.",
+    "2026-12-31, 2026-12-31, implemented: the requests are compared without their order, and the receipt's removal is waited for. Left: CI",
+    "2026-12-31, No test: the fault was in the test itself, which looked too early or expected one order; the repaired test is the proof",
+    "2026-12-31, 2026-12-31, the same kind of fault: test/queue-window.browser.mjs allowed no year in a date, so it failed from the evening of 31 December, when the 5-hour window ends in another year; seen in train #3347, repaired and run in that same hour. Its case of 30 days allowed the year already"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/apps-page.browser.mjs",
+    "test/push-opened.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Left: CI",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3308,
+      "note": "built"
+    },
+    {
+      "pr": 3350,
+      "note": "taken out of #3308"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}
