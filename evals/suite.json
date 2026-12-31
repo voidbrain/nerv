@@ -270,10 +270,7 @@
         "test/workshop-plan-scroll.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
-        "test/workshop-search-chips.browser.mjs",
-        "test/workshop-search-ideas.browser.mjs",
-        "test/workshop-search-id-hit.browser.mjs",
-        "test/workshop-search-tabs.browser.mjs"
+        "test/workshop-search-id-hit.browser.mjs"
       ],
       "families": [
         "workshop-search",
@@ -283,7 +280,7 @@
         "waiting-state",
         "accessibility"
       ],
-      "minimumTests": 48
+      "minimumTests": 42
     },
     {
       "id": "browser-workshop-e",
@@ -425,7 +422,6 @@
     {
       "id": "browser-workshop-j",
       "files": [
-        "test/queue-needs-save.browser.mjs",
         "test/workshop-search-popover.browser.mjs",
         "test/workshop-turn.browser.mjs",
         "test/workshop-done-head.browser.mjs",
@@ -445,7 +441,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 21
+      "minimumTests": 19
     },
     {
       "id": "browser-workshop-k",
@@ -577,7 +573,8 @@
         "test/workshop-river-queue-menu.browser.mjs",
         "test/workshop-step-details.browser.mjs",
         "test/remote-files.browser.mjs",
-        "test/workshop-river-panels.browser.mjs"
+        "test/workshop-river-panels.browser.mjs",
+        "test/queue-needs-save.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -585,7 +582,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 25
+      "minimumTests": 27
     },
     {
       "id": "browser-workshop-p",
@@ -593,7 +590,10 @@
         "test/river-queue-health.browser.mjs",
         "test/workshop-page.browser.mjs",
         "test/workshop-river-job.browser.mjs",
-        "test/database-writes.browser.mjs"
+        "test/database-writes.browser.mjs",
+        "test/workshop-search-chips.browser.mjs",
+        "test/workshop-search-ideas.browser.mjs",
+        "test/workshop-search-tabs.browser.mjs"
       ],
       "families": [
         "coding-jobs",
@@ -602,7 +602,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 17
+      "minimumTests": 23
     },
     {
       "id": "browser-workshop-x",
@@ -696,6 +696,7 @@
     {
       "id": "browser-workshop-s",
       "files": [
+        "test/terminals-rejoin.browser.mjs",
         "test/coding-screens.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
         "test/apps-page.browser.mjs"
@@ -705,7 +706,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 12
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-t",
@@ -838,7 +839,6 @@
     {
       "id": "browser-workshop-af",
       "files": [
-        "test/terminals-rejoin.browser.mjs",
         "test/git-window.browser.mjs",
         "test/git-history.browser.mjs",
         "test/one-header.browser.mjs",
@@ -851,7 +851,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 13
+      "minimumTests": 11
     },
     {
       "id": "browser-workshop-ag",

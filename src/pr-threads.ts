@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { PrNaming } from './coding-job.ts';
 import { defaultGhAsync } from './coding-job-view.ts';
+import { refusedForLimit } from './github-limit.ts';
 import type { ReviewClass } from './review-class.ts';
 import { PrReviews } from './pr-reviews.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -225,9 +226,15 @@ export class PrThreads {
   }
 
   waiting(now = Date.now()): boolean {
-    return (
-      [...this.waiters.values()].some((w) => w.length > 0) || [...this.leases.values()].some((until) => until > now)
-    );
+    return this.awaited(now).size > 0;
+  }
+
+  /** B-653: the PRs somebody waits for right now, a job on a state or a lander over HTTP. */
+  awaited(now = Date.now()): Set<string> {
+    return new Set([
+      ...[...this.waiters].filter(([, w]) => w.length > 0).map(([subject]) => subject),
+      ...[...this.leases].filter(([, until]) => until > now).map(([subject]) => subject),
+    ]);
   }
 
   /** F-173-T07: until when a wait over HTTP (the lander's) has its PRs under watch. */
@@ -325,8 +332,23 @@ export interface PrNamingRetry {
   attempts?: number;
 }
 
+/** B-653: what the poller knows of GitHub's hourly limit, and its clock. */
+export interface PrPollerRoom {
+  /** Whether GitHub's limit has room for the PRs nobody waits for. */
+  spare?: () => Promise<boolean>;
+  /** GitHub refused a read for its limit. */
+  refused?: () => void;
+  now?: () => number;
+}
+
+/** Every PR is read this often; the ones somebody waits for each minute. */
+const ALL_MS = 600_000;
+
 /** The one poller inside NERV: reads only open PRs that have a thread, with the owner's `gh` login. */
 export class PrPoller {
+  private readonly room: PrPollerRoom;
+  /** B-653: when every open PR was read last. */
+  private allAt = -Infinity;
   private readonly threads: PrThreads;
   private readonly gh: (args: string[]) => string | Promise<string>;
   private readonly naming?: PrNamingRetry;
@@ -341,7 +363,9 @@ export class PrPoller {
     threads: PrThreads,
     gh: (args: string[]) => string | Promise<string> = (args) => defaultGhAsync(args, process.cwd()),
     naming?: PrNamingRetry,
+    room: PrPollerRoom = {},
   ) {
+    this.room = room;
     this.threads = threads;
     this.gh = gh;
     threads.onLeased(() => this.wake());
@@ -353,7 +377,7 @@ export class PrPoller {
 
   /** Every 60 s while a wait is on a PR or a PR waits to be named (B-438-T02); every 10 minutes otherwise. */
   nextDelayMs(): number {
-    return this.threads.waiting() || (this.naming && this.threads.unnamed().length) ? 60_000 : 600_000;
+    return this.threads.waiting() || (this.naming && this.threads.unnamed().length) ? 60_000 : ALL_MS;
   }
 
   /** B-436-T02: `gh` runs as an asynchronous child process, so a poll never holds the nervous event loop. */
@@ -367,9 +391,21 @@ export class PrPoller {
     }
   }
 
+  /**
+   * B-653: a wait on one PR once made every open PR of every project be read each minute, 45 of them, which used up
+   * GitHub's hourly limit. Each minute now reads what somebody waits for; the others come along every ten minutes, and
+   * only while the limit has room. A refusal for the limit ends the round: the next PR would be refused as well.
+   */
   private async poll(): Promise<void> {
     if (this.naming) await this.retryNaming(this.naming);
-    for (const subject of this.threads.open()) {
+    const now = (this.room.now ?? Date.now)();
+    const awaited = this.threads.awaited(now);
+    const open = this.threads.open();
+    const due = now - this.allAt >= ALL_MS;
+    const all = due && (!this.room.spare || (await this.room.spare()));
+    if (this.stopped) return; // while the limit was asked: the store may be closed
+    const others = all ? open.filter((s) => !awaited.has(s)) : [];
+    for (const subject of [...open.filter((s) => awaited.has(s)), ...others]) {
       const [repo, number] = subject.split('#') as [string, string];
       try {
         const out = await this.gh([
@@ -384,8 +420,10 @@ export class PrPoller {
         this.threads.record(subject, JSON.parse(out) as PrSnapshot);
       } catch (e) {
         console.error(`PR poll of ${subject} failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);
+        if (refusedForLimit(e)) return this.room.refused?.();
       }
     }
+    if (all) this.allAt = now;
   }
 
   // B-438-T02: one more try for each open PR NERV could not name in its step's record.
