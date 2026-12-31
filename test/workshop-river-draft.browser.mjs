@@ -136,6 +136,14 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await wait(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
           await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
         };
+        /** The River has not moved for a second. */
+        const atRest = async () => {
+          await evaluate('window.moved = null');
+          await wait(
+            `(() => { const top = document.querySelector('.bx-rv-scroll').scrollTop + scrollY, now = performance.now(); if (!window.moved || window.moved.top !== top) window.moved = { top, now }; return now - window.moved.now > 1000; })()`,
+            10000,
+          );
+        };
         await toRiver();
         const line = `document.querySelector('[data-testid="rv-jobs-used"]')`;
         const band = `document.querySelector('[data-batch-id="q1-draft"]')`;
@@ -166,12 +174,12 @@ for (const language of /** @type {const} */ (['en', 'it']))
             await wait(`!!${line} && !!${band}`, 30000);
             await evaluate(readFileSync(resolve('node_modules/axe-core/axe.min.js'), 'utf8') + ';void 0');
             // The River goes to its now line once it has drawn; the press comes after.
-            await new Promise((done) => setTimeout(done, 1500));
+            await atRest();
             await evaluate(`${show}.click()`);
             // Really in sight, and it stays so: what stands at the head of the band is the band.
             const inSight = `(() => { const r = ${band}?.getBoundingClientRect(); return !!r && ${band}.contains(document.elementFromPoint(r.left + 20, r.top + 20)); })()`;
             await wait(inSight, 5000);
-            await new Promise((done) => setTimeout(done, 1000));
+            await atRest();
             assert.equal(await evaluate(inSight), true, `${width} ${theme}: still in sight`);
             const found = await evaluate(
               `axe.run('[data-testid="rv-jobs-used"], [data-batch-id="q1-draft"]', { runOnly: ['wcag2a', 'wcag2aa'] }).then((r) => JSON.stringify(r.violations.map((v) => [v.id, v.nodes.map((n) => n.html.slice(0, 160))])))`,
