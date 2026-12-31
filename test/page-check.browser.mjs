@@ -22,11 +22,11 @@ import { checkPages } from '../tools/page-check.mjs';
 import { drawnApps } from './fixtures/apps-rows.mjs';
 import { browser } from './fixtures/browser.mjs';
 
-/** The expression that is true once a route has drawn; a route not named waits for its first heading. */
+/** The expression that is true once a route has drawn, in both languages and at every width (a phone opens the Workshop as a tree); a route not named waits for its first heading. */
 const DRAWN = {
   '/': `!!document.querySelector('nerv-home nerv-home-chat bx-composer')`,
-  '/full': `document.querySelector('nerv-dashboard [role=status]')?.textContent.trim() === 'Connected · live'`,
-  '/workshop': `document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]').length === 2`,
+  '/full': `['Connected · live', 'Connesso · in diretta'].includes(document.querySelector('nerv-dashboard [role=status]')?.textContent.trim())`,
+  '/workshop': `document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]').length === 2 || !!document.querySelector('nerv-work-graph [data-testid="wg-tree-group"]')`,
   '/gauntlet': `!!document.querySelector('nerv-gauntlet-panel [data-testid="ga-results"] tbody tr')`,
   '/coding': `!!document.querySelector('nerv-coding-jobs-card .empty')`,
   '/apps': `!!document.querySelector('nerv-apps-page [data-app="atlas"]')`,
@@ -72,6 +72,13 @@ test('@pages every page of NERV passes the page check', { timeout: 850000 }, asy
     modelUsage: async (/** @type {number} */ before, /** @type {number} */ limit) => store.usage.page(before, limit),
     lilith: { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() },
   });
+  // NERV's saved language, as the runtime keeps it.
+  /** @type {'it' | 'en'} */
+  let saved = 'en';
+  Object.assign(store, {
+    languageSettings: () => ({ language: saved }),
+    setLanguage: (/** @type {'it' | 'en'} */ next) => ({ language: (saved = next) }),
+  });
   store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
   const token = 'x'.repeat(32);
   const server = makeServer(store, token, {
@@ -105,12 +112,12 @@ test('@pages every page of NERV passes the page check', { timeout: 850000 }, asy
           });
           // The page follows NERV's saved language: it is saved when the view asks another one.
           if (view.language !== language) {
-            const saved = await fetch(origin + '/api/settings/language', {
+            const answer = await fetch(origin + '/api/settings/language', {
               method: 'PUT',
               headers: { ...authorization, 'content-type': 'application/json' },
               body: JSON.stringify({ language: view.language }),
             });
-            assert.equal(saved.status, 200, 'the language is saved');
+            assert.equal(answer.status, 200, 'the language is saved');
             language = view.language;
           }
           const login = await (
