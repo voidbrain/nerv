@@ -66,6 +66,11 @@ export const DUTIES: readonly Duty[] = [
     'nessun lavoro finito di un passo aperto resta su un ramo laterale',
   ),
   look('waits-on-done', 'no step waits for something already done', 'nessun passo aspetta qualcosa che è già fatto'),
+  look(
+    'late-looks',
+    'a built step has seven days for its look',
+    'un passo costruito ha sette giorni per essere guardato',
+  ),
   look('finding-outcomes', 'every review finding has its outcome', 'ogni rilievo di una revisione ha il suo esito'),
   {
     ...look(

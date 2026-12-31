@@ -926,6 +926,8 @@ export class QueueStore {
           !openPrs.has(n.id) &&
           !n.prs.some((p) => p.state?.toLowerCase() === 'open') &&
           !isOwnersStep(n) &&
+          // F-256-T78: its look waits for an answer of the owner: a queue could only stand.
+          n.block?.kind !== 'owner' &&
           n.category !== 'night-run',
       )
       .sort(

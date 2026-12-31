@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "A look has seven days, and one that waits for the owner is not given to a queue",
   "goal": "A repair without its look does not grow old unseen",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From then on such a look has seven days; older is a finding of the project keeper",
     "A built step whose look waits for the owner is not given to a queue. Seen on 2026-12-30: queue 2 took the check of a step that waits for an answer of the owner, and could only stand",
@@ -34,7 +34,7 @@
     "estimate": "1.25 h agent",
     "basis": "Split 2026-12-30 from F-256-T56 (6 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.25
+    "agentHours": 0
   },
   "prs": [],
   "areas": [

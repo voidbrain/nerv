@@ -67,6 +67,11 @@ export const ROUTES: Record<FindingKind, Route> = {
       'Give each unanswered review finding its outcome with a date where the project keeps them: repaired, a step, declined or nothing. Repair the small ones here.',
   },
   'waits-on-done': { brief: 'Record that the wait is over in the steps named, and nothing else.' },
+  'late-looks': {
+    each: true,
+    brief:
+      'Look at the step as its acceptance says, with the evidence in its record: close it, or open it again with what is missing. If only the owner can look, say that in its record and stop.',
+  },
   'idle-prs': {
     evidence: true,
     each: true,

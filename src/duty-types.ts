@@ -33,6 +33,7 @@ export const FINDING_KINDS = [
   'branches-left',
   'service-behind',
   'waits-on-done',
+  'late-looks',
   'finding-outcomes',
   'job-friction',
   'approvals-open',
