@@ -20,6 +20,7 @@ import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startNightlyStore } from './nightly-store.ts';
+import { runningJobs } from './number-check.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
@@ -833,6 +834,7 @@ try {
           settings: live,
           kaji: () => kaji,
           notice: (message, options) => runtime.notice(message, options),
+          numbers: [runningJobs(databasePath(home), async () => (await runtime.codingRuns({ limit: 1 })).of?.running)],
         });
         runtime.startInstrumentality(() => {
           const c = live();
