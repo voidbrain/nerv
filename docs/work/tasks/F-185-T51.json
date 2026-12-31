@@ -17,7 +17,7 @@
   "id": "F-185-T51",
   "title": "\"Runs again\" is said when a job has started, and names it",
   "goal": "A queue that is said to run does run",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Read in the database on 2026-12-30: \"runs again\" was sent when the wait was only no longer seen, and no job started; summed over the queues about 388 hours followed.",
     "\"Runs again\" is said when a job has started, and names it",
@@ -37,7 +37,7 @@
   "effort": {
     "size": "medium",
     "estimate": "1.5 h agent",
-    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement.",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement. Closed 2026-12-31. No actual: verified on main by test/stall-moving-again.test.ts, test/stall-notices.test.ts and test/stall-watch.test.ts, no time measured.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 5,
@@ -55,6 +55,10 @@
     {
       "pr": 3210,
       "note": "joined, mended after the reading"
+    },
+    {
+      "pr": 3225,
+      "note": "opened by NERV from coding/f-185-t51-e013c3c1"
     }
   ],
   "relates": [
