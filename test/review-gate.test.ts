@@ -184,6 +184,23 @@ describe('F-241-T06 what may land', () => {
     assert.equal(await before.why(), null);
   });
 
+  it('a comment that approves never lifts one that asks for changes; a newer review or the card does', async () => {
+    const comments = [comment('CHANGES', HEAD, 3), comment('APPROVE', HEAD, 4)];
+    const w = world({ comments });
+    w.read('APPROVE');
+    assert.equal(await w.why(), 'changes requested');
+    const card = world({ comments });
+    card.state.owner = [{ head: HEAD, at: T(2).getTime() }];
+    assert.equal(await card.why(), 'changes requested');
+    card.state.owner = [{ head: HEAD, at: T(5).getTime() }];
+    assert.equal(await card.why(), null);
+    const newer = world({ comments });
+    newer.read('APPROVE', HEAD, 5);
+    assert.equal(await newer.why(), null);
+    const records = world({ comments, files: ['docs/work/a.md'] });
+    assert.equal(await records.why(), 'changes requested');
+  });
+
   it("the owner's own approval of this very commit counts, and of no other", async () => {
     const w = world();
     w.state.owner = [{ head: NEXT, at: T(1).getTime() }];
