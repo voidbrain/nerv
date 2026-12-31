@@ -5,7 +5,7 @@
  * `coding.push_pr`, approved with the owner's decision as its source. It never merges: the
  * lander role does (src/landing-duty.ts), while the PR changes the backlog only. Plain TypeScript.
  */
-import { decisionsIn } from '../tools/check-step-decisions.mjs';
+import { decisionsIn } from './step-decisions.ts';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';

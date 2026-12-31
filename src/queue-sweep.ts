@@ -6,7 +6,7 @@
 import { queueName } from './queue-runs.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { decisionsIn } from '../tools/check-step-decisions.mjs';
+import { decisionsIn } from './step-decisions.ts';
 import { gitCommandEnv } from './coding-job.ts';
 import type { QueueBatch } from './queue-store.ts';
 
