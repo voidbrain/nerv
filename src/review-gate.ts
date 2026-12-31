@@ -2,8 +2,8 @@
  * F-241-T06, B-472-T01: the one rule that says whether a pull request may land. Every agent posts as the same GitHub
  * user, so a comment proves nothing: an approval counts only when NERV ran the review itself and recorded it
  * (src/pr-reviews.ts), or when the owner approved this very commit on NERV's card. A comment can only hold a PR back.
- * NERV's lander and tools/merge-when-green.mjs (`landing.mergeCheck`) both ask here, just before they merge. What cannot
- * be read may not land. Plain TypeScript.
+ * NERV's lander asks here before it starts and while it runs. tools/merge-when-green.mjs can ask just before each merge
+ * (`landing.mergeCheck`), which is not switched on yet: F-191-T26. What cannot be read may not land. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage } from 'node:http';

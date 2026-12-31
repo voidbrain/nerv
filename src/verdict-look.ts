@@ -3,8 +3,9 @@
  * PR, a third of GitHub's hourly GraphQL limit on 2026-12-31, though a PR hardly changes meanwhile. Now REST, which has a
  * limit of its own, says whether the PR or one of its comments changed, and only then is it read whole. One for each run:
  * nothing is kept from an earlier one, and whether a landing may start is always read whole (`LanderDeps.readVerdict`).
- * Until the lander asks again just before each merge (F-191-T26) nothing after this look sees a verdict taken back, so it
- * has to see one as soon as a whole read would. Plain TypeScript.
+ * Until the lander asks again just before each merge (F-191-T26) nothing after this look sees a verdict taken back, so a
+ * comment, NERV's own review and a new commit are seen at the next look; anything that does not move the PR's time (maybe
+ * a formal review, a deleted comment) within five minutes. Plain TypeScript.
  */
 import type { MayLand } from './may-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
