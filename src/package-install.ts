@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -6,7 +7,7 @@ import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
 import { commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
 import { lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
-import { branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade } from './package-upgrade.ts';
+import { branchBytes, branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade } from './package-upgrade.ts';
 
 /**
  * F-228-T04: installs an approved package for a coding job, outside the job's sandbox and never in its worktree.
@@ -45,7 +46,8 @@ export interface InstallInput {
   cache?: string;
   /**
    * B-651-T01: everything that can be known without installing, for the card: the same reading and the same npm
-   * resolution in a folder of its own, then nothing is fetched, written or committed (`commit` is empty).
+   * resolution in a folder of its own, and a fetch of what the project uses already. The package itself is not fetched,
+   * and nothing is written or committed (`commit` is empty).
    */
   dryRun?: true;
 }
@@ -54,6 +56,12 @@ const run = promisify(execFile);
 const FILES = ['package.json', 'package-lock.json'] as const;
 /** A registry version, range or tag: no URL, path, git, alias (`npm:`) or GitHub shorthand. */
 const REGISTRY_SPEC = /^[A-Za-z0-9_.^~<>=|* -]*$/;
+/**
+ * B-651-T01: the other forms one that landed may have: a tarball in the repository, one at an address, another name for
+ * a registry package. A folder and a Git address stay refused: npm would leave the first out of the lockfile, and run
+ * Git with the owner's keys for the second.
+ */
+const LANDED_SPEC = /^((file:|https?:\/\/)[^#?]+\.(tgz|tar\.gz)$|npm:)/;
 const stderr = (e: unknown) => String((e as { stderr?: string }).stderr ?? e).slice(0, 300);
 
 /** package.json without `name` in its dependency lists: what must stay as it was. */
@@ -107,7 +115,9 @@ function workspacePatterns(value: unknown): RegExp[] | undefined {
 function foreignSpec(pkg: Record<string, unknown>, landed?: Record<string, unknown>): string | undefined {
   const walk = (value: unknown, at: string, was: unknown): string | undefined => {
     if (typeof value === 'string')
-      return REGISTRY_SPEC.test(value) || value === was ? undefined : `${at} by "${value}"`;
+      return REGISTRY_SPEC.test(value) || (value === was && LANDED_SPEC.test(value))
+        ? undefined
+        : `${at} by "${value}"`;
     if (value && typeof value === 'object')
       for (const [k, v] of Object.entries(value)) {
         const bad = walk(v, k, was && typeof was === 'object' ? (was as Record<string, unknown>)[k] : undefined);
@@ -124,8 +134,7 @@ function foreignSpec(pkg: Record<string, unknown>, landed?: Record<string, unkno
 
 /**
  * B-651-T01: what can be known without installing, before the owner is asked: the install as a dry run, with the
- * requested package taken as approved. The refusal the job gets, or undefined when the card may go; what only the owner
- * can decide (a dependency of it, not yet approved) is no refusal.
+ * requested package taken as approved. The refusal the job gets, or undefined when the card may go.
  */
 export async function lookBeforeCard(
   install: (input: InstallInput) => Promise<InstallOutcome>,
@@ -153,7 +162,43 @@ export async function lookBeforeCard(
     dryRun: true,
   });
   if (a.signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
-  return dry.ok || dry.owner ? undefined : dry;
+  return dry.ok ? undefined : withinCard(dry, a.pkg);
+}
+
+/**
+ * A yes covers the named package at that version and nothing it brings: when the install asks for others, a card would
+ * end in a refusal after the yes (B-651-T06 is to name them on it), so the job gets the reason and nobody is asked.
+ */
+export function withinCard(out: InstallOutcome, { name, version }: PackageRequest): InstallOutcome {
+  const id = `${name}@${version}`;
+  const others = out.ok ? [] : (out.owner ?? []).filter((o) => o !== id);
+  return others.length ? { ok: false, why: `${id} brings ${others.join(', ')}, not approved yet` } : out;
+}
+
+/**
+ * B-651-T01: the tarballs in the repository that the lockfile names, for npm's folder, each with the checksum that
+ * landed; or why the install cannot work. What comes from another address needs its checksum too.
+ */
+async function ownTarballs(
+  repoPath: string,
+  branch: string,
+  lock: string,
+  registry: string,
+): Promise<Map<string, Buffer> | { why: string }> {
+  const files = new Map<string, Buffer>();
+  const { packages } = JSON.parse(lock) as { packages: Record<string, Record<string, unknown>> };
+  for (const { resolved, integrity, link } of Object.values(packages)) {
+    if (link || typeof resolved !== 'string' || resolved.startsWith(`${registry}/`)) continue;
+    if (typeof integrity !== 'string' || !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity))
+      return { why: `the lockfile has no sha512 checksum for ${resolved}` };
+    if (!resolved.startsWith('file:')) continue;
+    const file = resolved.slice('file:'.length);
+    const bytes = safeWorkspacePath(file) && (await branchBytes(repoPath, branch, file).catch(() => undefined));
+    if (!bytes || `sha512-${createHash('sha512').update(bytes).digest('base64')}` !== integrity)
+      return { why: `${file} is not in the repository as the lockfile names it` };
+    files.set(file, bytes);
+  }
+  return files;
 }
 
 /** package.json as it landed on the default branch; undefined when it cannot be read. */
@@ -250,11 +295,14 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   const base = new Map<string, unknown>(Object.entries(landedLock.packages ?? {}));
   const branchLock = checkLock(before['package-lock.json']!, base, registry, input.gate);
   if (branchLock) return { ok: false, ...branchLock };
+  const own = await ownTarballs(repoPath, input.branch, before['package-lock.json']!, registry);
+  if ('why' in own) return { ok: false, why: own.why };
 
   const dir = mkdtempSync(join(tmpdir(), 'nerv-package-'));
   try {
-    for (const f of FILES) writeFileSync(join(dir, f), before[f]!);
-    for (const [f, text] of Object.entries(members)) {
+    const asItWas = () => FILES.forEach((f) => writeFileSync(join(dir, f), before[f]!));
+    asItWas();
+    for (const [f, text] of [...own, ...Object.entries(members)]) {
       mkdirSync(dirname(join(dir, f)), { recursive: true });
       writeFileSync(join(dir, f), text);
     }
@@ -323,7 +371,16 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     const newLock = checkLock(after['package-lock.json']!, base, registry, input.gate);
     if (newLock) return { ok: false, ...newLock };
 
-    if (input.dryRun) return { ok: true, commit: '' };
+    if (input.dryRun) {
+      // Only what landed or is approved: the package itself is not fetched before the owner's yes.
+      asItWas();
+      try {
+        await npm(['ci']);
+      } catch (e) {
+        return { ok: false, why: `npm could not fetch what the project already uses: ${stderr(e)}` };
+      }
+      return { ok: true, commit: '' };
+    }
     // Tarballs into the cache, each checked against its lockfile integrity; scripts stay off.
     try {
       await npm(['ci']);

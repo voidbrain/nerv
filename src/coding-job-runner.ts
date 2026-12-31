@@ -48,7 +48,8 @@ import {
 } from './package-request.ts';
 import { packageMissing } from './ended-job.ts';
 import { requestedUpgrade, type Upgrade } from './package-upgrade.ts';
-import { installApprovedPackage, lookBeforeCard, type InstallInput, type InstallOutcome } from './package-install.ts';
+import { installApprovedPackage, lookBeforeCard, withinCard } from './package-install.ts';
+import type { InstallInput, InstallOutcome } from './package-install.ts';
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepResources, stepTitle } from './step-file.ts';
@@ -1063,7 +1064,7 @@ export class CodingJobs {
       });
       if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
       if (out.ok) this.packageRestarts.set(input.jobId, restarts + 1);
-      return out;
+      return withinCard(out, pkg);
     } catch (e) {
       return { ok: false, why: e instanceof Error ? e.message : String(e) };
     }
