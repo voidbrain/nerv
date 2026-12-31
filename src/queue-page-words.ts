@@ -2,16 +2,22 @@
 import { stillText } from './job-rules.ts';
 import type { BatchBudget, PrWait } from './queues.ts';
 
+/** F-185-T42: after the wait of a full repository whose steps a queue passes over. */
+const GOES_ON = {
+  en: 'meanwhile the queue takes steps of other projects',
+  it: 'intanto la coda prende passi di altri progetti',
+};
+
 /** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
 export function prWaitText(
   w: PrWait,
   name: string,
-  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string; rvPrsFull: string },
+  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
   language: 'en' | 'it' = 'en',
 ): string {
   if (w.passed) {
     const { passed: _, ...full } = w;
-    return `${prWaitText(full, name, words, language)} · ${words.rvPrsFull}`;
+    return `${prWaitText(full, name, words, language)} · ${GOES_ON[language]}`;
   }
   if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
   const [text, n, limit] =
