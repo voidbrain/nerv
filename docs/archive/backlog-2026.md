@@ -12,7 +12,6 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
 | [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 9 | 27 |
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 8 | 28 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -23458,9 +23457,6 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 ### F-216
 
 **Job panel on the Coding page: a coding job as a structured timeline of agent actions**
-### B-474
-
-**Other git calls that reach the remote leave their transport processes running when they time out**
 
 | Signal | Priority | Status | Effort |
 |:---:|---|---|---|
@@ -23473,19 +23469,11 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | **Issue** | Owner 2026-12-13 ~23:55 (via the coordinator): 'ok job panel'. Running and finished coding jobs get a job panel on the Coding page (/coding, NERV:F-174-T01's design; NERV's pages are Simple, Dashboard, Workshop and Coding); clicking a running step in the River opens its job there; the Dashboard's coding jobs card shrinks to a summary ('3 jobs running') that links to the panel. The panel: a header (step, repo, agent, model, state, start time and duration, cost and tokens for API jobs); a structured timeline of actions instead of the raw text waterfall (one row per action: read a file, edited a file, ran a command, ran tests with N passed and M failed, opened PR #..., each with an icon, its result and its time; failed tests and errors highlighted; runs of the same kind folded); tabs Changes (diff, changed files, rendered docs, file tree) and PR (checks, review comments, Open PR), from src/coding-job-view.ts (CodingJobView) and src/coding-job-output.ts (CodingJobSummary); the raw output one click away. Owner details ~23:58: vertical, newest at the bottom with auto-scroll that stops when the owner scrolls up, 390 px; a tick strip coloured by result in the panel header and on the River's running step, a tick jumps to its row; one icon per action kind with a label and tooltip; rows open to their details (command and output tail, failing test names and messages, an edit's diff hunk, a search's files); expand all and collapse all; errors and failed tests start open. Events come from each runner's own stream: Claude Code --output-format stream-json and the Agent SDK messages for claude-sdk (NERV#1587, F-213-T02); codex, antigravity and opencode-local show raw text until parsed. |
 | **Reproduce** | On main 624677897: the Dashboard's coding jobs card (web/src/coding-jobs-card.ts, F-090-T12) shows the job's raw output as text; there is no /coding route (web/src/app.ts has '', 'full' and 'workshop'); nothing parses a runner's event stream into actions. |
 | **Check** | A running and a finished Claude Code job and a claude-sdk job each open on /coding as the header, the action timeline (Bricks F-058), Changes and PR tabs and the raw output a click away; codex, antigravity and opencode-local jobs show the raw output with 'actions not parsed for this runner'; events stored per job, bounded and redacted; live while running; the River's running step links to it with a tick strip; the Dashboard card is a summary that links there; Italian and English; axe; 390 px; a screenshot compared with the approved design. |
-💻 **→ Human action required: No**<br />Closed 2026-12-31: Verified on main 2026-12-31: all remote git calls use src/remote-git.ts. Test: test/remote-git-only.test.ts (also test/remote-git.test.ts), both pass.
-
-| | |
-|---|---|
-| **Issue** | Found in the #2114 follow-up review (2026-12-20): #2114 kills the whole process tree for the push check's ls-remote and fetch, but other remote git calls still kill only git, so ssh or other transport children can outlive a timeout: src/coding-job.ts ~470, ~490, ~719; src/package-request.ts ~148, ~187; the fetches in src/solution-order-job.ts. Also a detached group outlives the service if it dies inside the timeout window, and the taskkill spawn has no error listener. |
-| **Reproduce** | Point one of those calls at a remote whose transport hangs (as the #2114 test does) and let it time out: a transport process is still running afterwards. |
-| **Check** | A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled. |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
 **Next action / closure evidence:** Closed 2026-12-31: F-216-T15 verified on main: test/failure-links.test.ts, test/failure-places.test.ts, test/job-page.browser.mjs (opens file at line in Changes and viewer, line marked); web/src/file-view.ts:55, file-window.ts:99 pass line to bx-code-view. 2026-12-23: F-216-T19 opened: a file's name on its own line at 390 px. F-216-T06 and F-216-T08 written together: finished jobs keep their actions and output over a restart, and every run has a row (docs/decisions/coding-jobs.md, "What NERV keeps of a job"). 2026-12-22: F-216-T01 closed; F-216-T02 also makes ordinary claude jobs stream their actions (only claude-sdk did); F-216-T06 opened: finished jobs keep their actions after a restart. F-216-T07 opened: a secret split over two text messages. The owner asked for the changes in a diff view (F-216-T04) and whether coding jobs deserve a list and a page of their own: F-216-T08 to F-216-T12 hold the proposal. The owner approved the list and the page the same evening, about 23:55: "yes, build the jobs list and job page" (F-216-T12, deleting a work folder, was dropped). The panel was drawn the same day ([1440 px](../design/F-216/job-panel-1440.png), [390 px](../design/F-216/job-panel-390.png)); owner: "coding job nice". The Coding page as a whole, with F-174's windows, is still to be drawn. 2026-12-14: owner "coding page up": F-174-T11 builds the Coding page first; F-216-T03 depends on it and no longer creates the page. 2026-12-13 (NERV#1601): opened; F-216-T01 event model (3 h), T02 live to the web (2 h), T03 panel on /coding, creating the bare Coding page if absent (4.5 h), T04 Changes and PR tabs (2 h), T05 River link and Dashboard summary (2 h): 13.5 h agent. Bricks first: 🧱 Bricks:F-058 (action timeline, tick strip). Related, not duplicated: F-174 (the /coding design; no F-174 step creates the page shell, so T03 does if /coding is absent (owner 2026-12-14)), F-090-T10 (the live stream T02 extends), F-090-T12 (job view parts T04 moves), B-368-T03 (outside agents, read-only, no timeline), F-185-T21 (T05 lands after it), F-211-T01 (spans share T01's parsing), F-191-T08 (PR buttons in T04's tab), F-213-T02 (NERV#1587, claude-sdk messages). 2026-12-27: F-216-T15 implemented. A failure's place is a link: to the Changes tab for a file in the job's diff, else to the read-only viewer, else to GitHub at a pushed commit, else plain text. The code view cannot go to a line yet (Bricks F-006-T30). 2026-12-28: F-216-T23 implemented: a wait in the job panel's browser test; the page is unchanged.
-**Next action / closure evidence:** Closed 2026-12-31: Verified on main 2026-12-31: all remote git calls use src/remote-git.ts. Test: test/remote-git-only.test.ts (also test/remote-git.test.ts), both pass. 2026-12-31: 2026-12-31, verified on main by a reader who did not build it: every remote git call runs through src/remote-git.ts and src/remote-git-runner.ts, including the Git window (src/git-panel.ts), the node bootstrap (src/node-bootstrap-execution.ts) and a job's first fetch (src/coding-job.ts). test/remote-git-only.test.ts refuses a new direct call. test/remote-git.test.ts (12) and test/node-bootstrap-execution.test.ts pass here. test/git-remote-tree.test.ts and test/git-window-remote.test.ts could not run in this sandbox, because git init is refused there; CI runs them. B-474-T01 closed. Windows tree kill stays unproven, its tests are skipped there. Nothing is left to check. 2026-12-20: opened; first step B-474-T01. 2026-12-27: B-474-T01 implemented, the runner a file of its own (src/remote-git-runner.ts). Another version of the step (#2860) gave the coding job's pushes and their test; its own runner was dropped. 2026-12-20: the Windows tree kill is unproven: on windows-1 the remote's process outlived a detached `taskkill /T` (CI run 50569788997) and one the runner waits for (CI run 50571440505); #2114 skips its leaves-no-process assertion on win32 until this record proves it. (recorded in [#2141](https://github.com/voidbrain/nerv/pull/2141)) 2026-12-30: B-474-T01 implemented: the Git window, the bootstrap and a job's first fetch use the shared runner, and a new direct call is refused (test/remote-git-only.test.ts). Windows' tree kill stays unproven.
 
 **Estimates:** No remaining effort.
 
@@ -23497,9 +23485,6 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-13 |
 | Verification | Pending |
 | Reviewed | 2026-12-13 |
-| Opened | 2026-12-20 |
-| Verification | Pending |
-| Reviewed | 2026-12-20 |
 
 </details>
 

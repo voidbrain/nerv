@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-474",
+  "kind": "bug",
+  "title": "Other git calls that reach the remote leave their transport processes running when they time out",
+  "priority": "P2",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}
