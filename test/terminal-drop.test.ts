@@ -1,23 +1,13 @@
 /** F-174-T04: a file dropped on a terminal pastes its path, and no file name can run anything at the prompt. */
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  utimesSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import { opendir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { dropRoots, findDropped, quotePath, saidSilent, searchDropped } from '../src/terminal-drop.ts';
+import { mac } from './fixtures/drop-home.ts';
 
 const ESC = '\x1b';
 
@@ -142,37 +132,6 @@ test('the quoting was tried in every shell this system brings', (t) => {
   for (const name of own ?? []) assert.ok(tried.includes(name), name);
 });
 
-function mac(t: TestContext) {
-  // As the search names it: on Windows only the native form turns a short name (RUNNER~1) into the long one.
-  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'nerv-drop-home-')));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
-  const when = new Date('2026-12-01T10:00:00.250Z');
-  const put = (path: string, text = 'invented') => {
-    const at = join(home, path);
-    mkdirSync(dirname(at), { recursive: true });
-    writeFileSync(at, text);
-    utimesSync(at, when, when);
-    return at;
-  };
-  const dropped = (name: string, text = 'invented') => ({
-    name,
-    size: Buffer.byteLength(text),
-    modified: when.getTime(),
-  });
-  const folders = [
-    { id: 'home', label: '~', path: home },
-    {
-      id: 'relay/fix',
-      label: 'relay · fix',
-      path: join(home, 'code/relay.worktrees/fix'),
-      repo: join(home, 'code/relay'),
-    },
-    { id: 'install/.nerv-app', label: '.nerv-app', path: join(home, '.nerv-app'), readOnly: true as const },
-    { id: 'relay', label: 'relay', path: join(home, 'code/relay'), readOnly: true as const },
-  ];
-  return { home, put, dropped, folders };
-}
-
 test('a dropped file is found by name, size and date where NERV may look, and nowhere else', async (t) => {
   const m = mac(t);
   const roots = dropRoots(m.folders, m.folders[1]!);
@@ -243,7 +202,7 @@ test('files found side by side come in the order of the folders, whichever answe
   }
 });
 
-test('Documents, which can be large, is searched last, after the repositories', async (t) => {
+test('Documents, which can be large, hides no match in the other folders', async (t) => {
   const m = mac(t);
   const at = [m.put('Desktop/a.txt'), m.put('code/relay/a.txt')];
   // In a folder of its own, which comes after these: a folder's files are read in no fixed order.
