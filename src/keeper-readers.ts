@@ -31,7 +31,8 @@ import { queueName } from './queue-runs.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
-import { versionMark, type Activity, type LiveIndexHealthView } from './workshop-health.ts';
+import type { Activity, LiveIndexHealthView } from './workshop-health.ts';
+import { planRollout } from './harness-rollout.ts';
 import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { mainRuns, startAgain } from './main-runs.ts';
@@ -61,7 +62,7 @@ async function harnessVersion(clones: string, project: string, main: string): Pr
   const tags = (await inClone(clones, template, 'tag', '--list', 'v*', '--sort=-version:refname')).split('\n');
   const newest = tags.find((t) => VERSION.test(t.slice(1)))?.slice(1);
   if (!newest) return { unread: `The template ${template} has no released version here.` };
-  if (versionMark(version, newest) !== 'behind') return { found: [] };
+  if (!planRollout(newest, [{ project, version }]).length) return { found: [] };
   const what = `The harness is ${version}; the newest is ${newest}.`;
   return { found: [{ subject: 'harness', what, clears: 'The project is reconciled with the newest harness.' }] };
 }
