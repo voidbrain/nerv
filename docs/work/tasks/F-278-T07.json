@@ -22,7 +22,8 @@
   "status": "implemented",
   "acceptance": [
     "check:rules, check:audits, check:work and check:fast pass here and in CI",
-    "Each finding of the newest audit has its outcome in docs/audits/outcomes.json"
+    "Each finding of the newest audit has its outcome in docs/audits/outcomes.json",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built; no builder work waits on it, only a check by somebody else."
   ],
   "resources": [
     ".harness.json",
@@ -36,7 +37,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-29. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 1
+    "agentHours": 0
   },
   "prs": [
     {

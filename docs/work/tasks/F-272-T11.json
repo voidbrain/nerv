@@ -11,7 +11,8 @@
     "Until F-272-T06 is there: Go on anyway (F-268-T07, F-268-T08) lifts the week too, apart from the five hours, and the hold ends when the week renews, as there is no question yet. From F-272-T06 on, no answer starts nothing and only choice 1 goes on after the reset",
     "The River's line names the week and its reset day (F-268-T08's line, no second one), in English and Italian",
     "From F-272-T05: the notice at 80% of the week (WEEK_WORDS, src/window-hold.ts) says what happens at 90% as it is until this step; change its words, and its test, with it",
-    "2026-12-30, implemented on coding/job-f-272-t11-7a207fde (failing tests in a commit of their own first): windowUse in src/window-hold.ts now holds at 90% of the week as well, from the same reading as F-272-T02, for the queue supervisor; with both windows full the hold is the week's, so one Go on anyway lifts both and it ends when the week renews. The River's line (F-268-T08) names the weekly limit and its reset day, in English and Italian; the 80% notice now says what 90% does. test/queue-supervisor.test.ts: a reading with a week at 95% and no five-hour window used to start the queue; it now holds, so that test uses a week at 50%. Left: the keeper jobs (F-192-T01) have no code that reads a window yet and so call windowUse when they get one; F-272-T06's question replaces the Go on anyway lift later; the River's line was not seen in a browser. Not verified in CI yet."
+    "2026-12-30, implemented on coding/job-f-272-t11-7a207fde (failing tests in a commit of their own first): windowUse in src/window-hold.ts now holds at 90% of the week as well, from the same reading as F-272-T02, for the queue supervisor; with both windows full the hold is the week's, so one Go on anyway lifts both and it ends when the week renews. The River's line (F-268-T08) names the weekly limit and its reset day, in English and Italian; the 80% notice now says what 90% does. test/queue-supervisor.test.ts: a reading with a week at 95% and no five-hour window used to start the queue; it now holds, so that test uses a week at 50%. Left: the keeper jobs (F-192-T01) have no code that reads a window yet and so call windowUse when they get one; F-272-T06's question replaces the Go on anyway lift later; the River's line was not seen in a browser. Not verified in CI yet.",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built; no builder work waits on it, only a check by somebody else."
   ],
   "dependsOn": [
     "F-272-T02",
@@ -37,7 +38,7 @@
     "estimate": "0.5 h agent remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-30; the keeper-job hook remains.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

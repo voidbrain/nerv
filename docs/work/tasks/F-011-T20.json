@@ -20,7 +20,8 @@
     "Limit: an action that the owner approves to run on another base is judged there by that base's own settings, a cloud judge included; the choice travels with it in F-011-T21, and until then the Models page says so",
     "Limit: a fact or summary that the local model has written into Misato's memory follows the owner's rule for memory, whichever question it came from",
     "The Mosaico has the switch (its own repository)",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the Mosaico's switch is not on the main branch of its own repository yet; it is on a branch there. NERV's part is proven: test/panel-misato-route.test.ts (34) and test/local-question-judges.test.ts (7) pass, run by this reader on main 2cc6feba9"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: the Mosaico's switch is not on the main branch of its own repository yet; it is on a branch there. NERV's part is proven: test/panel-misato-route.test.ts (34) and test/local-question-judges.test.ts (7) pass, run by this reader on main 2cc6feba9",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): NERV's part is proven (test/panel-misato-route.test.ts, test/local-question-judges.test.ts); the Mosaico's switch is in the other repository's own backlog, not a builder's work here."
   ],
   "dependsOn": [
     "F-011-T12"
@@ -44,7 +45,7 @@
     "estimate": "The panel link and the device",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

@@ -12,7 +12,8 @@
     "Settings lists the signed-in browsers beside the paired devices, with Sign out for this one and Revoke for the others; `nerv devices` lists and revokes them; `nerv sessions revoke` ends them all",
     "`nerv open` opens the default browser, and `nerv open chrome`, `firefox`, `safari` or `edge` that one on a Mac, with a plain sentence when it is not installed (test/open-browser.test.ts)",
     "Added after the first security reading: test/browser-turn.test.ts: each renewal replaces the page's half and an older one ends the sign-in, 12 renewals together and an answer that never came sign nobody out; a tab where the admin token was pasted goes on with an ordinary session, in both dashboards",
-    "Added after the second security reading, for 30 days without trouble: a browser that crashed just after a renewal stays signed in, and a new sign-in names an older one of the same browser name, with its address and Revoke (test/browser-turn.test.ts, test/browser-sign-in.browser.mjs)"
+    "Added after the second security reading, for 30 days without trouble: a browser that crashed just after a renewal stays signed in, and a new sign-in names an older one of the same browser name, with its address and Revoke (test/browser-turn.test.ts, test/browser-sign-in.browser.mjs)",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built; no builder work waits on it, only a check by somebody else."
   ],
   "dependsOn": [],
   "resources": [
@@ -60,7 +61,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-30 at agent speed: one server module over the device book, the page's session, a list in Settings, the open command and three test files. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
