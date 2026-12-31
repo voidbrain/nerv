@@ -25,7 +25,8 @@
     "Here is the one form of a reading and the readings of the keepers and the machines in it; the part that draws it is F-256-T67",
     "Failing tests first, committed first, in test/reading.test.ts: one older than its limit, one not read, two bases of which one gives no disk space",
     "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T67, F-256-T68, F-256-T69, F-256-T70",
-    "2026-12-30, one part on #3203: src/reading.ts is the one form of a reading, and the keeper of the machine reads the disk by it, with the name of the base. Left, 1 h: the readings of the keepers (src/keeper-readers.ts), the load, the backups and the restore drill (src/machine-sources.ts)"
+    "2026-12-30, one part on #3203: src/reading.ts is the one form of a reading, and the keeper of the machine reads the disk by it, with the name of the base. Left, 1 h: the readings of the keepers (src/keeper-readers.ts), the load, the backups and the restore drill (src/machine-sources.ts)",
+    "2026-12-31, on #3237: the load of a base is read by the same form (loadOf), so an old load says so with the name of the base and is not judged. Left, 0.5 h: the readings of the keepers (src/keeper-readers.ts), the backups and the restore drill"
   ],
   "dependsOn": [],
   "resources": [
