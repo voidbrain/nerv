@@ -9,7 +9,8 @@
   ],
   "escalation": [
     "A material scope or effort increase goes to the owner",
-    "A visible change in how a section looks or behaves goes to the owner"
+    "A visible change in how a section looks or behaves goes to the owner",
+    "Whole folder: web/src/**, because the page it goes on is chosen with Bricks while building"
   ],
   "areas": [
     "assistant-skills"

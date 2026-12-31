@@ -12,13 +12,18 @@
     "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
     "Failing tests first, committed first: each of the eight cases, with invented packages, and a package that comes from an address and was changed",
     "2026-12-30, split: the change of a package's own dependencies is B-651-T06",
-    "2026-12-31, a card is sent only after a dry run of the install finds no refusal; an unchanged file or address package no longer stops another one (tests run in CI: the job sandbox cannot run npm pack or git init)"
+    "2026-12-31, a card is sent only after a look finds no refusal: npm resolves the package in a folder of its own and fetches what the project uses already, never the package itself. Beside it may stand, unchanged since it landed, a tarball in the repository, one at an address with its sha512 checksum, or another name for a registry package; a folder and a Git address stay refused",
+    "2026-12-31, mended after the reading of #3216, failing tests first: the draft's six cases of a package beside another failed where they first ran, and with a tarball in the repository every install would still have failed after the yes, because npm did not find that file. A package that brings others nobody approved gets no card: a yes covers the named one alone (B-651-T06). Tests: test/package-look.test.ts, test/package-card.test.ts, test/package-install.test.ts",
+    "2026-12-31, tried on copies of five real projects (NERV, FPVBuddy, Hobo, Grover, OpenBando) with npm and the settings of the service: a new package is installed, committed, and the job's own offline install works. The repairs of 2026-12-30 (hono, minimatch) are still refused, now before a card: another package brings them in (B-651-T11, B-651-T06)",
+    "Left: the independent security reading of the whole change, before it merges"
   ],
   "dependsOn": [],
   "resources": [
     "src/package-install.ts",
     "src/package-request.ts",
-    "test/package-install.test.ts"
+    "test/package-install.test.ts",
+    "src/package-upgrade.ts",
+    "test/package-look.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -32,9 +37,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent",
+    "estimate": "0 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "reviewed": "2026-12-31",
     "agentHours": 0,
     "baselineAgentHours": 5
   },

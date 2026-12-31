@@ -31,7 +31,7 @@
     },
     {
       "date": "2026-12-31",
-      "text": "Verified on main after #3197: items 1-3 by test/review-starts.test.ts and row 62 of docs/design/telegram-notice-levels.md; the week-alone repair by test/window-hold.test.ts:116. Left to see on the running NERV: that reviews start by themselves after the update; the owner or a live look does it, so the step stays implemented."
+      "text": "Verified on main after #3197 by a queue's job (#3217): items 1-3 by test/review-starts.test.ts and row 62 of docs/design/telegram-notice-levels.md; the week-alone repair by test/window-hold.test.ts:116. What it left to see, that reviews start by themselves after the update, was seen on the installed NERV the same day (acceptance), so the step is closed."
     }
   ],
   "validation": [

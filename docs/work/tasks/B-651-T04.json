@@ -12,7 +12,7 @@
     "No names of tools, seats or inner parts (coding.push_pr, Casper, write-external), and no words a model wrote as if NERV had checked them (B-497-T06)",
     "A picture of each kind for the owner before it is built (docs/design/B-651), with invented jobs, in Telegram and in NERV, made of Bricks' parts; also the button Change…",
     "2026-12-30, split: the lines are B-651-T07, the button B-651-T08, the River and the phone B-651-T09",
-    "2026-12-31, drawn on branch coding/b-651-t04-d2e11ed4: docs/design/B-651/cards.html, 16 kinds in Telegram and NERV, English and Italian, the longest 345 characters, with Change… and its new card; README.md has the kinds and three questions. Not checked yet: how it looks in a browser at 1440 and 390 px, for no browser starts in a job; there is no PNG of it for the same reason. No test: a drawing changes no code; the test of the five lines is B-651-T07's",
+    "2026-12-31, drawn on branch coding/b-651-t04-d2e11ed4: docs/design/B-651/cards.html, 16 kinds in Telegram and NERV, English and Italian, the longest 345 characters, with Change… and its new card; README.md has the kinds and three questions. Looked at in a browser on 2026-12-31 at 1440 and 390 px, with two pictures (kinds-1440.png, change-1440.png). NERV's cards are drawn by hand in the look of Bricks' parts; B-651-T07 and T09 use the parts themselves. No test: a drawing changes no code; the test of the five lines is B-651-T07's",
     "🧑 The owner sees the drawing and answers its three questions before B-651-T07 starts"
   ],
   "dependsOn": [],
@@ -32,7 +32,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Drawn 2026-12-31; a person's look in a browser remains. Not a measurement.",
+    "basis": "Drawn 2026-12-31; the owner's answer is B-651-T10. Not a measurement.",
     "reviewed": "2026-12-31",
     "agentHours": 0,
     "baselineAgentHours": 6

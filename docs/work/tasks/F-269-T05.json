@@ -27,7 +27,8 @@
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
-    "Material scope growth or effort increase goes to the owner before adoption"
+    "Material scope growth or effort increase goes to the owner before adoption",
+    "Whole folder: evals/gauntlet/**, because the cases are new files whose names come with them"
   ],
   "effort": {
     "size": "medium",
