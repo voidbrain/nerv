@@ -24,6 +24,13 @@
       "pr": 3083,
       "train": 3101,
       "commit": "6004b82e5780eca9dc96015757b6af760543cc08"
+    },
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3250,
+      "train": 3262,
+      "commit": "aefcc7b68c8662bea6bbc9d0bed3b6bd2792e9e0"
     }
   ],
   "validation": [
