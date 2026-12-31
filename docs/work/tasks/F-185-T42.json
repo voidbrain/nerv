@@ -43,6 +43,10 @@
     {
       "pr": 2309,
       "note": "step recorded"
+    },
+    {
+      "pr": 3323,
+      "note": "a full repository holds its own steps, not the queue"
     }
   ]
 }
