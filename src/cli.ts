@@ -1,5 +1,7 @@
 #!/usr/bin/env -S node --use-system-ca
 import { openUrl, type OpenPage } from './open-browser.ts';
+import { heldReports, tellStartedAgain } from './updater-killed.ts';
+import { guardCommand } from './service-startup.ts';
 import { finishedNow } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
@@ -123,7 +125,6 @@ import {
 } from './coordinator-serve.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
 import {
-  guardLocalService,
   linuxServiceHost,
   macServiceHost,
   windowsServiceHost,
@@ -151,7 +152,6 @@ import { newestUntried, startUpdaterRole } from './updater-start.ts';
 import { listenPanel, makePanelServer, panelAddress } from './panel-server.ts';
 import { serviceMove } from './install-move-cli.ts';
 import { updateCommand } from './update-cli.ts';
-import { updateResolves } from './lifecycle-unresolved-stop.ts';
 import { initializeNativeTLS, loadNativeTLS, nativeAdmin, NativeAuth, type Invitation } from './native-auth.ts';
 import { Runtime, type ChatReply } from './runtime.ts';
 
@@ -258,17 +258,7 @@ try {
   if (!(command === 'kaji' && args[0] === 'promote') && !['help', 'service', undefined].includes(command))
     assertNoPromotionInProgress(home);
   if (!['root-migration', 'nodes', 'help'].includes(command ?? 'help')) assertRootMigrationReady(home);
-  if (
-    !['nodes', 'help', 'backup'].includes(command ?? 'help') &&
-    !(command === 'root-migration' && args[0] !== 'apply') &&
-    !(command === 'service' && args[0] === 'status')
-  )
-    await guardLocalService(
-      home,
-      command === 'serve' || command === 'launch',
-      command === 'service',
-      command === 'update' ? updateResolves(args) : undefined,
-    );
+  await guardCommand(home, command, args, heldReports(home));
   if (command === 'root-migration') {
     console.log(JSON.stringify(await rootMigrationCommand(home, args), null, 2));
   } else if (command === 'backup') {
@@ -1039,6 +1029,7 @@ try {
           : undefined;
         runtime.setUpdatePostpone((text) => updates?.scheduler.postpone(text));
         const updater = startUpdaterRole({ runtime, home, apps, control, port: config.port });
+        void tellStartedAgain((text) => runtime.notice(text, { level: 'important' }));
         // B-493-T10: what an agy job left running when NERV was killed. No test looks at this machine's programs.
         if (process.platform === 'darwin' && !underTestRunner())
           void lookAgain(
