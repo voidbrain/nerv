@@ -4,20 +4,22 @@
   "parent": "F-136",
   "title": "Recurring restore drill: cadence, reminder and dated evidence",
   "goal": "NERV reminds the owner to run the restore drill every agreed interval and records the date of the last one",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "The cadence (proposed: every 90 days) is a setting; the reminder links the drill procedure",
     "The date and result of the last drill are kept and shown next to the backup ages",
-    "2026-12-31, kept implemented, hours 0 (F-256-T97): built; the drill's dated evidence comes from the recurring runs, not from a builder."
+    "2026-12-31, looked at read-only on the installed NERV (63575fd), by somebody who did not build it, planned again: the interval is a setting (backup.drillDays), the reminder names the page with the steps, and each try is kept with its date. One part is missing: the date and result of the last drill are not shown beside the ages of the backups. While all is well Health shows a dash there (web/src/machines-looks.ts); a date is said only once the restore is late. A failing test first: Health shows the date and the result of the last drill, and the age of the newest backup, also when both are good."
   ],
   "dependsOn": [
     "F-136-T01"
   ],
   "resources": [
     "docs/guides/backups.md",
-    "docs/acceptance/f062-t07-restore-drill.md",
-    "src/**",
-    "test/**",
+    "src/machine-keeper.ts",
+    "src/looks-view.ts",
+    "web/src/machines-looks.ts",
+    "web/src/looks-words.ts",
+    "test/machine-keeper.test.ts",
     "docs/work/records/F-136.md",
     "generated:backlog-views"
   ],
@@ -36,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-26: one scheduled reminder and one stored date. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0,
+    "estimate": "0.5 h left",
+    "basis": "Estimated 2026-11-26: one scheduled reminder and one stored date. Not a measurement. Planned again 2026-12-31 for the part that is missing.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.5,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -48,6 +50,10 @@
     {
       "pr": 3099,
       "note": "built"
+    },
+    {
+      "pr": 3226,
+      "note": "planned again"
     }
   ],
   "areas": [
