@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-658-T01",
+  "parent": "B-658",
+  "title": "The longest test of the slowest browser group moves to the emptiest one",
+  "goal": "A pull request is red only for a fault",
+  "status": "implemented",
+  "acceptance": [
+    "test/terminals-rejoin.browser.mjs (33 seconds) goes from browser-workshop-af (153) to browser-workshop-s (79): about 120 and 112 by the times of that run. No test is dropped: both minimum counts follow it. Left: CI"
+  ],
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3313,
+      "note": "one test moves to another group"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "resources": [
+    "evals/suite.json"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  }
+}
