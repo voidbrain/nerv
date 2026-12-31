@@ -1,7 +1,9 @@
-// F-256-T86: a step cannot close while an approved decision stands only in its text. An acceptance line that holds the
-// owner's words with a date ("Owner 2026-12-30: ...") is a decision; a closed step must also name the official page that
-// holds it (a docs/ page outside docs/work/, or standing-decisions). NERV's own tool: tools/work-items.mjs is copied from
-// the Harness, so check:work runs this one beside it, as it runs tools/check-worded-waits.mjs.
+// @ts-check
+// F-256-T86: a step cannot close while an approved decision stands only in its text. An acceptance line that begins with
+// the owner and a day ("Owner 2026-12-30: ...") and has a word of a decision (decided, approved, always, never, rule and
+// the like) is taken for one; the step then names a page of docs/ outside docs/work/ in its acceptance. A decision in
+// other words, or in a line that begins another way, is not seen. NERV's own tool: tools/work-items.mjs is copied from
+// the Harness, so check:work runs this one beside it. NERV's own closing (src/queue-sweep.ts) keeps such a step.
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,16 +11,27 @@ import { fileURLToPath } from 'node:url';
 const OWNER_WORDS = /^\s*Owner\s+\d{4}-\d{2}-\d{2}\b.*\b(decision|decided|approv\w*|standing|always|never|rule)\b/i;
 const OFFICIAL_PAGE = /standing-decisions|\bdocs\/(?!work\/)[\w./-]+|\bshown in\b|\bnot shown\b/i;
 
-/** `ID: sentence` for each closed step whose dated decision of the owner stands in its acceptance lines alone. */
+/**
+ * The dated decisions of the owner among a step's acceptance lines, when none of the lines names an official page.
+ * @param {readonly string[]} lines
+ * @returns {string[]}
+ */
+export const decisionsIn = (lines) =>
+  lines.some((l) => OFFICIAL_PAGE.test(l)) ? [] : lines.filter((l) => OWNER_WORDS.test(l));
+
+/**
+ * `ID: sentence` for each closed step whose dated decision of the owner stands in its acceptance lines alone.
+ * @param {readonly { id: string, status: string, acceptance?: string[] }[]} tasks
+ * @returns {string[]}
+ */
 export function stepDecisions(tasks) {
-  return tasks.flatMap((t) => {
-    if (t.status !== 'closed') return [];
-    const lines = t.acceptance ?? [];
-    if (lines.some((l) => OFFICIAL_PAGE.test(l))) return [];
-    return lines
-      .filter((line) => OWNER_WORDS.test(line))
-      .map((line) => `${t.id}: ${line.length > 160 ? `${line.slice(0, 157)}...` : line}`);
-  });
+  return tasks.flatMap((t) =>
+    t.status === 'closed'
+      ? decisionsIn(t.acceptance ?? []).map(
+          (line) => `${t.id}: ${line.length > 160 ? `${line.slice(0, 157)}...` : line}`,
+        )
+      : [],
+  );
 }
 
 const direct = (() => {
@@ -32,10 +45,19 @@ if (direct) {
   const dir = 'docs/work/tasks';
   const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
   const found = stepDecisions(files.map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))));
-  if (found.length) {
-    // A warning, not a failure: closed steps from before this check hold such lines, and one wrongly closed is mended, not blocked.
-    console.warn(
-      `! ${found.length} closed step(s) hold an approved decision only in their text; put it in its official page (docs/decisions/standing-decisions.md or the page of its part) and name the page in the step:\n${found.join('\n')}`,
+  /** @type {{ steps: string[] }} The steps closed before this check. */
+  const { steps: known } = JSON.parse(readFileSync('docs/decisions-in-steps.json', 'utf8'));
+  const held = new Set(found.map((line) => line.slice(0, line.indexOf(':'))));
+  const fresh = found.filter((line) => !known.includes(line.slice(0, line.indexOf(':'))));
+  const settled = known.filter((id) => !held.has(id));
+  if (fresh.length)
+    console.error(
+      `A closed step holds a decision of the owner only in its text. Put it in its official page (docs/decisions/standing-decisions.md, or the page of its part) and name that page in the step:\n${fresh.join('\n')}`,
     );
-  } else console.log('No closed step holds a decision only in its text.');
+  if (settled.length)
+    console.error(
+      `docs/decisions-in-steps.json only gets shorter: take out what holds no such decision any more: ${settled.join(', ')}`,
+    );
+  if (fresh.length || settled.length) process.exitCode = 1;
+  else console.log(`No step closed with a decision only in its text; ${known.length} from before the check are listed.`);
 }

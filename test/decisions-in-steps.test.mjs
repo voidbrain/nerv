@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { sweepProposal } from '../src/queue-sweep.ts';
+import { closeTask } from '../src/sweep-pr.ts';
 import { stepDecisions } from '../tools/check-step-decisions.mjs';
 
 const step = (id, acceptance, status = 'closed') => ({ id, status, category: 'code', acceptance });
@@ -67,4 +68,8 @@ test('F-256-T86: the join: NERV does not close by itself a step that the check w
   const kept = verdict('Owner 2030-01-02: "always list orders by date"');
   assert.equal(kept?.verdict, 'keep');
   assert.match(kept.reason, /decision/);
+  // Its own pull request reads the step again.
+  const lines = ['Owner 2030-01-02: "always list orders by date"', '2030-01-03, built. Nothing is left to check.'];
+  const raw = JSON.stringify({ ...step('F-900-T01', lines, 'implemented'), prs: [{ pr: 7 }] }, null, 2) + '\n';
+  assert.match(JSON.stringify(closeTask(raw, 'F-900-T01', 7, new Set(), '2030-01-04')), /decision of the owner/);
 });
