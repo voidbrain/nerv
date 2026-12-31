@@ -1,7 +1,12 @@
 // @ts-check
 // F-256-T86: check:work refuses a closed step whose approved decision stands only in its text.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { sweepProposal } from '../src/queue-sweep.ts';
 import { stepDecisions } from '../tools/check-step-decisions.mjs';
 
 const step = (id, acceptance, status = 'closed') => ({ id, status, category: 'code', acceptance });
@@ -21,4 +26,45 @@ test('F-256-T86: a closed step with a dated decision and no official page is nam
   assert.equal(found.length, 2);
   assert.match(found[0], /^F-900-T01: Owner 2030-01-02: "always list orders by date"/);
   assert.match(found[1], /^F-900-T06: /);
+});
+
+test('F-256-T86: check:work refuses the closing; the steps closed before the check are listed, and the list only gets shorter', () => {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-step-decisions-'));
+  try {
+    mkdirSync(join(root, 'docs/work/tasks'), { recursive: true });
+    const write = (/** @type {string} */ path, /** @type {object} */ value) =>
+      writeFileSync(join(root, path), JSON.stringify(value));
+    const known = (/** @type {string[]} */ ...steps) => write('docs/decisions-in-steps.json', { steps });
+    const run = () =>
+      spawnSync(process.execPath, [resolve('tools/check-step-decisions.mjs')], { cwd: root, encoding: 'utf8' });
+    write('docs/work/tasks/F-900-T01.json', step('F-900-T01', ['Owner 2030-01-02: "always list orders by date"']));
+    known();
+    const refused = run();
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /F-900-T01: Owner 2030-01-02: "always list orders by date"/);
+    known('F-900-T01');
+    assert.equal(run().status, 0, 'closed before the check');
+    known('F-900-T01', 'F-900-T02');
+    assert.equal(run().status, 1, 'one that holds none any more leaves the list');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('F-256-T86: the join: NERV does not close by itself a step that the check would refuse', () => {
+  const steps = [{ step: 'alpha:F-900-T01', state: 'done', pr: 7, note: null, updated: '', brief: null }];
+  const run = { databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'success', attempt: 1 };
+  const verdict = (/** @type {string} */ line) => {
+    const evidence = {
+      task: { category: 'code', acceptance: [line] },
+      pr: { state: 'MERGED', mergeCommit: 'a'.repeat(40) },
+      runs: [{ ...run, event: 'push', headBranch: 'main' }],
+    };
+    const batch = /** @type {any} */ ({ queue: 1, batch: 1, steps });
+    return sweepProposal(batch, new Map([['alpha:F-900-T01', evidence]]))[0];
+  };
+  assert.equal(verdict('A test passes')?.verdict, 'close');
+  const kept = verdict('Owner 2030-01-02: "always list orders by date"');
+  assert.equal(kept?.verdict, 'keep');
+  assert.match(kept.reason, /decision/);
 });
