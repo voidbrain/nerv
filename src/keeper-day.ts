@@ -43,6 +43,10 @@ const WORDS = {
   },
 } as const;
 
+/** What was found is kept in English, with the IDs of the backlog, which say nothing to him. */
+export const plainFinding = (text: string, language: 'en' | 'it'): string =>
+  inLanguage(text, language).replace(ID, WORDS[language].step);
+
 export interface DayMessage {
   text: string;
   /** What it told, to be marked once it is delivered. */
@@ -57,8 +61,7 @@ export function dayMessage(
   language: 'en' | 'it',
 ): DayMessage | null {
   const w = WORDS[language];
-  // What was found is kept in English, with the IDs of the backlog, which say nothing to him.
-  const plain = (text: string) => inLanguage(text, language).replace(ID, w.step);
+  const plain = (text: string) => plainFinding(text, language);
   const short = (text: string) => {
     const t = plain(text);
     return t.length > 140 ? `${t.slice(0, 139).trimEnd()}…` : t;

@@ -2,6 +2,7 @@
  * F-256-T14: the live rules map as the service answers it and the Workshop's Summary shows it: every rule of every
  * project with what stands behind it, and what keeps a project from being green. Plain TypeScript, shared with the page.
  */
+import type { FindingKind } from './duty-types.ts';
 import type { ActivityState, LiveIndexHealthView } from './workshop-health.ts';
 
 /** What stands behind a rule: a check, a person who judges, a step still open, nothing to refuse, or no answer. */
@@ -22,10 +23,10 @@ export interface RuleLine {
   behind: string;
 }
 
-/** What the project's keeper (F-256-T12) found wrong, each with since when and what clears it. */
+/** What the project's keeper (F-256-T12) found wrong, each with since when, and what it did not read. */
 export interface KeeperLook {
-  state: 'green' | 'found' | 'unread';
-  findings: { kind: string; what: string; clears: string; since: string }[];
+  findings: { what: string; since: string }[];
+  unread: FindingKind[];
 }
 
 export type ProjectRules = {
@@ -64,11 +65,9 @@ export function notGreen(p: ProjectRules, now: Date): RuleProblem[] {
     ...(openRules(p) ? (['open'] as const) : []),
     ...(p.procedures ? [] : (['uncounted'] as const)),
     ...(ci === 'fine' ? [] : ci === 'overdue' ? (['ci-red'] as const) : (['ci-unknown'] as const)),
-    ...(p.keeper?.state === 'found' ? (['found'] as const) : []),
-    // A keeper that did not read, or has no look at all, never makes a green line.
-    ...(p.keeper === undefined || p.keeper?.state === 'green' || p.keeper?.state === 'found'
-      ? []
-      : (['keeper-unread'] as const)),
+    ...(p.keeper?.findings.length ? (['found'] as const) : []),
+    // A keeper that did not read all, or has no look at all, never makes a green line.
+    ...(p.keeper === null || p.keeper?.unread.length ? (['keeper-unread'] as const) : []),
     ...(old ? (['old'] as const) : []),
   ];
 }

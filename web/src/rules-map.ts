@@ -2,6 +2,8 @@ import { Component, computed, effect, inject, input, model, signal } from '@angu
 import { BxAlert, BxDisclosure, BxSkeleton } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableCell, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { formatDate } from '../../src/dates.ts';
+import { DUTIES, type FindingKind } from '../../src/keeper-duties.ts';
+import { plainFinding } from '../../src/keeper-day.ts';
 import { BEHIND, notGreen, openRules, plainRule, type ProjectRules, type RulesMapView } from '../../src/rules-view.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
@@ -58,6 +60,9 @@ const behindCell = (behind: string): TableCell =>
               [columns]="findingColumns()"
               [rows]="findingRows(p)"
             />
+          }
+          @if (keeperUnread(p); as u) {
+            <p data-testid="rm-keeper-unread">{{ u }}</p>
           }
           @if ('unread' in p) {
             <p data-testid="rm-unread">{{ w().notRead }} {{ p.unread }}</p>
@@ -232,17 +237,28 @@ export class RulesMap {
     return [
       { id: 'what', label: w.finding, wrap: true },
       { id: 'since', label: w.since, sortable: true },
-      { id: 'clears', label: w.clears, wrap: true },
     ];
   });
 
   /** The keeper's findings of a project, oldest first as the keeper keeps them. */
   protected findingRows(p: ProjectRules): TableRow[] {
     return (p.keeper?.findings ?? []).map((f, i) => ({
-      id: `${f.kind}-${i}`,
-      cells: { what: f.what, since: formatDate(f.since, this.language.lang()).short, clears: f.clears },
+      id: String(i),
+      cells: {
+        what: plainFinding(f.what, this.language.lang()),
+        since: formatDate(f.since, this.language.lang()).short,
+      },
       sort: { since: Date.parse(f.since) },
     }));
+  }
+
+  /** What the keeper did not read of a project, by what each look says; empty when it read all. */
+  protected keeperUnread({ keeper }: ProjectRules): string {
+    if (keeper === undefined || keeper?.unread.length === 0) return '';
+    const what = DUTIES.filter((d) => keeper?.unread.includes(d.id as FindingKind));
+    return keeper
+      ? `${this.w().keeperUnread} ${what.map((d) => d.what[this.language.lang()]).join('; ')}.`
+      : this.w().keeperNone;
   }
 
   /** What is open first, then the checks, the judged and the facts, each as the pages order them. */

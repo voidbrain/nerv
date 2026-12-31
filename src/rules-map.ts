@@ -189,8 +189,8 @@ export async function readRulesMap(from: {
     if (keepers === undefined) return {};
     const look = keepers?.find((k) => k.project === repo);
     if (!look) return { keeper: null };
-    const findings = look.findings.map(({ kind, what, clears, since }) => ({ kind, what, clears, since }));
-    return { keeper: { state: look.state, findings } };
+    const findings = look.findings.map(({ what, since }) => ({ what, since }));
+    return { keeper: { findings, unread: look.unread.map((u) => u.kind) } };
   };
   // One after another: each starts a few short git calls.
   for (const p of health.projects)
