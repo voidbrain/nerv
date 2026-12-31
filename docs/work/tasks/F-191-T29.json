@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-191-T29",
+  "parent": "F-191",
+  "title": "What the page check finds on the pages of NERV is repaired",
+  "goal": "Every page passes the page check",
+  "status": "planned",
+  "acceptance": [
+    "Found on 2026-12-31 by the first run of the page check (F-191-T28), each repaired in the page and not in the check: after Enter on a link of the head, and on buttons such as Mark as read, Run doctor, Apply and Sign out, the focus is lost",
+    "On a phone the button that opens the chat covers links of /gauntlet and a line of /full; with long words the origin of a sortie on /full is cut",
+    "/apps/open stays in English when NERV speaks Italian; /full shows the names of command options, and /gauntlet the file name of a model",
+    "Failing tests first; seen by the page check of the branch coding/f-191-t28-df981407"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "test/page-check.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-31 from the list of the first run. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

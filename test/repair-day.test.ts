@@ -13,6 +13,7 @@ import { KeeperStore } from '../src/keeper.ts';
 import { repairSteps } from '../src/keeper-tasks.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { BesideJobs } from '../src/queue-beside.ts';
+import type { OpenPrCount } from '../src/queues.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
@@ -130,6 +131,67 @@ test('the queues are offered no more than the day has room for', () => {
   assert.equal(offered({ repairsPerDay: 0 }), 0);
   assert.equal(offered({ repairTokensPerDay: 0 }), 0);
   assert.equal(offered({ autoRepair: false }), 0);
+});
+
+test('late looks come last, two a day over all projects, and none where drafts already stand at half their limit', () => {
+  const w = world();
+  const look = (project: string) => ({
+    'late-looks': { found: [{ subject: `${project}:F-001-T01`, what: `A look at ${project} is late.`, clears: 'x' }] },
+  });
+  const all = ['alpha', 'beta', 'gamma', 'delta', 'nerv'];
+  for (const project of all) w.found.keep(project, look(project), NOW);
+  w.found.keep('gamma', { 'queues-stopped': { found: [{ subject: 'q', what: 'It stands.', clears: 'x' }] } }, NOW);
+  w.found.keep('delta', { 'idle-prs': { found: [{ subject: '#7', what: 'It is idle.', clears: 'x' }] } }, NOW);
+  w.repairs.settle(NOW);
+  handAll(w.repairs, NOW);
+  const counts: Record<string, OpenPrCount | undefined> = Object.fromEntries(all.map((r) => [r, { open: 0 }]));
+  const offered = () => {
+    const kinds = new Map(w.repairs.repairs().map((r) => [`${r.repo}:${step(r.n)}`, r.kind]));
+    return repairSteps(
+      w.db,
+      () => all,
+      () => ({}),
+      undefined,
+      (repo) => counts[repo],
+    )
+      .first()
+      .map((n) => [n.repo, kinds.get(n.id)]);
+  };
+  assert.deepEqual(
+    offered(),
+    [
+      ['delta', 'idle-prs'],
+      ['nerv', 'queues-stopped'],
+      ['alpha', 'late-looks'],
+    ],
+    'a stopped queue and an idle pull request go first',
+  );
+  counts.alpha = { open: 0, drafts: 5 };
+  counts.beta = { open: 0, drafts: 1, still: Array.from({ length: 14 }, (_, pr) => ({ pr, who: 'owner' as const })) };
+  counts.gamma = undefined;
+  assert.deepEqual(
+    offered().map(([repo]) => repo),
+    ['delta', 'nerv'],
+    'half the drafts, half of those in all, or not counted: no look starts there',
+  );
+  counts.alpha = { open: 0, drafts: 4 };
+  counts.beta = counts.gamma = { open: 0 };
+
+  const looks = w.repairs.repairs().filter((r) => r.kind === 'late-looks');
+  w.ran(step(looks[0]!.n), 2, 100_000);
+  assert.equal(w.wait(step(looks[1]!.n)), null, 'a second one may start');
+  w.ran(step(looks[1]!.n), 1, 100_000);
+  assert.equal(offered().length, 2, 'the third is not offered');
+  const wait = w.wait(step(looks[2]!.n))!;
+  assert.equal(wait.cause, 'repair-day');
+  assert.equal(jobWaitText(wait, 'en'), 'waits for the next day: 2 of at most 2 late looks at built steps in 24 hours');
+  assert.equal(
+    jobWaitText(wait, 'it'),
+    'aspetta il giorno dopo: 2 controlli in ritardo di passi costruiti su al massimo 2 in 24 ore',
+  );
+  const other = w.repairs.repairs().find((r) => r.kind === 'idle-prs')!;
+  assert.equal(w.wait(step(other.n)), null, 'any other repair goes on');
+  assert.deepEqual(placesView(w.db, {}, NOW).looks, { ran: 2, limit: 2 }, 'the page of the roles says it');
 });
 
 test('one a queue let go for the day is no failed try: it comes back under a new step', () => {
