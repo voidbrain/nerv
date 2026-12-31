@@ -696,6 +696,7 @@
     {
       "id": "browser-workshop-s",
       "files": [
+        "test/terminals-rejoin.browser.mjs",
         "test/coding-screens.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
         "test/apps-page.browser.mjs"
@@ -705,7 +706,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 12
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-t",
@@ -838,7 +839,6 @@
     {
       "id": "browser-workshop-af",
       "files": [
-        "test/terminals-rejoin.browser.mjs",
         "test/git-window.browser.mjs",
         "test/git-history.browser.mjs",
         "test/one-header.browser.mjs",
@@ -851,7 +851,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 13
+      "minimumTests": 11
     },
     {
       "id": "browser-workshop-ag",
