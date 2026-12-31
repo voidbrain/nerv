@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-181-T64",
+  "parent": "F-181",
+  "title": "The queue menu holds only what acts on the queue",
+  "goal": "The queue menu holds only what acts on the queue",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-31: Stack and Unstack leave a queue's menu, since they only change how the River looks; each batch keeps its own toggle and Stack all stays above the River",
+    "2026-12-31, 2026-12-31, implemented: test/workshop-river-queue-menu.browser.mjs and test/river-queue-health.browser.mjs, changed first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Left: CI",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

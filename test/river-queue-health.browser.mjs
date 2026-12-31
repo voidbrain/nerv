@@ -474,7 +474,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(`${more(1)}.click()`);
           await until(`${items}.length > 0`, 5000);
           await evaluate(
-            `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')].find((i) => i.textContent.trim() === ${JSON.stringify(words.menu[3])}).click()`,
+            `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')].find((i) => i.textContent.trim() === ${JSON.stringify(words.menu[2])}).click()`,
           );
           await until(
             `!${heads}.some((h) => h.startsWith('Q-02')) && ${heads}.some((h) => h.startsWith('Q-04'))`,
