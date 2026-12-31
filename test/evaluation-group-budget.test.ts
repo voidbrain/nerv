@@ -37,6 +37,12 @@ test('evaluation report guard fails when a group durationMs passes 50% of groupT
     ]);
     assert.equal(within.status, 0, within.stderr);
 
+    // F-191-T28: a group with its own, longer limit is held to half of that one.
+    const own = (durationMs: number) =>
+      checkReport('own.json', 300_000, [{ id: 'browser-pages', durationMs, timeoutMs: 900_000 } as never]);
+    assert.equal(own(440_000).status, 0, 'under half of its own 900 s');
+    assert.notEqual(own(450_001).status, 0, 'over half of its own 900 s');
+
     // Over 80% of the limit (120 s of 150 s) passes, and is said, so a full group is split before it fails a PR.
     const near = checkReport('near.json', 300_000, [
       { id: 'browser-workshop-a', durationMs: 120_000 },

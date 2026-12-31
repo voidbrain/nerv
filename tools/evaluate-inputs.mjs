@@ -17,6 +17,8 @@ export function readSuite(at=root){
    const path=resolve(at,file),rel=relative(realpathSync(at),realpathSync(path));
    if(lstatSync(path).isSymbolicLink()||rel.startsWith('..')||isAbsolute(rel))throw Error('Scenario file escapes repository');
   }
+  // F-191-T28: a group that needs more than the usual 300 s names its own limit.
+  if(group.timeoutMs!==undefined&&(!Number.isInteger(group.timeoutMs)||group.timeoutMs<300000||group.timeoutMs>900000))throw Error('Invalid evaluation group time limit');
   if(group.families.some(f=>typeof f!=='string'||!f.trim()))throw Error('Invalid scenario family');
  }
  for(const gap of suite.notCovered)if(!gap.branch||!gap.owner||!gap.reason)throw Error('Coverage gaps must name their owner and reason');

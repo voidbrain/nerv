@@ -4,7 +4,7 @@
   "parent": "F-191",
   "title": "A browser test opens every page of NERV with the page check, and CI keeps the pictures",
   "goal": "What a person sees at once is found by a check, on every page",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/page-check.browser.mjs calls checkPages of tools/page-check.mjs with pageCheck of .harness.json, on invented data and on the browser driver of test/fixtures/browser.mjs; its header shows the call. It runs in a browser group of evals/suite.json whose measured time leaves room, with a longer time limit",
     "Every route of pageCheck, in English and Italian, at the three widths, light and dark, with long words and with the keyboard. What it finds is repaired, or stands in pageCheck.except with its reason; a false finding goes to the harness, never into a changed copy",
@@ -37,7 +37,7 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-30: the test 1 h, the first findings 2 h; more findings than that are steps of their own. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -147,6 +147,18 @@
       "minimumTests": 2
     },
     {
+      "id": "browser-pages",
+      "files": [
+        "test/page-check.browser.mjs"
+      ],
+      "timeoutMs": 900000,
+      "families": [
+        "accessibility",
+        "dashboard-operator"
+      ],
+      "minimumTests": 1
+    },
+    {
       "id": "browser-workshop-a",
       "files": [
         "test/workshop-waits-until.browser.mjs",

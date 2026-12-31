@@ -40,9 +40,22 @@ test('the axe pass opens every main route of web/src/app.ts, and one that is mis
   assert.deepEqual(missing(opened.filter((r) => r !== '/print')), ['/print']);
 });
 
+test('the page check runs on the routes of pageCheck, in a browser group with a longer time limit (F-191-T28)', () => {
+  const said = read('test/page-check.browser.mjs');
+  assert.match(said, /checkPages\(JSON\.parse\(readFileSync\('\.harness\.json', 'utf8'\)\)\.pageCheck,/);
+  const suite = JSON.parse(read('evals/suite.json'));
+  const group = suite.groups.find((/** @type {{ files: string[] }} */ g) =>
+    g.files.includes('test/page-check.browser.mjs'),
+  );
+  assert.ok(group.id.startsWith('browser') && group.timeoutMs > 300000, 'a longer time limit');
+  const ci = read('.github/workflows/ci.yml');
+  assert.ok(ci.includes(`--only=${group.id}`), 'CI runs the group');
+  assert.match(ci, /name: page-pictures\n\s+path: page-pictures\/\n/);
+});
+
 test('a check that does not run in NERV yet is named with its open step, which NERV then counts as open', () => {
   const { notRunning } = JSON.parse(read('docs/rules-enforced.json'));
-  assert.equal(notRunning['1e2fe08b'], 'F-191-T28', 'every page passes the page check');
+  assert.equal(notRunning['1e2fe08b'], undefined, 'the page check runs: F-191-T28');
   const said = JSON.parse(read('tools/rules-enforced.json'));
   for (const [id, step] of Object.entries(notRunning)) {
     assert.equal((said.rules[id] ?? said.procedures[id])?.by, 'check', `${id} is an answer of the harness`);
