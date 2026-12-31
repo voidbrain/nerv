@@ -27,6 +27,7 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode =>
     claim: null,
     dependsOn: [],
     unlocks: [],
+    prs: [],
     ...over,
   }) as unknown as WorkGraphNode;
 

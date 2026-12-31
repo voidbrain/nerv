@@ -199,7 +199,7 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
-import { keeperTasks, lastPlan, repairSteps } from './keeper-tasks.ts';
+import { keeperTasks, lastPlan, nextUp, repairSteps } from './keeper-tasks.ts';
 import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
 import { rounds, ticks, watchesHere } from './watch-rounds.ts';
@@ -1272,7 +1272,7 @@ export class Runtime implements StoreApi {
   }
   /** F-164-T12: the batches `count` queues would freeze now. */
   queuePreview(count: number): Promise<QueuePreviewView> {
-    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
+    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count, nextUp(this.laneDb()));
   }
   async agenda(): Promise<AgendaView> {
     const jobs = await this.codingJobList().catch(() => []);

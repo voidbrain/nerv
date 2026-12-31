@@ -23,7 +23,7 @@ import {
 } from './queues.ts';
 import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
-import { PlanStore, planOrder } from './planner.ts';
+import { nextUp } from './planner.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
@@ -1165,7 +1165,7 @@ export class QueueStore {
             hours: budget - carried,
             unreleased: new Set(unreleased.keys()),
             tier: batchTier(lead.map((s) => node.get(s)?.tier)),
-            order: planOrder(new PlanStore(this.db).last(), now),
+            order: nextUp(this.db, now),
           });
     // B-445-T05: each step an agent could start but that is taken, with where, in Workshop order (at most TAKEN_SAID).
     const said = open

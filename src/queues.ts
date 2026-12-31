@@ -257,7 +257,7 @@ export function freezeBatch(
     hours?: number;
     unreleased?: ReadonlySet<string>;
     tier?: StepTier | null;
-    /** F-256-T29: the planner's order (planOrder): inside an area its steps go in it; areas and pinned steps keep their places. */
+    /** F-256-T29: the planner's order (planOrder): inside an area its steps go in it; areas, pinned steps and repairs (before all, below 0) stay. */
     order?: ReadonlyMap<string, number>;
   },
 ): string[] {
@@ -275,7 +275,7 @@ export function freezeBatch(
     .sort(byOrder);
   if (order) {
     const none = Number.MAX_SAFE_INTEGER;
-    const movable = (n: WorkGraphNode) => !n.pinned;
+    const movable = (n: WorkGraphNode) => !n.pinned && (n.placement ?? 0) >= 0;
     for (const area of new Set(ready.filter(movable).map((n) => n.area))) {
       const slots = ready.flatMap((n, i) => (movable(n) && n.area === area ? [i] : []));
       const sorted = slots.map((i) => ready[i]!).sort((a, b) => (order.get(a.id) ?? none) - (order.get(b.id) ?? none));

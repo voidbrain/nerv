@@ -60,5 +60,6 @@ export function repairSteps(
   return { first: () => repairs.nodes(allowed(), room()), onCard: (step) => repairs.onCard(step, language()) };
 }
 
+export { nextUp } from './planner.ts';
 /** The planner's newest proposals; null before its first round. */
 export const lastPlan = (db: DatabaseSync): Plan | null => new PlanStore(db).last();
