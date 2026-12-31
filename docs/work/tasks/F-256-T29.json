@@ -17,7 +17,7 @@
   "id": "F-256-T29",
   "title": "Inside an area the queues take their steps in the planner's order",
   "goal": "What the planner says first is also what is built first",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-256-T17, whose acceptance lets the queues follow the proposals inside an area; the proposals are shown and nothing reads them yet",
     "A freeze takes the steps of one area in the planner's order: repairs something broken, half done, new; the order of the areas and what the owner pinned stay as they are",
@@ -43,12 +43,16 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-30. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 0
   },
   "prs": [
     {
       "pr": 3114,
       "note": "step planned"
+    },
+    {
+      "pr": 3267,
+      "note": "opened by NERV from coding/f-256-t29-8ce933dc"
     }
   ]
 }

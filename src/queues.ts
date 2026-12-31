@@ -249,6 +249,7 @@ export function freezeBatch(
     hours = Infinity,
     unreleased = new Set(),
     tier = null,
+    order,
   }: {
     taken: ReadonlySet<string>;
     parked?: ReadonlySet<string>;
@@ -256,6 +257,8 @@ export function freezeBatch(
     hours?: number;
     unreleased?: ReadonlySet<string>;
     tier?: StepTier | null;
+    /** F-256-T29: the planner's order (planOrder): inside an area its steps go in it; areas and pinned steps keep their places. */
+    order?: ReadonlyMap<string, number>;
   },
 ): string[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -270,6 +273,15 @@ export function freezeBatch(
         !(unreleased.size && n.dependsOn.some((d) => unreleased.has(d))),
     )
     .sort(byOrder);
+  if (order) {
+    const none = Number.MAX_SAFE_INTEGER;
+    const movable = (n: WorkGraphNode) => !n.pinned;
+    for (const area of new Set(ready.filter(movable).map((n) => n.area))) {
+      const slots = ready.flatMap((n, i) => (movable(n) && n.area === area ? [i] : []));
+      const sorted = slots.map((i) => ready[i]!).sort((a, b) => (order.get(a.id) ?? none) - (order.get(b.id) ?? none));
+      slots.forEach((slot, k) => (ready[slot] = sorted[k]!));
+    }
+  }
   const fits = (n: WorkGraphNode, of: StepTier | null) => !of || !n.tier || n.tier === of;
   const first = ready.find((n) => fits(n, tier));
   if (!first || size < 1) return [];
