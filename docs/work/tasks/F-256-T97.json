@@ -12,7 +12,7 @@
     "Each of these steps is read against main, not from its own words alone. Hours go to 0 when only a check by somebody else is left; the step goes back to planned, with real hours, when a builder has work; it is closed when what it asks was seen, with the evidence and the reader",
     "A dated line in each step says which of the three it was and why",
     "Done when no implemented step on main has agent hours and npm run check:work passes on the branch",
-    "2026-12-31, implemented: the 40 steps were read against main: 4 closed with evidence, 8 back to planned with 0.25 agent hours (a review or a picture an agent still owes), 28 kept implemented with 0 hours as only a check by somebody else is left. Hours of this step 0. Nothing is left to check once the PR merged on green CI."
+    "2026-12-31, implemented (#3221): the 40 steps were read against main. Eight are planned again with 0.25 agent hours each, because an agent still owes a review or a picture; the others have no hours of a builder left and are closed or wait for a look by somebody else. In nine of them the look at the installed NERV of the same day had said more (six closed by it, among them F-192-T21): its words and status stand"
   ],
   "dependsOn": [],
   "resources": [
