@@ -757,7 +757,7 @@ export class QueueSupervisor {
       const st: QueueStatus = {
         queue,
         state: 'idle',
-        control: this.store.control(queue),
+        control: null,
         batch: null,
         grant: null,
         job: null,
@@ -770,6 +770,7 @@ export class QueueSupervisor {
       healths.set(st, health);
       // F-256-T55: one queue that fails is named and the queues after it still go on.
       try {
+        st.control = this.store.control(queue);
         const running = this.store.grants.running(queue);
         if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
         // F-164-T93: a stopped queue's job that no Stop has reached yet (the nervous side marks it once it stops it).
@@ -894,9 +895,13 @@ export class QueueSupervisor {
     this.statuses = numberLine(out, this.deps.language());
     // F-268: at the first pass after a restart a queue stands since it last moved, not since the restart.
     const start = (queue: number) => {
-      const frozen = this.store.current(queue)?.frozen ?? '';
-      const moved = this.store.grants.lastMoved(queue) ?? '';
-      return (moved > frozen ? moved : frozen) || null;
+      try {
+        const frozen = this.store.current(queue)?.frozen ?? '';
+        const moved = this.store.grants.lastMoved(queue) ?? '';
+        return (moved > frozen ? moved : frozen) || null;
+      } catch {
+        return null; // its pass said why
+      }
     };
     this.idleSince = trackIdle(this.idleSince, out, count, now, this.passed ? undefined : start);
     this.passed = true;
@@ -1402,8 +1407,12 @@ export class QueueSupervisor {
   health(now: Date = this.deps.now?.() ?? new Date()): QueueHealth[] {
     // B-545: a control changed since the last pass is said at once; what that pass knew of the wait is out of date.
     const statuses = this.statuses.map((s) => {
-      const control = this.store.control(s.queue);
-      return control === s.control ? s : { ...s, control, wait: null, causes: [], approval: null };
+      try {
+        const control = this.store.control(s.queue);
+        return control === s.control ? s : { ...s, control, wait: null, causes: [], approval: null };
+      } catch {
+        return s; // the last pass said why
+      }
     });
     return queueHealth(statuses, this.idleSince, now, this.deps.language()).map((h) => {
       // F-268-T08: read now, so a press shows before the next pass.

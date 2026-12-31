@@ -249,7 +249,7 @@ function stoppedQueues(health: readonly QueueHealth[] | undefined, now: Date): R
   return {
     found: stopped.map((h) => ({
       subject: queueName(h.queue),
-      what: `${queueName(h.queue)}, batch ${h.batch}, has started nothing for over 30 minutes: ${h.wait}.`,
+      what: `${queueName(h.queue)}${h.batch === null ? '' : `, batch ${h.batch},`} has started nothing for over 30 minutes: ${h.wait}.`,
       clears: 'The queue starts a step, or its batch closes.',
       since: h.since!,
     })),

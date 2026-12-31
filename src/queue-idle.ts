@@ -313,9 +313,14 @@ const actionOf = (causes: readonly QueueCause[], language: DateLanguage): string
 
 /**
  * Whether the queue should be working: on, within the count, a batch to run, no job, and no normal wait (KINDS) behind it.
+ * F-256-T55: a pass that failed before the batch was read leaves none, and the queue stands all the same.
  */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
-  s.control === null && s.queue <= count && s.batch !== null && !s.job && !s.causes.some((c) => KINDS[c] === 'normal');
+  s.control === null &&
+  s.queue <= count &&
+  (s.batch !== null || s.causes.includes('start-failed')) &&
+  !s.job &&
+  !s.causes.some((c) => KINDS[c] === 'normal');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
