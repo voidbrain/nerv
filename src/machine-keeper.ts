@@ -276,9 +276,14 @@ export class MachineKeeper {
       said.set(here, `Not read: ${whyFailed(e)}`);
     }
     for (const { id, heard } of await this.sources.others()) {
-      const s = heardSample(heard, now);
-      if (typeof s !== 'string') this.write(id, s);
-      said.set(id, typeof s === 'string' ? s : null);
+      // F-256-T55: a base whose word cannot be read is named, and those after it are still read.
+      try {
+        const s = heardSample(heard, now);
+        if (typeof s !== 'string') this.write(id, s);
+        said.set(id, typeof s === 'string' ? s : null);
+      } catch (e) {
+        said.set(id, `Not read: ${whyFailed(e)}`);
+      }
     }
     this.db.prepare('DELETE FROM machine_samples WHERE at<?').run(new Date(now.getTime() - KEPT_MS).toISOString());
     return said;

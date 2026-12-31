@@ -32,6 +32,7 @@ import {
   type StallScan,
   type StallsView,
 } from './stall-notices.ts';
+import { whyFailed } from './why-failed.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
 import type { QueueHealth } from './queue-idle.ts';
 
@@ -430,7 +431,7 @@ export interface StallSources {
 export async function readStallInput(s: StallSources, now: Date, timeZone: string): Promise<StallInput> {
   // F-256-T55: an unread source is named, so a silent gap is never a mystery.
   const unread = (what: string) => (e: unknown) => {
-    (s.log ?? console.error)(`Stall watch: could not read ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    (s.log ?? console.error)(`Stall watch: could not read ${what}: ${whyFailed(e)}`);
     return null;
   };
   const graph = await s.graph().catch(unread('the graph'));
