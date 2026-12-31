@@ -1,4 +1,3 @@
-import { finishLeftPrint, type DecidedPrint } from './approved-print.ts';
 import type { Lang } from './lang.ts';
 import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 
@@ -82,22 +81,6 @@ export const NEVER_SENT: readonly string[] = [
 /** The answer that may still come after this error. */
 export const lateAnswer = (e: unknown): Promise<unknown> | undefined => (e instanceof RpcFault ? e.late : undefined);
 
-/** Finishes the print a decision left (B-585-T08), also when its answer comes late. */
-export async function finishDecided(
-  nervous: Parameters<typeof finishLeftPrint>[0],
-  decided: Promise<unknown>,
-  print: Parameters<typeof finishLeftPrint>[2],
-) {
-  const finish = (v: unknown) => finishLeftPrint(nervous, v as DecidedPrint, print);
-  const answer = await decided.catch((e: unknown) => {
-    const late = lateAnswer(e)?.then(finish);
-    if (!late) throw e;
-    late.catch(() => {});
-    throw new RpcFault((e as RpcFault).code, (e as RpcFault).message, late);
-  });
-  return finish(answer);
-}
-
 export function pause(ms: number, stop?: AbortSignal): Promise<undefined> {
   return new Promise((done) => {
     const end = () => {
@@ -147,6 +130,7 @@ export async function endOfDecision(
   }
   let stillOpen = 0;
   for (let look = 0; look < LOOKS && !o.stop?.aborted; look++) {
+    // A look that fails is no answer: the next one asks again, and the last one says `unknown`.
     const waits = await open().catch(() => undefined);
     if (waits === false) return { decision: 'decided' };
     stillOpen = waits ? stillOpen + 1 : 0;

@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { createPeerHandlers } from '../src/peer-handlers.ts';
 import { PROCESS_GONE, RpcFault } from '../src/rpc.ts';
 import { TelegramChannel } from '../src/telegram.ts';
+import { until } from './fixtures/delivery-fakes.ts';
 
 const OWNER = 1111;
 const CARD = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -219,7 +220,7 @@ test('the base that owns the card answers before the main base gives up, and tel
     ...({ late: { open: async () => true, tell: async (text: string) => told.push(text), afterMs: 10 } } as object),
   });
   assert.match(await handlers.onDecide(CARD, 'approve', 'NERV-01'), /being applied/);
-  await new Promise((done) => setTimeout(done, 200));
+  await until(() => told.length > 0);
   assert.equal(told.length, 1);
   assert.match(told[0]!, /^Approved and done: .*installed/);
 });
