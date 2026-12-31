@@ -7,6 +7,7 @@ import { sortieRef } from './brief.ts';
 import { ownerLanguage } from './config.ts';
 import { hasExecutor } from './executors.ts';
 import type { Ledger } from './ledger.ts';
+import { DROPPED_FROM_LINE } from './ledger-approvals.ts';
 import type { Lanes } from './lanes.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { SWEEP_SOURCE } from './sweep-pr.ts';
@@ -128,6 +129,52 @@ export function unrunAnswer(db: DatabaseSync, approvalId: string): string | unde
     )
     .get(approvalId) as { payload: string } | undefined;
   return row && (JSON.parse(row.payload) as { error: string }).error;
+}
+
+export interface ApprovalEnd {
+  end: 'done' | 'failed' | 'withdrawn';
+  /** Why, for what did not end in done. */
+  reason?: string;
+}
+
+/**
+ * F-256-T76: how an approval ended, read from the ledger alone, so none ends in silence. Null while it waits for its
+ * answer or its action is still to run, and for the owner's own no: that is his end, not NERV's.
+ */
+export function approvalEnd(db: DatabaseSync, approvalId: string): ApprovalEnd | null {
+  const a = db
+    .prepare(
+      `SELECT a.decision,a.action_id AS actionId,s.status,g.revoked,g.used FROM approvals a
+       JOIN actions x ON x.id=a.action_id JOIN sorties s ON s.id=x.sortie_id LEFT JOIN grants g ON g.action_id=x.id
+       WHERE a.id=?`,
+    )
+    .get(approvalId) as
+    | { decision: string | null; actionId: string; status: string; revoked: string | null; used: string | null }
+    | undefined;
+  if (!a?.decision) return null;
+  if (a.decision === 'expired') return { end: 'withdrawn', reason: 'Nobody answered in its time.' };
+  const ran = db
+    .prepare(
+      "SELECT kind,payload FROM events WHERE action_id=? AND kind IN ('action.done','action.failed') ORDER BY sequence DESC LIMIT 1",
+    )
+    .get(a.actionId) as { kind: string; payload: string } | undefined;
+  if (ran?.kind === 'action.done') return { end: 'done' };
+  if (ran) {
+    const error = (JSON.parse(ran.payload) as { error?: string }).error;
+    return { end: 'failed', reason: error || 'It failed without saying why.' };
+  }
+  if (a.revoked && !a.used) {
+    const dropped = db
+      .prepare("SELECT 1 FROM events WHERE action_id=? AND kind='grant.denied' AND payload LIKE ?")
+      .get(a.actionId, `%${DROPPED_FROM_LINE}%`);
+    if (dropped) return { end: 'withdrawn', reason: DROPPED_FROM_LINE };
+    return {
+      end: 'withdrawn',
+      reason: a.status === 'revoked' ? 'The request was stopped before it ran.' : 'It was taken back before it ran.',
+    };
+  }
+  if (a.decision === 'revoked') return { end: 'withdrawn', reason: 'The request was stopped before it ran.' };
+  return null;
 }
 
 /**

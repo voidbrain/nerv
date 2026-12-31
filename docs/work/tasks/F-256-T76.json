@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "No approval ends in silence",
   "goal": "The owner reads how each approval ended, and why",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "An approval ends in done, failed with the reason, or withdrawn; never in silence",
     "Failing test first, committed first: test/approval-ends.test.ts, each approval of a list ends in one of the three",
@@ -34,7 +34,7 @@
     "estimate": "1.5 h agent",
     "basis": "Split 2026-12-31 from 2.5 h: the other hour is F-256-T25. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "prs": [],
   "areas": [
