@@ -523,7 +523,7 @@ export class TerminalWindow {
     }
   }
   private async find(file: DropAsk, said: Set<string>): Promise<string | undefined> {
-    const { found, partial, unread, silent, asks, unsafe } = (await this.session.request(
+    const { found, partial, unread, silent, asks, unsafe, unsure } = (await this.session.request(
       `terminals/${this.terminal()}/drop`,
       {
         method: 'POST',
@@ -539,8 +539,9 @@ export class TerminalWindow {
       if (!unsafe) said.add(this.t()[partial ? 'tmDropPartial' : 'tmDropNone'].replace('{name}', () => file.name));
       return undefined;
     }
-    if (found.length === 1 && !partial && !unsafe && !file.unsure) return found[0]!.text;
-    const ask = this.t()[partial ? 'tmDropPickPartial' : 'tmDropPick'].replace('{name}', () => file.name);
+    if (found.length === 1 && !partial && !unsafe && !unsure) return found[0]!.text;
+    const asked = partial ? 'tmDropPickPartial' : unsure ? 'tmDropPickFolder' : 'tmDropPick';
+    const ask = this.t()[asked].replace('{name}', () => file.name);
     const text = await new Promise<string | undefined>((pick) => this.choice.set({ ask, found, pick }));
     this.choice.set(undefined);
     return text;

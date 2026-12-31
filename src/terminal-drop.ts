@@ -138,6 +138,8 @@ export interface DropSearch {
   unread: string[];
   /** Folders that did not answer in their time; only these were left out for it. */
   silent: string[];
+  /** It is a folder, and another with its name may be the one that was dropped. */
+  unsure?: true;
 }
 
 /**
@@ -207,7 +209,17 @@ export async function findDropped(
     }
   };
 
-  const index = async (spotlight: (name: string) => Promise<string[]>): Promise<void> => {
+  /** Whether one of these is another folder than those found; one that cannot be looked at may be. */
+  const another = async (named: readonly string[]): Promise<boolean> => {
+    for (const at of named) {
+      if (paths.has(at) || basename(at).normalize('NFC') !== name) continue;
+      const is = await within(FOLDER_MS, lstat(at)).catch((e: NodeJS.ErrnoException) => e.code !== 'ENOENT');
+      if (typeof is === 'boolean' ? is : is.isDirectory()) return true;
+    }
+    return false;
+  };
+  /** Whether what it found is certainly what was dropped: of a folder only the name and names in it are known. */
+  const index = async (spotlight: (name: string) => Promise<string[]>): Promise<boolean> => {
     const [named, ready] = await Promise.all([spotlight(what.name), Promise.all(asked)]);
     const tops = ready.filter((top) => top !== undefined);
     const mine = named.flatMap((at) => {
@@ -216,11 +228,15 @@ export async function findDropped(
     });
     mine.sort((a, b) => tops.indexOf(a.top) - tops.indexOf(b.top));
     for (const { at, top } of mine) {
-      if (partial || Date.now() > end) return;
+      if (partial || Date.now() > end) return false;
+      const as = top.as + at.slice(top.at.length);
+      const folder = 'size' in what ? dirname(as) : as;
+      if (silent.has(folder) || limit.skip?.includes(top.as)) continue;
       // A link on the way would lead elsewhere.
-      if (silent.has(top.as) || (await read(top.as, () => realpath(at)).catch(() => '')) !== at) continue;
-      await take(at, top.as + at.slice(top.at.length), top.as);
+      const real = await read(folder, () => realpath(at)).catch((e: unknown) => missed(folder, e));
+      if (real === at) await take(at, as, folder);
     }
+    return 'size' in what || (paths.size === 1 && what.children.length > 0 && !(await another(named)));
   };
 
   const seen = new Set<string>();
@@ -272,17 +288,20 @@ export async function findDropped(
     }
   };
 
+  let sure = false;
   if (limit.spotlight) {
-    await within(Math.min(SPOTLIGHT_MS, end - Date.now()), index(limit.spotlight)).catch((e: unknown) => {
+    sure = await within(Math.min(SPOTLIGHT_MS, end - Date.now()), index(limit.spotlight)).catch((e: unknown) => {
       // It was still looking at what Spotlight named: there may be more.
       if (paths.size && e instanceof NoAnswer) partial = true;
+      return false;
     });
   }
   if (!paths.size) await within(end - Date.now(), walkAll(asked.map(walk))).catch(() => (partial = true));
   const tops = (await Promise.all(asked)).filter((top) => top !== undefined);
   const place = (at: string) => tops.indexOf(topFor(at, tops)!);
   const inOrder = [...paths].sort(([a], [b]) => place(a) - place(b)).map(([, as]) => as);
-  return { paths: inOrder, partial, unread: [...unread], silent: [...silent] };
+  const unsure = !('size' in what) && inOrder.length > 0 && !sure;
+  return { paths: inOrder, partial, unread: [...unread], silent: [...silent], ...(unsure && { unsure }) };
 }
 
 /**
@@ -331,7 +350,7 @@ export async function answerDropped(
   own: string,
   shell: string,
 ): Promise<DropAnswer> {
-  const { paths, partial, unread, silent, home } = await searchDropped(what, roots, own).catch(() => {
+  const { paths, partial, unread, silent, unsure, home } = await searchDropped(what, roots, own).catch(() => {
     throw new TerminalRefused(503, 'NERV could not look for what you dropped. Drop it again.');
   });
   const short = (path: string) => {
@@ -349,6 +368,7 @@ export async function answerDropped(
     unread: unread.slice(0, 3).map(short),
     ...saidSilent(silent.map(short)),
     unsafe: found.length < paths.length,
+    ...(unsure && { unsure }),
   };
 }
 

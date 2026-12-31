@@ -133,6 +133,8 @@ export interface DropAnswer {
   asks?: true;
   /** A match has a name that cannot be written safely at a prompt; it is left out. */
   unsafe: boolean;
+  /** B-654: another folder with that name may be the one that was dropped, so the owner is asked. */
+  unsure?: true;
 }
 
 export interface TerminalList {

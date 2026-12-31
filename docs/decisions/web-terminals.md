@@ -227,11 +227,15 @@ So, by source:
   choice in that order, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
   nothing; a drop on a folder of the tree uploads into it (F-174-T67); on the file viewer it only opens the file.
   - **A file** is told by name, size and modification time. **A folder** is told by its name and at most 30 names in it,
-    hidden ones left out; the page reads and sends nothing else of it. When only its name is known, as for an empty one,
-    the owner is asked even about a single match. Files and folders dropped together paste in their order.
+    hidden ones left out; the page reads and sends nothing else of it. Another folder can be alike, such as `src` in
+    another worktree. So a single match pastes without a question only when Spotlight names it and no other folder of that
+    name anywhere on the Mac; in every other case, and for an empty folder, the owner is asked with its path. That there
+    may be others is said, never where. A copy that Spotlight does not list, as in a hidden folder, stays unknown.
+    Files and folders dropped together paste in their order.
   - **Spotlight first**, on a Mac: `mdfind`, started without a shell, names what has exactly that name. Only what lies in
-    the folders above and still matches counts. It gets 1.5 seconds. It may be off or not know a new file: when it gives no
-    match, NERV walks through the folders.
+    the folders above and still matches is offered. It gets 1.5 seconds. It may be off or not know a new file: when it
+    gives no match, NERV walks through the folders. A match ends the search, so a second copy of a file, with the same
+    name, size and date, that Spotlight does not list yet is not offered.
   - **The walk** goes through all folders side by side, each from its top level down. Each has an equal share of 400,000
     entries, and what the small ones leave goes to the others, so a huge folder takes nothing from them. The whole search
     stops after 4 seconds and says so.

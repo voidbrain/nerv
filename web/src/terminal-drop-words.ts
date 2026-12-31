@@ -8,6 +8,7 @@ export const TERMINAL_DROP_WORDS = {
       'Non trovo {name}. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania, in Download e in Documenti, anche se li tiene un’app cloud, ma non nelle cartelle nascoste.',
     tmDropPartial: 'Non ho trovato {name}: ci sono troppi file e la ricerca si è fermata prima della fine.',
     tmDropPick: 'Quale di questi è {name}?',
+    tmDropPickFolder: 'Quale di questi è {name}? Altre cartelle possono avere lo stesso nome.',
     tmDropPickPartial:
       'Quale di questi è {name}? Potrebbero essercene altri: la ricerca si è fermata prima della fine.',
     tmDropNo: 'Nessuno di questi',
@@ -35,6 +36,7 @@ export const TERMINAL_DROP_WORDS = {
     tmDropPartial:
       '{name} was not found: there are too many files to look through, and the search stopped before the end.',
     tmDropPick: 'Which of these is {name}?',
+    tmDropPickFolder: 'Which of these is {name}? Other folders may have the same name.',
     tmDropPickPartial: 'Which of these is {name}? There may be more: the search stopped before the end.',
     tmDropNo: 'None of these',
     tmDropUnsafe:
