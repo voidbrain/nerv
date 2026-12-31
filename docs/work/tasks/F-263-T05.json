@@ -16,8 +16,13 @@
     "F-263-T04"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/runtime-planning.ts",
+    "src/model-fallback.ts",
+    "src/cloud-budget.ts",
+    "src/settings-view.ts",
+    "test/model-fallback.test.ts",
+    "test/remote-inference-config.test.ts",
+    "test/cloud-fallback-main-off.test.ts",
     "docs/work/records/F-263.md"
   ],
   "capabilities": [

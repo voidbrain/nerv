@@ -13,7 +13,8 @@
     "What each kind of card shows and offers stands in one table in the code; a test refuses a kind without its five lines, in Italian and English. Failing tests first"
   ],
   "dependsOn": [
-    "B-651-T04"
+    "B-651-T04",
+    "B-651-T10"
   ],
   "resources": [
     "src/card-lines.ts",

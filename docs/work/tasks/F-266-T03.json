@@ -21,7 +21,7 @@
     "web/src/action-run.ts",
     "web/src/i18n.ts",
     "docs/style-guide/entries/action-feedback.md",
-    "test/**"
+    "test/action-run.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

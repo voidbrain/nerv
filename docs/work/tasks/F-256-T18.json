@@ -41,7 +41,8 @@
     "2026-12-30, an update of NERV waits for a running lander and a running review, no new one starts meanwhile, and past the time bound it gives up until the next night (test/drain-lander-reviews.test.ts)",
     "2026-12-30, after a second review of the joined branch: a queue that waits for load, disk, GitHub, a limit, the owner or any other reason NERV names says nothing against an update; only one that stands still for no known reason does, and each cause must say which it is (test/updater-queues.test.ts, the whole chain). An update that gives up names the lander or the review it waited for; three nights without one are told once, as important (test/update-postponed.test.ts).",
     "2026-12-30, after a third look: GitHub not read is a cause of its own and a normal wait. The state before an update, or what may be updated, not read leaves the look unread. Three nights are three in a row. Tests: test/queue-taken-join.test.ts, test/updater-queues.test.ts, test/update-postponed.test.ts.",
-    "2026-12-30, after one more look: no wait of a queue is without its cause. Words with no cause do not compile (src/queue-status.ts), and each cause has its kind: a limit that renews by itself, the day's credit, an agent outside NERV, a declined card, the end of the queue or an empty plan leaves an update alone; a run or a start that broke does not. An error of NERV's own is never read as GitHub's silence. Tests: test/queue-wait-causes.test.ts, test/queue-taken-join.test.ts."
+    "2026-12-30, after one more look: no wait of a queue is without its cause. Words with no cause do not compile (src/queue-status.ts), and each cause has its kind: a limit that renews by itself, the day's credit, an agent outside NERV, a declined card, the end of the queue or an empty plan leaves an update alone; a run or a start that broke does not. An error of NERV's own is never read as GitHub's silence. Tests: test/queue-wait-causes.test.ts, test/queue-taken-join.test.ts.",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built and read four times (test/updater-queues.test.ts, test/queue-wait-causes.test.ts and others); no builder work waits on it."
   ],
   "dependsOn": [
     "F-256-T12"
@@ -57,7 +58,7 @@
     "estimate": "4 h agent",
     "basis": "Estimated 2026-12-29. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 4
+    "agentHours": 0
   },
   "prs": [
     {

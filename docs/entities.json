@@ -4339,7 +4339,7 @@
     },
     {
       "id": "role-times",
-      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15)",
+      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15), and whether each purpose is reached (F-256-T51, src/role-purpose.ts)",
       "truth": "NERV's own database, read by src/role-times.ts",
       "module": "src/role-times.ts",
       "repeats": [],

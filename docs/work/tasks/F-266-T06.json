@@ -19,7 +19,10 @@
     "web/src/inbox-panel.ts",
     "web/src/away-panel.ts",
     "web/src/i18n.ts",
-    "test/**"
+    "test/action-feedback.test.ts",
+    "test/needs-panel.browser.mjs",
+    "test/inbox-page.test.ts",
+    "test/away-view.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

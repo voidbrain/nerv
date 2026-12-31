@@ -31,8 +31,9 @@
     "F-256-T04"
   ],
   "resources": [
-    "evals/**",
-    "test/**",
+    "evals/gauntlet/nerv-schedules-v1.json",
+    "evals/gauntlet/nerv-schedules-v1.cases.json",
+    "test/gauntlet-schedules.test.mjs",
     "docs/work/records/F-256.md"
   ],
   "capabilities": [

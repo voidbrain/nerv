@@ -4,20 +4,31 @@
   "parent": "B-651",
   "title": "Failing test first: a package card is sent only when the install can work",
   "goal": "The owner never approves an install that must fail",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Eight of eight installs approved on 2026-12-30 failed after the approval: six because another package of the project is named by a file or an address, two because the new version needs another version of its own dependency",
     "What can be known without installing is looked at before the card: a request that must fail goes back to the job with its reason, and no card is sent",
     "A package that is already in the lockfile by a file or an address, unchanged and with the same checksum, does not stop the install of another one. A new or changed one is refused as today",
     "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
     "Failing tests first, committed first: each of the eight cases, with invented packages, and a package that comes from an address and was changed",
-    "2026-12-30, split: the change of a package's own dependencies is B-651-T06"
+    "2026-12-30, split: the change of a package's own dependencies is B-651-T06",
+    "2026-12-31, a card is sent only after a look finds no refusal: npm resolves the package in a folder of its own and fetches what the project uses already, never the package itself. Beside it may stand, unchanged since it landed, a tarball in the repository, one at an address with its sha512 checksum, or another name for a registry package; a folder and a Git address stay refused",
+    "2026-12-31, mended after the reading of #3216, failing tests first: the draft's six cases of a package beside another failed where they first ran, and with a tarball in the repository every install would still have failed after the yes, because npm did not find that file. A package that brings others nobody approved gets no card: a yes covers the named one alone (B-651-T06). Tests: test/package-look.test.ts, test/package-card.test.ts, test/package-install.test.ts",
+    "2026-12-31, tried on copies of five real projects (NERV, FPVBuddy, Hobo, Grover, OpenBando) with npm and the settings of the service: a new package is installed, committed, and the job's own offline install works. The repairs of 2026-12-30 (hono, minimatch) are still refused, now before a card: another package brings them in (B-651-T11, B-651-T06)",
+    "2026-12-31, after the security reading of #3236, failing tests first: npm works in NERV's own folder, in the data folder that no job of the four agents may write, with NERV's own settings; only the registry, a web address or a package file is fetched; the look asks the gate for the named package too and keeps its checksum for the install; the limit of restarts is asked before the card. Tests: test/package-own-folder.test.ts, test/package-card.test.ts, test/b491-opencode-sandbox.test.ts",
+    "Not built: a limit on the size of what is fetched and unpacked. npm has no such setting; the time limit of ten minutes for each npm command stays",
+    "2026-12-31, after the second security reading: an address or a file is taken only when the project's own package.json names it; what a package brings comes from the registry alone, and npm itself stops the rest. Test: test/package-look.test.ts. Accepted: a look asks the public registry for the name before a yes",
+    "2026-12-31, read by an independent agent that did not write the change (the look before the card, the install after the yes, and the sandbox rule for OpenCode), at 3cf1f5346: nothing left that must hold it up"
   ],
   "dependsOn": [],
   "resources": [
     "src/package-install.ts",
     "src/package-request.ts",
-    "test/package-install.test.ts"
+    "test/package-install.test.ts",
+    "src/package-upgrade.ts",
+    "test/package-look.test.ts",
+    "test/package-own-folder.test.ts",
+    "src/opencode-sandbox.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -31,14 +42,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent",
+    "estimate": "0 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
     "baselineAgentHours": 5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3216,
+      "note": "opened by NERV from coding/b-651-t01-ba2fab16"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

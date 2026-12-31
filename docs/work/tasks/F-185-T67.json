@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-185-T67",
+  "parent": "F-185",
+  "title": "A job that did part of its step settles it from its own pull request, and the queue goes on",
+  "goal": "A job that did part of its step settles it from its own pull request, and the queue goes on",
+  "status": "implemented",
+  "acceptance": [
+    "Seen three times in the night to 2026-12-31 (Q-01 once, Q-04 twice): a job did a part, reported nothing, and its queue stood until somebody marked the step. NERV had a rule for it (B-441-T11) that never worked once: GitHub named the job's pull request, and NERV dropped it because its index did not know the number yet",
+    "The number GitHub names for the job's own branch counts, open or merged; NERV looks again for ten minutes, because it opens the pull request some seconds after the job's end. Failing tests first: test/ended-job.test.ts, test/queue-open-prs.test.ts",
+    "2026-12-31, built. To see on the installed NERV: a job that did a part, its step marked done from its pull request, and its queue going on with nobody's hand",
+    "2026-12-31, from a second reading: only the repository's own pull requests count. A step whose pull request merged with hours left on its record is no longer told to the owner as one that can close; the late sweep reads the record on main after the step's newest pull request, and from then the rest of the step is free for the queues, at most three times in a week (src/queue-rest.ts, test/queue-late-sweep.test.ts)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/open-prs.ts",
+    "src/ended-job.ts",
+    "test/ended-job.test.ts",
+    "test/queue-open-prs.test.ts",
+    "src/queue-sweep.ts",
+    "src/queue-rest.ts",
+    "src/queue-store.ts",
+    "test/queue-late-sweep.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3275,
+      "train": 3281,
+      "commit": "88f9f02f65080fadc25fe2e6c6819f0387d4f062"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3275,
+      "note": "built"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

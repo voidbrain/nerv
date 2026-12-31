@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-239-T11",
+  "parent": "F-239",
+  "title": "A job that changed a file it did not name is looked at before its pull request",
+  "goal": "A job that changed a file it did not name is looked at before its pull request",
+  "status": "planned",
+  "acceptance": [
+    "When a job ends, the files it changed are held against those it named; one that another running job names stops the pull request until the other is done, and any other is written in the pull request in one line",
+    "Files that only get longer (records, notes) are left out",
+    "Test: test/jobs-per-repo.test.ts or a new file beside it, committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/job-pr.ts",
+    "src/job-neighbours.ts",
+    "test/jobs-per-repo.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
