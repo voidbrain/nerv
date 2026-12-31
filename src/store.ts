@@ -907,7 +907,7 @@ export class Store {
       dataDir: home,
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
-      readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
+      readVerdict: (repo, pr) => this.reviewGate.watched.read(repo, pr),
       automatic: () => readConfig(home).autoLand !== false,
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),

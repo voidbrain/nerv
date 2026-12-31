@@ -12,7 +12,8 @@
     "The design is docs/decisions/github-database-first.md"
   ],
   "dependsOn": [
-    "F-280-T04"
+    "F-280-T04",
+    "F-280-T05"
   ],
   "resources": [
     "test/github-callers.test.ts",

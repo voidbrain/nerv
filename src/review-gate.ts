@@ -16,6 +16,7 @@ import { reviewStand, type PrReviews, type ReviewRow } from './pr-reviews.ts';
 import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { onlyBaseMergedAfter, readReviewPr, ReviewReads } from './review-reads.ts';
+import { VerdictLook } from './verdict-look.ts';
 
 const at = (iso: string | null) => `${iso?.slice(0, 16).replace('T', ' ')} UTC`;
 
@@ -63,9 +64,16 @@ export interface ReviewGateDeps {
 export class ReviewGate {
   private readonly deps: ReviewGateDeps;
   private readonly reads: ReviewReads;
+  /** What a running lander watches (src/lander.ts), read whole only when it changed. */
+  readonly watched: VerdictLook;
   constructor(deps: ReviewGateDeps) {
     this.deps = deps;
     this.reads = new ReviewReads(deps.gh);
+    this.watched = new VerdictLook({
+      gh: deps.gh,
+      mayLand: (repo, pr) => this.mayLand(repo, pr),
+      reviews: (repo, pr) => deps.reviews().of(repo, pr),
+    });
   }
 
   /**
