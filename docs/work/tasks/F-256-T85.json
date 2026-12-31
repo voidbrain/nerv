@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "The brief of an agent outside the queues comes from a step of the plan",
   "goal": "Every agent starts from the plan",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The brief of an agent outside the queues is made from a step of the plan and brings its record, decisions and earlier findings; NERV shows the agent on that step. Without a step there is no brief. The template's part goes to Project Harness first",
     "The part of the template is built in project-harness by a queue of that project; a job here builds what the brief brings and the agent shown on its step",
@@ -14,6 +14,8 @@
   "resources": [
     "src/step-brief.ts",
     "src/outside-agents.ts",
+    "src/cli-agent.ts",
+    "src/keeper-clones.ts",
     "test/step-brief.test.ts"
   ],
   "capabilities": [
@@ -32,7 +34,8 @@
     "estimate": "1.5 h agent",
     "basis": "Split 2026-12-30 from F-256-T46 (8 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "agentHours": 0,
+    "baselineAgentHours": 1.5
   },
   "prs": [],
   "areas": [

@@ -706,6 +706,10 @@ on another machine) says itself what it does. NERV never looks for one.
 - **A wrapper** runs its agent through `node tools/outside-agent.mjs --name NAME --what WORDS [--step REPO:ID] -- COMMAND`:
   start, a beat every 10 minutes and the end follow by themselves, with the command's own exit code. A NERV that is missing,
   slow or refuses costs one line and never the work; after a beat that failed the end is still said.
+- **Its brief comes from the plan** (F-256-T85, `src/step-brief.ts`): `nerv agent brief --step REPO:ID` with a `--name` or
+  `--what` when wanted gives the step, its record, the decisions that name the record, and what was found before (the
+  step's history, the record's notes, audits and evaluations), from the project's main in the live index's clone. The same
+  call shows the agent on that step, as `start` does. Without a step of the plan there is no brief and no agent shown.
 - `nerv agent list` says the last 24 hours.
 
 ## Out of scope
