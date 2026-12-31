@@ -18,8 +18,7 @@ export interface StepBlock {
 }
 
 /**
- * Review of #1907: how long NERV's hold lasts before the queue is stuck. Queues have no time-based stuck threshold of
- * their own (stuck is a failed job or a freeze with nothing to run; idle is 10 minutes, QUEUE_IDLE_AFTER_MS), so 2 h.
+ * F-249-T02: how long the queues may stand still because GitHub is busy before the owner hears it as important.
  */
 export const QUEUE_HOLD_STUCK_MS = 2 * 60 * 60_000;
 

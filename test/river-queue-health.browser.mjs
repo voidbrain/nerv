@@ -102,8 +102,8 @@ for (const [language, words] of /** @type {const} */ ([
         causes: ['pr-limit'],
         since,
         action: words.action,
-        // B-505-T02: NERV's hold lasts past its limit: nothing says when it ends.
-        noEnd: 'stuck',
+        // B-505-T02: a drain: nothing says when it ends.
+        noEnd: 'drain',
       },
       { queue: 2, state: 'working', batch: 1, wait: null, causes: [], since: null, action: null, noEnd: null },
     ];
@@ -246,15 +246,15 @@ for (const [language, words] of /** @type {const} */ ([
   ],
 ])) {
   test(`what depends on a queue with no known end says no day (${language})`, { timeout: 180000 }, async () => {
-    const health = (/** @type {number} */ queue, /** @type {string | null} */ noEnd) => ({
+    const health = (/** @type {number} */ queue, /** @type {string} */ state) => ({
       queue,
-      state: noEnd === 'stuck' ? 'idle' : 'working',
+      state,
       batch: 1,
       wait: null,
       causes: [],
       since: null,
       action: null,
-      noEnd,
+      noEnd: 'drain',
     });
     const fixture = await riverMock({
       language,
@@ -262,7 +262,7 @@ for (const [language, words] of /** @type {const} */ ([
       dependsOn: { 'alpha:F-001-T100': ['alpha:F-001-T05'] },
       setup: (store) => {
         store.forecastSettings().save({ ...store.forecastSettings().get(), queues: 1, runs: [] });
-        Object.assign(store, { queueHealth: () => [health(1, 'stuck'), health(2, 'drain')] });
+        Object.assign(store, { queueHealth: () => [health(1, 'idle'), health(2, 'working')] });
       },
     });
     try {

@@ -1267,7 +1267,7 @@ export class QueueSupervisor {
 
   /**
    * F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. F-249-T02:
-   * that is info; past QUEUE_HOLD_STUCK_MS it is said once as important, as NERV's own hold of a queue is. F-260-T03:
+   * that is info; past QUEUE_HOLD_STUCK_MS it is said once as important. F-260-T03:
    * the important one is said in quiet hours too while a night queue should be working, as the stall notices are.
    */
   private sayBusy(waiting: Waiting, now: Date): void {

@@ -117,8 +117,8 @@ export interface QueueIdleStatus {
 export interface QueueHealth {
   queue: number;
   /**
-   * working: a job runs (B-441-T08: only then); waiting: no job, and either it should work for under 10 minutes, NERV
-   * holds it, or it need not work (above the count, no batch); idle: should work, 10 minutes or more; B-471-T01:
+   * working: a job runs (B-441-T08: only then); waiting: no job, and either it should work for under 10 minutes,
+   * or it need not work (above the count, no batch); idle: should work, 10 minutes or more; B-471-T01:
    * paused or stopped: the owner's control.
    */
   state: 'working' | 'waiting' | 'idle' | 'paused' | 'stopped';
@@ -128,7 +128,7 @@ export interface QueueHealth {
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
   causes: QueueCause[];
-  /** B-505-T02: a wait with no known end: NERV's hold past its limit (stuck) or a drain; the River times none of its batches. */
+  /** B-505-T02: a wait with no known end, a drain; the River times none of its batches. */
   noEnd: 'drain' | null;
   /** Since when it starts nothing (ISO); null while it works. */
   since: string | null;

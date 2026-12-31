@@ -784,7 +784,7 @@ export interface RiverStepTime {
  * B-505-T01: `landing` (hours per repository, F-170-T24's measured median, as the forecast uses it) puts each batch's PR
  * landing after its steps, the longest of its repositories, before the queue's next batch; `ends` (by batch id) is the
  * batch's own end, its landing included. `holds` (by queue, knownWaitEnds) is when a wait the queue knows ends.
- * B-505-T02: `unknown` (unknownWaitQueues) are the queues whose wait has no known end (a drain, Stuck): they get no
+ * B-505-T02: `unknown` (unknownWaitQueues) are the queues whose wait has no known end (a drain): they get no
  * times, as a queue with no running batch gets none.
  */
 export function riverTimes(
@@ -869,8 +869,7 @@ export function knownWaitEnds(
 }
 
 /**
- * B-505-T02: the queues whose wait has no known end (GET /api/queues/health, `noEnd`: a drain or NERV's hold past its
- * limit). No end is invented for them: the River times none of their batches.
+ * B-505-T02: the queues whose wait has no known end (GET /api/queues/health, `noEnd`: a drain). No end is invented for them: the River times none of their batches.
  */
 export function unknownWaitQueues(health: readonly { queue: number; noEnd?: string | null }[]): Set<number> {
   return new Set(health.filter((q) => q.noEnd).map((q) => q.queue));
