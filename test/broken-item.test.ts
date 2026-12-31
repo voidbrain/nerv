@@ -1,9 +1,17 @@
 // F-256-T55: one list of the loops that must go on after an item that fails, and name it. Each runs with a broken item
 // in the middle: the items before and after it are still done, and the broken one is said.
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { LandingRounds } from '../src/landing-rounds.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
+import { QueueSupervisor } from '../src/queue-supervisor.ts';
+import { readStallInput, type StallSources } from '../src/stall-watch.ts';
+import { Store } from '../src/store.ts';
 import { at, keeperWorld, NIGHT } from './fixtures/keeper-round.ts';
 
 test('LandingRounds.prove: a commit that cannot be asked about does not stop the proof of the others', async () => {
@@ -58,4 +66,116 @@ test('KeeperRound.look: a solution reading that fails does not stop the other on
     'the other one was read',
   );
   assert.ok(w.db.prepare("SELECT 1 FROM solution_looks WHERE kind='setting'").get(), 'and kept');
+});
+
+test('readStallInput: a reading that fails is unread, the others are read, and the broken one is named', async () => {
+  const store = new Store(':memory:');
+  try {
+    const lines: string[] = [];
+    const down = async () => {
+      throw new Error('GitHub did not answer');
+    };
+    const input = await readStallInput(
+      {
+        db: store.db,
+        graph: async () =>
+          ({
+            state: 'ready',
+            graph: { repos: [{ id: 'alpha' }, { id: 'gamma' }], nodes: [] },
+          }) as unknown as Awaited<ReturnType<StallSources['graph']>>,
+        jobs: async () => [],
+        health: down,
+        queueAgents: () => [],
+        settings: () => ({}),
+        allowlist: () => ['alpha', 'gamma'],
+        green: async (repo) => (repo === 'alpha' ? down() : [3]),
+        lockDir: mkdtempSync(join(tmpdir(), 'nerv-no-locks-')),
+        alive: () => false,
+        log: (line: string) => lines.push(line),
+      } as StallSources,
+      new Date(),
+      'UTC',
+    );
+    assert.deepEqual(
+      [...(input.green ?? [])],
+      [
+        ['alpha', null],
+        ['gamma', [3]],
+      ],
+      'the other repository is read',
+    );
+    assert.ok(
+      lines.some((l) => l.includes('alpha') && l.includes('GitHub did not answer')),
+      'the broken reading is named with its repository',
+    );
+    assert.ok(
+      lines.some((l) => l.includes('health')),
+      'and the health reading',
+    );
+  } finally {
+    store.close();
+  }
+});
+
+test('QueueSupervisor pass: a queue that fails does not stop the queues after it, and is named', async () => {
+  const steps = ['alpha:F-001-T01', 'alpha:F-002-T01'];
+  const nodes = steps.map(
+    (id) =>
+      ({
+        id,
+        repo: 'alpha',
+        stepId: id.slice(6),
+        kind: 'step',
+        title: `Invented ${id}`,
+        state: 'available',
+        status: 'planned',
+        remainingHours: 1,
+        dependsOn: [],
+        category: 'code',
+        runner: null,
+        placement: null,
+      }) as unknown as WorkGraphNode,
+  );
+  const store = new Store(':memory:');
+  try {
+    let asked = 0;
+    const supervisor = new QueueSupervisor({
+      db: store.db,
+      settings: () => store.forecastSettings().get(),
+      nodes: async () => nodes,
+      repos: () => ['alpha'],
+      queueRunner: () => {
+        // The first queue's reading of its terms fails; the second one's must still be read.
+        if (++asked === 1) throw new Error('the terms of the first queue cannot be read');
+        return DEFAULT_QUEUE_RUNNER;
+      },
+      localModel: () => undefined,
+      allowances: () => [],
+      language: () => 'en',
+      timeZone: () => 'UTC',
+      note: () => undefined,
+      approval: () => null,
+      act: async () => undefined as never,
+      startStep: async () => assert.fail('no step starts'),
+      coverBatch: async () => assert.fail('no batch is covered'),
+    });
+    const run = (queue: number): QueueRun => ({ runner: 'claude', model: 'default', start: 'now', queue }) as QueueRun;
+    store.saveQueueSetting(
+      { queues: 2, runs: [run(1), run(2)], seen: store.forecastSettings().get(), save: [] },
+      'page',
+    );
+    store.queues().freeze(1, [steps[0]!]);
+    store.queues().freeze(2, [steps[1]!]);
+    await supervisor.tick();
+    const health = supervisor.health();
+    assert.deepEqual(
+      health.map((h) => h.queue),
+      [1, 2],
+      'both queues are in the pass',
+    );
+    assert.ok(asked >= 2, 'the second queue was reached');
+    assert.match(health[0]!.wait ?? '', /cannot be read/, 'the broken queue is named with what failed');
+  } finally {
+    store.close();
+  }
 });

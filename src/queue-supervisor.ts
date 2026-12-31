@@ -248,6 +248,7 @@ const WORDS = {
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
     done: (batch: number) => `batch ${batch} done: next batch's card`,
+    passFailed: (why: string) => `its pass failed and is tried again: ${why}`,
     index: 'the live index cannot be read',
     noAdapter: (step: string, runner: string) => `${step}: ${runner} has no headless job adapter`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} is not in codingRepos`,
@@ -383,6 +384,7 @@ const WORDS = {
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
     done: (batch: number) => `lotto ${batch} finito: carta del prossimo lotto`,
+    passFailed: (why: string) => `il suo giro è fallito e si riprova: ${why}`,
     index: "l'indice live non si legge",
     noAdapter: (step: string, runner: string) => `${step}: ${runner} non ha un adattatore per job headless`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} non è in codingRepos`,
@@ -760,6 +762,8 @@ export class QueueSupervisor {
       out.push(st);
       const health: Health = { stuck: null, until: null };
       healths.set(st, health);
+      // F-256-T55: one queue that fails is named and the queues after it still go on.
+      try {
       const running = this.store.grants.running(queue);
       if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
       // F-164-T93: a stopped queue's job that no Stop has reached yet (the nervous side marks it once it stops it).
@@ -861,6 +865,11 @@ export class QueueSupervisor {
         waitFor(st, this.words.jobsUsed, 'approval-limit');
         st.standing = this.store.grants.standing(queue)?.id ?? null;
         st.agent = this.queueTerms(queue, settings, now).runner;
+      }
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        console.error(`${queueName(queue)} failed: ${why}`);
+        waitFor(st, this.words.passFailed(why), 'start-failed');
       }
     }
     await this.lateSweep(now, graph);

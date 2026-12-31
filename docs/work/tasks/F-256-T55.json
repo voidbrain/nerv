@@ -23,7 +23,8 @@
     "Every loop over projects, queues, bases, files or notices goes on after an item that fails, and names it; one test runs each loop with a broken item in the middle",
     "Failing test first, committed first: test/broken-item.test.ts, the one test with a list of the loops",
     "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T71, F-256-T72, F-256-T73",
-    "2026-12-31, two loops on #3206: the proof of the landings (src/landing-rounds.ts) and the look at the solution (src/keeper-round.ts) go on after an item that fails and name it, by its pull request and in both languages. Left, 1.25 h: the pass over the queues (src/queue-supervisor.ts), where one queue that fails still stops those after it, the readings of the stall watch (src/stall-watch.ts), which do not name what failed, and the loops over bases, files and notices, each in the list of test/broken-item.test.ts"
+    "2026-12-31, two loops on #3206: the proof of the landings (src/landing-rounds.ts) and the look at the solution (src/keeper-round.ts) go on after an item that fails and name it, by its pull request and in both languages. Left, 1.25 h: the pass over the queues (src/queue-supervisor.ts), where one queue that fails still stops those after it, the readings of the stall watch (src/stall-watch.ts), which do not name what failed, and the loops over bases, files and notices, each in the list of test/broken-item.test.ts",
+    "2026-12-31, queue job: the pass over the queues names a queue that fails and goes on with those after it, and the stall watch's readings name what failed (both in test/broken-item.test.ts). Left, 0.75 h: the loops over bases, files and notices, each in that list"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h left",
+    "estimate": "0.75 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 8 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.25,
+    "agentHours": 0.75,
     "baselineAgentHours": 8,
     "estimateAgentHours": 2.25
   },
@@ -55,6 +56,10 @@
     {
       "pr": 3210,
       "note": "joined"
+    },
+    {
+      "pr": 3246,
+      "note": "opened by NERV from coding/f-256-t55-9f97cdc3"
     }
   ]
 }
