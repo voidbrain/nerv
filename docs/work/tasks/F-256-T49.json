@@ -26,13 +26,14 @@
   "id": "F-256-T49",
   "title": "NERV counts how full and how old each Claude conversation is, and says when a fresh start is due",
   "goal": "No long conversation runs on lost details or old rules unseen",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30: \"do you autocompact? is that different from fresh start? can auto handover and restart when needed? can show an icon / alert when restart needed?\" and \"(you and all)\". Measured that day in the conversation they asked in: 112 compactions, six in one day, about 370,000 tokens read for each",
     "NERV reads for each Claude conversation on this Mac how often it was compacted, how full it is and since when it runs: counts only, no text. What it cannot read it says, never as fine",
     "A fresh start is advised, with its reason in words: compacted more often than the limit (a setting, first value from what is measured), its task is finished, or Claude Code, the rules of the project, a skill or the settings changed after it began",
     "Failing tests first with invented sessions: each reason, in test/session-fresh.test.ts; a log that cannot be read",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T80, F-256-T81"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T80, F-256-T81",
+    "2026-12-31: src/session-fresh.ts reads a Claude log for counts only (compactions, fullness, start, version) and advises a fresh start with each reason in words; a log it cannot read says unknown. Tests first in test/session-fresh.test.ts. The wiring, the limit setting, the changed-files check and the alert belong to F-256-T80 and F-256-T81."
   ],
   "dependsOn": [],
   "resources": [
@@ -45,7 +46,7 @@
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 6,
     "estimateAgentHours": 2
   },
