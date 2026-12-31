@@ -71,8 +71,9 @@ function checkGroupBudgets(report){
  for(const r of report.results){
   if(r?.status==='not-run')continue;
   if(typeof r?.durationMs!=='number'||!Number.isFinite(r.durationMs))throw Error('Invalid evaluation report budget limits');
-  const error=budgetError(r.id,r.durationMs,limit);if(error)throw Error(error);
-  warnBudget(r.id,r.durationMs,limit);
+  const own=r.timeoutMs===undefined?limit:r.timeoutMs;
+  const error=budgetError(r.id,r.durationMs,own);if(error)throw Error(error);
+  warnBudget(r.id,r.durationMs,own);
  }
 }
 export async function run(args=[],{supervised=false}={}){
@@ -96,14 +97,15 @@ export async function run(args=[],{supervised=false}={}){
    if(Date.now()>=deadline){results.push({id:group.id,iteration:iteration+1,status:'not-run',counts:{tests:0,passed:0,failed:0,skipped:0},error:'Suite time budget exhausted'});continue;}
    process.stderr.write(`Evaluating ${group.id} (${iteration+1}/${config.repeat})\n`);
    const childEnv={...process.env,NERV_EVAL_SEED:String((config.seed+iteration)>>>0)};delete childEnv.NODE_TEST_CONTEXT;
-   const begin=performance.now();const child=await runProcess(['--test','--import','./test/fixtures/temp-folder.ts','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(groupTimeoutMs,deadline-Date.now()),env:childEnv,supervised});
+   const limit=group.timeoutMs??groupTimeoutMs;
+   const begin=performance.now();const child=await runProcess(['--test','--import','./test/fixtures/temp-folder.ts','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(limit,deadline-Date.now()),env:childEnv,supervised});
    const durationMs=Math.round(performance.now()-begin);
    const output=(child.stdout||'')+'\n'+(child.stderr||'');const count=key=>Number(new RegExp('^# '+key+' (\\d+)','m').exec(output)?.[1]||0);
-   const overBudget=child.error?null:budgetError(group.id,durationMs,groupTimeoutMs),tooFew=child.status===0?tooFewError(group,count('tests')):null,effectiveError=child.error||overBudget||tooFew;
+   const overBudget=child.error?null:budgetError(group.id,durationMs,limit),tooFew=child.status===0?tooFewError(group,count('tests')):null,effectiveError=child.error||overBudget||tooFew;
    if(tooFew)process.stderr.write(tooFew+'\n');
    if(child.status!==0)process.stderr.write(clean(output)+'\n');
-   if(overBudget)process.stderr.write(overBudget+'\n');else warnBudget(group.id,durationMs,groupTimeoutMs);
-   results.push({id:group.id,iteration:iteration+1,families:group.families,files:group.files,status:!effectiveError&&child.status===0&&count('tests')>=group.minimumTests&&count('pass')>0&&count('fail')===0?'passed':'failed',counts:{tests:count('tests'),passed:count('pass'),failed:count('fail'),skipped:count('skipped')},durationMs,exitCode:child.status,error:effectiveError?clean(effectiveError):null,evidenceTruncated:output.length>24000,evidenceBytes:Buffer.byteLength(output),evidence:clean(output)});
+   if(overBudget)process.stderr.write(overBudget+'\n');else warnBudget(group.id,durationMs,limit);
+   results.push({id:group.id,iteration:iteration+1,...(group.timeoutMs?{timeoutMs:group.timeoutMs}:{}),families:group.families,files:group.files,status:!effectiveError&&child.status===0&&count('tests')>=group.minimumTests&&count('pass')>0&&count('fail')===0?'passed':'failed',counts:{tests:count('tests'),passed:count('pass'),failed:count('fail'),skipped:count('skipped')},durationMs,exitCode:child.status,error:effectiveError?clean(effectiveError):null,evidenceTruncated:output.length>24000,evidenceBytes:Buffer.byteLength(output),evidence:clean(output)});
   }
  }
  const sourceStable=JSON.stringify(sourceInputs(root,revision.includesBuild))===JSON.stringify(revision.inputs);
