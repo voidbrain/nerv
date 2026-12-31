@@ -47,6 +47,8 @@ function brief(b: Batch, job: boolean): string {
       : `- Mark the step implemented in its record with the branch, commit and push, then write it back: nerv queue ${q} done STEP --pr N.`,
     // F-185-T39: the one sentence that lets NERV close the step by itself (src/sweep-pr.ts).
     '- End the step\'s last dated line with "Nothing is left to check." only when that is true: no look, device, owner, live service, unfinished part or later step it waits for. NERV closes such a step by itself once its PR merged on green CI; any other step waits for a person.',
+    // F-185-T53: the exact mark `looksIn` reads (src/queue-sweep.ts).
+    '- When all that is left is to see that a role or a duty of NERV runs on the installed NERV, end that line with [look: role <id>] or [look: duty <id>], the ids of src/keeper-roles.ts and src/keeper-duties.ts: NERV makes that look itself after the update and marks the step with what it saw. Any other look is named with what to look at.',
     // F-252-T01 (review of #2170): a verify step never closes or reopens on an owner check its acceptance names.
     ...(b.steps.some((s) => s.brief?.startsWith('verify and close'))
       ? [
