@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, afterEach, before } from 'node:test';
 
 /**
@@ -67,7 +67,10 @@ before(async () => {
     requests.push(path);
     const tgz = tarballs.get(path);
     const doc = packuments.get(path);
-    if (tgz) res.writeHead(200, { 'content-type': 'application/octet-stream' }).end(tgz);
+    // B-651-T01: the same tarballs at an address that is not the registry's.
+    const elsewhere = tarballs.get(path.replace(/^\/elsewhere/, ''));
+    if (path.startsWith('/elsewhere') && elsewhere) res.writeHead(200).end(elsewhere);
+    else if (tgz) res.writeHead(200, { 'content-type': 'application/octet-stream' }).end(tgz);
     else if (doc) res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(doc));
     else res.writeHead(404).end('{}');
   });
@@ -76,6 +79,8 @@ before(async () => {
   addPackage('tiny-util', '1.0.0');
   addPackage('tiny-date', '1.2.3', { 'tiny-util': '1.0.0' });
   addPackage('stranger', '1.0.0', { 'tiny-util': '1.0.0' });
+  addPackage('stranger', '1.2.3', { 'tiny-util': '1.0.0' });
+  addPackage('newcomer', '1.0.0', { stranger: '1.0.0' });
   // B-640-T02: newer versions; 2.0.0 also needs a newer tiny-util.
   addPackage('tiny-util', '2.0.0');
   addPackage('tiny-date', '1.0.0', { 'tiny-util': '1.0.0' });
@@ -87,6 +92,8 @@ after(() => {
   if (fixtures) rmSync(fixtures, { recursive: true, force: true });
 });
 
+/** The tarball of a fixture package, to keep in a repository's own folder. */
+export const tarball = (name: string, version: string) => tarballs.get(`/${name}/-/${name}-${version}.tgz`)!;
 export const entry = (name: string, version: string, sri = integrity.get(`${name}@${version}`)!) => ({
   [`node_modules/${name}`]: { version, resolved: `${registry}/${name}/-/${name}-${version}.tgz`, integrity: sri },
 });
@@ -109,7 +116,11 @@ export const git = (repo: string, ...args: string[]) =>
   }).trim();
 
 /** The job's repository and its worktree on coding/<id>, the way a coding job leaves it. */
-export function jobRepo(pkg: object = {}, lock = lockOf('sample', {}, { hasInstallScript: true })) {
+export function jobRepo(
+  pkg: object = {},
+  lock = lockOf('sample', {}, { hasInstallScript: true }),
+  files: Record<string, Buffer> = {},
+) {
   const root = temp('nerv-f228-job-');
   const repo = join(root, 'sample');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
@@ -126,6 +137,10 @@ export function jobRepo(pkg: object = {}, lock = lockOf('sample', {}, { hasInsta
   );
   writeFileSync(join(repo, 'package-lock.json'), lock);
   writeFileSync(join(repo, 'a.txt'), '1\n');
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), content);
+  }
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'init');
   withOrigin(repo);
@@ -163,6 +178,6 @@ export function worktree(repo: string, root: string, id = 'f-001-t01-abcd') {
 }
 
 export const noMarkers = () => {
-  for (const n of ['root', 'tiny-date', 'tiny-util', 'stranger'])
+  for (const n of ['root', 'tiny-date', 'tiny-util', 'stranger', 'newcomer'])
     assert.ok(!existsSync(marker(n)), `${n} ran a script`);
 };

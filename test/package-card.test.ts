@@ -21,7 +21,7 @@ afterEach(() => {
 
 const REQUEST = 'I need a package.\nNERV-PACKAGE-REQUEST {"name":"tiny-date","version":"1.2.3","why":"parse dates"}';
 
-function setup(request = REQUEST) {
+function setup(request = REQUEST, more: { allow?: string[]; brings?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-package-card-'));
   dirs.push(root);
   const repo = join(root, 'sample');
@@ -46,8 +46,10 @@ function setup(request = REQUEST) {
     installPackage: async (input) => {
       // B-651-T01: the look before the card is a dry run, which installs nothing.
       if (!input.dryRun) installs.push(input);
-      return { ok: true, commit };
+      const { brings } = more;
+      return brings ? { ok: false, why: `needs your approval: ${brings}`, owner: [brings] } : { ok: true, commit };
     },
+    packageAllowlist: () => more.allow ?? [],
     hider: (sortieId) => store.ledger.hider(sortieId),
     requestPackageApproval: (c) => store.proposePackageCard(c),
     notify: (line, _actor, notice) => {
@@ -102,6 +104,15 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     const pending = store.ledger.pendingApprovals(new Date(), 20).find((a) => a.card.tool === 'coding.install_package');
     assert.ok(pending, 'listed with the pending approvals');
     assert.match(card(pending).text, /npm package tiny-date@1\.2\.3 for sample, job .* Why: parse dates/);
+  });
+
+  it('B-651-T01: no card for a package that brings one nobody approved, also when the named one is known', async () => {
+    for (const allow of [[], ['tiny-date@1.2.3']]) {
+      const { cards, run, inbox } = setup(REQUEST, { allow, brings: 'stranger@1.0.0' });
+      await run();
+      assert.deepEqual(cards(), [], 'a yes to tiny-date would not cover stranger');
+      assert.match(inbox.join('\n'), /the install stopped: .*stranger@1\.0\.0/);
+    }
   });
 
   it('B-598-T03: a secret in the why is hidden, whole or cut, and the request is still read', async () => {
