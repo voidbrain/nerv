@@ -77,7 +77,8 @@ function setup(
       if (!first) await later;
       return { testPassed: true, testSummary: first ? reply : 'ok', tokens: 1, costUsd: 0 };
     },
-    installPackage: async () => options.install ?? { ok: true, commit },
+    // B-651-T01: the look before the card finds nothing; the install itself may still fail.
+    installPackage: async (i) => (i.dryRun ? undefined : options.install) ?? { ok: true, commit },
     packageAllowlist: () => options.approved ?? [],
     requestPackageApproval: (c) => store.proposePackageCard(c),
     notify: () => {},
