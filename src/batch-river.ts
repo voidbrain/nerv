@@ -634,7 +634,7 @@ export function riverPlan(
     // With none that can start now, the first ones in its order.
     const over = [...runs, ...fresh.filter((id) => !runs.includes(id))].slice(n);
     over.forEach((id) => hidden.add(id));
-    drafts.set(queue, over.slice(0, BATCH_SIZE));
+    if (!controls.some((c) => c.queue === queue)) drafts.set(queue, over.slice(0, BATCH_SIZE));
     stopsAfter.set(queue, own.length - over.length);
     kept.set(
       queue,
