@@ -422,18 +422,29 @@ export interface StallSources {
   green?: (repo: string) => Promise<number[]>;
   lockDir?: string;
   alive?: (pid: number) => boolean;
+  /** F-256-T55: a reading that fails is said here, by its name (the error output when none is given). */
+  log?: (line: string) => void;
 }
 
 /** Everything one scan reads; a source that fails is unread (its notices stay), never an empty answer. */
 export async function readStallInput(s: StallSources, now: Date, timeZone: string): Promise<StallInput> {
-  const graph = await s.graph().catch(() => null);
-  const jobs = await s.jobs().catch(() => null);
+  // F-256-T55: an unread source is named, so a silent gap is never a mystery.
+  const unread = (what: string) => (e: unknown) => {
+    (s.log ?? console.error)(`Stall watch: could not read ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  };
+  const graph = await s.graph().catch(unread('the graph'));
+  const jobs = await s.jobs().catch(unread('the jobs'));
   const ready = graph?.state === 'ready' ? graph.graph : null;
   // Green PRs are read in the solution's repositories the owner lets NERV code in.
   const allowed = s.allowlist();
   const repos = ready ? ready.repos.map((r) => r.id).filter((r) => allowed.includes(r)) : [];
   const green = new Map<string, number[] | null>();
-  for (const repo of repos) green.set(repo, await (s.green ?? ((r: string) => greenPrs(r)))(repo).catch(() => null));
+  for (const repo of repos)
+    green.set(
+      repo,
+      await (s.green ?? ((r: string) => greenPrs(r)))(repo).catch(unread(`the green pull requests of ${repo}`)),
+    );
   const dir = s.lockDir ?? landerLockDir();
   const landers = new Set(repos.filter((r) => landerHeld(r, dir, s.alive ?? processAlive)));
   try {
@@ -457,8 +468,8 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
   } catch {
     // No landings table yet.
   }
-  const health = await s.health().catch(() => null);
-  const roles = (await s.roles?.().catch(() => null)) ?? (s.roles ? null : undefined);
+  const health = await s.health().catch(unread('the health of the projects'));
+  const roles = (await s.roles?.().catch(unread('the last runs of the roles'))) ?? (s.roles ? null : undefined);
   return {
     now,
     timeZone,

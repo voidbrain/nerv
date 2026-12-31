@@ -248,7 +248,7 @@ const WORDS = {
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
     done: (batch: number) => `batch ${batch} done: next batch's card`,
-    failed: (why: string) => `its pass failed and is tried again: ${why}`,
+    passFailed: (why: string) => `its pass failed and is tried again: ${why}`,
     index: 'the live index cannot be read',
     noAdapter: (step: string, runner: string) => `${step}: ${runner} has no headless job adapter`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} is not in codingRepos`,
@@ -384,7 +384,7 @@ const WORDS = {
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
     done: (batch: number) => `lotto ${batch} finito: carta del prossimo lotto`,
-    failed: (why: string) => `il suo giro è fallito e si riprova: ${why}`,
+    passFailed: (why: string) => `il suo giro è fallito e si riprova: ${why}`,
     index: "l'indice live non si legge",
     noAdapter: (step: string, runner: string) => `${step}: ${runner} non ha un adattatore per job headless`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} non è in codingRepos`,
@@ -870,7 +870,7 @@ export class QueueSupervisor {
       } catch (e) {
         const why = e instanceof Error ? e.message : String(e);
         console.error(`${queueName(queue)} failed: ${why}`);
-        waitFor(st, this.words.failed(why), 'start-failed');
+        waitFor(st, this.words.passFailed(why), 'start-failed');
       }
     }
     await this.lateSweep(now, graph);
