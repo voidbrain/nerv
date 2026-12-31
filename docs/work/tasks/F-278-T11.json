@@ -22,7 +22,9 @@
     "tools/procedures.d.mts",
     "web/src/rules-words.ts",
     "web/src/fastest-order-panel.ts",
-    "test/rules-map.test.ts"
+    "test/rules-map.test.ts",
+    "docs/bricks-interims.json",
+    "src/coding-roles.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -44,7 +46,7 @@
   "category": "code",
   "prs": [
     {
-      "pr": 3230,
+      "pr": 3233,
       "note": "built"
     }
   ],
