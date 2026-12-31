@@ -4,7 +4,7 @@
   "parent": "B-589",
   "title": "Decide and build: NERV starts again after a crash while an update is held",
   "goal": "A crash during or after an uncertain verify does not leave a healthy new version stopped",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Waits for the coordinator's word before any code (2026-12-23)",
     "Finding: assertServiceStartup in src/node-lifecycle-execution.ts lets the managed service start only while the held operation is running and its last step is start:started. Once verify has started, or the update ended uncertain, a crash or a restart of the Mac leaves NERV stopped until someone releases the operation by hand",
@@ -51,7 +51,7 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
