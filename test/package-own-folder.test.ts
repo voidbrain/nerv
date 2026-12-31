@@ -184,6 +184,8 @@ describe("B-651-T01 npm works in NERV's own folder", { skip }, () => {
           npm_config_ignore_scripts: 'true',
           npm_config_allow_git: 'none',
           npm_config_allow_directory: 'none',
+          npm_config_allow_remote: 'root',
+          npm_config_allow_file: 'root',
           npm_config_registry: `${registry}/`,
           npm_config_audit: 'false',
           npm_config_fund: 'false',

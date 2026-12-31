@@ -17,6 +17,7 @@
     "2026-12-31, tried on copies of five real projects (NERV, FPVBuddy, Hobo, Grover, OpenBando) with npm and the settings of the service: a new package is installed, committed, and the job's own offline install works. The repairs of 2026-12-30 (hono, minimatch) are still refused, now before a card: another package brings them in (B-651-T11, B-651-T06)",
     "2026-12-31, after the security reading of #3236, failing tests first: npm works in NERV's own folder, in the data folder that no job of the four agents may write, with NERV's own settings; only the registry, a web address or a package file is fetched; the look asks the gate for the named package too and keeps its checksum for the install; the limit of restarts is asked before the card. Tests: test/package-own-folder.test.ts, test/package-card.test.ts, test/b491-opencode-sandbox.test.ts",
     "Not built: a limit on the size of what is fetched and unpacked. npm has no such setting; the time limit of ten minutes for each npm command stays",
+    "2026-12-31, after the second security reading: an address or a file is taken only when the project's own package.json names it; what a package brings comes from the registry alone, and npm itself stops the rest. Test: test/package-look.test.ts. Accepted: a look asks the public registry for the name before a yes",
     "Left: the independent security reading of the whole change, before it merges"
   ],
   "dependsOn": [],

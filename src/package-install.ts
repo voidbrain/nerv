@@ -378,6 +378,9 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       npm_config_ignore_scripts: 'true',
       npm_config_allow_git: 'none',
       npm_config_allow_directory: 'none',
+      // What the project's own package.json names, and nothing that a package brings.
+      npm_config_allow_remote: 'root',
+      npm_config_allow_file: 'root',
       ...(git ? { npm_config_git: git } : {}),
       npm_config_registry: registry + '/',
       npm_config_audit: 'false',
