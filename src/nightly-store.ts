@@ -2,6 +2,7 @@ import { ChatPictures, PICTURE_DAYS } from './chat-pictures.ts';
 import type { readConfig } from './config.ts';
 import type { KajiLink } from './kaji-link.ts';
 import type { NoticeWay } from './notice-level.ts';
+import { type NumberCheck, startNumberCheck } from './number-check.ts';
 import { nightlyPrune } from './retention.ts';
 import { startSnapshots } from './snapshots.ts';
 
@@ -12,8 +13,15 @@ export function startNightlyStore(o: {
   settings: () => Pick<ReturnType<typeof readConfig>, 'timeZone' | 'backup' | 'chatPictureDays'>;
   kaji: () => Pick<KajiLink, 'sendBackup'> | undefined;
   notice: (message: string, options: NoticeWay) => Promise<void>;
+  /** F-256-T68: the numbers shown, each with its source read again; checked once a day. */
+  numbers?: () => NumberCheck[];
 }): () => Promise<void> {
   startPictureSweep(o.home, o.settings);
+  if (o.numbers)
+    startNumberCheck(
+      o.numbers,
+      (line) => void o.notice(line, { inboxOnly: true }).catch((e) => console.error(String(e))),
+    );
   return startSnapshots(
     o.home,
     o.path,
