@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3228,
+      "note": "opened by NERV from coding/f-276-t05-0a61b616"
+    }
+  ],
   "ownerLink": "docs/design/F-276/README.md"
 }
