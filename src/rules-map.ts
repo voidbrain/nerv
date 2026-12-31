@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import { enforced, type RuleAnswer } from '../tools/check-rules.mjs';
 import { procedureAnswers } from '../tools/procedures.mjs';
 import { gitCommandEnv } from './coding-job.ts';
+import type { KeeperProject } from './keeper.ts';
 import {
   BEHIND,
   type Behind,
@@ -178,15 +179,36 @@ export async function readRulesMap(from: {
   health: LiveIndexHealthView;
   known: readonly string[];
   clones: string | undefined;
+  /** The keepers' looks (F-256-T12); null: there are none, so no line is green; omitted: the findings are not asked for. */
+  keepers?: readonly KeeperProject[] | null;
 }): Promise<RulesMapView> {
-  const { health, known, clones } = from;
+  const { health, known, clones, keepers } = from;
   if (health.state !== 'ready') return health;
   const projects: ProjectRules[] = [];
+  const keeper = (repo: string): Pick<ProjectRules, 'keeper'> => {
+    if (keepers === undefined) return {};
+    const look = keepers?.find((k) => k.project === repo);
+    if (!look) return { keeper: null };
+    const findings = look.findings.map(({ kind, what, clears, since }) => ({ kind, what, clears, since }));
+    return { keeper: { state: look.state, findings } };
+  };
   // One after another: each starts a few short git calls.
   for (const p of health.projects)
-    projects.push({ repo: p.repo, readAt: p.readAt ?? null, ci: ciOf(p), ...(await readClone(clones, p.repo)) });
+    projects.push({
+      repo: p.repo,
+      readAt: p.readAt ?? null,
+      ci: ciOf(p),
+      ...keeper(p.repo),
+      ...(await readClone(clones, p.repo)),
+    });
   for (const repo of known)
     if (!projects.some((p) => p.repo === repo))
-      projects.push({ repo, readAt: null, ci: null, unread: 'The live index does not know this project.' });
+      projects.push({
+        repo,
+        readAt: null,
+        ci: null,
+        ...keeper(repo),
+        unread: 'The live index does not know this project.',
+      });
   return { state: 'ready', projects };
 }

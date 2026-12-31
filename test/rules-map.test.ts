@@ -262,6 +262,36 @@ describe('the rules map', () => {
     assert.deepEqual(await problems(health('alpha', { activities: [] })), ['ci-unknown']);
   });
 
+  it("puts the keeper's findings, with since when, on the line; a finding or no look is never green", async () => {
+    fixture.commit('alpha', files(answers, shared));
+    const finding = {
+      kind: 'late-reviews' as const,
+      subject: 's',
+      what: 'A review is late.',
+      clears: 'Do the review.',
+      since: READ,
+    };
+    const withKeepers = async (keepers: Parameters<typeof readRulesMap>[0]['keepers']) => {
+      const map = await readRulesMap({ health: health('alpha'), known: [], clones: fixture.clones, keepers });
+      assert.equal(map.state, 'ready');
+      return map.state === 'ready' ? map.projects[0]! : assert.fail();
+    };
+    const found = await withKeepers([
+      { project: 'alpha', state: 'found', findings: [{ ...finding, project: 'alpha' }], unread: [] },
+    ]);
+    assert.deepEqual(found.keeper, {
+      state: 'found',
+      findings: [{ kind: 'late-reviews', what: 'A review is late.', clears: 'Do the review.', since: READ }],
+    });
+    assert.deepEqual(notGreen(found, NOW), ['found']);
+    const green = await withKeepers([{ project: 'alpha', state: 'green', findings: [], unread: [] }]);
+    assert.deepEqual(notGreen(green, NOW), []);
+    const unread = await withKeepers([{ project: 'alpha', state: 'unread', findings: [], unread: [] }]);
+    assert.deepEqual(notGreen(unread, NOW), ['keeper-unread']);
+    assert.deepEqual(notGreen(await withKeepers([]), NOW), ['keeper-unread'], 'no look at this project');
+    assert.deepEqual(notGreen(await withKeepers(null), NOW), ['keeper-unread'], 'no keeper at all');
+  });
+
   it('says a rule in plain words', () => {
     assert.equal(
       plainRule('**Lamps**: see `npm test` and [the hall](docs/hall.md). <!-- project -->'),

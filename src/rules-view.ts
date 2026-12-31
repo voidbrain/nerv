@@ -22,8 +22,16 @@ export interface RuleLine {
   behind: string;
 }
 
+/** What the project's keeper (F-256-T12) found wrong, each with since when and what clears it. */
+export interface KeeperLook {
+  state: 'green' | 'found' | 'unread';
+  findings: { kind: string; what: string; clears: string; since: string }[];
+}
+
 export type ProjectRules = {
   repo: string;
+  /** The keeper's look; null when it has none for this project, so the line is not green; absent: not asked for. */
+  keeper?: KeeperLook | null;
   /** When the live index last read the project; null when it does not say. */
   readAt: string | null;
   /** The last CI run of main as the live index knows it: it runs the checks named here; null when it does not say. */
@@ -45,7 +53,7 @@ export type RulesMapView =
 /** The live index reads every project several times an hour: an older reading says nothing about now. */
 const OLD_MS = 2 * 3_600_000;
 
-export type RuleProblem = 'unread' | 'old' | 'open' | 'uncounted' | 'ci-red' | 'ci-unknown';
+export type RuleProblem = 'unread' | 'old' | 'open' | 'uncounted' | 'ci-red' | 'ci-unknown' | 'found' | 'keeper-unread';
 
 /** What keeps a project from being green, the first the gravest; empty when it is. */
 export function notGreen(p: ProjectRules, now: Date): RuleProblem[] {
@@ -56,6 +64,11 @@ export function notGreen(p: ProjectRules, now: Date): RuleProblem[] {
     ...(openRules(p) ? (['open'] as const) : []),
     ...(p.procedures ? [] : (['uncounted'] as const)),
     ...(ci === 'fine' ? [] : ci === 'overdue' ? (['ci-red'] as const) : (['ci-unknown'] as const)),
+    ...(p.keeper?.state === 'found' ? (['found'] as const) : []),
+    // A keeper that did not read, or has no look at all, never makes a green line.
+    ...(p.keeper === undefined || p.keeper?.state === 'green' || p.keeper?.state === 'found'
+      ? []
+      : (['keeper-unread'] as const)),
     ...(old ? (['old'] as const) : []),
   ];
 }

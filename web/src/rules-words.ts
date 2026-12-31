@@ -38,6 +38,10 @@ export interface RulesWords {
   behind: string;
   page: string;
   kinds: Record<Behind, string>;
+  /** The keeper's findings in a project's panel. */
+  finding: string;
+  since: string;
+  clears: string;
 }
 
 export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
@@ -57,6 +61,8 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
       'ci-red': 'CI red',
       'ci-unknown': 'CI not known',
       old: 'Old reading',
+      found: 'Keeper found: {n}',
+      'keeper-unread': 'Keeper has not read',
     },
     project: 'Project',
     state: 'State',
@@ -93,6 +99,9 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
       judgement: 'A person decides',
       text: 'No rule',
     },
+    finding: 'What the keeper found',
+    since: 'Since',
+    clears: 'What clears it',
   },
   it: {
     title: 'Regole',
@@ -110,6 +119,8 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
       'ci-red': 'CI rossa',
       'ci-unknown': 'CI non nota',
       old: 'Lettura vecchia',
+      found: 'Il guardiano ha trovato: {n}',
+      'keeper-unread': 'Il guardiano non ha letto',
     },
     project: 'Progetto',
     state: 'Stato',
@@ -146,6 +157,9 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
       judgement: 'Decide una persona',
       text: 'Non è una regola',
     },
+    finding: 'Che cosa ha trovato il guardiano',
+    since: 'Da',
+    clears: 'Che cosa lo toglie',
   },
 };
 
