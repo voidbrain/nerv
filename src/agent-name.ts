@@ -9,28 +9,34 @@ const VOICES = 'nerv magi misato gendo casper balthasar melchior kaji maya hyuga
 const OWNER = ['owner', 'proprietario', 'padrone'];
 /** Digits that are read as letters. */
 const READS_AS: Record<string, string> = { 0: 'o', 1: 'l', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+/** The ways a name may be read: a 1 as l or as i, or its digits as nothing ("jane1" is "jane"). */
+const READINGS: readonly Record<string, string>[] = [READS_AS, { ...READS_AS, 1: 'i' }, {}];
 
 /** The words of a name as they are read: "Own3r_2" is "owner". */
-const wordsOf = (name: string): string[] =>
+const wordsOf = (name: string, reads = READS_AS): string[] =>
   name
     .toLowerCase()
-    .replace(/[013457]/g, (d) => READS_AS[d]!)
+    .replace(/\d/g, (d) => reads[d] ?? '')
     .replaceAll('vv', 'w')
     .split(/[^a-z]+/)
     .filter(Boolean);
 
 /** Whether an agent may sign with this name. `owners`: how this computer knows its owner. */
 export function maySign(name: string, owners: readonly string[] = []): boolean {
-  if (!/^[\w.-]{1,40}$/.test(name)) return false;
-  const words = wordsOf(name);
+  return /^[\w.-]{1,40}$/.test(name) && READINGS.every((reads) => readsAsAgent(wordsOf(name, reads), owners));
+}
+
+function readsAsAgent(words: string[], owners: readonly string[]): boolean {
   const whole = words.join('');
-  if (!whole || OWNER.some((o) => whole.includes(o))) return false;
-  if (words.some((w) => VOICES.split(' ').includes(w))) return false;
+  if (!whole || [...OWNER, ...VOICES.split(' ')].some((n) => whole.includes(n))) return false;
   if (ROLES.some((r) => [r.id, r.name.en, r.name.it].some((n) => wordsOf(n).join('') === whole))) return false;
-  return owners.map(wordsOf).every((own) => {
-    const parts = own.filter((w) => w.length > 2);
-    return own.join('') !== whole && !parts.some((w) => words.includes(w));
-  });
+  // A word of three letters is in many names ("doe" in "doer"): only as a word of its own.
+  return owners
+    .map((o) => wordsOf(o))
+    .every((own) => {
+      const parts = own.filter((w) => w.length > 2);
+      return own.join('') !== whole && !parts.some((w) => (w.length > 3 ? whole.includes(w) : words.includes(w)));
+    });
 }
 
 /** An agent's messages have a conversation of their own, which no page and no terminal can name. */

@@ -65,7 +65,7 @@ test('evaluation report guard fails when a group durationMs passes two thirds of
   }
 });
 
-test('browser suite groups keep every file once and split so each group runs in CI under half its 300 s budget', () => {
+test('browser suite groups keep every file once and split so each group stays under 120 s in CI', () => {
   const suite = JSON.parse(readFileSync('evals/suite.json', 'utf8')) as {
     groups: { id: string; files: string[] }[];
   };
@@ -79,7 +79,7 @@ test('browser suite groups keep every file once and split so each group runs in 
   for (const group of browserGroups) {
     assert.ok(
       group.files.length <= 36,
-      `${group.id} has ${group.files.length} files (keep <= 36 so CI stays well under 150 s)`,
+      `${group.id} has ${group.files.length} files (keep <= 36 so CI stays under 120 s)`,
     );
     if (group.id === 'browser') {
       assert.match(ci, /npm run test:browser/);

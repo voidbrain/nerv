@@ -133,7 +133,6 @@ const outboxResult = {
   },
   additionalProperties: false,
 };
-/** A name to look for: a document, an item (F-143-T03), its web images (F-143-T05). */
 /** A call that names one request and nothing else. */
 const sortieOnly = {
   type: 'object',
@@ -141,6 +140,7 @@ const sortieOnly = {
   properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
   additionalProperties: false,
 };
+/** A name to look for: a document, an item (F-143-T03), its web images (F-143-T05). */
 const nameQuery = {
   type: 'object',
   required: ['query'],

@@ -8,7 +8,7 @@
   "acceptance": [
     "The older messages and the trace show the agent's name as the speaker of a signed message, in both languages, also for messages already kept; what F-256-T87 promises as \"shown as the agent's\"",
     "On a base that is not the main one the answer to an agent does not say that the main base did not take the request",
-    "A name is compared also without the digits at its end; the comment on a name to look for in src/rpc-schemas.ts stands above nameQuery",
+    "Two agents whose names differ only in case, in '_', '.' or '-', or after 30 characters do not share one conversation, so none answers the other's question",
     "Failing tests first: test/chat-agent-join.test.ts, test/chat-signed.test.ts"
   ],
   "dependsOn": [],
