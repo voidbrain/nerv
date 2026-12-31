@@ -4,10 +4,10 @@
   "parent": "F-185",
   "title": "The closing sweep leaves a record's last open step to a reader who decides on the record",
   "goal": "No record stays open unnoticed after its last step closed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A batch's closing sweep does not close the last open step of a record; the step waits with the reason \"the last open step of its record\". Test: test/queue-sweep-pr.test.ts",
-    "Of two steps that would close a record together, one waits. Test: test/queue-sweep-pr.test.ts",
+    "A batch's closing sweep does not close the last open step of a record; the step waits with the reason \"the last open step of its record\". Test: test/queue-sweep-pr-records.test.ts",
+    "Of two steps that would close a record together, one waits. Test: test/queue-sweep-pr-records.test.ts",
     "Committed failing first; the same rule as the coordinator's daily closing (coordinator:B-056-T05), read from the task files at the remote's own tip (src/sweep-pr.ts)",
     "2026-12-30, why: this sweep closed the last steps of B-460 and F-244 and said nothing about the records, which stayed open. A script cannot read what a record's Check asks",
     "2026-12-30, implemented: the sweep reads the records' steps at the remote's tip and leaves the last open step of a record, and one of two closing together, with the reason \"the last open step of its record\" (src/sweep-pr.ts); the failing test came first (test/queue-sweep-pr.test.ts, branch coding/f-185-t47-d1f8b434). The sandbox of the job could not run the test's git setup, so CI is its first run.",
@@ -31,7 +31,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 h agent",
-    "basis": "Built, and its test passes on the joined branch. The hours of the job were not measured.",
+    "basis": "Built, and its test passes on the joined branch. Closed 2026-12-31. No actual: the hours of the job were not measured.",
     "reviewed": "2026-12-30",
     "agentHours": 0
   },
