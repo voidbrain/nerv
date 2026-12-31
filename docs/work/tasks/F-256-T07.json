@@ -31,8 +31,9 @@
     "F-256-T03"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/keeper-watch.ts",
+    "src/schedules.ts",
+    "test/keeper-watch.test.ts",
     "docs/work/records/F-256.md",
     "generated:backlog-views"
   ],

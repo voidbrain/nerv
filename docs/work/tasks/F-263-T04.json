@@ -13,8 +13,11 @@
     "F-263-T03"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/runtime-peers.ts",
+    "src/worker-link.ts",
+    "src/telegram.ts",
+    "web/src/dashboard/page-header.ts",
+    "test/base-on-its-own.test.ts",
     "docs/work/records/F-263.md"
   ],
   "capabilities": [

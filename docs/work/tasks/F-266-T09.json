@@ -26,7 +26,16 @@
     "web/src/language-control.ts",
     "web/src/push-panel.ts",
     "web/src/i18n.ts",
-    "test/**"
+    "test/action-feedback.test.ts",
+    "test/settings-panel.browser.mjs",
+    "test/models-panel.browser.mjs",
+    "test/modules.browser.mjs",
+    "test/health-panel.browser.mjs",
+    "test/coming-up.browser.mjs",
+    "test/lilith-panel.browser.mjs",
+    "test/comms-panel.browser.mjs",
+    "test/language-control.browser.mjs",
+    "test/push-panel.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
