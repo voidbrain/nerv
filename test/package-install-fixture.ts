@@ -37,7 +37,7 @@ export const integrity = new Map<string, string>();
 /** Every path the loopback registry was asked for. */
 export const requests: string[] = [];
 
-function addPackage(name: string, version: string, dependencies: Record<string, string> = {}) {
+export function addPackage(name: string, version: string, dependencies: Record<string, string> = {}) {
   const dir = join(fixtures, `${name}-${version}`);
   mkdirSync(dir, { recursive: true });
   const write = `node -e "require('fs').writeFileSync(${JSON.stringify(marker(name))},'ran')"`;

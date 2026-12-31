@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { installApprovedPackage, lookBeforeCard, type InstallInput } from '../src/package-install.ts';
 import { gatePackage, knownPackages } from '../src/package-request.ts';
 import {
+  addPackage,
   entry,
   git,
   integrity,
@@ -16,6 +17,7 @@ import {
   requests,
   skip,
   tarball,
+  temp,
   worktree,
 } from './package-install-fixture.ts';
 
@@ -138,6 +140,30 @@ describe('B-651-T01 a look before the card', { skip }, () => {
       assert.match(JSON.stringify(await dry(r, worktree(r.repo, r.root))), /registry version/);
     assert.match(JSON.stringify(await dry(unsigned, worktree(unsigned.repo, unsigned.root))), /sha512/);
     assert.deepEqual(requests, [], 'npm did not run');
+  });
+
+  it('reads what a package of the registry needs from the registry alone', async () => {
+    const file = join(temp('nerv-f228-file-'), 'tiny-util-1.0.0.tgz');
+    writeFileSync(file, tarball('tiny-util', '1.0.0'));
+    addPackage('by-address', '1.0.0', { 'tiny-util': elsewhere() });
+    addPackage('by-file', '1.0.0', { 'tiny-util': `file:${file}` });
+    const r = jobRepo();
+    const w = worktree(r.repo, r.root);
+    for (const name of ['by-address', 'by-file']) {
+      requests.length = 0;
+      const out = await installApprovedPackage({
+        ...input(r, w),
+        request: { ...request, name, version: '1.0.0' },
+        dryRun: true,
+      });
+      assert.equal(out.ok, false);
+      assert.match(JSON.stringify(out), /npm could not resolve/, `${name}: npm itself stops it`);
+      assert.deepEqual(
+        requests.filter((path) => path !== `/${name}`),
+        [],
+        `${name}: nothing else was asked for`,
+      );
+    }
   });
 
   it('still refuses one named by an address that the job added or changed', async () => {
