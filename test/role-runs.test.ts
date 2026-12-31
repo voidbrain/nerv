@@ -68,7 +68,7 @@ test('F-256-T44: a review verdict links its pull request; a security detail is n
   assert.equal(plain!.proof, 'nerv#9');
   assert.equal(plain!.came, 'repair');
   assert.doesNotMatch(JSON.stringify(secure), /injection/i);
-  assert.match(secure!.text, /owner reads it on the pull request/i);
+  assert.match(secure!.text, /nerv review show nerv#10/);
   assert.equal(secure!.proof, 'nerv#10');
 });
 
