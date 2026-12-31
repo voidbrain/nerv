@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { BxButton } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { formatDate } from '../../src/dates.ts';
 import {
@@ -21,7 +22,7 @@ import { PositionsDraft } from './positions-draft.ts';
  */
 @Component({
   selector: 'nerv-fastest-order',
-  imports: [BxDataTable],
+  imports: [BxButton, BxDataTable],
   template: `
     <!-- Drawn in bx-gantt's bar (bx-gantt-actions): its controls beside the zoom, the result on its own line. -->
     <span class="ff-bar" role="group" data-testid="tl-sec-fastest" [attr.aria-label]="t().ffTitle">
@@ -41,16 +42,16 @@ import { PositionsDraft } from './positions-draft.ts';
         ><input type="checkbox" data-testid="ff-move-areas" [checked]="moveAreas()" (change)="moveAreas.set(!moveAreas())" />
         {{ t().ffMoveAreas }}</label
       >
-      <button type="button" class="ff-btn" data-testid="ff-run" [disabled]="positions.busy()" (click)="propose()">
+      <bx-button variant="secondary" size="sm" data-testid="ff-run" [disabled]="positions.busy()" (pressed)="propose()">
         {{ t().ffRun }}
-      </button>
+      </bx-button>
       @if (gains()) {
-        <button type="button" class="ff-btn" data-testid="ff-confirm" [disabled]="positions.busy()" (click)="confirm()">
+        <bx-button variant="secondary" size="sm" data-testid="ff-confirm" [disabled]="positions.busy()" (pressed)="confirm()">
           {{ t().ffConfirm }}
-        </button>
-        <button type="button" class="ff-btn" data-testid="ff-discard" [disabled]="positions.busy()" (click)="discard()">
+        </bx-button>
+        <bx-button variant="secondary" size="sm" data-testid="ff-discard" [disabled]="positions.busy()" (pressed)="discard()">
           {{ t().ffDiscard }}
-        </button>
+        </bx-button>
       }
     </span>
     <div class="ff-result">
@@ -92,18 +93,6 @@ import { PositionsDraft } from './positions-draft.ts';
       border: 1px solid var(--border);
       border-radius: 4px;
       padding: 2px 4px;
-    }
-    .ff-btn {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .ff-btn:hover,
-    .ff-btn:focus-visible {
-      border-color: var(--accent);
     }
     bx-data-table {
       display: block;

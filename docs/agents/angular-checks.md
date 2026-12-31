@@ -13,7 +13,7 @@ The other half of [Angular conventions](angular.md); the rules here are as bindi
 
 `tools/page-check.mjs` opens each route in the browser suite and fails on what a person sees at once: a part wider than the page, a text that is cut, a control or text under something else (as it is, and with the longest word of each text doubled); a control Tab does not reach, one that works only with the mouse, one where Enter does nothing, a focus that is lost after a press or a page change, a dialog that does not take the focus, close with Escape and give the focus back; a colour token used without a fallback and not declared, a pair of the app's own theme below its contrast; the number of a record or a name of the code in a text. The header of the file shows the one browser test a project writes. It presses every button and link once, so the test runs on invented data, never on a live service.
 
-The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules` compares `routes` with `app.routes.ts` and the files it loads:
+The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules` compares `routes` with `app.routes.ts` and the files it loads. When the app's routes stand in another file, `routesIn` names it (a path, or a list of paths); an app whose routes are not found, and a route that is not written out in its list (a spread, a constant, a call), is a finding of its own, never 0:
 
 ```json
 "pageCheck": {

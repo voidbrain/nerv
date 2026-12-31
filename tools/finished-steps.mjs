@@ -9,8 +9,11 @@ import { join, posix } from 'node:path';
 // No work: nothing, none, the CI and the merge.
 const CI_MERGE = String.raw`(?:the )?(?:green )?CI(?: and (?:the )?merge)?|(?:the )?merge(?: on (?:green )?CI)?`;
 const LEFT_WORK = new RegExp(
-  String.raw`\b(?:Left|Open): *(?!(?:${CI_MERGE}|[Nn]othing|[Nn]one)\.?(?:$|\s*\d{4}-))(\S.*)`,
+  String.raw`(?<!\bthe )\b(?:[Ll]eft|Open): *(?!(?:${CI_MERGE}|[Nn]othing|[Nn]one)\.?(?:$|\s*\d{4}-))(\S.*)`,
 );
+// F-173-T96: what to do about hours and work that do not fit "implemented".
+const DO =
+  'when only somebody else\'s check is left: "Left: CI" or nothing, and agentHours to 0; when a builder has work: the status "planned", with what it takes';
 // The path of a picture after "approved" or "mock", without the backticks, brackets or quotes round it.
 const PICTURE = /\b(?:approved|mock)\b[^\n]*?([^\s`'"‘’“”()[\]<>]+\.(?:png|jpe?g|webp|gif|svg))\b/i;
 /** A line where each Markdown link is its target: its text may be the file name alone. */
@@ -27,13 +30,12 @@ export function finishedStepMistakes(t, ctx = {}) {
   if (t.status === 'implemented' && newest) {
     if (left)
       found.push(
-        `${t.id}: implemented, and its newest dated line still says "Left:" or "Open:" with work after it: do it, or keep the step open`,
+        `${t.id}: implemented, and its newest dated line still says "Left:" or "Open:" with work after it: ${DO}`,
       );
     const hours = t.effort?.agentHours ?? 0;
-    if (hours > 0 && !left)
-      found.push(`${t.id}: implemented with ${hours} agent hours and nothing left: set the hours to 0`);
+    if (hours > 0 && !left) found.push(`${t.id}: implemented with ${hours} agent hours and nothing left: ${DO}`);
     if (hours === 0 && left && !(t.effort?.ownerHours > 0))
-      found.push(`${t.id}: implemented with 0 agent hours and work left: set the hours, or finish the work`);
+      found.push(`${t.id}: implemented with 0 agent hours and work left: ${DO}`);
   }
   for (const line of lines) {
     if (!t.effort?.ownerKind && !t.ownerLink && /\bowner\b/i.test(line) && /\?/.test(line))

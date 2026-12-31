@@ -4,6 +4,10 @@ How this project reads and maintains its coverage page, and the optional browser
 
 `docs/agents/coverage.md` shows, per folder, how much of the code the unit tests run (lines, statements, branches, functions) and the files no test runs; `npm run coverage` (or the stack's coverage run, then `node tools/coverage-table.mjs --write`) refreshes it and its baseline. CI prints the current table and warns when a folder drops more than `coverage.drop` points; projects opting into `coverage.enforce` fail the check against the main-branch baseline instead. Coverage says what ran, not that the behaviour is checked: a table to find untested parts, never a number to hit. The committed page and baseline change only in a PR that changes coverage on purpose (code removed, tests added for it) and in audits, never as a side effect of other work: CI prints the live table on every PR anyway, and parallel PRs that each rewrite the page conflict.
 
+## No fixed waits in a test
+
+A test never waits a fixed time (`waitForTimeout(500)`, `await sleep(100)`): on a busy machine it is too short, and the test fails without a fault. Wait for what the test needs, with a limit: an expectation that repeats, an event, a loop that looks and pauses; where time itself is tested, use the runner's fake timers. `check:rules` refuses a new one in JavaScript and TypeScript; those that stand are counted per file in `docs/instruction-counts.json` and only become fewer: after you remove one, `node tools/check-instructions.mjs --write` lowers its number.
+
 ## Browser and combined coverage (optional)
 
 Unit coverage says what the unit tests ran. A project with browser tests (Playwright) can also measure what they ran and what either ran, each as its own table: `tools/browser-coverage.mjs`.
