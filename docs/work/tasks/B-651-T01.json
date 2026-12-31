@@ -4,7 +4,7 @@
   "parent": "B-651",
   "title": "Failing test first: a package card is sent only when the install can work",
   "goal": "The owner never approves an install that must fail",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Eight of eight installs approved on 2026-12-30 failed after the approval: six because another package of the project is named by a file or an address, two because the new version needs another version of its own dependency",
     "What can be known without installing is looked at before the card: a request that must fail goes back to the job with its reason, and no card is sent",
@@ -34,6 +34,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3287,
+      "train": 3305,
+      "commit": "1f21abdbae61c5ec295490a025ea97973b410906"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -43,7 +52,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 h left",
-    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
+    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement. Closed 2026-12-31. No actual: not measured.",
     "reviewed": "2026-12-31",
     "agentHours": 0,
     "baselineAgentHours": 5
@@ -57,6 +66,10 @@
     {
       "pr": 3236,
       "note": "joined"
+    },
+    {
+      "pr": 3287,
+      "note": "opened by NERV from coding/b-651-t01-9d745ea3"
     }
   ],
   "areas": [
