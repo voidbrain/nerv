@@ -28,6 +28,10 @@
     {
       "pr": 3308,
       "note": "a slow machine warns; the script is still to come"
+    },
+    {
+      "pr": 3350,
+      "note": "taken out of #3308"
     }
   ],
   "areas": [
