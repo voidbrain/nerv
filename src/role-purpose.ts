@@ -24,12 +24,12 @@ export interface PurposeFacts {
   /** The age in hours of the oldest step that waits for its confirmation (the reviewer). */
   waitingStepAgeHours: number | null;
   /** When the figures were read that are null because they are too old. */
-  readAt?: Partial<Record<Fact, string>>;
+  readAt?: Partial<Record<FigureName, string>>;
 }
-type Fact = Exclude<keyof PurposeFacts, 'readAt'>;
+type FigureName = Exclude<keyof PurposeFacts, 'readAt'>;
 
 interface Purpose {
-  fact: Fact;
+  fact: FigureName;
   /** Red when the figure is above it. */
   limit: number;
 }
@@ -102,9 +102,9 @@ function oldest(role: string, hours: readonly number[], whole: boolean): number 
 export function readPurposeFacts(db: DatabaseSync, index: LiveIndexGraphView | null, now: Date): PurposeFacts {
   const age = (at: string | number) => (now.getTime() - new Date(at).getTime()) / HOUR;
   const looked = hasTable(db, 'keeper_readings');
-  const readAt: Partial<Record<Fact, string>> = {};
+  const readAt: Partial<Record<FigureName, string>> = {};
   /** The figure, unless it is null and one of its readings is too old: then the date of the oldest is kept. */
-  const dated = (fact: Fact, figure: number | null, old: readonly (string | null)[]): number | null => {
+  const dated = (fact: FigureName, figure: number | null, old: readonly (string | null)[]): number | null => {
     const first = old.flatMap((at) => at ?? []).sort()[0];
     if (figure === null && first) readAt[fact] = first;
     return figure;
