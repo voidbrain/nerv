@@ -52,6 +52,13 @@ export interface PrWait {
   all?: true;
 }
 
+/** F-256-T78: under half of each limit of drafts; a count that is not known is not few. */
+export const fewDrafts = (count: OpenPrCount | undefined): boolean =>
+  count !== undefined &&
+  count.open !== null &&
+  (count.drafts ?? 0) < DRAFT_PR_CAP / 2 &&
+  (count.drafts ?? 0) + (count.still?.length ?? 0) < DRAFTS_IN_ALL / 2;
+
 /** The wait the count asks for, or null when the queue may take the step. */
 export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
   if (count.open === null) return { repo, open: null, limit, why: count.why };
@@ -249,6 +256,7 @@ export function freezeBatch(
     hours = Infinity,
     unreleased = new Set(),
     tier = null,
+    order,
   }: {
     taken: ReadonlySet<string>;
     parked?: ReadonlySet<string>;
@@ -256,6 +264,8 @@ export function freezeBatch(
     hours?: number;
     unreleased?: ReadonlySet<string>;
     tier?: StepTier | null;
+    /** F-256-T29: the planner's order (planOrder): inside an area its steps go in it; areas, pinned steps and repairs (before all, below 0) stay. */
+    order?: ReadonlyMap<string, number>;
   },
 ): string[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -270,6 +280,15 @@ export function freezeBatch(
         !(unreleased.size && n.dependsOn.some((d) => unreleased.has(d))),
     )
     .sort(byOrder);
+  if (order) {
+    const none = Number.MAX_SAFE_INTEGER;
+    const movable = (n: WorkGraphNode) => !n.pinned && (n.placement ?? 0) >= 0;
+    for (const area of new Set(ready.filter(movable).map((n) => n.area))) {
+      const slots = ready.flatMap((n, i) => (movable(n) && n.area === area ? [i] : []));
+      const sorted = slots.map((i) => ready[i]!).sort((a, b) => (order.get(a.id) ?? none) - (order.get(b.id) ?? none));
+      slots.forEach((slot, k) => (ready[slot] = sorted[k]!));
+    }
+  }
   const fits = (n: WorkGraphNode, of: StepTier | null) => !of || !n.tier || n.tier === of;
   const first = ready.find((n) => fits(n, tier));
   if (!first || size < 1) return [];

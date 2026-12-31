@@ -2,6 +2,8 @@ import { Component, computed, effect, inject, input, model, signal } from '@angu
 import { BxAlert, BxDisclosure, BxSkeleton } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableCell, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { formatDate } from '../../src/dates.ts';
+import { DUTIES, type FindingKind } from '../../src/keeper-duties.ts';
+import { plainFinding } from '../../src/keeper-day.ts';
 import { BEHIND, notGreen, openRules, plainRule, type ProjectRules, type RulesMapView } from '../../src/rules-view.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
@@ -51,6 +53,17 @@ const behindCell = (behind: string): TableCell =>
       }
       <ng-template #panel let-row>
         @if (byRepo().get(row.id); as p) {
+          @if (p.keeper?.findings?.length) {
+            <bx-data-table
+              data-testid="rm-findings"
+              [label]="w().finding + ' · ' + name(p.repo)"
+              [columns]="findingColumns()"
+              [rows]="findingRows(p)"
+            />
+          }
+          @if (keeperUnread(p); as u) {
+            <p data-testid="rm-keeper-unread">{{ u }}</p>
+          }
           @if ('unread' in p) {
             <p data-testid="rm-unread">{{ w().notRead }} {{ p.unread }}</p>
           } @else {
@@ -178,7 +191,9 @@ export class RulesMap {
     const open = 'unread' in p ? 0 : openRules(p);
     return {
       kind: 'text',
-      label: problems.map((x) => w.problems[x].replace('{n}', String(open))).join(' · '),
+      label: problems
+        .map((x) => w.problems[x].replace('{n}', String(x === 'found' ? (p.keeper?.findings.length ?? 0) : open)))
+        .join(' · '),
       icon: 'warning',
       tone: problems.some((x) => x === 'open' || x === 'ci-red') ? 'danger' : 'warn',
     };
@@ -216,6 +231,35 @@ export class RulesMap {
       { id: 'page', label: w.page, sortable: true, muted: true },
     ];
   });
+
+  protected readonly findingColumns = computed((): TableColumn[] => {
+    const w = this.w();
+    return [
+      { id: 'what', label: w.finding, wrap: true },
+      { id: 'since', label: w.since, sortable: true },
+    ];
+  });
+
+  /** The keeper's findings of a project, oldest first as the keeper keeps them. */
+  protected findingRows(p: ProjectRules): TableRow[] {
+    return (p.keeper?.findings ?? []).map((f, i) => ({
+      id: String(i),
+      cells: {
+        what: plainFinding(f.what, this.language.lang()),
+        since: formatDate(f.since, this.language.lang()).short,
+      },
+      sort: { since: Date.parse(f.since) },
+    }));
+  }
+
+  /** What the keeper did not read of a project, by what each look says; empty when it read all. */
+  protected keeperUnread({ keeper }: ProjectRules): string {
+    if (keeper === undefined || keeper?.unread.length === 0) return '';
+    const what = DUTIES.filter((d) => keeper?.unread.includes(d.id as FindingKind));
+    return keeper
+      ? `${this.w().keeperUnread} ${what.map((d) => d.what[this.language.lang()]).join('; ')}.`
+      : this.w().keeperNone;
+  }
 
   /** What is open first, then the checks, the judged and the facts, each as the pages order them. */
   protected ruleRows(p: Extract<ProjectRules, { commit: string }>): TableRow[] {

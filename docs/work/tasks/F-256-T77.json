@@ -8,7 +8,8 @@
   "acceptance": [
     "A misunderstood order is written down with what he meant, and becomes a case of the tests that every model must pass",
     "A job here writes the store and the cases with invented orders; a run on the models themselves is made by NERV's own evaluation, not by a queue's job",
-    "Failing test first, in test/misread-orders.test.ts: an order written down with what he meant is a case of the set"
+    "Failing test first, in test/misread-orders.test.ts: an order written down with what he meant is a case of the set",
+    "2026-12-31, a part is built and not landed, because nothing uses it: src/misread-orders.ts, evals/misread-orders-v1.json, test/misread-orders.test.ts, on the branch coding/f-256-t77-911f0e93 (#3257). Start by merging that branch, then connect it: Misato writes an order down when the owner says it was misunderstood, and NERV's own evaluation reads the cases"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,12 +30,18 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h agent",
-    "basis": "Split 2026-12-30 from F-256-T54 (10 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.25
+    "estimate": "1 h left",
+    "basis": "Split 2026-12-30 from F-256-T54 (10 h). 2026-12-31: the store and the cases are built on a branch; the two places that use them are left. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1,
+    "baselineAgentHours": 1.25
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3257,
+      "note": "opened by NERV from coding/f-256-t77-911f0e93; not landed, its branch is kept"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

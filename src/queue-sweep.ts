@@ -6,6 +6,7 @@
 import { queueName } from './queue-runs.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { decisionsIn } from '../tools/check-step-decisions.mjs';
 import { gitCommandEnv } from './coding-job.ts';
 import type { QueueBatch } from './queue-store.ts';
 
@@ -43,6 +44,7 @@ export interface SweepTask {
   hoursLeft?: number;
   acceptance: string[];
 }
+const DECISION_ALONE = 'a decision of the owner stands only in its text: it needs its official page first';
 /** How the reason of a step begins whose pull request merged and did only a part of it. */
 export const LEFT = 'part of it is left: ';
 const partLeft = ({ status, hoursLeft = 0 }: SweepTask): boolean =>
@@ -143,6 +145,12 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
     const answer = OWNER_QUESTION.test(ev.task.acceptance.join('\n'))
       ? ev.task.acceptance.find((a) => ANSWER.test(a))
       : undefined;
+    // F-256-T86: check:work refuses the closing of such a step.
+    const alone = decisionsIn(ev.task.acceptance).length > 0;
+    if (answer && alone) {
+      keep(DECISION_ALONE);
+      continue;
+    }
     if (answer) {
       close(`owner question answered: ${answer}`);
       const repo = s.step.slice(0, s.step.indexOf(':'));
@@ -211,6 +219,7 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
         runs: ids,
         looks,
       });
+    else if (alone) keep(DECISION_ALONE, ids);
     else close(`PR #${s.pr} merged as ${ev.pr.mergeCommit.slice(0, 9)}; CI on main passed on the first attempt`, ids);
   }
   return items;
