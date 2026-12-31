@@ -6,9 +6,13 @@ import type { BatchBudget, PrWait } from './queues.ts';
 export function prWaitText(
   w: PrWait,
   name: string,
-  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
+  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string; rvPrsFull: string },
   language: 'en' | 'it' = 'en',
 ): string {
+  if (w.passed) {
+    const { passed: _, ...full } = w;
+    return `${prWaitText(full, name, words, language)} · ${words.rvPrsFull}`;
+  }
   if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
   const [text, n, limit] =
     w.draftCap !== undefined ? [words.rvPrWaitDrafts, w.drafts ?? 0, w.draftCap] : [words.rvPrWait, w.open, w.limit];

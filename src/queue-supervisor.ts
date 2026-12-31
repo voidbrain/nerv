@@ -61,6 +61,7 @@ import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { batchModels, coversModel, tierNote } from './step-tier.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { limitName, SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
+import { countsOf, RoomAsks } from './queue-room.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   JOBS_USED_UP,
@@ -122,7 +123,6 @@ export interface QueueSupervisorDeps {
   /** The owner's local model, for opencode-local. */
   localModel(): string | undefined;
   language(): 'en' | 'it';
-  /** The owner's note on a step (F-169-T02), as the agent is told it. */
   /** The owner's note, or how a repair stands on the card (F-185-T48). */
   note: Note;
   /** A card's decision and expiry; null when there is no such card. */
@@ -157,6 +157,8 @@ export interface QueueSupervisorDeps {
   /** B-516-T01: a repository's open PRs and claims as GitHub has them now; rejects when unread (absent: not asked). */
   taken?(repo: string): Promise<TakenSteps>;
   prLimit?: number;
+  /** F-185-T42: gives the queue's open batch steps of other repositories than these (absent: it waits). */
+  room?(queue: number, full: readonly string[]): Promise<QueueNext>;
   /** F-239-T02: how many coding jobs may run in one repository at once (absent: 1). */
   jobsPerRepo?(): number;
   /** F-256-T13: the limits of a day of the keepers' repairs (config.json). */
@@ -560,6 +562,7 @@ export class QueueSupervisor {
   private timer?: NodeJS.Timeout;
   /** B-440-T01: the last batch of each queue whose end has swept the repositories. */
   private readonly sweptBatch = new Map<number, number>();
+  private readonly rooms = new RoomAsks();
   /**
    * F-185-T37: a closed batch whose next freeze found nothing or failed: not asked again before `until`, unless the
    * startable steps (`graph`, null when unread) or the queue count changed since (review of #2027); Resume clears it.
@@ -2053,16 +2056,10 @@ export class QueueSupervisor {
       }
     }
     let running = this.beside.running(nodes);
-    const batches = new Map(this.store.batches(true));
-    batches.set(queue, candidates);
+    const batches = new Map(this.store.batches(true)).set(queue, candidates);
     // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
-    const openPrs = this.deps.openPrs
-      ? new Map(
-          [...new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))))]
-            .filter((r) => (running.get(r)?.length ?? 0) < (this.deps.jobsPerRepo?.() ?? 1))
-            .map((r) => [r, this.deps.openPrs!(r)]),
-        )
-      : undefined;
+    const free = (r: string) => (running.get(r)?.length ?? 0) < (this.deps.jobsPerRepo?.() ?? 1);
+    const openPrs = this.deps.openPrs && countsOf(candidates, this.deps.openPrs, free);
     let cards = this.jobCards(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
@@ -2123,6 +2120,8 @@ export class QueueSupervisor {
         next = pick(live);
       }
     }
+    const full = next.prWait ?? next.passed;
+    if (full) this.landOverLimit(queue, full, ctx.now);
     if (busyGithub && !next.step) {
       st.waiting = waiting;
       this.sayBusy(busyGithub, ctx.now);
@@ -2183,6 +2182,8 @@ export class QueueSupervisor {
       } else waitFor(st, this.words.failed(reply.reason), 'start-failed');
       return;
     }
+    if (next.prWait && (await this.rooms.found(queue, openPrs!, ctx.now, this.deps)))
+      return this.advance(queue, this.store.current(queue)!, g, ctx);
     // B-449-T01: the open steps that wait on a prerequisite awaiting verification, in no batch.
     const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
     const allUnverified = open.every((s) => unverified.has(s.step));
@@ -2226,7 +2227,6 @@ export class QueueSupervisor {
     if (next.prWait) {
       waits.push(prWaitText(next.prWait, this.deps.language()));
       causes.add('pr-limit');
-      this.landOverLimit(queue, next.prWait, ctx.now);
     }
     // B-516-T01: a candidate the queue did not start — an open PR from an earlier job, another agent's claim, or a step
     // no longer ready — names the reason on the River, so an idle queue shows why rather than just "idle".

@@ -50,6 +50,8 @@ export interface PrWait {
   /** The drafts that cannot move: `drafts` leaves them out, or counts them too (`all`). */
   still?: StillDraft[];
   all?: true;
+  /** F-185-T42: only this repository's steps wait: the queue goes on with those of others. */
+  passed?: true;
 }
 
 /** The wait the count asks for, or null when the queue may take the step. */
@@ -91,8 +93,10 @@ export interface NextInQueue {
   waiting: QueueWait[];
   /** Every step of the batch is done: the next batch can be frozen. */
   done: boolean;
-  /** F-185-T11: the step's repository has too many open PRs, or their count cannot be read: the queue takes nothing. */
+  /** F-185-T11: each step it could take is in a repository with too many open PRs, or uncounted ones: the first of them. */
   prWait?: PrWait;
+  /** F-185-T42: the first full repository it passed over to reach `step`. */
+  passed?: PrWait;
   /** B-516-T01: the batch steps it did not start although it was their turn, each with why. */
   skipped: QueueSkip[];
 }
@@ -416,6 +420,8 @@ export function nextInQueue(
   const batch = batches.get(queue) ?? [];
   const waiting: QueueWait[] = [];
   const skipped: QueueSkip[] = [];
+  // F-185-T42: a full repository's step keeps its place, and the queue looks for one of another repository.
+  let full: PrWait | null = null;
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
@@ -462,10 +468,13 @@ export function nextInQueue(
       }
     }
     const prs = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
-    if (prs) return { step: null, waiting, done: false, prWait: prs, skipped };
-    return { step: id, waiting, done: false, skipped };
+    if (prs) {
+      full ??= prs;
+      continue;
+    }
+    return { step: id, waiting, done: false, ...(full ? { passed: full } : {}), skipped };
   }
-  return { step: null, waiting, done: open.length === 0, skipped };
+  return { step: null, waiting, done: open.length === 0, ...(full ? { prWait: full } : {}), skipped };
 }
 
 /** F-164-T63: why Generate queue N took a step, or skipped one in its way. */

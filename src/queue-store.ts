@@ -16,16 +16,13 @@ import {
   freezeBatch,
   namedSteps,
   skipMark,
-  OPEN_PR_LIMIT,
-  prWait,
-  type OpenPrCount,
-  type PrWait,
 } from './queues.ts';
 import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
+import { addToBatch } from './queue-room.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { doneByQueue, lateDue, restsFree } from './queue-rest.ts';
@@ -835,15 +832,21 @@ export class QueueStore {
     limit: number | null = null,
     /** F-223-T11: the steps a live lane holds; a freeze leaves them out. */
     lanes: Iterable<string> = [],
+    /** F-185-T42: the repositories to take no new step from; `room`: the open batch gets the steps, beside its own. */
+    { full = new Set(), room = false }: { full?: ReadonlySet<string>; room?: boolean } = {},
   ): QueueNext {
     const open = this.openBatchNext(queue);
-    if (open) return open;
+    if (open && !room) return open;
     const last = this.current(queue);
-    this.refuseUnclosed(queue, last);
+    if (!open) this.refuseUnclosed(queue, last);
     if (limit !== null && limit < 1) return { frozen: false, batch: last, note: JOBS_USED_UP };
     const size = Math.min(BATCH_SIZE, limit ?? BATCH_SIZE);
     if (verify) {
-      const steps = this.verifyPlan(nodes, shipped, openPrs).slice(0, size);
+      const steps = this.verifyPlan(
+        nodes.filter((n) => !full.has(n.repo)),
+        shipped,
+        openPrs,
+      ).slice(0, size);
       if (!steps.length)
         return {
           frozen: false,
@@ -870,10 +873,16 @@ export class QueueStore {
       undoable,
       size,
       lanes,
+      full,
     );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
+    if (open && steps.length) {
+      addToBatch(this.db, last!, steps);
+      this.seeOpen(nodes);
+      return { frozen: true, batch: this.current(queue), note: `${steps.length} steps of other repositories added.` };
+    }
     if (!steps.length) {
-      this.stuck(queue, reasons(), now);
+      if (!open) this.stuck(queue, reasons(), now);
       return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
     }
     // B-445-T02: a step whose work a merged PR or main commit already names is a short verify-and-close check.
@@ -1073,6 +1082,7 @@ export class QueueStore {
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
     size = BATCH_SIZE,
     lanes: Iterable<string> = [],
+    full: ReadonlySet<string> = new Set(),
   ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const node = new Map(nodes.map((n) => [n.id, n]));
     const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
@@ -1083,6 +1093,8 @@ export class QueueStore {
       isNamed,
       lanes,
     });
+    // F-185-T42: an open batch that gets more steps keeps each of its own once, a skipped one too.
+    if (this.openBatchNext(queue)) last?.steps.forEach((s) => taken.add(s.step));
     const carry: string[] = [];
     const notes: string[] = [];
     const earlier = new Set(
@@ -1151,6 +1163,7 @@ export class QueueStore {
     // B-602: the queue's limit leaves room for fewer steps than it would carry: the rest wait for another freeze.
     for (const s of carry.splice(Math.max(0, size - first.steps.length)))
       notes.push(`${s} not carried: the queue's limit leaves no room for it`);
+    for (const n of nodes) if (full.has(n.repo)) taken.add(n.id);
     const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
@@ -1551,21 +1564,7 @@ export class QueueStore {
   }
 }
 
-/**
- * F-185-T11: the wait before the batch's next open step, from the open PR count of that step's repository; null when
- * the queue may take it or nothing is open.
- */
-export function batchPrWait(
-  b: QueueBatch | null,
-  count: (repo: string) => OpenPrCount,
-  limit = OPEN_PR_LIMIT,
-): PrWait | null {
-  const next = b?.steps.find((s) => s.state === 'open');
-  if (!next) return null;
-  const repo = next.step.slice(0, next.step.indexOf(':'));
-  return prWait(repo, count(repo), limit);
-}
-
+export { batchPrWait } from './queue-room.ts';
 export { queueBatchText } from './queue-batch-text.ts';
 
 /**
