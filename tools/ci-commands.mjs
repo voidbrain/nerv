@@ -2,7 +2,7 @@
 // scripts they reach (F-173). check-rules.mjs asks this whether a check really runs.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 // what a change or its merge sends; the clock and a person's click do not judge it
 const CHANGE = ['push', 'pull_request', 'pull_request_target', 'merge_group', 'workflow_call'];
@@ -100,17 +100,95 @@ const RUNNERS =
   /^(?:[A-Z_]\w*=\S*\s+)*(?:(?:env|time|xvfb-run|nice|timeout)\s+(?:-\S+\s+|\d+\w?\s+|[A-Z_]\w*=\S*\s+)*)*/;
 const COMMAND =
   /^(?:npm|npx|node|bash|sh|zsh|python3?|uv|uvx|go|cargo|deno|bun|pnpm|yarn|ng|pytest|py\.test|coverage|poetry|pipenv|\.?\.?\/?[\w./-]+\/[\w.-]+)\s/;
-const PYTHON_TESTS = new RegExp(
-  String.raw`^(?:(?:uv|poetry|pipenv) run (?:-\S+ )*|uvx )?(?:(?:\S*/)?coverage run (?:-\S+ )*-m |(?:\S*/)?python[\d.]* (?:-\S+ )*-m )?(?:\S*/)?(?:pytest|py\.test|unittest)(?:\s+discover)?(?=\s|$)(.*)$`,
-);
-/**
- * What a command runs of Python's tests: the paths it names, none for all, or null when it runs none. A command that
- * only names pytest (`pip install pytest`), or asks it for its version or its list, runs no test.
- */
-export function pythonTests(command) {
-  const rest = PYTHON_TESTS.exec(command.trim())?.[1];
-  if (rest === undefined || /\s(?:--(?:version|help|co|collect-only)|-h|-V)(?=\s|$)/.test(rest)) return null;
-  return rest.match(/(?<![\w./-])[\w./]+/g) ?? [];
+// F-173-T95: options that take the next word as their value; any other word is a path
+const VALUE = {
+  runner:
+    /^(?:--(?:directory|project|python|package|extra|group|no-group|only-group|with|with-requirements|env-file|index|default-index|from)|-[pCP])$/,
+  python: /^-[WX]$/,
+  coverage: /^--(?:source|rcfile|omit|include|data-file|concurrency|context)$/,
+  pytest:
+    /^(?:-[mpcoWnrk]|--(?:rootdir|confcutdir|basetemp|junit-?xml|cov|cov-report|cov-config|cov-fail-under|maxfail|tb|durations|timeout|dist|capture|color|ignore|ignore-glob|deselect|import-mode|log-level|log-file|numprocesses|config-file|override-ini|reruns))$/,
+  unittest: /^(?:-[kpt]|--(?:pattern|top-level-directory))$/,
+};
+// it lists, explains or prepares, or takes some tests by name: nobody can say that it runs this one
+const NO_RUN =
+  /^(?:--(?:version|help|co|collect-only|fixtures|fixtures-per-test|funcargs|markers|setup-plan|setup-only|cache-show|deselect)|-[hVk])(?:=|$)/;
+/** The words of a command, without quotes, a comment at its end and what it writes to. */
+function wordsOf(command) {
+  const out = [];
+  for (const [, word] of command.matchAll(/((?:"[^"]*"|'[^']*'|[^\s"'])+)/g)) {
+    if (word.startsWith('#')) break;
+    out.push(word.replace(/["']/g, ''));
+  }
+  return out.filter((w, i) => !/^\d?>/.test(w) && !/^\d?>>?$/.test(out[i - 1] ?? ''));
+}
+/** A folder reached from another; null when nobody can say which, or when it is outside the project. */
+function into(from, to) {
+  if (from === null || /^[/~-]|[$`*?]/.test(to)) return null;
+  const path = posix.normalize(posix.join(from, to)).replace(/\/$/, '');
+  return path === '..' || path.startsWith('../') ? null : path;
+}
+/** The folder and the words after pytest or unittest; null when the command starts neither. */
+function pythonTests(command) {
+  let words = wordsOf(command),
+    folder = '.';
+  /** Takes the options in front, up to the first word that is none. */
+  const options = (values) => {
+    while (words[0]?.startsWith('-') && words[0] !== '-m') {
+      const [name, given] = words.shift().split(/=(.*)/s);
+      const value = given ?? (values.test(name) ? words.shift() : undefined);
+      if (/^(?:--directory|-C)$/.test(name)) folder = into(folder, value ?? '$');
+    }
+  };
+  while (words[0] === 'cd') {
+    folder = into(folder, words[1] ?? '~');
+    words = words.slice(words[2] === '&&' ? 3 : 2);
+  }
+  const base = () => posix.basename(words[0] ?? '');
+  if (/^(?:uv|poetry|pipenv)$/.test(words[0])) {
+    words.shift();
+    options(VALUE.runner);
+    if (words.shift() !== 'run') return null;
+    options(VALUE.runner);
+  } else if (words[0] === 'uvx') {
+    words.shift();
+    options(VALUE.runner);
+  }
+  if (base() === 'coverage' && words[1] === 'run') {
+    words = words.slice(2);
+    options(VALUE.coverage);
+    if (words.shift() !== '-m') return null;
+  } else if (/^python[\d.]*$/.test(base())) {
+    words.shift();
+    options(VALUE.python);
+    if (words.shift() !== '-m') return null;
+  }
+  const tool = /^(?:pytest|py\.test)$/.test(base()) ? 'pytest' : base() === 'unittest' ? 'unittest' : null;
+  return tool && { tool, folder, words: words.slice(1).filter((w, i) => i || w !== 'discover') };
+}
+/** Whether a command runs this Python test file: null when it starts no Python tests at all. */
+export function runsPython(command, file) {
+  const run = pythonTests(command);
+  if (!run) return null;
+  const { tool, folder, words } = run;
+  if (folder === null) return false;
+  const paths = [],
+    left = [];
+  for (let i = 0; i < words.length; i++) {
+    const [name, given] = words[i].split(/=(.*)/s);
+    if (tool === 'unittest' && /^(?:-s|--start-directory)$/.test(name)) paths.push(given ?? words[++i] ?? '$');
+    else if (NO_RUN.test(name)) return false;
+    else if (!name.startsWith('-')) paths.push(words[i].replace(/::.*$/, ''));
+    else {
+      const value = given ?? (VALUE[tool].test(name) ? words[++i] : undefined);
+      if (/^--ignore/.test(name)) left.push(value ?? '');
+    }
+  }
+  const at = (path) => into(folder, path);
+  const holds = (path) => path !== null && (path === '.' || path === file || file.startsWith(`${path}/`));
+  // a pattern leaves out what stands under its fixed part
+  if (left.some((p) => holds(at(p.replace(/\/?[^/]*[*?[].*$/, '') || '.')))) return false;
+  return paths.length ? paths.some((p) => holds(at(p))) : holds(folder);
 }
 /**
  * The commands of a shell text whose failure ends it. One that is only printed, piped away, tried in a condition or
@@ -120,6 +198,7 @@ export function pythonTests(command) {
 export function binding(text, strict = true, runs = (command) => COMMAND.test(`${command} `)) {
   if (strict && /(?:^|[\n;])\s*set \+e\b/.test(text)) return [];
   const out = [];
+  let folder = ''; // where a `cd` before it leaves the next command: Python's tests are found from there
   const end = strict ? text.search(/^\s*exit\s+0\s*$/m) : -1; // what follows is never reached
   for (const line of (end < 0 ? text : text.slice(0, end))
     .replace(/\\\n/g, ' ')
@@ -133,6 +212,11 @@ export function binding(text, strict = true, runs = (command) => COMMAND.test(`$
     }
     const lists = plain.split(/;(?!;)/).map((l) => l.trim());
     lists.forEach((list, i) => {
+      const moves = [...list.split('||')[0].matchAll(/(?:^|&&)\s*((?:cd|pushd|popd)\b[^&]*)/g)].map(([, m]) =>
+        m.trim(),
+      );
+      const from = folder;
+      for (const m of moves) folder += `${/^cd\s/.test(m) ? m : 'cd $'} && `;
       if (!strict && i < lists.length - 1) return;
       const [tried, ...otherwise] = list.replace(/^(?:then|do|else)\s+/, '').split('||');
       // a step may note the failure and end with it: `|| failed=1` … `exit "$failed"`
@@ -145,8 +229,12 @@ export function binding(text, strict = true, runs = (command) => COMMAND.test(`$
             text,
           ));
       if (!stops || /[^&>]&\s*$/.test(tried)) return;
-      for (const command of tried.split('&&').map((c) => c.trim().replace(RUNNERS, '')))
-        if (!/(?:^|[^>])\|/.test(command) && runs(command)) out.push(command);
+      let here = from;
+      for (const command of tried.split('&&').map((c) => c.trim().replace(RUNNERS, ''))) {
+        if (/^(?:cd|pushd|popd)\b/.test(command)) here += `${moves.shift()?.replace(/^(?:pushd|popd).*/, 'cd $')} && `;
+        else if (!/(?:^|[^>])\|/.test(command) && runs(command))
+          out.push(here && pythonTests(command) ? `${here}${command}` : command);
+      }
     });
   }
   return out;
@@ -263,7 +351,10 @@ function commands(text, watched, here) {
       const given = (end < 0 ? rest : rest.slice(0, end)).map((l) => l.trim());
       const [, folded, first] = /^\s*(?:- )?run:\s*(?:([|>])[+-]?\d*\s*$)?(.*)$/.exec(step[at]);
       const body = folded === '|' ? given.join('\n') : [first, ...given].join(' ').trim();
-      for (const line of binding(body.replace(/^(["'])(.*)\1$/, '$2'))) {
+      const place = (lines) => /^\s*(?:- )?working-directory:\s*(.+?)\s*$/m.exec(lines.join('\n'))?.[1];
+      const folder = place(step) ?? place(job.slice(0, k)) ?? place(lines.slice(0, from));
+      const text = body.replace(/^(["'])(.*)\1$/, '$2');
+      for (const line of binding(folder ? `cd ${folder}\n${text}` : text)) {
         out.push(line);
         if (/npm run \S*\$\{\{\s*matrix\./.test(line))
           for (const name of listed.match(/[\w:-]+/g) ?? []) out.push(`npm run ${name}`);

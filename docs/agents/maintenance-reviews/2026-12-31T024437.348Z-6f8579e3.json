@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "reviewed": "2026-12-31T02:44:37.348Z",
+  "inputs": {
+    "docs/agents/coverage-guide.md": "4caed924e584972b70e1d6515a0da71aefac09f6bd03b4f2cb4f755f3ca609ee",
+    "docs/agents/parallel-work-landing.md": "903859bb720a1a340fb5d72f3bac02e9d4830619e5acc843144fb6b2a1721603",
+    "docs/agents/parallel-work.md": "f312de7d9c4d1fbf44d7153096b9de4ba4ce6d92b3673d8862effce93aba5cd2",
+    "docs/agents/rule-review.md": "0d8395882084f8f4116eb44731460684ea4d71428cd28da5a97df1d78679482f",
+    "docs/backlog/review.md": "6d36ce930fb2ab88997e8ac7970da2244e2e9aececbd8ee407196ef523e8027f"
+  },
+  "measurements": {
+    "samples": 30,
+    "latestAt": "2026-12-29T13:28:39.937Z",
+    "operations": {
+      "adoption": {
+        "samples": 0,
+        "durationMs": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "conflicts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "unnecessaryPrompts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "repeatedContextLoads": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        }
+      },
+      "reconciliation": {
+        "samples": 30,
+        "durationMs": {
+          "observed": 30,
+          "missing": 0,
+          "median": 275179
+        },
+        "conflicts": {
+          "observed": 15,
+          "missing": 15,
+          "median": 0
+        },
+        "unnecessaryPrompts": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0
+        },
+        "repeatedContextLoads": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0.5
+        }
+      }
+    }
+  },
+  "outcomes": [
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": ".harness.json",
+      "evidence": "Harness 18.5.0 (project-harness F-173): check:rules counts dropped errors, fixed waits and names in pages that do not exist; an answer can say that a check does not run here yet, and the page check says so with F-191-T28"
+    },
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "docs/agents/repairs.md",
+      "evidence": "New page, linked from docs/agents/pull-requests.md: a repair answers eight lines; point 4 of docs/backlog/review.md says what a step needs before it is verified"
+    }
+  ]
+}
