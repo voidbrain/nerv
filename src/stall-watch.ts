@@ -18,6 +18,7 @@ import type { ForecastSettings } from './forecast.ts';
 import type { LiveIndexGraphView } from './live-index.ts';
 import { wentOn, type CodingJobSummary } from './coding-job-output.ts';
 import { gitCommandEnv } from './coding-job.ts';
+import { githubLimit, refusedForLimit } from './github-limit.ts';
 import { parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
 import {
   isDue,
@@ -421,6 +422,8 @@ export interface StallSources {
   /** The repositories in the owner's coding allowlist. */
   allowlist: () => string[];
   green?: (repo: string) => Promise<number[]>;
+  /** B-653: whether GitHub's hourly limit has room for this look (`githubLimit` when `green` is not given). */
+  spare?: () => Promise<boolean>;
   lockDir?: string;
   alive?: (pid: number) => boolean;
   /** F-256-T55: a reading that fails is said here, by its name (the error output when none is given). */
@@ -441,10 +444,22 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
   const allowed = s.allowlist();
   const repos = ready ? ready.repos.map((r) => r.id).filter((r) => allowed.includes(r)) : [];
   const green = new Map<string, number[] | null>();
+  const readGreen = s.green ?? greenPrs;
+  // B-653: a background look; while the limit is short, or once it is refused, the rest stays unread.
+  let room = await (s.spare ?? (s.green ? async () => true : () => githubLimit.spare()))();
+  if (!room && repos.length) unread('the green pull requests')("GitHub's hourly limit is nearly used up");
   for (const repo of repos)
     green.set(
       repo,
-      await (s.green ?? ((r: string) => greenPrs(r)))(repo).catch(unread(`the green pull requests of ${repo}`)),
+      room
+        ? await readGreen(repo).catch((e) => {
+            if (refusedForLimit(e)) {
+              githubLimit.refuse();
+              room = false;
+            }
+            return unread(`the green pull requests of ${repo}`)(e);
+          })
+        : null,
     );
   const dir = s.lockDir ?? landerLockDir();
   const landers = new Set(repos.filter((r) => landerHeld(r, dir, s.alive ?? processAlive)));
