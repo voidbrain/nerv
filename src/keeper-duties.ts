@@ -89,6 +89,17 @@ export const DUTIES: readonly Duty[] = [
     role: 'researcher',
   },
   {
+    id: 'solution-look',
+    role: 'project-keeper',
+    what: {
+      en: 'every repository is a project, archived or left out with a reason, and somebody looks at each setting of no project',
+      it: 'ogni repository è un progetto, archiviato o lasciato fuori con un motivo, e qualcuno guarda ogni impostazione di nessun progetto',
+    },
+    by: 'code',
+    cost: 'nothing',
+    look: 'daily',
+  },
+  {
     id: 'look-outside',
     role: 'researcher',
     what: {
@@ -188,4 +199,6 @@ export const DUTIES: readonly Duty[] = [
 
 /** What a keeper looks at in a project. */
 export const looksAt = (project: string): (Duty & { id: FindingKind; look: 'hourly' | 'nightly' })[] =>
-  DUTIES.filter((d) => d.look && (!d.only || d.only.includes(project))) as ReturnType<typeof looksAt>;
+  DUTIES.filter((d) => d.look && d.look !== 'daily' && (!d.only || d.only.includes(project))) as ReturnType<
+    typeof looksAt
+  >;

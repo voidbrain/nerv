@@ -51,8 +51,11 @@ export interface Duty {
   what: Words;
   by: Doer;
   cost: Cost;
-  /** A look: after a merge and every hour, or once a night. Another duty starts from a finding or an event. */
-  look?: 'hourly' | 'nightly';
+  /**
+   * A look at each project: after a merge and every hour, or once a night. `daily`: at the solution itself, once a day.
+   * Another duty starts from a finding or an event.
+   */
+  look?: 'hourly' | 'nightly' | 'daily';
   /** The projects it is about; every project when absent. */
   only?: readonly string[];
   /** It changes something, so another agent reads the change. */
