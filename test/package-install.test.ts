@@ -978,4 +978,117 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     assert.equal(git(h.repo, 'rev-list', '--count', `main..coding/${jobId}`), '0');
     assert.equal(h.jobs.list().length, 1);
   });
+
+  // B-651-T01: eight of eight installs the owner approved on 2026-12-30 failed after the approval, for reasons that
+  // were known before the card.
+  describe('B-651-T01 a card only when the install can work', () => {
+    const SRI = 'sha512-' + 'a'.repeat(86) + '==';
+    const HEX = 'b'.repeat(40);
+    /** Six ways a project names another package by a file or an address: the spec, and what its lockfile holds. */
+    const named: [string, string, () => Record<string, object>][] = [
+      [
+        'file:../unit-a',
+        'unit-a',
+        () => ({
+          'node_modules/unit-a': { resolved: '../unit-a', link: true },
+          '../unit-a': { name: 'unit-a', version: '1.0.0' },
+        }),
+      ],
+      [
+        'https://example.invalid/unit-c.tgz',
+        'unit-c',
+        () => ({
+          'node_modules/unit-c': { version: '1.0.0', resolved: 'https://example.invalid/unit-c.tgz', integrity: SRI },
+        }),
+      ],
+      [
+        `git+ssh://git@example.invalid/unit-d.git#${HEX}`,
+        'unit-d',
+        () => ({
+          'node_modules/unit-d': { version: '1.0.0', resolved: `git+ssh://git@example.invalid/unit-d.git#${HEX}` },
+        }),
+      ],
+      [
+        'github:example/unit-e',
+        'unit-e',
+        () => ({
+          'node_modules/unit-e': { version: '1.0.0', resolved: `git+ssh://git@github.com/example/unit-e.git#${HEX}` },
+        }),
+      ],
+      [
+        `git+https://example.invalid/unit-f.git#${HEX}`,
+        'unit-f',
+        () => ({
+          'node_modules/unit-f': { version: '1.0.0', resolved: `git+https://example.invalid/unit-f.git#${HEX}` },
+        }),
+      ],
+      [
+        'npm:tiny-util@1.0.0',
+        'unit-g',
+        () => ({
+          'node_modules/unit-g': { ...entry('tiny-util', '1.0.0')['node_modules/tiny-util'], name: 'tiny-util' },
+        }),
+      ],
+    ];
+    const withNamed = (spec: string, name: string, locked: Record<string, object>) =>
+      jobRepo({ dependencies: { [name]: spec } }, lockOf('sample', locked, { dependencies: { [name]: spec } }));
+    const known = () =>
+      knownPackages([lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') })]);
+
+    for (const [spec, name, locked] of named)
+      it(`installs another package beside one named by ${spec.split(/[:#]/)[0]}, unchanged`, async () => {
+        const r = withNamed(spec, name, locked());
+        const w = worktree(r.repo, r.root);
+        const out = await install(r, w, '1.2.3', undefined, known());
+        assert.equal(out.ok, true, JSON.stringify(out));
+        noMarkers();
+        const now = JSON.parse(git(r.repo, 'show', `${w.branch}:package.json`));
+        assert.deepEqual(now.dependencies, { [name]: spec, 'tiny-date': '1.2.3' });
+      });
+
+    it('still refuses one named by an address that the job added or changed', async () => {
+      const r = withNamed(named[1]![0], 'unit-c', named[1]![2]());
+      for (const edit of [
+        (pkg: Json) => (pkg.dependencies['unit-c'] = 'https://example.invalid/other.tgz'),
+        (pkg: Json) => (pkg.dependencies['unit-h'] = 'file:../unit-h'),
+      ]) {
+        const w = worktree(r.repo, r.root, `f-${Math.random().toString(16).slice(2, 8)}`);
+        change(w.wt, edit);
+        git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+        requests.length = 0;
+        assert.match(JSON.stringify(await install(r, w, '1.2.3', undefined, known())), /registry version/);
+        assert.deepEqual(requests, []);
+      }
+      // The same address with another checksum in the lockfile.
+      const w = worktree(r.repo, r.root, 'f-0c0c0c');
+      change(
+        w.wt,
+        (_pkg, lock) => (lock.packages['node_modules/unit-c'].integrity = 'sha512-' + 'c'.repeat(86) + '=='),
+      );
+      git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+      assert.match(JSON.stringify(await install(r, w, '1.2.3', undefined, known())), /does not come from/);
+    });
+
+    // Two of the eight: the new version needs another version of its own dependency.
+    for (const list of ['dependencies', 'devDependencies'] as const)
+      it(`makes no card for a version that moves its own dependency, in ${list}`, async () => {
+        const h = upgrade('2.0.0', { list });
+        const jobId = await h.run();
+        assert.equal(h.waiting(), undefined, h.inbox.join('\n'));
+        assert.match(h.inbox.join('\n'), /beyond the named package/);
+        assert.equal(h.jobs.list().length, 1);
+        assert.equal(git(h.repo, 'rev-list', '--count', `main..coding/${jobId}`), '0');
+      });
+
+    it('makes no card when the job changed an address in package.json', async () => {
+      const h = upgrade('1.3.0', {
+        edit: (pkg) => {
+          pkg.dependencies['unit-h'] = 'file:../unit-h';
+        },
+      });
+      await h.run();
+      assert.equal(h.waiting(), undefined, h.inbox.join('\n'));
+      assert.match(h.inbox.join('\n'), /registry version/);
+    });
+  });
 });
