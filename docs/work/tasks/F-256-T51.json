@@ -22,7 +22,9 @@
     "Owner 2026-12-30: \"do we still have holes in the architecture? It's 2 days I ask you if roles cover all and if we need other\"",
     "Each role has a purpose with a number read from live data and its limit, beside its last run: the dispatcher that a queue with work moves, the lander the age of a green pull request, the planner that nothing overtaken is in the order, the updater the age of what runs, the reviewer the age of a step that waits for its confirmation. Over the limit the role is red, also when it ran on time",
     "Failing test first, committed first, in test/role-purpose.test.ts: a role that ran on time with five standing queues is red",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T58, F-256-T59, F-256-T60, F-256-T61, F-256-T62"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T58, F-256-T59, F-256-T60, F-256-T61, F-256-T62",
+    "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the comparison of a role's figure with its limit, src/role-purpose.ts; its first use is the reading of the five figures from live data, beside the last run of each role (src/role-times.ts), on the branch coding/f-256-t51-2ecbff73 (#3205). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: a figure that was not read has no state of its own, and a role whose last run failed or hangs is not red",
+    "2026-12-31, the limits on that branch were chosen by the job. They are proposals, not confirmed by the owner, and no page or decision of his names others: no queue with work stands still; a green pull request waits at most 4 hours; no overtaken step in the order; what runs is at most 72 hours behind the newest release; a step waits at most 48 hours for its confirmation"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +38,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "1.5 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "agentHours": 1.5,
     "baselineAgentHours": 10,
     "estimateAgentHours": 2.5
   },
@@ -47,6 +49,10 @@
     {
       "pr": 3144,
       "note": "recorded"
+    },
+    {
+      "pr": 3205,
+      "note": "opened by NERV from coding/f-256-t51-2ecbff73; not landed, its branch is kept"
     }
   ],
   "relates": [

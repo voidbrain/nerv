@@ -34,7 +34,8 @@
     "It stays one duty in the Roles section, with its last run and result; a look that did not run or could not read is said and never green",
     "Nothing of the conversations leaves the computer or enters Git; the finding keeps the one sentence it is about",
     "Failing tests first on invented messages: an order without a step, an order already in the plan, a question that is no order, a look that cannot read; in test/unbuilt-approvals.test.ts, with an invented reader in place of the local model, which a job cannot run",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T82"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T82",
+    "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the look for an order without a step, src/owner-orders.ts; its first use is the daily look of src/plan-reader.ts, with the owner's messages and the local model, on the branch coding/f-256-t47-c43df171 (#3212). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: one message that cannot be read drops what was found in the others (F-256-T55); a finding is known by the model's own words, so another wording the next day makes a second one. check:conventions does not see that orderReading is unused, because web/src/live-index-card.ts has a field of that name"
   ],
   "dependsOn": [],
   "resources": [
@@ -46,10 +47,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "1.75 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "agentHours": 1.75,
     "baselineAgentHours": 6,
     "estimateAgentHours": 2.5
   },
@@ -57,6 +58,10 @@
     {
       "pr": 3124,
       "note": "planned"
+    },
+    {
+      "pr": 3212,
+      "note": "opened by NERV from coding/f-256-t47-c43df171; not landed, its branch is kept"
     }
   ]
 }
