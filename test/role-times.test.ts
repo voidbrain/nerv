@@ -71,6 +71,22 @@ test('F-256-T15: a look is as old as the project read longest ago, and one not r
   assert.deepEqual([short.result, short.read, short.unread], ['partly', 2, 1]);
 });
 
+test('F-256-T15: a duty that looks at some projects only does not count the others as not read', () => {
+  const { db, keeper } = base();
+  const all = ['alpha', 'beta', 'coordinator', 'nerv'];
+  keeper.keep('nerv', { 'queues-stopped': FINE, 'service-behind': FINE, 'job-friction': FINE }, at(11), MAIN);
+  const short = (id: string) => {
+    const last = read(db, all).duties[id]!;
+    return [last.result, last.read, last.unread];
+  };
+  assert.deepEqual(short('queues-stopped'), ['done', 1, 0]);
+  assert.deepEqual(short('job-friction'), ['done', 1, 0]);
+  // One of its own projects that no look reached is still one not read.
+  assert.deepEqual(short('service-behind'), ['partly', 1, 1]);
+  keeper.keep('coordinator', { 'service-behind': FINE }, at(11), MAIN);
+  assert.deepEqual(short('service-behind'), ['done', 2, 0]);
+});
+
 test('F-256-T15: a role that writes a start and an end and does nothing is not proven', () => {
   // The scheduler says its run is done, and no project was read since it started.
   const { db, keeper } = base(hourly(at(12, 30), started('done', at(11, 30))));

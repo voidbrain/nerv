@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "A browser stays signed in for 30 days, renewed when it is used",
   "goal": "The owner signs in once in each browser: a new tab, a bookmark or the typed address then opens NERV without a token",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "What the owner met on 2026-12-30: signed in on Coding, the Workshop in a new tab asks for the token. The sign-in lived in one tab (B-195). The owner's answer the same day: remembered for 30 days in each browser, renewed when used (docs/decisions/browser-sign-in.md)",
     "Failing test first, in Chrome with two tabs: signed in on Coding, the Workshop opened in a new tab is signed in and never shows the sign-in box; signed out in one, the other is signed out too and a new tab asks",
@@ -58,9 +58,9 @@
   "effort": {
     "size": "medium",
     "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed: one server module over the device book, the page's session, a list in Settings, the open command and three test files. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2
+    "basis": "Estimated 2026-12-30 at agent speed: one server module over the device book, the page's session, a list in Settings, the open command and three test files. Not a measurement. Closed 2026-12-31. No actual: a verification on main, not timed.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -71,6 +71,10 @@
     {
       "pr": 3158,
       "note": "built"
+    },
+    {
+      "pr": 3233,
+      "note": "opened by NERV from coding/f-130-t59-695d9dad"
     }
   ],
   "areas": [

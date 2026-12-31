@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-185-T73",
+  "parent": "F-185",
+  "title": "What stands still or comes back is said in time",
+  "goal": "He knows why no look is made, and a base that came back is said at once",
+  "status": "planned",
+  "acceptance": [
+    "From the reading of the group of 31 December: when late looks (F-256-T78) stand still because of drafts or an unknown count, the Roles page says so and why",
+    "The message that a base is back comes within five minutes; seen: up to 25",
+    "A base lost while NERV was down for an update by hand is said, and does not count as away before (src/updater-role.ts)",
+    "Failing test first for each"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/late-looks.ts",
+    "src/keeper-tasks.ts",
+    "src/restart-kept.ts",
+    "src/updater-role.ts",
+    "web/src/roles-words.ts",
+    "test/late-looks.test.ts",
+    "test/restart-kept.test.ts",
+    "test/updater-role.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

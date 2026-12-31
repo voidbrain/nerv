@@ -112,15 +112,17 @@ const TELLS =
   /^(?:(?:AGENTS|CLAUDE|README)\.md|docs\/(?:[A-Z][A-Z-]*\.md|agents\/.+\.md|guides\/.+\.md|backlog\/[^/]+\.md))$/;
 const TOPS = ['tools', 'docs', 'core', 'src', 'e2e', '.github', '.claude'];
 const STACKS = ['core', 'angular', 'solution'];
+const SCRIPT = /\bnpm run (?:-[\w=-]+ +)*([\w:.][\w:.-]*)/g; // after npm's own options
+const NO_PATH = /[<>{}*$|\\]|\.\.\.|:\/\/|^tools\/(?:list|call)$/; // a pattern, an address, a method of MCP
 /** What a line of a page names that can be gone: [name, kind]. A name is in code (`…`, or any line of a fence) or a link. */
 function named(line, fenced, base) {
   const out = [];
   const code = fenced ? [line] : [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
   for (const c of code) {
-    for (const m of c.matchAll(/\bnpm run ([\w:.-]+)/g)) out.push([m[1], 'script', `npm run ${m[1]}`]);
+    for (const [, name] of c.matchAll(SCRIPT)) out.push([name, 'script', `npm run ${name}`]);
     for (const w of c.split(/\s+/)) {
       const p = w.replace(/^[("'=]+|[)"',;.]+$/g, '').replace(/:\d+(?::\d+)?$/, '');
-      if (p.includes('/') && !/[<>{}*$|\\]|\.\.\.|:\/\//.test(p) && TOPS.includes(p.split('/')[0]))
+      if (p.includes('/') && !NO_PATH.test(p) && TOPS.includes(p.split('/')[0]))
         out.push([p.replace(/\/$/, ''), 'path', p]);
     }
   }
@@ -140,17 +142,27 @@ export const PAGES = [
       let scripts;
       try {
         scripts = JSON.parse(here.read('package.json')).scripts;
-      } catch {
-        // no package.json to name scripts from
-      }
+      } catch {} // no package.json to name scripts from
       const own = here.stamp.template?.path === '.'; // a copied page is repaired in the harness, not in a project
-      const tops = new Set([...TOPS, ...here.files.map((f) => f.split('/')[0])]);
-      const has = (p) => here.files.includes(p) || here.files.some((f) => f.startsWith(`${p}/`));
+      const top = new Set(here.files.map((f) => f.split('/')[0]));
+      // no such folder at the top of the project: a path below an inner one
+      const inner = (p, f) => !top.has(p.split('/')[0]) && `/${f}/`.includes(`/${p}/`);
+      const has = (p) => here.files.includes(p) || here.files.some((f) => f.startsWith(`${p}/`) || inner(p, f));
       // a page of core/ only some projects get, such as solution-refresh.md, has no copy in the harness: it is read there,
       // as if it stood in a project. The pages of angular/ and solution/ name files a project makes.
       const placed = (f) => (own ? f.replace(/^core\//, '') : f);
+      // F-173-T96: what git ignores is built and never committed; so is the ledger, unless the settings commit it
+      const { workItems } = here.stamp;
+      const views = workItems?.enabled && workItems.views !== 'committed' ? ['docs/BACKLOG.md'] : [];
+      const built = (paths) =>
+        new Set([
+          ...views,
+          ...(paths.length && here.git
+            ? (here.git(['check-ignore', '-z', '--stdin'], paths.join('\0')).stdout ?? '').split('\0').filter(Boolean)
+            : []),
+        ]);
       const there = (p, file) => has(p) || (placed(file) !== file && STACKS.some((s) => has(`${s}/${p}`)));
-      return here.files
+      const gone = here.files
         .filter((f) => TELLS.test(placed(f)) && (placed(f) === f || !here.files.includes(placed(f))))
         .filter((f) => own || !(f in (here.stamp.copied ?? {})))
         .flatMap((file) => {
@@ -167,13 +179,16 @@ export const PAGES = [
                 .filter(([name, kind]) =>
                   kind === 'script' ? scripts && !(name in scripts) : !there(normalize(name), file),
                 )
-                .filter(([name, kind]) => kind !== 'path' || tops.has(normalize(name).split('/')[0]))
-                .map(([, kind, shown]) => [
+                .filter(([name, kind]) => kind !== 'path' || [...TOPS, ...top].includes(normalize(name).split('/')[0]))
+                .map(([name, kind, shown]) => ({
                   file,
-                  `line ${i + 1} names ${shown}, which ${kind === 'script' ? 'package.json lacks' : 'is gone'}`,
-                ]);
+                  path: kind === 'script' ? null : normalize(name),
+                  what: `line ${i + 1} names ${shown}, which ${kind === 'script' ? 'package.json lacks' : 'is gone'}`,
+                }));
             });
         });
+      const made = built([...new Set(gone.map((g) => g.path).filter(Boolean))]);
+      return gone.filter((g) => !made.has(g.path)).map((g) => [g.file, g.what]);
     },
   },
   {

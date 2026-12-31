@@ -18,7 +18,7 @@ import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
 import { CodingJobSteps, codingJobStepsSchema, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
-import { neighboursOf, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
+import { neighboursOf, nextRunId, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
 import { gitFailure, jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { codingJobWorktree, type GhRunner } from './coding-job-view.ts';
@@ -40,16 +40,16 @@ import { NEEDS_ATTENTION, promptHash, type SessionLimitResumes } from './session
 import { transaction } from './sqlite-transaction.ts';
 import type { JobEnd } from './queue-grants.ts';
 import {
-  gatePackage,
   parsePackageRequest,
   readKnownPackages,
-  type GateVerdict,
+  requestGate,
   type PackageCard,
   type PackageRequest,
 } from './package-request.ts';
 import { packageMissing } from './ended-job.ts';
 import { requestedUpgrade, type Upgrade } from './package-upgrade.ts';
-import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
+import { installApprovedPackage, installInput, lookBeforeCard, withinCard } from './package-install.ts';
+import type { InstallInput, InstallOutcome } from './package-install.ts';
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepResources, stepTitle } from './step-file.ts';
@@ -246,6 +246,7 @@ export class CodingJobs {
       /** The job's own line (B-450 notice), so a refusal tells the job, not only the inbox. */
       tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice;
       replaces: string | undefined;
+      integrity: string | undefined;
     }
   >();
   /** F-239-T02: whether a job may start beside the ones that run in its repository. */
@@ -356,7 +357,7 @@ export class CodingJobs {
           throw new NotResumedError(`${first.repoId} is no longer in the owner's coding allowlist`);
         if (!this.hasFolder(first)) throw new NotResumedError('its folder is gone');
         if (this.history.merged(jobId)) throw new NotResumedError('its pull request is merged');
-        const runId = `${jobId}-l${randomUUID().slice(0, 4)}`;
+        const runId = nextRunId(this.jobs, jobId, 'l');
         const basePrompt = prompt ?? this.history.promptOf(job.runId);
         this.launch(
           {
@@ -484,7 +485,7 @@ export class CodingJobs {
     const first = this.changeable(input.jobId);
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('Asking for changes needs a prompt.');
-    const runId = `${input.jobId}-c${randomUUID().slice(0, 4)}`;
+    const runId = nextRunId(this.jobs, input.jobId, 'c');
     this.launch(
       {
         repoId: first.repoId,
@@ -511,7 +512,7 @@ export class CodingJobs {
     if (!plan) throw new Error(`Coding job ${jobId} has no step plan to resume.`);
     if (this.runningOn(jobId)) throw new Error(`Coding job ${jobId} is still running; stop it or wait.`);
     this.plans.mustGoOn(jobId);
-    const runId = `${jobId}-r${randomUUID().slice(0, 4)}`;
+    const runId = nextRunId(this.jobs, jobId, 'r');
     this.launch(
       {
         repoId: plan.repoId,
@@ -908,11 +909,7 @@ export class CodingJobs {
           }
           if (pkg && installed) {
             const id = `${pkg.name}@${pkg.version}`;
-            if (
-              !installed.ok &&
-              installed.owner &&
-              this.askOwner(input, res, pkg, sortieId, notice, installed.upgrade)
-            ) {
+            if (!installed.ok && installed.owner && this.askOwner(input, res, pkg, sortieId, notice, installed)) {
               // F-228-T05: the owner's card decides; nothing installs and nothing restarts until the tap.
               const line = `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): ${installed.why}. Your approval card is waiting; nothing is installed until you approve it.`;
               this.deps.notify(line, undefined, notice('waiting', line), 'debug');
@@ -1018,7 +1015,7 @@ export class CodingJobs {
     pkg: PackageRequest,
     signal: AbortSignal,
     /** The owner's yes, with the version it said this one replaces (B-640-T02). */
-    approved?: Pick<PackageCard, 'replaces'> & { dev?: boolean },
+    approved?: Pick<PackageCard, 'replaces'> & { dev?: boolean; integrity?: string | undefined },
   ): Promise<InstallOutcome> {
     const id = `${pkg.name}@${pkg.version}`;
     const no = this.noRestart(input, res);
@@ -1038,34 +1035,26 @@ export class CodingJobs {
         return { ok: false, why: `${pkg.name} is no longer in the list that the card said` };
       const known = await readKnownPackages(repos, repo.id, undefined, signal);
       if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
-      const allow = this.deps.packageAllowlist?.() ?? [];
-      // F-228-T05: the owner's tap covers this package at this version only; the gate's refusal stands, others ask too.
-      const gate = (p: { name: string; version: string; integrity?: string }): GateVerdict => {
-        const verdict = gatePackage(p, known, allow);
-        return approved && verdict.decision === 'owner' && p.name === pkg.name && p.version === pkg.version
-          ? { decision: 'pre-approved', why: `${id} was approved by the owner` }
-          : verdict;
-      };
+      const gate = requestGate(known, this.deps.packageAllowlist?.() ?? [], pkg, approved !== undefined);
       const first = gate(pkg);
-      if (upgrade && !approved && first.decision !== 'refused')
-        return { ok: false, why: `${id} would replace ${upgrade.replaces}, which is in use`, owner: [id], upgrade };
-      if (first.decision !== 'pre-approved') return { ok: false, why: first.why, owner: [id] };
       const restarts = this.packageRestarts.get(input.jobId) ?? 0;
       if (restarts >= MAX_PACKAGE_RESTARTS)
         return { ok: false, again: true, why: `the job was already restarted ${restarts} times for packages` };
-      const out = await (this.deps.installPackage ?? installApprovedPackage)({
-        repoPath: repo.localPath,
-        worktreePath: res.worktreePath,
-        branch: res.branch,
-        baseBranch: repo.defaultBranch,
-        request: pkg,
-        ...(approved?.replaces === undefined ? {} : { replaces: approved.replaces }),
-        gate,
-        signal,
-      });
+      const install = this.deps.installPackage ?? installApprovedPackage;
+      // B-651-T01: no card for an install that must fail: the job gets the reason.
+      const asks = !approved && first.decision !== 'refused' && (upgrade || first.decision === 'owner');
+      const asked = { repo, res, pkg, gate, signal, dataDir: this.deps.dataDir };
+      const looked = asks && (await lookBeforeCard(install, { ...asked, replaces: upgrade?.replaces }));
+      if (looked && !looked.ok) return looked;
+      const card = { ok: false as const, owner: [id], integrity: looked ? looked.integrity : undefined };
+      if (upgrade && !approved && first.decision !== 'refused')
+        return { ...card, why: `${id} would replace ${upgrade.replaces}, which is in use`, upgrade };
+      if (first.decision !== 'pre-approved') return { ...card, why: first.why };
+      const { replaces, integrity } = approved ?? {};
+      const out = await install(installInput({ ...asked, replaces, integrity }));
       if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
       if (out.ok) this.packageRestarts.set(input.jobId, restarts + 1);
-      return out;
+      return withinCard(out, pkg);
     } catch (e) {
       return { ok: false, why: e instanceof Error ? e.message : String(e) };
     }
@@ -1093,7 +1082,7 @@ export class CodingJobs {
     goesOnInPlace = false,
   ): string {
     const basePrompt = input.basePrompt ?? input.prompt;
-    const restartId = `${input.jobId}-p${randomUUID().slice(0, 4)}`;
+    const restartId = nextRunId(this.jobs, input.jobId, 'p');
     const { resumes: _over, ...rest } = input;
     this.launch(
       {
@@ -1125,7 +1114,7 @@ export class CodingJobs {
     pkg: PackageRequest,
     sortieId: string,
     tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice,
-    upgrade?: Upgrade,
+    { upgrade, integrity }: { upgrade?: Upgrade; integrity?: string | undefined },
   ): boolean {
     if (!this.deps.requestPackageApproval) return false;
     try {
@@ -1144,7 +1133,7 @@ export class CodingJobs {
       console.error(`Coding job ${input.runId}: the package card was not made: ${e instanceof Error ? e.message : e}`);
       return false;
     }
-    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId, tell, replaces: upgrade?.replaces });
+    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId, tell, replaces: upgrade?.replaces, integrity });
     return true;
   }
 
@@ -1158,9 +1147,10 @@ export class CodingJobs {
     if (!waiting || !isDeepStrictEqual(kept, [card.name, card.version, card.replaces]))
       throw new Error(`Nothing is waiting for ${card.name}@${card.version} from job ${card.runId}: ask the job again.`);
     this.waitingPackages.delete(card.runId);
-    const { input, res, pkg } = waiting;
+    const { input, res, pkg, integrity } = waiting;
     const id = `${pkg.name}@${pkg.version}`;
-    const installed = await this.packageFor(input, res, pkg, new AbortController().signal, card);
+    const approved = { ...card, integrity };
+    const installed = await this.packageFor(input, res, pkg, new AbortController().signal, approved);
     if (!installed.ok) {
       const line = `Coding job ${input.runId} (${input.repoId}): you approved ${id}, but the install stopped: ${installed.why}.`;
       this.deps.notify(line, undefined, waiting.tell('failed', line));

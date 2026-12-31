@@ -13,6 +13,20 @@ const WITHIN_MS = 14 * 24 * 3_600_000;
 
 type About = Pick<OutcomeRow, 'project' | 'kind' | 'subject'>;
 
+/** Causes that say nothing about the repair: the job never had its chance. */
+export const NOT_ITS_FAULT = [
+  'runner-missing',
+  'signed-out',
+  'bad-config',
+  'quota',
+  'rate-limit',
+  'use-limit',
+  'day-credit',
+  'cancelled',
+  'session-resume',
+  'git-settings',
+];
+
 export class KeeperTries {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {

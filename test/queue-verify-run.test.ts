@@ -127,6 +127,54 @@ describe('F-252-T01 a verify queue run', () => {
     }
   });
 
+  it('F-185-T55: of three built steps the one that holds two others is taken first, then the one that holds one', async () => {
+    const { home, store } = world();
+    const waiter = (n: number, dependsOn: string[]) => ({
+      ...implemented(n, 10 + n),
+      status: 'planned',
+      remainingHours: 1,
+      prs: [],
+      dependsOn,
+    });
+    // Workshop order alone would give T02, T01, T03; the waits put T03 (two) first, then T01 (one), then T02 (none).
+    const graph = {
+      ...GRAPH,
+      nodes: [implemented(1, 2), implemented(2, 1), implemented(3, 3), waiter(4, [T(3)]), waiter(5, [T(3), T(1)])],
+    };
+    const process = () => ({ call: async () => ({ structured: graph }) }) as unknown as ProcessClient;
+    try {
+      const r = await readQueueNext({ home, toolsProcess: process, shipped: quiet() }, store.queues(), 5, [], true);
+      assert.equal(r.frozen, true, r.note);
+      assert.deepEqual(
+        r.batch!.steps.map((s) => s.step),
+        [T(3), T(1), T(2)],
+      );
+    } finally {
+      store.close();
+    }
+  });
+
+  it('F-256-T78: a built step that waits for an answer of the owner is left out of the batch', async () => {
+    const { home, store } = world();
+    const graph = {
+      ...GRAPH,
+      nodes: [
+        ...GRAPH.nodes,
+        implemented(8, 0, { block: { kind: 'owner', id: 'alpha:B-001-T09' } }),
+        implemented(9, 8, { block: { kind: 'unknown', id: 'alpha:B-001-T10' } }),
+      ],
+    };
+    const process = () => ({ call: async () => ({ structured: graph }) }) as unknown as ProcessClient;
+    try {
+      const r = await readQueueNext({ home, toolsProcess: process, shipped: quiet() }, store.queues(), 5, [], true);
+      const steps = r.batch!.steps.map((s) => s.step);
+      assert.ok(!steps.includes(T(8)), 'the step that waits for the owner is not given to a queue');
+      assert.deepEqual(steps, [T(2), T(1), T(9)]);
+    } finally {
+      store.close();
+    }
+  });
+
   it('a step a verify queue froze once is not frozen to verify again; with none left nothing freezes', async () => {
     const { home, store } = world();
     const q = store.queues();

@@ -4,13 +4,14 @@
   "parent": "F-192",
   "title": "The review amount is told while reviews run, and an unreadable subscription is said",
   "goal": "On a busy day the owner hears of it that day, and nothing runs without any limit unseen",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The notice that a day passed its amount comes while reviews still run: what ended counts as used, what runs as what it really used so far. Today it waits until no reader is at work, and on a day without a pause it never comes. Test: test/review-starts.test.ts, committed failing first",
     "When the use of the subscription cannot be read, no new review starts for up to 30 minutes, then the owner is told in one line and the reviews go on slower, one at a time; today nothing limits the total in that state. Test: test/review-starts.test.ts, committed failing first",
     "What is left of the old stop goes: the translation in src/notice-italian.ts and row 62 of docs/design/telegram-notice-levels.md",
     "From the independent reading of nerv #3138 on 2026-12-30, after the owner's order that the day's amount stops no review (F-192-T19)",
-    "2026-12-30, seen on the running NERV: an account whose readings name the week alone counted as unread, so every review waited. Repaired in windowUse (src/window-hold.ts); a week at 90% still holds the queues; reviews stop at 100% of the week, as before. Test: test/window-hold.test.ts. Left to see: reviews start by themselves after the update"
+    "2026-12-30, seen on the running NERV: an account whose readings name the week alone counted as unread, so every review waited. Repaired in windowUse (src/window-hold.ts); a week at 90% still holds the queues; reviews stop at 100% of the week, as before. Test: test/window-hold.test.ts. Left to see: reviews start by themselves after the update",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it: after the update of 23:44 UTC eleven reviews started by themselves from 23:59 to 00:29 UTC, at most two at once, each with a verdict within two minutes, and none waits. While the use could not be read, on 2026-12-30, the owner was told once at 21:33 UTC and the reviews went on one at a time, at least 30 minutes apart. The old words are gone from src/notice-italian.ts and row 62 of docs/design/telegram-notice-levels.md says the new ones. That the notice of the amount comes while reviews run is proven by test/review-starts.test.ts. CI run 52858111726 (pull request #3197, the same tree as main 3f641ed) is green with every test and browser group. Closed."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,6 +28,10 @@
     {
       "date": "2026-12-30",
       "text": "Implemented on branch coding/job-f-192-t21-ac127566: the day's amount is told while reviews run (ended runs as used, running ones as used so far); an unreadable subscription starts none for 30 minutes, is then told in one line, and reviews go on one at a time, 10 minutes apart; the old stop's Italian line and row 62 text are gone. Tests in test/review-starts.test.ts. Nothing is left to check."
+    },
+    {
+      "date": "2026-12-31",
+      "text": "Verified on main after #3197 by a queue's job (#3217): items 1-3 by test/review-starts.test.ts and row 62 of docs/design/telegram-notice-levels.md; the week-alone repair by test/window-hold.test.ts:116. What it left to see, that reviews start by themselves after the update, was seen on the installed NERV the same day (acceptance), so the step is closed."
     }
   ],
   "validation": [
@@ -38,8 +43,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 h left",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. Closed 2026-12-31. No actual: the building time was not measured on this step.",
+    "reviewed": "2026-12-31",
     "agentHours": 0
   },
   "category": "code",
@@ -54,6 +59,10 @@
     {
       "pr": 3197,
       "note": "a reading of the week alone counts"
+    },
+    {
+      "pr": 3217,
+      "note": "opened by NERV from coding/f-192-t21-9eab8fc9"
     }
   ]
 }

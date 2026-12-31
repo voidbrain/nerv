@@ -14,10 +14,10 @@
     "F-254-T05"
   ],
   "resources": [
-    "src/**",
     "web/src/**",
     "web/public/**",
-    "test/**",
+    "test/offline-outbox.test.ts",
+    "test/offline-status.browser.mjs",
     "docs/work/records/F-254.md",
     "generated:backlog-views"
   ],
@@ -35,7 +35,8 @@
   ],
   "escalation": [
     "Any run of a real model or a cloud call needs the owner's yes first",
-    "A material scope or effort increase goes to the owner"
+    "A material scope or effort increase goes to the owner",
+    "Whole folder: web/src/** and web/public/**, because each view saves its data, and which views is found while building"
   ],
   "effort": {
     "size": "medium",

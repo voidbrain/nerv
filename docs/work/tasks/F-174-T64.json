@@ -4,12 +4,13 @@
   "parent": "F-174",
   "title": "Notice when a new agent version moves its shared service",
   "goal": "The guard of the terminals keeps closing the right places after an update of an agent",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The guard of F-174-T29 names the places of the shared services that Claude Code, Codex, OpenCode and agy had when they were read on 2026-12-23. When an installed program has another version, a check looks for the known names in it and starts nothing",
     "A name that is gone is said on the Coding page beside that agent's button, in English and Italian; the other terminals go on",
     "Tests with stand-in programs, failing first; no real agent is started",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: a browser test of the note beside the agent's button (web/src/terminals-panel.ts); only its service side is tested (test/f174-t64-agent-names.test.ts, 7 pass)."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, planned again. Missing: a browser test of the note beside the agent's button (web/src/terminals-panel.ts); only its service side is tested (test/f174-t64-agent-names.test.ts, 7 pass).",
+    "2026-12-31, read on main 3f641ed by somebody who did not build it: the missing browser test is there, test/agent-names.browser.mjs: the note stands beside that agent's button in English and Italian, the other agents have none and still open, axe clean, 390 px. The check of the program starts nothing (test/f174-t64-agent-names.test.ts, seven tests). The full run of #3158 is green, and so is CI run 52858111726 (pull request #3197, the same tree as main 3f641ed), with every test and browser group. Closed."
   ],
   "dependsOn": [
     "F-174-T12"
@@ -45,8 +46,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. What is left estimated 2026-12-30. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. What is left estimated 2026-12-30. Not a measurement. Closed 2026-12-31. No actual: the building time was not measured on this step.",
+    "reviewed": "2026-12-31",
     "agentHours": 0
   },
   "category": "code",

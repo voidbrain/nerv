@@ -12,6 +12,7 @@ import { estimateCommits, estimateState } from './estimate-state.ts';
 import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
 import { researchState } from './research-state.ts';
+import type { RolePurpose } from './role-purpose.ts';
 import { DUTIES, KEEPERS_SCHEDULE, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
 
 /** `off`: the owner has it switched off. `partly`: it did not read all it should. `stuck`: it started and has no end. `late`: it did not start in its time. */
@@ -36,6 +37,10 @@ export interface LastDone {
 export interface RoleTimes {
   roles: Record<string, LastDone>;
   duties: Record<string, LastDone>;
+  /** F-256-T51: whether each role that has a figure reaches its purpose, by its id (src/role-purpose.ts). */
+  purposes?: Record<string, RolePurpose>;
+  /** With them: the owner has not confirmed their limits. */
+  purposeLimits?: 'proposed';
   /** The places for coding jobs and reviews, and how many each takes now. */
   places?: PlacesView;
 }
@@ -80,7 +85,7 @@ interface ReadingRow {
 /** Read at night only: a day more before one that was not read is late. */
 const NIGHTLY = new Set<string>(DUTIES.filter((d) => d.look === 'nightly').map((d) => d.id));
 
-const hasTable = (db: DatabaseSync, table: string) =>
+export const hasTable = (db: DatabaseSync, table: string) =>
   db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
 
 /** The commits the readings name, for `RunFacts.commit`. */
@@ -136,7 +141,10 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits 
   const look = (kind: string | null, project: string | null, within?: number): LastDone => {
     const rows = readings.filter((r) => (!kind || r.kind === kind) && (!project || r.project === project));
     if (!rows.length) return NONE;
-    const names = [...new Set([...(project ? [] : projects), ...rows.map((r) => r.project)])];
+    // A duty of some projects only is not short of the others.
+    const only = DUTIES.find((d) => d.id === kind)?.only;
+    const asked = project ? [] : projects.filter((p) => !only || only.includes(p));
+    const names = [...new Set([...asked, ...rows.map((r) => r.project)])];
     const newest = names.flatMap((name) => {
       const good = rows.filter((r) => r.project === name && real(r)).map((r) => r.at);
       return good.length ? [good.sort().at(-1)!] : [];

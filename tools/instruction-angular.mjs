@@ -194,6 +194,52 @@ export function bareLengths(text, component = text) {
   return [...text.matchAll(re)].filter(([, , , e]) => number(e)).map(([, name]) => name);
 }
 
+/** Where the app's routes stand: pageCheck.routesIn, else app.routes.ts. `app`: a file that starts an app, or gives it
+ * its routes, wherever it is; `why`: nobody can say what its routes are, and no count of them is 0. */
+function routesOf(here) {
+  const named = [here.stamp.pageCheck?.routesIn ?? []].flat().filter((f) => typeof f === 'string');
+  const gone = named.filter((f) => !here.files.includes(f));
+  const files = named.length
+    ? named.filter((f) => here.files.includes(f))
+    : scripts(here).filter((f) => /(?:^|\/)app\.routes\.ts$/.test(f));
+  if (files.length || here.template) return { files, gone, why: '' };
+  const code = here.files.filter(
+    (f) =>
+      /\.ts$/.test(f) &&
+      !/\.(?:spec|test|e2e)\.ts$|\.d\.ts$|(?:^|\/)(?:e2e|node_modules)\//.test(f),
+  );
+  const app = code.find((f) =>
+    /\b(?:bootstrapApplication|bootstrapModule|provideRouter|RouterModule\.forRoot)\(/.test(
+      bare(here.read(f)),
+    ),
+  );
+  if (!app) return { files, gone, why: '' };
+  const onePage = !code.some((f) => /['"]@angular\/router['"]/.test(here.read(f)));
+  const why = onePage
+    ? ''
+    : 'no routes file is found, so no page was looked at: name it in pageCheck.routesIn (.harness.json), together with the page check';
+  return { files, gone, app, onePage, why };
+}
+const runsPageCheck = (here) =>
+  here.files.some(
+    (f) => /\.[cm]?[jt]s$/.test(f) && !/^tools\//.test(f) && /\bpage-check\.mjs/.test(here.read(f)),
+  );
+/** The browser tests that look with axe. */
+const axeTests = (here) => {
+  const app = source(here);
+  return here.files.filter(
+    (f) =>
+      /\.[cm]?[jt]s$/.test(f) &&
+      !app.includes(f) &&
+      !/^tools\//.test(f) &&
+      /\baxe\b/i.test(here.read(f)),
+  );
+};
+const NO_PAGES = 'no "pageCheck" in .harness.json: no check looks at the pages';
+const NO_RUN = 'no browser test runs tools/page-check.mjs';
+const NO_AXE = 'no browser test tagged @axe looks at the main routes';
+
+// `idle`: why a rule looks at nothing in this project yet, or ''. check:rules lets only such a check be called open.
 export const ANGULAR = [
   {
     name: 'template-forms',
@@ -278,19 +324,14 @@ export const ANGULAR = [
     name: 'axe-per-route',
     asks: ['2161e7b4'],
     counted: true,
+    idle: (here) =>
+      routesOf(here).why || (/@axe\b/.test(axeTests(here).map(here.read).join('\n')) ? '' : NO_AXE),
     find: (here) => {
-      const routed = scripts(here).filter((f) => /(?:^|\/)app\.routes\.ts$/.test(f));
+      const { files: routed } = routesOf(here); // none found: routes-read says so
       if (!routed.length) return [];
-      const tests = here.files.filter(
-        (f) =>
-          /\.[cm]?[jt]s$/.test(f) &&
-          !source(here).includes(f) &&
-          !/^tools\//.test(f) &&
-          /\baxe\b/i.test(here.read(f)),
-      );
+      const tests = axeTests(here);
       const said = tests.map(here.read).join('\n');
-      if (!/@axe\b/.test(said))
-        return [[routed[0], 'no browser test tagged @axe looks at the main routes']];
+      if (!/@axe\b/.test(said)) return [[routed[0], NO_AXE]];
       const out = [];
       if (here.files.includes('tools/axe-routes.mjs') && !/axe-routes\.mjs/.test(said))
         out.push([tests[0], 'the axe pass does not use tools/axe-routes.mjs']);
@@ -304,22 +345,61 @@ export const ANGULAR = [
     },
   },
   {
-    name: 'pages-checked',
-    asks: ['1e2fe08b', '88380c10'],
+    // F-173-T93: a rule of its own, so that --write takes in what stands and the counts of the two others stay
+    name: 'routes-read',
+    asks: [],
     counted: true,
     find: (here) => {
-      const routed = scripts(here).filter((f) => /(?:^|\/)app\.routes\.ts$/.test(f));
-      if (!routed.length) return [];
+      const { files, gone, app, onePage, why } = routesOf(here);
+      const out = gone.map((f) => [
+        '.harness.json',
+        `pageCheck.routesIn: ${f} is not in this project`,
+      ]);
+      if (why && !gone.length) out.push([app, why]);
+      const opens = [here.stamp.pageCheck?.routes ?? []].flat().includes('/');
+      if (onePage && !(opens && runsPageCheck(here)))
+        out.push([
+          app,
+          'an app of one page, and the page check does not open it (pageCheck.routes: "/")',
+        ]);
+      if (!files.length) return out;
+      const ts = parser(here);
+      if (!ts)
+        return process.env.GITHUB_ACTIONS && /"typescript"/.test(here.read('package.json'))
+          ? [...out, NO_PARSER]
+          : out.length
+            ? out
+            : null;
+      const exists = (f) => here.files.includes(f);
+      for (const f of files) {
+        const unread = [],
+          lists = [];
+        routePaths(ts, f, here.read, exists, { unread, lists });
+        if (!lists.length) out.push([f, 'it holds no list of routes: name the file that does']);
+        for (const u of unread)
+          out.push([
+            u.file,
+            `line ${u.line}: ${u.text} is no route written out, so its pages are not compared: write its path here`,
+          ]);
+      }
+      return out;
+    },
+  },
+  {
+    name: 'pages-checked',
+    asks: ['1e2fe08b', 'fbe08f56'],
+    counted: true,
+    idle: (here) =>
+      routesOf(here).why || (here.stamp.pageCheck ? (runsPageCheck(here) ? '' : NO_RUN) : NO_PAGES),
+    find: (here) => {
+      const { files: routed } = routesOf(here); // none found: routes-read says so
       const pages = here.stamp.pageCheck;
-      if (!pages)
-        return [[routed[0], 'no "pageCheck" in .harness.json: no check looks at the pages']];
+      if (!routed.length) return [];
+      if (!pages) return [[routed[0], NO_PAGES]];
       const wrong = settingsProblems(pages);
       if (wrong.length) return wrong.map((w) => ['.harness.json', w]);
       const out = [];
-      const runs = (f) =>
-        /\.[cm]?[jt]s$/.test(f) && !/^tools\//.test(f) && /\bpage-check\.mjs/.test(here.read(f));
-      if (!here.files.some(runs))
-        out.push([routed[0], 'no browser test runs tools/page-check.mjs']);
+      if (!runsPageCheck(here)) out.push([routed[0], NO_RUN]);
       const ts = parser(here);
       if (!ts)
         if (process.env.GITHUB_ACTIONS && /"typescript"/.test(here.read('package.json')))

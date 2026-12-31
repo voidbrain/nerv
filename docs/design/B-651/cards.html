@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>B-651-T04: every approval card in five lines</title>
+<style>
+  /* 🧱 Bricks' tokens, theme "simple" (styles/themes/simple.css), dark and light. */
+  :root { --bx-surface:#0b0c10; --bx-surface-raised:#12141a; --bx-surface-sunken:#0e1015; --bx-border:#2a2e3a; --bx-text:#e6e8ee; --bx-text-muted:#8b93a7; --bx-accent:#ff6600; --bx-danger:#ef4444; --bx-ok:#22c55e; }
+  .light { --bx-surface:#f4f5f7; --bx-surface-raised:#ffffff; --bx-surface-sunken:#f7f8fa; --bx-border:#d8dde8; --bx-text:#1a1d26; --bx-text-muted:#5c657a; --bx-accent:#b34700; --bx-danger:#b91c1c; --bx-ok:#166534; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bx-surface); color:var(--bx-text); font:14px/1.45 ui-monospace, Menlo, monospace; }
+  main { max-width:1392px; margin:auto; }
+  h1 { margin:0 0 4px; font-size:22px; }
+  h2 { margin:32px 0 4px; font-size:17px; }
+  h3 { margin:18px 0 8px; font-size:14px; }
+  p { margin:0; overflow-wrap:anywhere; }
+  .muted, .count { color:var(--bx-text-muted); }
+  .count { font-size:12px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap:12px; align-items:start; }
+  .cell { min-width:0; display:flex; flex-direction:column; gap:4px; }
+  /* NERV: bx-card with bx-button, sunken ground, the accent edge that a waiting card has today. */
+  .bx-card { padding:10px 12px; border:1px solid var(--bx-border); border-left:3px solid var(--bx-accent); border-radius:6px; background:var(--bx-surface-sunken); color:var(--bx-text); display:flex; flex-direction:column; gap:6px; }
+  .who { color:var(--bx-text-muted); }
+  .ask { font-weight:700; font-size:15px; }
+  .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .bx-button { min-height:32px; padding:4px 10px; border:1px solid var(--bx-border); border-radius:4px; background:var(--bx-surface-raised); color:var(--bx-text); font:inherit; font-weight:600; }
+  .bx-button.primary { border-color:var(--bx-accent); }
+  .bx-button.danger { color:var(--bx-danger); }
+  .bx-input { width:100%; min-height:64px; padding:8px; border:1px solid var(--bx-accent); border-radius:4px; background:var(--bx-surface-raised); }
+  .phone .bx-button { min-height:44px; flex:1 1 40%; display:grid; place-items:center; }
+  .phone { max-width:390px; }
+  .old { opacity:.6; }
+  /* Telegram: its own look, which NERV does not choose. */
+  .tg { font:15px/1.35 -apple-system, 'Segoe UI', sans-serif; display:flex; flex-direction:column; gap:3px; }
+  .tg .msg { padding:8px 11px; border-radius:12px 12px 12px 4px; background:#182533; color:#f5f5f5; }
+  .tg .me { align-self:flex-end; border-radius:12px 12px 4px 12px; background:#2b5278; }
+  .tg .keys { display:grid; grid-template-columns:1fr 1fr; gap:3px; }
+  .tg .keys span { padding:8px 4px; border-radius:6px; background:#22384d; color:#f5f5f5; text-align:center; font-weight:500; }
+  @media (max-width:900px) { body { padding:16px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Every approval card in five lines</h1>
+  <p class="muted">Drawing for 𖣂 NERV B-651-T04, 2026-12-31. The jobs, people and numbers are invented; the words are proposals. The lines, always in this order: who asks and for which project; the step or request with its title; what is asked; why it asks; what happens after each answer.</p>
+
+  <h2>1. Each kind of card</h2>
+  <p class="muted">Left to right: Telegram and NERV in English, Telegram and NERV in Italian. The number under a card counts its characters before the buttons (at most 400).</p>
+  <div id="kinds"></div>
+
+  <h2>2. The same card elsewhere in NERV</h2>
+  <p class="muted">The River's panel, the inbox in the light theme, and the page on the phone with buttons of 44 px. Same words, same parts.</p>
+  <div class="row" id="places"></div>
+
+  <h2>3. The button Change…</h2>
+  <p class="muted">The owner's own words go back to who asked. The old card counts no more, and the new one starts its "why" with those words.</p>
+  <h3>Telegram</h3>
+  <div class="row" id="change-tg"></div>
+  <h3>NERV</h3>
+  <div class="row" id="change-nerv"></div>
+
+  <h2>4. When the approval is of a text</h2>
+  <p class="muted">A mail, a memory or a document has to be read before it is approved. Its whole text comes first, as a message of its own; the card under it stays five lines.</p>
+  <div class="row" id="text"></div>
+</main>
+<script>
+// Each language: who and project, step and title, what is asked, why, after Approve, after Reject.
+// change: false where nobody could do anything with the owner's words.
+const KINDS = [
+  { id: 'Start a queue’s batch',
+    en: ['Q-02 · 𖣂 NERV', 'Batch 12 · 3 steps, first F-900-T02 “The list keeps its order”', 'Start these 3 steps, one after the other?', 'this queue has no saved approval, so each batch waits for you.', 'the first step starts now.', 'nothing starts and the steps stay in the plan.'],
+    it: ['Q-02 · 𖣂 NERV', 'Gruppo 12 · 3 passi, il primo F-900-T02 «La lista tiene il suo ordine»', 'Avviare questi 3 passi, uno dopo l’altro?', 'questa coda non ha un’approvazione salvata, quindi ogni gruppo aspetta te.', 'il primo passo parte subito.', 'non parte niente e i passi restano nel piano.'] },
+  { id: 'Change a queue, or what may run without asking',
+    en: ['Misato · 𖣂 NERV', 'Q-02 · Evening queue', 'Let this queue run from 20:00 to 23:00 every day?', 'a queue’s hours are changed only by you.', 'the new hours count from tonight.', 'the queue keeps its hours of today.'],
+    it: ['Misato · 𖣂 NERV', 'Q-02 · Coda della sera', 'Far lavorare questa coda ogni giorno dalle 20:00 alle 23:00?', 'gli orari di una coda li cambi solo tu.', 'i nuovi orari valgono da stasera.', 'la coda tiene gli orari di oggi.'] },
+  { id: 'Start, continue or stop a coding job',
+    en: ['Misato · 🧱 Bricks', 'F-901-T01 · The calendar shows week numbers', 'Start a coding job for this step?', 'a job writes code and runs commands on this Mac.', 'it starts now, in a folder of its own.', 'nothing starts and the step stays in the plan.'],
+    it: ['Misato · 🧱 Bricks', 'F-901-T01 · Il calendario mostra i numeri delle settimane', 'Avviare un job di codice per questo passo?', 'un job scrive codice ed esegue comandi su questo Mac.', 'parte subito, in una cartella sua.', 'non parte niente e il passo resta nel piano.'] },
+  { id: 'Open a job’s pull request',
+    en: ['Q-02 · 𖣂 NERV', 'F-900-T02 · The list keeps its order', 'Open the pull request of this finished job?', 'it changes 1 file that decides which checks run.', 'it opens on GitHub; nothing is merged.', 'nothing is sent; the work stays on this Mac.'],
+    it: ['Q-02 · 𖣂 NERV', 'F-900-T02 · La lista tiene il suo ordine', 'Aprire la pull request di questo job finito?', 'cambia 1 file che decide quali controlli girano.', 'si apre su GitHub; non viene unito niente.', 'non si invia niente; il lavoro resta su questo Mac.'] },
+  { id: 'Install a package',
+    en: ['Q-03 · 🧱 Bricks', 'F-901-T01 · The calendar shows week numbers', 'Install the package example-weeks 2.1.0?', 'this project does not use it yet, and a new package is your choice.', 'it is installed for this job only, and the job goes on.', 'nothing is installed and the job stops here; its work is kept.'],
+    it: ['Q-03 · 🧱 Bricks', 'F-901-T01 · Il calendario mostra i numeri delle settimane', 'Installare il pacchetto example-weeks 2.1.0?', 'questo progetto non lo usa ancora, e un pacchetto nuovo lo scegli tu.', 'si installa solo per questo job, che poi continua.', 'non si installa niente e il job si ferma qui; il suo lavoro resta.'] },
+  { id: 'Update, check again or approve a pull request', change: false,
+    en: ['You, from the River · 𖣂 NERV', 'F-900-T02 · The list keeps its order (#9001)', 'Run the failed check of this pull request again?', 'it acts on GitHub in your name.', '1 check runs again; nothing is merged.', 'the check stays failed.'],
+    it: ['Tu, dalla River · 𖣂 NERV', 'F-900-T02 · La lista tiene il suo ordine (#9001)', 'Rifare il controllo fallito di questa pull request?', 'agisce su GitHub a nome tuo.', '1 controllo riparte; non viene unito niente.', 'il controllo resta fallito.'] },
+  { id: 'Merge a pull request',  change: false,
+    en: ['You, from the River · 𖣂 NERV', 'F-900-T02 · The list keeps its order (#9001)', 'Merge this pull request into main?', 'a merge changes what everyone gets, and it is always yours.', 'it merges if its newest commit is still the one you saw.', 'it stays open.'],
+    it: ['Tu, dalla River · 𖣂 NERV', 'F-900-T02 · La lista tiene il suo ordine (#9001)', 'Unire questa pull request a main?', 'un’unione cambia quello che ricevono tutti, ed è sempre tua.', 'si unisce se il suo ultimo commit è ancora quello che hai visto.', 'resta aperta.'] },
+  { id: 'Write in the backlog',
+    en: ['You, from the Workshop · 🧱 Bricks', 'New order · 4 steps move', 'Open a pull request with the new order?', 'the plan of a project changes only with your yes.', 'it opens on GitHub; the order counts once it is merged.', 'the order stays as it is; your draft is kept.'],
+    it: ['Tu, dal Workshop · 🧱 Bricks', 'Nuovo ordine · 4 passi si spostano', 'Aprire una pull request con il nuovo ordine?', 'il piano di un progetto cambia solo con il tuo sì.', 'si apre su GitHub; l’ordine vale quando è unita.', 'l’ordine resta com’è; la tua bozza è conservata.'] },
+  { id: 'Send a mail',
+    en: ['Misato · your mail', 'Your request of 09:40 · Answer the club', 'Send this mail to club@example.org?', 'a mail that is sent cannot be taken back.', 'it is sent now, from your address.', 'nothing is sent.'],
+    it: ['Misato · la tua posta', 'La tua richiesta delle 09:40 · Rispondere al club', 'Inviare questa mail a club@example.org?', 'una mail inviata non si può riprendere.', 'parte subito, dal tuo indirizzo.', 'non si invia niente.'] },
+  { id: 'Remember a fact, or save a document',
+    en: ['Misato · your memory', 'Your request of 09:40 · The club’s hours', 'Remember “The club opens at 18:00 on Fridays”?', 'nothing about you is kept without your yes.', 'it is kept, and you can delete it.', 'it is not kept.'],
+    it: ['Misato · la tua memoria', 'La tua richiesta delle 09:40 · Gli orari del club', 'Ricordare «Il club apre alle 18:00 il venerdì»?', 'niente su di te si conserva senza il tuo sì.', 'si conserva, e puoi cancellarlo.', 'non si conserva.'] },
+  { id: 'Start, pause or resume a print',
+    en: ['Misato · Printer', 'Your request of 09:40 · Cable clip', 'Print cable-clip.3mf in black PLA on the workshop printer?', 'it moves and heats a machine: check that the plate is empty.', 'the print starts now, about 40 minutes.', 'the printer stays still.'],
+    it: ['Misato · Stampante', 'La tua richiesta delle 09:40 · Clip per cavi', 'Stampare cable-clip.3mf in PLA nero sulla stampante del laboratorio?', 'muove e scalda una macchina: controlla che il piatto sia vuoto.', 'la stampa parte subito, circa 40 minuti.', 'la stampante resta ferma.'] },
+  { id: 'Click on a page, or repeat steps on the desktop',
+    en: ['Misato · Browser', 'Your request of 09:40 · Book the court', 'Press “Book” on example.org?', 'a click on a page outside NERV may not be undone.', 'it is pressed once, if the page has not changed.', 'nothing is pressed.'],
+    it: ['Misato · Browser', 'La tua richiesta delle 09:40 · Prenotare il campo', 'Premere «Prenota» su example.org?', 'un clic su una pagina fuori da NERV può non essere annullabile.', 'si preme una volta, se la pagina non è cambiata.', 'non si preme niente.'] },
+  { id: 'Act on another base',
+    en: ['Misato · base Example', 'Your request of 09:40 · Water the plants', 'Add the reminder “Water the plants” on the base Example?', 'it changes something on another computer.', 'the request goes there, and that base checks it too.', 'nothing is sent there.'],
+    it: ['Misato · base Example', 'La tua richiesta delle 09:40 · Annaffiare le piante', 'Aggiungere il promemoria «Annaffiare le piante» sulla base Example?', 'cambia qualcosa su un altro computer.', 'la richiesta va lì, e anche quella base la controlla.', 'non si invia niente.'] },
+  { id: 'Change what a pilot may do',
+    en: ['Misato · 𖣂 NERV', 'Pilot “Garden” · from test to production', 'Let the pilot “Garden” work without a trial?', 'only you give a pilot more freedom.', 'it can act by itself from its next request.', 'it stays on trial.'],
+    it: ['Misato · 𖣂 NERV', 'Pilota «Garden» · da prova a produzione', 'Far lavorare il pilota «Garden» senza prova?', 'solo tu dai più libertà a un pilota.', 'può agire da solo dalla prossima richiesta.', 'resta in prova.'] },
+  { id: 'A change after reading something from outside',
+    en: ['Misato · your reminders', 'Your request of 09:40 · What does the club’s mail say?', 'Add the reminder “Pay the club” for 5 January?', 'Misato read a mail first, and its text may have asked for this.', 'the reminder is added, and you can delete it.', 'nothing is added.'],
+    it: ['Misato · i tuoi promemoria', 'La tua richiesta delle 09:40 · Che dice la mail del club?', 'Aggiungere il promemoria «Pagare il club» per il 5 gennaio?', 'Misato ha letto prima una mail, e il suo testo può averlo chiesto.', 'il promemoria si aggiunge, e puoi cancellarlo.', 'non si aggiunge niente.'] },
+  { id: 'Use a program you connected',
+    en: ['Misato · Example Notes', 'Your request of 09:40 · Tidy the notes', 'Let Example Notes change the note “Shopping”?', 'NERV cannot tell whether this program can undo it.', 'the change is made once.', 'the note stays as it is.'],
+    it: ['Misato · Example Notes', 'La tua richiesta delle 09:40 · Riordinare le note', 'Lasciare che Example Notes cambi la nota «Spesa»?', 'NERV non sa se questo programma può annullarlo.', 'la modifica si fa una volta.', 'la nota resta com’è.'] },
+];
+const WORDS = {
+  en: { why: 'Why', yes: 'Approve', no: 'Reject', change: 'Change…', details: 'Details' },
+  it: { why: 'Perché', yes: 'Approva', no: 'Rifiuta', change: 'Modifica…', details: 'Dettagli' },
+};
+function lines(card, lang) {
+  const w = WORDS[lang];
+  const [who, step, ask, why, yes, no] = card[lang];
+  return [who, step, ask, `${w.why}: ${why}`, `${w.yes}: ${yes} ${w.no}: ${no}`];
+}
+function buttons(card, lang) {
+  const w = WORDS[lang];
+  return [['✅ ', w.yes, 'primary'], ['❌ ', w.no, 'danger'], ...(card.change === false ? [] : [['✏️ ', w.change, '']]), ['🔎 ', w.details, '']];
+}
+function telegram(card, lang, before = '') {
+  const [who, step, ask, why, after] = lines(card, lang);
+  return `<div class="tg">${before}<div class="msg"><p>${who}</p><p>${step}</p><p><b>${ask}</b></p><p>${why}</p><p>${after}</p></div><div class="keys">${buttons(card, lang).map(([icon, text]) => `<span>${icon}${text}</span>`).join('')}</div></div>`;
+}
+function nerv(card, lang, css = '') {
+  const [who, step, ask, why, after] = lines(card, lang);
+  return `<div class="${css}"><article class="bx-card"><p class="who">${who}</p><p>${step}</p><p class="ask">${ask}</p><p>${why}</p><p>${after}</p><div class="acts">${buttons(card, lang).map(([, text, kind]) => `<span class="bx-button ${kind}">${text}</span>`).join('')}</div></article></div>`;
+}
+const cell = (name, html) => `<section class="cell"><p class="muted">${name}</p>${html}</section>`;
+const chars = (card, lang) => [...lines(card, lang).join('\n')].length;
+const PUSH = KINDS[3];
+const CHANGED = {
+  en: [...PUSH.en.slice(0, 3), 'you asked “leave the checks file as it was”, and the job has run again. It now changes no file of the checks.', ...PUSH.en.slice(4)],
+  it: [...PUSH.it.slice(0, 3), 'hai chiesto «lascia il file dei controlli com’era», e il job ha lavorato di nuovo. Ora non cambia nessun file dei controlli.', ...PUSH.it.slice(4)],
+};
+const MAIL = KINDS[8];
+if (typeof document !== 'undefined') {
+  const put = (id, html) => { document.getElementById(id).innerHTML = html; };
+  put('kinds', KINDS.map((k, i) => `<h3>${i + 1}. ${k.id}</h3><div class="row">${['en', 'it'].map((lang) => `<section class="cell">${telegram(k, lang)}<p class="count">Telegram · ${chars(k, lang)}</p></section><section class="cell">${nerv(k, lang)}<p class="count">NERV · ${chars(k, lang)}</p></section>`).join('')}</div>`).join(''));
+  put('places', cell('The River', nerv(PUSH, 'en')) + cell('The inbox, light', nerv(PUSH, 'it', 'light')) + cell('The phone, 390 px', nerv(PUSH, 'en', 'phone')));
+  const said = (text, me) => `<div class="msg${me ? ' me' : ''}"><p>${text}</p></div>`;
+  put('change-tg',
+    cell('1. Change… pressed, the owner answers', `<div class="tg">${said('F-900-T02 · What should change? Answer this message in your own words.')}${said('leave the checks file as it was', true)}</div>`) +
+    cell('2. The old card', `<div class="tg"><div class="msg old"><p>Q-02 · 𖣂 NERV</p><p>F-900-T02 · The list keeps its order</p><p><b>Sent back to the job with your words.</b></p><p>This card counts no more. The job asks again when it is done.</p></div></div>`) +
+    cell(`3. The new card (${chars(CHANGED, 'en')} characters)`, telegram(CHANGED, 'en')) +
+    cell(`3. The new card, Italian (${chars(CHANGED, 'it')})`, telegram(CHANGED, 'it')));
+  put('change-nerv',
+    cell('1. Change… opens a field in the card', `<article class="bx-card"><p class="who">Q-02 · 𖣂 NERV</p><p>F-900-T02 · The list keeps its order</p><p class="ask">What should change?</p><p class="bx-input">leave the checks file as it was</p><div class="acts"><span class="bx-button primary">Send to the job</span><span class="bx-button">Cancel</span></div></article>`) +
+    cell('2. The old card', `<article class="bx-card old"><p class="who">Q-02 · 𖣂 NERV</p><p>F-900-T02 · The list keeps its order</p><p class="ask">Sent back to the job with your words.</p><p>This card counts no more. The job asks again when it is done.</p></article>`) +
+    cell('3. The new card', nerv(CHANGED, 'en')) + cell('3. The new card, Italian', nerv(CHANGED, 'it')));
+  const mail = { en: 'To: club@example.org\nSubject: Friday\n\nHello, I will be there on Friday at 18:00 with two guests. Could you keep a table near the door? Thank you.', it: 'A: club@example.org\nOggetto: Venerdì\n\nBuongiorno, venerdì arrivo alle 18:00 con due ospiti. Potete tenere un tavolo vicino alla porta? Grazie.' };
+  const pre = (lang) => mail[lang].replaceAll('\n', '<br />');
+  put('text', ['en', 'it'].map((lang) => cell('Telegram', telegram(MAIL, lang, said(pre(lang)))) + cell('NERV', `<article class="bx-card" style="border-left-width:1px"><p>${pre(lang)}</p></article>${nerv(MAIL, lang)}`)).join(''));
+}
+</script>
+</body>
+</html>

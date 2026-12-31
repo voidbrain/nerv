@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-651-T11",
+  "parent": "B-651",
+  "title": "A repair can raise a package that only another package brings in",
+  "goal": "A security repair of a package no project names itself ends with the package raised",
+  "status": "planned",
+  "acceptance": [
+    "Seen on 2026-12-30 and again on 2026-12-31 with the real projects: the keepers' repairs ask for hono and minimatch, which no package.json names; another package brings them in. NERV would add them as a new dependency, the lockfile then moves an entry that was there, and the install is refused. Since B-651-T01 that is said before a card is sent, but the repair still does not happen",
+    "A package that is only in the lockfile is raised in its place, package.json as it was, only inside the range of the package that brings it in; the card says which version it replaces and who brings it in. What it brings itself is B-651-T06",
+    "Outside that range nothing is forced: the job gets the reason, and an open pull request of Dependabot is named (B-651-T03)",
+    "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
+    "Failing tests first, committed first, with invented packages: one raised inside its range, one outside it, one that two packages bring in at two versions"
+  ],
+  "dependsOn": [
+    "B-651-T01",
+    "B-651-T06"
+  ],
+  "resources": [
+    "src/package-install.ts",
+    "src/package-upgrade.ts",
+    "test/package-look.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

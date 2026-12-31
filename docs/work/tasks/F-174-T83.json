@@ -4,17 +4,24 @@
   "parent": "F-174",
   "title": "The Files window shows NERV's installed folder, read-only, in a place of its own",
   "goal": "The owner reads NERV's installed files in the Files window, and nothing there can be changed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Moved word for word from F-174-T13 on 2026-12-27: \"Open question to the owner, 2026-12-24: this step said ~/.nerv-app is shown read-only, docs/decisions/coding-remote-hosts.md that the denied folders never are. Until the answer it is not shown. Proposal: its own read-only place, never reached through \"Open folder\"\"",
     "The answer and its date are written in docs/decisions/coding-remote-hosts.md. A yes adds a step that builds it, with a failing test first and a security review; a no leaves the folder not shown, as src/files.ts does now",
     "2026-12-30, the owner in chat: \"groups 1 and 2 ok\" (question 18 of docs/acceptance/owner-list-2026-12-30.md, recommended: yes). The page called that group \"safe, and cheap to undo\" and did not say that this one loosens a protection: NERV's installed program, hidden in the Files window today, can be read there; nothing in it can be changed. Found by the reviewer of #3115. So he is asked once more, by name, and nothing starts on this yes before that answer",
     "F-174 has no free step number, so after a yes this step itself becomes the one that builds it (about 1.5 h): failing test first, that its own place lists and opens ~/.nerv-app and nothing beside it, that \"Open folder\", an upload, a drag, a job and an agent's message cannot reach it or write there, that links are followed nowhere and that what src/files.ts hides elsewhere stays hidden; then a security review in a fresh context",
-    "2026-12-30, confirmed by name: the three were named to the owner in chat, each with what it loosens, and he answered \"ok\" (2026-12-30). So this step now builds it, as the line above says. It is switched on only after the security review in a fresh context"
+    "2026-12-30, confirmed by name: the three were named to the owner in chat, each with what it loosens, and he answered \"ok\" (2026-12-30). So this step now builds it, as the line above says. It is switched on only after the security review in a fresh context",
+    "2026-12-31, after a reading, failing tests first (test/files-install.test.ts): the installed folder's place keeps the data folder closed",
+    "2026-12-31, not closed: installed with 63575fd. The files answer only a signed-in page or a paired phone, so a read-only look with the service's own token is refused, as it should be. The eight tests of its own place passed in CI run 52874515375 (#3210). NERV's own security review of #3210 ended without a result. Still to be seen: the place in the Files window, by somebody signed in, and the outcome of a security review in a fresh context, written here.",
+    "2026-12-31, security review in a fresh context of main 63575fd: approved. Nothing beside the installed folder is read (other ways of writing a path, links, second names, 3,000 looks during a swap), nothing is written, and a sign-in is asked for. It came after the change was installed, not before as asked above. Repaired from it, failing tests first (test/files-install.test.ts): \"open a terminal here\" opened one in a folder of the same name in the home folder, and is not offered there now; hidden settings, a second name of a file and a token in a text are tested too",
+    "To see: the Files window on the installed NERV shows the place, opens a file in it and offers no terminal there"
   ],
   "dependsOn": [],
   "resources": [
-    "docs/decisions/coding-remote-hosts.md"
+    "docs/decisions/coding-remote-hosts.md",
+    "src/files-view.ts",
+    "test/files-install.test.ts",
+    "web/src/files-window.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -27,6 +34,10 @@
       "pr": 3115,
       "train": 3133,
       "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Built on branch coding/f-174-t83-eeb23e7c (about 0.3 h left, the review). src/files.ts: INSTALL_PLACE 'nerv-app' (FileRoots.install, set in src/cli.ts) lists and reads ~/.nerv-app read-only, through no link, with keys, .git, .env and hidden names left out. Only listFolder and readShownFile take it, so locate (terminals, Open folder, agents), shownFile, filesOfProject, pictures, saves and uploads refuse it. Tests: test/files-install.test.ts, committed failing first. Left: the security review in a fresh context, before this is merged and switched on."
     }
   ],
   "validation": [
@@ -39,8 +50,8 @@
     "size": "small",
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -51,6 +62,22 @@
     {
       "pr": 3115,
       "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3190,
+      "note": "opened by NERV from coding/f-174-t83-eeb23e7c"
+    },
+    {
+      "pr": 3210,
+      "note": "joined, mended after the reading"
+    },
+    {
+      "pr": 3226,
+      "note": "what is still to be seen"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
     }
   ],
   "areas": [

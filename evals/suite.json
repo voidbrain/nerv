@@ -357,6 +357,7 @@
         "test/doctor-run.browser.mjs",
         "test/files-window.browser.mjs",
         "test/live-index.browser.mjs",
+        "test/shown-states.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/push-opened-app.browser.mjs",
         "test/combobox-popover.browser.mjs",
@@ -695,6 +696,7 @@
     {
       "id": "browser-workshop-s",
       "files": [
+        "test/terminals-rejoin.browser.mjs",
         "test/coding-screens.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
         "test/apps-page.browser.mjs"
@@ -704,7 +706,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 12
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-t",
@@ -837,19 +839,19 @@
     {
       "id": "browser-workshop-af",
       "files": [
-        "test/terminals-rejoin.browser.mjs",
         "test/git-window.browser.mjs",
         "test/git-history.browser.mjs",
         "test/one-header.browser.mjs",
         "test/model-route.browser.mjs",
-        "test/workshop-river-dock.browser.mjs"
+        "test/workshop-river-dock.browser.mjs",
+        "test/workshop-river-draft.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 13
+      "minimumTests": 11
     },
     {
       "id": "browser-workshop-ag",

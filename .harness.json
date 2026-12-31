@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "18.4.0",
+  "version": "18.5.0",
   "stacks": [
     "core",
     "angular"
@@ -111,7 +111,12 @@
     "tools/instruction-angular.mjs": "angular/tools/instruction-angular.mjs",
     "tools/page-check.mjs": "angular/tools/page-check.mjs",
     "tools/page-probes.mjs": "angular/tools/page-probes.mjs",
-    "tools/page-settings.mjs": "angular/tools/page-settings.mjs"
+    "tools/page-settings.mjs": "angular/tools/page-settings.mjs",
+    "tools/instruction-code.mjs": "core/tools/instruction-code.mjs",
+    "tools/instruction-tests.mjs": "core/tools/instruction-tests.mjs",
+    "tools/job-folder.mjs": "core/tools/job-folder.mjs",
+    "tools/repair-lines.mjs": "core/tools/repair-lines.mjs",
+    "docs/agents/repairs.md": "core/docs/agents/repairs.md"
   },
   "forked": {
     "tools/check-pr-record.mjs": {
@@ -870,9 +875,9 @@
       ]
     ],
     "uiReconciled": {
-      "version": "18.4.0",
-      "total": 1276,
-      "previous": 1286
+      "version": "18.5.0",
+      "total": 1268,
+      "previous": 1276
     },
     "tokenFiles": [
       "src/dashboard-theme.ts"

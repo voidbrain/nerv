@@ -1,5 +1,5 @@
 {
-  "version": "18.4.0",
+  "version": "18.5.0",
   "open": 0,
   "safety": [
     "ee0e8b53",
@@ -195,13 +195,6 @@
       "by": "text",
       "why": "Introductory explanation of the procedure discovery index's role and its relationship to AGENTS.md and authoritative procedures."
     },
-    "12706376": {
-      "rule": "4. Choose the supported state using the lifecycle legend. Implemented means requ",
-      "by": "check",
-      "check": "tools/check-instructions.mjs",
-      "rest": "whether the state is the one that the evidence supports",
-      "who": "the agent that does the work, and the reviewer after it"
-    },
     "18348359": {
       "rule": "For each material choice record:",
       "by": "text",
@@ -277,7 +270,14 @@
       "by": "text",
       "why": "Page intro and reading trigger stating when to consult estimates.md."
     },
-    "88380c10": {
+    "5fe3b82e": {
+      "rule": "4. Choose the supported state using the lifecycle legend. Implemented means requ",
+      "by": "check",
+      "check": "tools/check-instructions.mjs",
+      "rest": "whether the state is the one that the evidence supports",
+      "who": "the agent that does the work, and the reviewer after it"
+    },
+    "fbe08f56": {
       "rule": "The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules`",
       "by": "check",
       "check": "tools/check-instructions.mjs"
@@ -928,12 +928,12 @@
       "by": "check",
       "check": "tools/mcp.mjs"
     },
-    "35e5d0ae": {
-      "rule": "Read before you land a PR or run the lander. Moved from [parallel work](parallel",
+    "ab572707": {
+      "rule": "Read before you land a PR or run the lander.",
       "by": "text",
       "why": "Navigation note stating when to read the page and where it was moved from."
     },
-    "79aa7f0a": {
+    "720e137c": {
       "rule": "Agents build in parallel; they land one at a time. Landing several PRs at once m",
       "by": "text",
       "why": "Rationale and historical incident explaining why parallel PRs land sequentially instead of simultaneously."
@@ -1116,8 +1116,8 @@
       "rest": "whether the installs of a pushed worktree are deleted",
       "who": "the agent that does the work, and the reviewer after it"
     },
-    "c75db0cb": {
-      "rule": "`npm run worktree:sweep` (`tools/worktree-sweep.mjs`, F-147-T02) lists every wor",
+    "0bf226fc": {
+      "rule": "`npm run worktree:sweep` (`tools/worktree-sweep.mjs`) lists every worktree of th",
       "by": "text",
       "why": "Explains what npm run worktree:sweep (tools/worktree-sweep.mjs) lists, frees, removes and keeps, its job-database contract, and its external-link limitation."
     },
@@ -3308,8 +3308,8 @@
       "rest": "whether the merged branches and worktrees were cleared, and whose they are",
       "who": "the agent that does the work, and the reviewer after it"
     },
-    "7bbbe5a4": {
-      "rule": "Read before you measure friction or consolidate rules; the agent-behaviour check",
+    "8375b99c": {
+      "rule": "Read before you measure friction or consolidate rules.",
       "by": "text",
       "why": "Page scope note explaining when to read rule-review.md and pointing to core/docs/agents/behaviour-checks.md."
     },
@@ -3323,8 +3323,8 @@
       "by": "check",
       "check": "tools/check-rules.mjs"
     },
-    "79a6346b": {
-      "rule": "- An instruction that nobody checks or judges is removed. `{ \"by\": \"open\", \"why\":",
+    "a5a18d70": {
+      "rule": "- An instruction that nobody checks or judges is removed. `{ \"by\": \"open\", \"why\"",
       "by": "check",
       "check": "tools/check-rules.mjs"
     },
@@ -3333,7 +3333,7 @@
       "by": "judgement",
       "who": "the agent that does the work, and the reviewer after it"
     },
-    "0432c0b0": {
+    "66247c9f": {
       "rule": "- **Merge trains.** By default the lander takes the ready PRs in queue order, up",
       "by": "check",
       "check": "tools/merge-when-green.mjs"
@@ -3357,6 +3357,73 @@
       "rule": "A route with a parameter is listed with a value (`/orders/7` for `orders/:id`). ",
       "by": "text",
       "why": "Explains the settings that tools/page-check.mjs itself refuses when they are wrong, and what it cannot see."
+    },
+    "4f58a53e": {
+      "rule": "A test never waits a fixed time (`waitForTimeout(500)`, `await sleep(100)`): on ",
+      "by": "check",
+      "check": "tools/check-instructions.mjs",
+      "rest": "whether a wait behind a name of its own, or in another form, is a fixed one",
+      "who": "the agent that writes the test, and the reviewer after it"
+    },
+    "def7b2c2": {
+      "rule": "For every trouble (a bug record, a repair in passing, a finding of a role, a que",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, reading its eight lines (tools/repair-lines.mjs names a missing one)"
+    },
+    "072f927e": {
+      "rule": "- **Trouble**: what went wrong.",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "6bce0772": {
+      "rule": "- **Who handles it**: a role, never a person, and who takes over when it does no",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "3a6b37c8": {
+      "rule": "- **Cause**: as measured, not guessed; or \"not known\" with who looks further.",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "e6aa95de": {
+      "rule": "- **Repair**: what was changed.",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "4ddecea8": {
+      "rule": "- **If it fails**: how it is undone or stopped, after how many tries, and who is told.",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "77cd1afc": {
+      "rule": "- **Proof**: how, by whom and by when. The record closes with what was seen, whe",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "ae563564": {
+      "rule": "- **Looked for elsewhere**: the search, the places and the number found.",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "cacc8ca2": {
+      "rule": "- **Kept away by**: the first that can: a check, a script or skill, a role, a ru",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "79efea04": {
+      "rule": "In a public repository give the number of projects searched, never the names of ",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "b039db18": {
+      "rule": "A PR that repairs something answers eight short lines: [a repair closes the door",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "207e020c": {
+      "rule": "Read before you open a PR that repairs something, or close the record of a troub",
+      "by": "text",
+      "why": "It says when to read the page."
     }
   }
 }

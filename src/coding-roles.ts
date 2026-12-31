@@ -62,6 +62,7 @@ export const CODING_ROLES: readonly ProjectRole[] = [
     },
     judges: [
       'the independent reviewer of the pull request',
+      'the independent reviewer of the pull request, reading its eight lines (tools/repair-lines.mjs names a missing one)',
       'the reviewer of the pull request, who did not build it',
       'the pull request reviewer',
       'the closing reviewer',

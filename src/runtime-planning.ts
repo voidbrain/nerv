@@ -71,6 +71,7 @@ import { asksForSecret, cutText, hasSecretMark, hideParts, hideSecrets, secretPa
 import { withContext } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute, withNotes } from './print-route.ts';
 import type { ProcessClient } from './process-client.ts';
+import { questionRefusal } from './question-words.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
 import { ActionStillRunning, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
@@ -741,6 +742,13 @@ export class RuntimePlanning {
         await this.host.spear(sortieId, 'Owner changed topic; the pending clarification is cancelled.');
         // F-011-T20: the owner wrote it to a Local question, so without a route of its own it stays here too.
         return this.host.chatOnce(message, followup.conversation, undefined, stillLocal(chosen, followup.stop));
+      }
+      // F-256-T74: what the owner cannot follow goes back to Misato; the names the owner used are known.
+      const unclear =
+        'ask' in out.plan ? questionRefusal(out.plan.ask, [fromPage, queryText, ...ownWords].join(' ')) : null;
+      if (unclear) {
+        await record(sortieId, steps, { outcome: 'invalid', error: unclear }, undefined, stepDurationMs);
+        continue;
       }
       if ('ask' in out.plan && proactive) {
         const prefix =

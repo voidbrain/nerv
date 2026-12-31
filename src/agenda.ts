@@ -14,6 +14,7 @@ import {
   type WorkGraphNode,
 } from './live-index.ts';
 import { toVerify } from './step-state.ts';
+import { isOwnersTurnNow } from './workshop-turn.ts';
 export { pasteTexts };
 
 export interface AgendaStep {
@@ -90,7 +91,7 @@ export function buildAgenda(input: {
     if (agentCanStart(n) && !toVerify(n) && !inProgress(n, runningSteps) && !next.has(n.repo)) next.set(n.repo, n);
   return {
     day: input.day,
-    todo: open.filter((n) => n.state === 'available' && isOwnersStep(n)).map(item),
+    todo: open.filter((n) => isOwnersTurnNow(n, input.day)).map(item),
     done: steps.flatMap((n): AgendaDone[] =>
       n.closedOn === input.day
         ? [{ ...item(n), became: 'closed' }]
@@ -102,6 +103,27 @@ export function buildAgenda(input: {
     running,
     inReview: open.filter((n) => openPrs(n).length).map(item),
     next: [...next.values()].map(item),
+  };
+}
+
+/** F-171-T04: the agenda for Misato, its projects by label; why not, when the service could not read it. */
+export function agendaResult(view: unknown): unknown {
+  const v = view as
+    | { state: 'ready'; agenda: Record<string, unknown>; repos?: { id: string; label: string }[]; commands?: string[] }
+    | { state: string; reason?: string; commands?: string[] }
+    | undefined;
+  if (!v || typeof v !== 'object') throw new Error('The agenda is not available here.');
+  if (v.state !== 'ready' || !('agenda' in v))
+    throw new Error(
+      `The agenda cannot be read now: ${('reason' in v && v.reason) || v.commands?.join(', ') || v.state}`.slice(
+        0,
+        300,
+      ),
+    );
+  return {
+    ...v.agenda,
+    projects: (v.repos ?? []).map((r) => ({ id: r.id, label: r.label })),
+    ...(v.commands?.length ? { toEnable: v.commands } : {}),
   };
 }
 
