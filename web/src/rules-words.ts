@@ -1,4 +1,4 @@
-import type { Behind, RuleProblem } from '../../src/rules-view.ts';
+import type { Behind, BehindCounts, RuleProblem } from '../../src/rules-view.ts';
 
 /** F-256-T14: the words of the Summary's rules map (rules-map.ts). */
 export interface RulesWords {
@@ -144,5 +144,12 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
     },
   },
 };
+
+/** How many instructions of a project have what behind them, in words. */
+export const proceduresText = (w: RulesWords, c: BehindCounts): string =>
+  w.procedureCounts
+    .replace('{check}', String(c.check))
+    .replace('{judgement}', String(c.judgement))
+    .replace('{open}', String(c.open + c.none));
 
 export const rulesTitle = (language: 'en' | 'it'): string => RULES_WORDS[language].title;
