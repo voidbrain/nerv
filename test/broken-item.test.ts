@@ -9,10 +9,10 @@ import { at, keeperWorld, NIGHT } from './fixtures/keeper-round.ts';
 test('LandingRounds.prove: a commit that cannot be asked about does not stop the proof of the others', async () => {
   const db = new DatabaseSync(':memory:');
   db.exec(
-    "CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, merged_as TEXT, proof TEXT); INSERT INTO landings VALUES(1,'alpha','aaa',NULL),(2,'alpha','bbb',NULL),(3,'alpha','ccc',NULL)",
+    "CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, merged_as TEXT, proof TEXT); INSERT INTO landings VALUES(1,'alpha',11,'aaa',NULL),(2,'alpha',12,'bbb',NULL),(3,'alpha',13,'ccc',NULL)",
   );
   const rounds = new LandingRounds(db);
-  await rounds
+  const unasked = await rounds
     .prove('alpha', async (sha) => {
       if (sha === 'bbb') throw new Error('GitHub did not answer');
       return true;
@@ -23,6 +23,19 @@ test('LandingRounds.prove: a commit that cannot be asked about does not stop the
   assert.equal(proof(1), 'held');
   assert.equal(proof(2), null, 'the broken one stays unproved, to be asked again');
   assert.equal(proof(3), 'held', 'the one after it is still proved');
+  assert.deepEqual(unasked, [12], 'the broken one is named by its pull request');
+});
+
+test('LandingRounds.prove: a proof that cannot be kept is no silence of GitHub, and is not hidden', async () => {
+  const db = new DatabaseSync(':memory:');
+  const rounds = new LandingRounds(db);
+  db.exec(
+    "CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, merged_as TEXT, proof TEXT); INSERT INTO landings VALUES(1,'alpha',11,'aaa',NULL); CREATE TRIGGER full BEFORE UPDATE ON landings BEGIN SELECT RAISE(ABORT, 'the disk is full'); END",
+  );
+  await assert.rejects(
+    rounds.prove('alpha', async () => true),
+    /the disk is full/,
+  );
 });
 
 test('KeeperRound.look: a solution reading that fails does not stop the other one, and is named', async () => {
