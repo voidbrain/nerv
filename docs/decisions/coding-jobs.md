@@ -709,7 +709,8 @@ on another machine) says itself what it does. NERV never looks for one.
 - **Its brief comes from the plan** (F-256-T85, `src/step-brief.ts`): `nerv agent brief --step REPO:ID` with a `--name` or
   `--what` when wanted gives the step, its record, the decisions that name the record, and what was found before (the
   step's history, the record's notes, audits and evaluations), from the project's main in the live index's clone. The same
-  call shows the agent on that step, as `start` does. Without a step of the plan there is no brief and no agent shown.
+  call shows the agent on that step, as `start` does. Without a step of the plan, or on a closed one, there is no brief and no
+  agent shown.
 - `nerv agent list` says the last 24 hours.
 
 ## Out of scope

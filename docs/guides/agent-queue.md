@@ -12,7 +12,7 @@ Every batch opens with an instructions step (F-185-T09): `nerv queue N` lists it
 
 ## Showing an agent outside NERV's runner
 
-An agent started on a step of its own, outside every queue, begins with `nerv agent brief --step REPO:ID` (`--name` when there may be another on that step): it prints the step with its record, the decisions that name the record and what was found before, from the project's `main`, and shows the agent on that step. Without a step of the plan there is no brief.
+An agent started on a step of its own, outside every queue, begins with `nerv agent brief --step REPO:ID` (`--name` when there may be another on that step): it prints the step with its record, the decisions that name the record and what was found before, from the project's `main`, and shows the agent on that step. Without a step of the plan, or on a closed one, there is no brief.
 
 An agent NERV did not start (a Claude Code session's subagent, say) shows in the River while it runs when it says so: `nerv queue N start STEP --runner R` when it starts a step of the batch, again with the next step when it moves on, and `nerv queue N end` when it stops. The queue's head names that runner and its step runs now; after `end` the head still names who ran the batch. A lander shows in the Landing zone on its own: NERV reads the lock every merge-when-green run holds for its repository, so the PRs it waits on show before any train branch exists.
 
