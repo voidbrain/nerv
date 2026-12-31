@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "A chat message sent by an agent is signed as the agent's or refused",
   "goal": "Nobody writes in the owner's name",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Left: a chat message sent by an agent is signed as the agent's or refused, never as the owner's; failing test first",
     "Test: test/chat-signed.test.ts: a message from a terminal of an agent without its name is refused, one with it is shown as the agent's, one of the owner stays his"
@@ -32,7 +32,7 @@
     "estimate": "1.25 h agent",
     "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.25
+    "agentHours": 0
   },
   "prs": [],
   "areas": [
