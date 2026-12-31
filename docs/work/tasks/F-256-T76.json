@@ -2,23 +2,20 @@
   "version": 1,
   "id": "F-256-T76",
   "parent": "F-256",
-  "title": "Nothing is stopped for the owner, and no approval ends, in silence",
-  "goal": "He reads who did it, why, and how it ended",
+  "title": "No approval ends in silence",
+  "goal": "The owner reads how each approval ended, and why",
   "status": "planned",
   "acceptance": [
-    "Something stopped, removed or changed for him without an order says who did it and why, and can be undone where that is possible",
     "An approval ends in done, failed with the reason, or withdrawn; never in silence",
-    "Failing tests first, committed first: test/unordered-change.test.ts, a thing stopped without an order names who and why and offers the way back; test/approval-ends.test.ts, each approval of a list ends in one of the three",
+    "Failing test first, committed first: test/approval-ends.test.ts, each approval of a list ends in one of the three",
     "2026-12-31, made exact after a queue job skipped it, from what the code does. The approvals: every row of the table approvals (src/ledger.ts), those given by a standing approval of the owner or for the closing sweep too; these two have their own way back and are only read here, never taken back twice. An approved one ends in done or failed with the reason once it ran, else in withdrawn. A card that nobody answered in its time was never an approval: it ends as withdrawn because its time passed. A no of the owner is his own end. Where it is used: src/unrun-approval.ts is extended with the one reading of how an approval ended, and every place that ends one goes through it: expire, withdraw, revokeUnrun, dropFromLine and spear in src/ledger-approvals.ts. Today what closeUnrunApprovals and claimResume take back reaches the owner with a text, and the brief names the expired ones; dropFromLine only changes the grant and writes no event",
-    "2026-12-31, \"without an order\": a stop, a removal or a change that NERV itself makes with no request and no standing approval of the owner behind it. His Stop or Pause, a switch he set, his answer to a card and a rule he approved are orders. The new module src/unordered-change.ts gives the words (who, why, the way back or that there is none) and is used where such a change is made: first the approvals that NERV takes back"
+    "2026-12-31: what NERV stops, removes or changes without an order is a step of its own, F-256-T25"
   ],
   "dependsOn": [],
   "resources": [
-    "src/unordered-change.ts",
     "src/unrun-approval.ts",
     "src/ledger-approvals.ts",
     "src/action-failure.ts",
-    "test/unordered-change.test.ts",
     "test/approval-ends.test.ts"
   ],
   "capabilities": [
@@ -34,10 +31,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Split 2026-12-30 from F-256-T54 (10 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2.5
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-31 from 2.5 h: the other hour is F-256-T25. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
   },
   "prs": [],
   "areas": [

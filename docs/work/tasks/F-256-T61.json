@@ -8,7 +8,8 @@
   "acceptance": [
     "A new version of the harness is brought to the projects by a role: one pull request for each project, prepared by a queue, read by a second model",
     "A job here builds the role and tries it on invented projects; the pull requests in the other repositories are opened later by the role itself, through the queues of those projects",
-    "Failing test first, in test/harness-rollout.test.ts: one new version and three projects give three orders, a project that has it gives none"
+    "Failing test first, in test/harness-rollout.test.ts: one new version and three projects give three orders, a project that has it gives none",
+    "2026-12-31, a part is built: src/harness-rollout.ts gives one order for each project behind the newest version, none for one that has it or whose version nobody knows (tests in test/harness-rollout.test.ts). Its orders are used by nothing yet: the keeper only takes from them which projects are behind (src/keeper-readers.ts), and no queue, job or pull request comes of them. Left: the role that turns each order into one queued pull request, read by a second model, tried on invented projects"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,7 @@
     "size": "medium",
     "estimate": "1.25 h agent",
     "basis": "Split 2026-12-30 from F-256-T51 (10 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "reviewed": "2026-12-31",
     "agentHours": 0.75
   },
   "prs": [

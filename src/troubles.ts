@@ -181,7 +181,7 @@ export const HISTORY: readonly Trouble[] = [
     id: 'owner-words-lost',
     what: 'What the owner asks, says and expects is lost',
     role: 'misato',
-    steps: ['F-256-T54', 'F-256-T74', 'F-256-T75', 'F-256-T76', 'F-256-T77', 'F-256-T27', 'F-256-T47'],
+    steps: ['F-256-T54', 'F-256-T74', 'F-256-T75', 'F-256-T76', 'F-256-T25', 'F-256-T77', 'F-256-T27', 'F-256-T47'],
   },
   {
     id: 'risky-file-device-service',
