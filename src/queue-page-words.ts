@@ -2,10 +2,15 @@
 import { stillText } from './job-rules.ts';
 import type { BatchBudget, PrWait } from './queues.ts';
 
-/** F-185-T42: after the wait of a full repository whose steps a queue passes over. */
-const GOES_ON = {
-  en: 'meanwhile the queue takes steps of other projects',
-  it: 'intanto la coda prende passi di altri progetti',
+/** F-185-T42: a full repository whose steps a queue passes over. The queue works, so nothing here says that it waits. */
+const PASSED = {
+  en: '{repo} is passed over: {n} {kind}, limit {limit}. The queue takes steps of other projects.',
+  it: '{repo} è saltato: {n} {kind}, limite {limit}. La coda prende passi di altri progetti.',
+};
+const KIND = { en: ['ready PRs', 'draft PRs'], it: ['PR pronte', 'PR in bozza'] } as const;
+const PASSED_UNKNOWN = {
+  en: '{repo} is passed over: its open PRs cannot be counted. The queue takes steps of other projects.',
+  it: '{repo} è saltato: le sue PR aperte non si possono contare. La coda prende passi di altri progetti.',
 };
 
 /** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
@@ -15,10 +20,12 @@ export function prWaitText(
   words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
   language: 'en' | 'it' = 'en',
 ): string {
-  if (w.passed) {
-    const { passed: _, ...full } = w;
-    return `${prWaitText(full, name, words, language)} · ${GOES_ON[language]}`;
-  }
+  if (w.passed)
+    return (w.open === null ? PASSED_UNKNOWN : PASSED)[language]
+      .replace('{repo}', name)
+      .replace('{n}', String(w.draftCap === undefined ? w.open : (w.drafts ?? 0)))
+      .replace('{kind}', KIND[language][w.draftCap === undefined ? 0 : 1])
+      .replace('{limit}', String(w.draftCap ?? w.limit));
   if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
   const [text, n, limit] =
     w.draftCap !== undefined ? [words.rvPrWaitDrafts, w.drafts ?? 0, w.draftCap] : [words.rvPrWait, w.open, w.limit];

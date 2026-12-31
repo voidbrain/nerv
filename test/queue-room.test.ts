@@ -272,11 +272,11 @@ describe('F-185-T42 the words', () => {
     );
     assert.equal(
       prWaitText(wait!, 'Alpha', messages.en),
-      'Alpha is passed over: 30 open PRs, limit 20. The queue takes steps of other projects.',
+      'Alpha is passed over: 30 ready PRs, limit 20. The queue takes steps of other projects.',
     );
     assert.match(
       prWaitText(wait!, 'Alpha', messages.it, 'it'),
-      /^Alpha è saltato: 30 PR aperte, limite 20\. La coda prende passi di altri progetti\.$/,
+      /^Alpha è saltato: 30 PR pronte, limite 20\. La coda prende passi di altri progetti\.$/,
     );
     assert.equal(batchPrWait(b, () => ({ open: 30 }), 20)?.passed, undefined, 'all full: it waits');
     const half = (repo: string) => (repo === 'alpha' ? { open: 30 } : undefined);

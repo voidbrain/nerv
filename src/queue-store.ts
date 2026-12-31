@@ -842,6 +842,8 @@ export class QueueStore {
     const last = this.current(queue);
     if (!open) this.refuseUnclosed(queue, last);
     if (limit !== null && limit < 1) return { frozen: false, batch: last, note: JOBS_USED_UP };
+    // F-185-T42: also with `room`, on purpose: steps of a full repository may fill the batch, and counted they would stop
+    // the queue again. So such a batch holds up to twice as many; each added step still needs the owner's Save.
     const size = Math.min(BATCH_SIZE, limit ?? BATCH_SIZE);
     if (verify) {
       const steps = this.verifyPlan(

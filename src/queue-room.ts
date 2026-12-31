@@ -69,25 +69,30 @@ export class RoomAsks {
 
 /**
  * F-185-T11: the wait before the batch's next open step, from the open PR count of that step's repository; null when
- * the queue may take it or nothing is open. `passed`: another open step's repository has room, so the queue goes on.
+ * the queue may take it or nothing is open. `passed`: another open step's repository is known to have room, so the queue
+ * goes on; one not counted yet says neither.
  */
 export function batchPrWait(
   b: QueueBatch | null,
-  count: (repo: string) => OpenPrCount,
+  count: (repo: string) => OpenPrCount | undefined,
   limit = OPEN_PR_LIMIT,
 ): PrWait | null {
   const repos = [
     ...new Set(b?.steps.filter((s) => s.state === 'open').map((s) => s.step.slice(0, s.step.indexOf(':')))),
   ];
   if (!repos.length) return null;
-  const wait = prWait(repos[0]!, count(repos[0]!), limit);
-  return wait && repos.slice(1).some((r) => !prWait(r, count(r), limit)) ? { ...wait, passed: true } : wait;
+  const wait = prWait(repos[0]!, count(repos[0]!) ?? { open: 0 }, limit);
+  const hasRoom = (r: string) => {
+    const n = count(r);
+    return n !== undefined && !prWait(r, n, limit);
+  };
+  return wait && repos.slice(1).some(hasRoom) ? { ...wait, passed: true } : wait;
 }
 
 /** What the open-PR counts say to a queue: the wait of a batch, and which repositories are full. */
 export function prRoom(count: (repo: string) => OpenPrCount | undefined, limit: () => number | undefined) {
   return {
-    wait: (b: QueueBatch) => batchPrWait(b, (repo) => count(repo) ?? { open: 0 }, limit()),
+    wait: (b: QueueBatch) => batchPrWait(b, count, limit()),
     full: (repos: readonly string[]) => fullRepos(repos, count, limit()),
   };
 }
