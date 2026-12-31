@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { riverPlan } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { draftBands } from '../src/river-draft.ts';
+import { draftBands, draftsOffered } from '../src/river-draft.ts';
 
 const id = (n: number) => `alpha:F-001-T${String(n).padStart(2, '0')}`;
 const nodes = Array.from({ length: 24 }, (_, i) => ({
@@ -86,6 +86,30 @@ test('F-185-T61: a queue without end, a paused one, a stopped one and one above 
     controls: [{ queue: 1, control: 'paused' }] as never,
   };
   assert.deepEqual(drawn(paused).plan[0]!.draft, [], 'also with jobs left');
+});
+
+test('F-185-T61: a step stands in one draft only, also when two queues hold it past their jobs', () => {
+  const limits = new Map([
+    [1, 1],
+    [2, 1],
+  ]);
+  const current = new Map([
+    [1, kept(1, 4)],
+    [2, kept(2, 5)],
+  ]);
+  const all = drawn({ queues: 2, limits, current }).drafts.flatMap((b) => ids(b.draft));
+  assert.ok(all.length);
+  assert.equal(new Set(all).size, all.length);
+});
+
+test('F-185-T61: only the queues whose Save is offered keep a draft; none for a queue with jobs left', () => {
+  const { drafts } = drawn({ queues: 2, limits: new Map([[1, 1]]), current: new Map([[1, kept(1, 4)]]) });
+  assert.deepEqual(
+    draftsOffered(drafts, new Set([1])).map((b) => b.queue),
+    [1],
+  );
+  assert.deepEqual(draftsOffered(drafts, new Set([2])), []);
+  assert.deepEqual(draftsOffered(drafts, new Set()), []);
 });
 
 test('F-185-T61: with jobs left, the steps past them are a draft of their own, not more of the batch that runs', () => {
