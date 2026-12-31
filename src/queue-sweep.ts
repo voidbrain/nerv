@@ -258,34 +258,6 @@ export async function readSweepEvidence(
     if (s.state === 'open') continue;
     const repo = `voidbrain/${s.step.slice(0, s.step.indexOf(':'))}`;
     const id = s.step.slice(s.step.indexOf(':') + 1);
-    let task: SweepTask | string;
-    try {
-      const raw = JSON.parse(
-        await run([
-          'api',
-          '-H',
-          'Accept: application/vnd.github.raw+json',
-          `repos/${repo}/contents/docs/work/tasks/${id}.json?ref=main`,
-        ]),
-      ) as {
-        category?: unknown;
-        ownerKind?: unknown;
-        acceptance?: unknown;
-        status?: unknown;
-        effort?: { agentHours?: unknown };
-      };
-      task = Array.isArray(raw.acceptance)
-        ? {
-            category: typeof raw.category === 'string' ? raw.category : undefined,
-            ownerKind: typeof raw.ownerKind === 'string' ? raw.ownerKind : undefined,
-            ...(typeof raw.status === 'string' ? { status: raw.status } : {}),
-            ...(typeof raw.effort?.agentHours === 'number' ? { hoursLeft: raw.effort.agentHours } : {}),
-            acceptance: raw.acceptance.map(String),
-          }
-        : 'the task file on main has no acceptance';
-    } catch (e) {
-      task = e instanceof SyntaxError ? 'the task file on main is not JSON' : why(e);
-    }
     let pr: SweepPr | string | null = null;
     let runs: SweepRun[] | string | null = null;
     if (s.pr !== null) {
@@ -324,6 +296,35 @@ export async function readSweepEvidence(
           runs = e instanceof SyntaxError ? 'gh answered something that is not a list of runs' : why(e);
         }
       }
+    }
+    // After the pull request: one that merges between the two readings is never judged by its old record.
+    let task: SweepTask | string;
+    try {
+      const raw = JSON.parse(
+        await run([
+          'api',
+          '-H',
+          'Accept: application/vnd.github.raw+json',
+          `repos/${repo}/contents/docs/work/tasks/${id}.json?ref=main`,
+        ]),
+      ) as {
+        category?: unknown;
+        ownerKind?: unknown;
+        acceptance?: unknown;
+        status?: unknown;
+        effort?: { agentHours?: unknown };
+      };
+      task = Array.isArray(raw.acceptance)
+        ? {
+            category: typeof raw.category === 'string' ? raw.category : undefined,
+            ownerKind: typeof raw.ownerKind === 'string' ? raw.ownerKind : undefined,
+            ...(typeof raw.status === 'string' ? { status: raw.status } : {}),
+            ...(typeof raw.effort?.agentHours === 'number' ? { hoursLeft: raw.effort.agentHours } : {}),
+            acceptance: raw.acceptance.map(String),
+          }
+        : 'the task file on main has no acceptance';
+    } catch (e) {
+      task = e instanceof SyntaxError ? 'the task file on main is not JSON' : why(e);
     }
     out.set(s.step, { task, pr, runs });
   }

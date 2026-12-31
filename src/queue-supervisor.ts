@@ -747,7 +747,7 @@ export class QueueSupervisor {
     const lowGB = this.disk.check(now);
     const over = this.deps.overload?.(now) ?? null;
     this.saySweeps(now);
-    const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
+    const queues = new Set([...this.store.queueNumbers(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
     for (const queue of [...queues].sort((a, b) => a - b)) {
@@ -2053,7 +2053,7 @@ export class QueueSupervisor {
       }
     }
     let running = this.beside.running(nodes);
-    const batches = new Map(this.store.batches());
+    const batches = new Map(this.store.batches(true));
     batches.set(queue, candidates);
     // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
     const openPrs = this.deps.openPrs

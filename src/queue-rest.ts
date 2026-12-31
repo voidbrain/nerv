@@ -9,17 +9,42 @@ import { LEFT } from './queue-sweep.ts';
 /** A step done this often since then is held all the same: its jobs do not make what is left less. */
 const TRIES = 3;
 
-/** The done steps, each as `step pr`, whose rest is free again. */
+/** `newest`: of each step the row it was last marked done in, in any queue, with how often it was since `?1`. */
+const NEWEST =
+  'WITH done AS (SELECT queue, batch, step, pr, updated, sum(updated >= ?1) OVER (PARTITION BY step) AS times, ' +
+  'row_number() OVER (PARTITION BY step ORDER BY updated DESC, rowid DESC) AS place ' +
+  "FROM queue_steps WHERE state = 'done'), newest AS (SELECT * FROM done WHERE place = 1) ";
+
+/** What `QueueStore.lateSweepDue` gives: done after `since`, last swept until `before`. */
+export const lateDue = (
+  db: DatabaseSync,
+  since: string,
+  before: string,
+  limit: number,
+): { step: string; pr: number }[] =>
+  (
+    db
+      .prepare(
+        `${NEWEST}SELECT s.step, s.pr, COALESCE(l.checked, c.sweep_updated) AS last FROM newest s ` +
+          'JOIN queue_closings c ON c.queue = s.queue AND c.batch = s.batch ' +
+          'LEFT JOIN queue_late_sweeps l ON l.step = s.step ' +
+          "WHERE s.pr IS NOT NULL AND s.updated >= ?1 AND c.sweep != 'open' " +
+          "AND (l.step IS NULL OR l.verdict = 'wait') AND last <= ?2 ORDER BY last, s.step LIMIT ?3",
+      )
+      .all(since, before, limit) as { step: string; pr: number }[]
+  ).map(({ step, pr }) => ({ step, pr }));
+
+/** The steps whose rest is free again: the newest pull request left a part, so no older one holds the step either. */
 export const restsFree = (db: DatabaseSync, since: string): ReadonlySet<string> =>
   new Set(
     (
       db
         .prepare(
-          "SELECT l.step, l.pr FROM queue_late_sweeps l WHERE l.verdict = 'wait' AND l.reason LIKE ? AND " +
-            "(SELECT count(*) FROM queue_steps s WHERE s.step = l.step AND s.state = 'done' AND s.updated >= ?) < ?",
+          `${NEWEST}SELECT s.step FROM newest s JOIN queue_late_sweeps l ON l.step = s.step AND l.pr = s.pr ` +
+            "WHERE l.verdict = 'wait' AND l.reason LIKE ?2 AND s.times < ?3",
         )
-        .all(`${LEFT}%`, since, TRIES) as { step: string; pr: number | null }[]
-    ).map((r) => `${r.step} ${r.pr}`),
+        .all(since, `${LEFT}%`, TRIES) as { step: string }[]
+    ).map((r) => r.step),
   );
 
 /** B-445-T09: the steps this queue itself did, each with where it was taken; not those in `free`. */
