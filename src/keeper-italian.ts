@@ -101,6 +101,11 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
     '{0}: nessuna versione nuova ripara {1}. Cosa ne facciamo?',
   ],
   [
+    'Dependabot has open pull requests for packages that need a newer version: {0}. Shall they be merged?',
+    'Dependabot ha pull request aperte per pacchetti che chiedono una versione più nuova: {0}. Le integriamo?',
+  ],
+  ['npm did not answer: {0}', 'npm non ha risposto: {0}'],
+  [
     '{0} has open alerts that name no package a job can update. Who looks at them?',
     '{0} ha avvisi aperti che non nominano un pacchetto che un job può aggiornare. Chi li guarda?',
   ],

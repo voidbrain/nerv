@@ -78,6 +78,7 @@ import { waitFor, waitForNothing, type QueueStatus } from './queue-status.ts';
 import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
+import { dependabotTook } from './at-work.ts';
 import { BesideJobs } from './queue-beside.ts';
 import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
 import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
@@ -1895,6 +1896,17 @@ export class QueueSupervisor {
         last?.state === 'ended'
           ? endedJob(this.deps.db, last, ctx.now, this.deps.language(), this.keepsApprovals())
           : null;
+      // B-651-T03: Dependabot has it by now: the card for its package goes, and so does the step.
+      const took = dependabotTook(this.deps.db, s.step);
+      if (took) {
+        if (ended && 'approval' in ended && ended.approval)
+          await this.deps
+            .cancelCard?.(ended.approval)
+            .catch(() => console.error(`The package card of ${s.step} was not declined.`));
+        this.store.progress(queue, s.step, { state: 'skipped', note: `${REPAIR_HELD} ${took}` }, ctx.now);
+        left = true;
+        continue;
+      }
       const missing = ended && 'leave' in ended;
       const reopened = missing && last!.ended! < (s.updated ?? '');
       if (spent || (missing && !reopened)) {
