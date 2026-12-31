@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "A step cannot close while an approved decision stands only in its text",
   "goal": "A finished step takes no decision with it into the archive",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A step cannot close while an approved decision stands only in its text: check:work names the step and the sentence. It reads the owner's words with a date in the acceptance lines, as the look for an approval without a step does (F-256-T47); failing test first with invented steps",
     "Test: test/decisions-in-steps.test.mjs. tools/work-items.mjs is the harness's copy, so the check is a tool of NERV's own that check:work runs, as tools/check-worded-waits.mjs is"
@@ -31,9 +31,14 @@
     "estimate": "1.25 h agent",
     "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.25
+    "agentHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3273,
+      "note": "opened by NERV from coding/f-256-t86-e08d66ae"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
