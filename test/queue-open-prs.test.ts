@@ -212,20 +212,35 @@ test('B-441-T11: branchPrs asks gh for the open and merged PRs of one head branc
   const found = await branchPrs('alpha', 'coding/job-1', async (args) => {
     asked.push(args);
     return JSON.stringify([
-      { number: 14, state: 'CLOSED' },
-      { number: 13, state: 'OPEN' },
-      { number: 12, state: 'MERGED' },
+      { number: 14, state: 'CLOSED', isCrossRepository: false },
+      { number: 13, state: 'OPEN', isCrossRepository: false },
+      { number: 12, state: 'MERGED', isCrossRepository: false },
       { number: 'x', state: 'OPEN' },
     ]);
   });
   assert.deepEqual(found, [12, 13]);
   assert.deepEqual(asked, [
-    ['pr', 'list', '--repo', 'voidbrain/alpha', '--head', 'coding/job-1', '--state', 'all', '--json', 'number,state'],
+    [
+      ...['pr', 'list', '--repo', 'voidbrain/alpha', '--head', 'coding/job-1', '--state', 'all'],
+      ...['--json', 'number,state,isCrossRepository'],
+    ],
   ]);
   await assert.rejects(
     branchPrs('alpha', 'coding/job-1', () => Promise.reject(new Error('offline'))),
     /offline/,
   );
+});
+
+test("F-185-T67: only the repository's own pull requests count, each named as such", async () => {
+  const found = await branchPrs('alpha', 'coding/job-1', async () =>
+    JSON.stringify([
+      { number: 11, state: 'MERGED', isCrossRepository: true },
+      { number: 12, state: 'OPEN', isCrossRepository: false },
+      { number: 13, state: 'OPEN' },
+      { number: 14, state: 'MERGED', isCrossRepository: null },
+    ]),
+  );
+  assert.deepEqual(found, [12]);
 });
 
 test('B-441-T17: branchPrs reads bad JSON from gh as no PRs and logs it once', async () => {
