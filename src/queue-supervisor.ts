@@ -750,7 +750,6 @@ export class QueueSupervisor {
         queue,
         state: 'idle',
         control: this.store.control(queue),
-        held: null,
         batch: null,
         grant: null,
         job: null,
@@ -1385,7 +1384,7 @@ export class QueueSupervisor {
     // B-545: a control changed since the last pass is said at once; what that pass knew of the wait is out of date.
     const statuses = this.statuses.map((s) => {
       const control = this.store.control(s.queue);
-      return control === s.control ? s : { ...s, control, wait: null, held: null, causes: [], approval: null };
+      return control === s.control ? s : { ...s, control, wait: null, causes: [], approval: null };
     });
     return queueHealth(statuses, this.idleSince, now, this.deps.language()).map((h) => {
       // F-268-T08: read now, so a press shows before the next pass.

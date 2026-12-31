@@ -95,10 +95,6 @@ export interface QueueJob {
 export interface QueueIdleStatus {
   queue: number;
   control: string | null;
-  /** B-441-T04: NERV's own pause (src/queue-hold.ts), or null. */
-  held?: string | null;
-  /** B-441-T04, review of #1907: the hold lasted past QUEUE_HOLD_STUCK_MS (src/queue-hold.ts): it counts as idle again. */
-  heldStuck?: boolean;
   /** B-505-T02: the queue is above the count and drains: nothing new starts until the count rises. */
   drains?: boolean;
   batch: number | null;
@@ -131,7 +127,7 @@ export interface QueueHealth {
   wait: string | null;
   causes: QueueCause[];
   /** B-505-T02: a wait with no known end: NERV's hold past its limit (stuck) or a drain; the River times none of its batches. */
-  noEnd: 'stuck' | 'drain' | null;
+  noEnd: 'drain' | null;
   /** Since when it starts nothing (ISO); null while it works. */
   since: string | null;
   /** What NERV does about it, in NERV's language; null while it works. */
@@ -311,16 +307,10 @@ const actionOf = (causes: readonly QueueCause[], language: DateLanguage): string
   causes.flatMap((c) => ACTIONS[language][c] ?? []).join('; ') || null;
 
 /**
- * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
- * no job, and no normal wait (KINDS) behind it.
+ * Whether the queue should be working: on, within the count, a batch to run, no job, and no normal wait (KINDS) behind it.
  */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
-  s.control === null &&
-  (!s.held || !!s.heldStuck) &&
-  s.queue <= count &&
-  s.batch !== null &&
-  !s.job &&
-  !s.causes.some((c) => KINDS[c] === 'normal');
+  s.control === null && s.queue <= count && s.batch !== null && !s.job && !s.causes.some((c) => KINDS[c] === 'normal');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
@@ -348,7 +338,7 @@ export function queueHealth(
 ): QueueHealth[] {
   return healthOf(statuses, since, now, language).map((h, i) => ({
     ...h,
-    noEnd: statuses[i]!.heldStuck ? 'stuck' : statuses[i]!.drains ? 'drain' : null,
+    noEnd: statuses[i]!.drains ? 'drain' : null,
     ...(statuses[i]!.tierNote ? { tierNote: statuses[i]!.tierNote } : {}),
   }));
 }
@@ -389,7 +379,7 @@ function healthOf(
         queue: s.queue,
         state: 'waiting',
         batch: s.batch,
-        wait: s.wait ?? s.held ?? null,
+        wait: s.wait ?? null,
         causes: [...s.causes],
         since: null,
         action: actionOf(s.causes, language),

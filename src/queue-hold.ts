@@ -6,7 +6,6 @@
  * Plain TypeScript.
  */
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
-import type { DateLanguage } from './dates.ts';
 import type { QueueCause } from './queue-idle.ts';
 import type { QueueCauses } from './queue-status.ts';
 import { awaitsVerification } from './queues.ts';
@@ -72,10 +71,6 @@ export function nervHold(
   const [first, ...others] = causes;
   return first ? { on: [...on], causes: [first, ...others] } : null;
 }
-
-/** The queue's wait while NERV holds it. */
-export const heldText = (on: readonly string[], language: DateLanguage): string =>
-  language === 'it' ? `in pausa da NERV: aspetta ${on.join(', ')}` : `paused by NERV: waits on ${on.join(', ')}`;
 
 /**
  * B-604: what blocks a step that has work left: the block its chain reaches in the graph, else its first prerequisite

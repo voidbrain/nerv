@@ -3,7 +3,6 @@
  * (English and Italian), with what the queue does next: stop and tell the owner once, wait for a provider's reset,
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
-import { heldText } from './queue-hold.ts';
 import { saysLimit } from './headless-resume.ts';
 import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
 import { AGY_OTHERS, isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
@@ -351,8 +350,6 @@ export function runnersWithRoom(
 
 export interface QueueStateInput {
   paused: boolean;
-  /** F-276-T08: the steps it waits on when NERV itself holds it; without it a pause is the owner's. */
-  heldOn?: readonly string[] | null;
   stuck: RunFailure | null;
   running: boolean;
   /** A start time or a provider's reset (`until`), or the steps it waits on (`on`). */
@@ -362,13 +359,7 @@ export interface QueueStateInput {
 
 /** A queue's one state and its reason in words; Paused wins, then Stuck, Running, Waiting, Idle. */
 export function queueState(q: QueueStateInput): { state: QueueState; reason: Words | null } {
-  if (q.paused)
-    return {
-      state: 'paused',
-      reason: q.heldOn
-        ? { en: heldText(q.heldOn, 'en'), it: heldText(q.heldOn, 'it') }
-        : { en: 'Paused by you.', it: 'In pausa, da te.' },
-    };
+  if (q.paused) return { state: 'paused', reason: { en: 'Paused by you.', it: 'In pausa, da te.' } };
   if (q.stuck) return { state: 'stuck', reason: { en: q.stuck.en.reason, it: q.stuck.it.reason } };
   if (q.running) return { state: 'running', reason: null };
   if (q.waits && 'until' in q.waits)
