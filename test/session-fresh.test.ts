@@ -61,7 +61,10 @@ describe('readSessionLog', () => {
 
   it("does not count a helper agent's lines as the conversation's own fullness", () => {
     const facts = readSessionLog(
-      log(assistant('2026-01-10T09:00:00.000Z', 120_000), assistant('2026-01-10T09:05:00.000Z', 900, '2.1.0', { isSidechain: true })),
+      log(
+        assistant('2026-01-10T09:00:00.000Z', 120_000),
+        assistant('2026-01-10T09:05:00.000Z', 900, '2.1.0', { isSidechain: true }),
+      ),
     );
     assert.equal(facts.contextTokens, 120_000);
   });

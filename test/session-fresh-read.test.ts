@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { readConfig } from '../src/config.ts';
 import { adviceForConversation } from '../src/session-fresh-read.ts';
 import { listed } from '../src/terminal-listed.ts';
 
@@ -20,7 +21,36 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const writeLog = (...lines: object[]) =>
   writeFileSync(join(root, 'projects', '-some-folder', `${ID}.jsonl`), lines.map(line).join('\n') + '\n');
-const base = () => ({ root: join(root, 'projects'), maxCompactions: 1, finished: false, claudeVersion: '', watched: [] as string[] });
+const base = () => ({
+  root: join(root, 'projects'),
+  maxCompactions: 1,
+  finished: false,
+  claudeVersion: '',
+  watched: [] as string[],
+});
+
+describe('freshMaxCompactions setting', () => {
+  it('takes a whole number from 0 and refuses other values', () => {
+    const write = (freshMaxCompactions: unknown) =>
+      writeFileSync(
+        join(root, 'config.json'),
+        JSON.stringify({
+          port: 4317,
+          language: 'en',
+          timeZone: 'Europe/Rome',
+          models: { local: { baseUrl: 'http://127.0.0.1:11434/v1', model: 'm' } },
+          base: { id: 'NERV-01', name: 'NERV-01' },
+          freshMaxCompactions,
+        }),
+      );
+    write(5);
+    assert.equal(readConfig(root).freshMaxCompactions, 5);
+    for (const bad of [-1, 2.5, '3', null]) {
+      write(bad);
+      assert.throws(() => readConfig(root), /freshMaxCompactions/, JSON.stringify(bad));
+    }
+  });
+});
 
 describe('adviceForConversation', () => {
   it('reads the log of a conversation by its ID, wherever its folder is', () => {
