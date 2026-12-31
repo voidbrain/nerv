@@ -2,7 +2,7 @@
  * F-256-T44: the last runs of a role, newest first: when, what it concluded in one plain sentence, what came of it, and
  * the proof. Read from the records each run left (coding runs, review verdicts, Eva receipts), never from a run's own word
  * that it ran. A run without a conclusion says so; one that failed or stopped is never shown as nothing found. No detail
- * text is copied: a failure's detail may hold a secret, and a security review's findings are read on the pull request.
+ * text is copied: a failure's detail may hold a secret, and a security review's findings are read only in NERV.
  * Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -86,10 +86,10 @@ function reviewRun(r: EndedVerdict): RoleRun {
     };
   if (r.state === 'approved')
     return { at: r.ended, result: 'concluded', text: `It approved ${proof}.`, came: 'nothing', proof };
-  // A security review's findings stay on the pull request.
+  // The repositories are public: the pull request only counts what a security review found (src/review-words.ts).
   const text =
     r.class === 'security'
-      ? `It asked for changes on ${proof}; the owner reads it on the pull request.`
+      ? `It asked for changes on ${proof}; the owner reads them with: nerv review show ${proof}.`
       : `It asked for changes on ${proof}.`;
   return { at: r.ended, result: 'concluded', text, came: 'repair', proof };
 }
