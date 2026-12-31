@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diskOf, observe, notObserved, sayObserved } from '../src/reading.ts';
+import { loadReading } from '../src/machine-keeper.ts';
+import { diskOf, loadOf, observe, notObserved, sayObserved } from '../src/reading.ts';
 
 const NOW = new Date('2026-12-30T12:00:00.000Z');
 const MIN = 60_000;
@@ -41,6 +42,23 @@ test('two bases, one gives no disk space: each says whose it is', () => {
   assert.equal(other.base, 'other');
   assert.match(sayObserved(other), /other/);
   assert.doesNotMatch(sayObserved(other), /main/);
+});
+
+const sample = (minutesAgo: number) => ({ at: at(minutesAgo), load: 9, cores: 8, free: 1, programs: [] });
+
+test('the load of a base is old or not read as its own state, and says whose it is', () => {
+  assert.equal(loadOf(sample(2), 'main', NOW).state, 'read');
+  assert.equal(loadOf(sample(60), 'main', NOW).state, 'old');
+  const none = loadOf(undefined, 'other', NOW);
+  assert.equal(none.state, 'not-read');
+  assert.match(sayObserved(none), /load of other/);
+});
+
+test('the keeper does not judge a load whose newest note is old: it says not read, with the base', () => {
+  const list = [sample(80), sample(75), sample(70)];
+  const r = loadReading(list, 'other', NOW);
+  assert.ok('unread' in r);
+  assert.match(r.unread, /load of other/);
 });
 
 test('a disk reading older than its limit is old, and none at all is not read', () => {
