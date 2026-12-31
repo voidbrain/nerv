@@ -53,6 +53,12 @@ const draftBand = (
   stopsAfter,
 });
 
+/** The line of a draft's band: what it is, and that its queue's jobs are used up when they are. */
+export const draftNote = (b: RiverPlanBatch, t: { rvDraft: string }, used: string): string[] => [
+  t.rvDraft,
+  ...(b.stopsAfter === 0 ? [used] : []),
+];
+
 /** A band's steps and hours; a draft's own band counts its draft. */
 export function bandCounts(b: RiverPlanBatch): { total: number; hoursLeft: number } {
   if (b.steps.length || !b.draft?.length) return { total: b.steps.length, hoursLeft: b.hoursLeft };

@@ -80,7 +80,7 @@ import {
   type RiverFound,
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
-import { bandCounts, draftBands, stateWords } from '../../src/river-draft.ts';
+import { bandCounts, draftBands, draftNote, stateWords } from '../../src/river-draft.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { clockWhen, dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { noDateText } from './measured-words.ts';
@@ -1904,8 +1904,7 @@ export class RiverView {
     const land = this.landings().get(b.id);
     const state = this.phoneState(b, plan, count);
     if (land) return this.landingNote(land, state);
-    if (!b.steps.length)
-      return { note: joinNote([t.rvDraft, ...(b.stopsAfter === 0 ? [STOPS_AFTER[this.language()](0)] : [])]) };
+    if (!b.steps.length) return { note: joinNote(draftNote(b, t, STOPS_AFTER[this.language()](0))) };
     if (b.zone === 'running') {
       const now = this.activeStep().get(b.id);
       const open = b.steps.filter((s) => !s.done && !s.skipped && s.id !== now);
