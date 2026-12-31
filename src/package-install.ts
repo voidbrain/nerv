@@ -217,7 +217,7 @@ export async function lookBeforeCard(
 export function withinCard(out: InstallOutcome, { name, version }: PackageRequest): InstallOutcome {
   const id = `${name}@${version}`;
   const others = out.ok ? [] : (out.owner ?? []).filter((o) => o !== id);
-  return others.length ? { ok: false, why: `${id} needs ${others.join(', ')}, not approved yet` } : out;
+  return others.length ? { ok: false, why: `${id} brings ${others.join(', ')}, not approved yet` } : out;
 }
 
 /**

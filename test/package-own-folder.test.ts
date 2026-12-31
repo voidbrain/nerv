@@ -320,7 +320,14 @@ describe('B-651-T01 the look and the install speak of one package', { skip }, ()
   it('the look says the checksum it found, and the install refuses another before it fetches', async () => {
     const sri = integrity.get('tiny-date@1.2.3')!;
     const looked = await installApprovedPackage(input(undefined, { dryRun: true }));
-    assert.deepEqual(looked, { ok: true, commit: '', integrity: sri });
+    assert.ok(looked.ok, JSON.stringify(looked));
+    // B-651-T06: the look also says what comes along.
+    const { brings, ...rest } = looked;
+    assert.deepEqual(rest, { ok: true, commit: '', integrity: sri });
+    assert.deepEqual(
+      brings?.map((b) => `${b.name}@${b.version}`),
+      ['tiny-util@1.0.0'],
+    );
     requests.length = 0;
     const other = await installApprovedPackage(input(undefined, { integrity: `sha512-${'a'.repeat(86)}==` }));
     assert.match(JSON.stringify(other), /tiny-date@1\.2\.3 .*checksum/);
