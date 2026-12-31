@@ -34,6 +34,7 @@ function setup(t: TestContext, { spare = async () => true, gh = () => OPEN }: Pa
   return {
     /** A lander waits on this PR, as it does every two seconds. */
     wait: (pr: number) => threads.leasePrs({ repo: 'example/sample', prs: [pr], ttlMs: 30_000 }, now),
+    stop: () => poller.stop(),
     later: (ms: number) => (now += ms),
     /** The PRs one round asks GitHub about. */
     round: async () => {
@@ -98,6 +99,16 @@ test('B-653: a refusal for the limit ends the round: the other PRs are not asked
   refuse = false;
   s.later(MINUTE);
   assert.deepEqual((await s.round()).sort(), [1, 2, 3, 4], 'a round that was cut short is made again');
+});
+
+test('B-653: a stop while the limit is asked reads nothing more', async (t) => {
+  let answer: (room: boolean) => void = () => {};
+  const s = setup(t, { spare: () => new Promise((done) => (answer = done)) });
+  const round = s.round();
+  await new Promise(setImmediate);
+  s.stop();
+  answer(true);
+  assert.deepEqual(await round, []);
 });
 
 test('B-653: one PR that cannot be read stops no other', async (t) => {

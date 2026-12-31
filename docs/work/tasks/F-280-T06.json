@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-280-T06",
+  "parent": "F-280",
+  "title": "Shared work: another computer, a colleague and the second base get the truth",
+  "goal": "Two never take the same step, and nobody reads an old answer as new",
+  "status": "planned",
+  "acceptance": [
+    "Each computer has its own copy from GitHub; none is sent between them. A test with two copies: a change made through one is in the other within the time of the design",
+    "Before a job starts its claim is on GitHub, not only in the database: two bases that want one step at once, one gets it and the other takes its next. An open pull request that names the step counts as taken too. When the claim cannot be written or read, nothing starts",
+    "A computer without NERV works with GitHub alone",
+    "The design is docs/decisions/github-database-first.md"
+  ],
+  "dependsOn": [
+    "F-280-T02"
+  ],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/github-rows.ts",
+    "test/shared-work.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

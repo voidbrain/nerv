@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-280-T02",
+  "parent": "F-280",
+  "title": "One table and one reader for pull requests and their checks",
+  "goal": "GitHub is asked once, and only for what changed",
+  "status": "planned",
+  "acceptance": [
+    "A table keeps each open pull request and each one closed in the last day: state, head, draft, review, checks by commit, and when each part was read. One reader fills it over REST with ETags; \"nothing new\" costs nothing; checks of a commit that have all ended are not read again",
+    "What somebody waits for is read each minute, the rest every five; while the limit is short only the first. Two askers of one thing at once make one question",
+    "After NERV itself opened, merged or closed one, its row is old at once and read again. A failed read keeps the row and its time, never a newer time",
+    "Failing test first over 60 rounds of invented changes: the table says what a full read says",
+    "The design is docs/decisions/github-database-first.md"
+  ],
+  "dependsOn": [
+    "F-280-T01"
+  ],
+  "resources": [
+    "src/github-rows.ts",
+    "src/pr-rows.ts",
+    "src/pr-threads.ts",
+    "test/github-rows.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

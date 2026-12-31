@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-280-T04",
+  "parent": "F-280",
+  "title": "NERV's own readers take their answers from the table",
+  "goal": "No page, count or queue asks GitHub by itself",
+  "status": "planned",
+  "acceptance": [
+    "The landing page, the count of open pull requests, the count of waiting checks, the reviewer's list and the look at the verdicts read the table, each with its age from the design; a page says the time when it is older",
+    "A merge, a close and the closing of a step still ask GitHub itself at that moment: a test shows that an old row never lands anything",
+    "Failing test first; the points of a round before and after stand in the step",
+    "The design is docs/decisions/github-database-first.md"
+  ],
+  "dependsOn": [
+    "F-280-T02"
+  ],
+  "resources": [
+    "src/landing-zone.ts",
+    "src/open-prs.ts",
+    "src/github-busy.ts",
+    "src/review-reads.ts",
+    "src/lander.ts",
+    "test/github-readers.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

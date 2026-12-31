@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-653-T01",
+  "parent": "B-653",
+  "title": "Failing test first: a wait on one pull request makes NERV ask for only that one each minute",
+  "goal": "A landing never uses up the limit of everybody",
+  "status": "implemented",
+  "acceptance": [
+    "Each minute only the pull requests somebody waits for are asked, first in the round; the others every ten minutes, and only while GitHub's limit has room; a refusal for the limit ends the round and the full round is made again. Test: test/pr-reader-asks.test.ts, committed failing first",
+    "2026-12-31, implemented. It closes when somebody saw it on the installed NERV while a landing waits. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/pr-threads.ts",
+    "src/pr-poller-start.ts",
+    "test/pr-reader-asks.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Built 2026-12-31. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
