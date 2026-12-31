@@ -62,6 +62,48 @@ describe('F-256-T85 the brief of an agent outside the queues comes from a step',
     assert.doesNotMatch(brief, /shed|gravel|gamma|another record/);
   });
 
+  it('finds the records the expression made of the command would have found', async () => {
+    const lines = [
+      'F-002',
+      'F-002-T01',
+      '(F-002)',
+      'beta:F-002',
+      'beta:F-002-T01',
+      'gamma:F-002',
+      'x-beta:F-002',
+      'beta2:F-002',
+      'BETA:F-002',
+      'F-0021',
+      'F-002a',
+      'F-002_',
+      'xF-002',
+      'F-F-002',
+      '-F-002',
+      ':F-002',
+      '::F-002',
+      'a :F-002',
+      'F-003',
+      'f-002',
+      'F-003, F-002',
+      'gamma:F-002 and F-002',
+      'F-002/F-003',
+      '`F-002`',
+      '#F-002',
+      '3beta:F-002',
+      'beta:beta:F-002',
+      'B-002',
+    ];
+    index.commit('beta', { ...FILES, 'docs/decisions/colours.md': lines.map((l, i) => `- n${i}n ${l}\n`).join('') });
+    const brief = await stepBrief(index.clones, 'beta:F-002-T01');
+    const named = new RegExp('(?<![\\w:-])(?:beta:)?F-002(?!\\w)');
+    const found = lines.filter((_, i) => brief.includes(`- n${i}n `));
+    assert.deepEqual(
+      found,
+      lines.filter((l) => named.test(` ${l}`)),
+    );
+    index.commit('beta', FILES);
+  });
+
   it('says so when no decision and no finding names the record', async () => {
     index.commit('delta', {
       'docs/work/tasks/B-001-T01.json': JSON.stringify({ id: 'B-001-T01', title: 'Mend it', status: 'planned' }),
