@@ -257,7 +257,6 @@
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",
         "test/workshop-queues-select.browser.mjs",
-        "test/workshop-turn.browser.mjs",
         "test/workshop-verify-now.browser.mjs",
         "test/workshop-verify.browser.mjs",
         "test/workshop-working.browser.mjs",
@@ -270,11 +269,9 @@
         "test/workshop-baseline.browser.mjs",
         "test/workshop-plan-scroll.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
-        "test/queue-needs-save.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
         "test/workshop-search-chips.browser.mjs",
         "test/workshop-search-ideas.browser.mjs",
-        "test/workshop-search-popover.browser.mjs",
         "test/workshop-search-id-hit.browser.mjs",
         "test/workshop-search-tabs.browser.mjs"
       ],
@@ -286,7 +283,7 @@
         "waiting-state",
         "accessibility"
       ],
-      "minimumTests": 53
+      "minimumTests": 48
     },
     {
       "id": "browser-workshop-e",
@@ -428,6 +425,9 @@
     {
       "id": "browser-workshop-j",
       "files": [
+        "test/queue-needs-save.browser.mjs",
+        "test/workshop-search-popover.browser.mjs",
+        "test/workshop-turn.browser.mjs",
         "test/workshop-done-head.browser.mjs",
         "test/timeline-calendar-width.browser.mjs",
         "test/job-changes-explain.browser.mjs",
@@ -445,7 +445,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 16
+      "minimumTests": 21
     },
     {
       "id": "browser-workshop-k",
