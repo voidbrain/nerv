@@ -28,6 +28,7 @@ import { READER_ENTRY, type RehearsalReport } from './upgrade-rehearsal.ts';
 import { macServiceHost } from './node-lifecycle-mac.ts';
 import { linuxServiceHost } from './node-lifecycle-linux.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
+import { processAlive } from './node-lifecycle-apply.ts';
 import { isRemoteGitArgs, runRemoteGitAsync } from './remote-git.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -662,26 +663,70 @@ export function ownIdentity(query: (pid: number) => Promise<string | undefined> 
   return async () => (known ??= await query(process.pid));
 }
 export const handlerIdentity = ownIdentity();
-/** A retained resource fences ordinary startup. Only the exact manager-owned start already recorded by its live handler can pass. */
-export async function assertServiceStartup(host: ServiceHost, managedStart = false): Promise<void> {
-  const db = journal(host.context);
-  if (!db) return;
-  let snapshot: ServiceReceipt | undefined, plan: ServicePlan | undefined;
+/** B-589-T03, B-555-T05: NERV started again while an update is held under `fence`: on which version. */
+export interface HeldStart {
+  version: 'checked' | 'before';
+  fence: number;
+}
+/** The steps of an update that change neither code, data nor service. */
+const NOTHING_CHANGED = /^(backup|fetch|rehearse):/;
+const mayBeHeldStart = (r: ServiceReceipt): boolean =>
+  ['running', 'uncertain'].includes(r.state) &&
+  r.steps.length > 0 &&
+  (r.steps.at(-1)!.startsWith('verify:') || r.steps.every((s) => NOTHING_CHANGED.test(s)));
+/**
+ * The two starts the owner allows while an update is held whose own start is over (2026-12-31): the new version once its
+ * health check passed, and the old one when the updater ended before the checkout. Undefined for every other state.
+ */
+async function heldStart(host: ServiceHost, r: ServiceReceipt, plan: ServicePlan): Promise<HeldStart | undefined> {
+  if (plan.action !== 'update' || !mayBeHeldStart(r)) return undefined;
+  if (r.steps.at(-1)!.startsWith('verify:'))
+    return r.health?.ok === true && r.health.commit === plan.nextRevision
+      ? { version: 'checked', fence: r.fence }
+      : undefined;
+  // A pid the system gave to another program counts as gone; one whose identity cannot be read counts as the updater.
+  if (processAlive(r.pid)) {
+    const now = await (host.identity ?? processIdentity)(r.pid);
+    if (!now || now === r.identity) return undefined;
+  }
+  return { version: 'before', fence: r.fence };
+}
+/** The start is the service manager's own, on that version, with the code, settings and database layout it had then. */
+async function mayStartHeld(host: ServiceHost, start: HeldStart, r: ServiceReceipt, plan: ServicePlan) {
+  const { nextRevision: _next, ...old } = plan;
+  const before = start.version === 'before';
+  const db = liveDatabase(join(host.context.home, 'nerv.sqlite'));
   try {
-    if (!held(db)) return;
+    const schema = Number(db.prepare('PRAGMA user_version').get()!.user_version);
+    if (schema !== (before ? plan.before.schema : (r.rehearsal?.result?.schema ?? plan.before.schema))) return false;
+  } finally {
+    db.close();
+  }
+  return host.authorizedStart!(before ? old : plan);
+}
+/**
+ * A retained resource fences ordinary startup. Only the exact manager-owned start already recorded by its live handler
+ * can pass, and the two of `heldStart`, which it returns.
+ */
+export async function assertServiceStartup(host: ServiceHost, managedStart = false): Promise<HeldStart | undefined> {
+  const db = journal(host.context);
+  if (!db) return undefined;
+  let snapshot: ServiceReceipt | undefined, plan: ServicePlan | undefined, again: HeldStart | undefined;
+  try {
+    if (!held(db)) return undefined;
     const owner = db.prepare('SELECT * FROM resource WHERE id=1').get()!;
     snapshot = stored(db, String(owner.digest));
     if (!snapshot || snapshot.fence !== owner.fence || snapshot.nonce !== owner.nonce || snapshot.pid !== owner.pid)
       throw Error('Lifecycle ownership requires reconciliation.');
-    if (
-      !managedStart ||
-      snapshot.state !== 'running' ||
-      snapshot.steps.at(-1) !== 'start:started' ||
-      !host.authorizedStart
-    )
-      throw Error('Lifecycle operation is unresolved; inspect its receipt before startup.');
+    const unresolved = 'Lifecycle operation is unresolved; inspect its receipt before startup.';
+    const starting = snapshot.state === 'running' && snapshot.steps.at(-1) === 'start:started';
+    if (!managedStart || !host.authorizedStart || !(starting || mayBeHeldStart(snapshot))) throw Error(unresolved);
     const row = db.prepare('SELECT plan FROM operations WHERE digest=?').get(snapshot.digest) as { plan: string };
     plan = planOf(JSON.parse(row.plan), host);
+    if (!starting) {
+      again = await heldStart(host, snapshot, plan);
+      if (!again) throw Error(unresolved);
+    }
   } finally {
     db.close();
   }
@@ -691,14 +736,16 @@ export async function assertServiceStartup(host: ServiceHost, managedStart = fal
     // An update starts the candidate revision, whose lifecycle files may differ from the installed code that made the
     // plan; the live applying handler (identity below) checked its own handler at apply time and owns this start.
     (plan.action !== 'update' && plan.handler !== handler()) ||
-    (await (host.identity ?? processIdentity)(snapshot.pid)) !== snapshot.identity ||
-    !(await host.authorizedStart!(plan))
+    (again
+      ? !(await mayStartHeld(host, again, snapshot, plan))
+      : (await (host.identity ?? processIdentity)(snapshot.pid)) !== snapshot.identity ||
+        !(await host.authorizedStart!(plan)))
   )
     throw Error('Lifecycle startup is not authorized by the live selected operation.');
   const check = journal(host.context)!;
   try {
     const owner = check.prepare('SELECT * FROM resource WHERE id=1').get();
-    if (!owner) return;
+    if (!owner) return undefined;
     const current = stored(check, snapshot.digest);
     if (
       !current ||
@@ -712,6 +759,7 @@ export async function assertServiceStartup(host: ServiceHost, managedStart = fal
   } finally {
     check.close();
   }
+  return again;
 }
 /** The OS service manages only the user's default data folder (every lifecycle host refuses another profile), so a
  * command on another folder, such as a test's temporary home, never reads the service journal (B-365, B-273: an
@@ -723,19 +771,19 @@ export async function guardLocalService(
   managedStart = false,
   actsOnService = false,
   passes?: (host: ServiceHost) => boolean,
-): Promise<void> {
+): Promise<HeldStart | undefined> {
   const serviceHome = resolve(join(homedir(), '.nerv'));
-  if (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') return;
+  if (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') return undefined;
   const own = sameFolder(home, serviceHome);
-  if ((!own && !actsOnService) || !present(join(homedir(), '.nerv-lifecycle'))) return;
+  if ((!own && !actsOnService) || !present(join(homedir(), '.nerv-lifecycle'))) return undefined;
   const host =
     process.platform === 'win32'
       ? windowsServiceHost(serviceHome)
       : process.platform === 'linux'
         ? linuxServiceHost(serviceHome)
         : macServiceHost(serviceHome);
-  if (passes?.(host)) return;
-  await assertServiceStartup(host, managedStart && own);
+  if (passes?.(host)) return undefined;
+  return assertServiceStartup(host, managedStart && own);
 }
 function sameFolder(a: string, b: string): boolean {
   if (resolve(a) === resolve(b)) return true;
