@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1104.5 h agent + 27.5 h owner across 759 open steps of 122 features and 100 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1104.5 h agent + 27.5 h owner across 757 open steps of 122 features and 100 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6715,7 +6715,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-648-T01 — Late procedures in plain words, one line for all the projects with the same reason (Implemented; verification pending).
+💻 **→** Next: B-648-T02 — No merge cancels the weekly CodeQL scan (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6727,18 +6727,25 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-648-t01"></a>B-648-T01 — Late procedures in plain words, one line for all the projects with the same reason | — | 0 h | 0 h | Implemented; verification pending | workshop-and-planning | [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built, joined |
 | 🟢 Small | <a id="b-648-t02"></a>B-648-T02 — No merge cancels the weekly CodeQL scan | — | 0 h | 0 h | Implemented; verification pending | ci-and-tests | [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built, joined |
-| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0 h | 0 of 2 completed | | |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-648-t01"></a>B-648-T01 — Late procedures in plain words, one line for all the projects with the same reason | — | 0 h | Completed | [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built, joined; [PR #3253](https://github.com/voidbrain/nerv/pull/3253) opened by NERV from coding/b-648-t01-a74ffa2f |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/B-648.md)
+[Full notes & evidence](work/records/B-648.md) · [Notes](work/notes/B-648/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-648-T01: [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built, joined · B-648-T02: [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built, joined. — |
+| PR / evidence | Steps: B-648-T01: [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built, joined; [PR #3253](https://github.com/voidbrain/nerv/pull/3253) opened by NERV from coding/b-648-t01-a74ffa2f · B-648-T02: [PR #3083](https://github.com/voidbrain/nerv/pull/3083) recorded; [PR #3099](https://github.com/voidbrain/nerv/pull/3099) built, joined. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-30 |
@@ -8600,9 +8607,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.25 h agent + 0.5 h owner | [F-004-T10](#f-004-t10) | [F-101-T09](#f-101-t09) | 🤖 | ⏳ 🧑‍🔧 | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.25 h agent + 0.5 h owner | [F-004-T10](#f-004-t10) | [F-101-T09](#f-101-t09) | ⏳ | ⏳ 🧑‍🔧 | — |
 
-💻 **→** Next: F-122-T08 — Name Grover's alert for an output that will not switch off (Implemented; verification pending).
+💻 **→** Next: F-122-T02 — Deliver Grover alerts through NERV's channels (Planned).
 
 | | |
 |---|---|
@@ -8614,12 +8621,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-122-t08"></a>F-122-T08 — Name Grover's alert for an output that will not switch off | — | 0 h | 0 h | Implemented; verification pending | — | — | grover-alerts | 🤖 | [PR #2938](https://github.com/voidbrain/nerv/pull/2938) recorded in the fifteenth group; [PR #3112](https://github.com/voidbrain/nerv/pull/3112) built |
 | 🟡 Medium | <a id="f-122-t02"></a>F-122-T02 — Deliver Grover alerts through NERV's channels | 2.25 h | 0 h | 2.25 h | Planned | [F-004-T10](#f-004-t10) | [F-101-T09](#f-101-t09), [F-122-T03](#f-122-t03) | grover-alerts | ⏳ 🤖 | [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟢 Small | <a id="f-122-t03"></a>F-122-T03 — Owner check: a real Grover alert arrives | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | [F-122-T02](#f-122-t02) | — | grover-alerts | ⏳ 🧑‍🔧 | [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite; [PR #3113](https://github.com/voidbrain/nerv/pull/3113) derived closing 2026-12-30 |
-| 🟡 Medium | **Total** | 3.25 h (3 of 8 steps) | 0 h (0 of 8 steps recorded) | 2.25 h agent + 0.5 h owner | 5 of 8 completed | | | | | |
+| 🟡 Medium | **Total** | 3.25 h (3 of 8 steps) | 0 h (0 of 8 steps recorded) | 2.25 h agent + 0.5 h owner | 6 of 8 completed | | | | | |
 
-<details><summary>Done steps (5)</summary>
+<details><summary>Done steps (6)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
@@ -8628,17 +8634,18 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | — | <a id="f-122-t05"></a>F-122-T05 — Deliver an escalation once | — | 0 h | Completed | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1657](https://github.com/voidbrain/nerv/pull/1657) implemented |
 | — | <a id="f-122-t06"></a>F-122-T06 — Silent clears | — | 0 h | Completed | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1657](https://github.com/voidbrain/nerv/pull/1657) implemented |
 | — | <a id="f-122-t07"></a>F-122-T07 — Read the probe kind from Grover's context.probeKind | — | 0 h | Completed | [PR #1649](https://github.com/voidbrain/nerv/pull/1649) record; [PR #1780](https://github.com/voidbrain/nerv/pull/1780) recorded |
+| — | <a id="f-122-t08"></a>F-122-T08 — Name Grover's alert for an output that will not switch off | — | 0 h | Completed | [PR #2938](https://github.com/voidbrain/nerv/pull/2938) recorded in the fifteenth group; [PR #3112](https://github.com/voidbrain/nerv/pull/3112) built; [PR #3251](https://github.com/voidbrain/nerv/pull/3251) opened by NERV from coding/f-122-t08-7f4bd231 |
 
 </details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-122.md)
+[Full notes & evidence](work/records/F-122.md) · [Notes](work/notes/F-122/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-122-T01: [PR #747](https://github.com/voidbrain/nerv/pull/747) design: docs/decisions/grover-alert-delivery.md · F-122-T02: [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-122-T03: [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite; [PR #3113](https://github.com/voidbrain/nerv/pull/3113) derived closing 2026-12-30 · F-122-T04: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1657](https://github.com/voidbrain/nerv/pull/1657) implemented · F-122-T05: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1657](https://github.com/voidbrain/nerv/pull/1657) implemented · F-122-T06: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1657](https://github.com/voidbrain/nerv/pull/1657) implemented · F-122-T07: [PR #1649](https://github.com/voidbrain/nerv/pull/1649) record; [PR #1780](https://github.com/voidbrain/nerv/pull/1780) recorded · F-122-T08: [PR #2938](https://github.com/voidbrain/nerv/pull/2938) recorded in the fifteenth group; [PR #3112](https://github.com/voidbrain/nerv/pull/3112) built. — |
+| PR / evidence | Steps: F-122-T01: [PR #747](https://github.com/voidbrain/nerv/pull/747) design: docs/decisions/grover-alert-delivery.md · F-122-T02: [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-122-T03: [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite; [PR #3113](https://github.com/voidbrain/nerv/pull/3113) derived closing 2026-12-30 · F-122-T04: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1657](https://github.com/voidbrain/nerv/pull/1657) implemented · F-122-T05: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1657](https://github.com/voidbrain/nerv/pull/1657) implemented · F-122-T06: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1657](https://github.com/voidbrain/nerv/pull/1657) implemented · F-122-T07: [PR #1649](https://github.com/voidbrain/nerv/pull/1649) record; [PR #1780](https://github.com/voidbrain/nerv/pull/1780) recorded · F-122-T08: [PR #2938](https://github.com/voidbrain/nerv/pull/2938) recorded in the fifteenth group; [PR #3112](https://github.com/voidbrain/nerv/pull/3112) built; [PR #3251](https://github.com/voidbrain/nerv/pull/3251) opened by NERV from coding/f-122-t08-7f4bd231. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-24 |
