@@ -27,6 +27,8 @@ export const OPEN_PR_LIMIT = 10;
 
 /** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
 export const DRAFT_PR_CAP = 10;
+/** F-185-T54: the drafts that change only records (docs/work), the notes of verify jobs, have a limit of their own. */
+export const NOTE_PR_CAP = 20;
 /** F-185-T48: the drafts of a repository in all, those that cannot move too: jobs that all end red do not go on for ever. */
 export const DRAFTS_IN_ALL = 30;
 
@@ -34,7 +36,8 @@ export const DRAFTS_IN_ALL = 30;
  * A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts that still move (none when absent),
  * `still` names the other drafts; or why it cannot be read.
  */
-export type OpenPrCount = { open: number; drafts?: number; still?: StillDraft[] } | { open: null; why: string };
+export type OpenPrCount =
+  { open: number; drafts?: number; notes?: number; still?: StillDraft[] } | { open: null; why: string };
 
 /**
  * F-185-T11: the queue waits for merging to catch up (`open` ready PRs above `limit`), for a count it cannot read, or
@@ -63,6 +66,8 @@ export const fewDrafts = (count: OpenPrCount | undefined): boolean =>
 export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
   if (count.open === null) return { repo, open: null, limit, why: count.why };
   if (count.open > limit) return { repo, open: count.open, limit };
+  const notes = count.notes ?? 0;
+  if (notes >= NOTE_PR_CAP) return { repo, open: count.open, limit, drafts: notes, draftCap: NOTE_PR_CAP };
   const drafts = count.drafts ?? 0;
   const all = drafts + (count.still?.length ?? 0);
   if (drafts < DRAFT_PR_CAP)

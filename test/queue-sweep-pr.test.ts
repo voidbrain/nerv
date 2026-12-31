@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { approvedPushes } from '../src/auto-land.ts';
+import { NOTE_PR_CAP } from '../src/queues.ts';
 import type { QueueSupervisor } from '../src/queue-supervisor.ts';
 import type { StepEvidence } from '../src/queue-sweep.ts';
 import {
@@ -148,6 +149,27 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
     w.later(HOUR);
     await w.pass();
     assert.equal(w.opened.length, 1, 'under the limit it opens');
+  });
+
+  it('note drafts (records only) leave the draft cap free, up to their own cap', async () => {
+    const record = 'docs/work/tasks/F-1-T01.json';
+    const opens = async (n: number, path: string) => {
+      const w = world();
+      w.prs.push(
+        ...Array.from({ length: n }, (_, i) => ({
+          number: i + 21,
+          isDraft: true,
+          files: [{ path }],
+          headRefName: `coding/x-${i}`,
+        })),
+      );
+      w.finish({ [A]: 7 });
+      await w.pass();
+      return w.opened.length;
+    };
+    assert.equal(await opens(10, record), 1, 'ten note drafts do not hold it');
+    assert.equal(await opens(NOTE_PR_CAP, record), 0, 'the cap of note drafts holds it');
+    assert.equal(await opens(10, 'src/a.ts'), 0, 'ten code drafts hold it');
   });
 
   it('another sweep’s open PR holds it: the coordinator’s own closing PR too', async () => {
