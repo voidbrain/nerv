@@ -139,7 +139,9 @@ export async function watchUpdater(
   const kind = after.stopped ? 'stopped' : after.stopAlive ? 'stopAlive' : 'unsure';
   for (let tries = 1; !(await sendNotice(home, kind, send)) && tries < 60; tries++) {
     await pause();
-    if ((await host.inspect().catch(() => undefined))?.registration === 'owned') break;
+    // Not readable is not back: the text is still due.
+    const now = await host.inspect().catch(() => undefined);
+    if (now?.registration === 'owned') break;
   }
   return after;
 }
