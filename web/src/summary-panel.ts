@@ -65,8 +65,13 @@ import {
   latestFindings,
   type Finding,
 } from '../../src/workshop-health.ts';
-import { adoptionEffect, markOf, type Measure, type ReviewJobTokens, type ReviewMark } from '../../src/review-marks.ts';
-import type { FindingMeasure } from '../../src/finding-decisions.ts';
+import {
+  adoptionEffect,
+  markOf,
+  type Measure,
+  type ReviewMark,
+  type ReviewMarksAnswer,
+} from '../../src/review-marks.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
@@ -384,7 +389,7 @@ export const underDialog = (html: string): string =>
             [marks]="marks()"
             [declined]="declinedNow()"
             [nodes]="nodes()"
-            [tokens]="reviewTokens()"
+            [largeReviews]="measured().large ?? []"
             (opened)="openArea.emit('')"
           />
           <h3 class="name">{{ t().smSolution }}</h3>
@@ -1555,10 +1560,8 @@ export class SummaryPanel {
   } | null>(null);
   /** F-166-T10: the owner's marks on review results, and the note typed beside Mark as evaluated (F-166-T36). */
   protected readonly marks = signal<readonly ReviewMark[]>([]);
-  /** F-166-T36: the accepted findings' measures, one per run. */
-  private readonly measures = signal<readonly FindingMeasure[]>([]);
-  /** F-166-T21: the counted review jobs of this Mac's work-usage store, for the tokens measure. */
-  protected readonly reviewTokens = signal<readonly ReviewJobTokens[]>([]);
+  /** What came with the marks: the accepted findings' measures, the counted review jobs, the large reviews of the day. */
+  protected readonly measured = signal<Omit<ReviewMarksAnswer, 'marks'>>({});
   protected readonly markNote = signal('');
   /** F-166-T12, F-166-T36: how an accepted finding is measured at the next run. */
   protected readonly measureOptions = computed(() => {
@@ -1609,14 +1612,9 @@ export class SummaryPanel {
 
   private async readMarks(): Promise<void> {
     try {
-      const answer = (await this.session.request('live-index/review-marks')) as {
-        marks: ReviewMark[];
-        tokens?: ReviewJobTokens[];
-        measures?: FindingMeasure[];
-      };
+      const answer = (await this.session.request('live-index/review-marks')) as ReviewMarksAnswer;
       this.marks.set(answer.marks);
-      this.measures.set(answer.measures ?? []);
-      this.reviewTokens.set(answer.tokens ?? []);
+      this.measured.set(answer);
     } catch {
       // without marks every result reads To check
     }
@@ -1646,11 +1644,11 @@ export class SummaryPanel {
       ...this.marks().filter(
         (x) => x.repo === repo && x.measure && runs.some((r) => r.date === x.last && r.result === x.file),
       ),
-      ...this.measures().filter(
+      ...(this.measured().measures ?? []).filter(
         (x) => x.repo === repo && x.review === review.kind && runs.some((r) => r.date === x.last),
       ),
     ].sort((a, b) => b.last.localeCompare(a.last))[0];
-    const e = m ? adoptionEffect(runs, m, this.reviewTokens()) : null;
+    const e = m ? adoptionEffect(runs, m, this.measured().tokens) : null;
     if (!m || !e) return null;
     const what =
       m.measure === 'findings'

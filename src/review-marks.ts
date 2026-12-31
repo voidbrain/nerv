@@ -5,7 +5,8 @@
  * again. The Summary tab counts the results without a mark for their run.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { REVIEW_LARGE_TOKENS } from './pr-reviews.ts';
+import type { FindingMeasure } from './finding-decisions.ts';
+import { PrReviews } from './pr-reviews.ts';
 import { latestFindings, type ProjectHealth, type ReviewRun } from './workshop-health.ts';
 
 export interface ReviewMark {
@@ -97,6 +98,11 @@ export class ReviewMarkStore {
       .run(m.repo, m.file, m.last, m.mark, m.note, now.toISOString());
     return m;
   }
+
+  /** F-192-T24: the large reviews of the last 24 hours, from the rows NERV's review writer keeps in this database. */
+  large(now = new Date()): LargeReview[] {
+    return new PrReviews(this.db).large(now).map(({ repo, pr, tokens }) => ({ repo, pr, tokens }));
+  }
 }
 
 /** The owner's mark on a review's latest result, or null when it has none (To check); any mark reads Evaluated. */
@@ -139,13 +145,22 @@ export interface ReviewJobTokens {
   repo: string;
   started: string;
   tokens: number;
-  /** F-192-T24: the change the job reviewed (the work-usage store's item), when it names one. */
-  change?: string;
 }
 
-/** F-192-T24: the review jobs (of one project when `repo` is given) that used more than 3 million tokens each. */
-export const largeReviews = (jobs: readonly ReviewJobTokens[], repo?: string): ReviewJobTokens[] =>
-  jobs.filter((j) => (repo === undefined || j.repo === repo) && j.tokens > REVIEW_LARGE_TOKENS);
+/** F-192-T24: a review that used more than 3 million tokens, with its pull request (src/pr-reviews.ts). */
+export interface LargeReview {
+  repo: string;
+  pr: number;
+  tokens: number;
+}
+
+/** What `/api/live-index/review-marks` answers. */
+export interface ReviewMarksAnswer {
+  marks: ReviewMark[];
+  tokens?: ReviewJobTokens[];
+  large?: LargeReview[];
+  measures?: FindingMeasure[];
+}
 
 /**
  * F-166-T36: what adoptionEffect measures: an accepted finding's measure for its run (src/finding-decisions.ts), or a

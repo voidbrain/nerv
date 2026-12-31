@@ -29,17 +29,13 @@ export function readReviewTokens(store: string): ReviewJobTokens[] {
     return [];
   }
   // tokens: undefined until a usage event counts, null once one is unknown
-  const jobs = new Map<string, { repo: string; started: string; change?: string; tokens?: number | null }>();
+  const jobs = new Map<string, { repo: string; started: string; tokens?: number | null }>();
   for (const f of jobFiles) {
     if (!/^[A-Za-z0-9-]+\.json$/.test(f)) continue;
     const j = readJson(join(store, 'jobs', f));
     if (j?.activity !== 'review' || typeof j.id !== 'string' || typeof j.repository !== 'string') continue;
     if (typeof j.started !== 'string') continue;
-    jobs.set(j.id, {
-      repo: j.repository,
-      started: j.started,
-      ...(typeof j.item === 'string' && j.item ? { change: j.item } : {}),
-    });
+    jobs.set(j.id, { repo: j.repository, started: j.started });
   }
   for (const f of eventFiles) {
     const e = readJson(join(store, 'events', f));
@@ -51,6 +47,6 @@ export function readReviewTokens(store: string): ReviewJobTokens[] {
   }
   return [...jobs.values()]
     .filter((j): j is ReviewJobTokens => typeof j.tokens === 'number')
-    .map((j) => ({ repo: j.repo, started: j.started, tokens: j.tokens, ...(j.change ? { change: j.change } : {}) }))
+    .map((j) => ({ repo: j.repo, started: j.started, tokens: j.tokens }))
     .sort((a, b) => a.repo.localeCompare(b.repo) || a.started.localeCompare(b.started));
 }

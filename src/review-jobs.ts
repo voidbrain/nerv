@@ -10,7 +10,6 @@ import type { NoticeLevel } from './notice-level.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import {
   REVIEW_DAY_TOKENS,
-  REVIEW_LARGE_TOKENS,
   REVIEW_LIMIT_MS,
   REVIEW_RANK,
   REVIEW_RUN_TOKENS,
@@ -442,11 +441,7 @@ export class ReviewJobs {
     // What ended counts as used, what runs as what it used so far.
     const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS), this.soFar);
     if (used <= budget || now.getTime() - reviews.toldBudget() < DAY_MS) return;
-    const since = now.getTime() - DAY_MS;
-    const big = reviews
-      .newest(500)
-      .filter((r) => r.tokens > REVIEW_LARGE_TOKENS && Date.parse(r.ended ?? r.started ?? r.asked) >= since);
-    this.deps.notify(budgetNotice(used, budget, this.deps.language(), big), 'important');
+    this.deps.notify(budgetNotice(used, budget, this.deps.language(), reviews.large(now)), 'important');
     reviews.tellsBudget(now);
   }
 
