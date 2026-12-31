@@ -693,7 +693,7 @@ export class Runtime implements StoreApi {
   private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, () => ownerLanguage(this.home));
   private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
-  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings()); // F-256-T15
+  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings(), () => this.liveIndexGraph());
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */

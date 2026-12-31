@@ -8,7 +8,9 @@ import type { RepairLimits } from './config-switches.ts';
 import type { DateLanguage } from './dates.ts';
 import { inClone, INDEX_CLONES } from './keeper-clones.ts';
 import { ROLES } from './keeper-duties.ts';
+import type { LiveIndexGraphView } from './live-index.ts';
 import { inLanguage } from './notice-italian.ts';
+import { readPurposeFacts, rolePurposes } from './role-purpose.ts';
 import { readCommits, readRoleTimes, type RoleTimes, type RunResult } from './role-times.ts';
 import type { Stall } from './stall-notices.ts';
 
@@ -48,11 +50,15 @@ export function roleLine([id, result, why]: readonly string[], when: string, lan
   return `${name}: ${said}, ${language === 'it' ? 'da' : 'since'} ${when}${because}.`;
 }
 
-/** The last runs now; each commit a reading names is looked up in the live index's clone. */
+/**
+ * The last runs now, and beside them whether each purpose is reached (F-256-T51); each commit a reading names is looked up in the
+ * live index's clone.
+ */
 export async function roleTimesNow(
   db: DatabaseSync,
   projects: readonly string[],
-  limits: RepairLimits = {},
+  limits: RepairLimits,
+  index: () => Promise<LiveIndexGraphView>,
   now = new Date(),
   clones = INDEX_CLONES,
 ): Promise<RoleTimes> {
@@ -67,5 +73,7 @@ export async function roleTimesNow(
       );
     }),
   );
-  return readRoleTimes(db, { now, projects, limits, commit: (project, sha) => known.has(`${project} ${sha}`) });
+  const times = readRoleTimes(db, { now, projects, limits, commit: (project, sha) => known.has(`${project} ${sha}`) });
+  const facts = readPurposeFacts(db, await index().catch(() => null), now);
+  return { ...times, purposes: rolePurposes(ROLES, times.roles, facts, now) };
 }
