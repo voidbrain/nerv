@@ -645,19 +645,7 @@
       "by": "judgement",
       "who": "the models reviewer"
     },
-    "c7e51af5": {
-      "by": "text",
-      "why": "says where the rules stand"
-    },
-    "02dac1b4": {
-      "by": "text",
-      "why": "says where the rules stand"
-    },
     "a2fd542a": {
-      "by": "judgement",
-      "who": "the pull request reviewer"
-    },
-    "b9cc360d": {
       "by": "judgement",
       "who": "the pull request reviewer"
     },
@@ -692,6 +680,14 @@
       "by": "open",
       "step": "F-191-T28",
       "why": "no browser test runs tools/page-check.mjs yet"
+    },
+    "dbe91d7e": {
+      "by": "text",
+      "why": "says where the rules stand"
+    },
+    "e98eff59": {
+      "by": "judgement",
+      "who": "the pull request reviewer"
     }
   },
   "openProcedures": 1

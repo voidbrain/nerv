@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-278-T11",
   "parent": "F-278",
-  "title": "Harness 18.5.0: dropped errors, fixed waits and names that do not exist are counted, a repair answers eight lines",
+  "title": "NERV on harness 18.5.0; its rules map never counts a check that a project does not have",
   "goal": "NERV runs harness 18.5.0",
   "status": "implemented",
   "acceptance": [
@@ -10,7 +10,7 @@
     "The rules map never counts as checked an instruction whose check the project does not have",
     "2026-12-31: 19 copied files are those of v18.5.0 and five are new; none had a change of NERV's own. First counts: fixed-wait 619 in 270 files, lost-error 165 in 86, routes-read 1 (web/src/app.ts). The page check is answered open with F-191-T28 until it runs",
     "2026-12-31: a check of the harness whose tool is not in a project was counted as checked in the rules map (src/rules-map.ts); it is now said apart, 4 in NERV itself. test/rules-map.test.ts, failing first",
-    "2026-12-31: hand-built interface goes down by replacing three buttons of the Timeline's Fastest order with the Bricks button (test/workshop-fastest-order.browser.mjs, both languages, axe). Left: CI"
+    "2026-12-31: hand-built interface goes down by replacing three buttons of the Timeline's Fastest order with the Bricks button (test/workshop-fastest-order.browser.mjs, both languages, axe). Before and after, in both languages at 1440 and 390 px: docs/design/F-278. Left: CI"
   ],
   "dependsOn": [],
   "resources": [
