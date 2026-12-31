@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-280-T05",
+  "parent": "F-280",
+  "title": "Landers wait on NERV's answer and ask GitHub only before the merge",
+  "goal": "A landing no longer ends because of the limit",
+  "status": "planned",
+  "acceptance": [
+    "tools/merge-when-green.mjs comes from the harness: this step writes the change there as a step of project-harness and takes the release that holds it. The lander asks through the command of F-280-T03; without NERV it asks GitHub as today, so a colleague's lander works",
+    "Before the merge it asks GitHub itself, with the commit it expects",
+    "A refusal for the limit makes it wait until the limit renews, and says until when; it does not give up after ten (seen 2026-12-31, #3292)",
+    "Tried with NERV on, off, and stopped halfway",
+    "The design is docs/decisions/github-database-first.md"
+  ],
+  "dependsOn": [
+    "F-280-T03"
+  ],
+  "resources": [
+    ".harness.json",
+    "test/pr-wait-service.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
