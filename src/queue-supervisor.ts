@@ -70,7 +70,7 @@ import {
   type QueueNext,
   type StuckReason,
 } from './queue-store.ts';
-import { LOOKED, settleSwept, type LookData } from './own-look.ts';
+import { LOOKED, settleSwept } from './own-look.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { Switches } from './config-switches.ts';
 import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
@@ -145,7 +145,7 @@ export interface QueueSupervisorDeps {
   /** F-185-T37: the closing sweep's evidence for a finished batch (absent: none is read, nothing is proposed to close). */
   sweepEvidence?(batch: QueueBatch): ReadonlyMap<string, StepEvidence> | Promise<ReadonlyMap<string, StepEvidence>>;
   /** F-185-T53: what NERV's own data says for a look, once the service runs `commit` (null: not yet; absent: not read). */
-  lookData?(repo: string, commit: string): Promise<LookData | null>;
+  lookData?: Parameters<typeof settleSwept>[2]['lookData'];
   /** F-185-T37: freezes the queue's next batch once its batch is closed (`queue N next`; absent: nothing freezes). */
   next?(queue: number): Promise<QueueNext>;
   /** config.json timeZone, for the queue card's end (absent: the machine's). */
@@ -330,7 +330,7 @@ const WORDS = {
     lateHead: 'Closing sweep: PRs that merged after their batch closed.',
     lateClose:
       'Can close (PR merged, CI on main green on the first attempt; NERV closes them in one records-only PR per repository, which nobody has to approve; it does not merge it):',
-    lateLooked: 'NERV made the look itself (nothing for you to look at; the step can be closed in its record):',
+    lateLooked: 'What NERV saw run, for the steps that waited for it:',
     lateOwner: 'Steps only you can check (kept implemented):',
     log: 'Last lines of the log:',
     paused: 'paused: Resume takes its next ready step',
@@ -466,7 +466,7 @@ const WORDS = {
     lateHead: 'Sweep di chiusura: PR unite dopo la chiusura del loro lotto.',
     lateClose:
       'Si possono chiudere (PR unita, CI su main verde al primo tentativo; NERV le chiude con una PR di soli record per repository, senza chiederti l’approvazione; non la unisce):',
-    lateLooked: 'NERV ha guardato da solo (tu non devi guardare nulla; il passo si può chiudere nel suo record):',
+    lateLooked: 'Che cosa NERV ha visto girare, per i passi che lo aspettavano:',
     lateOwner: 'Passi che solo tu puoi controllare (restano implementati):',
     log: 'Ultime righe del log:',
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
