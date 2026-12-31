@@ -8,7 +8,8 @@
   "acceptance": [
     "The owner's rule of 2026-12-31, a limit warns early and stops late, applied to the time of a browser group without losing B-350's purpose: a growing group is still split before CI cuts it off. For example it fails by its usual time over several runs, not by one",
     "The groups d, e and a (148, 143 and 141 seconds) are balanced by measured times, with a script that proposes the moves",
-    "Failing tests first, in the tests of tools/evaluate.mjs; one independent reading, since it changes a check"
+    "Failing tests first, in the tests of tools/evaluate.mjs; one independent reading, since it changes a check",
+    "2026-12-31, The first part is built: a group warns past 120 s and fails past 200 s of its 300 (test/evaluation-group-budget.test.ts, failing first), after group a took 133 and 163 s on one day with no failed test; a, d and j gave eight files to ae, p and w. The step stays open: a script that reads the usual time over several runs and proposes the moves"
   ],
   "dependsOn": [],
   "capabilities": [
@@ -22,7 +23,12 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3308,
+      "note": "a slow machine warns; the script is still to come"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ],

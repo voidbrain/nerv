@@ -168,10 +168,6 @@
         "test/workshop-top.browser.mjs",
         "test/workshop-highlight-switch.browser.mjs",
         "test/workshop-highlight.browser.mjs",
-        "test/workshop-layouts.browser.mjs",
-        "test/workshop-queues.browser.mjs",
-        "test/workshop-macro.browser.mjs",
-        "test/workshop-gap-project.browser.mjs",
         "test/workshop-gap-table-style.browser.mjs"
       ],
       "families": [
@@ -179,7 +175,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 38
+      "minimumTests": 33
     },
     {
       "id": "browser-workshop-b",
@@ -827,14 +823,18 @@
         "test/browser-sign-in.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
         "test/workshop-late-step.browser.mjs",
-        "test/panels-phone.browser.mjs"
+        "test/panels-phone.browser.mjs",
+        "test/workshop-layouts.browser.mjs",
+        "test/workshop-queues.browser.mjs",
+        "test/workshop-macro.browser.mjs",
+        "test/workshop-gap-project.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 16
+      "minimumTests": 21
     },
     {
       "id": "browser-workshop-af",
