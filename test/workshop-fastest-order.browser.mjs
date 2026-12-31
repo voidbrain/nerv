@@ -113,7 +113,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
 
           await evaluate(`${q('[data-testid="ff-move-areas"]')}.click()`);
-          await evaluate(`${q('[data-testid="ff-run"]')}.click()`);
+          await evaluate(`${q('[data-testid="ff-run"] button')}.click()`);
           await until(`!!${q('[data-testid="ff-gains"]')}`, 30000);
           const status = await evaluate(`${q('[data-testid="ff-status"]')}.textContent`);
           assert.match(status, WORDS[language].draft);
@@ -134,7 +134,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(ax.violations, [], 'axe');
 
           // Confirm sends the reorder proposal: it waits on the Orange card; approved, the PR link shows.
-          await evaluate(`${q('[data-testid="ff-confirm"]')}.click()`);
+          await evaluate(`${q('[data-testid="ff-confirm"] button')}.click()`);
           let card;
           for (let i = 0; i < 100 && !card; i++) {
             [card] = store.ledger.pendingApprovals();
