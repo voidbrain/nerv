@@ -31,7 +31,9 @@
     "2026-12-30, still wanted, and now named in an open step: feat/f-268-t11-own-card-end (its F-268-T11 is on main in another form; the job limit of F-268-T14 is not, and T13 to T15 were in no backlog: the three records came in here); work/b-493-t07-1223 (B-493-T18); coding/f-143-t06-c44b5d89 (F-143-T06, unfinished); feat/f-215-t03-host-panel (F-215-T03, a draft). eval/f-126-qwen38-nothink: its results came in here, the rest is not wanted (F-126-T14)",
     "2026-12-30, the pull requests, read from Git alone, since GitHub cannot be reached from a job: on main are #3126 (1b5cab03b), #3053 (574d3fb53) and #3058 (61470ce60). Not on main and still wanted, each with its step planned: #3116 (F-254-T02), #3085 (F-256-T07), #3070 (B-564-T04), #2859 (B-445-T03), #2824 (B-147-T01); F-192-T17 gives each its reader. #3055 and #2977 are as they were",
     "Left: F-268-T14 and B-493-T18 bring in their code, each as a pull request of its own; the five pull requests above are read and landed or declined; the branches that are done with are removed (none was removed here: a job cannot); the first look of the keeper on the installed NERV",
-    "2026-12-30, planned again: the keeper is built. The line above that begins with what is left names the work of 0.5 h: branches to remove and pull requests to read, then the first look of the keeper on the installed NERV."
+    "2026-12-30, planned again: the keeper is built. The line above that begins with what is left names the work of 0.5 h: branches to remove and pull requests to read, then the first look of the keeper on the installed NERV.",
+    "2026-12-31, branch coding/f-256-t50-9ff2bc86, compared with main d86a82b5e as last fetched, from Git alone. On main: the keeper (src/side-branches.ts, read by src/keeper-readers.ts) and its test, which passes. Correction to the first line: #3130 (B-493-T07), #3132 (B-493-T19) and #3135 (B-516-T08) were opened, but their work is not on main (no src/agy-packages.ts, src/agy-reach.ts or src/step-holds.ts there), and their three steps are planned",
+    "2026-12-31, left, none of it possible in a job, which reaches neither GitHub nor other branches: a session with GitHub reads and lands or declines #3130, #3132, #3135, #3116, #3085, #3070, #2859 and #2824, and removes the branches that are done with (all eleven named above are still here); then somebody looks at the keeper's first finding on the installed NERV. The code of F-268-T14 and B-493-T18 is work of those steps"
   ],
   "dependsOn": [],
   "resources": [
@@ -44,8 +46,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0.5 h agent",
-    "basis": "Left on 2026-12-30: the branches to remove, the pull requests and the first look on the installed NERV. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "basis": "Left on 2026-12-31: the branches to remove, eight pull requests and the first look on the installed NERV. Not a measurement.",
+    "reviewed": "2026-12-31",
     "agentHours": 0.5,
     "baselineAgentHours": 4,
     "ownerHours": 0
@@ -58,6 +60,10 @@
     {
       "pr": 3170,
       "note": "opened by NERV from coding/f-256-t50-21d44e54"
+    },
+    {
+      "pr": 3242,
+      "note": "opened by NERV from coding/f-256-t50-9ff2bc86"
     }
   ]
 }
