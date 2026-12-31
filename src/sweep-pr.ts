@@ -20,6 +20,7 @@ import { SWEEP_PR_STEPS, SweepPrs, type SweepRow } from './queue-sweep-prs.ts';
 import { runRemoteGitAsync } from './remote-git.ts';
 import { RpcFault } from './rpc.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { noteDrafts } from './note-drafts.ts';
 import { stillDrafts } from './still-drafts.ts';
 import { OWNER_SOURCE, settledOutcome, type Store } from './store.ts';
 import { changedPaths, folderAt, rootFile, verifiedObject, type GitRead } from './verified-git.ts';
@@ -138,7 +139,8 @@ function held(host: SweepPrHost, repo: string, open: readonly GhPr[], now: Date)
   const all = open.filter((p) => p.isDraft === true);
   if (open.length - all.length >= limit) return `${open.length - all.length} PRs are open (limit ${limit})`;
   const still = stillDrafts(host.db, repo, now);
-  const drafts = all.filter((p) => !still.has(p.number)).length;
+  const notes = noteDrafts(host.db, repo);
+  const drafts = all.filter((p) => !still.has(p.number) && !notes.has(p.number)).length;
   return drafts >= DRAFT_PR_CAP ? `${drafts} draft PRs are open (cap ${DRAFT_PR_CAP})` : null;
 }
 

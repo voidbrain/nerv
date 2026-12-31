@@ -43,6 +43,7 @@ export function countOpenPrs(
   repo: string,
   run: (args: string[]) => string = ghList,
   still: Still = new Map(),
+  notes: ReadonlySet<number> = new Set(),
 ): OpenPrCount {
   let out: string;
   try {
@@ -50,7 +51,7 @@ export function countOpenPrs(
   } catch (e) {
     return failed(e);
   }
-  return parsed(out, still);
+  return parsed(out, still, notes);
 }
 
 let badJsonLogged = false;
@@ -90,11 +91,15 @@ const ghLater = (args: string[]): Promise<string> =>
   );
 
 /** F-185-T12: the same count without blocking the service while gh runs. */
-export function countOpenPrsLater(repo: string, still: Still = new Map()): Promise<OpenPrCount> {
+export function countOpenPrsLater(
+  repo: string,
+  still: Still = new Map(),
+  notes: ReadonlySet<number> = new Set(),
+): Promise<OpenPrCount> {
   return new Promise((done) =>
     execFile('gh', listArgs(repo), { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 }, (e, out, stderr) => {
       if (e && refusedForLimit({ stderr })) githubLimit.refuse();
-      done(e ? failed(Object.assign(e, { stderr })) : parsed(out, still));
+      done(e ? failed(Object.assign(e, { stderr })) : parsed(out, still, notes));
     }),
   );
 }
@@ -142,7 +147,8 @@ export class OpenPrCounts {
   }
 }
 
-function parsed(out: string, stuck: Still): OpenPrCount {
+/** `notes`: F-185-T54, drafts of verify jobs; like the still ones they are not counted, and not named. */
+function parsed(out: string, stuck: Still, notes: ReadonlySet<number> = new Set()): OpenPrCount {
   try {
     const list: unknown = JSON.parse(out);
     if (Array.isArray(list)) {
@@ -151,7 +157,8 @@ function parsed(out: string, stuck: Still): OpenPrCount {
         const who = stuck.get(p!.number!);
         return who ? [{ pr: p!.number!, who }] : [];
       });
-      const drafts = all.length - still.length;
+      const quiet = all.filter((p) => notes.has(p!.number!) && !stuck.has(p!.number!)).length;
+      const drafts = all.length - still.length - quiet;
       return {
         open: list.length - all.length,
         ...(drafts ? { drafts } : {}),

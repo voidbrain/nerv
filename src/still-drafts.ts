@@ -9,6 +9,7 @@ import { githubLimit } from './github-limit.ts';
 import type { StillDraft } from './job-rules.ts';
 import type { KeptWord } from './landing-rounds.ts';
 import { countOpenPrs, countOpenPrsLater, ghList, OpenPrCounts } from './open-prs.ts';
+import { noteDrafts } from './note-drafts.ts';
 import { nextRole } from './pr-roles.ts';
 import type { OpenPrCount } from './queues.ts';
 
@@ -35,8 +36,12 @@ export function stillDrafts(db: DatabaseSync, repo: string, now = new Date()): M
 }
 
 /** The open PRs of a repository, the drafts that cannot move named and not counted. */
-export const countMoving = (db: DatabaseSync, repo: string, timeoutMs?: number): OpenPrCount =>
-  countOpenPrs(repo, (a) => ghList(a, timeoutMs), stillDrafts(db, repo));
+export const countMoving = (
+  db: DatabaseSync,
+  repo: string,
+  timeoutMs?: number,
+  run: (args: string[]) => string = (a) => ghList(a, timeoutMs),
+): OpenPrCount => countOpenPrs(repo, run, stillDrafts(db, repo), noteDrafts(db, repo));
 
 /** The same from a store of its own, closed after it. */
 export function countMovingIn(store: { db: DatabaseSync; close(): void }, repo: string, timeoutMs: number) {
@@ -50,7 +55,7 @@ export function countMovingIn(store: { db: DatabaseSync; close(): void }, repo: 
 /** The same for the pages, read in the background. */
 export const movingCounts = (db: DatabaseSync): OpenPrCounts =>
   new OpenPrCounts(
-    (repo) => countOpenPrsLater(repo, stillDrafts(db, repo)),
+    (repo) => countOpenPrsLater(repo, stillDrafts(db, repo), noteDrafts(db, repo)),
     undefined,
     undefined,
     () => githubLimit.spare(),
