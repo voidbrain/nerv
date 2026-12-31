@@ -36,7 +36,8 @@ export function lateLooks(
     else
       found.push({
         subject: n.id,
-        what: `A built step waits for its look since ${n.implementedOn}, more than ${LOOK_DAYS} days: ${n.id}.`,
+        // Its job needs the number; what the owner reads leaves it out (`plainFinding`). A title is one sentence here.
+        what: `A built step waits for its look since ${n.implementedOn}: "${n.title.replace(/[.!?] +/g, ', ')}" (${n.id}).`,
         clears:
           'The step is looked at and closed, opened again with what is missing, or waits for a step of the owner.',
         since: new Date(due).toISOString(),

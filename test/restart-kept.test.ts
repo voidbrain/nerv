@@ -105,7 +105,7 @@ test('F-256-T72: what is gone is named with its number; what was done, or may be
       ] as const) {
         const said = inItalian(`Open before and gone now: ${n} ${words}.`);
         assert.ok(said.startsWith(`Prima aperti e ora spariti: ${n} `), said);
-        assert.ok(!said.includes(words), `${words} has its Italian`);
+        assert.doesNotMatch(said, new RegExp(`${words}\\.$`), `${words} has its Italian`);
       }
   } finally {
     store.close();

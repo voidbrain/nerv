@@ -9,7 +9,7 @@
     "From then on such a look has seven days; older is a finding of the project keeper",
     "A built step whose look waits for the owner is not given to a queue. Seen on 2026-12-30: queue 2 took the check of a step that waits for an answer of the owner, and could only stand",
     "Failing tests first, in test/late-looks.test.ts and test/queue-verify-run.test.ts: a look of eight days is a finding, one of six is not; a built step that waits for an answer of the owner is left out of the batch",
-    "2026-12-31, built and joined: a built step whose look a queue can make is a finding of the project keeper after seven days (src/late-looks.ts); one that only the owner can look at, or that waits for his answer, is no finding and goes in no batch; one that a queue, an agent or an open pull request holds is held; a graph that was not read is said as not read. Tests: test/late-looks.test.ts, test/queue-verify-run.test.ts, test/keeper-readers.test.ts. Not seen yet: that it reads the real graph in the installed NERV [look: duty late-looks]"
+    "2026-12-31, built and joined: a built step whose look a queue can make is a finding of the project keeper after seven days (src/late-looks.ts); one that only the owner can look at, or that waits for his answer, is no finding and goes in no batch; one that a queue, an agent or an open pull request holds is held; a graph that was not read is said as not read. Its job comes after every other repair: at most two in 24 hours over all projects, and none in a project whose open drafts are at half their limit or more, or were not counted; the Roles section says so. A verify queue can still take the same step: F-185-T72. Tests: test/repair-day.test.ts, test/late-looks.test.ts, test/queue-verify-run.test.ts, test/keeper-readers.test.ts. Not seen yet: that it reads the real graph in the installed NERV [look: duty late-looks]"
   ],
   "dependsOn": [],
   "resources": [
@@ -23,7 +23,15 @@
     "src/keeper-readers.ts",
     "src/keeper-routes.ts",
     "src/keeper-italian.ts",
-    "test/keeper-readers.test.ts"
+    "test/keeper-readers.test.ts",
+    "src/repair-day.ts",
+    "src/keeper-repair.ts",
+    "src/keeper-tasks.ts",
+    "src/job-rules.ts",
+    "src/queues.ts",
+    "web/src/roles-map.ts",
+    "web/src/roles-words.ts",
+    "test/repair-day.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

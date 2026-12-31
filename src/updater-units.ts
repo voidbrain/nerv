@@ -199,6 +199,9 @@ export async function readBefore(get: Get): Promise<Before> {
 
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\.$/, '');
 
+/** One heard of later than this before an update was there when it came. */
+const THERE_MS = 10 * 60_000;
+
 /** The other bases that are on: each with whether it says that all works there. */
 async function readBases(get: Get) {
   const list = (await get('/api/bases')) as {
@@ -206,6 +209,7 @@ async function readBases(get: Get) {
     status: string;
     self: boolean;
     online: boolean;
+    lastSeen?: string | null;
     health: { state: string; reasons: string[] } | null;
   }[];
   return list.filter((b) => b.status === 'enrolled' && !b.self);
@@ -232,7 +236,7 @@ export const besideNerv = (get: Get, db: DatabaseSync) => ({
     }
     return { ...now, ...(unread.length ? { unread } : {}) };
   },
-  async also(before: Before): Promise<string[]> {
+  async also(before: Before, began: string): Promise<string[]> {
     const wrong = [...(before.unread ?? [])];
     try {
       wrong.push(...lostKept(before.kept ?? {}, db));
@@ -241,10 +245,12 @@ export const besideNerv = (get: Get, db: DatabaseSync) => ({
     }
     try {
       // One that the owner took out meanwhile is not in the list.
-      for (const { baseId, online, health } of await readBases(get)) {
+      for (const { baseId, online, lastSeen, health } of await readBases(get)) {
         const well = before.bases?.[baseId];
         if (well === undefined) continue;
-        if (!online) wrong.push(`${baseId} did not come back after the update.`);
+        // The reading before is up to an hour old: one that fell asleep since then was away already.
+        const away = !!lastSeen && Date.parse(began) - Date.parse(lastSeen) > THERE_MS;
+        if (!online) wrong.push(...(away ? [] : [`${baseId} did not come back after the update.`]));
         else if (well && health?.state === 'degraded')
           wrong.push(`${baseId} works worse since the update: ${health.reasons.join(', ')}.`);
       }

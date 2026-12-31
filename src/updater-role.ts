@@ -59,7 +59,7 @@ export interface Unit {
   /** What does not work after an update; an empty list: all does. Absent: the look at NERV and its pages. */
   look?(): Promise<string[]>;
   /** What else its update broke that the version before would not mend: it is said, and nothing goes back. */
-  also?(before: Before): Promise<string[]>;
+  also?(before: Before, began: string): Promise<string[]>;
 }
 export interface UpdaterSources {
   units(): Promise<Unit[]>;
@@ -198,39 +198,44 @@ export class Updater {
         this.sources.notify(`The update of ${name} to ${short(run.to)} did not work: ${why}`, 'important');
     };
     if (!unit) return end('failed', 'it is not registered any more.');
+    const before = this.proofs.of(BEFORE, 'before')?.read as Before | undefined;
+    const beside = async () =>
+      before && unit.also ? unit.also(before, run.at).catch((e: unknown) => [`${reason(e)}.`]) : [];
+    /** An update that did not work can have taken something with it too. */
+    const failed = async (why: string) => end('failed', [why, ...(await beside())].join(' '));
     const wanted = run.state === 'back' ? run.from : run.to;
     const running = await unit.running().catch(() => null);
     if (running !== wanted) {
       // Its own update put the version before back: it says so at once, the others only by the time that passes.
       const problems = run.state === 'updating' && unit.look ? await unit.look() : [];
-      if (problems.length) end('failed', problems.join(' '));
+      if (problems.length) await failed(problems.join(' '));
       else if (now.getTime() - Date.parse(run.arrived ?? run.at) > UPDATE_MS)
-        end('failed', `${run.why ? `${run.why} ` : ''}It still does not run ${short(wanted)}.`);
+        await failed(`${run.why ? `${run.why} ` : ''}It still does not run ${short(wanted)}.`);
       return;
     }
     if (run.state === 'updating') this.set(run, { state: 'looking', arrived: now.toISOString() });
     const age = now.getTime() - Date.parse(run.arrived ?? run.at);
     if (!unit.look && age < SETTLED_MS) return;
-    const before = this.proofs.of(BEFORE, 'before')?.read as Before | undefined;
     const problems = unit.look
       ? await unit.look()
       : await this.sources.look(before ?? { steps: {}, moving: 0, idle: 0 });
     if (!problems.length) {
-      if (run.state === 'back') return end('undone', run.why);
-      const beside = before && unit.also ? await unit.also(before).catch((e: unknown) => [`${reason(e)}.`]) : [];
-      if (!beside.length) return end('done', null);
-      if (age < GIVE_UP_MS) return;
+      const lost = await beside();
+      if (lost.length && age < GIVE_UP_MS) return;
+      if (run.state === 'back') return end('undone', [run.why, ...lost].join(' '));
+      if (!lost.length) return end('done', null);
       // This one works: the run ends well, or the version would never be tried again. The rest is said, and kept beside it.
+      const said = lost.join(' ');
       this.sources.notify(
-        `${unit.name} was updated to ${short(run.to)}, and something beside it is not well: ${beside.join(' ')}`,
+        `${unit.name} was updated to ${short(run.to)}, and something beside it is not well: ${said}`,
         'important',
       );
-      return end('done', beside.join(' '));
+      return end('done', said);
     }
     if (age < GIVE_UP_MS) return;
     const why = problems.join(' ');
-    if (run.state === 'back') return end('failed', `${run.why} The version before does not work either: ${why}`);
-    if (!unit.back || !this.allowed(unit)) return end('failed', why);
+    if (run.state === 'back') return failed(`${run.why} The version before does not work either: ${why}`);
+    if (!unit.back || !this.allowed(unit)) return failed(why);
     const hold = await unit.hold(run.from).catch((e: unknown) => reason(e));
     if (hold) {
       if (!run.why)
@@ -241,7 +246,7 @@ export class Updater {
     try {
       await unit.back(run.from);
     } catch (e) {
-      end('failed', `${why} It could not go back to ${short(run.from)}: ${reason(e)}`);
+      await failed(`${why} It could not go back to ${short(run.from)}: ${reason(e)}`);
     }
   }
 

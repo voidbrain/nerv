@@ -13,6 +13,7 @@ export const TELL_FROM_MINUTES = 9 * 60;
 const QUESTIONS = 3;
 const LINES = 4;
 const ID = /(?<![\w-])(?:[a-z][a-z0-9-]*:)?[BFK]-\d{3,}(?:-T\d{2,})?(?![\w-])/g;
+const AFTER_TITLE = new RegExp(`" \\(${ID.source}\\)`, 'g');
 
 const WORDS = {
   en: {
@@ -43,9 +44,17 @@ const WORDS = {
   },
 } as const;
 
-/** What was found is kept in English, with the IDs of the backlog, which say nothing to him. */
+/** A day of its own, not one in the name of a file. */
+const DAY = /(?<![\w/.-])\d{4}-\d{2}-\d{2}(?![\w/-]|\.\w)/g;
+/**
+ * What was found is kept in English, with days as the machine writes them and with the IDs of the backlog, which say
+ * nothing to him: the one after a title goes, the others are "a step".
+ */
 export const plainFinding = (text: string, language: 'en' | 'it'): string =>
-  inLanguage(text, language).replace(ID, WORDS[language].step);
+  inLanguage(text, language)
+    .replace(AFTER_TITLE, '"')
+    .replace(ID, WORDS[language].step)
+    .replace(DAY, (day) => formatDate(day, language).short);
 
 export interface DayMessage {
   text: string;

@@ -371,14 +371,20 @@ test('F-256-T72: bases or open things that cannot be read stop no update, and it
     const before = await broken.now();
     assert.ok(before.kept, 'what could be read is kept');
     assert.equal(before.bases, undefined, 'not read is not "no other base"');
-    assert.match((await broken.also({ ...BEFORE, ...before })).join(' '), /not read before the update: HTTP 503/);
+    assert.match(
+      (await broken.also({ ...BEFORE, ...before }, at(NIGHT).toISOString())).join(' '),
+      /not read before the update: HTTP 503/,
+    );
 
     const closed = new Store(':memory:');
     const lost = units.besideNerv(async () => [], closed.db);
     closed.close();
     const unread = await lost.now();
     assert.deepEqual([unread.bases, unread.kept], [{}, undefined]);
-    assert.match((await lost.also({ ...BEFORE, bases: {}, kept: { reminders: ['1'] } })).join(' '), /cannot be read/);
+    assert.match(
+      (await lost.also({ ...BEFORE, bases: {}, kept: { reminders: ['1'] } }, at(NIGHT).toISOString())).join(' '),
+      /cannot be read/,
+    );
 
     // A look that throws leaves no run open for ever.
     s.unit.also = async () => {
