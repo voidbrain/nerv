@@ -18,7 +18,7 @@
   "id": "F-256-T15",
   "title": "Who does what is data that NERV reads: the roles page is drawn from it, and the architecture names it",
   "goal": "The roles are part of NERV and not a document nobody opens",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-29: \"but you still saving docs not connected to our architecture. this should be useful integrated in nerv architecture\"",
     "The table of roles and duties becomes one validated file (role, what it does, on which model or person, who checks it, by which check or schedule); the project keeper (F-256-T12, T13) and the live rules map (T14) read it, so a duty without anything that carries it out is shown as open",
@@ -34,7 +34,8 @@
     "2026-12-30, after a third look: test/role-reads.test.ts holds for every role of the table. Each of its reads is refused in turn: it never says done or found, and past its limit it is told. A role that is not in that test fails it. In the project keeper one kind of reading no longer speaks for another.",
     "2026-12-30, after a second reader: an error in what the researcher looks at on its timer no longer ends NERV; test/role-timers.test.ts holds for the planner and the researcher too (src/watch-rounds.ts)",
     "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it, 00:36 UTC, planned again: 18 roles give their last run with its result, since when and the next one, and late or not proven roles were told by the stall watch. One thing is wrong: a duty that looks at some projects only counts the others as not read. Queues that stand still (NERV only) says partly, 1 of 13, services that are behind (two projects) partly, 2 of 13, so they are never done; the nightly count has the same fault. readRoleTimes in src/role-times.ts calls look() for each duty without its `only`. A failing test first in test/role-times.test.ts.",
-    "2026-12-31, repaired: look() in src/role-times.ts asks a duty of some projects only for those projects; one of them that was not read still counts. Failing test first (test/role-times.test.ts). To see on the installed NERV: queues that stand still and services that are behind no longer say partly for projects they never look at"
+    "2026-12-31, repaired: look() in src/role-times.ts asks a duty of some projects only for those projects; one of them that was not read still counts. Failing test first (test/role-times.test.ts). To see on the installed NERV: queues that stand still and services that are behind no longer say partly for projects they never look at",
+    "2026-12-31, looked at read-only on the installed NERV (63575fd), by somebody who did not build it, 02:19 UTC: the fault is gone. Queues that stand still say done, 1 project read and 0 not read; services that are behind say done, 2 and 0; the nightly count of 01:34 UTC says found, 1 and 0, with 10 findings. Every other look of the projects reads 13 of 13. The project keeper is no longer not proven, and its notice is gone. 16 of 18 roles give their last run with its result and since when; the estimator and the researcher have not run yet and give their next run. What is not good is not green: the machine keeper is late with its reason, the dispatcher failed because CI on main was red, and the coding pilots are not proven after a job that changed nothing. test/role-times.test.ts and the browser group of the Roles section passed in CI run 52874515375 (#3210). Closed."
   ],
   "dependsOn": [
     "F-256-T14"
@@ -54,7 +55,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 h agent",
-    "basis": "Built on 2026-12-31; a look at the installed NERV closes it.",
+    "basis": "Built on 2026-12-31; a look at the installed NERV closes it. Closed 2026-12-31. No actual: the building time was not measured on this step.",
     "reviewed": "2026-12-31",
     "agentHours": 0
   },
@@ -78,6 +79,10 @@
     {
       "pr": 3210,
       "note": "built"
+    },
+    {
+      "pr": 3226,
+      "note": "seen on the installed NERV and closed"
     }
   ]
 }
