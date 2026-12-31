@@ -50,7 +50,7 @@
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 3.5 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2,
+    "agentHours": 0.75,
     "baselineAgentHours": 3.5,
     "estimateAgentHours": 2
   },
@@ -58,6 +58,10 @@
     {
       "pr": 3123,
       "note": "step planned"
+    },
+    {
+      "pr": 3286,
+      "note": "opened by NERV from coding/f-256-t45-5dd9b44e"
     }
   ]
 }

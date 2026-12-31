@@ -149,11 +149,17 @@ export function readPurposeFacts(db: DatabaseSync, index: LiveIndexGraphView | n
     const ages = built.flatMap((n) => (n.implementedOn ? [age(Date.parse(n.implementedOn) + 24 * HOUR)] : []));
     return oldest('reviewer', ages, !index.unknown.length && ages.length === built.length);
   };
+  const overtaken = (): number | null => {
+    if (!hasTable(db, 'plans')) return null;
+    const row = db.prepare('SELECT plan FROM plans').get() as { plan: string } | undefined;
+    const count = row ? (JSON.parse(row.plan) as { overtaken?: unknown }).overtaken : undefined;
+    return typeof count === 'number' ? count : null;
+  };
   const figures = {
     standingQueues: standing(),
     greenPrAgeHours: green(),
-    // Nothing finds an overtaken step yet: F-256-T45 does, and gives its count here.
-    overtakenInOrder: null,
+    // F-256-T45: the count of the planner's last plan; null when no plan has it (not read).
+    overtakenInOrder: overtaken(),
     runningAgeHours: running(),
     waitingStepAgeHours: waiting(),
   };

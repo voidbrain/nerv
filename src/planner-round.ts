@@ -6,6 +6,7 @@ import { KeeperRepairs } from './keeper-repair.ts';
 import { KeeperStore } from './keeper.ts';
 import { Lanes } from './lanes.ts';
 import { runningStepIds, type LiveIndexGraphView } from './live-index.ts';
+import { findOvertaken } from './overtaken.ts';
 import { planNext, PlanStore, type Plan } from './planner.ts';
 import { QueueStore } from './queue-store.ts';
 import { repairsOff } from './repair-day.ts';
@@ -89,9 +90,21 @@ export function plannerOf(
         },
         now,
       );
-      return unread.length ? { ...plan, unread: [...new Set(unread)] } : plan;
+      // The index holds titles and states only: steps are compared by their titles. What changed is what differs from
+      // the last round of this run; the first round only checks the pins.
+      const steps = nodes.filter((n) => n.kind === 'step').map((n) => ({ id: n.id, title: n.title, status: n.status }));
+      const last = before;
+      const changed = last ? steps.filter((s) => last.get(s.id) !== s.status).map((s) => s.id) : [];
+      before = new Map(steps.map((s) => [s.id, s.status]));
+      const overtaken = findOvertaken({
+        steps,
+        changed,
+        pins: nodes.filter((n) => n.pinned).map((n) => n.id),
+      }).length;
+      return { ...plan, ...(unread.length ? { unread: [...new Set(unread)] } : {}), overtaken };
     });
   };
+  let before: Map<string, string> | null = null;
   return {
     async tick(now = new Date()) {
       const last = store.last();
