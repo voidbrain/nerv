@@ -18,7 +18,7 @@ import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
 import { CodingJobSteps, codingJobStepsSchema, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
-import { neighboursOf, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
+import { neighboursOf, nextRunId, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
 import { gitFailure, jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { codingJobWorktree, type GhRunner } from './coding-job-view.ts';
@@ -356,7 +356,7 @@ export class CodingJobs {
           throw new NotResumedError(`${first.repoId} is no longer in the owner's coding allowlist`);
         if (!this.hasFolder(first)) throw new NotResumedError('its folder is gone');
         if (this.history.merged(jobId)) throw new NotResumedError('its pull request is merged');
-        const runId = `${jobId}-l${randomUUID().slice(0, 4)}`;
+        const runId = nextRunId(this.jobs, jobId, 'l');
         const basePrompt = prompt ?? this.history.promptOf(job.runId);
         this.launch(
           {
@@ -484,7 +484,7 @@ export class CodingJobs {
     const first = this.changeable(input.jobId);
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('Asking for changes needs a prompt.');
-    const runId = `${input.jobId}-c${randomUUID().slice(0, 4)}`;
+    const runId = nextRunId(this.jobs, input.jobId, 'c');
     this.launch(
       {
         repoId: first.repoId,
@@ -511,7 +511,7 @@ export class CodingJobs {
     if (!plan) throw new Error(`Coding job ${jobId} has no step plan to resume.`);
     if (this.runningOn(jobId)) throw new Error(`Coding job ${jobId} is still running; stop it or wait.`);
     this.plans.mustGoOn(jobId);
-    const runId = `${jobId}-r${randomUUID().slice(0, 4)}`;
+    const runId = nextRunId(this.jobs, jobId, 'r');
     this.launch(
       {
         repoId: plan.repoId,
@@ -1093,7 +1093,7 @@ export class CodingJobs {
     goesOnInPlace = false,
   ): string {
     const basePrompt = input.basePrompt ?? input.prompt;
-    const restartId = `${input.jobId}-p${randomUUID().slice(0, 4)}`;
+    const restartId = nextRunId(this.jobs, input.jobId, 'p');
     const { resumes: _over, ...rest } = input;
     this.launch(
       {

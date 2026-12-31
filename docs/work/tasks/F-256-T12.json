@@ -31,7 +31,7 @@
   "id": "F-256-T12",
   "title": "Project keeper, the free look: plain code reads every project after each merge and every hour",
   "goal": "A red main, a late review or a check switched off is seen within the hour, and nobody has to remember to look",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-29: \"what about an agent or a skill or role or dunno that is personally responsable of a project each?\", then \"proj keeper\", \"only at nite?\" and \"(Misato as chief, the scheduler, Coordinator and the coding queues)\"",
     "One keeper per project, the harness included. The look is code, no model and no cost: main's CI, the harness version, checks that are off, changed copied files, rules still open (docs/rules-enforced.json), late reviews and audits, coverage, steps done and not closed, pull requests nobody moves, security alerts not looked at, folders left on disk",
@@ -43,7 +43,8 @@
     "Order and roles: docs/design/F-256-who-does-what.md (owner 2026-12-29); the table of duties there is the start of the data",
     "2026-12-29, built (branch feat/keeper), taken while the step was still 'planned', so without a claim: table and its check in src/keeper-duties.ts (test/keeper-duties.test.ts); findings and never-green in src/keeper.ts (test/keeper.test.ts); readers of the index, its clones, GitHub, the folders and the nightly job count in src/keeper-readers.ts (test/keeper-readers.test.ts); the hour, the merge and the night in src/keeper-watch.ts (test/keeper-watch.test.ts, test/schedules.test.ts). Coverage is a finding when it is not measured: a drop is held by each project's own check. The step of its own for each finding, the job count's included, is F-256-T13's; nothing shows the findings until F-256-T14. Left to check: a look by the installed NERV",
     "Added 2026-12-29 (promised to the owner that day), built with a test each: a service of this Mac whose running commit is older than main where src/ or tools/ changed, Coordinator's and NERV's (src/keeper-service.ts; Coordinator's own side is coordinator:B-055-T02); a step that waits for something done, read from Coordinator's gap_review; a review finding without an outcome, by the harness's findingOutcomes (project-harness F-173-T24), \"not readable yet\" until the project and NERV have that harness (src/keeper-outcomes.ts). A project the index leaves out is named as unread. Left to check: the outcomes with the released harness",
-    "2026-12-30, verified on main: every module and test named above exists (src/keeper-duties.ts, keeper.ts, keeper-readers.ts, keeper-watch.ts, keeper-service.ts, keeper-outcomes.ts and their tests). Still open, so the step stays implemented: a look by the installed NERV, and the outcomes with the released harness"
+    "2026-12-30, verified on main: every module and test named above exists (src/keeper-duties.ts, keeper.ts, keeper-readers.ts, keeper-watch.ts, keeper-service.ts, keeper-outcomes.ts and their tests). Still open, so the step stays implemented: a look by the installed NERV, and the outcomes with the released harness",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it, 00:36 UTC: the hourly look of 00:30 and the look after a merge at 00:34 read 13 of 13 projects for every hourly kind; the one reading that failed (a run on main that no machine took) says so with its since and is not green. Findings carry since when and what clears them; 100 cleared by themselves. The nightly count ran on 2026-12-30 at 01:32 and left nine findings, which wait in one repair with a step of its own in the queues. The outcomes are readable with the released harness: 13 of 13, none unanswered. Two services read, none older than main. CI run 52858111726 (pull request #3197, the same tree as main 3f641ed) is green with every test and browser group. Closed."
   ],
   "dependsOn": [
     "F-256-T03"
@@ -62,8 +63,8 @@
   "effort": {
     "size": "medium",
     "estimate": "5 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
+    "basis": "Estimated 2026-12-29. Not a measurement. Closed 2026-12-31. No actual: the building time was not measured on this step.",
+    "reviewed": "2026-12-31",
     "agentHours": 0
   }
 }

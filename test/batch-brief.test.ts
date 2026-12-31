@@ -1,5 +1,6 @@
 // F-185-T09: each batch starts with an instructions step, one brief from one template, before its first step.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { batchBrief, jobBrief } from '../src/batch-brief.ts';
@@ -112,7 +113,7 @@ describe('F-185-T09 the batch brief', () => {
     assert.match(jobBrief(verify), /npm run work:close -- <record>/);
     assert.match(jobBrief(verify), /what is left and who does it/);
     // Without a note the PR of a job stays a draft that nobody reads.
-    assert.match(text, /npm run new -- note <ID> --text/);
+    assert.match(text, /npm run new -- note <RECORD> --text/);
     assert.doesNotMatch(batchBrief(verify), /close the step: status/);
     assert.match(text, /coding\/<job>/);
     assert.match(text, /NERV pushes, opens the PR and adds its number/);
@@ -151,5 +152,27 @@ describe('F-185-T09 the batch brief', () => {
     q.sweep(1, 'done', '#8', at);
     q.report(1, REPORT, at);
     assert.match(batchBrief(q.current(1)!), /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
+  });
+});
+
+describe('what a job is told about its record (F-185-T62)', () => {
+  const text = jobBrief({ queue: 1, batch: 7, steps: [{ step: 'nerv:F-001-T01', status: 'open' }] } as never);
+  it('asks for 0 hours on a finished step, and for the note under the record, never the step', () => {
+    assert.match(text, /status "implemented", 0 agent hours/);
+    assert.doesNotMatch(text, /with the hours that remain/);
+    assert.match(text, /new -- note <RECORD>/);
+    assert.match(text, /a note under its record, not the step/);
+  });
+  it('asks that a part is used before it counts as built, and says what an unfinished step gets', () => {
+    assert.match(text, /A part lands with its first use/);
+    assert.match(text, /it stays "planned" with its remaining hours/);
+  });
+  it('the quick check a job runs also refuses a part nothing uses', () => {
+    const scripts = (
+      JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+        scripts: Record<string, string>;
+      }
+    ).scripts;
+    assert.match(scripts['check:fast']!, /npm run check:conventions( |$)/);
   });
 });

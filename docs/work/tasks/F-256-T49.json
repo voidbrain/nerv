@@ -32,7 +32,8 @@
     "NERV reads for each Claude conversation on this Mac how often it was compacted, how full it is and since when it runs: counts only, no text. What it cannot read it says, never as fine",
     "A fresh start is advised, with its reason in words: compacted more often than the limit (a setting, first value from what is measured), its task is finished, or Claude Code, the rules of the project, a skill or the settings changed after it began",
     "Failing tests first with invented sessions: each reason, in test/session-fresh.test.ts; a log that cannot be read",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T80, F-256-T81"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T80, F-256-T81",
+    "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the counts of one conversation's log and the advice, src/session-fresh.ts; its first use is the reading of the conversations on this Mac, with the limit as a setting and the files that changed, on the branch coding/f-256-t49-8d9db027 (#3213). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: a log in a form it does not know counts as read and fine, and must say that it was not read; the lines of helper agents in a log count as the conversation's own fullness"
   ],
   "dependsOn": [],
   "resources": [
@@ -42,10 +43,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "1 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2,
+    "agentHours": 1,
     "baselineAgentHours": 6,
     "estimateAgentHours": 2
   },
@@ -53,6 +54,10 @@
     {
       "pr": 3138,
       "note": "planned"
+    },
+    {
+      "pr": 3213,
+      "note": "opened by NERV from coding/f-256-t49-8d9db027; not landed, its branch is kept"
     }
   ],
   "relates": [

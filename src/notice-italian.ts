@@ -67,6 +67,7 @@ const LANDING: readonly Pair[] = [
   ],
   ['Its pull requests were not read: {0}.', 'Le sue pull request non sono state lette: {0}.'],
   ['The reviews of {0} could not be read.', 'Le revisioni di {0} non si sono potute leggere.'],
+  ['The main branch could not be asked about {0}.', 'Al ramo principale non si è potuto chiedere di {0}.'],
   ['The round did not finish: {0}.', 'Il giro non è finito: {0}.'],
   ['NERV stopped during its round; it looks again now.', 'NERV si è fermato durante il giro; ora guarda di nuovo.'],
   ['No round since {0}.', 'Nessun giro da {0}.'],

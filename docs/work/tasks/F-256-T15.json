@@ -32,7 +32,9 @@
     "Owner 2026-12-30: \"and last time it run so we see it dont stuck? (can fake / think has run?)\" and \"enforce all asap\". Last run with its result in words, and next run. A run counts by what it left (src/role-times.ts): a look by its reading of each project with a commit that project has; the scheduler by the readings made since it started them; a coding job by the commit and changed files NERV found; an Eva run by the receipt NERV writes; a message by the owner having opened it; a test by the CI of main. No proof is \"Not proven\", no end after an hour is \"Stuck\", projects not read are counted, and none is green. Late, stuck and not proven are told once, with their since, by the stall watch",
     "2026-12-30, after a second review of the joined branch: every role has a time limit, or says in both languages why it has none (dutyProblems refuses one without). A look that keeps failing turns late with its reason, however often it tries. The last run and the stall notice say the reason. Tests: test/keeper-duties.test.ts, test/role-times.test.ts.",
     "2026-12-30, after a third look: test/role-reads.test.ts holds for every role of the table. Each of its reads is refused in turn: it never says done or found, and past its limit it is told. A role that is not in that test fails it. In the project keeper one kind of reading no longer speaks for another.",
-    "2026-12-30, after a second reader: an error in what the researcher looks at on its timer no longer ends NERV; test/role-timers.test.ts holds for the planner and the researcher too (src/watch-rounds.ts)"
+    "2026-12-30, after a second reader: an error in what the researcher looks at on its timer no longer ends NERV; test/role-timers.test.ts holds for the planner and the researcher too (src/watch-rounds.ts)",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it, 00:36 UTC, planned again: 18 roles give their last run with its result, since when and the next one, and late or not proven roles were told by the stall watch. One thing is wrong: a duty that looks at some projects only counts the others as not read. Queues that stand still (NERV only) says partly, 1 of 13, services that are behind (two projects) partly, 2 of 13, so they are never done; the nightly count has the same fault. readRoleTimes in src/role-times.ts calls look() for each duty without its `only`. A failing test first in test/role-times.test.ts.",
+    "2026-12-31, repaired: look() in src/role-times.ts asks a duty of some projects only for those projects; one of them that was not read still counts. Failing test first (test/role-times.test.ts). To see on the installed NERV: queues that stand still and services that are behind no longer say partly for projects they never look at"
   ],
   "dependsOn": [
     "F-256-T14"
@@ -47,13 +49,13 @@
     "web/src/roles-map.ts",
     "docs/ARCHITECTURE.md",
     "docs/design/F-256-who-does-what.md",
-    "test/**"
+    "test/role-times.test.ts"
   ],
   "effort": {
     "size": "small",
     "estimate": "0 h agent",
-    "basis": "Built; what is left is to check the section and the notices on the installed NERV.",
-    "reviewed": "2026-12-30",
+    "basis": "Built on 2026-12-31; a look at the installed NERV closes it.",
+    "reviewed": "2026-12-31",
     "agentHours": 0
   },
   "prs": [
@@ -72,6 +74,10 @@
     {
       "pr": 3099,
       "note": "built, joined"
+    },
+    {
+      "pr": 3210,
+      "note": "built"
     }
   ]
 }

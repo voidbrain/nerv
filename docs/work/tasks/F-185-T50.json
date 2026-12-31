@@ -11,14 +11,18 @@
     "A step put aside for a wait comes back by itself once that wait is over, without a hand; one the owner skipped does not",
     "A queue that has nothing else to start says so and names each wait; it is not shown as paused",
     "Failing tests first, committed first, in test/queue-hold.test.ts and test/queue-supervisor.test.ts: a batch with one owner's step beside a next batch that can start; the return after the wait",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-185-T52, F-185-T53, F-185-T54, F-185-T55, F-185-T56"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-185-T52, F-185-T53, F-185-T54, F-185-T55, F-185-T56",
+    "2026-12-30, built (tests committed failing first, test/queue-hold.test.ts and test/queue-supervisor.test.ts): QueueSupervisor puts a batch whose every step waits aside with a marked skip and ends it; the next batch freezes and each step comes back once its wait is over (the skip mark). Left, for whoever takes it next: remove the hold plumbing outside the supervisor that nothing sets now (QueueStatus held and heldStuck in queue-status and queue-idle, heldText and heldOn in queue-health, heldText and QUEUE_HOLD_STUCK_MS beside nervHold) with its tests (the supervisor's own is removed), and say each wait on a queue with nothing else to start (F-185-T52).",
+    "2026-12-31, after a reading, failing tests first (test/queue-hold.test.ts): a step put aside for two waits running comes back once the second is over; what NERV put aside does not count towards \"skipped twice\", in the freeze, in the river and in what waits on the owner"
   ],
   "resources": [
     "src/queue-hold.ts",
     "src/queue-supervisor.ts",
     "src/queue-store.ts",
     "test/queue-hold.test.ts",
-    "test/queue-supervisor.test.ts"
+    "test/queue-supervisor.test.ts",
+    "src/queue-runs.ts",
+    "src/batch-river.ts"
   ],
   "dependsOn": [],
   "capabilities": [
@@ -33,12 +37,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
+    "estimate": "0.5 h left",
+    "basis": "Split 2026-12-30 so that one queue job can finish it; built 2026-12-30, the removal of the unused hold plumbing remains. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "agentHours": 0.5,
     "baselineAgentHours": 6,
-    "estimateAgentHours": 2.5
+    "estimateAgentHours": 0.5
   },
   "category": "code",
   "areas": [
@@ -48,6 +52,14 @@
     {
       "pr": 3144,
       "note": "recorded"
+    },
+    {
+      "pr": 3196,
+      "note": "opened by NERV from coding/f-185-t50-6f9a5a2d"
+    },
+    {
+      "pr": 3210,
+      "note": "joined, mended after the reading"
     }
   ],
   "relates": [

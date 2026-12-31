@@ -24,7 +24,8 @@
     "A reading says of which computer, project or base it is. Seen on 2026-12-30: the keeper of the machine was red with \"The free disk space was not read\" while the disk of the main Mac was read every five minutes; it was another base that gives none, and nothing said so",
     "Here is the one form of a reading and the readings of the keepers and the machines in it; the part that draws it is F-256-T67",
     "Failing tests first, committed first, in test/reading.test.ts: one older than its limit, one not read, two bases of which one gives no disk space",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T67, F-256-T68, F-256-T69, F-256-T70"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T67, F-256-T68, F-256-T69, F-256-T70",
+    "2026-12-30, one part on #3203: src/reading.ts is the one form of a reading, and the keeper of the machine reads the disk by it, with the name of the base. Left, 1 h: the readings of the keepers (src/keeper-readers.ts), the load, the backups and the restore drill (src/machine-sources.ts)"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,10 +38,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "1 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2,
+    "agentHours": 1,
     "baselineAgentHours": 10,
     "estimateAgentHours": 2
   },
@@ -48,6 +49,14 @@
     {
       "pr": 3144,
       "note": "recorded"
+    },
+    {
+      "pr": 3203,
+      "note": "opened by NERV from coding/f-256-t53-a2025d6b"
+    },
+    {
+      "pr": 3210,
+      "note": "joined, mended after the reading"
     }
   ]
 }

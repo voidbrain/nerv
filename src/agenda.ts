@@ -105,6 +105,27 @@ export function buildAgenda(input: {
   };
 }
 
+/** F-171-T04: the agenda for Misato, its projects by label; why not, when the service could not read it. */
+export function agendaResult(view: unknown): unknown {
+  const v = view as
+    | { state: 'ready'; agenda: Record<string, unknown>; repos?: { id: string; label: string }[]; commands?: string[] }
+    | { state: string; reason?: string; commands?: string[] }
+    | undefined;
+  if (!v || typeof v !== 'object') throw new Error('The agenda is not available here.');
+  if (v.state !== 'ready' || !('agenda' in v))
+    throw new Error(
+      `The agenda cannot be read now: ${('reason' in v && v.reason) || v.commands?.join(', ') || v.state}`.slice(
+        0,
+        300,
+      ),
+    );
+  return {
+    ...v.agenda,
+    projects: (v.repos ?? []).map((r) => ({ id: r.id, label: r.label })),
+    ...(v.commands?.length ? { toEnable: v.commands } : {}),
+  };
+}
+
 const REPO = /^[a-z][a-z0-9-]{0,39}$/;
 
 /**

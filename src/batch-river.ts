@@ -588,7 +588,7 @@ export function riverPlan(
     if (stopped.has(queue)) continue;
     const skips = b.steps.filter((s) => s.state === 'skipped' && byId.has(s.step));
     closedSkips.set(queue, {
-      skips: new Set(skips.filter(realSkip).map((s) => s.step)),
+      skips: new Set(skips.filter((s) => !freeSkip(s, false)).map((s) => s.step)),
       before: twice,
     });
     first.set(

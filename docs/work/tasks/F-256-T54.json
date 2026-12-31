@@ -22,7 +22,8 @@
     "From the reading of the owner's messages on 2026-12-30: questions without an answer, questions to him in words he cannot follow, dates that moved without a word, something stopped or removed without his order, approvals that ended in nothing",
     "A question of the owner stays open until it was answered, across a fresh start too; the oldest is shown",
     "Failing tests first, committed first: test/owner-asked.test.ts, a question that a fresh start did not answer is still open; test/owner-asked.browser.mjs, browser test in Italian and English at 1440 and 390 px where a page changes",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T74, F-256-T75, F-256-T76, F-256-T77"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T74, F-256-T75, F-256-T76, F-256-T77",
+    "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the store of what the owner was asked, src/owner-asked.ts; its first use is the questions in the chat and in Needs you, on the branch coding/f-256-t54-045d1bab (#3207). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: the same id with other words is dropped without a word"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2.25 h agent",
+    "estimate": "1.5 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.25,
+    "agentHours": 1.5,
     "baselineAgentHours": 10,
     "estimateAgentHours": 2.25
   },
@@ -45,6 +46,10 @@
     {
       "pr": 3144,
       "note": "recorded"
+    },
+    {
+      "pr": 3207,
+      "note": "opened by NERV from coding/f-256-t54-045d1bab; not landed, its branch is kept"
     }
   ],
   "relates": [

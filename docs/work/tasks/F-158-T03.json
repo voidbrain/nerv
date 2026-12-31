@@ -4,12 +4,13 @@
   "parent": "F-158",
   "title": "The graph: columns of nodes, links and the lit path, in plain SVG or 🧱 bricks charts",
   "goal": "A component draws request, pilot, role, route and model columns with their links and lights the chosen path",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; tokens only, no new literal colour; a new shared component updates the style guide in the same change",
     "Lit path animates once on a new sortie and respects reduced motion; the path is also a text list for screen readers; works at phone width (scrolls inside its box)",
     "A component test with a fixture decision; no backlog IDs in text",
-    "2026-12-30, implemented (F-158-T03): the Models panel draws the columns with Bricks' bx-topology-map, lights the newest decision's path once (still with reduced motion), lets an older one be chosen, also one whose model left the settings, and lists the path in words; on a phone the map scrolls inside its box. Tests: test/model-route-map.test.ts, test/model-route.browser.mjs. Verified on main 2026-12-30: web/src/model-route.ts (bx-topology-map, aria-label, text path list, overflow-x scroll) and both tests exist. Nothing is left to check."
+    "2026-12-30, implemented (F-158-T03): the Models panel draws the columns with Bricks' bx-topology-map, lights the newest decision's path once (still with reduced motion), lets an older one be chosen, also one whose model left the settings, and lists the path in words; on a phone the map scrolls inside its box. Tests: test/model-route-map.test.ts, test/model-route.browser.mjs. Verified on main 2026-12-30: web/src/model-route.ts (bx-topology-map, aria-label, text path list, overflow-x scroll) and both tests exist. Nothing is left to check.",
+    "2026-12-31, read on main 3f641ed by somebody who did not build it: test/model-route.browser.mjs and test/model-route-map.test.ts prove the columns, the path that lights once, reduced motion, the list in words, the width of a phone and no numbers of the backlog. The installed NERV gives the data it draws; no browser was opened. CI run 52858111726 (pull request #3197, the same tree as main 3f641ed) is green with every test and browser group. Closed."
   ],
   "dependsOn": [
     "F-158-T02"
@@ -41,9 +42,9 @@
   "effort": {
     "size": "medium",
     "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-31. No actual: the building time was not measured on this step.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },

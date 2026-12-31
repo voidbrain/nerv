@@ -2,6 +2,7 @@
  * F-239-T02: reads what the rules for a coding job beside others compare (src/job-rules.ts): the jobs that run in the
  * repository, their steps' areas, and the files they and the new job change or are expected to. Plain TypeScript.
  */
+import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Switches } from './config-switches.ts';
@@ -51,6 +52,22 @@ const PRS_A_CALL = 25;
 const READ_WAIT_MS = 2500;
 /** What was read of the running jobs' files is too old for a start after this long. */
 const FRESH_MS = 5 * 60_000;
+
+/**
+ * The name of a later run of a job: l goes on after a usage limit, c was asked for changes, r and p start again. Its four
+ * characters repeat once in 65,536 draws (seen in CI on 2026-12-31), and EVA refuses a run it has a receipt of.
+ */
+export function nextRunId(
+  jobs: { receipt(id: string): unknown },
+  jobId: string,
+  kind: 'l' | 'c' | 'r' | 'p',
+  draw: () => string = randomUUID,
+): string {
+  let runId: string;
+  do runId = `${jobId}-${kind}${draw().slice(0, 4)}`;
+  while (jobs.receipt(`coding-${runId}`));
+  return runId;
+}
 
 /** The job of an EVA receipt (`coding-<run>`), whose run may be a later one of the job (a change asked, a resume). */
 export function receiptJob(id: string): { job: string; step: string | null } {

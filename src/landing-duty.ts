@@ -73,7 +73,9 @@ export class LandingDuty {
           open.map((p) => p.number),
         );
         for (const p of open) if (p.mine && !p.why) this.rounds.fixed(repo, p.number, p.head);
-        await this.rounds.prove(repo, (sha) => this.deps.prs.holds(repo, sha, base));
+        const unasked = await this.rounds.prove(repo, (sha) => this.deps.prs.holds(repo, sha, base));
+        if (unasked.length)
+          error ??= `The main branch could not be asked about ${unasked.map((n) => `#${n}`).join(', ')}.`;
       }
       this.rounds.end(repo, { error, prs: open && prs });
     } catch (e) {

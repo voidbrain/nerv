@@ -47,6 +47,27 @@ describe('F-192-T06 what lands by itself', () => {
     assert.deepEqual(landingFindings(view), []);
   });
 
+  it('a commit GitHub cannot compare is named by its pull request, and the others are still proved', async () => {
+    const w = world([closing(1), closing(2)]);
+    await w.round([1, 2]);
+    w.now.main.add(sha(901)).add(sha(902));
+    w.now.refuse = (call) => call.includes(`compare/${sha(901)}`);
+    await w.round();
+    const view = w.rounds.view()[0]!;
+    assert.deepEqual(
+      view.landed.map((l) => [l.pr, l.proved]),
+      [
+        [2, true],
+        [1, false],
+      ],
+    );
+    assert.deepEqual([view.state, view.why], ['unread', 'The main branch could not be asked about #1.']);
+    assert.equal(inItalian(view.why!), 'Al ramo principale non si è potuto chiedere di #1.');
+    w.now.refuse = () => false;
+    await w.round();
+    assert.deepEqual([w.rounds.view()[0]!.state, w.rounds.view()[0]!.landed[1]!.proved], ['done', true]);
+  });
+
   it('a closing that touches anything else, or whose review asks for changes, does not', async () => {
     const w = world([
       closing(1, { files: [{ filename: 'docs/work/a.json' }, { filename: 'src/a.ts' }] }),
