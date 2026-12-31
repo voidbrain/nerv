@@ -4,12 +4,13 @@
   "parent": "F-178",
   "title": "NERV's Bricks pin goes from a next build back to the npm release",
   "goal": "NERV installs Bricks from npm again; no install depends on a GitHub release that can be deleted",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "When: as soon as the first Bricks release on npm after 0.41.0 is out that holds what NERV's pinned next build has. #2589 pins next-adc4a07; #2573 replaces that with a newer build. A next build is a GitHub release, which can be deleted, and check:bricks-pin allows one for 3 days only",
     "package.json has the release range and package-lock.json resolves it from registry.npmjs.org, with its integrity; nothing else in the lock file moves",
     "The terminals' windows need bricks 3fda61f (`show` on bx-window-layout); the River needs what the pin of #2573 has. Both are checked in the release before the pin moves",
-    "Typecheck, web build, the terminals and River browser tests, and CI pass"
+    "Typecheck, web build, the terminals and River browser tests, and CI pass",
+    "2026-12-31, 2026-12-31: Bricks 0.42.0 is on npm and holds NERV's pinned build 673d903 (git merge-base --is-ancestor). package.json has 0.42.0, the lock takes it from registry.npmjs.org, and nothing else in the lock moved. Types and web build pass; NERV uses neither of the two things 0.42.0 breaks"
   ],
   "dependsOn": [],
   "resources": [
@@ -38,16 +39,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Left: CI on the pull request, then close. Not measured apart.",
     "reviewed": "2026-12-24",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2608,
       "note": "recorded"
+    },
+    {
+      "pr": 3328,
+      "note": "Bricks 0.42.0 from npm"
     }
   ],
   "areas": [
