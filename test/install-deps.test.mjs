@@ -81,7 +81,7 @@ describe('B-098: dependency install guard for symlinked node_modules', () => {
     symlinkSync(target, join(worktree, 'node_modules'), 'dir');
     // Setup only (B-407): the CLI works from the folder above tools/, so it runs from a copy inside the worktree.
     mkdirSync(join(worktree, 'tools'));
-    for (const f of ['install-deps.mjs', 'worktree-sweep.mjs'])
+    for (const f of ['install-deps.mjs', 'worktree-sweep.mjs', 'job-folder.mjs'])
       copyFileSync(resolve('tools', f), join(worktree, 'tools', f));
 
     try {
@@ -201,7 +201,7 @@ describe('B-407: dependency install refuses below disk.minFreeGB (Harness F-147)
     try {
       mkdirSync(join(root, 'tools'));
       mkdirSync(join(root, 'sub'));
-      for (const f of ['install-deps.mjs', 'worktree-sweep.mjs'])
+      for (const f of ['install-deps.mjs', 'worktree-sweep.mjs', 'job-folder.mjs'])
         copyFileSync(resolve('tools', f), join(root, 'tools', f));
       writeFileSync(join(root, '.harness.json'), JSON.stringify({ disk: { minFreeGB: 1e9 } }));
       let exitCode = 0;
