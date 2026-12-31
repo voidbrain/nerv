@@ -94,6 +94,8 @@ export const ROUTES: Record<FindingKind, Route> = {
     each: true,
     brief: 'Record the step that carries out what the owner agreed to, and name it beside his yes. Build nothing here.',
   },
+  // Its evidence is always the owner's question: no job reaches the folders of the Mac.
+  'stray-documents': { evidence: true, brief: 'The owner says where each document goes. Move nothing.' },
   'late-reviews': { brief: 'Do the review that is late, as its page says, and commit its dated result.' },
   coverage: { brief: 'Measure the coverage as the coverage guide says and commit the new table.' },
   'job-friction': { brief: 'Remove the cause named, in the script or brief that makes jobs repeat it.' },
