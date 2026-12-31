@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { BxButton } from '@voidbrain/bricks/components';
-import { resultsToCheck, type ReviewMark } from '../../src/review-marks.ts';
+import { largeReviews, resultsToCheck, type ReviewJobTokens, type ReviewMark } from '../../src/review-marks.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { toVerify } from '../../src/step-state.ts';
@@ -16,6 +16,9 @@ import { FOLD_KEY, LAYOUT_KEY, readFolded, readLayoutChoice, VERIFY_KEY } from '
   imports: [BxButton],
   template: `
     <p data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + results()) }}</p>
+    @for (line of large(); track line) {
+      <p data-testid="li-summary-large">{{ line }}</p>
+    }
     @if (steps(); as n) {
       <p>
         <bx-button variant="ghost" size="sm" data-testid="li-summary-to-verify" (pressed)="show()">{{
@@ -38,9 +41,20 @@ export class SummaryToCheck {
   /** The findings declined since the view was read, by their key. */
   readonly declined = input<ReadonlyMap<string, string>>(new Map());
   readonly nodes = input<readonly WorkGraphNode[]>([]);
+  /** F-192-T24: the counted review jobs; each that used more than 3 million tokens is named with its change. */
+  readonly tokens = input<readonly ReviewJobTokens[]>([]);
   /** The Workshop is set to show the steps: the card opens it. */
   readonly opened = output();
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  protected readonly large = computed(() =>
+    largeReviews(this.tokens()).map((job) => {
+      const n = (job.tokens / 1e6).toFixed(1);
+      return this.t()
+        .smLargeReview.replace('{n}', this.language.lang() === 'it' ? n.replace('.', ',') : n)
+        .replace('{change}', job.change ?? `${job.repo} ${job.started.slice(0, 10)}`);
+    }),
+  );
   protected readonly results = computed(() => {
     const v = this.view();
     return v?.state === 'ready' ? resultsToCheck(v.projects, this.marks(), new Set(this.declined().keys())) : 0;

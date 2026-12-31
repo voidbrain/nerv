@@ -26,7 +26,11 @@ const AXE = axeRun('nerv-live-index-card', {
 
 for (const [language, words, big] of /** @type {const} */ ([
   ['en', 'Adoption (Tokens per session): worked, 1800 → 1000', 'A review used 3.5 million tokens: alpha#7'],
-  ['it', 'Adozione (Token per sessione): ha funzionato, 1800 → 1000', 'Una revisione ha usato 3,5 milioni di token: alpha#7'],
+  [
+    'it',
+    'Adozione (Token per sessione): ha funzionato, 1800 → 1000',
+    'Una revisione ha usato 3,5 milioni di token: alpha#7',
+  ],
 ])) {
   test(`tokens per session for an accepted result (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-adopt-web-'));
@@ -63,7 +67,10 @@ for (const [language, words, big] of /** @type {const} */ ([
     );
     writeFileSync(
       join(usage, 'events', 'b'.repeat(64) + '.json'),
-      JSON.stringify({ job: 'big', usage: { version: 1, kind: 'delta', inputTokens: 3_000_000, outputTokens: 500_000 } }),
+      JSON.stringify({
+        job: 'big',
+        usage: { version: 1, kind: 'delta', inputTokens: 3_000_000, outputTokens: 500_000 },
+      }),
     );
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({

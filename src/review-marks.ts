@@ -5,6 +5,7 @@
  * again. The Summary tab counts the results without a mark for their run.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { REVIEW_LARGE_TOKENS } from './pr-reviews.ts';
 import { latestFindings, type ProjectHealth, type ReviewRun } from './workshop-health.ts';
 
 export interface ReviewMark {
@@ -138,7 +139,13 @@ export interface ReviewJobTokens {
   repo: string;
   started: string;
   tokens: number;
+  /** F-192-T24: the change the job reviewed (the work-usage store's item), when it names one. */
+  change?: string;
 }
+
+/** F-192-T24: the review jobs (of one project when `repo` is given) that used more than 3 million tokens each. */
+export const largeReviews = (jobs: readonly ReviewJobTokens[], repo?: string): ReviewJobTokens[] =>
+  jobs.filter((j) => (repo === undefined || j.repo === repo) && j.tokens > REVIEW_LARGE_TOKENS);
 
 /**
  * F-166-T36: what adoptionEffect measures: an accepted finding's measure for its run (src/finding-decisions.ts), or a

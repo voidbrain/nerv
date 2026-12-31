@@ -145,7 +145,10 @@ describe('F-166-T21 tokens per review session', () => {
       );
       const all = readReviewTokens(base);
       const big = { repo: 'alpha', started: '2026-12-01T09:00:00.000Z', tokens: 3_500_000, change: 'alpha#7' };
-      assert.deepEqual(all.find((j) => j.change), big);
+      assert.deepEqual(
+        all.find((j) => j.change),
+        big,
+      );
       assert.deepEqual(largeReviews(all, 'alpha'), [big]);
       assert.deepEqual(largeReviews(all, 'beta'), []);
       assert.deepEqual(largeReviews([{ ...big, tokens: 3_000_000 }], 'alpha'), []);
