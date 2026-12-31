@@ -11,6 +11,7 @@ import { LandingRounds } from '../src/landing-rounds.ts';
 import { MachineKeeper } from '../src/machine-keeper.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
+import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { readStallInput, type StallSources } from '../src/stall-watch.ts';
@@ -187,6 +188,7 @@ for (const method of ['control', 'current'] as const)
   test(`QueueSupervisor pass: a queue whose ${method} cannot be read stands, is named, and stops no other queue`, async (t) => {
     const store = new Store(':memory:');
     try {
+      store.queues().freeze(1, ['alpha:F-001-T01'], new Date('2030-01-08T09:00:00.000Z'));
       const read = QueueStore.prototype[method] as (...a: unknown[]) => unknown;
       t.mock.method(QueueStore.prototype, method, function (this: QueueStore, ...a: unknown[]) {
         if (a[0] === 1) throw new Error('the first queue cannot be read');
@@ -238,6 +240,68 @@ for (const method of ['control', 'current'] as const)
       store.close();
     }
   });
+
+test('QueueSupervisor pass: a queue starts its step while the batch of another cannot be read', async (t) => {
+  const steps = ['alpha:F-001-T01', 'alpha:F-002-T01'];
+  const node = (id: string) =>
+    ({
+      id,
+      repo: 'alpha',
+      stepId: id.slice(6),
+      kind: 'step',
+      title: `Invented ${id}`,
+      state: 'available',
+      status: 'planned',
+      remainingHours: 1,
+      dependsOn: [],
+      category: 'code',
+      runner: null,
+      placement: null,
+    }) as unknown as WorkGraphNode;
+  const store = new Store(':memory:');
+  try {
+    const queues = store.queues();
+    const cards = new Map<string, StartBatchCard>();
+    const starts: string[] = [];
+    const supervisor = new QueueSupervisor({
+      db: store.db,
+      settings: () => ({ queues: 2 }),
+      nodes: async () => steps.map(node),
+      repos: () => ['alpha'],
+      queueRunner: () => DEFAULT_QUEUE_RUNNER,
+      localModel: () => undefined,
+      language: () => 'en',
+      timeZone: () => 'UTC',
+      note: () => undefined,
+      approval: (id) => (cards.has(id) ? { decision: null, expires: '2099-01-01T00:00:00.000Z' } : null),
+      act: async (action) => {
+        const card = action.args as unknown as StartBatchCard;
+        const id = `card-${card.queue}`;
+        cards.set(id, card);
+        return { approvalId: id, outcome: 'approval', reason: 'invented' };
+      },
+      startStep: async (p) => {
+        starts.push(p.step);
+        return { state: 'running', jobId: 'job-1' };
+      },
+    });
+    queues.freeze(1, [steps[0]!]);
+    queues.freeze(2, [steps[1]!]);
+    await supervisor.tick();
+    const card = cards.get('card-2') as unknown as Record<string, unknown>;
+    approveStartBatch({ grants: queues.grants, queues, count: 2 }, card, 'card-2');
+    const read = QueueStore.prototype.current;
+    t.mock.method(QueueStore.prototype, 'current', function (this: QueueStore, ...a: Parameters<typeof read>) {
+      if (a[0] === 1) throw new Error('the first queue cannot be read');
+      return read.apply(this, a);
+    });
+    await supervisor.tick();
+    assert.deepEqual(starts, [steps[1]]);
+    assert.match(supervisor.health()[0]!.wait ?? '', /the first queue cannot be read/);
+  } finally {
+    store.close();
+  }
+});
 
 test('MachineKeeper round: a base whose word cannot be read does not stop the bases after it, and is named', async () => {
   const store = new Store(':memory:');
