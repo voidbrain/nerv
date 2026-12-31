@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-151-T09",
+  "parent": "F-151",
+  "title": "NERV takes the installed packages out of a job's folder when the job has ended",
+  "goal": "NERV takes the installed packages out of a job's folder when the job has ended",
+  "status": "planned",
+  "acceptance": [
+    "Measured on 2026-12-31: each finished job of NERV leaves about 1 GB (node_modules), because its sandbox lets it delete nothing; the free disk fell from 45 to 31 GB in one night, and at 20 GB every queue stops. The job brief asks a job to clean up, which it cannot do",
+    "When a job has ended and is not kept for another try, NERV removes node_modules, dist and .angular/cache from that job's own folder: only names that git ignores there, never a link, never a folder a process stands in, never another folder. The work and the branch stay",
+    "A job that starts again installs again. The brief no longer asks a job for it. Failing test first with an invented repository: test/job-cleanup.test.ts; an independent reader approves the removal before it merges"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/job-cleanup.ts",
+    "src/coding-job-runner.ts",
+    "src/batch-brief.ts",
+    "test/job-cleanup.test.ts",
+    "test/batch-brief.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
