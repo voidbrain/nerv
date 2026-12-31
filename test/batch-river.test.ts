@@ -794,11 +794,11 @@ test("B-505-T01: a known wait from GET /api/queues/health (PR limit, repository 
   assert.equal(held.ends.get('q1-b1'), now + 1.75 * H);
 });
 
-test('B-505-T02: a drained or Stuck queue has no known end: the River times none of its batches, others keep theirs', () => {
+test('B-505-T02: a drained queue has no known end: the River times none of its batches, others keep theirs', () => {
   const H = 3_600_000;
   const now = Date.parse('2030-01-07T22:30:00Z');
   const health = [
-    { queue: 1, noEnd: 'stuck' as const },
+    { queue: 1, noEnd: 'drain' as const },
     { queue: 2, noEnd: 'drain' as const },
     { queue: 3, noEnd: null },
     { queue: 4 },

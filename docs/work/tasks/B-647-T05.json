@@ -18,7 +18,7 @@
   "id": "B-647-T05",
   "title": "A terminal has arrows to go from one of your questions to the next, and keeps more lines",
   "goal": "The owner finds an earlier question in a long conversation with one press",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Owner 2026-12-29: \"can (we add arrows) to navigate btwn my questions?\" and \"there is no vert scorll bar\"",
     "Each Return with text typed at the terminal leaves a mark on its line; two buttons on the terminal's own bar, and a key for each, go to the mark before and after; at the ends they say so. It works for Claude Code, Codex and a plain shell alike, since it reads no program's text",
@@ -26,7 +26,8 @@
     "A program that draws the whole screen itself (Claude Code after /tui fullscreen) keeps its own history: the buttons are off there and their tooltip says how it is done in that program",
     "The kept lines and the scroll bar come from Bricks F-037-T03; the 256 KB a joining page gets is measured against a day's conversation and raised if it is short",
     "A browser test committed failing first, English and Italian, keyboard and mouse",
-    "2026-12-30, implemented (web/src/terminal-screen.ts, src/terminal-question.ts). Bricks next-4a0b2da. Alt+Shift+Up and Down, or two arrows over the terminal. The mark stands before what follows Return; a program that goes up first to write the line over its own field, as Claude Code 2.1.358 does, gets it there: replayed from a recording of that program with invented text, the arrows stopped on each of three questions. The bar that scrolled the wrong thing was a second one, on the box around the emulator, while another view typed: gone, that size is drawn smaller. A page that joins gets 2 MB instead of 256 KB: all of 10,000 lines of 120 columns, about 4,000 lines of Claude Code (508 bytes a line measured). Tests: test/terminal-scroll.browser.mjs (3), test/terminal-question.test.ts (3), test/terminal-kept.test.ts. Limits: while drawn smaller, selecting with the mouse is not exact (press Type here first); a line taken from the shell's history with an arrow, with nothing typed, gets no mark. Left: CI, a review by someone who did not build it, the owner's look"
+    "2026-12-30, implemented (web/src/terminal-screen.ts, src/terminal-question.ts). Bricks next-4a0b2da. Alt+Shift+Up and Down, or two arrows over the terminal. The mark stands before what follows Return; a program that goes up first to write the line over its own field, as Claude Code 2.1.358 does, gets it there: replayed from a recording of that program with invented text, the arrows stopped on each of three questions. The bar that scrolled the wrong thing was a second one, on the box around the emulator, while another view typed: gone, that size is drawn smaller. A page that joins gets 2 MB instead of 256 KB: all of 10,000 lines of 120 columns, about 4,000 lines of Claude Code (508 bytes a line measured). Tests: test/terminal-scroll.browser.mjs (3), test/terminal-question.test.ts (3), test/terminal-kept.test.ts. Limits: while drawn smaller, selecting with the mouse is not exact (press Type here first); a line taken from the shell's history with an arrow, with nothing typed, gets no mark. Left: CI, a review by someone who did not build it, the owner's look",
+    "2026-12-31, back to planned (F-256-T97): built; a review by someone who did not build it is still an agent's work, 0.25 agent hours; CI and the owner's look are others'."
   ],
   "dependsOn": [
     "bricks:F-037-T03"
@@ -38,14 +39,16 @@
     "src/terminal-question.ts",
     "src/terminal-paste.ts",
     "src/terminal-kept.ts",
-    "test/**"
+    "test/terminal-scroll.browser.mjs",
+    "test/terminal-question.test.ts",
+    "test/terminal-kept.test.ts"
   ],
   "effort": {
     "size": "small",
-    "estimate": "3 h agent",
+    "estimate": "0.25 h left: the review",
     "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 3
+    "reviewed": "2026-12-31",
+    "agentHours": 0.25
   },
   "prs": [
     {

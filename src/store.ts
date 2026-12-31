@@ -462,6 +462,7 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
+              dataDir: home,
               maxBudgetUsd,
               ...goesOn,
               ...(model ? { model } : {}),
@@ -907,6 +908,7 @@ export class Store {
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
+      watchVerdict: () => this.reviewGate.watch(),
       automatic: () => readConfig(home).autoLand !== false,
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),

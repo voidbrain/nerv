@@ -26,6 +26,7 @@ export interface TaskRef {
   id: string;
   category?: string;
   ownerLink?: string;
+  areas?: readonly string[];
 }
 
 /**
@@ -44,6 +45,7 @@ export function ownerCheckFor(input: {
   const parent = input.stepId.replace(/-T\d{2}$/, '');
   const taken = input.tasks.flatMap((t) => (t.id.startsWith(`${parent}-T`) ? [Number(t.id.slice(-2))] : []));
   const id = `${parent}-T${String(Math.max(0, ...taken) + 1).padStart(2, '0')}`;
+  const areas = input.tasks.find((t) => t.id === input.stepId)?.areas;
   const list = docs.join(', ');
   const title = `Owner: review ${list}`;
   const task = {
@@ -72,6 +74,7 @@ export function ownerCheckFor(input: {
       ownerKind: 'decision',
     },
     category: 'owner-check',
+    ...(areas?.length ? { areas } : {}),
     prs: [],
     ownerLink: docs[0],
   };

@@ -70,6 +70,7 @@ import {
   type QueueNext,
   type StuckReason,
 } from './queue-store.ts';
+import { LOOKED, settleSwept } from './own-look.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { Switches } from './config-switches.ts';
 import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
@@ -80,7 +81,7 @@ import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
-import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
+import { justEnded, endedJob, endedWords, unsettled, type EndedWait } from './ended-job.ts';
 import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
@@ -100,6 +101,7 @@ import { agyReadingDue, jobCause } from './queue-job-cause.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 import { VerifyJobs } from './verify-job.ts';
 import { rounds } from './watch-rounds.ts';
+import { whyFailed } from './why-failed.ts';
 export { verifyWiring } from './verify-job.ts';
 export type { StartStepReply } from './queue-start.ts';
 export type { QueueStatus } from './queue-status.ts';
@@ -142,6 +144,8 @@ export interface QueueSupervisorDeps {
   coverBatch?(params: { grant: string; request: string; card: StartBatchCard }): Promise<{ approvalId: string }>;
   /** F-185-T37: the closing sweep's evidence for a finished batch (absent: none is read, nothing is proposed to close). */
   sweepEvidence?(batch: QueueBatch): ReadonlyMap<string, StepEvidence> | Promise<ReadonlyMap<string, StepEvidence>>;
+  /** F-185-T53: what NERV's own data says for a look, once the service runs `commit` (null: not yet; absent: not read). */
+  lookData?: Parameters<typeof settleSwept>[2]['lookData'];
   /** F-185-T37: freezes the queue's next batch once its batch is closed (`queue N next`; absent: nothing freezes). */
   next?(queue: number): Promise<QueueNext>;
   /** config.json timeZone, for the queue card's end (absent: the machine's). */
@@ -248,6 +252,7 @@ const WORDS = {
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
     done: (batch: number) => `batch ${batch} done: next batch's card`,
+    passFailed: (why: string) => `its pass failed and is tried again: ${why}`,
     index: 'the live index cannot be read',
     noAdapter: (step: string, runner: string) => `${step}: ${runner} has no headless job adapter`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} is not in codingRepos`,
@@ -325,6 +330,7 @@ const WORDS = {
     lateHead: 'Closing sweep: PRs that merged after their batch closed.',
     lateClose:
       'Can close (PR merged, CI on main green on the first attempt; NERV closes them in one records-only PR per repository, which nobody has to approve; it does not merge it):',
+    lateLooked: 'What NERV saw run, for the steps that waited for it:',
     lateOwner: 'Steps only you can check (kept implemented):',
     log: 'Last lines of the log:',
     paused: 'paused: Resume takes its next ready step',
@@ -383,6 +389,7 @@ const WORDS = {
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
     done: (batch: number) => `lotto ${batch} finito: carta del prossimo lotto`,
+    passFailed: (why: string) => `il suo giro è fallito e si riprova: ${why}`,
     index: "l'indice live non si legge",
     noAdapter: (step: string, runner: string) => `${step}: ${runner} non ha un adattatore per job headless`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} non è in codingRepos`,
@@ -459,6 +466,7 @@ const WORDS = {
     lateHead: 'Sweep di chiusura: PR unite dopo la chiusura del loro lotto.',
     lateClose:
       'Si possono chiudere (PR unita, CI su main verde al primo tentativo; NERV le chiude con una PR di soli record per repository, senza chiederti l’approvazione; non la unisce):',
+    lateLooked: 'Che cosa NERV ha visto girare, per i passi che lo aspettavano:',
     lateOwner: 'Passi che solo tu puoi controllare (restano implementati):',
     log: 'Ultime righe del log:',
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
@@ -739,7 +747,7 @@ export class QueueSupervisor {
     const lowGB = this.disk.check(now);
     const over = this.deps.overload?.(now) ?? null;
     this.saySweeps(now);
-    const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
+    const queues = new Set([...this.store.queueNumbers(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
     for (const queue of [...queues].sort((a, b) => a - b)) {
@@ -749,8 +757,7 @@ export class QueueSupervisor {
       const st: QueueStatus = {
         queue,
         state: 'idle',
-        control: this.store.control(queue),
-        held: null,
+        control: null,
         batch: null,
         grant: null,
         job: null,
@@ -761,107 +768,115 @@ export class QueueSupervisor {
       out.push(st);
       const health: Health = { stuck: null, until: null };
       healths.set(st, health);
-      const running = this.store.grants.running(queue);
-      if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
-      // F-164-T93: a stopped queue's job that no Stop has reached yet (the nervous side marks it once it stops it).
-      // F-256-T13: a repair is stopped too when the owner pauses its queue, or switches the repairs off.
-      if (
-        running &&
-        !running.stopped &&
-        (st.control === 'stopped' || this.beside.unwanted(running.step, st.control === 'paused'))
-      )
-        await this.deps
-          .stopJob?.(queue)
-          .catch(() => console.error(`${queueName(queue)} stop failed; the next pass retries.`));
-      const b = this.store.current(queue);
-      if (!b) {
-        waitFor(st, this.words.noBatch, 'no-work');
-        continue;
-      }
-      st.batch = b.batch;
-      // B-440-T01: a batch whose steps are all done frees its worktrees' installs, once.
-      if (!running && !b.steps.some((s) => s.state === 'open') && this.sweptBatch.get(queue) !== b.batch) {
-        this.sweptBatch.set(queue, b.batch);
-        this.sweeps.all();
-      }
-      // F-185-T37: a finished batch no agent runs closes by itself, and the next one freezes.
-      if (!running && !b.steps.some((s) => s.state === 'open')) await this.closeFinished(queue, b, count, graph);
-      // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
-      if (this.deps.coverBatch && !st.control) this.holdStanding(queue, now);
-      const g = this.store.grants.get(queue, b.batch);
-      st.grant = g?.state ?? null;
-      // B-612: above the count nothing new starts, whatever its control.
-      st.drains = queue > count;
-      if (st.control) {
-        // F-164-T93: a paused queue lets its running step finish and takes no more; a stopped one starts nothing.
-        const [paused, stopped] = st.drains
-          ? [this.words.pausedAbove, this.words.stoppedAbove]
-          : [this.words.paused, this.words.stopped];
-        waitFor(st, st.control === 'stopped' ? stopped : running ? this.words.pausing : paused, 'paused');
-        // B-622: it completes the steps already finished, so it holds only work still to do; the pass that follows
-        // closes a batch with none left.
-        if (!running && (await this.settleOld(queue, b, graph, now, true)) === 'settled') this.again = true;
-        continue;
-      }
-      if (st.drains) {
-        // Draining: the running job finishes; nothing new starts until the count rises again.
-        waitFor(st, running ? this.words.drains : this.words.above, 'above');
-        continue;
-      }
-      let outside = this.store.agent(queue, b.batch);
-      // B-449-T03: a claim older than the timeout whose runner has no live process ends by itself.
-      if (
-        outside &&
-        !outside.ended &&
-        !running &&
-        this.deps.agentAlive &&
-        now.getTime() - Date.parse(outside.since) > OUTSIDE_AGENT_TIMEOUT_MS &&
-        !this.deps.agentAlive(outside.runner)
-      )
-        outside = this.store.end(queue, now);
-      if (outside && !outside.ended && !running) {
-        waitFor(st, this.words.outside(outside.runner), 'outside-agent');
-        continue;
-      }
-      // B-440-T01: a low disk starts nothing new (a running job finishes).
-      if (lowGB !== null) {
-        waitFor(st, this.words.disk(lowGB.toFixed(1)) + this.sweeps.why(this.deps.language()), 'disk');
-        continue;
-      }
-      // F-256-T19: nor does a machine whose load has been over its cores for ten minutes.
-      if (over && !running) {
-        waitFor(st, this.words.load(over.load.toFixed(1), over.cores), 'load');
-        continue;
-      }
-      const old = running ? null : await this.settleOld(queue, b, graph, now);
-      if (old === 'settled') {
-        // The pass that follows at once closes the batch and freezes the next, which needs an approval of its own.
-        this.again = true;
-        waitFor(st, this.words.done(b.batch), 'no-work');
-        continue;
-      }
-      if (old) {
-        waitFor(st, this.words.oldBatchHeld(b.batch, old.why), old.cause);
-        st.approval = old.approval ?? null;
-        continue;
-      }
-      await this.queuePass(queue, b, g, {
-        now,
-        settings,
-        resaved: resaved || askAgain.has(queue),
-        resumed: resumed.has(queue),
-        graph,
-        st,
-        health,
-      });
-      const note = tierNote(this.store.grants.get(queue, b.batch)?.steps ?? [], this.deps.language());
-      if (note) st.tierNote = note;
-      // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
-      const closed = !st.job && !b.steps.some((s) => s.state === 'open') && !this.store.night(queue);
-      if (closed && st.causes.every((c) => CLOSED.has(c)) && !health.stuck && this.jobsLeft(queue, now) === 0) {
-        waitFor(st, this.words.jobsUsed, 'approval-limit');
-        st.standing = this.store.grants.standing(queue)?.id ?? null;
-        st.agent = this.queueTerms(queue, settings, now).runner;
+      // F-256-T55: one queue that fails is named and the queues after it still go on.
+      try {
+        st.control = this.store.control(queue);
+        const running = this.store.grants.running(queue);
+        if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
+        // F-164-T93: a stopped queue's job that no Stop has reached yet (the nervous side marks it once it stops it).
+        // F-256-T13: a repair is stopped too when the owner pauses its queue, or switches the repairs off.
+        if (
+          running &&
+          !running.stopped &&
+          (st.control === 'stopped' || this.beside.unwanted(running.step, st.control === 'paused'))
+        )
+          await this.deps
+            .stopJob?.(queue)
+            .catch(() => console.error(`${queueName(queue)} stop failed; the next pass retries.`));
+        const b = this.store.current(queue);
+        if (!b) {
+          waitFor(st, this.words.noBatch, 'no-work');
+          continue;
+        }
+        st.batch = b.batch;
+        // B-440-T01: a batch whose steps are all done frees its worktrees' installs, once.
+        if (!running && !b.steps.some((s) => s.state === 'open') && this.sweptBatch.get(queue) !== b.batch) {
+          this.sweptBatch.set(queue, b.batch);
+          this.sweeps.all();
+        }
+        // F-185-T37: a finished batch no agent runs closes by itself, and the next one freezes.
+        if (!running && !b.steps.some((s) => s.state === 'open')) await this.closeFinished(queue, b, count, graph);
+        // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
+        if (this.deps.coverBatch && !st.control) this.holdStanding(queue, now);
+        const g = this.store.grants.get(queue, b.batch);
+        st.grant = g?.state ?? null;
+        // B-612: above the count nothing new starts, whatever its control.
+        st.drains = queue > count;
+        if (st.control) {
+          // F-164-T93: a paused queue lets its running step finish and takes no more; a stopped one starts nothing.
+          const [paused, stopped] = st.drains
+            ? [this.words.pausedAbove, this.words.stoppedAbove]
+            : [this.words.paused, this.words.stopped];
+          waitFor(st, st.control === 'stopped' ? stopped : running ? this.words.pausing : paused, 'paused');
+          // B-622: it completes the steps already finished, so it holds only work still to do; the pass that follows
+          // closes a batch with none left.
+          if (!running && (await this.settleOld(queue, b, graph, now, true)) === 'settled') this.again = true;
+          continue;
+        }
+        if (st.drains) {
+          // Draining: the running job finishes; nothing new starts until the count rises again.
+          waitFor(st, running ? this.words.drains : this.words.above, 'above');
+          continue;
+        }
+        let outside = this.store.agent(queue, b.batch);
+        // B-449-T03: a claim older than the timeout whose runner has no live process ends by itself.
+        if (
+          outside &&
+          !outside.ended &&
+          !running &&
+          this.deps.agentAlive &&
+          now.getTime() - Date.parse(outside.since) > OUTSIDE_AGENT_TIMEOUT_MS &&
+          !this.deps.agentAlive(outside.runner)
+        )
+          outside = this.store.end(queue, now);
+        if (outside && !outside.ended && !running) {
+          waitFor(st, this.words.outside(outside.runner), 'outside-agent');
+          continue;
+        }
+        // B-440-T01: a low disk starts nothing new (a running job finishes).
+        if (lowGB !== null) {
+          waitFor(st, this.words.disk(lowGB.toFixed(1)) + this.sweeps.why(this.deps.language()), 'disk');
+          continue;
+        }
+        // F-256-T19: nor does a machine whose load has been over its cores for ten minutes.
+        if (over && !running) {
+          waitFor(st, this.words.load(over.load.toFixed(1), over.cores), 'load');
+          continue;
+        }
+        const old = running ? null : await this.settleOld(queue, b, graph, now);
+        if (old === 'settled') {
+          // The pass that follows at once closes the batch and freezes the next, which needs an approval of its own.
+          this.again = true;
+          waitFor(st, this.words.done(b.batch), 'no-work');
+          continue;
+        }
+        if (old) {
+          waitFor(st, this.words.oldBatchHeld(b.batch, old.why), old.cause);
+          st.approval = old.approval ?? null;
+          continue;
+        }
+        await this.queuePass(queue, b, g, {
+          now,
+          settings,
+          resaved: resaved || askAgain.has(queue),
+          resumed: resumed.has(queue),
+          graph,
+          st,
+          health,
+        });
+        const note = tierNote(this.store.grants.get(queue, b.batch)?.steps ?? [], this.deps.language());
+        if (note) st.tierNote = note;
+        // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
+        const closed = !st.job && !b.steps.some((s) => s.state === 'open') && !this.store.night(queue);
+        if (closed && st.causes.every((c) => CLOSED.has(c)) && !health.stuck && this.jobsLeft(queue, now) === 0) {
+          waitFor(st, this.words.jobsUsed, 'approval-limit');
+          st.standing = this.store.grants.standing(queue)?.id ?? null;
+          st.agent = this.queueTerms(queue, settings, now).runner;
+        }
+      } catch (e) {
+        const why = whyFailed(e);
+        console.error(`${queueName(queue)} failed: ${why}`);
+        waitFor(st, this.words.passFailed(why), 'start-failed');
       }
     }
     await this.lateSweep(now, graph);
@@ -880,9 +895,13 @@ export class QueueSupervisor {
     this.statuses = numberLine(out, this.deps.language());
     // F-268: at the first pass after a restart a queue stands since it last moved, not since the restart.
     const start = (queue: number) => {
-      const frozen = this.store.current(queue)?.frozen ?? '';
-      const moved = this.store.grants.lastMoved(queue) ?? '';
-      return (moved > frozen ? moved : frozen) || null;
+      try {
+        const frozen = this.store.current(queue)?.frozen ?? '';
+        const moved = this.store.grants.lastMoved(queue) ?? '';
+        return (moved > frozen ? moved : frozen) || null;
+      } catch {
+        return null; // its pass said why
+      }
     };
     this.idleSince = trackIdle(this.idleSince, out, count, now, this.passed ? undefined : start);
     this.passed = true;
@@ -1155,6 +1174,8 @@ export class QueueSupervisor {
             })),
             now,
           );
+          const clock = { now, timeZone: this.deps.timeZone?.() };
+          await settleSwept(items, evidence, this.deps, this.store, clock);
         } catch (e) {
           console.error(`Late closing sweep failed: ${e instanceof Error ? e.message : String(e)}; tried again later.`);
         }
@@ -1169,7 +1190,8 @@ export class QueueSupervisor {
     this.lateDigest = now.getTime();
     const w = this.words;
     const pr = (l: { pr: number | null }) => (l.pr ? ` · #${l.pr}` : '');
-    const close = unsaid.filter((l) => l.verdict === 'close');
+    const looked = unsaid.filter((l) => l.verdict === 'close' && l.reason.startsWith(LOOKED));
+    const close = unsaid.filter((l) => l.verdict === 'close' && !looked.includes(l));
     const repos = [...new Set(close.map((l) => l.step.slice(0, l.step.indexOf(':'))))].sort();
     const owner = unsaid.filter((l) => l.verdict === 'owner');
     const steps = unsaid.map((l) => l.step);
@@ -1189,6 +1211,7 @@ export class QueueSupervisor {
               ),
             ]
           : []),
+        ...(looked.length ? [w.lateLooked, ...looked.map((l) => `- ${l.step}${pr(l)} · ${l.reason}`)] : []),
         ...(owner.length ? [w.lateOwner, ...owner.map((l) => `- ${l.step}${pr(l)} · ${l.reason}`)] : []),
       ].join('\n'),
       'info',
@@ -1268,7 +1291,7 @@ export class QueueSupervisor {
 
   /**
    * F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. F-249-T02:
-   * that is info; past QUEUE_HOLD_STUCK_MS it is said once as important, as NERV's own hold of a queue is. F-260-T03:
+   * that is info; past QUEUE_HOLD_STUCK_MS it is said once as important. F-260-T03:
    * the important one is said in quiet hours too while a night queue should be working, as the stall notices are.
    */
   private sayBusy(waiting: Waiting, now: Date): void {
@@ -1384,8 +1407,12 @@ export class QueueSupervisor {
   health(now: Date = this.deps.now?.() ?? new Date()): QueueHealth[] {
     // B-545: a control changed since the last pass is said at once; what that pass knew of the wait is out of date.
     const statuses = this.statuses.map((s) => {
-      const control = this.store.control(s.queue);
-      return control === s.control ? s : { ...s, control, wait: null, held: null, causes: [], approval: null };
+      try {
+        const control = this.store.control(s.queue);
+        return control === s.control ? s : { ...s, control, wait: null, causes: [], approval: null };
+      } catch {
+        return s; // the last pass said why
+      }
     });
     return queueHealth(statuses, this.idleSince, now, this.deps.language()).map((h) => {
       // F-268-T08: read now, so a press shows before the next pass.
@@ -1887,7 +1914,7 @@ export class QueueSupervisor {
       // A stop by the owner is never retried. A job whose own session goes on after its limit is waited for until the
       // reset; then the step starts as any other, under all that holds a start, and goes on in that session (B-614).
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
-      if (last?.state === 'ended' && last.notified === null) {
+      if (last?.state === 'ended' && (last.notified === null || justEnded(last.ended, ctx.now))) {
         // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
         // with one line saying so. Only the job's branch counts: a reopened step's older merged PR never does.
         const nodes = await ctx.graph();
@@ -1899,16 +1926,17 @@ export class QueueSupervisor {
           // B-441-T17: gh did not answer: the job stays unmarked and the next pass checks again.
           continue;
         }
-        if (!this.store.grants.markNotified(last.jobId, ctx.now)) continue;
-        const pr = node?.prs
-          ?.filter((p) => (p.state === 'open' || p.state === 'merged') && own.includes(p.number))
-          .sort((a, b) => Number(b.state === 'merged') - Number(a.state === 'merged'))[0];
+        const first = this.store.grants.markNotified(last.jobId, ctx.now);
+        // The index may not know a new PR yet; what it does know (closed since, merged since) counts.
+        const known = new Map(node?.prs?.map((p) => [p.number, p.state]));
+        const live = own.filter((n) => ['open', 'merged'].includes(known.get(n) ?? 'open'));
+        const pr = live.find((n) => known.get(n) === 'merged') ?? live[0];
         if (pr) {
           // The line is the step's note, which the batch text shows, and the message.
-          const line = this.words.fromPr(queueName(queue), s.step, pr.number);
-          this.store.progress(queue, s.step, { state: 'done', pr: pr.number, note: line }, ctx.now, nodes ?? undefined);
+          const line = this.words.fromPr(queueName(queue), s.step, pr);
+          this.store.progress(queue, s.step, { state: 'done', pr, note: line }, ctx.now, nodes ?? undefined);
           this.say(line, 'debug', () => {});
-        } else
+        } else if (first)
           this.sayOfJob(
             this.words.unreported(queueName(queue), s.step),
             'info',
@@ -2025,7 +2053,7 @@ export class QueueSupervisor {
       }
     }
     let running = this.beside.running(nodes);
-    const batches = new Map(this.store.batches());
+    const batches = new Map(this.store.batches(true));
     batches.set(queue, candidates);
     // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
     const openPrs = this.deps.openPrs
@@ -2239,10 +2267,10 @@ export class QueueSupervisor {
       causes.add(a.cause);
       st.approval ??= a.approval;
     }
-    if (open.some((s) => tried.has(s.step) && !asks.has(s.step))) {
-      waits.push(w.tried);
-      causes.add('run-stopped');
-    }
+    const stuck = open.map((s) => s.step).filter((s) => tried.has(s) && !asks.has(s));
+    const [more, why] = unsettled(stuck, byId, w);
+    waits.push(...more);
+    why.forEach((c) => causes.add(c));
     // B-602-T02: a queue that starts nothing always says why.
     if (!waits.length) {
       const left = open.filter((s) => !sayBlocked(s.step));

@@ -105,7 +105,8 @@ describe('B-436-T02 gh and git never block the nervous event loop', { skip: proc
     const store = new Store(join(tempDir('nerv-b436-overlap-'), 'nerv.db'));
     try {
       const threads = new PrThreads(store.db);
-      threads.watch('https://github.com/example/sample/pull/8');
+      // B-653: only a PR somebody waits for is read again before ten minutes are over.
+      threads.leasePrs({ repo: 'example/sample', prs: [8], ttlMs: 60_000 });
       let calls = 0;
       let release: () => void = () => {};
       const gate = new Promise<void>((done) => (release = done));

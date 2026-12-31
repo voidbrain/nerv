@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "A date he was told that moves is told again, once, with the reason",
-    "Failing test first, committed first, in test/told-dates.test.ts: a date told and moved gives one message with its reason, a second look none, a date never told none"
+    "Failing test first, committed first, in test/told-dates.test.ts: a date told and moved gives one message with its reason, a second look none, a date never told none",
+    "2026-12-31, a part is built and not landed, because nothing in NERV uses it yet and check:conventions refuses that: the comparison of the dates he was told with those of now, src/told-dates.ts, on the branch coding/f-256-t75-54d87c8d (#3249). Start by merging that branch, then connect it: where a date is told is written down (first the day of a step he asked about in the chat), and the message goes where he was told. To mend while connecting: its words are English only and show the day as the computer writes it; a date that is not known any more is passed over in silence"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,12 +28,18 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.75 h agent",
-    "basis": "Split 2026-12-30 from F-256-T54 (10 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.75
+    "estimate": "1.25 h left",
+    "basis": "Split 2026-12-30 from F-256-T54 (10 h) so that one queue job can finish it. 2026-12-31: the comparison is built, keeping what he was told and telling him are left. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.25,
+    "baselineAgentHours": 1.75
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3249,
+      "note": "opened by NERV from coding/f-256-t75-54d87c8d; not landed, its branch is kept"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

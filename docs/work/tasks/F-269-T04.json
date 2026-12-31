@@ -17,8 +17,11 @@
     "F-269-T03"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/web-read.ts",
+    "src/runtime-tools.ts",
+    "src/cloud-privacy.ts",
+    "src/ledger.ts",
+    "test/web-read-tool.test.ts",
     "docs/decisions/web-page-reading.md"
   ],
   "capabilities": [

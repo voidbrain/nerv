@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "B-654-T01",
+  "parent": "B-654",
+  "title": "A file or a folder dropped from Finder on a terminal pastes its path",
+  "goal": "A file or a folder dropped from Finder on a terminal pastes its path",
+  "status": "implemented",
+  "acceptance": [
+    "On a Mac Spotlight is asked first, then the folders are walked side by side with an equal share each; only the folders and rules of docs/decisions/web-terminals.md, section 5, count for both. The whole search ends within about 4 seconds",
+    "Desktop, Documents and Downloads are searched also when a cloud drive keeps them; nothing else under ~/Library opens. The pasted path is the short one, and no file is opened, so none is downloaded",
+    "A folder is told by its name and names in it, never their contents. A folder pastes without a question only when Spotlight names no other of that name on the Mac; else the owner is asked; files and folders paste together in their order",
+    "Test: test/terminal-drop-folders.test.ts, committed before the repair. That first commit does not load, since it names two functions that were new; with empty stand-ins for them, not committed, 11 of its tests failed. The 4 tests that the independent reading asked for load and failed first; test/terminal-drop-macos.test.ts; test/terminal-drop.browser.mjs with a folder and a file dropped together, English and Italian",
+    "2026-12-31, tried read-only on the owner's Mac with a file of the Desktop, one of Downloads and a folder of the projects folder: all three found, one match each, in 0.10 to 0.34 seconds, the folder with a question, since the Mac has others of its name; before, the file of the Desktop was not found. Left: CI",
+    "Closes only with proof on the running NERV: the owner's own drop of a folder and a file from Finder"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/terminal-drop.ts",
+    "src/terminals.ts",
+    "src/terminal-routes.ts",
+    "web/src/terminal-dropped.ts",
+    "web/src/terminal-drop-words.ts",
+    "web/src/terminal-window.ts",
+    "test/terminal-drop.test.ts",
+    "test/terminal-drop-folders.test.ts",
+    "test/terminal-drop-macos.test.ts",
+    "test/terminal-drop.browser.mjs",
+    "docs/decisions/web-terminals.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3307,
+      "train": 3334,
+      "commit": "bd8099a4ffe1fe088ffa7900d14964553758fed8"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3307,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

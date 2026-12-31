@@ -316,7 +316,7 @@ describe(
         const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'x' }, 's1');
         await jobs.settled(jobId);
       });
-      assert.match(inbox.join('\n'), /needs your approval: stranger@1\.0\.0/, 'the check went on to the branch itself');
+      assert.match(inbox.join('\n'), /brings stranger@1\.0\.0, not approved/, 'the check went on to the branch');
       assert.deepEqual(
         blocking.filter((b) => !b.includes(' ps ')),
         [],

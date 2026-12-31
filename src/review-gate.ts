@@ -2,8 +2,8 @@
  * F-241-T06, B-472-T01: the one rule that says whether a pull request may land. Every agent posts as the same GitHub
  * user, so a comment proves nothing: an approval counts only when NERV ran the review itself and recorded it
  * (src/pr-reviews.ts), or when the owner approved this very commit on NERV's card. A comment can only hold a PR back.
- * NERV's lander and tools/merge-when-green.mjs (`landing.mergeCheck`) both ask here, just before they merge. What cannot
- * be read may not land. Plain TypeScript.
+ * NERV's lander asks here before it starts and while it runs. tools/merge-when-green.mjs can ask just before each merge
+ * (`landing.mergeCheck`), which is not switched on yet: F-191-T26. What cannot be read may not land. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage } from 'node:http';
@@ -13,9 +13,10 @@ import { waitsForOwner } from './owner-answer.ts';
 import type { MayLand } from './may-land.ts';
 import { isOwnMachine } from './pr-wait.ts';
 import { reviewStand, type PrReviews, type ReviewRow } from './pr-reviews.ts';
-import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
+import { ghViewer, outsideLander, readOpenPrList, verdicts } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { onlyBaseMergedAfter, readReviewPr, ReviewReads } from './review-reads.ts';
+import { VerdictLook } from './verdict-look.ts';
 
 const at = (iso: string | null) => `${iso?.slice(0, 16).replace('T', ' ')} UTC`;
 
@@ -80,28 +81,28 @@ export class ReviewGate {
     const no = (why: string, verdict: MayLand['verdict'] = 'NONE'): MayLand => ({ verdict, head, why });
     if (pr.state !== 'OPEN') return no('it is no longer open');
     if (pr.fork) return no('it comes from another copy of the project: NERV reviews and lands only our own branches');
-    const said = latestVerdict(pr.comments, await this.deps.viewer());
-    const back = said?.verdict === 'CHANGES' ? said : null;
+    const refused = verdicts(pr.comments, await this.deps.viewer()).filter((v) => v.verdict === 'CHANGES');
     if (pr.reviewDecision === 'CHANGES_REQUESTED') return no('changes requested', 'CHANGES');
-    // Asked of this commit, of one after which only the base was merged in, or of none it names.
-    if (back && (!back.head || back.head === head || onlyBaseMergedAfter(pr, back.head)))
-      return no('changes requested', 'CHANGES');
     const kind = await this.reads.classOf(pr);
-    // Changes asked after the approval end it, whatever commit they name.
-    const later = (when: number) => back !== null && !(Date.parse(back.at ?? '') <= when);
+    // Changes asked after the approval end it, whatever commit they name. GitHub's times are whole seconds.
+    const later = (when: number) => refused.some((v) => !(Date.parse(v.at ?? '') + 1000 <= when));
     if (this.deps.ownerApproved(repo, n).some((o) => o.head === head && !later(o.at)))
       return { verdict: 'APPROVE', head, why: null };
+    const rows = this.deps
+      .reviews()
+      .of(repo, n)
+      .filter((r) => r.state !== 'gone');
+    const holds = kind === 'none' ? null : await this.reads.approval(pr, kind, rows);
+    // B-472: only a newer review of NERV or the owner's card ends changes asked of this commit, of one after which only
+    // the base was merged in, or of none it names; never a comment, nor a review asked for before them.
+    const ofThis = refused.some((v) => !v.head || v.head === head || onlyBaseMergedAfter(pr, v.head));
+    if (ofThis && (!holds || later(Date.parse(holds.asked)))) return no('changes requested', 'CHANGES');
     if (alone && `${pr.author}/` !== OWNER) return no(`not ours: ${pr.author || 'somebody else'} opened it`);
     // No model's approval, and no change of records alone, stands in for the owner's own answer: only his card on this
     // very commit, above.
     const owner = await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr));
     if (owner) return no(owner);
     if (kind === 'none') return { verdict: 'APPROVE', head, why: null };
-    const rows = this.deps
-      .reviews()
-      .of(repo, n)
-      .filter((r) => r.state !== 'gone');
-    const holds = await this.reads.approval(pr, kind, rows);
     if (holds)
       return later(Date.parse(holds.ended ?? ''))
         ? no('changes requested', 'CHANGES')
@@ -113,6 +114,16 @@ export class ReviewGate {
       missingReview(own, rows.at(-1), this.deps.now?.() ?? new Date()),
       own?.state === 'changes' ? 'CHANGES' : 'NONE',
     );
+  }
+
+  /** B-653: what one run of a lander watches meanwhile, read whole only when something changed. */
+  watch(): (repo: string, pr: number) => Promise<MayLand> {
+    const look = new VerdictLook({
+      gh: this.deps.gh,
+      mayLand: (repo, pr) => this.mayLand(repo, pr),
+      reviews: (repo, pr) => this.deps.reviews().of(repo, pr),
+    });
+    return (repo, pr) => look.read(repo, pr);
   }
 
   /** Each with the commit that was judged, one after the other: a yes is for the commit that was asked. */

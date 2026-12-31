@@ -3259,6 +3259,13 @@
       ]
     },
     {
+      "id": "session-fresh",
+      "file": "src/session-fresh.ts",
+      "names": [
+        "FreshAdvice"
+      ]
+    },
+    {
       "id": "terminal-working",
       "what": "before an update or a stop of NERV ends the terminals, the owner hears in which an agent still works, and it goes on only after his yes",
       "truth": "Written once, in src/terminal-working.ts",
@@ -4339,7 +4346,7 @@
     },
     {
       "id": "role-times",
-      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15)",
+      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15), and whether each purpose is reached (F-256-T51, src/role-purpose.ts)",
       "truth": "NERV's own database, read by src/role-times.ts",
       "module": "src/role-times.ts",
       "repeats": [],

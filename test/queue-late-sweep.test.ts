@@ -8,7 +8,7 @@ import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { QueueStore, type QueueBatch } from '../src/queue-store.ts';
 import { LATE_SWEEP_EVERY_MS, QueueSupervisor } from '../src/queue-supervisor.ts';
-import type { StepEvidence } from '../src/queue-sweep.ts';
+import { readSweepEvidence, sweepProposal, type StepEvidence } from '../src/queue-sweep.ts';
 
 const A = 'alpha:F-001-T01';
 const B = 'alpha:F-001-T02';
@@ -89,6 +89,8 @@ function world() {
   const db = new DatabaseSync(':memory:');
   const q = new QueueStore(db);
   const evidence = new Map<string, StepEvidence>();
+  /** What is read of a pull request, where a step has several. */
+  const ofPr = new Map<number, StepEvidence>();
   let nodes: WorkGraphNode[] = [];
   let now = new Date('2030-01-08T10:00:00Z');
   const read: string[][] = [];
@@ -108,7 +110,7 @@ function world() {
     timeZone: () => 'UTC',
     sweepEvidence: (batch: QueueBatch) => {
       read.push(batch.steps.map((s) => s.step));
-      return evidence;
+      return new Map(batch.steps.map((s) => [s.step, (ofPr.get(s.pr ?? 0) ?? evidence.get(s.step))!]));
     },
     notify: (m) => said.push(m),
     now: () => now,
@@ -117,6 +119,7 @@ function world() {
     q,
     supervisor,
     evidence,
+    ofPr,
     read,
     said,
     setNodes: (n: WorkGraphNode[]) => (nodes = n),
@@ -191,5 +194,136 @@ describe('B-482 the closing sweep runs again once a PR merges after its batch cl
     w.later(LATE_SWEEP_EVERY_MS);
     await w.supervisor.tick();
     assert.equal(w.q.lateSweeps().find((l) => l.step === A)!.verdict, 'close');
+  });
+});
+
+describe('F-185-T67 a step whose pull request merged with a part of it left', () => {
+  const part: StepEvidence = { ...merged, task: { acceptance: ['It works.'], status: 'planned', hoursLeft: 0.5 } };
+  const half = () => ({ ...node(A, 'planned'), remainingHours: 0.5, agentReady: true });
+
+  it('is not told as one that can close, and the rest of it can be taken before the week is over', async () => {
+    const w = world();
+    await closedWhileOpen(w);
+    const taken = () => w.q.heldSteps([half()], w.now()).taken.has(A);
+    assert.ok(taken(), 'its pull request is open');
+    w.evidence.set(A, part);
+    w.setNodes([half()]);
+    w.later(LATE_SWEEP_EVERY_MS);
+    await w.supervisor.tick();
+    const [late] = w.q.lateSweeps();
+    assert.equal(late!.verdict, 'wait');
+    assert.match(late!.reason, /0\.5 h/);
+    assert.deepEqual(w.said, []);
+    assert.ok(!taken());
+    w.q.freeze(2, [A], w.now());
+    w.q.progress(2, A, { state: 'done', pr: 9 }, w.now());
+    assert.ok(taken(), 'the pull request of the rest holds it again');
+  });
+
+  it('stays the queues’ also when its kind of work is the owner’s to check: nobody is asked to look yet', async () => {
+    const w = world();
+    await closedWhileOpen(w);
+    w.evidence.set(A, { ...part, task: { ...(part.task as object), acceptance: ['A visual check.'] } as never });
+    w.setNodes([half()]);
+    w.later(LATE_SWEEP_EVERY_MS);
+    await w.supervisor.tick();
+    assert.equal(w.q.lateSweeps()[0]!.verdict, 'wait');
+    assert.deepEqual(w.said, []);
+  });
+
+  /** The next pull request of the step, from another queue, and the late sweep after it merged. */
+  const next = async (w: ReturnType<typeof world>, queue: number, pr: number, evidence: StepEvidence) => {
+    w.later(60_000);
+    w.q.freeze(queue, [A], w.now());
+    w.q.progress(queue, A, { state: 'done', pr }, w.now());
+    w.ofPr.set(pr, open);
+    await w.supervisor.tick();
+    w.ofPr.set(pr, evidence);
+    w.later(LATE_SWEEP_EVERY_MS);
+    await w.supervisor.tick();
+    assert.equal(w.q.lateSweeps()[0]!.pr, pr, 'judged by its newest pull request');
+  };
+
+  it('is judged by its second pull request once there is one: red CI on main is not told as closable', async () => {
+    const w = world();
+    await closedWhileOpen(w);
+    w.setNodes([half()]);
+    w.ofPr.set(7, part);
+    w.later(LATE_SWEEP_EVERY_MS);
+    await w.supervisor.tick();
+    // The second one finished the step in its record, which every reading of the step has from then on.
+    w.ofPr.set(7, merged);
+    await next(w, 2, 9, { ...merged, runs: [{ ...ci[0]!, conclusion: 'failure' }] });
+    const [late] = w.q.lateSweeps();
+    assert.equal(late!.verdict, 'wait');
+    assert.match(late!.reason, /CI on main failed/);
+    assert.deepEqual(w.said, []);
+  });
+
+  it('is free after its first and its second pull request, and held after the third within seven days', async () => {
+    const w = world();
+    await closedWhileOpen(w);
+    const taken = () => w.q.heldSteps([half()], w.now()).taken.has(A);
+    w.setNodes([half()]);
+    w.ofPr.set(7, part);
+    w.later(LATE_SWEEP_EVERY_MS);
+    await w.supervisor.tick();
+    assert.ok(!taken(), 'after the first');
+    await next(w, 2, 9, part);
+    assert.ok(!taken(), 'after the second');
+    await next(w, 3, 10, part);
+    assert.match(w.q.lateSweeps()[0]!.reason, /0\.5 h/);
+    assert.ok(taken(), 'after the third');
+  });
+
+  it('that is implemented, or has no hours left, closes as before', async () => {
+    for (const task of [
+      { acceptance: ['It works.'], status: 'implemented', hoursLeft: 0.5 },
+      { acceptance: ['It works.'], status: 'planned', hoursLeft: 0 },
+    ]) {
+      const w = world();
+      await closedWhileOpen(w);
+      w.evidence.set(A, { ...merged, task });
+      w.later(LATE_SWEEP_EVERY_MS);
+      await w.supervisor.tick();
+      assert.equal(w.q.lateSweeps()[0]!.verdict, 'close');
+    }
+  });
+
+  it('is read from its record on main', async () => {
+    const batch = {
+      queue: 1,
+      batch: 1,
+      frozen: '',
+      steps: [{ step: A, state: 'done', pr: null, note: null, updated: null }],
+    };
+    const raw = { acceptance: ['It works.'], status: 'planned', effort: { agentHours: 0.5 } };
+    const { task } = (await readSweepEvidence(batch as QueueBatch, () => JSON.stringify(raw))).get(A)!;
+    assert.ok(typeof task === 'object');
+    assert.deepEqual([task.status, task.hoursLeft], ['planned', 0.5]);
+  });
+
+  it('is not judged by its old record when the pull request merges between the two readings', async () => {
+    const batch = {
+      queue: 1,
+      batch: 1,
+      frozen: '',
+      steps: [{ step: A, state: 'done', pr: 7, note: null, updated: null }],
+    } as QueueBatch;
+    let calls = 0;
+    const evidence = await readSweepEvidence(batch, (args) => {
+      const isMerged = calls++ > 0;
+      if (args[0] === 'run') return '[]';
+      if (args[0] === 'pr')
+        return JSON.stringify(
+          isMerged ? { state: 'MERGED', mergeCommit: { oid: 'abcdef1234567' } } : { state: 'OPEN', mergeCommit: null },
+        );
+      return JSON.stringify({
+        acceptance: ['It works.'],
+        status: isMerged ? 'implemented' : 'planned',
+        effort: { agentHours: isMerged ? 0 : 0.5 },
+      });
+    });
+    assert.doesNotMatch(sweepProposal(batch, evidence)[0]!.reason, /part of it is left/);
   });
 });

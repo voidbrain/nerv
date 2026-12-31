@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-658-T02",
+  "parent": "B-658",
+  "title": "A slow machine warns, and only a group that really grew fails",
+  "goal": "A pull request is not red for three seconds on a slow day",
+  "status": "planned",
+  "acceptance": [
+    "The owner's rule of 2026-12-31, a limit warns early and stops late, applied to the time of a browser group without losing B-350's purpose: a growing group is still split before CI cuts it off. For example it fails by its usual time over several runs, not by one",
+    "The groups d, e and a (148, 143 and 141 seconds) are balanced by measured times, with a script that proposes the moves",
+    "Failing tests first, in the tests of tools/evaluate.mjs; one independent reading, since it changes a check"
+  ],
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ],
+  "resources": [
+    "tools/evaluate.mjs",
+    "evals/suite.json"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  }
+}

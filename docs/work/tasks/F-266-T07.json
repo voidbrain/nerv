@@ -21,7 +21,13 @@
     "web/src/pr-buttons.ts",
     "web/src/workshop-views.ts",
     "web/src/i18n.ts",
-    "test/**"
+    "test/action-feedback.test.ts",
+    "test/work-graph.browser.mjs",
+    "test/work-graph-parts.browser.mjs",
+    "test/positions-arrange.browser.mjs",
+    "test/live-index.browser.mjs",
+    "test/pr-buttons.test.ts",
+    "test/workshop-views.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

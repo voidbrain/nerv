@@ -199,7 +199,7 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
-import { keeperTasks, lastPlan, repairSteps } from './keeper-tasks.ts';
+import { keeperTasks, lastPlan, nextUp, repairSteps } from './keeper-tasks.ts';
 import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
 import { rounds, ticks, watchesHere } from './watch-rounds.ts';
@@ -220,7 +220,7 @@ import { OutsideAgents } from './outside-agents.ts';
 import { prWatchOf } from './pr-wait.ts';
 import { mayMergeOf } from './review-gate.ts';
 import { QueueSupervisor, verifyWiring, type StartStepReply } from './queue-supervisor.ts';
-import { readSweepEvidence } from './queue-sweep.ts';
+import { sweepReads } from './own-look.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import type { GoOn } from './window-hold.ts';
 import type { ForecastSettings } from './forecast.ts';
@@ -690,10 +690,12 @@ export class Runtime implements StoreApi {
   }
   askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
   private settings = (): Partial<ReturnType<typeof readConfig>> => (this.home ? readConfig(this.home) : {});
-  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, () => ownerLanguage(this.home));
+  private speaks = () => ownerLanguage(this.home);
+  private openPrs = (repo: string) => (this.openPrCounts ??= movingCounts(this.laneDb())).get(repo);
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, this.speaks, this.openPrs);
   private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
-  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings()); // F-256-T15
+  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings(), () => this.liveIndexGraph());
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
@@ -1272,7 +1274,7 @@ export class Runtime implements StoreApi {
   }
   /** F-164-T12: the batches `count` queues would freeze now. */
   queuePreview(count: number): Promise<QueuePreviewView> {
-    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
+    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count, nextUp(this.laneDb()));
   }
   async agenda(): Promise<AgendaView> {
     const jobs = await this.codingJobList().catch(() => []);
@@ -2254,10 +2256,8 @@ export class Runtime implements StoreApi {
    * river's read never waits on gh); null while nothing waits or before the first count.
    */
   queuePrWait(b: QueueBatch): PrWait | null {
-    this.orderDrafts();
-    const counts = (this.openPrCounts ??= movingCounts(this.healthDb!));
     const limit = this.home ? readConfig(this.home).queueOpenPrLimit : undefined;
-    return batchPrWait(b, (repo) => counts.get(repo) ?? { open: 0 }, limit);
+    return batchPrWait(b, (repo) => this.openPrs(repo) ?? { open: 0 }, limit);
   }
   /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
   queueNext(queue: number): Promise<QueueNext> {
@@ -2337,7 +2337,7 @@ export class Runtime implements StoreApi {
           approvalId: string;
         }>,
       // F-185-T37: a finished batch closes by itself (report and sweep from the queue's data), then the next freezes.
-      sweepEvidence: (batch) => readSweepEvidence(batch),
+      ...sweepReads(this.startedAt, () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings())),
       ...verifyWiring(() => this.landingDb()),
       next: (queue) => this.queueNext(queue),
       timeZone: () => config()?.timeZone,
@@ -2468,7 +2468,7 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       queueHealth: () => this.queueHealth(),
-      roles: () => this.roleTimes(),
+      roles: () => roleTimesNow(db, this.codingRepoIds(), this.settings()),
       updater: () => (this.home ? readUpdaterStatus(this.home) : null),
       // F-170-T15: the night queues live beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
