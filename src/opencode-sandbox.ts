@@ -1,11 +1,12 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { basename, delimiter, dirname, isAbsolute, join } from 'node:path';
 import { jobGitDirs } from './coding-job-git-env.ts';
 
 /**
  * B-491-T02: opencode has no sandbox of its own, so its command starts under the operating system's: every write to the
  * repository's own `.git` (hooks, refs, packed-refs, info, objects) is denied, whatever path the code writes by. The job's
- * git writes go to a Git folder of its own (B-491-T01), so nothing the job needs is denied.
+ * git writes go to a Git folder of its own (B-491-T01), so nothing the job needs is denied. B-651-T01: NERV's own data
+ * folder is closed the same way, as it is to every other agent's job.
  */
 const SEATBELT = '/usr/bin/sandbox-exec';
 
@@ -33,10 +34,12 @@ export function opencodeStart(
   args: readonly string[],
   platform: NodeJS.Platform = process.platform,
   path = process.env.PATH ?? '',
+  dataDir?: string,
 ): [string, string[]] {
   if (!lent && !basename(worktree).startsWith('job-')) return [file, [...args]];
   try {
-    return sandboxedStart(jobGitDirs(worktree).common, file, args, platform, path);
+    const denied = [jobGitDirs(worktree).common, ...(dataDir && existsSync(dataDir) ? [realpathSync(dataDir)] : [])];
+    return sandboxedStart(denied, file, args, platform, path);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT')
       throw new Error(`setup: opencode is not installed or not on PATH (${file})`);
@@ -44,14 +47,15 @@ export function opencodeStart(
   }
 }
 
-/** The command that starts `file` with `args`, unable to write under `denied`; throws where the system has no sandbox. */
+/** The command that starts `file` with `args`, unable to write under any of `closed`; throws where the system has no sandbox. */
 export function sandboxedStart(
-  denied: string,
+  closed: string | readonly string[],
   file: string,
   args: readonly string[],
   platform: NodeJS.Platform = process.platform,
   path = process.env.PATH ?? '',
 ): [string, string[]] {
+  const denied = [closed].flat();
   // The sandbox's own program would start, and fail with words of its own.
   if (isAbsolute(file) ? !existsSync(file) : !file.includes('/') && !onPath(file, path))
     throw Object.assign(new Error(`${file} is not there`), { code: 'ENOENT' });
@@ -60,16 +64,16 @@ export function sandboxedStart(
     // A path as a Scheme string: a backslash or a quote in it is escaped, so it cannot end the string.
     const quoted = (p: string) => `"${p.replace(/[\\"]/g, '\\$&')}"`;
     // The rule goes by path, so the folders above keep their names too.
-    const above = foldersAbove(denied).map((p) => `(literal ${quoted(p)})`);
+    const above = [...new Set(denied.flatMap(foldersAbove))].map((p) => `(literal ${quoted(p)})`);
     const profile =
-      `(version 1)(allow default)(deny file-write* (subpath ${quoted(denied)}))` +
+      `(version 1)(allow default)(deny file-write* ${denied.map((p) => `(subpath ${quoted(p)})`).join(' ')})` +
       (above.length ? `(deny file-write-unlink ${above.join(' ')})` : '');
     return [SEATBELT, ['-p', profile, file, ...args]];
   }
   if (platform === 'linux') {
     const bwrap = onPath('bwrap', path);
     if (!bwrap) throw new Error('bubblewrap (bwrap) is not installed');
-    return [bwrap, ['--dev-bind', '/', '/', '--ro-bind', denied, denied, '--', file, ...args]];
+    return [bwrap, ['--dev-bind', '/', '/', ...denied.flatMap((p) => ['--ro-bind', p, p]), '--', file, ...args]];
   }
   throw new Error(`there is no sandbox for ${platform}`);
 }

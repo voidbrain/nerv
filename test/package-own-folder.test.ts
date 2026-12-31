@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, sep } from 'node:path';
@@ -214,6 +215,16 @@ describe("B-651-T01 npm works in NERV's own folder", { skip }, () => {
     );
     assert.equal(calls().at(-1)!.packageJson, readFileSync(join(r.repo, 'package.json'), 'utf8'));
     assert.deepEqual(left(at), []);
+  });
+
+  it('takes away the folder of an install that a stop of NERV cut short, and no other one', async () => {
+    const at = input(undefined, { dryRun: true });
+    const [old, now] = ['npm-old', 'npm-now'].map((f) => join(at.dataDir!, FOLDER, f)) as [string, string];
+    for (const f of [old, now]) mkdirSync(join(f, 'node_modules'), { recursive: true });
+    const long = new Date(Date.now() - 2 * 60 * 60_000);
+    utimesSync(old, long, long);
+    assert.equal((await installApprovedPackage(at)).ok, true);
+    assert.deepEqual(left(at), ['npm-now']);
   });
 
   it('ends npm at the time limit and when the job is stopped, and leaves no folder', { timeout: 60_000 }, async () => {
