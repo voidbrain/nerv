@@ -6,10 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { keeperReaders } from '../src/keeper-readers.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
 import { MachineKeeper } from '../src/machine-keeper.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
+import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { readStallInput, type StallSources } from '../src/stall-watch.ts';
 import { Store } from '../src/store.ts';
@@ -180,6 +182,62 @@ test('QueueSupervisor pass: a queue that fails does not stop the queues after it
     store.close();
   }
 });
+
+for (const method of ['control', 'current'] as const)
+  test(`QueueSupervisor pass: a queue whose ${method} cannot be read stands, is named, and stops no other queue`, async (t) => {
+    const store = new Store(':memory:');
+    try {
+      const read = QueueStore.prototype[method] as (...a: unknown[]) => unknown;
+      t.mock.method(QueueStore.prototype, method, function (this: QueueStore, ...a: unknown[]) {
+        if (a[0] === 1) throw new Error('the first queue cannot be read');
+        return read.apply(this, a);
+      });
+      let now = new Date('2030-01-08T09:00:00.000Z');
+      const supervisor = new QueueSupervisor({
+        db: store.db,
+        settings: () => ({ queues: 2 }),
+        nodes: async () => [],
+        repos: () => ['alpha'],
+        queueRunner: () => DEFAULT_QUEUE_RUNNER,
+        localModel: () => undefined,
+        language: () => 'en',
+        timeZone: () => 'UTC',
+        note: () => undefined,
+        approval: () => null,
+        act: async () => undefined as never,
+        startStep: async () => assert.fail('no step starts'),
+        now: () => now,
+      });
+      await supervisor.tick();
+      const [first, second] = supervisor.health();
+      assert.equal(first!.batch, null, 'it failed before its batch was read');
+      assert.match(first!.wait ?? '', /the first queue cannot be read/);
+      assert.equal(first!.since, now.toISOString());
+      assert.equal(second!.since, null, 'the one after it was read, and only has no work');
+      now = new Date(now.getTime() + 31 * 60_000);
+      await supervisor.tick();
+      const later = supervisor.health()[0]!;
+      assert.deepEqual([later.state, later.since], ['idle', first!.since], 'it stands since its first failed pass');
+      const none = async () => ({ state: 'failed' as const, reason: 'not asked' });
+      const readers = keeperReaders({
+        index: { liveIndexHealth: none, liveIndexGaps: none, queueHealth: () => supervisor.health() },
+        folders: () => [],
+        known: () => ['nerv'],
+        gh: async () => '[]',
+        now: () => now,
+      });
+      await readers.projects();
+      const reading = (await readers.look('nerv', { night: false }))['queues-stopped']!;
+      const found = 'found' in reading ? reading.found : [];
+      assert.deepEqual(
+        found.map((f) => f.subject),
+        ['Q-01'],
+      );
+      assert.doesNotMatch(found[0]!.what, /null/);
+    } finally {
+      store.close();
+    }
+  });
 
 test('MachineKeeper round: a base whose word cannot be read does not stop the bases after it, and is named', async () => {
   const store = new Store(':memory:');
