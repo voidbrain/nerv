@@ -12,7 +12,7 @@
     "F-011-T03"
   ],
   "resources": [
-    "docs/**",
+    "docs/work/records/F-011.md",
     "generated:backlog-views"
   ],
   "capabilities": [

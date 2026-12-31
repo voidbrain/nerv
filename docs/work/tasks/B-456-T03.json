@@ -12,7 +12,7 @@
     "B-442-T01"
   ],
   "resources": [
-    "docs/work/records/**",
+    "docs/work/records/B-456.md",
     "generated:backlog-views"
   ],
   "capabilities": [

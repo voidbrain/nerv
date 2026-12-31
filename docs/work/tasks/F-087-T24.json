@@ -21,8 +21,9 @@
   "resources": [
     "src/printer-control.ts",
     "src/store-sorties.ts",
-    "web/src/**",
-    "test/**"
+    "web/src/print-page.ts",
+    "test/printer-control.test.ts",
+    "test/print-page.browser.mjs"
   ],
   "capabilities": [
     "typescript",
