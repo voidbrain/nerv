@@ -52,6 +52,13 @@ export interface PrWait {
   all?: true;
 }
 
+/** F-256-T78: under half of each limit of drafts; a count that is not known is not few. */
+export const fewDrafts = (count: OpenPrCount | undefined): boolean =>
+  count !== undefined &&
+  count.open !== null &&
+  (count.drafts ?? 0) < DRAFT_PR_CAP / 2 &&
+  (count.drafts ?? 0) + (count.still?.length ?? 0) < DRAFTS_IN_ALL / 2;
+
 /** The wait the count asks for, or null when the queue may take the step. */
 export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
   if (count.open === null) return { repo, open: null, limit, why: count.why };

@@ -502,10 +502,15 @@ export class KeeperRepairs {
   }
 
   /**
-   * The repairs as steps of the queues, before all other work: at most `REPAIRS_AT_ONCE` and what the day has `room` for, one a project. One that is over
+   * The repairs as steps of the queues, before all other work: at most `REPAIRS_AT_ONCE` and what the day has `room` for, one a project; a `spare` kind only inside `looks`, where few drafts stand. One that is over
    * while a queue still holds it reads as done, so that the queue lets it go.
    */
-  nodes(repos: readonly string[], room = REPAIRS_AT_ONCE, now = new Date()): WorkGraphNode[] {
+  nodes(
+    repos: readonly string[],
+    room = REPAIRS_AT_ONCE,
+    now = new Date(),
+    looks: { room: number; few: (repo: string) => boolean } = { room: 0, few: () => false },
+  ): WorkGraphNode[] {
     const out: WorkGraphNode[] = [];
     const taken = new Set<string>();
     const held = (r: Repair) => this.queued(r)?.state === 'open';
@@ -515,11 +520,16 @@ export class KeeperRepairs {
       .sort(
         (a, b) => Number(b.held) - Number(a.held) || KINDS.indexOf(a.r.kind) - KINDS.indexOf(b.r.kind) || a.r.n - b.r.n,
       );
+    // One that a queue has and did not begin has its place of the day already.
+    let spare = looks.room - live.filter((l) => l.held && ROUTES[l.r.kind].spare && !this.begun(l.r)).length;
     for (const { r, held } of live) {
+      const idle = !held && !!ROUTES[r.kind].spare;
+      if (idle && (spare <= 0 || !looks.few(r.repo))) continue;
       if (!held && (taken.has(r.repo) || taken.size >= Math.min(room, REPAIRS_AT_ONCE))) continue;
       // What was skipped or done waits here for its answer to be judged.
       if (!held && (this.queued(r) || !this.ready(r, now))) continue;
       taken.add(r.repo);
+      if (idle) spare--;
       out.push(repairNode(stepOf(r), this.titleOf(r), false));
     }
     for (const r of this.repairs()) if (r.state !== 'open' && held(r)) out.push(repairNode(stepOf(r), '', true));
