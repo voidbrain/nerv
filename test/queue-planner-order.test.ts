@@ -54,8 +54,8 @@ test('F-256-T29: inside an area the planner order wins, the areas keep their pla
   // Without a plan the committed order holds.
   assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set() })), ['A1', 'A2', 'A3']);
   // The other area still comes where it was: first, it leads the batch.
-  const chatFirst = [node('B1', { placement: 0, area: 'chat' }), ...nodes];
-  assert.deepEqual(ids(freezeBatch(chatFirst, { taken: new Set(), order })), ['B1']);
+  const chatFirst = [node('B0', { placement: 0, area: 'chat' }), ...nodes];
+  assert.deepEqual(ids(freezeBatch(chatFirst, { taken: new Set(), order })), ['B0', 'B1']);
 });
 
 test('F-256-T29: a step the plan does not name goes after the ones it names; a pinned step stays', () => {

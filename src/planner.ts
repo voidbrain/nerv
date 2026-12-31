@@ -195,6 +195,17 @@ export function planNext(f: PlanFacts, now: Date): Plan {
   };
 }
 
+/** A plan older than this is not followed. */
+const FOLLOW_MS = 3 * 3_600_000;
+
+/** F-256-T29: each step of a plan fresh enough to follow, by its place in the plan's order; undefined: no plan to follow. */
+export function planOrder(plan: Plan | null, now: Date): ReadonlyMap<string, number> | undefined {
+  if (!plan || now.getTime() - Date.parse(plan.at) > FOLLOW_MS) return undefined;
+  const order = new Map<string, number>();
+  for (const l of plan.next) if (l.step && !order.has(l.step)) order.set(l.step, order.size);
+  return order;
+}
+
 /** What others wait for while nobody works on it: the first unfinished step of each chain, the one that holds most first. */
 function holders(
   steps: readonly WorkGraphNode[],

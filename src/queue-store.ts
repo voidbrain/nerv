@@ -23,6 +23,7 @@ import {
 } from './queues.ts';
 import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
+import { PlanStore, planOrder } from './planner.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
@@ -1155,8 +1156,7 @@ export class QueueStore {
     const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
-    // F-185-T23: capped by the steps' planned agent hours.
-    const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0);
+    const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0); // F-185-T23: capped by the steps' planned hours.
     const fresh =
       lead.length && carried >= budget
         ? []
@@ -1166,6 +1166,7 @@ export class QueueStore {
             hours: budget - carried,
             unreleased: new Set(unreleased.keys()),
             tier: batchTier(lead.map((s) => node.get(s)?.tier)),
+            order: planOrder(new PlanStore(this.db).last(), now),
           });
     // B-445-T05: each step an agent could start but that is taken, with where, in Workshop order (at most TAKEN_SAID).
     const said = open
