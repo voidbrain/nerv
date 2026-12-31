@@ -58,12 +58,14 @@ test(
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-drop-spotlight-')));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
     const ran = join(cwd, 'ran');
+    // A busy Mac may take longer than a drop waits; what is asked here is not the time.
+    const SLOW = 30_000;
     for (const name of [`$(touch ${ran})`, `"; touch ${ran}; "`, '" || kMDItemFSName == "*', '-onlyin', "it's\n\\"])
-      assert.deepEqual(await askSpotlight(`nerv-invented ${name}`), [], name);
+      assert.deepEqual(await askSpotlight(`nerv-invented ${name}`, SLOW), [], name);
     assert.equal(existsSync(ran), false);
     await assert.rejects(askSpotlight('a\0b'), 'no name of a file');
     // Not every Mac has an index: then it names nothing, and the walk follows.
-    const found = await askSpotlight('Calculator.app');
+    const found = await askSpotlight('Calculator.app', SLOW);
     t.diagnostic(`an app that every Mac has: ${found.length ? 'found' : 'not found, no index here'}`);
     for (const path of found) assert.match(path, /^\/.*Calculator\.app$/);
   },

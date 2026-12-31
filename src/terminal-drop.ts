@@ -107,12 +107,12 @@ export const spotlightQuery = (name: string): string =>
   `kMDItemFSName == "${name.replaceAll(/[\\"*?]/g, String.raw`\$&`)}"`;
 
 /** What this Mac's index has under that name, anywhere. No shell reads the name. */
-export const askSpotlight = (name: string): Promise<string[]> =>
+export const askSpotlight = (name: string, ms = SPOTLIGHT_MS): Promise<string[]> =>
   new Promise((done, fail) => {
     execFile(
       '/usr/bin/mdfind',
       ['-0', spotlightQuery(name)],
-      { encoding: 'utf8', timeout: SPOTLIGHT_MS, killSignal: 'SIGKILL', maxBuffer: 16 << 20 },
+      { encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL', maxBuffer: 16 << 20 },
       (e, out) => (e ? fail(e) : done(out.split('\0').filter(Boolean))),
     );
   });
