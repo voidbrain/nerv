@@ -20,7 +20,7 @@ const WORDS = {
       'A path has a character that is invisible or could act as a key in a terminal (some emoji hide one), so it was not pasted.',
     plain: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
     none: "other.stl was not found. NERV looks in this terminal's folder, the repositories, the Desktop, Downloads and Documents, also when a cloud app keeps them, but not in hidden folders.",
-    empty: 'Which of these is empty?',
+    folder: (/** @type {string} */ x) => `Which of these is ${x}? Other folders may have the same name.`,
     unread:
       'NERV could not read ~/Desktop. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
     silent: 'No answer from ~/code/relay, so NERV did not look there.',
@@ -38,7 +38,7 @@ const WORDS = {
     plain:
       'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
     none: 'Non trovo other.stl. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania, in Download e in Documenti, anche se li tiene un’app cloud, ma non nelle cartelle nascoste.',
-    empty: 'Quale di questi è empty?',
+    folder: (/** @type {string} */ x) => `Quale di questi è ${x}? Altre cartelle possono avere lo stesso nome.`,
     unread:
       'NERV non ha potuto leggere ~/Desktop. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
     silent: 'Nessuna risposta da ~/code/relay: lì NERV non ha cercato.',
@@ -210,6 +210,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         put("Desktop/it's plans/sub/b.txt");
         put("Downloads/it's plans/c.txt");
         await drop(join(home, "Desktop/it's plans"), second);
+        // Spotlight does not know a folder this new, so the owner is asked.
+        await until(`${pick}?.getAttribute('aria-label') === ${JSON.stringify(words.folder("it's plans"))}`, 10000);
+        assert.deepEqual(await evaluate(`${buttons}.map((b) => b.textContent.trim())`), [
+          "~/Desktop/it's plans",
+          words.no,
+        ]);
+        await evaluate(`${buttons}[0].click()`);
         assert.deepEqual(
           await pasted(7),
           [`\x1b[200~'${home}/Desktop/it'\\''s plans' '${home}/Downloads/caffè.stl' \x1b[201~`],
@@ -219,7 +226,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Only its name tells an empty folder, so the owner is asked.
         mkdirSync(join(home, 'Downloads/empty'));
         await drop(join(home, 'Downloads/empty'));
-        await until(`${pick}?.getAttribute('aria-label') === ${JSON.stringify(words.empty)}`, 10000);
+        await until(`${pick}?.getAttribute('aria-label') === ${JSON.stringify(words.folder('empty'))}`, 10000);
         assert.deepEqual(await evaluate(`${buttons}.map((b) => b.textContent.trim())`), [
           '~/Downloads/empty',
           words.no,

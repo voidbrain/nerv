@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { answerDropped, dropRoots, findDropped, readDropped, spotlightQuery } from '../src/terminal-drop.ts';
+import { droppedItems } from '../web/src/terminal-dropped.ts';
 import { mac } from './fixtures/drop-home.ts';
 
 /** What the page tells of a dropped folder: its name and names in it, `whole` when these are all. */
@@ -240,4 +241,66 @@ test('B-654: what the page sends is a file or a folder, and nothing else', () =>
     ]),
   ])
     assert.equal(readDropped(wrong), undefined, JSON.stringify(wrong));
+});
+
+test('B-654: a folder is certain only when Spotlight names it and no other of that name', async (t) => {
+  const m = mac(t);
+  const at = dirname(m.put('code/relay/src/index.ts'));
+  const other = dirname(m.put('code/relay.worktrees/fix/src/index.ts'));
+  const closed = dirname(m.put('Library/Keys/src/other.ts'));
+  const file = m.put('Pictures/src', 'a file, no folder');
+  // In the home folder: the worktree, where the dropped one lies, is not searched.
+  const roots = dropRoots(m.folders, m.folders[0]!);
+  const unsure = async (named: (() => Promise<string[]>) | undefined, children = ['index.ts']) => {
+    const r = await findDropped(folder('src', children), roots, { ...(named && { spotlight: named }) });
+    assert.equal(JSON.stringify(r).includes('Library'), false, 'where a closed one is, is not said');
+    return [r.paths, r.unsure];
+  };
+  assert.deepEqual(await unsure(async () => [at]), [[at], undefined]);
+  assert.deepEqual(await unsure(async () => [file, at]), [[at], undefined], 'a file of that name is no folder');
+  assert.deepEqual(await unsure(async () => [at, join(m.home, 'gone/src')]), [[at], undefined], 'nor one that is gone');
+  assert.deepEqual(await unsure(async () => [at, other]), [[at], true], 'another with the same names in it');
+  assert.deepEqual(await unsure(async () => [closed, at]), [[at], true], 'another in a closed folder');
+  assert.deepEqual(await unsure(async () => [other]), [[at], true], 'only the other is named');
+  assert.deepEqual(await unsure(async () => []), [[at], true], 'nothing is named');
+  assert.deepEqual(await unsure(undefined), [[at], true], 'no Spotlight');
+  assert.deepEqual(await unsure(() => Promise.reject(new Error('off'))), [[at], true], 'Spotlight is off');
+  assert.deepEqual(await unsure(() => new Promise(() => {})), [[at], true], 'Spotlight is silent');
+  m.put('Desktop/a.txt');
+  assert.equal((await findDropped(m.dropped('a.txt'), roots)).unsure, undefined, 'a file has its size and date');
+});
+
+test('B-654: a folder of which only the name is known is never certain', async (t) => {
+  const m = mac(t);
+  const at = join(m.home, 'Desktop/empty');
+  mkdirSync(at, { recursive: true });
+  const r = await findDropped(folder('empty', []), dropRoots(m.folders, m.folders[0]!), {
+    spotlight: async () => [at],
+  });
+  assert.deepEqual([r.paths, r.unsure], [[at], true]);
+});
+
+test('B-654: a slow folder deep in the Desktop is named itself, not the whole Desktop', async (t) => {
+  const m = mac(t);
+  const [deep, at] = [m.put('Desktop/slow/a.txt'), m.put('Downloads/a.txt')];
+  const slow = join(m.home, 'Desktop/slow');
+  const r = await findDropped(m.dropped('a.txt'), dropRoots(m.folders, m.folders[0]!), {
+    spotlight: async () => [deep, at],
+    skip: [slow],
+  });
+  assert.deepEqual([r.paths, r.silent], [[at], [slow]]);
+});
+
+test('B-654: what is neither a file nor a folder is said, and the rest is taken', async () => {
+  const words = { tmDropMany: 'many {n}', tmDropFiles: 'only files and folders' };
+  const file = { name: 'a.txt', size: 1, lastModified: 2 };
+  const item = (got: unknown) =>
+    ({ webkitGetAsEntry: () => null, getAsFile: () => got }) as unknown as DataTransferItem;
+  const some = droppedItems([item(null), item(file)], words);
+  assert.deepEqual(
+    (await some.asks).map((x) => x.name),
+    ['a.txt'],
+  );
+  assert.deepEqual([...some.said], ['only files and folders']);
+  assert.deepEqual([...droppedItems([item(file)], words).said], []);
 });
