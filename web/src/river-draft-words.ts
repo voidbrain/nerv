@@ -2,10 +2,12 @@
 export const RIVER_DRAFT_WORDS = {
   it: {
     rvDraft: 'bozza: parte dopo Salva',
+    rvDraftOr: 'oppure va a {queue}',
     rvDraftShow: 'Mostra la bozza',
   },
   en: {
     rvDraft: 'draft: starts after Save',
+    rvDraftOr: 'or goes to {queue}',
     rvDraftShow: 'Show the draft',
   },
 } as const;
