@@ -225,8 +225,8 @@ async function ownTarballs(
   for (const [path, { resolved, integrity, link, version }] of Object.entries(packages)) {
     if (link) {
       // A workspace, whose folder is an entry of its own and is read with package.json's `workspaces`.
-      if (typeof resolved === 'string' && !resolved.includes('node_modules/') && Object.hasOwn(packages, resolved))
-        continue;
+      if (typeof resolved === 'string' && safeWorkspacePath(resolved) && !resolved.includes('node_modules/'))
+        if (Object.hasOwn(packages, resolved)) continue;
       return { why: `the lockfile names a folder for ${path}: ${String(resolved)}` };
     }
     if (resolved === undefined) {

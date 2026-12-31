@@ -51,8 +51,8 @@ interface Call {
   packageJson: string;
   pid: number;
 }
-/** An npm that writes down how it was started, then is the real one, or never ends. */
-function standIn(then: 'real' | 'hangs' = 'real'): () => Call[] {
+/** An npm that writes down how it was started, then is the real one, or takes long. */
+function standIn(then: 'real' | 'hangs' = 'real') {
   const bin = temp('nerv-b651-bin-');
   const log = join(bin, 'calls');
   const real = [dirname(node), ...(process.env.PATH ?? '').split(delimiter)]
@@ -70,7 +70,7 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
 }) + '\\n');
 ${
   then === 'hangs'
-    ? 'setTimeout(() => {}, 20_000);'
+    ? `setTimeout(() => fs.writeFileSync(${JSON.stringify(join(bin, 'by-itself'))}, ''), 8000);`
     : `process.exitCode = require('node:child_process').spawnSync(${JSON.stringify(real)}, process.argv.slice(2), { stdio: 'inherit' }).status;`
 }
 `,
@@ -79,13 +79,14 @@ ${
   // NERV's own node folder comes first on the PATH it gives npm.
   symlinkSync(node, join(bin, 'node'));
   process.execPath = join(bin, 'node');
-  return () =>
+  const calls = (): Call[] =>
     existsSync(log)
       ? readFileSync(log, 'utf8')
           .trim()
           .split('\n')
           .map((l) => JSON.parse(l) as Call)
       : [];
+  return Object.assign(calls, { endedByItself: () => existsSync(join(bin, 'by-itself')) });
 }
 const known = () =>
   knownPackages([lockOf('other', { ...entry('tiny-util', '1.0.0'), ...entry('tiny-date', '1.2.3') })]);
@@ -240,6 +241,7 @@ describe("B-651-T01 npm works in NERV's own folder", { skip }, () => {
       const out = await done;
       assert.equal(out.ok, false, how);
       assert.equal(calls().length, 1, how);
+      assert.equal(calls.endedByItself(), false, how);
       for (let i = 0; i < 40 && running(calls()[0]!.pid); i++) await new Promise((r) => setTimeout(r, 50));
       assert.equal(running(calls()[0]!.pid), false, how);
       assert.deepEqual(left(at), [], how);
@@ -269,6 +271,10 @@ describe('B-651-T01 only the registry, a web address or a package file is fetche
     ),
     ['a version that is an address', () => landed({ version: 'git+https://example.invalid/u.git' })],
     ['a folder', () => landed({ resolved: 'vendor/u', link: true }, '1.0.0', { 'vendor/u/package.json': bytes() })],
+    [
+      'a folder outside the repository',
+      () => landed({ resolved: '../u', link: true }, '1.0.0', {}, { '../u': { name: 'tiny-util', version: '1.0.0' } }),
+    ],
     [
       'a file that is no package',
       () =>
