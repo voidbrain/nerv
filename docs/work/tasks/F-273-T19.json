@@ -19,7 +19,7 @@
     "src/brain-process.ts",
     "src/model.ts",
     "src/lanes.ts",
-    "test/**"
+    "test/local-model-first.test.ts"
   ],
   "capabilities": [
     "typescript",

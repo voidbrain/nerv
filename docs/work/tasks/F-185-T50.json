@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "A step that waits is put aside and comes back by itself, and the queue goes on",
   "goal": "One step that waits never stops a whole queue",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-30: \"it should never have stopped the whole queue. will nerv prevent?\"",
     "One step that waits never holds the queue: when every open step of a batch waits for the owner, for another repository or for a failing check, NERV puts them aside with their reason and the next batch starts. Today only a wait for a confirmation does so; for the others nervHold() in src/queue-hold.ts holds the queue. Seen on 2026-12-30: queue 2 stood on F-136-T02, which waits through F-136-T01 for the owner's F-062-T07",
@@ -29,6 +29,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3275,
+      "train": 3281,
+      "commit": "88f9f02f65080fadc25fe2e6c6819f0387d4f062"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -37,12 +46,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.5 h left",
-    "basis": "Split 2026-12-30 so that one queue job can finish it; built 2026-12-30, the removal of the unused hold plumbing remains. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 0.5,
+    "estimate": "0 h left",
+    "basis": "Split 2026-12-30 so that one queue job can finish it; built 2026-12-30. Closed 2026-12-31: the unused hold plumbing is removed too. No actual: a records step cannot tell when the work started. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
     "baselineAgentHours": 6,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 0
   },
   "category": "code",
   "areas": [
@@ -59,6 +68,14 @@
     },
     {
       "pr": 3210,
+      "note": "joined, mended after the reading"
+    },
+    {
+      "pr": 3229,
+      "note": "opened by NERV from coding/f-185-t50-48be03da"
+    },
+    {
+      "pr": 3275,
       "note": "joined, mended after the reading"
     }
   ],

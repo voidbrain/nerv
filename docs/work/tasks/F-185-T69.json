@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-185-T69",
+  "parent": "F-185",
+  "title": "A queue leaves out a step that only a session can do",
+  "goal": "No queue job is spent on a step that it cannot do",
+  "status": "planned",
+  "acceptance": [
+    "A step whose task has \"worker\": \"session\" (project-harness:F-174-T12 adds the field) is never started by a queue, nor put in a batch or a draft of one. It stays open and in its order for whoever takes it in a session",
+    "The River and the list of steps say \"done in a session\", in Italian \"si fa in una sessione\", where they would say when a queue starts it. A task without the field is taken as today",
+    "Seen in the night of 2026-12-31: four queue jobs were spent on steps that say only in their text that a session does them (project-harness F-173-T53, T85, T88 and T89)",
+    "NERV reads the steps from the live index (src/live-index.ts), so the field has to reach it there. While the index does not send it nothing changes, and the step says so. Whether a step may start is asked in one place, agentCanStart (src/live-index.ts), which the choice of a batch and of the next step (src/queues.ts) and the River (src/batch-river.ts) use: the answer belongs there, not in each of them",
+    "Failing test first, committed first: test/queue-supervisor.test.ts, a batch of a step for a session and one for a queue starts only the second and never freezes the first; a step without the field starts as before"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/live-index.ts",
+    "src/queues.ts",
+    "src/batch-river.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-supervisor.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

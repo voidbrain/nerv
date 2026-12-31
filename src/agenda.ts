@@ -14,6 +14,7 @@ import {
   type WorkGraphNode,
 } from './live-index.ts';
 import { toVerify } from './step-state.ts';
+import { isOwnersTurnNow } from './workshop-turn.ts';
 export { pasteTexts };
 
 export interface AgendaStep {
@@ -90,7 +91,7 @@ export function buildAgenda(input: {
     if (agentCanStart(n) && !toVerify(n) && !inProgress(n, runningSteps) && !next.has(n.repo)) next.set(n.repo, n);
   return {
     day: input.day,
-    todo: open.filter((n) => n.state === 'available' && isOwnersStep(n)).map(item),
+    todo: open.filter((n) => isOwnersTurnNow(n, input.day)).map(item),
     done: steps.flatMap((n): AgendaDone[] =>
       n.closedOn === input.day
         ? [{ ...item(n), became: 'closed' }]

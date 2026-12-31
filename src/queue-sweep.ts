@@ -38,11 +38,24 @@ export interface SweepTask {
   category?: string;
   /** The task's ownerKind; `decision` marks a step that waits on the owner's decision. */
   ownerKind?: string;
+  /** F-185-T67: what its record on main says once its pull request merged. */
+  status?: string;
+  hoursLeft?: number;
   acceptance: string[];
 }
+/** How the reason of a step begins whose pull request merged and did only a part of it. */
+export const LEFT = 'part of it is left: ';
+const partLeft = ({ status, hoursLeft = 0 }: SweepTask): boolean =>
+  hoursLeft > 0 && (status === 'planned' || status === 'ready');
 export interface SweepPr {
   state: string;
   mergeCommit: string | null;
+  mergedAt?: string | null;
+}
+/** F-185-T53: a look that NERV's own data may answer (src/own-look.ts): what a role, or a duty, last left. */
+export interface Look {
+  kind: 'role' | 'duty';
+  id: string;
 }
 export interface SweepRun {
   databaseId: number;
@@ -66,7 +79,16 @@ export interface SweepItem {
   reason: string;
   pr: number | null;
   runs: number[];
+  /** F-185-T53: all that keeps it: the looks its acceptance names. */
+  looks?: Look[];
 }
+
+/** F-185-T53: the looks an acceptance names, by their exact mark (src/batch-brief.ts): "[look: role planner]". */
+export const looksIn = (acceptance: readonly string[]): Look[] =>
+  [...acceptance.join('\n').matchAll(/\[look: (role|duty) ([a-z0-9-]+)\]/g)].map((m) => ({
+    kind: m[1] as Look['kind'],
+    id: m[2]!,
+  }));
 
 /**
  * F-185-T37: the owner questions a step's acceptance asks with no answer recorded after them, as report lines. Review of #2027: an
@@ -141,6 +163,10 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
       keep('no PR named');
       continue;
     }
+    if (ev.pr !== null && typeof ev.pr !== 'string' && ev.pr.state === 'MERGED' && partLeft(ev.task)) {
+      keep(`${LEFT}${ev.task.hoursLeft} h`);
+      continue;
+    }
     if (ev.task.category && (SWEEP_KEEP_CATEGORIES as readonly string[]).includes(ev.task.category)) {
       keep(`category ${ev.task.category}: a merge does not check it`);
       continue;
@@ -164,6 +190,7 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
     }
     const runs = ev.runs.filter((r) => r.headBranch === 'main' && r.event === 'push');
     const ids = runs.map((r) => r.databaseId);
+    const looks = looksIn(ev.task.acceptance);
     if (!runs.length) keep(`evidence unreadable (no CI run on ${ev.pr.mergeCommit.slice(0, 9)} on main)`);
     else if (runs.some((r) => r.status !== 'completed')) keep('CI on main is still running', ids);
     else if (runs.some((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped'))
@@ -175,6 +202,15 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
         ids,
       );
     else if (runs.some((r) => r.attempt > 1)) keep('rerun, possible flake', ids);
+    else if (looks.length)
+      items.push({
+        step: s.step,
+        verdict: 'keep',
+        reason: `a look is left: ${looks.map((l) => `${l.kind} ${l.id}`).join(', ')}`,
+        pr: s.pr,
+        runs: ids,
+        looks,
+      });
     else close(`PR #${s.pr} merged as ${ev.pr.mergeCommit.slice(0, 9)}; CI on main passed on the first attempt`, ids);
   }
   return items;
@@ -222,37 +258,22 @@ export async function readSweepEvidence(
     if (s.state === 'open') continue;
     const repo = `voidbrain/${s.step.slice(0, s.step.indexOf(':'))}`;
     const id = s.step.slice(s.step.indexOf(':') + 1);
-    let task: SweepTask | string;
-    try {
-      const raw = JSON.parse(
-        await run([
-          'api',
-          '-H',
-          'Accept: application/vnd.github.raw+json',
-          `repos/${repo}/contents/docs/work/tasks/${id}.json?ref=main`,
-        ]),
-      ) as { category?: unknown; ownerKind?: unknown; acceptance?: unknown };
-      task = Array.isArray(raw.acceptance)
-        ? {
-            category: typeof raw.category === 'string' ? raw.category : undefined,
-            ownerKind: typeof raw.ownerKind === 'string' ? raw.ownerKind : undefined,
-            acceptance: raw.acceptance.map(String),
-          }
-        : 'the task file on main has no acceptance';
-    } catch (e) {
-      task = e instanceof SyntaxError ? 'the task file on main is not JSON' : why(e);
-    }
     let pr: SweepPr | string | null = null;
     let runs: SweepRun[] | string | null = null;
     if (s.pr !== null) {
       try {
         const v = JSON.parse(
-          await run(['pr', 'view', String(s.pr), '--repo', repo, '--json', 'state,mergeCommit']),
+          await run(['pr', 'view', String(s.pr), '--repo', repo, '--json', 'state,mergeCommit,mergedAt']),
         ) as {
           state: string;
           mergeCommit: { oid: string } | null;
+          mergedAt?: string | null;
         };
-        pr = { state: v.state, mergeCommit: v.mergeCommit?.oid ?? null };
+        pr = {
+          state: v.state,
+          mergeCommit: v.mergeCommit?.oid ?? null,
+          ...(v.mergedAt ? { mergedAt: v.mergedAt } : {}),
+        };
       } catch (e) {
         pr = e instanceof SyntaxError ? 'gh answered something that is not a PR' : why(e);
       }
@@ -275,6 +296,35 @@ export async function readSweepEvidence(
           runs = e instanceof SyntaxError ? 'gh answered something that is not a list of runs' : why(e);
         }
       }
+    }
+    // After the pull request: one that merges between the two readings is never judged by its old record.
+    let task: SweepTask | string;
+    try {
+      const raw = JSON.parse(
+        await run([
+          'api',
+          '-H',
+          'Accept: application/vnd.github.raw+json',
+          `repos/${repo}/contents/docs/work/tasks/${id}.json?ref=main`,
+        ]),
+      ) as {
+        category?: unknown;
+        ownerKind?: unknown;
+        acceptance?: unknown;
+        status?: unknown;
+        effort?: { agentHours?: unknown };
+      };
+      task = Array.isArray(raw.acceptance)
+        ? {
+            category: typeof raw.category === 'string' ? raw.category : undefined,
+            ownerKind: typeof raw.ownerKind === 'string' ? raw.ownerKind : undefined,
+            ...(typeof raw.status === 'string' ? { status: raw.status } : {}),
+            ...(typeof raw.effort?.agentHours === 'number' ? { hoursLeft: raw.effort.agentHours } : {}),
+            acceptance: raw.acceptance.map(String),
+          }
+        : 'the task file on main has no acceptance';
+    } catch (e) {
+      task = e instanceof SyntaxError ? 'the task file on main is not JSON' : why(e);
     }
     out.set(s.step, { task, pr, runs });
   }

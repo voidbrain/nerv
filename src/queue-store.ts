@@ -28,6 +28,7 @@ import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { doneByQueue, lateDue, restsFree } from './queue-rest.ts';
 import { toVerify } from './step-state.ts';
 import { batchTier } from './step-tier.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
@@ -533,24 +534,12 @@ export class QueueStore {
 
   /**
    * B-482: the done steps with a PR, of closed batches of the last LATE_SWEEP_DAYS, to sweep again: none settled (close
-   * or owner), each last swept (by its batch's closing or a late sweep) at least `waitMs` ago; the longest waiting first.
+   * or owner), each last swept (by its batch's closing or a late sweep) at least `waitMs` ago; the longest waiting first. A step
+   * done again is judged by its newest pull request.
    */
   lateSweepDue(now: Date, waitMs: number, limit: number): { step: string; pr: number }[] {
-    return (
-      this.db
-        .prepare(
-          'SELECT s.step, s.pr, MAX(COALESCE(l.checked, c.sweep_updated)) AS last FROM queue_steps s ' +
-            'JOIN queue_closings c ON c.queue = s.queue AND c.batch = s.batch ' +
-            'LEFT JOIN queue_late_sweeps l ON l.step = s.step ' +
-            "WHERE s.state = 'done' AND s.pr IS NOT NULL AND s.updated >= ? AND c.sweep != 'open' " +
-            "AND (l.step IS NULL OR l.verdict = 'wait') GROUP BY s.step HAVING last <= ? ORDER BY last, s.step LIMIT ?",
-        )
-        .all(
-          new Date(now.getTime() - LATE_SWEEP_DAYS * DAY).toISOString(),
-          new Date(now.getTime() - waitMs).toISOString(),
-          limit,
-        ) as { step: string; pr: number }[]
-    ).map(({ step, pr }) => ({ step, pr }));
+    const at = (ms: number) => new Date(now.getTime() - ms).toISOString();
+    return lateDue(this.db, at(LATE_SWEEP_DAYS * DAY), at(waitMs), limit);
   }
 
   /** B-482: a late sweep's verdicts, each replacing the step's last; whether the owner was told is kept. */
@@ -708,12 +697,26 @@ export class QueueStore {
     };
   }
 
-  /** Each queue's latest batch, as src/queues.ts reads them. */
-  batches(): Map<number, string[]> {
-    const queues = this.db.prepare('SELECT DISTINCT queue FROM queue_batches ORDER BY queue').all() as {
-      queue: number;
-    }[];
-    return new Map(queues.map(({ queue }) => [queue, this.current(queue)!.steps.map((s) => s.step)]));
+  /** The queues that have a batch. */
+  queueNumbers(): number[] {
+    const rows = this.db.prepare('SELECT DISTINCT queue FROM queue_batches ORDER BY queue').all();
+    return rows.map((r) => Number(r['queue']));
+  }
+
+  /** Each queue's latest batch; `readable`: without one that cannot be read, never to say which steps are free. */
+  batches(readable = false): Map<number, string[]> {
+    const out = new Map<number, string[]>();
+    for (const queue of this.queueNumbers())
+      try {
+        const { steps } = this.current(queue)!;
+        out.set(
+          queue,
+          steps.map((s) => s.step),
+        );
+      } catch (e) {
+        if (!readable) throw e;
+      }
+    return out;
   }
 
   /** Starts the queue's next batch; refused while its batch has open steps or a step is in another queue's batch. */
@@ -964,7 +967,7 @@ export class QueueStore {
       queue?: number;
       last?: QueueBatch | null;
       openPrs?: ReadonlyMap<string, number>;
-      /** The owner named the step on the run: a first skip of it no longer holds, and it is in `freed`. */
+      /** The owner named the step on the run: a first skip of it no longer holds, and it is in `freed`, as a rest is. */
       isNamed?: (id: string) => boolean;
     } = {},
   ): {
@@ -1002,11 +1005,17 @@ export class QueueStore {
     // too: a queue job marks its step done before NERV opens its PR (2026-12-19: one step done ten times).
     const prOf = new Map(nodes.map((n) => [n.id, n.prs]));
     const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+    const freed: string[] = [];
+    const rests = restsFree(this.db, since);
     for (const { queue: q, batch, step, pr } of this.db
       .prepare(
         "SELECT queue, batch, step, pr FROM queue_steps WHERE state = 'done' AND updated >= ? ORDER BY updated DESC",
       )
       .all(since) as { queue: number; batch: number; step: string; pr: number | null }[]) {
+      if (rests.has(step)) {
+        freed.push(step);
+        continue;
+      }
       if (pr !== null && prOf.get(step)?.some((p) => p.number === pr && p.state === 'closed')) continue;
       taken.add(step);
       if (!held.has(step)) held.set(step, pr === null ? { kind: 'queue', step, queue: q } : { kind: 'pr', step, pr });
@@ -1034,7 +1043,6 @@ export class QueueStore {
     // B-445-T01: a step whose latest skip, in any queue, still holds stays out; the owner naming it on the run frees a
     // first such skip (a second one in a row with nothing changed waits for a change or a hand freeze).
     const unchanged = new Map<string, string>();
-    const freed: string[] = [];
     for (const h of this.heldSkips(new Map(nodes.map((n) => [n.id, n])))) {
       if (h.skips === 1 && isNamed(h.step)) {
         freed.push(h.step);
@@ -1084,16 +1092,7 @@ export class QueueStore {
     );
     for (const step of freed) earlier.delete(step);
     // B-445-T09: a step this queue itself did (in the week) is refused when named again, with where it was taken.
-    const doneHere = new Map(
-      (
-        this.db
-          .prepare("SELECT batch, step, pr FROM queue_steps WHERE queue = ? AND state = 'done' ORDER BY batch")
-          .all(queue) as { batch: number; step: string; pr: number | null }[]
-      ).map((r) => [
-        r.step,
-        `taken by ${queueName(queue)} batch ${r.batch}${r.pr === null ? ' (done)' : `, PR #${r.pr}`}`,
-      ]),
-    );
+    const doneHere = doneByQueue(this.db, queue, new Set(freed.filter((s) => !taken.has(s))));
     const first = namedSteps(named, nodes, { taken, earlier, doneHere });
     notes.push(...first.skipped);
     // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
@@ -1186,7 +1185,8 @@ export class QueueStore {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const keep = this.db.prepare('INSERT OR REPLACE INTO queue_seen_marks(step, mark) VALUES(?, ?)');
     const open: string[] = [];
-    for (const queue of this.batches().keys())
+    const queues = [...this.batches(true).keys()];
+    for (const queue of queues)
       for (const s of this.current(queue)!.steps) {
         if (s.state !== 'open') continue;
         open.push(s.step);
@@ -1195,7 +1195,8 @@ export class QueueStore {
       }
     // B-449-T04: a mark is read only for a step still open in a current batch. Every other mark is pruned: steps of
     // closed batches and done or skipped steps of an open batch. An open step whose node this read lacks keeps its
-    // last mark, so a skip made next is still marked.
+    // last mark, so a skip made next is still marked. With a batch that cannot be read, nothing is pruned.
+    if (queues.length < this.queueNumbers().length) return;
     this.db
       .prepare('DELETE FROM queue_seen_marks WHERE step NOT IN (SELECT value FROM json_each(?))')
       .run(JSON.stringify(open));
