@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-658",
+  "kind": "bug",
+  "title": "A pull request turns red because a browser group took three seconds too long",
+  "priority": "P1",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}
