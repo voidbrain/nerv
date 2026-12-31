@@ -2,6 +2,7 @@
 // project keeper, one for each such step. Invented data.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { inItalian } from '../src/notice-italian.ts';
 import { LOOK_DAYS, lateLooks } from '../src/late-looks.ts';
 
 const now = new Date('2030-01-20T10:00:00Z');
@@ -10,7 +11,11 @@ const step = (n: number, implementedOn: string | null, extra: Record<string, unk
   repo: 'alpha',
   kind: 'step' as const,
   title: `Invented step ${n}`,
-  state: 'available',
+  state: 'available' as const,
+  claim: null,
+  prs: [],
+  block: null,
+  category: 'code' as const,
   status: 'implemented',
   implementedOn,
   ...extra,
@@ -29,14 +34,58 @@ describe('F-256-T78 late looks', () => {
     assert.equal(r.found[0]!.since, '2030-01-19T00:00:00.000Z');
   });
 
-  it('leaves out a done step, a planned step, another project, a record and a step with no day', () => {
+  it('leaves out what a queue cannot look at: it waits for the owner, is his, or is a night run', () => {
+    const r = lateLooks(
+      [
+        step(1, '2030-01-01', { block: { kind: 'owner', id: 'alpha:B-001-T09' } }),
+        step(2, '2030-01-01', { category: 'owner-check' }),
+        step(3, '2030-01-01', { category: 'night-run' }),
+        step(5, '2030-01-01', { block: { kind: 'unknown', id: 'alpha:B-001-T10' } }),
+      ],
+      'alpha',
+      now,
+    );
+    assert.deepEqual('found' in r && r.found.map((f) => f.subject), ['alpha:B-001-T05']);
+  });
+
+  it('a built step whose day is not known is no good reading; a late one beside it is still found', () => {
+    assert.ok('unread' in lateLooks([step(1, null)], 'alpha', now));
+    const r = lateLooks([step(1, null), step(2, '2030-01-01')], 'alpha', now);
+    assert.deepEqual('found' in r && r.found.map((f) => f.subject), ['alpha:B-001-T02']);
+  });
+
+  it('a late step that a queue or an open pull request has is held: not gone, and no second job starts for it', () => {
+    const r = lateLooks(
+      [
+        step(1, '2030-01-01'),
+        step(2, '2030-01-01'),
+        step(3, '2030-01-01', { prs: [{ number: 7, state: 'open', ci: null }] }),
+      ],
+      'alpha',
+      now,
+      new Set(['alpha:B-001-T02']),
+    );
+    assert.ok('found' in r);
+    assert.deepEqual(
+      r.found.map((f) => f.subject),
+      ['alpha:B-001-T01'],
+    );
+    assert.deepEqual(r.held, ['alpha:B-001-T02', 'alpha:B-001-T03']);
+  });
+
+  it('is said in Italian too', () => {
+    const r = lateLooks([step(1, '2030-01-01')], 'alpha', now);
+    assert.ok('found' in r);
+    assert.match(inItalian(r.found[0]!.what), /^Un passo costruito aspetta di essere guardato dal 2030-01-01/);
+  });
+
+  it('leaves out a done step, a planned step, another project, and a record', () => {
     const r = lateLooks(
       [
         step(1, '2030-01-01', { state: 'done' }),
         step(2, '2030-01-01', { status: 'planned' }),
         step(3, '2030-01-01', { repo: 'beta' }),
         step(4, '2030-01-01', { kind: 'record' }),
-        step(5, null),
       ],
       'alpha',
       now,
