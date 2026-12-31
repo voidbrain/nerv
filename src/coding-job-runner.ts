@@ -40,16 +40,15 @@ import { NEEDS_ATTENTION, promptHash, type SessionLimitResumes } from './session
 import { transaction } from './sqlite-transaction.ts';
 import type { JobEnd } from './queue-grants.ts';
 import {
-  gatePackage,
   parsePackageRequest,
   readKnownPackages,
-  type GateVerdict,
+  requestGate,
   type PackageCard,
   type PackageRequest,
 } from './package-request.ts';
 import { packageMissing } from './ended-job.ts';
 import { requestedUpgrade, type Upgrade } from './package-upgrade.ts';
-import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
+import { installApprovedPackage, lookBeforeCard, type InstallInput, type InstallOutcome } from './package-install.ts';
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepResources, stepTitle } from './step-file.ts';
@@ -1038,22 +1037,21 @@ export class CodingJobs {
         return { ok: false, why: `${pkg.name} is no longer in the list that the card said` };
       const known = await readKnownPackages(repos, repo.id, undefined, signal);
       if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
-      const allow = this.deps.packageAllowlist?.() ?? [];
-      // F-228-T05: the owner's tap covers this package at this version only; the gate's refusal stands, others ask too.
-      const gate = (p: { name: string; version: string; integrity?: string }): GateVerdict => {
-        const verdict = gatePackage(p, known, allow);
-        return approved && verdict.decision === 'owner' && p.name === pkg.name && p.version === pkg.version
-          ? { decision: 'pre-approved', why: `${id} was approved by the owner` }
-          : verdict;
-      };
+      const gate = requestGate(known, this.deps.packageAllowlist?.() ?? [], pkg, approved !== undefined);
       const first = gate(pkg);
+      const install = this.deps.installPackage ?? installApprovedPackage;
+      // B-651-T01: no card for an install that must fail: the job gets the reason.
+      const asks = !approved && first.decision !== 'refused' && (upgrade || first.decision === 'owner');
+      const refused =
+        asks && (await lookBeforeCard(install, { repo, res, pkg, replaces: upgrade?.replaces, gate, signal }));
+      if (refused) return refused;
       if (upgrade && !approved && first.decision !== 'refused')
         return { ok: false, why: `${id} would replace ${upgrade.replaces}, which is in use`, owner: [id], upgrade };
       if (first.decision !== 'pre-approved') return { ok: false, why: first.why, owner: [id] };
       const restarts = this.packageRestarts.get(input.jobId) ?? 0;
       if (restarts >= MAX_PACKAGE_RESTARTS)
         return { ok: false, again: true, why: `the job was already restarted ${restarts} times for packages` };
-      const out = await (this.deps.installPackage ?? installApprovedPackage)({
+      const out = await install({
         repoPath: repo.localPath,
         worktreePath: res.worktreePath,
         branch: res.branch,
