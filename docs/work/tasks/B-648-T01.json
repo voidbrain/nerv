@@ -4,7 +4,7 @@
   "parent": "B-648",
   "title": "Late procedures in plain words, one line for all the projects with the same reason",
   "goal": "The owner understands each notice without knowing the code",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/overdue-words.test.ts holds the words in both languages: finished steps with their number and oldest day, the scheduled run that failed with its job, the closing pull request that waits, and every other procedure by a plain name",
     "2026-12-30, implemented. Left: CI"
@@ -39,7 +39,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. Closed 2026-12-31. No actual: verified on main, no time measured.",
     "reviewed": "2026-12-30",
     "agentHours": 0
   },
