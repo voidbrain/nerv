@@ -10,7 +10,8 @@
     "Failing test first, committed first, in test/note-drafts.test.ts: four note drafts at the limit",
     "2026-12-31, a part is built and not landed (#3224, branch coding/f-185-t54-64eee81c): it leaves the drafts of verify steps out of the limit. NERV's own review asks for three things first: a draft is left out only when the files it changes are records (docs/work), as the pull request says, not by the words of its step; such drafts have a limit of their own; and the hold of the sweep's pull request (src/sweep-pr.ts) has its test",
     "2026-12-31, the joining is not built. How is decided: F-240-T06 writes the outcomes of verify jobs through the records-only pull request of the closing sweep, and no second way",
-    "2026-12-31, second part built (a coding job; the first part's branch was not reused): a draft is a note when every file it changes is under docs/work (gh `files`, recordsOnly in src/open-prs.ts), not by the words of its step; notes leave the draft cap free and have their own cap, NOTE_PR_CAP 20 (src/queues.ts), in the queue's count and in the sweep PR's hold (src/sweep-pr.ts, test/queue-sweep-pr.test.ts; it needs git, so CI runs it). The joining stays open, with F-240-T06."
+    "2026-12-31, second part built (a coding job; the first part's branch was not reused): a draft is a note when every file it changes is under docs/work (gh `files`, recordsOnly in src/open-prs.ts), not by the words of its step; notes leave the draft cap free and have their own cap, NOTE_PR_CAP 20 (src/queues.ts), in the queue's count and in the sweep PR's hold (src/sweep-pr.ts, test/queue-sweep-pr.test.ts; it needs git, so CI runs it). The joining stays open, with F-240-T06.",
+    "2026-12-31, mended after a second reading: a pull request is a note only when its list of files is whole (gh lists 100 at most; `changedFiles` says how many there are), in the queue's count and in the sweep's hold; the wait at the notes' limit says that they change records only, in English and Italian"
   ],
   "dependsOn": [],
   "resources": [
@@ -18,7 +19,9 @@
     "src/open-prs.ts",
     "test/note-drafts.test.ts",
     "src/still-drafts.ts",
-    "src/sweep-pr.ts"
+    "src/sweep-pr.ts",
+    "src/queues.ts",
+    "src/job-rules.ts"
   ],
   "capabilities": [
     "bounded-edit"

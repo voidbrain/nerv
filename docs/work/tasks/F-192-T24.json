@@ -7,13 +7,18 @@
   "status": "implemented",
   "acceptance": [
     "The page of a review and the Summary name a review that used more than 3 million tokens, with its change. The words and the limit are there already (F-192-T20: `nerv review` and the notice of the day)",
-    "Failing test first, in test/review-tokens.test.ts and test/review-tokens.browser.mjs"
+    "Failing test first, in test/review-tokens.test.ts and test/review-tokens.browser.mjs",
+    "2026-12-31, mended after a second reading: the Summary names the reviews of the last 24 hours that used more than 3 million tokens by repository and pull request, from NERV's own rows of each review (pr_reviews; PrReviews.large, which the notice of the day uses too). The work-usage store cannot say it: it files a review as unallocated. The measure of tokens per session (F-166-T21) still reads that store"
   ],
   "dependsOn": [],
   "resources": [
     "src/review-tokens.ts",
     "test/review-tokens.test.ts",
-    "test/review-tokens.browser.mjs"
+    "test/review-tokens.browser.mjs",
+    "src/pr-reviews.ts",
+    "src/review-marks.ts",
+    "src/server-routes-workshop.ts",
+    "web/src/summary-to-check.ts"
   ],
   "capabilities": [
     "bounded-edit"
