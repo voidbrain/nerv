@@ -207,15 +207,20 @@ test('F-185-T12 across the join: GET /api/live-index/queue-batches carries each 
   }
 });
 
-test('B-441-T11: branchPrs asks gh for the PRs of one head branch in any state, and none when gh fails', async () => {
+test('B-441-T11: branchPrs asks gh for the open and merged PRs of one head branch, the merged one first; a gh failure rejects', async () => {
   const asked: string[][] = [];
   const found = await branchPrs('alpha', 'coding/job-1', async (args) => {
     asked.push(args);
-    return JSON.stringify([{ number: 12 }, { number: 'x' }]);
+    return JSON.stringify([
+      { number: 14, state: 'CLOSED' },
+      { number: 13, state: 'OPEN' },
+      { number: 12, state: 'MERGED' },
+      { number: 'x', state: 'OPEN' },
+    ]);
   });
-  assert.deepEqual(found, [12]);
+  assert.deepEqual(found, [12, 13]);
   assert.deepEqual(asked, [
-    ['pr', 'list', '--repo', 'voidbrain/alpha', '--head', 'coding/job-1', '--state', 'all', '--json', 'number'],
+    ['pr', 'list', '--repo', 'voidbrain/alpha', '--head', 'coding/job-1', '--state', 'all', '--json', 'number,state'],
   ]);
   await assert.rejects(
     branchPrs('alpha', 'coding/job-1', () => Promise.reject(new Error('offline'))),

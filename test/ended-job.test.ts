@@ -49,6 +49,8 @@ function setup(
   options: {
     steps?: string[];
     install?: InstallOutcome;
+    /** The open or merged pull requests of the job's branch, as GitHub names them. */
+    prs?: number[];
     approved?: string[];
     language?: 'en' | 'it';
     status?: string;
@@ -117,7 +119,7 @@ function setup(
     },
     notify: (message) => notes.push(message),
     timeZone: () => 'UTC',
-    branchPrs: async () => [],
+    branchPrs: async () => options.prs ?? [],
   });
   // A step that is implemented runs only to be checked.
   const brief = 'verify and close (implemented): PR #7 merged';
@@ -155,6 +157,16 @@ const STOPPED: InstallOutcome = { ok: false, why: 'npm could not resolve tiny-da
 const NOT_YOURS = /waits for you|Mark it done|aspetta te|Segnalo fatto/;
 
 describe('B-640-T01 a job that ended with its step still open', () => {
+  it("marks the step done from the job's own pull request, also before the index knows it, and goes on", async () => {
+    const h = setup('Part of it is done.', { steps: [S1, S2], prs: [12] });
+    await h.firstJob();
+    await h.tick();
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+    assert.match(h.step().note!, /ended without reporting; marked done from its PR #12/);
+    assert.deepEqual(h.starts, [S1, S2], 'the next step starts');
+    h.finish();
+  });
+
   it('leaves out a step whose package NERV could not add, says what is missing and who adds it, and goes on', async () => {
     const h = setup(REQUEST, { steps: [S1, S2], install: STOPPED, approved: ['tiny-date@1.2.3'] });
     const job = await h.firstJob();
