@@ -4,7 +4,7 @@
   "parent": "B-474",
   "title": "Other git calls that reach the remote leave their transport processes running when they time out",
   "goal": "Other git calls that reach the remote leave their transport processes running when they time out",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled.",
     "2026-12-27, implemented from two versions, failing tests first: every remote git call with a time limit runs in src/remote-git-runner.ts (src/remote-git.ts), which stops git's whole process tree at the limit, when its caller dies and when git was just starting a child; a taskkill that is missing or fails ends git itself. test/remote-git.test.ts has the updater, the update check, downloads, package requests and solution order; test/git-remote-tree.test.ts a coding job's pushes and the fetch a lane starts from. Windows' tree kill stays unproven (B-474): the tests that no process is left are skipped there.",
@@ -34,7 +34,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-31. No actual: verification only.",
     "reviewed": "2026-12-30",
     "agentHours": 0
   },
@@ -59,6 +59,10 @@
     {
       "pr": 3106,
       "note": "built"
+    },
+    {
+      "pr": 3256,
+      "note": "opened by NERV from coding/b-474-t01-19cb4ca6"
     }
   ],
   "areas": [
