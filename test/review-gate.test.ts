@@ -201,6 +201,28 @@ describe('F-241-T06 what may land', () => {
     assert.equal(await records.why(), 'changes requested');
   });
 
+  it('a review that had begun before the refusal does not end it, nor one of the same second', async () => {
+    const begun = world({ comments: [comment('CHANGES', HEAD, 3)] });
+    const row = begun.reviews.ask(
+      { repo: 'alpha', pr: 1, head: HEAD, base: 'main', class: 'design', builders: ['x'] },
+      T(2),
+    );
+    begun.reviews.begins(row.id, { reader: 'r', model: 'm', why: 'w' }, T(2));
+    begun.reviews.says(row.id, 'r', { verdict: 'APPROVE', findings: [], tokens: 1 }, T(4));
+    assert.equal(await begun.why(), 'changes requested');
+    const same = world({ comments: [comment('CHANGES', HEAD, 3)] });
+    same.state.owner = [{ head: HEAD, at: T(3).getTime() + 400 }];
+    assert.equal(await same.why(), 'changes requested');
+  });
+
+  it('a refusal of this commit counts beside a later one of another commit, for records too', async () => {
+    const comments = [comment('CHANGES', HEAD, 1), comment('CHANGES', NEXT, 2)];
+    assert.equal(await world({ comments, files: ['docs/work/a.md'] }).why(), 'changes requested');
+    const w = world({ comments });
+    w.read('APPROVE', HEAD, 3);
+    assert.equal(await w.why(), null);
+  });
+
   it("the owner's own approval of this very commit counts, and of no other", async () => {
     const w = world();
     w.state.owner = [{ head: NEXT, at: T(1).getTime() }];
