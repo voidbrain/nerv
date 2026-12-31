@@ -22,6 +22,7 @@
     "Found by the reader of the keepers' repairs, 2026-12-30: the question about a repair that stays on this Mac has no action behind it, and the refusal says that the owner is asked also when nobody asks him",
     "\"Reword it\" starts one job on the same work with the reason of the refusal; \"leave it\" ends the repair and says what happens with its branch; each works once",
     "\"The owner is asked\" is said only when the question is kept for him; otherwise the refusal says that nobody was asked",
+    "Added 2026-12-31 from F-256-T74: the two questions NERV itself writes, about a repair that is not pushed (src/repair-push.ts) and about a pull request that was replaced (src/keeper-repair.ts), pass questionRefusal of src/question-words.ts: no branch name, no number without its words",
     "Failing test first in test/repair-stops.test.ts: both answers, a second answer, and a refusal of a repair nobody knows"
   ],
   "dependsOn": [
