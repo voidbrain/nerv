@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { inItalian } from '../src/notice-italian.ts';
+import { plainFinding } from '../src/keeper-day.ts';
 import { LOOK_DAYS, lateLooks } from '../src/late-looks.ts';
 
 const now = new Date('2030-01-20T10:00:00Z');
@@ -78,7 +78,23 @@ describe('F-256-T78 late looks', () => {
   it('is said in Italian too', () => {
     const r = lateLooks([step(1, '2030-01-01')], 'alpha', now);
     assert.ok('found' in r);
-    assert.match(inItalian(r.found[0]!.what), /^Un passo costruito aspetta di essere guardato dal 2030-01-01/);
+    const { what } = r.found[0]!;
+    assert.match(what, /alpha:B-001-T01/, 'its job is told which step');
+    assert.equal(plainFinding(what, 'en'), 'A built step waits for its look since 1 Jan 2030: "Invented step 1".');
+    assert.equal(
+      plainFinding(what, 'it'),
+      'Un passo costruito aspetta di essere guardato dal 1 gen 2030: "Invented step 1".',
+    );
+    const [odd] = (
+      lateLooks([step(1, '2030-01-01', { title: 'Is it green? Then go. (B-002)' })], 'alpha', now) as {
+        found: { what: string }[];
+      }
+    ).found;
+    assert.equal(
+      plainFinding(odd!.what, 'it'),
+      'Un passo costruito aspetta di essere guardato dal 1 gen 2030: "Is it green, Then go, (un passo)".',
+    );
+    assert.equal(plainFinding('See docs/audits/2030-01-05-full.md.', 'it'), 'See docs/audits/2030-01-05-full.md.');
   });
 
   it('leaves out a done step, a planned step, another project, and a record', () => {

@@ -404,6 +404,7 @@ async function withBases() {
     self: false,
     online: true,
     health: { state: 'online', reasons: [] as string[] },
+    lastSeen: at('01:45').toISOString() as string | null,
     ...more,
   });
   const pages = { bases: [base('NERV-11', { self: true }), base('NERV-02'), base('NERV-03', { online: false })] };
@@ -439,6 +440,56 @@ test('F-256-T72: a second base that did not come back is named, and the version 
     assert.deepEqual(s.asked, ['update b'], 'going back here brings no other base back');
   } finally {
     s.close();
+  }
+});
+
+test('F-256-T72: a base that was away already when the update came is not said to have gone with it', async () => {
+  const { s, base, pages } = await withBases();
+  try {
+    pages.bases[1] = base('NERV-02', { online: false, health: null, lastSeen: at('01:20').toISOString() });
+    await s.round('02:05');
+    assert.equal(s.row('02:06').last?.state, 'done');
+    assert.deepEqual(s.notices, []);
+  } finally {
+    s.close();
+  }
+  const t = await withBases();
+  try {
+    t.pages.bases[1] = t.base('NERV-02', { online: false, health: null, lastSeen: null });
+    await t.s.round('02:20');
+    assert.match(t.s.notices.at(-1)!, /NERV-02 did not come back/, 'not known is said, not taken for well');
+  } finally {
+    t.s.close();
+  }
+});
+
+test('F-256-T72: an update that failed or went back says too what vanished with it', async () => {
+  const lost = 'Open before and gone now: 1 reminder.';
+  for (const back of [false, true]) {
+    const s = setup(back ? ALLOWED : defaultAutoUpdatePolicy());
+    try {
+      s.unit.also = async () => [lost];
+      await s.start();
+      s.now.runs = B;
+      s.now.wrong = ['The page does not answer.'];
+      await s.round('01:50');
+      await s.round('02:20');
+      if (back) {
+        assert.equal(s.now.runs, A, 'it went back');
+        s.now.wrong = [];
+        await s.round('02:35');
+        assert.equal(s.row('02:36').last?.state, 'back', 'the other bases get their time after the way back too');
+        await s.round('02:50');
+      }
+      assert.equal(s.row('02:51').last?.state, back ? 'undone' : 'failed');
+      assert.ok(s.notices.at(-1)!.endsWith(`The page does not answer. ${lost}`), s.notices.at(-1));
+      assert.match(
+        inItalian(s.notices.at(-1)!.replace(/^important: /, '')),
+        /Prima aperti e ora spariti: 1 promemoria\.$/,
+      );
+    } finally {
+      s.close();
+    }
   }
 });
 

@@ -86,17 +86,27 @@ test('F-256-T72: what is gone is named with its number; what was done, or may be
   try {
     open(store);
     const before = readKept(store.db);
-    // The owner answered the card, resumed the queue and closed the terminal: nothing is lost.
-    store.db.exec("UPDATE approvals SET decision='deny'; DELETE FROM queue_controls; DELETE FROM terminal_open");
+    // The owner answered the card and closed the terminal: nothing is lost.
+    store.db.exec("UPDATE approvals SET decision='deny'; DELETE FROM terminal_open");
     assert.deepEqual(lostKept(before, store.db), []);
-    store.db.exec('DELETE FROM reminder_times; DELETE FROM reminders; DROP TABLE session_pauses');
+    store.db.exec(
+      'DELETE FROM reminder_times; DELETE FROM reminders; DELETE FROM queue_controls; DROP TABLE session_pauses',
+    );
     const lost = lostKept(before, store.db);
-    assert.deepEqual(lost, ['Open before and gone now: 1 reminders.', 'Open before and gone now: 1 paused sessions.']);
-    for (const { what } of KEPT) {
-      const said = `Open before and gone now: 1 ${what}.`;
-      assert.match(inItalian(said), /^Prima aperti e ora spariti: 1 /);
-      assert.ok(!inItalian(said).includes(what), `${what} has its Italian`);
-    }
+    assert.deepEqual(lost, [
+      'Open before and gone now: 1 reminder.',
+      'Open before and gone now: 1 paused queue.',
+      'Open before and gone now: 1 paused session.',
+    ]);
+    for (const { what, one } of KEPT)
+      for (const [n, words] of [
+        [1, one],
+        [2, what],
+      ] as const) {
+        const said = inItalian(`Open before and gone now: ${n} ${words}.`);
+        assert.ok(said.startsWith(`Prima aperti e ora spariti: ${n} `), said);
+        assert.ok(!said.includes(words), `${words} has its Italian`);
+      }
   } finally {
     store.close();
   }

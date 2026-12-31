@@ -43,7 +43,7 @@ for (const [language, words] of /** @type {const} */ ([
       uncounted: 'Procedures not counted',
       unread: 'Not read',
       keeper: ['Keeper found: 1', 'Keeper has not read all', 'test coverage is measured'],
-      finding: ['A built step waits for its look since 2026-12-01, more than 7 days: a step.', '28 Dec'],
+      finding: ['A built step waits for its look since 1 Dec: "Mend the invented lamp".', '28 Dec'],
       procedures: 'Not counted yet',
       ci: 'Green, ',
       age: '5 min ago',
@@ -76,7 +76,7 @@ for (const [language, words] of /** @type {const} */ ([
           misato: 'Late is a finding',
           kaji: 'Not built',
         },
-        day: 'Repairs in the last 24 hours, in every project: 12 of at most 12, 10.8 of at most 40 million tokens. The rest waits for the next day. The next may start on ',
+        day: 'Repairs in the last 24 hours, in every project: 12 of at most 12, 10.8 of at most 40 million tokens. Late looks at built steps among them: 1 of at most 2. None starts in a project with 5 open drafts or more. The rest waits for the next day. The next may start on ',
         places: 'At work now: 3 of 5 places. Coding jobs 2, of which repairs 1 (at most 3); reviews 1 (at most 2).',
         count: 'Open: 3 · Part open: 7 · Stuck: 1 · Not proven: 1 · Partly: 1 · Late: 1 · Not known: 1 · Filled: 6',
         outside: 'With what belongs to no project:',
@@ -94,10 +94,7 @@ for (const [language, words] of /** @type {const} */ ([
       uncounted: 'Procedure non contate',
       unread: 'Non letto',
       keeper: ['Il custode ha trovato: 1', 'Il custode non ha letto tutto', 'la copertura dei test è misurata'],
-      finding: [
-        'Un passo costruito aspetta di essere guardato dal 2026-12-01, da più di 7 giorni: un passo.',
-        '28 dic',
-      ],
+      finding: ['Un passo costruito aspetta di essere guardato dal 1 dic: "Mend the invented lamp".', '28 dic'],
       procedures: 'Non ancora contate',
       ci: 'Verde, ',
       age: '5 min fa',
@@ -135,7 +132,7 @@ for (const [language, words] of /** @type {const} */ ([
           misato: 'Avvisa se tarda',
           kaji: 'Da costruire',
         },
-        day: 'Riparazioni nelle ultime 24 ore, in ogni progetto: 12 su al massimo 12, 10,8 milioni di token su al massimo 40. Il resto aspetta il giorno dopo. La prossima può partire il ',
+        day: 'Riparazioni nelle ultime 24 ore, in ogni progetto: 12 su al massimo 12, 10,8 milioni di token su al massimo 40. Di queste, controlli in ritardo di passi costruiti: 1 su al massimo 2. Nessuno parte in un progetto con 5 bozze aperte o più. Il resto aspetta il giorno dopo. La prossima può partire il ',
         places:
           'Al lavoro ora: 3 posti su 5. Job di codice 2, di cui riparazioni 1 (al massimo 3); revisioni 1 (al massimo 2).',
         count:
@@ -230,6 +227,7 @@ for (const [language, words] of /** @type {const} */ ([
         repairLimit: 3,
         reviews: 1,
         reviewLimit: 2,
+        looks: { ran: 1, limit: 2 },
         day: { ran: 12, limit: 12, tokens: 10_800_000, tokenLimit: 40_000_000, full: true, next: soon },
       },
       roles: {
@@ -260,7 +258,7 @@ for (const [language, words] of /** @type {const} */ ([
         found: [
           {
             subject: 'beta:F-001-T02',
-            what: 'A built step waits for its look since 2026-12-01, more than 7 days: beta:F-001-T02.',
+            what: `A built step waits for its look since ${new Date().getFullYear()}-12-01: "Mend the invented lamp" (beta:F-001-T02).`,
             clears: 'invented',
             since: SINCE,
           },
