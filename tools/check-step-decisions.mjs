@@ -9,17 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const OWNER_WORDS = /^\s*Owner\s+\d{4}-\d{2}-\d{2}\b.*\b(decision|decided|approv\w*|standing|always|never|rule)\b/i;
-const OFFICIAL_PAGE = /\bdocs\/(?!(?:work|archive)\/)[\w./-]+\.md\b|\bshown in\b|\bnot shown\b/i;
-
-/**
- * The dated decisions of the owner among a step's acceptance lines, when none of the lines names an official page.
- * @param {readonly string[]} lines
- * @returns {string[]}
- */
-export const decisionsIn = (lines) =>
-  lines.some((l) => OFFICIAL_PAGE.test(l)) ? [] : lines.filter((l) => OWNER_WORDS.test(l));
+import { decisionsIn } from '../src/step-decisions.ts';
 
 /**
  * `ID: sentence` for each closed step whose dated decision of the owner stands in its acceptance lines alone.
