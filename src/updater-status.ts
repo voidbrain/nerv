@@ -28,6 +28,8 @@ export interface UpdaterStatus {
   at: string;
   /** While running: what the updater is doing now. */
   step?: string;
+  /** B-661: when that step began; a wait repeats its step, and only `at` moves on. */
+  stepSince?: string;
   reasons: string[];
   recovery: string[];
   dismissed?: boolean;
@@ -64,6 +66,7 @@ function readRaw(home: string): UpdaterStatus | null {
       startedAt: v.startedAt,
       at: v.at,
       ...(typeof v.step === 'string' ? { step: v.step.slice(0, 200) } : {}),
+      ...(typeof v.stepSince === 'string' ? { stepSince: v.stepSince } : {}),
       reasons: strings(v.reasons),
       recovery: strings(v.recovery),
       ...(v.dismissed === true ? { dismissed: true } : {}),
@@ -119,8 +122,10 @@ export function markUpdaterStep(home: string, step: string): void {
   try {
     const status = readRaw(home);
     if (status?.state !== 'running') return;
-    const { step: _old, ...rest } = status;
-    write(home, { ...rest, step, at: new Date().toISOString() });
+    const at = new Date().toISOString();
+    // The file keeps 200 characters of a step.
+    const stepSince = status.step === step.slice(0, 200) ? (status.stepSince ?? status.at) : at;
+    write(home, { ...status, step, stepSince, at });
   } catch {
     /* display only */
   }

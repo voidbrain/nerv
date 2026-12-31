@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-661-T01",
+  "parent": "B-661",
+  "title": "The time beside an update's step counts from when the step began",
+  "goal": "The time beside an update's step counts from when the step began",
+  "status": "implemented",
+  "acceptance": [
+    "The time goes on for the whole wait and starts again only with a new step.",
+    "2026-12-31, 2026-12-31, implemented: the updater's status keeps when its step began, and the page counts from it. Test: test/update-banner.test.ts, failing first. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/updater-status.ts",
+    "src/update-banner.ts",
+    "test/update-banner.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Left: CI",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

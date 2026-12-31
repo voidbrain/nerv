@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-661",
+  "kind": "bug",
+  "title": "While NERV waits to update, the time beside the step starts again every 15 seconds",
+  "priority": "P2",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}
