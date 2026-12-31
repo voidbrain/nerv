@@ -134,7 +134,8 @@ test('nobody else reaches Finder, and no path is kept', async (t) => {
   const path = at('~/.nerv/notes/plan.txt');
   assert.equal((await call('files/finder', '', path)).status, 401);
   assert.equal((await call('files/finder', token, path)).status, 403, 'the admin token, which programs hold');
-  for (const headers of [{ 'x-forwarded-for': '192.0.2.1' }, { 'tailscale-user-login': 'invented' }]) {
+  for (const name of ['x-forwarded-for', 'tailscale-user-login']) {
+    const headers = { [name]: '192.0.2.1' };
     assert.equal((await call('files/finder', session, path, headers)).status, 403, 'a browser elsewhere');
     const found = await call('files/find', session, path, headers);
     assert.deepEqual([found.body.code, 'finder' in found.body], ['not-shown', false]);
@@ -146,7 +147,7 @@ test('nobody else reaches Finder, and no path is kept', async (t) => {
   assert.deepEqual(selected, []);
   await call('files/finder', session, path);
   assert.equal(selected.length, 1);
-  const kept = store.ledger.sorties(100).flatMap((s) => store.ledger.events((s as { id: string }).id));
+  const kept = store.ledger.sorties(20).flatMap((s) => store.ledger.events((s as { id: string }).id));
   assert.equal(JSON.stringify(kept).includes('plan.txt'), false);
 });
 

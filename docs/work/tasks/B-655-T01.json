@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-655-T01",
+  "parent": "B-655",
+  "title": "A path that NERV does not show can be selected in Finder",
+  "goal": "A path that NERV does not show can be selected in Finder",
+  "status": "implemented",
+  "acceptance": [
+    "\"Show in Finder\" stands beside the reason, for a path pressed in a terminal and for a link in a shown file, in English and Italian, by keyboard too; what NERV shows does not change",
+    "Only `/usr/bin/open -R` and a real, full path, without a shell; only for a dashboard sign-in in a browser on this very Mac. The answer does not tell whether a closed path is there, and no path is written down",
+    "Test: test/finder.test.ts and test/terminal-links.browser.mjs, both committed first and failing; the real Finder is never opened by a test",
+    "2026-12-31, implemented. Left: CI",
+    "Closes only with proof on the running NERV: the owner's own press on a path under a hidden folder"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/finder.ts",
+    "src/linked-files.ts",
+    "src/files.ts",
+    "src/files-route.ts",
+    "src/server.ts",
+    "src/cli.ts",
+    "web/src/link-follow.ts",
+    "web/src/terminal-links.ts",
+    "web/src/file-page.ts",
+    "test/finder.test.ts",
+    "test/terminal-links.browser.mjs",
+    "docs/decisions/web-terminals.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -25,6 +25,18 @@ links to `/coding`; the full card moves.
 
 Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job view moved, and the Dashboard's lines.
 
+### A path that NERV does not show (B-655)
+
+A path pressed in a terminal, or a link in a shown file, may lead where NERV shows nothing: a hidden folder, one outside
+the home folder, a file that may hold keys. NERV goes on refusing it, and offers "Show in Finder" beside the reason.
+
+- The base runs `/usr/bin/open -R` with the real path, without a shell. `-R` only selects: nothing is opened or started.
+- The button comes only to a dashboard sign-in in a browser on this very Mac, by the same test as an unguarded terminal
+  (`onThisMac`), and only when the base is a Mac. A paired phone, a browser elsewhere and the admin token get neither the
+  button nor the request. A path of another computer never gets that far.
+- The answer is the same whether or not a closed path is there, so it tells nothing about a closed folder. No path is
+  written down.
+
 ## 2. Transport: a pty per session, on the owner's base only
 
 - **Terminal host.** A process of its own owns every pty, so a crash in it ends the terminals, never the service

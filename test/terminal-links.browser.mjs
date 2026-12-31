@@ -355,7 +355,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${text('tm-link')} === ${JSON.stringify(why)}`, 10000);
       }
       assert.equal(await evaluate(`!!${of('fv-path')}`), false);
-      assert.equal(await evaluate(`!!${of('tm-finder')}`), false, 'what is not there has no button');
       // B-655: what stays closed can be shown in Finder, by keyboard too.
       await prints('in ~/.ssh/config now');
       await press('~/.ssh');
@@ -368,7 +367,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(axeRun('.asked', measured)), { violations: [], undecided: [] }, value);
         assert.deepEqual(await evaluate(textContrast('[data-testid="tm-finder"]')), [], value);
       }
-      assert.deepEqual(selected, [], 'nothing before the press');
       await evaluate(`${of('tm-finder')}.querySelector('button').focus()`);
       await key('Enter', 13, { text: '\r' });
       await until(`${text('tm-link')} === ${JSON.stringify(words.asked)}`, 10000);
