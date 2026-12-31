@@ -17,7 +17,7 @@
   "id": "F-256-T30",
   "title": "NERV silent for an hour is seen from outside it",
   "goal": "A stopped NERV, or its stopped stall watch, never looks like a quiet day",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-256-T13. Owner 2026-12-30: \"btw i would always enforce by default\". The stall watch tells the owner when the scheduler or the keepers are late, stuck or not proven, but it runs inside NERV: with NERV down, or that watch stopped, nobody is told",
     "A look that is not in that program (another base, or a timer of the Mac) says when NERV did no round for an hour; it reads one time and starts nothing",
@@ -42,7 +42,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-30. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 0
   },
   "prs": [
     {

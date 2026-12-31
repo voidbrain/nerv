@@ -7,14 +7,19 @@ import { ROLES } from '../src/keeper-duties.ts';
 import { readRoleTimes } from '../src/role-times.ts';
 import { roleStalls } from '../src/role-stalls.ts';
 import { Schedules } from '../src/schedules.ts';
-import { recordSilentLook, silentLook } from '../src/silent-look.ts';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { recordSilentLook, silentLook, silentLookCommand } from '../src/silent-look.ts';
 
 const NOW = new Date(Date.UTC(2026, 11, 30, 12));
 const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOString();
 const base = () => {
   const db = new DatabaseSync(':memory:');
   new Schedules(db);
-  db.exec(`CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,main TEXT,PRIMARY KEY(project,kind));`);
+  db.exec(
+    `CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,main TEXT,PRIMARY KEY(project,kind));`,
+  );
   return db;
 };
 const round = (db: DatabaseSync, at: string) =>
@@ -73,6 +78,20 @@ test('F-256-T30: when the look itself stops, the stall watch inside NERV tells i
   const last = times(db).roles['silent-look']!;
   assert.equal(last.result, 'late');
   assert.ok(roleStalls(times(db)).some((s) => s.key === 'role:silent-look'));
+});
+
+test('F-256-T30: the command says that NERV is silent and exits 1; an empty base is silent too', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-silent-'));
+  try {
+    const said: string[] = [];
+    assert.equal(
+      silentLookCommand(join(dir, 'nerv.sqlite'), (line) => said.push(line)),
+      1,
+    );
+    assert.deepEqual(said, ['NERV is silent: no round since ever']);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test('F-256-T30: the schedulers and keepers are no longer waiting for a look from outside', () => {

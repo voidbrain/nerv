@@ -149,12 +149,41 @@ export const ROLES: readonly ProjectRole[] = [
       evidence: { record: 'schedules' },
       how: {
         en: 'Each start is written down, and the stall watch tells the owner when the starts stop',
-        it: 'Ogni avvio è scritto, e il controllo dei blocchi avvisa il proprietario se gli avvii si fermano',
+        it: 'Ogni avvio è scritto, e il controllo dei blocchi avvisa il proprietario se gli avvii si fermano; con NERV fermo se ne accorge lo sguardo da fuori',
       },
       within: LOOKS,
     },
-    // Still missing: NERV itself down stops the stall watch too.
-    step: 'F-256-T30',
+  },
+  {
+    id: 'silent-look',
+    name: { en: 'Look from outside', it: 'Sguardo da fuori' },
+    reach: 'solution',
+    when: {
+      rhythm: 'hourly',
+      say: {
+        en: 'Every hour, from a timer of the Mac or another base, not from NERV',
+        it: 'Ogni ora, da un timer del Mac o da un’altra base, non da NERV',
+      },
+    },
+    held: { told: 'stall', test: 'test/silent-look.test.ts' },
+    outside: {
+      en: 'It reads the base of NERV and nothing else, so no project is outside it',
+      it: 'Legge solo la base di NERV, quindi nessun progetto resta fuori',
+    },
+    does: {
+      en: 'Says when NERV did no round for an hour, so a stopped NERV never looks like a quiet day',
+      it: 'Dice quando NERV non ha fatto nessun giro per un’ora, così un NERV fermo non sembra un giorno tranquillo',
+    },
+    never: { en: 'Starts or repairs anything', it: 'Avvia o ripara qualcosa' },
+    by: ['code'],
+    seen: {
+      evidence: { record: 'silent-look' },
+      how: {
+        en: 'Each run keeps its time in the base, and the stall watch tells the owner when the runs stop',
+        it: 'Ogni esecuzione conserva l’ora nella base, e il controllo dei blocchi avvisa il proprietario se si fermano',
+      },
+      within: LOOKS,
+    },
   },
   {
     id: 'dispatcher',
@@ -211,8 +240,6 @@ export const ROLES: readonly ProjectRole[] = [
       },
       within: LOOKS,
     },
-    // Still missing: NERV itself down is seen from outside it.
-    step: 'F-256-T30',
   },
   {
     id: 'kaji',

@@ -150,6 +150,7 @@ import { startUpdaterJob } from './updater-job.ts';
 import { newestUntried, startUpdaterRole } from './updater-start.ts';
 import { listenPanel, makePanelServer, panelAddress } from './panel-server.ts';
 import { serviceMove } from './install-move-cli.ts';
+import { silentLookCommand } from './silent-look.ts';
 import { updateCommand } from './update-cli.ts';
 import { updateResolves } from './lifecycle-unresolved-stop.ts';
 import { initializeNativeTLS, loadNativeTLS, nativeAdmin, NativeAuth, type Invitation } from './native-auth.ts';
@@ -380,7 +381,8 @@ try {
           Buffer.from(JSON.stringify(invitation)).toString('base64url'),
       );
     } else console.log(JSON.stringify(value, null, 2));
-  } else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
+  } else if (command === 'silent-look') process.exitCode = silentLookCommand(databasePath(home));
+  else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
   else if (command === 'update') await updateCommand(args, home);
   else if (command === 'service') {
     if (!(await serviceCommand(args[0] ?? '', home))) process.exitCode = 1;
