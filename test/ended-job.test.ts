@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { at, keeperWorld, NIGHT, one } from './fixtures/keeper-round.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { InstallOutcome } from '../src/package-install.ts';
@@ -82,6 +83,7 @@ function setup(
   const notes: string[] = [];
   const cards = new Map<string, StartBatchCard>();
   const steps = options.steps ?? [S1];
+  const first = steps[0]!;
   const supervisor = new QueueSupervisor({
     db: store.db,
     settings: () => ({ queues: 1 }),
@@ -111,6 +113,7 @@ function setup(
     notify: (message) => notes.push(message),
     timeZone: () => 'UTC',
     branchPrs: async () => [],
+    cancelCard: async (id) => store.decide(id, 'reject', 'queue-supervisor'),
   });
   queues.freeze(1, steps);
   return {
@@ -121,7 +124,7 @@ function setup(
     notes,
     tick: () => supervisor.tick(),
     status: () => supervisor.status().find((s) => s.queue === 1)!,
-    step: () => queues.current(1, 1)!.steps.find((s) => s.step === S1)!,
+    step: () => queues.current(1, 1)!.steps.find((s) => s.step === first)!,
     finish: () => finish(),
     /** Starts the batch and waits for its first job's end. */
     firstJob: async () => {
@@ -132,7 +135,7 @@ function setup(
         'batch-card',
       );
       await supervisor.tick();
-      assert.deepEqual(starts, [S1]);
+      assert.deepEqual(starts, [first]);
       const { jobId } = queues.grants.jobs(1, 1)[0]!;
       await jobs.settled(jobId);
       return jobId;
@@ -178,6 +181,31 @@ describe('B-640-T01 a job that ended with its step still open', () => {
     assert.equal(h.status().approval, card.id);
     assert.equal(h.step().state, 'open');
     assert.deepEqual(h.notes, []);
+  });
+
+  it('B-651-T03: a repair whose package Dependabot has by now takes its card back and leaves the queue, as no try', async () => {
+    const h = setup(REQUEST, { steps: ['sample:K-001-T01'] });
+    let prs = [{ number: 12, name: 'tiny-date' }];
+    const s = keeperWorld({ evidence: async () => ({ held: 'Dependabot has it in #12.', prs }) as never }, h.store.db);
+    s.look('sample', 'security-alerts', [one('Security alerts are open.', 'alerts')]);
+    s.round.repairs.settle(at(NIGHT));
+    const { repairs } = s.round;
+    repairs.hand(repairs.repairs()[0]!, { text: 'Update tiny-date to 1.2.3.' }, at(NIGHT));
+    await h.firstJob();
+    await h.tick();
+    assert.ok(h.packageCard(), 'it asks for its package');
+    await s.tick('2030-03-10T01:10:00Z');
+    await h.tick();
+    assert.equal(h.packageCard(), undefined, 'the owner is asked nothing');
+    assert.equal(h.step().state, 'skipped');
+    assert.match(h.step().note!, /Dependabot has it in #12/);
+    prs = [];
+    await s.tick('2030-03-10T01:20:00Z');
+    assert.deepEqual([repairs.repairs()[0]!.state, repairs.repairs()[0]!.misses], ['open', 0]);
+    assert.deepEqual(
+      repairs.nodes(['sample']).filter((n) => n.state !== 'done'),
+      [],
+    );
   });
 
   it('after a no, or a card nobody answered, names what the owner can still do', async () => {
