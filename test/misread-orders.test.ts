@@ -26,8 +26,12 @@ test('the same order recorded twice stays one case', () => {
 });
 
 test('an order without what he meant is refused', () => {
-  assert.throws(() => recordMisreadOrder(empty, { id: 'm2', order: 'a', meant: '  ', recordedAt: '2026-12-31T08:00:00.000Z' }));
-  assert.throws(() => recordMisreadOrder(empty, { id: 'm2', order: '', meant: 'b', recordedAt: '2026-12-31T08:00:00.000Z' }));
+  assert.throws(() =>
+    recordMisreadOrder(empty, { id: 'm2', order: 'a', meant: '  ', recordedAt: '2026-12-31T08:00:00.000Z' }),
+  );
+  assert.throws(() =>
+    recordMisreadOrder(empty, { id: 'm2', order: '', meant: 'b', recordedAt: '2026-12-31T08:00:00.000Z' }),
+  );
 });
 
 test('a set with a malformed entry is refused', () => {
