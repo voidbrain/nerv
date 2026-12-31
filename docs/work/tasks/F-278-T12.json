@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-278-T12",
+  "parent": "F-278",
+  "title": "All green is said only when every rule is held in the project itself",
+  "goal": "All green is said only when every rule is held in the project itself",
+  "status": "planned",
+  "acceptance": [
+    "From the second reading of #3235: an instruction answered with a tool that the project does not have is said apart, and yet a project with 200 of them and nothing open was \"Green\", under the headline that every rule of every project has a check or a person who decides",
+    "Such a project is not green: it is named with the number and what is missing, in both languages, on the Summary, on the rules map and in what Misato is told. A project that could not be read is not green either",
+    "Failing test first: test/rules-map.test.ts, with invented projects"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/rules-view.ts",
+    "web/src/rules-words.ts",
+    "test/rules-map.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

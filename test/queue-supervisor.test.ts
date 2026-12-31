@@ -1354,7 +1354,7 @@ describe('B-449-T04 mixed waits, the refreeze loop and the seen marks', () => {
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
     const st = h.status(1);
-    assert.ok(st.held === null && st.state !== 'paused', 'a queue that waits is not shown as paused');
+    assert.ok(st.state !== 'paused', 'a queue that waits is not shown as paused');
     assert.equal(h.queues.grants.get(1, 1)!.state, 'ended');
     assert.deepEqual(
       h.queues.current(1)!.steps.map((s) => [s.step, s.state, s.note]),

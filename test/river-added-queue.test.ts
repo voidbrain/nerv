@@ -164,6 +164,24 @@ test('B-602: a frozen batch shows only the steps its queue will run, and that it
   assert.deepEqual(drawn({ current }), [[1, five.map((n) => n.id), 0, 5, null]]);
 });
 
+test("F-185-T61: the steps past a queue's jobs are drawn as a draft, in its order, and counted as no planned work", () => {
+  const current = new Map([[1, frozen5]]);
+  const [b] = river.riverPlan(five, { queues: 1, current, limits: new Map([[1, 2]]) });
+  assert.deepEqual(
+    b!.draft?.map((s) => s.id),
+    [id(8), id(9), 'alpha:F-001-T10'],
+  );
+  assert.deepEqual(
+    b!.steps.map((s) => s.id),
+    [id(6), id(7)],
+  );
+  assert.equal(b!.hoursLeft, 2, 'a draft adds no hours');
+  const [all] = river.riverPlan(five, { queues: 1, current, limits: new Map([[1, 5]]) });
+  assert.deepEqual(all!.draft ?? [], [], 'nothing is over the limit: no draft');
+  const [free] = river.riverPlan(five, { queues: 1, current });
+  assert.deepEqual(free!.draft ?? [], [], 'a queue without end has none');
+});
+
 test('B-602: the job that runs is one of them; a step that cannot start yet is not', () => {
   const current = new Map([[1, frozen5]]);
   const started = new Set([id(7)]);

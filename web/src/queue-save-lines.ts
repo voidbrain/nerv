@@ -23,6 +23,9 @@ import { Language } from './language.ts';
           }
         }
         <span bx-alert-actions>
+          @if (line.used && drafts()) {
+            <bx-button size="sm" variant="ghost" data-testid="rv-show-draft" (pressed)="show.emit()">{{ t().rvDraftShow }}</bx-button>
+          }
           <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="save.emit(line.save)">{{
             t().rvModelSave
           }}</bx-button>
@@ -54,6 +57,9 @@ import { Language } from './language.ts';
 export class QueueSaveLines {
   readonly lines = input.required<readonly SaveLine[]>();
   readonly saving = input(false);
+  /** F-185-T61: the River draws what a Save would start; `show` leads there. */
+  readonly drafts = input(false);
+  readonly show = output();
   readonly save = output<readonly PressedSave[]>();
   protected readonly t = inject(Language).t;
   protected readonly queueName = queueName;

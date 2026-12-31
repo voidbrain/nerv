@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-256-T25",
+  "parent": "F-256",
+  "title": "What NERV stops, removes or changes without an order says who did it and why",
+  "goal": "The owner reads who did it and why, and has the way back",
+  "status": "planned",
+  "acceptance": [
+    "Something stopped, removed or changed for him without an order says who did it and why, and can be undone where that is possible",
+    "Failing test first, committed first: test/unordered-change.test.ts, a thing stopped without an order names who and why and offers the way back, or says that there is none, in both languages",
+    "2026-12-31, \"without an order\": a stop, a removal or a change that NERV itself makes with no request and no standing approval of the owner behind it. His Stop or Pause, a switch he set, his answer to a card and a rule he approved are orders. The new module src/unordered-change.ts gives the words (who, why, the way back or that there is none) and is used where such a change is made: first the approvals that NERV takes back"
+  ],
+  "dependsOn": [
+    "F-256-T76"
+  ],
+  "resources": [
+    "src/unordered-change.ts",
+    "src/unrun-approval.ts",
+    "test/unordered-change.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Split 2026-12-31 from F-256-T76 (2.5 h). Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

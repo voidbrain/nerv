@@ -1467,6 +1467,7 @@ try {
           agent
             ? createAgentRunner(agent, {
                 timeoutMs: 30 * 60_000,
+                dataDir: home,
                 maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
                 ...(model !== undefined ? { model } : {}),
               })
