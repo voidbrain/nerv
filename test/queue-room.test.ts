@@ -272,13 +272,15 @@ describe('F-185-T42 the words', () => {
     );
     assert.equal(
       prWaitText(wait!, 'Alpha', messages.en),
-      'Waiting: merging catches up · Alpha has 30 ready PRs (limit 20) · meanwhile the queue takes steps of other projects',
+      'Alpha is passed over: 30 open PRs, limit 20. The queue takes steps of other projects.',
     );
     assert.match(
       prWaitText(wait!, 'Alpha', messages.it, 'it'),
-      /Alpha ha 30 PR pronte.* · intanto la coda prende passi/,
+      /^Alpha è saltato: 30 PR aperte, limite 20\. La coda prende passi di altri progetti\.$/,
     );
     assert.equal(batchPrWait(b, () => ({ open: 30 }), 20)?.passed, undefined, 'all full: it waits');
+    const half = (repo: string) => (repo === 'alpha' ? { open: 30 } : undefined);
+    assert.equal(batchPrWait(b, half, 20)?.passed, undefined, 'not counted yet: nobody knows that it has room');
     assert.equal(
       batchPrWait(b, (repo) => ({ open: repo === 'beta' ? 30 : 2 }), 20),
       null,
