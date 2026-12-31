@@ -220,7 +220,7 @@ import { OutsideAgents } from './outside-agents.ts';
 import { prWatchOf } from './pr-wait.ts';
 import { mayMergeOf } from './review-gate.ts';
 import { QueueSupervisor, verifyWiring, type StartStepReply } from './queue-supervisor.ts';
-import { readSweepEvidence } from './queue-sweep.ts';
+import { sweepReads } from './own-look.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import type { GoOn } from './window-hold.ts';
 import type { ForecastSettings } from './forecast.ts';
@@ -2337,7 +2337,7 @@ export class Runtime implements StoreApi {
           approvalId: string;
         }>,
       // F-185-T37: a finished batch closes by itself (report and sweep from the queue's data), then the next freezes.
-      sweepEvidence: (batch) => readSweepEvidence(batch),
+      ...sweepReads(this.startedAt, () => this.roleTimes()), // F-185-T53: and the data for a look
       ...verifyWiring(() => this.landingDb()),
       next: (queue) => this.queueNext(queue),
       timeZone: () => config()?.timeZone,

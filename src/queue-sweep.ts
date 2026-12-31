@@ -43,6 +43,12 @@ export interface SweepTask {
 export interface SweepPr {
   state: string;
   mergeCommit: string | null;
+  mergedAt?: string | null;
+}
+/** F-185-T53: a look that NERV's own data may answer (src/own-look.ts): what a role, or a duty, last left. */
+export interface Look {
+  kind: 'role' | 'duty';
+  id: string;
 }
 export interface SweepRun {
   databaseId: number;
@@ -66,7 +72,16 @@ export interface SweepItem {
   reason: string;
   pr: number | null;
   runs: number[];
+  /** F-185-T53: all that keeps it: the looks its acceptance names. */
+  looks?: Look[];
 }
+
+/** F-185-T53: the looks an acceptance names, by their exact mark (src/batch-brief.ts): "[look: role planner]". */
+export const looksIn = (acceptance: readonly string[]): Look[] =>
+  [...acceptance.join('\n').matchAll(/\[look: (role|duty) ([a-z0-9-]+)\]/g)].map((m) => ({
+    kind: m[1] as Look['kind'],
+    id: m[2]!,
+  }));
 
 /**
  * F-185-T37: the owner questions a step's acceptance asks with no answer recorded after them, as report lines. Review of #2027: an
@@ -164,6 +179,7 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
     }
     const runs = ev.runs.filter((r) => r.headBranch === 'main' && r.event === 'push');
     const ids = runs.map((r) => r.databaseId);
+    const looks = looksIn(ev.task.acceptance);
     if (!runs.length) keep(`evidence unreadable (no CI run on ${ev.pr.mergeCommit.slice(0, 9)} on main)`);
     else if (runs.some((r) => r.status !== 'completed')) keep('CI on main is still running', ids);
     else if (runs.some((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped'))
@@ -175,6 +191,15 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
         ids,
       );
     else if (runs.some((r) => r.attempt > 1)) keep('rerun, possible flake', ids);
+    else if (looks.length)
+      items.push({
+        step: s.step,
+        verdict: 'keep',
+        reason: `a look is left: ${looks.map((l) => `${l.kind} ${l.id}`).join(', ')}`,
+        pr: s.pr,
+        runs: ids,
+        looks,
+      });
     else close(`PR #${s.pr} merged as ${ev.pr.mergeCommit.slice(0, 9)}; CI on main passed on the first attempt`, ids);
   }
   return items;
@@ -247,12 +272,17 @@ export async function readSweepEvidence(
     if (s.pr !== null) {
       try {
         const v = JSON.parse(
-          await run(['pr', 'view', String(s.pr), '--repo', repo, '--json', 'state,mergeCommit']),
+          await run(['pr', 'view', String(s.pr), '--repo', repo, '--json', 'state,mergeCommit,mergedAt']),
         ) as {
           state: string;
           mergeCommit: { oid: string } | null;
+          mergedAt?: string | null;
         };
-        pr = { state: v.state, mergeCommit: v.mergeCommit?.oid ?? null };
+        pr = {
+          state: v.state,
+          mergeCommit: v.mergeCommit?.oid ?? null,
+          ...(v.mergedAt ? { mergedAt: v.mergedAt } : {}),
+        };
       } catch (e) {
         pr = e instanceof SyntaxError ? 'gh answered something that is not a PR' : why(e);
       }
