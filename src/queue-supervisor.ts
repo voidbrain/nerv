@@ -80,7 +80,7 @@ import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
-import { endedJob, endedWords, unsettled, type EndedWait } from './ended-job.ts';
+import { justEnded, endedJob, endedWords, unsettled, type EndedWait } from './ended-job.ts';
 import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
@@ -1887,7 +1887,7 @@ export class QueueSupervisor {
       // A stop by the owner is never retried. A job whose own session goes on after its limit is waited for until the
       // reset; then the step starts as any other, under all that holds a start, and goes on in that session (B-614).
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
-      if (last?.state === 'ended' && last.notified === null) {
+      if (last?.state === 'ended' && (last.notified === null || justEnded(last.ended, ctx.now))) {
         // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
         // with one line saying so. Only the job's branch counts: a reopened step's older merged PR never does.
         const nodes = await ctx.graph();
@@ -1899,16 +1899,17 @@ export class QueueSupervisor {
           // B-441-T17: gh did not answer: the job stays unmarked and the next pass checks again.
           continue;
         }
-        if (!this.store.grants.markNotified(last.jobId, ctx.now)) continue;
-        const pr = node?.prs
-          ?.filter((p) => (p.state === 'open' || p.state === 'merged') && own.includes(p.number))
-          .sort((a, b) => Number(b.state === 'merged') - Number(a.state === 'merged'))[0];
+        const first = this.store.grants.markNotified(last.jobId, ctx.now);
+        // The index may not know a new PR yet; what it does know (closed since, merged since) counts.
+        const known = new Map(node?.prs?.map((p) => [p.number, p.state]));
+        const live = own.filter((n) => ['open', 'merged'].includes(known.get(n) ?? 'open'));
+        const pr = live.find((n) => known.get(n) === 'merged') ?? live[0];
         if (pr) {
           // The line is the step's note, which the batch text shows, and the message.
-          const line = this.words.fromPr(queueName(queue), s.step, pr.number);
-          this.store.progress(queue, s.step, { state: 'done', pr: pr.number, note: line }, ctx.now, nodes ?? undefined);
+          const line = this.words.fromPr(queueName(queue), s.step, pr);
+          this.store.progress(queue, s.step, { state: 'done', pr, note: line }, ctx.now, nodes ?? undefined);
           this.say(line, 'debug', () => {});
-        } else
+        } else if (first)
           this.sayOfJob(
             this.words.unreported(queueName(queue), s.step),
             'info',

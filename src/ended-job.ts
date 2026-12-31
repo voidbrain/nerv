@@ -16,6 +16,11 @@ const INSTALL_MS = 30 * 60_000;
 /** The approval came after NERV restarted: the request was kept in memory only (`CodingJobs.approvePackage`). */
 const REQUEST_GONE = 'Nothing is waiting for ';
 
+/** NERV opens a job's pull request some seconds after its end: for this long each pass looks for it again. */
+const PR_LATE_MS = 10 * 60_000;
+export const justEnded = (ended: string | null, now: Date): boolean =>
+  ended !== null && now.getTime() - Date.parse(ended) < PR_LATE_MS;
+
 /** The supervisor's own words for a job that did not report its step. */
 export const endedWords = {
   en: {

@@ -157,6 +157,19 @@ const STOPPED: InstallOutcome = { ok: false, why: 'npm could not resolve tiny-da
 const NOT_YOURS = /waits for you|Mark it done|aspetta te|Segnalo fatto/;
 
 describe('B-640-T01 a job that ended with its step still open', () => {
+  it('looks again for a pull request that NERV opened after the first look, and says the end once', async () => {
+    const prs: number[] = [];
+    const h = setup('Part of it is done.', { prs });
+    await h.firstJob();
+    await h.tick();
+    assert.equal(h.step().state, 'open');
+    await h.tick();
+    assert.ok(h.notes.length <= 1, h.notes.join());
+    prs.push(12);
+    await h.tick();
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+  });
+
   it("marks the step done from the job's own pull request, also before the index knows it, and goes on", async () => {
     const h = setup('Part of it is done.', { steps: [S1, S2], prs: [12] });
     await h.firstJob();
