@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import type { ServiceContext } from './node-lifecycle-execution.ts';
 import { NODE_FLAGS } from './process-client.ts';
+import { hiddenLauncher, windowsServiceUser, windowsTaskXml, winPath } from './service.ts';
 
 /**
  * B-108: the updater runs as its own OS job, never as a child of the service it stops. A child of the launchd or
@@ -9,6 +10,7 @@ import { NODE_FLAGS } from './process-client.ts';
  */
 export const UPDATER_LABEL = 'io.nerv.updater';
 export const UPDATER_UNIT = 'nerv-updater';
+export const UPDATER_TASK = 'NERV Updater';
 
 export interface UpdaterRequest {
   channel: string;
@@ -74,7 +76,7 @@ export async function startUpdaterJob(
   r: UpdaterRequest,
   run: Run,
   platform: NodeJS.Platform = process.platform,
-  write: (path: string, body: string) => void = (path, body) => {
+  write: (path: string, body: string | Buffer) => void = (path, body) => {
     mkdirSync(join(path, '..'), { recursive: true, mode: 0o700 });
     writeFileSync(path, body, { mode: 0o600 });
   },
@@ -102,6 +104,34 @@ export async function startUpdaterJob(
       ...updaterCommand(c, r),
     ]);
     if (started.status !== 0) throw Error('systemd-run of the updater failed: ' + (started.err ?? '').trim());
+    return;
+  }
+  if (platform === 'win32') {
+    // B-442-T01: in the owner's desktop session, where the lifecycle may start the service; not watched (WATCH).
+    const launcher = win32.join(winPath(c.home), 'nerv-updater.vbs');
+    const task = win32.join(c.home, 'nerv-updater-task.xml');
+    const [node, ...args] = updaterCommand(c, r);
+    const quoted = [node!, ...args].map((a) => (/[\s&]/.test(a) || a === node ? `"${winPath(a)}"` : a)).join(' ');
+    const log = win32.join(c.home, 'updater.log');
+    write(
+      launcher,
+      hiddenLauncher(
+        'NERV updater for Task Scheduler. Written anew for each update.',
+        c.home,
+        c.source,
+        `cmd /d /c "${quoted} >> "${log}" 2>&1"`,
+      ),
+    );
+    // schtasks reads task XML as UTF-16 with a byte-order mark.
+    const xmlBody = windowsTaskXml(c.home, c.source, windowsServiceUser(process.env), { launcher });
+    write(task, Buffer.from('\ufeff' + xmlBody, 'utf16le'));
+    for (const step of [
+      ['/Create', '/TN', UPDATER_TASK, '/XML', task, '/F'],
+      ['/Run', '/TN', UPDATER_TASK],
+    ]) {
+      const done = await run('schtasks', step);
+      if (done.status !== 0) throw Error(`schtasks ${step[0]} of the updater failed: ` + (done.err ?? '').trim());
+    }
     return;
   }
   throw Error('No updater outside the service is available on this platform.');
