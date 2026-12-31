@@ -298,8 +298,17 @@ export class RuntimeApprovals {
   }
 
   /** B-585-T08: a print the owner approved on its card is finished as a granted one, before its request goes on. */
-  finishApproved(decided: DecidedPrint) {
-    return finishLeftPrint(this.host.nervous, decided, (print) => this.finishPrint(print));
+  async finishApproved(decided: Promise<unknown>) {
+    const finish = (v: unknown) =>
+      finishLeftPrint(this.host.nervous, v as DecidedPrint, (print) => this.finishPrint(print));
+    const answer = await decided.catch((e: unknown) => {
+      if (!(e instanceof RpcFault) || !e.late) throw e;
+      // B-651-T02: what comes late is finished as what comes in time.
+      const late = e.late.then(finish);
+      late.catch(() => {});
+      throw new RpcFault(e.code, e.message, late);
+    });
+    return finish(answer);
   }
 
   private async finishPrint(pending: LeftPrint): Promise<PrintPartReply> {

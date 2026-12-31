@@ -4,7 +4,7 @@
   "parent": "B-651",
   "title": "Failing test first: a press whose answer comes late says what was decided",
   "goal": "Telegram never says \"Not applied\" of a decision that was applied",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A press that ran out of time is looked up: decided, it says so with what came of it; still open, it says that it is being applied, and says the end when it comes",
     "The words \"outcome may be unknown\" and names of inner processes never reach the owner",
@@ -31,7 +31,8 @@
     "estimate": "2 h agent",
     "basis": "By size. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 0,
+    "baselineAgentHours": 2
   },
   "category": "code",
   "prs": [],
