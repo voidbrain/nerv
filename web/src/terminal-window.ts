@@ -19,7 +19,7 @@ import type { AgentSays, DropAnswer, HostKeyTrouble, TerminalSocketMessage } fro
 import { TREE_FILE } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { droppedFiles } from './terminal-dropped.ts';
+import { droppedItems, type DropAsk } from './terminal-dropped.ts';
 import { typingElsewhere } from './terminal-focus.ts';
 import { TerminalScreen } from './terminal-screen.ts';
 import { TicketWaiter } from './terminal-ticket.ts';
@@ -237,7 +237,7 @@ export class TerminalWindow {
   protected readonly ended = signal('');
   /** B-618: typed bytes were dropped while NERV joined the terminal host again. */
   protected readonly inputLost = signal(false);
-  /** F-174-T04: what came of a dropped file, and the files the owner picks from. */
+  /** F-174-T04: what came of a drop, and the places the owner picks from. */
   protected readonly said = signal('');
   protected readonly choice = signal<
     { ask: string; found: DropAnswer['found']; pick: (text: string | undefined) => void } | undefined
@@ -477,22 +477,22 @@ export class TerminalWindow {
     }
     const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
     if (!this.takes(all.length)) return;
-    const { asks, said } = droppedFiles(all, this.t());
+    const { asks, said } = droppedItems(all, this.t());
     void this.paste(asks, said);
   }
   /** F-174-T85: a file of the Files window; the base looks again whether that may show it. */
   private dropFile(ask: string): void {
-    if (this.takes(1)) void this.paste([{ name: '', ask }], new Set());
+    if (this.takes(1)) void this.paste(Promise.resolve([{ name: '', ask }]), new Set());
   }
-  /** Whether `files` files can be taken now; if not, it is said why. */
-  private takes(files: number): boolean {
+  /** Whether `count` files and folders can be taken now; if not, it is said why. */
+  private takes(count: number): boolean {
     const t = this.t();
     if (this.dropping) this.dropping.add(t.tmDropBusy);
     const why = this.dropping
       ? t.tmDropBusy
       : !this.live()
         ? t.tmDropClosed
-        : !files
+        : !count
           ? t.tmDropFiles
           : this.watching()
             ? t.tmDropWatch
@@ -500,14 +500,14 @@ export class TerminalWindow {
     if (why) this.said.set(why);
     return !why;
   }
-  /** Asks the base where the files lie, and pastes their paths together, never with an Enter. */
-  private async paste(files: { name: string; ask: string }[], said: Set<string>): Promise<void> {
+  /** Asks the base where the files and folders lie, and pastes their paths together, never with an Enter. */
+  private async paste(items: Promise<DropAsk[]>, said: Set<string>): Promise<void> {
     this.dropping = said;
     this.said.set('');
     try {
       let line = '';
       if (!this.pasting.asked) said.add(this.t().tmDropNoPaste);
-      else for (const file of files) line += (await this.find(file, said)) ?? '';
+      else for (const file of await items) line += (await this.find(file, said)) ?? '';
       if (this.gone) return;
       const text = line && this.pasting.path(line);
       if (text && this.watching()) said.add(this.t().tmDropWatch);
@@ -522,8 +522,8 @@ export class TerminalWindow {
       this.said.set([...said].join(' '));
     }
   }
-  private async find(file: { name: string; ask: string }, said: Set<string>): Promise<string | undefined> {
-    const { found, partial, unread, silent, asks, unsafe } = (await this.session.request(
+  private async find(file: DropAsk, said: Set<string>): Promise<string | undefined> {
+    const { found, partial, unread, silent, asks, unsafe, unsure } = (await this.session.request(
       `terminals/${this.terminal()}/drop`,
       {
         method: 'POST',
@@ -539,8 +539,9 @@ export class TerminalWindow {
       if (!unsafe) said.add(this.t()[partial ? 'tmDropPartial' : 'tmDropNone'].replace('{name}', () => file.name));
       return undefined;
     }
-    if (found.length === 1 && !partial && !unsafe) return found[0]!.text;
-    const ask = this.t()[partial ? 'tmDropPickPartial' : 'tmDropPick'].replace('{name}', () => file.name);
+    if (found.length === 1 && !partial && !unsafe && !unsure) return found[0]!.text;
+    const asked = partial ? 'tmDropPickPartial' : unsure ? 'tmDropPickFolder' : 'tmDropPick';
+    const ask = this.t()[asked].replace('{name}', () => file.name);
     const text = await new Promise<string | undefined>((pick) => this.choice.set({ ask, found, pick }));
     this.choice.set(undefined);
     return text;
