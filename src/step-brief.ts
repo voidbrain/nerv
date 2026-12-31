@@ -6,6 +6,8 @@
 import { mainOf, textsOf } from './keeper-clones.ts';
 
 const STEP = /^([a-z][a-z0-9-]*):(([A-Z]-\d+)-T\d+)$/;
+/** Each record a text names, with its project when that stands before it. */
+const RECORDS = /(?<![\w:-])(?:([a-z][a-z0-9-]*):)?([A-Z]-\d+)(?!\w)/g;
 const DECISIONS = 'docs/decisions/';
 /** Dated evidence: what was found before. A record's own notes come first. */
 const FINDINGS = ['docs/audits/', 'docs/evaluations/'];
@@ -37,11 +39,12 @@ export async function stepBrief(clones: string, step: string, begin?: (title: st
     throw new Error(`The record of ${step} cannot be read: ${page} is not on the main of ${repo}.`);
 
   // Another project's record of the same number is not this one.
-  const named = new RegExp(`(?<![\\w:-])(?:${repo}:)?${record}(?!\\w)`);
+  const names = (text: string) =>
+    [...text.matchAll(RECORDS)].some(([, of, id]) => id === record && (!of || of === repo));
   const naming = (folders: string[]) =>
     [...texts]
       .filter(([path]) => path.endsWith('.md') && folders.some((f) => path.startsWith(f)))
-      .map(([path, text]) => [path, parts(text).filter((p) => named.test(p))] as const)
+      .map(([path, text]) => [path, parts(text).filter(names)] as const)
       .filter(([, found]) => found.length)
       .map(([path, found]) => `${path}:\n${found.join('\n')}`);
   const { title, history: past = [] } = JSON.parse(own) as Task;
