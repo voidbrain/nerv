@@ -193,6 +193,7 @@ async function ownTarballs(
       return { why: `the lockfile has no sha512 checksum for ${resolved}` };
     if (!resolved.startsWith('file:')) continue;
     const file = resolved.slice('file:'.length);
+    // A file git cannot read is not in the repository: the next line refuses it and says so.
     const bytes = safeWorkspacePath(file) && (await branchBytes(repoPath, branch, file).catch(() => undefined));
     if (!bytes || `sha512-${createHash('sha512').update(bytes).digest('base64')}` !== integrity)
       return { why: `${file} is not in the repository as the lockfile names it` };
