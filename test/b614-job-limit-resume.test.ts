@@ -243,7 +243,7 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
       JSON.stringify({
         port: 4317,
         codingRepos: [{ id: 'sample', localPath: s.repo, defaultBranch: 'main' }],
-        apiCredit: { jobUsd: 1.25, dayUsd: 5 },
+        claudeJobUsd: 1.25,
       }),
     );
     await s.limited(store);
@@ -258,7 +258,7 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
     const store = s.open();
     await s.limited(store);
     const config = JSON.parse(readFileSync(join(s.home, 'config.json'), 'utf8')) as object;
-    writeFileSync(join(s.home, 'config.json'), JSON.stringify({ ...config, apiCredit: { jobUsd: 1, dayUsd: 5 } }));
+    writeFileSync(join(s.home, 'config.json'), JSON.stringify({ ...config, claudeJobUsd: 1 }));
     await s.tick(store, s.resetAt + 1000);
     assert.equal(s.calls().length, 1);
     assert.match(s.notes.join('\n'), /^Needs attention: .*spending limit is used up/);
@@ -430,10 +430,7 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
         if (what === 'nocost') writeFileSync(join(s.root, 'nocost'), '2');
         else {
           const config = JSON.parse(readFileSync(join(s.home, 'config.json'), 'utf8')) as object;
-          writeFileSync(
-            join(s.home, 'config.json'),
-            JSON.stringify({ ...config, apiCredit: { jobUsd: 1.5, dayUsd: 5 } }),
-          );
+          writeFileSync(join(s.home, 'config.json'), JSON.stringify({ ...config, claudeJobUsd: 1.5 }));
         }
         await s.tick(store, s.resetAt + 1000);
         await laterRuns(store, job.jobId);

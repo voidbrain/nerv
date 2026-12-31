@@ -64,6 +64,46 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.row(1)!.state, 'approved');
   });
 
+  it('a review ends at its limit in all, over its parts and its tries; one the owner asks for again has a new one', async () => {
+    const w = world([job(1, { files: many })], {
+      runTokens: 5000,
+      totalTokens: 7000,
+      read: async (_p, task, o) => {
+        w.tasks.push(task);
+        if (o.tokens < 3000) throw new NoVerdict('it needs more than its share', o.tokens, [], true, true);
+        return { verdict: 'APPROVE', findings: [], tokens: 3000, usage: [] };
+      },
+    });
+    await w.look();
+    // Two parts of 3000, and the third has only the 1000 that are left: nothing is read after it.
+    assert.equal(w.tasks.length, 3);
+    assert.equal(w.row(1)!.state, 'failed');
+    assert.equal(w.row(1)!.tokens, 7000);
+    assert.equal(w.row(1)!.note, 'it needs more than the 0.0 million tokens of one review in all');
+    await w.look();
+    assert.equal(w.tasks.length, 3, 'it is not tried again by itself');
+    w.reviews.again('alpha', 1, new Date(w.state.now + 1000));
+    w.state.now += 2000;
+    await w.look();
+    assert.equal(w.tasks.length, 6);
+  });
+
+  it('a review over 3 million tokens is told once, and goes on', async () => {
+    const w = world([job(1, { files: many })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        return { verdict: 'APPROVE', findings: [], tokens: 1_200_000, usage: [] };
+      },
+    });
+    await w.look();
+    await w.look();
+    assert.equal(w.row(1)!.state, 'approved');
+    const told = w.notices.filter((n) => n.includes('alpha#1'));
+    assert.deepEqual(told, [
+      'The review of alpha#1 used 4.8 million tokens, more than the 3 million one should need. This did not stop it.',
+    ]);
+  });
+
   it('a part that asks for changes ends the review with the findings of the parts, the last look at the joins included', async () => {
     let n = 0;
     const w = world([job(1, { files: many })], {
