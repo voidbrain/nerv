@@ -10,7 +10,8 @@
     "The owner, 2026-12-30, asked whether NERV may merge harness changes by itself once a second model has approved them and all checks pass: \"yes.\" (docs/decisions/standing-decisions.md)",
     "test/pr-next-role.test.ts reads every reason out of the code of the reviewer, the gate and the lander, and fails when one names no role (src/pr-roles.ts)",
     "2026-12-30, implemented, failing tests first. The harness is read as a sensitive change and lands like the others, never without an approval of its newest commit, records and closings included. A draft of a finished job is read whatever its record says; one that is red, conflicts or whose record does not fit is a finding of the project's keeper at once, and its repair is told what does not fit; one that changed only records is made ready. What waits for its reader or its maker and had nobody for a day is a finding too. The answer to a lander repeats the commit that was judged (F-241-T06). Left: the drafts above seen taken on the installed NERV",
-    "2026-12-30, after an independent reading of #3121, failing tests first: a commit that names no model counts as the usual model's; a pull request with no defect starts no repair; a draft of records that somebody made a draft again stays one; an approved draft is made ready once its text is corrected. What is left of that reading is F-192-T18, and an owner's hold written while the lander runs is F-191-T26"
+    "2026-12-30, after an independent reading of #3121, failing tests first: a commit that names no model counts as the usual model's; a pull request with no defect starts no repair; a draft of records that somebody made a draft again stays one; an approved draft is made ready once its text is corrected. What is left of that reading is F-192-T18, and an owner's hold written while the lander runs is F-191-T26",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built after an independent reading; what that reading left is F-192-T18 and F-191-T26, steps of their own."
   ],
   "dependsOn": [
     "F-192-T04",
@@ -42,7 +43,7 @@
     "estimate": "0.5 h agent",
     "basis": "Left on 2026-12-30: the check on the installed NERV. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

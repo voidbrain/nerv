@@ -17,13 +17,14 @@
   "id": "F-256-T34",
   "title": "A good update is not taken back for a queue that stood still before it",
   "goal": "NERV stays on a version that works",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found by a fresh reader of the joined roles, 2026-12-30: the look after an update counts every queue that stands still for no known reason, also one that already did before the update, so a good version goes back. First of the four steps F-256-T34 to T37",
     "Only a queue that became idle without an explanation since the look before the update counts",
     "Failing test first: one queue stopped by a failed run before the update, nothing moving after it, and the update stays; one that became idle with the update still takes it back",
     "2026-12-30, built, test first: test/updater-queues.test.ts",
-    "2026-12-30, verified on main after PR #3114: the look counts only a rise of unexplained idle queues (src/updater-units.ts:194 and :213), and test/updater-queues.test.ts:79 passes both cases. Nothing is left to check."
+    "2026-12-30, verified on main after PR #3114: the look counts only a rise of unexplained idle queues (src/updater-units.ts:194 and :213), and test/updater-queues.test.ts:79 passes both cases. Nothing is left to check.",
+    "2026-12-31, closed (F-256-T97): read against main; seen by a reader who did not build it on 2026-12-30 (src/updater-units.ts:194 and :213, test/updater-queues.test.ts:79). Hours 0. Nothing is left to check."
   ],
   "dependsOn": [
     "F-256-T18"
@@ -36,9 +37,9 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h agent",
-    "basis": "Built on 2026-12-30 and verified on main the same day; no hours remain. Not a measurement.",
+    "basis": "Built on 2026-12-30 and verified on main the same day; no hours remain. Not a measurement. No actual: the time was not recorded.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "prs": [
     {

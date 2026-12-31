@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "The cadence (proposed: every 90 days) is a setting; the reminder links the drill procedure",
-    "The date and result of the last drill are kept and shown next to the backup ages"
+    "The date and result of the last drill are kept and shown next to the backup ages",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built; the drill's dated evidence comes from the recurring runs, not from a builder."
   ],
   "dependsOn": [
     "F-136-T01"
@@ -38,7 +39,7 @@
     "estimate": "1 h",
     "basis": "Estimated 2026-11-26: one scheduled reminder and one stored date. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
