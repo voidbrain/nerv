@@ -57,7 +57,7 @@ test('a step of another project is compared too', () => {
 test('a step closed since the last round makes its open neighbours candidates', () => {
   const closed = { ...NEWER, status: 'closed' };
   const found = findOvertaken({ steps: [OLD, closed, ...OTHERS], changed: ['F-002-T01'] });
-  assert.ok(found.some((c) => c.kind === 'near' && c.other === 'F-001-T01'));
+  assert.ok(found.some((c) => c.kind === 'near' && c.step === 'F-001-T01' && c.other === 'F-002-T01'));
 });
 
 test('an open step whose files and pull requests exist may be built', () => {

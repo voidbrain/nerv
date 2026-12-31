@@ -47,6 +47,8 @@ export interface Plan {
    * (`findings:PROJECT`) or of all (`findings`); absent when all was read.
    */
   unread?: string[];
+  /** F-256-T45: how many open steps another may have overtaken, as src/overtaken.ts finds them; not yet judged. */
+  overtaken?: number;
   /** What each list leaves out: only the first of each reason are named. */
   more: Partial<Record<NextWhy | LookWhy, number>>;
 }

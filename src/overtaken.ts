@@ -1,0 +1,112 @@
+/**
+ * F-256-T45: finds, with no model, the open steps that another step may have overtaken. Three kinds of candidate:
+ * `near` (a step closed or added since the last round and an open step the harness's overlap comparison ranks close),
+ * `built` (an open step whose named files exist, or whose named pull requests are merged) and `dead-pin` (a pin of the
+ * coordinator's positions with nothing open). A pair already judged is not read again until one of the two changes.
+ * Judging the candidates is F-256-T94. Plain TypeScript; the caller reads the steps, files and pins.
+ */
+import { createHash } from 'node:crypto';
+import { neighbours, stepText, type OverlapStep } from '../tools/overlap.mjs';
+
+export interface OvertakenStep extends OverlapStep {
+  /** Files the step names it will write or change. */
+  resources?: string[];
+}
+
+export interface OvertakenInput {
+  /** Every step of every project; another project's id carries its prefix ("repo:F-001-T01"). */
+  steps: OvertakenStep[];
+  /** Ids of the steps closed or added since the last round. */
+  changed: string[];
+  /** Ids the coordinator's positions pin. */
+  pins?: string[];
+  /** Paths that exist on main. */
+  files?: string[];
+  /** Numbers of merged pull requests. */
+  mergedPrs?: number[];
+  /** Pairs already judged: the pair's key, and the fingerprint it had then. */
+  judged?: Record<string, string>;
+}
+
+export interface OvertakenCandidate {
+  kind: 'near' | 'built' | 'dead-pin';
+  step: string;
+  other?: string;
+  score?: number;
+  reason: string;
+  /** Names the pair (or the step) for the judged record. */
+  key: string;
+  /** Changes when either step's text changes. */
+  fingerprint: string;
+}
+
+/** The share of likeness from which a step is read against a newer one. */
+const NEAR = 0.3;
+/** How many nearest open steps are read for each changed step. */
+const NEAREST = 3;
+const CLOSED = ['verified', 'closed', 'implemented'];
+
+export const pairKey = (a: { id: string }, b: { id: string }): string => [a.id, b.id].sort().join(' and ');
+const hash = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16);
+export const pairFingerprint = (a: OverlapStep, b: OverlapStep): string =>
+  hash([stepText(a), stepText(b)].sort().join('\n'));
+
+export function findOvertaken(input: OvertakenInput): OvertakenCandidate[] {
+  const byId = new Map(input.steps.map((s) => [s.id, s]));
+  const open = input.steps.filter((s) => !CLOSED.includes(s.status ?? ''));
+  const isOpen = (id: string) => open.some((s) => s.id === id);
+  const found: OvertakenCandidate[] = [];
+  const seen = new Set<string>();
+  const add = (c: OvertakenCandidate) => {
+    if (seen.has(c.key) || input.judged?.[c.key] === c.fingerprint) return;
+    seen.add(c.key);
+    found.push(c);
+  };
+
+  // New or closed steps against the nearest open ones: the comparison of tools/overlap.mjs, not a second one.
+  const subjects = input.changed.flatMap((id) => byId.get(id) ?? []);
+  const near = neighbours(input.steps, subjects);
+  for (const a of subjects)
+    for (const { step: b, score } of (near.get(a.id) ?? []).slice(0, NEAREST)) {
+      if (score < NEAR || CLOSED.includes(b.status ?? '')) continue;
+      add({
+        kind: 'near',
+        step: b.id,
+        other: a.id,
+        score,
+        reason: `${a.id} is ${CLOSED.includes(a.status ?? '') ? 'closed' : 'new'} and reads close to ${b.id}`,
+        key: pairKey(a, b),
+        fingerprint: pairFingerprint(a, b),
+      });
+    }
+
+  // An open step whose files exist or whose pull requests merged may be built already.
+  const files = new Set(input.files);
+  const merged = new Set(input.mergedPrs);
+  for (const s of open) {
+    const named = s.resources ?? [];
+    const prs = [...stepText(s).matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
+    const why = named.length && named.every((f) => files.has(f)) ? 'its files exist' : null;
+    const done = prs.find((n) => merged.has(n));
+    if (!why && done === undefined) continue;
+    add({
+      kind: 'built',
+      step: s.id,
+      reason: why ?? `#${done} is merged`,
+      key: s.id,
+      fingerprint: hash(stepText(s) + (s.resources ?? []).join(',')),
+    });
+  }
+
+  // A pin whose step is closed or unknown pins nothing.
+  for (const id of [...new Set(input.pins)].sort())
+    if (!isOpen(id))
+      add({
+        kind: 'dead-pin',
+        step: id,
+        reason: byId.has(id) ? `${id} is closed` : `${id} is not in any backlog`,
+        key: `pin ${id}`,
+        fingerprint: hash(`${id} ${byId.get(id)?.status ?? 'unknown'}`),
+      });
+  return found;
+}
