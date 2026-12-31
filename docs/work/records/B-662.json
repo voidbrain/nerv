@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-662",
+  "kind": "bug",
+  "title": "Two tests fail when two things that happen together end in the other order",
+  "priority": "P2",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}
