@@ -13,7 +13,7 @@ import { waitsForOwner } from './owner-answer.ts';
 import type { MayLand } from './may-land.ts';
 import { isOwnMachine } from './pr-wait.ts';
 import { reviewStand, type PrReviews, type ReviewRow } from './pr-reviews.ts';
-import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
+import { ghViewer, outsideLander, readOpenPrList, verdicts } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { onlyBaseMergedAfter, readReviewPr, ReviewReads } from './review-reads.ts';
 
@@ -80,11 +80,11 @@ export class ReviewGate {
     const no = (why: string, verdict: MayLand['verdict'] = 'NONE'): MayLand => ({ verdict, head, why });
     if (pr.state !== 'OPEN') return no('it is no longer open');
     if (pr.fork) return no('it comes from another copy of the project: NERV reviews and lands only our own branches');
-    const back = latestVerdict(pr.comments, await this.deps.viewer(), undefined, 'CHANGES');
+    const refused = verdicts(pr.comments, await this.deps.viewer()).filter((v) => v.verdict === 'CHANGES');
     if (pr.reviewDecision === 'CHANGES_REQUESTED') return no('changes requested', 'CHANGES');
     const kind = await this.reads.classOf(pr);
-    // Changes asked after the approval end it, whatever commit they name.
-    const later = (when: number) => back !== null && !(Date.parse(back.at ?? '') <= when);
+    // Changes asked after the approval end it, whatever commit they name. GitHub's times are whole seconds.
+    const later = (when: number) => refused.some((v) => !(Date.parse(v.at ?? '') + 1000 <= when));
     if (this.deps.ownerApproved(repo, n).some((o) => o.head === head && !later(o.at)))
       return { verdict: 'APPROVE', head, why: null };
     const rows = this.deps
@@ -92,10 +92,10 @@ export class ReviewGate {
       .of(repo, n)
       .filter((r) => r.state !== 'gone');
     const holds = kind === 'none' ? null : await this.reads.approval(pr, kind, rows);
-    // Asked of this commit, of one after which only the base was merged in, or of none it names: only a review of NERV
-    // or the owner's card that is newer ends it, never another comment (B-472).
-    if (back && (!back.head || back.head === head || onlyBaseMergedAfter(pr, back.head)))
-      if (!holds || later(Date.parse(holds.ended ?? ''))) return no('changes requested', 'CHANGES');
+    // B-472: only a newer review of NERV or the owner's card ends changes asked of this commit, of one after which only
+    // the base was merged in, or of none it names; never a comment, nor a review asked for before them.
+    const ofThis = refused.some((v) => !v.head || v.head === head || onlyBaseMergedAfter(pr, v.head));
+    if (ofThis && (!holds || later(Date.parse(holds.asked)))) return no('changes requested', 'CHANGES');
     if (alone && `${pr.author}/` !== OWNER) return no(`not ours: ${pr.author || 'somebody else'} opened it`);
     // No model's approval, and no change of records alone, stands in for the owner's own answer: only his card on this
     // very commit, above.
