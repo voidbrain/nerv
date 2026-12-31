@@ -202,15 +202,23 @@ export class LandingRounds {
     ).map((r) => ({ ...r, prs: JSON.parse(r.prs) as number[] }));
   }
 
-  /** Whether the main branch holds what each landing left, asked until it does. */
-  async prove(repo: string, holds: (sha: string) => Promise<boolean>): Promise<void> {
+  /**
+   * Whether the main branch holds what each landing left, asked until it does. The pull requests whose commit could not
+   * be asked about are returned and asked again next round; the others are still proved.
+   */
+  async prove(repo: string, holds: (sha: string) => Promise<boolean>): Promise<number[]> {
     const open = this.db
       .prepare(
-        "SELECT id, merged_as AS sha FROM landings WHERE repo=? AND merged_as IS NOT NULL AND proof IS NOT 'held'",
+        "SELECT id, pr, merged_as AS sha FROM landings WHERE repo=? AND merged_as IS NOT NULL AND proof IS NOT 'held'",
       )
-      .all(repo) as { id: number; sha: string }[];
-    for (const { id, sha } of open)
-      this.db.prepare('UPDATE landings SET proof=? WHERE id=?').run((await holds(sha)) ? 'held' : 'missing', id);
+      .all(repo) as { id: number; pr: number; sha: string }[];
+    const unasked: number[] = [];
+    for (const { id, pr, sha } of open) {
+      const held = await holds(sha).catch(() => null);
+      if (held === null) unasked.push(pr);
+      else this.db.prepare('UPDATE landings SET proof=? WHERE id=?').run(held ? 'held' : 'missing', id);
+    }
+    return unasked;
   }
 
   /** Every project, with what its last round said and what is stuck, late or not proved. */

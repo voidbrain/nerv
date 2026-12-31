@@ -57,6 +57,24 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
     } catch (e) {
       reply(400, { error: (e as Error).message });
     }
+  } else if (req.method === 'PUT' && path === '/api/settings/sync-threshold') {
+    // F-110-T08 (owner decision F-110-T07, b): a raise is saved now; a lowering waits for the owner's card (202).
+    const nervous = (store as { nervous?: { call(method: string, params: object): Promise<unknown> } }).nervous;
+    if (!nervous) {
+      reply(503, { error: 'The Sync Ratio threshold is unavailable.' });
+      return true;
+    }
+    const b = await body(req);
+    if (Object.keys(b).length !== 1 || !('value' in b)) {
+      reply(400, { error: 'Give only {"value": a whole number from 0 to 100}.' });
+      return true;
+    }
+    try {
+      const saved = (await nervous.call('policy.setSyncThreshold', { value: b.value })) as { pending?: string };
+      reply(saved.pending ? 202 : 200, { ok: true, ...saved });
+    } catch (e) {
+      reply(400, { error: (e as Error).message });
+    }
   } else if (req.method === 'GET' && path === '/api/settings/common') {
     // F-110-T05: null on a base that is not on the Kaji line.
     reply(200, (await store.commonSettings?.()) ?? null);

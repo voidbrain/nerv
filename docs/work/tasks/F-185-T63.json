@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-185-T63",
+  "parent": "F-185",
+  "title": "A new queue takes the number of a removed one",
+  "goal": "A new queue takes the number of a removed one",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"i removed q5 hours ago. now added one queue, it says q06. why not reused?\"",
+    "+ Queue counts one up (addRun in src/queue-runs.ts) and does not look at the removed queues, so a removed number stays empty and still counts towards the eight. It takes the lowest removed number first, by the way Bring back already goes, with the agent, model and number of jobs just chosen, and asks for its own approval",
+    "What the number did before stays in its history; no open batch, press or approval of the removed queue comes back with it, and the page says \"Q-05, used again\" once",
+    "GET /api/queues/health leaves a removed queue out, as the agents list does",
+    "The other queues keep their numbers. A queue set for later takes its number when it starts, by the same rule",
+    "Tests failing first, in their own commit: test/queue-runs.test.ts, test/queue-controls.test.ts"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-runs.ts",
+    "src/queue-store.ts",
+    "src/queue-idle.ts",
+    "web/src/queue-form.ts",
+    "test/queue-runs.test.ts",
+    "test/queue-controls.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}

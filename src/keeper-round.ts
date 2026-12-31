@@ -219,7 +219,10 @@ export class KeeperRound {
     if (!projects?.length) return this.miss('live-index', 'the live index named no projects');
     for (const kind of due) {
       const { repositories, settings } = this.deps.solution;
-      const names = await (kind === 'repository' ? repositories(projects, now) : settings(projects));
+      // One kind that cannot be read is said, and the other is still looked at.
+      const names = await (kind === 'repository' ? repositories(projects, now) : settings(projects)).catch(
+        (e: unknown) => ({ unread: said(e) }),
+      );
       this.solution.keep(kind, names, now);
       if ('unread' in names) this.miss(`solution:${kind}`, names.unread);
     }

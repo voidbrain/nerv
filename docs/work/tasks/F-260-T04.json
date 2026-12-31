@@ -12,7 +12,8 @@
     "Not read says \"not read\", with the time of the last reading; no old state is shown as today's (F-256-T53)",
     "The count of checks that wait is src/github-busy.ts already; the reading joins it and adds those that run and the oldest wait",
     "Failing tests first, committed first, in test/github-state.test.ts and test/service-status.test.ts: slow, down, not read, our own load",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-260-T05, F-260-T06, F-260-T07, F-260-T08, F-260-T09"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-260-T05, F-260-T06, F-260-T07, F-260-T08, F-260-T09",
+    "2026-12-30, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: GitHub's state as one reading, src/github-state.ts; its first use is the line of the service's status, on the branch coding/f-260-t04-fda604b6 (#3202, closed). Start by merging that branch, then connect it: what is built lands with its first use"
   ],
   "resources": [
     "src/service-status.ts",

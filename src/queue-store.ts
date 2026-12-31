@@ -21,7 +21,7 @@ import {
   type OpenPrCount,
   type PrWait,
 } from './queues.ts';
-import { freeSkip, realSkip, RELEASED_NOTE, RUNNERS, type Runner, queueName } from './queue-runs.ts';
+import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
@@ -1449,16 +1449,17 @@ export class QueueStore {
    * the later skip's reason, until a later batch of that queue takes the step again: they wait on the owner.
    */
   skippedTwice(): { queue: number; batch: number; step: string; reason: string | null }[] {
+    const real = (note: string | null) => realSkip({ state: 'skipped', note });
     return (
       this.db
         .prepare(
-          'SELECT s.queue, s.batch, s.step, s.note AS reason FROM queue_steps s JOIN queue_steps p ON p.queue = s.queue ' +
-            "AND p.batch = s.batch - 1 AND p.step = s.step WHERE s.state = 'skipped' AND p.state = 'skipped' AND ? NOT " +
-            "IN (ifnull(s.note, ''), ifnull(p.note, '')) AND NOT EXISTS (SELECT 1 FROM queue_steps l WHERE l.queue = " +
-            's.queue AND l.batch > s.batch AND l.step = s.step) ORDER BY s.queue, s.batch, s.position',
+          'SELECT s.queue, s.batch, s.step, s.note AS reason, p.note AS before FROM queue_steps s JOIN queue_steps p ON ' +
+            "p.queue = s.queue AND p.batch = s.batch - 1 AND p.step = s.step WHERE s.state = 'skipped' AND p.state = " +
+            "'skipped' AND NOT EXISTS (SELECT 1 FROM queue_steps l WHERE l.queue = s.queue AND l.batch > s.batch AND " +
+            'l.step = s.step) ORDER BY s.queue, s.batch, s.position',
         )
-        .all(RELEASED_NOTE) as { queue: number; batch: number; step: string; reason: string | null }[]
-    ).map((r) => ({ ...r, reason: hide(r.reason) }));
+        .all() as { queue: number; batch: number; step: string; reason: string | null; before: string | null }[]
+    ).flatMap(({ before, ...r }) => (real(before) && real(r.reason) ? [{ ...r, reason: hide(r.reason) }] : []));
   }
 
   /**

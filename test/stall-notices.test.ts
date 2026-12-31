@@ -370,6 +370,14 @@ describe('movedLine and movedMessage (B-454-T01)', () => {
       'An agent runs again (none since today 12:30).',
     );
   });
+  it('names the job that started (F-185-T51)', () => {
+    const q1 = { key: 'idle:queue:1', kind: 'idle' as const, since };
+    assert.equal(movedLine(q1, 'en', o, 'alpha:S01'), 'Q-01 runs again: alpha:S01 started (none since today 12:30).');
+    assert.equal(
+      movedLine(q1, 'it', o, 'alpha:S01'),
+      'Q-01 è di nuovo al lavoro: alpha:S01 è partito (nessun job da oggi 12:30).',
+    );
+  });
   it('the message never repeats a line', () => {
     assert.equal(movedMessage(['A.', 'A.', 'B.'], 'en'), 'Moving again:\n• A.\n• B.');
     assert.equal(movedMessage(['A.', 'A.'], 'it'), 'Di nuovo in moto:\n• A.');

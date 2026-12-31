@@ -212,7 +212,7 @@ const OPENED: Record<string, [number, string]> = {
   'src/runtime-instrumentality.ts': [1, 'from the night summary, which has no such request'],
   'src/runtime-routes.ts': [1, 'a setting'],
   'src/runtime.ts': [2, "the owner's own act on a page"],
-  'src/store.ts': [5, 'about a coding job or a queue'],
+  'src/store.ts': [6, "about a coding job or a queue; a setting: the owner's own act on a page"],
   'src/sweep-pr.ts': [1, 'about pull requests'],
   'src/terminal-ledger.ts': [2, 'a terminal'],
 };

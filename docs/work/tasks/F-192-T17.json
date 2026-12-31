@@ -10,7 +10,8 @@
     "The owner, 2026-12-30, asked whether NERV may merge harness changes by itself once a second model has approved them and all checks pass: \"yes.\" (docs/decisions/standing-decisions.md)",
     "test/pr-next-role.test.ts reads every reason out of the code of the reviewer, the gate and the lander, and fails when one names no role (src/pr-roles.ts)",
     "2026-12-30, implemented, failing tests first. The harness is read as a sensitive change and lands like the others, never without an approval of its newest commit, records and closings included. A draft of a finished job is read whatever its record says; one that is red, conflicts or whose record does not fit is a finding of the project's keeper at once, and its repair is told what does not fit; one that changed only records is made ready. What waits for its reader or its maker and had nobody for a day is a finding too. The answer to a lander repeats the commit that was judged (F-241-T06). Left: the drafts above seen taken on the installed NERV",
-    "2026-12-30, after an independent reading of #3121, failing tests first: a commit that names no model counts as the usual model's; a pull request with no defect starts no repair; a draft of records that somebody made a draft again stays one; an approved draft is made ready once its text is corrected. What is left of that reading is F-192-T18, and an owner's hold written while the lander runs is F-191-T26"
+    "2026-12-30, after an independent reading of #3121, failing tests first: a commit that names no model counts as the usual model's; a pull request with no defect starts no repair; a draft of records that somebody made a draft again stays one; an approved draft is made ready once its text is corrected. What is left of that reading is F-192-T18, and an owner's hold written while the lander runs is F-191-T26",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it, not closed: of the nine drafts named above two are closed and one is merged. nerv #3070, #2824 and #3085, bricks #834 and coordinator #559 have a repair that waits and has not begun, because the 12 repairs of the day were used up (F-256-T13); bricks #787 has none. Still to be seen: these six seen taken."
   ],
   "dependsOn": [
     "F-192-T04",
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Left on 2026-12-30: the check on the installed NERV. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "estimate": "0 h agent",
+    "basis": "Built; what is left on 2026-12-31 is a look at the installed NERV by somebody else, no hours of a builder. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

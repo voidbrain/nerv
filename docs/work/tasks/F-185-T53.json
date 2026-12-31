@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "NERV does that look itself where the table of roles or a page's data already answers it, and marks the step with what it saw and when; where it cannot, the look is named with what to look at",
-    "Failing test first, committed first, in test/own-look.test.ts: a look that is already answered; one that the data do not answer stays open, with what to look at"
+    "Failing test first, committed first, in test/own-look.test.ts: a look that is already answered; one that the data do not answer stays open, with what to look at",
+    "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the look at what a role last left, src/own-look.ts; its first use is the step that waits for a look, marked with what NERV saw and when, on the branch coding/f-185-t53-3618c7ed (#3211). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: its words are English only; a page's data, the other half of the step, is not read"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,12 +29,18 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "1 h left",
     "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "agentHours": 1,
+    "baselineAgentHours": 1.5
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3211,
+      "note": "opened by NERV from coding/f-185-t53-3618c7ed; not landed, its branch is kept"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

@@ -17,19 +17,21 @@
   "id": "F-185-T51",
   "title": "\"Runs again\" is said when a job has started, and names it",
   "goal": "A queue that is said to run does run",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read in the database on 2026-12-30: \"runs again\" was sent when the wait was only no longer seen, and no job started; summed over the queues about 388 hours followed.",
     "\"Runs again\" is said when a job has started, and names it",
     "Failing tests first, committed first, in test/stall-notices.test.ts and test/stall-watch.test.ts: a wait that is only no longer seen says nothing; a job that started is named",
-    "2026-12-30, split into parts that one queue job can finish: the rest is F-185-T57, F-185-T58, F-185-T59, F-185-T60"
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-185-T57, F-185-T58, F-185-T59, F-185-T60",
+    "2026-12-31, after a reading, failing tests first (test/stall-moving-again.test.ts, two queues): a queue is said to run again only when a job of its own started, by the queues' own table of jobs, and the message names the job by its step's title, never by a number"
   ],
   "dependsOn": [],
   "resources": [
     "src/stall-notices.ts",
     "src/stall-watch.ts",
     "test/stall-notices.test.ts",
-    "test/stall-watch.test.ts"
+    "test/stall-watch.test.ts",
+    "test/stall-moving-again.test.ts"
   ],
   "category": "code",
   "effort": {
@@ -37,7 +39,7 @@
     "estimate": "1.5 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 5,
     "estimateAgentHours": 1.5
   },
@@ -45,6 +47,14 @@
     {
       "pr": 3144,
       "note": "recorded"
+    },
+    {
+      "pr": 3200,
+      "note": "opened by NERV from coding/f-185-t51-4dd63a0c"
+    },
+    {
+      "pr": 3210,
+      "note": "joined, mended after the reading"
     }
   ],
   "relates": [

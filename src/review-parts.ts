@@ -44,7 +44,8 @@ export async function readInParts(
   share: number,
   path: string,
   task: ReviewTask,
-  files: readonly string[],
+  /** One that moved is both its names, read together. */
+  files: readonly (string | readonly string[])[],
   parts: string[][] | null,
   o: {
     signal: AbortSignal;
@@ -60,7 +61,7 @@ export async function readInParts(
     onFound?: (found: readonly ReviewFinding[]) => void;
   },
 ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }> {
-  const queue: (string[] | null)[] = parts ?? [null];
+  const queue: (typeof files | null)[] = parts ?? [null];
   const found: ReviewFinding[] = (o.before ?? []).filter((f) => f.blocking);
   const usage: AgentUsage[] = [];
   const unread: string[] = [];
@@ -139,15 +140,15 @@ export async function readInParts(
   while (queue.length) {
     const only = queue.shift()!;
     if (o.signal.aborted) return ends(new NoVerdict('NERV stopped it', 0));
-    const said = await attempt(only ? { ...task, only } : task, share);
+    const said = await attempt(only ? { ...task, only: only.flat() } : task, share);
     if (said === true) continue;
     if (!said.over) return ends(said);
     const left = only ?? files;
     if (left.length > 1) {
       const half = Math.ceil(left.length / 2);
-      queue.unshift([...left.slice(0, half)], [...left.slice(half)]);
+      queue.unshift(left.slice(0, half), left.slice(half));
       split = true;
-    } else if (left.length === 1) unread.push(left[0]!);
+    } else if (left.length === 1) unread.push(...left.flat());
     else return ends(said);
   }
   if (unread.length) return ends(new NoVerdict(`not read: ${unread.join(', ')}`), true);
