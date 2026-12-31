@@ -13,7 +13,8 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { DUTIES, ROLES } from '../src/keeper-duties.ts';
+import { DUTIES, looksAt, ROLES } from '../src/keeper-duties.ts';
+import { KeeperStore } from '../src/keeper.ts';
 import { ruleId } from '../tools/check-rules.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
@@ -41,6 +42,8 @@ for (const [language, words] of /** @type {const} */ ([
       open: 'Open: 1',
       uncounted: 'Procedures not counted',
       unread: 'Not read',
+      keeper: ['Keeper found: 1', 'Keeper has not read all', 'test coverage is measured'],
+      finding: ['A built step waits for its look since 2026-12-01, more than 7 days: a step.', '28 Dec'],
       procedures: 'Not counted yet',
       ci: 'Green, ',
       age: '5 min ago',
@@ -90,6 +93,11 @@ for (const [language, words] of /** @type {const} */ ([
       open: 'Aperte: 1',
       uncounted: 'Procedure non contate',
       unread: 'Non letto',
+      keeper: ['Il custode ha trovato: 1', 'Il custode non ha letto tutto', 'la copertura dei test è misurata'],
+      finding: [
+        'Un passo costruito aspetta di essere guardato dal 2026-12-01, da più di 7 giorni: un passo.',
+        '28 dic',
+      ],
       procedures: 'Non ancora contate',
       ci: 'Verde, ',
       age: '5 min fa',
@@ -238,7 +246,29 @@ for (const [language, words] of /** @type {const} */ ([
       },
       duties: Object.fromEntries(DUTIES.filter((d) => d.look).map((d) => [d.id, ago(5)])),
     };
-    Object.assign(store, { roleTimes: async () => roleTimes });
+    // The keeper found a late look in Beta, and could not read one thing there; the others are as they should be.
+    const keepers = new KeeperStore(store.db);
+    const keep = (/** @type {string} */ project, /** @type {object} */ other = {}) =>
+      keepers.keep(
+        project,
+        { ...Object.fromEntries(looksAt(project).map((d) => [d.id, { found: [] }])), ...other },
+        new Date(),
+      );
+    for (const project of ['alpha', 'gamma']) keep(project);
+    keep('beta', {
+      'late-looks': {
+        found: [
+          {
+            subject: 'beta:F-001-T02',
+            what: 'A built step waits for its look since 2026-12-01, more than 7 days: beta:F-001-T02.',
+            clears: 'invented',
+            since: SINCE,
+          },
+        ],
+      },
+      coverage: { unread: 'invented' },
+    });
+    Object.assign(store, { roleTimes: async () => roleTimes, laneDb: () => store.db });
     const token = 'm'.repeat(32);
     const server = makeServer(store, token, {
       webRoot: root,
@@ -308,6 +338,12 @@ for (const [language, words] of /** @type {const} */ ([
             [JUDGED, words.kinds[2], CUT],
           ],
         );
+        const beta = await text(row('Beta'));
+        for (const part of words.keeper.slice(0, 2)) assert.ok(beta.includes(part), `${part} in "${beta}"`);
+        assert.ok(!alpha.includes(words.keeper[1]), alpha);
+        for (const part of words.finding)
+          assert.ok((await text(at('rm-findings'))).includes(part), `${part} in "${await text(at('rm-findings'))}"`);
+        assert.ok((await text(at('rm-keeper-unread'))).includes(words.keeper[2]), await text(at('rm-keeper-unread')));
         assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, open');
         await shot('desktop');
 
@@ -405,6 +441,7 @@ for (const [language, words] of /** @type {const} */ ([
         fixture.commit('alpha', files(checked));
         fixture.commit('beta', files(checked));
         fixture.commit('gamma', files(checked));
+        keep('beta');
         await evaluate(`${at('ws-refresh')}.querySelector('button').click()`);
         await until(
           `${at('rm-all')}?.textContent.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(words.good)}`,
