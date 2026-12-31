@@ -586,7 +586,7 @@ test('B-654: a folder lying in the home folder, and a searched folder itself, ar
   m.put('Desktop/b.txt');
   m.put('Library/c.txt');
   m.put('.ssh/key');
-  m.put('Desktop/node_modules/d.txt');
+  m.put('Downloads/node_modules/d.txt');
   const roots = dropRoots(m.folders, m.folders[0]!);
   const paths = async (name: string, child: string) => (await findDropped(folder(name, [child]), roots)).paths;
   assert.deepEqual(await paths('Projects', 'a.txt'), [join(m.home, 'Projects')]);

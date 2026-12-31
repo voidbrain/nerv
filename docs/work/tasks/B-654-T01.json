@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-654-T01",
+  "parent": "B-654",
+  "title": "A file or a folder dropped from Finder on a terminal pastes its path",
+  "goal": "A file or a folder dropped from Finder on a terminal pastes its path",
+  "status": "implemented",
+  "acceptance": [
+    "On a Mac Spotlight is asked first, then the folders are walked side by side with an equal share each; only the folders and rules of docs/decisions/web-terminals.md, section 5, count for both. The whole search ends within about 4 seconds",
+    "Desktop, Documents and Downloads are searched also when a cloud drive keeps them; nothing else under ~/Library opens. The pasted path is the short one, and no file is opened, so none is downloaded",
+    "A folder is told by its name and names in it, never their contents. Several matches, or a folder known only by its name, give the choice; files and folders paste together in their order",
+    "Test: test/terminal-drop.test.ts, 11 of its new tests failing before the repair and committed first; test/terminal-drop-macos.test.ts; test/terminal-drop.browser.mjs with a folder and a file dropped together, English and Italian",
+    "2026-12-31, tried read-only on the owner's Mac with a file of the Desktop, one of Downloads and a folder of the projects folder: all three found, one match each, in 0.13 to 0.34 seconds; before, the file of the Desktop was not found. Left: the owner's own drop on the running NERV"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/terminal-drop.ts",
+    "src/terminals.ts",
+    "src/terminal-routes.ts",
+    "web/src/terminal-dropped.ts",
+    "web/src/terminal-drop-words.ts",
+    "web/src/terminal-window.ts",
+    "test/terminal-drop.test.ts",
+    "test/terminal-drop-macos.test.ts",
+    "test/terminal-drop.browser.mjs",
+    "docs/decisions/web-terminals.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
