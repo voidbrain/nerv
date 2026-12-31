@@ -71,10 +71,9 @@ describe('F-185-T09 the batch brief', () => {
       /pull-requests\.md/,
       /docs\/agents\/<stack>\.md/,
       /docs\/work\/tasks\/<ID>\.json/,
-      /"Failing test first", makes two commits in this order: first a commit holding only the failing test/,
-      /Never one commit with test and source together/,
+      /"Failing test first", makes two commits: first only the failing test \(run it and see it fail\), then the fix, in the same step/,
+      /Never test and source in one commit/,
       /NERV sends back a "Failing test first" job whose commits do not/,
-      /The fix is part of the same step, never a later one/,
       /STYLE-GUIDE\.md/,
       /Bricks first/,
       /npm run check:fast/,
@@ -125,7 +124,7 @@ describe('F-185-T09 the batch brief', () => {
       /AGENTS\.md/,
       /docs\/work\/tasks\/<ID>\.json/,
       /when it asks the owner a question with no recorded answer/,
-      /makes two commits in this order/,
+      /makes two commits: first only the failing test/,
       /STYLE-GUIDE\.md/,
       /npm run check:fast/,
       /git ls-tree -r --name-only/,
@@ -165,8 +164,8 @@ describe('what a job is told about its record (F-185-T62)', () => {
   });
   // The night to 2026-12-31: five jobs put a good step aside because a reader has to approve it.
   it('does not let a job put a step aside for a reader who comes later, or for a detail left open', () => {
-    assert.match(text, /An approval by a reader is no such reason: NERV has your PR read later/);
-    assert.match(text, /open details: choose the smallest that fits and say what you chose/);
+    assert.match(text, /No reason: a reader's approval \(it comes later\)/);
+    assert.match(text, /an open detail \(take the smallest, say so\)/);
   });
   it('asks that a part is used before it counts as built, and says what an unfinished step gets', () => {
     assert.match(text, /A part lands with its first use/);
