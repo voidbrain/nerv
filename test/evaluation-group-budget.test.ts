@@ -45,6 +45,15 @@ test('evaluation report guard fails when a group durationMs passes 50% of groupT
     assert.equal(near.status, 0, near.stderr);
     assert.match(near.stderr, /^::warning::Group browser-workshop-b took 120 s, over 80% of its 150 s limit$/m);
     assert.doesNotMatch(near.stderr, /browser-workshop-a/);
+
+    // B-658-T02: one slow machine of GitHub (163 s for a group that takes 133) warns; past 200 s of its 300 a group fails.
+    const slow = checkReport('slow.json', 300_000, [{ id: 'browser-workshop-a', durationMs: 163_345 }]);
+    assert.equal(slow.status, 0, slow.stderr);
+    assert.match(slow.stderr, /^::warning::Group browser-workshop-a took 163 s: over 120 s is full, over 200 s fails$/m);
+    assert.equal(checkReport('last.json', 300_000, [{ id: 'browser-workshop-a', durationMs: 200_000 }]).status, 0);
+    const grown = checkReport('grown.json', 300_000, [{ id: 'browser-workshop-a', durationMs: 200_001 }]);
+    assert.notEqual(grown.status, 0);
+    assert.match(grown.stderr, /browser-workshop-a exceeded two thirds of its time budget \(200001ms > 200000ms\)/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
