@@ -384,6 +384,7 @@ export const underDialog = (html: string): string =>
             [marks]="marks()"
             [declined]="declinedNow()"
             [nodes]="nodes()"
+            [tokens]="reviewTokens()"
             (opened)="openArea.emit('')"
           />
           <h3 class="name">{{ t().smSolution }}</h3>
@@ -1531,7 +1532,6 @@ export class SummaryPanel {
       this.regranting.set(false);
     }
   }
-
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   private readonly session = inject(Session);
@@ -1558,7 +1558,7 @@ export class SummaryPanel {
   /** F-166-T36: the accepted findings' measures, one per run. */
   private readonly measures = signal<readonly FindingMeasure[]>([]);
   /** F-166-T21: the counted review jobs of this Mac's work-usage store, for the tokens measure. */
-  private readonly reviewTokens = signal<readonly ReviewJobTokens[]>([]);
+  protected readonly reviewTokens = signal<readonly ReviewJobTokens[]>([]);
   protected readonly markNote = signal('');
   /** F-166-T12, F-166-T36: how an accepted finding is measured at the next run. */
   protected readonly measureOptions = computed(() => {
