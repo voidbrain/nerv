@@ -119,7 +119,10 @@ function setup(
     timeZone: () => 'UTC',
     branchPrs: async () => [],
   });
-  queues.freeze(1, steps);
+  // A step that is implemented runs only to be checked.
+  const brief = 'verify and close (implemented): PR #7 merged';
+  const briefs = options.status === 'implemented' ? { briefs: Object.fromEntries(steps.map((s) => [s, brief])) } : {};
+  queues.freeze(1, steps, new Date(), briefs);
   return {
     store,
     jobs,
@@ -226,7 +229,7 @@ describe('B-640-T01 a job that ended with its step still open', () => {
     assert.match(h.step().note!, /tiny-date@1\.2\.3: npm could not resolve/);
   });
 
-  // F-185-T52: a step that is implemented and waits for a look is not waiting "to be marked done".
+  // F-185-T52: a step whose check ended with it still implemented waits for a look, not "to be marked done".
   for (const [language, said] of [
     ['en', /needs a look at the running NERV/],
     ['it', /serve uno sguardo a NERV in esecuzione/],
