@@ -60,6 +60,7 @@ function setup(policy: AutoUpdatePolicy = ALLOWED) {
       assert.deepEqual(before, BEFORE);
       return now.wrong;
     },
+    lacking: async () => ({ every: null, works: false }),
     policy: () => now.policy,
     timeZone: () => 'UTC',
     notify: (message, level) => void notices.push(`${level}: ${message}`),
