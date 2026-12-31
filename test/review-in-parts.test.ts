@@ -48,6 +48,22 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.row(1)!.tokens, 1000 * w.tasks.length);
   });
 
+  it('the last look at the joins may use what any reading may: three large reviews failed with a fifth of it', async () => {
+    const w = world([job(1, { files: many })], {
+      runTokens: 5000,
+      read: async (_p, task, o) => {
+        w.tasks.push(task);
+        // As measured on 2026-12-31: every part was read, and the joins alone took more than a fifth.
+        const used = task.joins ? 1500 : 1000;
+        if (used > o.tokens!) throw new NoVerdict('it needs more than its share', used, [], true, true);
+        return { verdict: 'APPROVE', findings: [], tokens: used, usage: [] };
+      },
+    });
+    await w.look();
+    assert.equal(w.row(1)!.note, null);
+    assert.equal(w.row(1)!.state, 'approved');
+  });
+
   it('a part that asks for changes ends the review with the findings of the parts, the last look at the joins included', async () => {
     let n = 0;
     const w = world([job(1, { files: many })], {
