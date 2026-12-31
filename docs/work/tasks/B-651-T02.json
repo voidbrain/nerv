@@ -35,7 +35,12 @@
     "baselineAgentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3327,
+      "note": "built; a real phone and two real bases are still to be seen"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
