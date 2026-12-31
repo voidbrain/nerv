@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { LandingRounds } from '../src/landing-rounds.ts';
+import { MachineKeeper } from '../src/machine-keeper.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
@@ -175,6 +176,51 @@ test('QueueSupervisor pass: a queue that fails does not stop the queues after it
     );
     assert.ok(asked >= 2, 'the second queue was reached');
     assert.match(health[0]!.wait ?? '', /cannot be read/, 'the broken queue is named with what failed');
+  } finally {
+    store.close();
+  }
+});
+
+test('MachineKeeper round: a base whose word cannot be read does not stop the bases after it, and is named', async () => {
+  const store = new Store(':memory:');
+  try {
+    const at = (minute: number) => new Date(Date.UTC(2030, 2, 10, 12, minute));
+    let now = at(5);
+    const said = (usage: object) => ({ usage, receivedAt: now.toISOString() }) as never;
+    const good = {
+      cpu: { load: [1, 1, 1], cores: [{}, {}] },
+      disks: [{ mount: '/', availableBytes: 100 * 1024 ** 3 }],
+    };
+    const keeper = new MachineKeeper(
+      store.db,
+      {
+        here: 'base-1',
+        minFreeGB: 20,
+        sample: async () => ({ load: 1, cores: 2, free: 100 * 1024 ** 3 }),
+        programs: async () => [],
+        others: async () => [
+          { id: 'base-2', heard: said({}) },
+          { id: 'base-3', heard: said(good) },
+        ],
+        folders: () => [],
+        copies: () => null,
+        drills: () => [],
+        drill: async () => undefined,
+        drillDays: () => 7,
+      },
+      () => 'UTC',
+    );
+    for (const minute of [5, 10, 15]) {
+      now = at(minute);
+      store.watchPoll(now);
+      await keeper.tick(now);
+    }
+    const disk = Object.fromEntries(
+      keeper.view(now).map((b) => [b.base, b.looks.find((l) => l.kind === 'machine-disk')!]),
+    );
+    assert.deepEqual(Object.keys(disk).sort(), ['base-1', 'base-2', 'base-3']);
+    assert.match(disk['base-2']!.why ?? '', /^Not read: /, 'the broken one is named with why');
+    assert.equal(disk['base-3']!.state, 'ok', 'the one after it is read');
   } finally {
     store.close();
   }
