@@ -645,19 +645,7 @@
       "by": "judgement",
       "who": "the models reviewer"
     },
-    "c7e51af5": {
-      "by": "text",
-      "why": "says where the rules stand"
-    },
-    "02dac1b4": {
-      "by": "text",
-      "why": "says where the rules stand"
-    },
     "a2fd542a": {
-      "by": "judgement",
-      "who": "the pull request reviewer"
-    },
-    "b9cc360d": {
       "by": "judgement",
       "who": "the pull request reviewer"
     },
@@ -673,20 +661,34 @@
       "by": "judgement",
       "who": "the pull request reviewer"
     },
-    "27922ecf": {
-      "rule": "- NERV's routes stand in `web/src/app.ts`, which `check:rules` does not read: `t",
-      "by": "check",
-      "check": "test/page-check-settings.test.mjs"
-    },
-    "88380c10": {
-      "rule": "The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules`",
-      "by": "check",
-      "check": "test/page-check-settings.test.mjs"
-    },
     "2161e7b4": {
       "rule": "- One axe pass per main route in the browser suite, with `tools/axe-routes.mjs`",
       "by": "check",
       "check": "test/page-check-settings.test.mjs"
+    },
+    "d0b175b0": {
+      "rule": "- NERV's routes stand in `web/src/app.ts`, which `check:rules` does not read: `t",
+      "by": "check",
+      "check": "test/page-check-settings.test.mjs"
+    },
+    "fbe08f56": {
+      "rule": "The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules`",
+      "by": "check",
+      "check": "test/page-check-settings.test.mjs"
+    },
+    "1e2fe08b": {
+      "by": "open",
+      "step": "F-191-T28",
+      "why": "no browser test runs tools/page-check.mjs yet"
+    },
+    "dbe91d7e": {
+      "by": "text",
+      "why": "says where the rules stand"
+    },
+    "e98eff59": {
+      "by": "judgement",
+      "who": "the pull request reviewer"
     }
-  }
+  },
+  "openProcedures": 1
 }

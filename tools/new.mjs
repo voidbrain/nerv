@@ -16,6 +16,7 @@ import {
   taskCatalog,
   localDate,
 } from './work-items.mjs';
+import { jobFolder } from './job-folder.mjs';
 import { AUDIT_AREAS } from './check-audits.mjs';
 import { load, neighbours, NEIGHBOURS, showExisting } from './overlap.mjs';
 
@@ -1042,9 +1043,8 @@ export function release(root, args, date = today(), time = utcTime()) {
   }
 }
 
-// A night run script (F-119-T10): wait for the start, keep the machine awake until the deadline, stop what an earlier
-// run left, a fresh worktree from origin/main, each stage only when it can end before the deadline, all into one log.
-// Printed: save it outside the session's scratch space and start it in a terminal that outlives the session.
+// A night run script (F-119-T10): wait for the start, stay awake until the deadline, stop what an earlier run left, a
+// fresh worktree from origin/main, each stage only when it can end in time, one log. Save it outside the scratch space.
 const sh = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 const CLOCK = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 export function checkNight(text) {
@@ -1095,8 +1095,8 @@ export function night(args) {
     '# Cleanup',
     `{ ${one(o, 'cleanup').trim()}; } >> "$LOG" 2>&1`,
     `REPO=${sh(one(o, 'repo'))}`,
-    `WORK="$REPO.worktrees/night-${name}-$(date +%Y%m%d-%H%M)"`,
-    'test ! -e "$WORK" && git -C "$REPO" fetch -q origin && git -C "$REPO" worktree add -q --detach "$WORK" origin/main && cd "$WORK" || {',
+    `WORK="${jobFolder(one(o, 'repo')).replace(/(["$`\\])/g, '\\$1')}/night-${name}-$(date +%Y%m%d-%H%M)"`,
+    'mkdir -p "$(dirname "$WORK")" && test ! -e "$WORK" && git -C "$REPO" fetch -q origin && git -C "$REPO" worktree add -q --detach "$WORK" origin/main && cd "$WORK" || {',
     '  log "stop: no fresh worktree at $WORK"',
     '  exit 1',
     '}',

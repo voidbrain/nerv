@@ -8,6 +8,8 @@ import type { ActivityState, LiveIndexHealthView } from './workshop-health.ts';
 export const BEHIND = ['open', 'none', 'check', 'judgement', 'text'] as const;
 export type Behind = (typeof BEHIND)[number];
 export type BehindCounts = Record<Behind, number>;
+/** `away`: the harness answers with a tool this project does not have, so nothing checks the instruction here. */
+export type ProcedureCounts = BehindCounts & { away?: number };
 
 export interface RuleLine {
   id: string;
@@ -33,7 +35,7 @@ export type ProjectRules = {
       counts: BehindCounts;
       rules: RuleLine[];
       /** The procedure pages by what stands behind each; null while the project's answers do not name them. */
-      procedures: BehindCounts | null;
+      procedures: ProcedureCounts | null;
     }
 );
 

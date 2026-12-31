@@ -16,6 +16,7 @@ import {
   BEHIND,
   type Behind,
   type BehindCounts,
+  type ProcedureCounts,
   type ProjectRules,
   type RuleLine,
   type RulesMapView,
@@ -97,7 +98,7 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
   // The pages the harness's tool reads, in a folder of their own: a bare clone has no files.
   const root = await mkdtemp(join(tmpdir(), 'nerv-rules-'));
   let list: ReturnType<typeof enforced>['list'];
-  let procedures: BehindCounts | null = null;
+  let procedures: ProcedureCounts | null = null;
   try {
     const wanted = paths.filter(
       (p) => pages.includes(p) || p === agents || p.startsWith('docs/agents/areas') || p === OWN || p === SHARED,
@@ -117,7 +118,12 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
         if (tool && paths.includes(tool) && (await show(tool)).includes(p)) continue;
         lasting.push(p);
       }
-      procedures = count(procedureAnswers(root, lasting).list.map((l) => here(l.id, l.entry)));
+      // The folder here has the pages alone: whether a check's tool is in the project, its commit says.
+      const { list: said } = procedureAnswers(root, lasting, { has: (tool) => paths.includes(tool) });
+      // An answer whose tool is not there is no check; a step that `notRunning` names says more than that.
+      const away = said.filter((l) => l.away && !Object.hasOwn(waits, l.id));
+      procedures = count(said.filter((l) => !away.includes(l)).map((l) => here(l.id, l.entry)));
+      if (away.length) procedures.away = away.length;
     }
   } finally {
     await rm(root, { recursive: true, force: true });

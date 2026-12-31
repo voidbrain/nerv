@@ -1,7 +1,7 @@
 // F-173-T26: what the procedure pages ask and a script can see. Copied from the project harness `core/tools/`;
 // check-rules.mjs runs it, so CI needs no step of its own. The rules are in instruction-pages.mjs (reports, documents,
-// workflows) and instruction-records.mjs (records and steps). Offline: it reads the files and one comparison with the
-// default branch. A rule is one of two kinds:
+// workflows), instruction-records.mjs (records and steps), instruction-code.mjs (code) and instruction-tests.mjs (tests).
+// Offline: it reads the files and one comparison with the default branch. A rule is one of two kinds:
 //   change   refuses what this branch does: nothing that was there before is judged
 //   counted  what stands today is in docs/instruction-counts.json ({ "<rule>": { "<file>": n } }). No file's count goes
 //            up; one that went down is a warning, so finishing work never needs that list
@@ -10,8 +10,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CODE } from './instruction-code.mjs';
 import { PAGES } from './instruction-pages.mjs';
 import { RECORDS } from './instruction-records.mjs';
+import { TESTS } from './instruction-tests.mjs';
 import { baseOf } from './tighter.mjs';
 
 export const COUNTS = 'docs/instruction-counts.json';
@@ -19,7 +21,7 @@ export const COUNTS = 'docs/instruction-counts.json';
 const stack = ['./instruction-angular.mjs', '../../angular/tools/instruction-angular.mjs'].find((f) =>
   existsSync(fileURLToPath(new URL(f, import.meta.url))),
 );
-export const RULES = [...PAGES, ...RECORDS, ...(stack ? (await import(stack)).ANGULAR : [])];
+export const RULES = [...PAGES, ...RECORDS, ...CODE, ...TESTS, ...(stack ? (await import(stack)).ANGULAR : [])];
 const parse = (text) => {
   try {
     return JSON.parse(text);
@@ -189,6 +191,17 @@ export function settle(root, counts, says, onMain, { write = false, warn = () =>
     writeFileSync(path, `${JSON.stringify(sorted(listed), null, 2)}\n`);
   }
   return problems;
+}
+
+/** The instructions whose rule looks at nothing in this project yet, each with why. */
+export function idleRules(root, stamp) {
+  const here = project(root, stamp);
+  return new Map(
+    RULES.filter((r) => r.idle).flatMap(({ asks, idle }) => {
+      const why = idle(here);
+      return why ? asks.map((id) => [id, why]) : [];
+    }),
+  );
 }
 
 /** All of it for one project: what check:rules refuses; `warn` gets what it only says. */
