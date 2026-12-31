@@ -53,6 +53,7 @@ import { validatePictureDays } from './chat-pictures.ts';
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 import { validateCodingPilots } from './coding-pilots.ts';
 import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
+import { validateOutsideProjects, type OutsideProjects } from './outside-projects.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
 export interface Config extends QueueLimits, Switches {
   port: number;
@@ -112,6 +113,8 @@ export interface Config extends QueueLimits, Switches {
   chatPictureDays?: number; // F-142-T03: how long a picture given to Misato is kept (default 7)
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
+  /** F-256-T24: the repositories and settings that belong to no project on purpose. */
+  outsideProjects?: OutsideProjects;
 }
 function validatePanel(value: unknown, taken: number[]): { port: number } {
   const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -169,6 +172,7 @@ const SETTINGS: Record<keyof Config, true> = {
   ...SWITCH_SETTINGS,
   queueRunner: true,
   chatPictureDays: true,
+  outsideProjects: true,
 };
 export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
@@ -278,6 +282,7 @@ export function readConfig(home: string): Config {
   if ('chatPictureDays' in raw) config.chatPictureDays = validatePictureDays(raw.chatPictureDays);
   Object.assign(config, validateSwitches(raw as Record<string, unknown>));
   if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
+  if ('outsideProjects' in raw) config.outsideProjects = validateOutsideProjects(raw.outsideProjects);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;
     if (
