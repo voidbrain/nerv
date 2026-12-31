@@ -47,6 +47,10 @@
     {
       "pr": 3115,
       "note": "nerv-mosaico in the Rules section"
+    },
+    {
+      "pr": 3272,
+      "note": "opened by NERV from coding/f-256-t14-bd90ab69"
     }
   ],
   "id": "F-256-T14",
@@ -68,7 +72,19 @@
   "dependsOn": [
     "F-256-T12"
   ],
-  "resources": ["src/rules-view.ts", "src/rules-map.ts", "src/server-routes-live-index.ts", "src/runtime.ts", "web/src/rules-map.ts", "web/src/rules-words.ts", "test/rules-map.test.ts", "test/workshop-summary-rules.browser.mjs", "docs/style-guide/entries/nerv-rules-map.md", "docs/work/records/F-256.md", "generated:backlog-views"],
+  "resources": [
+    "src/rules-view.ts",
+    "src/rules-map.ts",
+    "src/server-routes-live-index.ts",
+    "src/runtime.ts",
+    "web/src/rules-map.ts",
+    "web/src/rules-words.ts",
+    "test/rules-map.test.ts",
+    "test/workshop-summary-rules.browser.mjs",
+    "docs/style-guide/entries/nerv-rules-map.md",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
   "capabilities": [
     "typescript",
     "regression-design"
