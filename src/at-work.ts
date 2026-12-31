@@ -219,3 +219,11 @@ export function placesView(db: DatabaseSync, limits: RepairLimits = {}, now = ne
     day: repairDay(db, limits, now),
   };
 }
+
+/** F-256-T78: the steps a queue's batch holds and has not ended. */
+export const queuedSteps = (db: DatabaseSync): Set<string> =>
+  new Set(
+    has(db, 'queue_steps')
+      ? (db.prepare("SELECT step FROM queue_steps WHERE state='open'").all() as { step: string }[]).map((r) => r.step)
+      : [],
+  );

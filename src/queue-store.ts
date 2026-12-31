@@ -30,7 +30,7 @@ import { QueueGrants } from './queue-grants.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { doneByQueue, lateDue, restsFree } from './queue-rest.ts';
-import { toVerify } from './step-state.ts';
+import { queueCanLook, toVerify } from './step-state.ts';
 import { batchTier } from './step-tier.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
 
@@ -899,7 +899,7 @@ export class QueueStore {
    * F-252-T01: the next steps to verify and close: implemented steps whose work merged (`shipped`), those other work
    * waits on first (F-240-T03), then in Workshop order, up to a batch; none a queue holds open, none frozen to verify
    * before (its records-only PR may still be open, or its job left it for the owner), none an open PR names, no night
-   * draft, and none only the owner can check (an owner step or a night run).
+   * draft, and none only the owner can check (his step, one that waits for his answer, or a night run).
    */
   private verifyPlan(
     nodes: readonly WorkGraphNode[],
@@ -929,9 +929,7 @@ export class QueueStore {
           !taken.has(n.id) &&
           !openPrs.has(n.id) &&
           !n.prs.some((p) => p.state?.toLowerCase() === 'open') &&
-          !isOwnersStep(n) &&
-          n.block?.kind !== 'owner' && // F-256-T78: its look waits for an answer of the owner
-          n.category !== 'night-run',
+          queueCanLook(n),
       )
       .sort(
         (a, b) =>

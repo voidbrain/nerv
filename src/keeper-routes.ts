@@ -70,7 +70,7 @@ export const ROUTES: Record<FindingKind, Route> = {
   'late-looks': {
     each: true,
     brief:
-      'Look at the step as its acceptance says, with the evidence in its record: close it, or open it again with what is missing. If only the owner can look, say that in its record and stop.',
+      'Look at the step as its acceptance says, with the evidence in its record: close it, or open it again with what is missing. When only the owner can look, give that look a step of his and let this one depend on it.',
   },
   'idle-prs': {
     evidence: true,

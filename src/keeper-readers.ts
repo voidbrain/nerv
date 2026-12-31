@@ -22,7 +22,7 @@ import {
 } from './keeper.ts';
 import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
-import { updaterHas } from './at-work.ts';
+import { queuedSteps, updaterHas } from './at-work.ts';
 import { serviceReading } from './keeper-service.ts';
 import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
@@ -38,7 +38,7 @@ import { LandingRounds } from './landing-rounds.ts';
 import { mainRuns, startAgain } from './main-runs.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 import type { LiveIndexGraphView } from './live-index.ts';
-import { lateLooks } from './late-looks.ts';
+import { lateLookReading } from './late-looks.ts';
 import { sideBranchReading } from './side-branches.ts';
 import { whyFailed } from './why-failed.ts';
 
@@ -321,9 +321,7 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
         'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
         'late-looks': old
           ? { unread: old }
-          : graph.state === 'ready'
-            ? lateLooks(graph.graph.nodes, project, now())
-            : { unread: 'The step graph was not read.' },
+          : lateLookReading(graph, project, now(), sources.db ? queuedSteps(sources.db()) : new Set()),
         ...(looksAt(project).some((d) => d.id === 'service-behind')
           ? {
               'service-behind': old

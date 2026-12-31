@@ -2,24 +2,26 @@
 // project keeper, one for each such step. Invented data.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { WorkGraphNode } from '../src/live-index.ts';
 import { inItalian } from '../src/notice-italian.ts';
 import { LOOK_DAYS, lateLooks } from '../src/late-looks.ts';
 
 const now = new Date('2030-01-20T10:00:00Z');
-const step = (n: number, implementedOn: string | null, extra: Record<string, unknown> = {}) => ({
-  id: `alpha:B-001-T0${n}`,
-  repo: 'alpha',
-  kind: 'step' as const,
-  title: `Invented step ${n}`,
-  state: 'available' as const,
-  claim: null,
-  prs: [],
-  block: null,
-  category: 'code' as const,
-  status: 'implemented',
-  implementedOn,
-  ...extra,
-});
+const step = (n: number, implementedOn: string | null, extra: Record<string, unknown> = {}) =>
+  ({
+    id: `alpha:B-001-T0${n}`,
+    repo: 'alpha',
+    kind: 'step',
+    title: `Invented step ${n}`,
+    state: 'available',
+    claim: null,
+    prs: [],
+    block: null,
+    category: 'code',
+    status: 'implemented',
+    implementedOn,
+    ...extra,
+  }) as unknown as WorkGraphNode;
 
 describe('F-256-T78 late looks', () => {
   it('has seven days', () => assert.equal(LOOK_DAYS, 7));
