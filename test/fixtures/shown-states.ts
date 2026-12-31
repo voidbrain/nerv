@@ -4,7 +4,15 @@
 
 export const TODAY = '2026-12-23';
 
-const node = (id, extra) => ({
+export interface ShownState {
+  nodes: Record<string, unknown>[];
+  /** The ids of the owner's steps that can be done today. */
+  yourTurn: string[];
+  /** The owner's hours of those steps. */
+  hours: number;
+}
+
+const node = (id: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: `alpha:${id}`,
   repo: 'alpha',
   stepId: id,
@@ -21,8 +29,7 @@ const node = (id, extra) => ({
   ...extra,
 });
 
-/** name -> { nodes, yourTurn: ids of the owner's steps that can be done today, hours: the owner's hours of those }. */
-export const STATES = {
+export const STATES: Record<string, ShownState> = {
   'two owner steps ready': {
     nodes: [node('F-001-T01'), node('F-001-T02', { ownerKind: 'decision', ownerHours: 0.5 })],
     yourTurn: ['alpha:F-001-T01', 'alpha:F-001-T02'],

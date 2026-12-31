@@ -12,7 +12,7 @@
   ],
   "dependsOn": [],
   "resources": [
-    "test/fixtures/shown-states.mjs",
+    "test/fixtures/shown-states.ts",
     "test/shown-states.test.ts",
     "test/shown-states.browser.mjs"
   ],
@@ -29,10 +29,11 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Split 2026-12-30 from F-256-T53 (10 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2.5
+    "estimate": "1.5 h left",
+    "basis": "Split 2026-12-30 from F-256-T53 (10 h); 2026-12-31 your turn, steps and hours done for two pages. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5,
+    "baselineAgentHours": 2.5
   },
   "prs": [],
   "areas": [

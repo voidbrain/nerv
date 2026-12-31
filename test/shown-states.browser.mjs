@@ -1,6 +1,6 @@
 // @ts-check
 // F-256-T69: invented states put through the page (run `npm run build` first). The fake coordinator index serves each
-// state of test/fixtures/shown-states.mjs in turn; the Workshop's Your turn tab must say what the data say: its number
+// state of test/fixtures/shown-states.ts in turn; the Workshop's Your turn tab must say what the data say: its number
 // is the owner's steps that can be done today, and its list shows those steps and no available step that waits for a
 // later day. CI runs it for each pull request that touches these pages or their data. Neutral invented data.
 import { test } from 'node:test';
@@ -15,7 +15,7 @@ import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndex, readLiveIndexGraph } from '../src/runtime-tools.ts';
 import { browser } from './fixtures/browser.mjs';
-import { STATES } from './fixtures/shown-states.mjs';
+import { STATES } from './fixtures/shown-states.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
 const TOOLS = [
@@ -102,8 +102,8 @@ test('every invented state is shown as the data say on the Your turn tab', { tim
         await evaluate(`${tab}.click()`);
         const view = await evaluate(`document.querySelector('nerv-live-index-card').innerText`);
         for (const n of state.nodes) {
-          const shown = view.includes(n.title);
-          if (state.yourTurn.includes(n.id))
+          const shown = view.includes(String(n.title));
+          if (state.yourTurn.includes(String(n.id)))
             assert.ok(shown, `${name}: ${n.title} is the owner's turn and must be on the tab`);
           else if (n.state === 'available' && n.notBefore)
             assert.ok(!shown, `${name}: ${n.title} waits for its day and must not be on the tab`);
