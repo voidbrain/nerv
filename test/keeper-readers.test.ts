@@ -423,7 +423,17 @@ test('F-256-T78: the keeper reads a late look from the step graph, and a project
   const alpha = { repo: 'alpha', harnessVersion: '3.1.0', lastAudit: null, reviews: [], readAt: at };
   let unknown: { repo: string; reason: string }[] = [];
   const late = { id: 'alpha:B-001-T01', repo: 'alpha', kind: 'step', state: 'available', status: 'implemented' };
-  const nodes = [{ ...late, implementedOn: '2030-03-01', block: null, claim: null, prs: [], dependsOn: [] }];
+  const nodes = [
+    {
+      ...late,
+      title: 'An invented step',
+      implementedOn: '2030-03-01',
+      block: null,
+      claim: null,
+      prs: [],
+      dependsOn: [],
+    },
+  ];
   const graph = { nodes, edges: [], problems: [] } as unknown as WorkGraphData;
   const readers = keeperReaders({
     index: {
@@ -441,10 +451,10 @@ test('F-256-T78: the keeper reads a late look from the step graph, and a project
     await readers.projects();
     return (await readers.look('alpha', { night: false }))['late-looks'];
   };
-  assert.deepEqual(
-    found(await look()).map((f) => f.subject),
-    ['alpha:B-001-T01'],
-  );
+  const [first, ...others] = found(await look());
+  assert.equal(first?.subject, 'alpha:B-001-T01');
+  assert.match(first.what, /"An invented step"/);
+  assert.deepEqual(others, []);
   unknown = [{ repo: 'alpha', reason: 'invented' }];
   assert.ok(unread(await look()));
 });
