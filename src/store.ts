@@ -525,6 +525,7 @@ export class Store {
     notice?: CodingJobNotice,
     level: NoticeLevel | undefined = notice && codingNoticeLevel(notice),
   ): void {
+    if (notice?.usedUsd !== undefined) level = codingNoticeLevel(notice); // B-582: no card hides what a job used
     transaction(this.db, () => {
       const id = randomUUID();
       this.db

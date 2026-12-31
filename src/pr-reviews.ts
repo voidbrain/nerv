@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS pr_reviews(
   state TEXT NOT NULL CHECK(state IN ('waiting','running','approved','changes','failed','gone')),
   tries INTEGER NOT NULL DEFAULT 0, asked TEXT NOT NULL, started TEXT, ended TEXT, note TEXT,
   tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT, partly INTEGER NOT NULL DEFAULT 0,
+  large INTEGER NOT NULL DEFAULT 0,
   UNIQUE(repo, pr, head, base))`;
 /** Every run of a reader with its tokens: its whole share while it runs, and what it used once that is known. */
 const RUNS = `
@@ -135,6 +136,8 @@ export class PrReviews {
     const columns = db.prepare('PRAGMA table_info(pr_reviews)').all();
     if (!columns.some((c) => c.name === 'partly'))
       db.exec('ALTER TABLE pr_reviews ADD COLUMN partly INTEGER NOT NULL DEFAULT 0');
+    if (!columns.some((c) => c.name === 'large'))
+      db.exec('ALTER TABLE pr_reviews ADD COLUMN large INTEGER NOT NULL DEFAULT 0');
   }
 
   private read(where: string, ...values: (string | number)[]): ReviewRow[] {
@@ -371,6 +374,11 @@ export class PrReviews {
       Number(this.db.prepare('UPDATE pr_reviews SET told=? WHERE id=? AND told IS NOT ?').run(what, id, what).changes) >
       0
     );
+  }
+
+  /** A review of many tokens is told, once; true when it was not yet. */
+  tellsLarge(id: number): boolean {
+    return Number(this.db.prepare('UPDATE pr_reviews SET large=1 WHERE id=? AND large=0').run(id).changes) > 0;
   }
 
   /**

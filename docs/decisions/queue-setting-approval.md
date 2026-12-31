@@ -72,7 +72,9 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 - A step's own runner, which an agent writes in the task file, does not choose the runner: the queue's does.
 - Queues saved before the change, a restored copy and a new main base wait for one Save. The page says what to press.
 - Two use limits per claude job, for two kinds of money. On the subscription: `claudeJobUsd`, 6 dollars when none is set,
-  at list price, which nobody pays; a job that used more than 3 is told and goes on. On paid API credit:
+  at list price: nobody pays them while paid extra use is switched off in the Claude account; when it is on, a job that
+  passes the plan's own limit can cost real money, up to this limit. A job that used more than 3 is told and goes on. A
+  queue saved before takes the limit of today, without a new Save. On paid API credit:
   `apiCredit.jobUsd`, 1 dollar when none is set. The owner on 2026-12-31, "worth alert without blocking?" and "yes, build
   both limits": with one limit of 3 dollars for both, 17 subscription jobs were stopped in two weeks, most of them with
   their work written (F-268-T16; F-268-T02 has the measured use, B-582 what happens at the limit).

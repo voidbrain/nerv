@@ -3,12 +3,13 @@
   "id": "F-268-T16",
   "parent": "F-268",
   "title": "A claude job on the subscription is told above 3 dollars and stops at 6",
-  "goal": "A job is not stopped shortly before its end for dollars nobody pays",
+  "goal": "A job on the subscription is not stopped shortly before its end",
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-31: \"worth alert without blocking?\", \"check if we waste on other limits blocks\", \"yes, build both limits\". Measured from NERV's own list of runs, 17 to 31 December: the limit of 3 dollars stopped 17 claude jobs after 50 million tokens; 13 of their steps are still open, and at least 12 branches hold work that no job goes on from by itself",
     "The subscription has its own setting, `claudeJobUsd`, 6 dollars when none is set. `apiCredit.jobUsd` holds only for jobs on paid API credit, and is unchanged",
     "A claude job that used more than 3 dollars goes on; its notice says what it used and comes at once, not only in the digest. NERV knows the cost only when the job ends, so the word comes then and not during the job",
+    "After a reading, failing tests first: a pull request card that waits does not hide the notice, and a job that went on after its usage limit is told with what claude reports for all its runs, not more",
     "Failing tests first: test/claude-job-limits.test.ts, test/coding-job-notice.test.ts, test/b614-job-limit-resume.test.ts (its limits moved to the new setting; what is left is counted from 6). Left: CI"
   ],
   "dependsOn": [],
@@ -22,15 +23,6 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
-  "history": [
-    {
-      "date": "2026-12-23",
-      "text": "Landed in a merge train",
-      "pr": 2511,
-      "train": 2535,
-      "commit": "5e90c8729ffebc104468066f2accdd4f643a7e45"
-    }
-  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],

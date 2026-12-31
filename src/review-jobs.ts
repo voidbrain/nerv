@@ -571,8 +571,8 @@ export class ReviewJobs {
     const now = reviews.of(row.repo, row.pr).find((r) => r.id === row.id)!;
     await this.deps.spent?.(now, usage, said ? 'done' : 'failed');
     if (this.stopped) return;
-    // `row` is as it was before this try: told once, by the try that passed it.
-    if (row.tokens <= REVIEW_LARGE_TOKENS && now.tokens > REVIEW_LARGE_TOKENS)
+    // One that failed says so by itself.
+    if (now.state !== 'failed' && now.tokens > REVIEW_LARGE_TOKENS && reviews.tellsLarge(now.id))
       this.deps.notify(largeNotice(now, this.deps.language()), 'important');
     if (said) await this.showOne(now);
     else if (now.state === 'failed') this.tell();

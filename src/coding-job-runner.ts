@@ -721,7 +721,8 @@ export class CodingJobs {
     };
     // B-450: what the job came to, as data beside its inbox line (Telegram shows it by outcome).
     const notice = (outcome: CodingJobOutcome, text: string, prUrl?: string): CodingJobNotice => {
-      const usedUsd = input.agent === 'claude' ? (input.spentUsd ?? 0) + (summary.spend?.costUsd ?? 0) : 0;
+      // What claude reports for a job that went on holds its earlier runs (B-614).
+      const usedUsd = input.agent === 'claude' ? (summary.spend?.costUsd ?? 0) : 0;
       return {
         outcome,
         jobId: runId,

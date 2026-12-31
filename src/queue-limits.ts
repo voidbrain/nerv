@@ -8,7 +8,7 @@ export interface QueueLimits {
   codingAddOnlyFiles?: string[];
   /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
   queueWaitingChecksLimit?: number;
-  /** B-582: the most a claude job on the subscription may use, in dollars at list price; nobody pays them (default 6). */
+  /** B-582: the most a claude job on the subscription may use, in dollars at list price: not paid while extra use is off there (default 6). */
   claudeJobUsd?: number;
 }
 /** B-582 (owner 2026-12-31): with 3 dollars, 17 jobs were stopped with most of their work written. */
