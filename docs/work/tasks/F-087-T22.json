@@ -18,8 +18,10 @@
   "resources": [
     "src/print-job.ts",
     "src/printer-lan.ts",
-    "web/src/**",
-    "test/**"
+    "web/src/print-page.ts",
+    "web/src/print-words.ts",
+    "test/printer-start-card.test.ts",
+    "test/print-page.browser.mjs"
   ],
   "capabilities": [
     "typescript",
