@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1276,
+  "total": 1268,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -149,10 +149,9 @@
       "tokens": 28
     },
     "web/src/fastest-order-panel.ts": {
-      "button": 3,
-      "copy": 5,
+      "copy": 4,
       "input": 1,
-      "look": 7,
+      "look": 3,
       "option": 3,
       "select": 1,
       "tokens": 1

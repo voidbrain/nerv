@@ -7,7 +7,7 @@ import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import { ageCell } from './age-cell.ts';
 import { Language } from './language.ts';
-import { RULES_WORDS } from './rules-words.ts';
+import { proceduresText, RULES_WORDS } from './rules-words.ts';
 import { SECTION_STYLES } from './section-styles.ts';
 import { Session } from './session.ts';
 
@@ -188,10 +188,7 @@ export class RulesMap {
     if ('unread' in p) return '–';
     const c = p.procedures;
     if (!c) return this.w().proceduresNone;
-    return this.w()
-      .procedureCounts.replace('{check}', String(c.check))
-      .replace('{judgement}', String(c.judgement))
-      .replace('{open}', String(c.open + c.none));
+    return proceduresText(this.w(), c);
   }
 
   private ciCell({ ci }: ProjectRules): TableCell {

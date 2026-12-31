@@ -11,6 +11,7 @@ import { ruleId } from '../tools/check-rules.mjs';
 import { instructionId } from '../tools/procedures.mjs';
 import { readRulesMap } from '../src/rules-map.ts';
 import { notGreen, plainRule, type ProjectRules } from '../src/rules-view.ts';
+import { proceduresText, RULES_WORDS } from '../web/src/rules-words.ts';
 import type { LiveIndexHealthView } from '../src/workshop-health.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -160,6 +161,44 @@ describe('the rules map', () => {
     assert.deepEqual(notGreen(p, NOW), ['open']);
   });
 
+  it('never counts as checked an instruction whose check the project does not have: it is said apart', async () => {
+    const [WIPE, DIM] = ['- Wipe each lamp on Monday.', '- Dim the hall at night.'];
+    const answered = {
+      ...shared,
+      procedures: {
+        [instructionId(WIPE)]: { by: 'check', check: 'tools/lamps.mjs' },
+        [instructionId(DIM)]: { by: 'check', check: 'tools/hall.mjs' },
+      },
+    };
+    const pages = {
+      ...files(answers, answered),
+      'docs/agents/plan.md': `${WIPE}\n${DIM}\n`,
+      'tools/lamps.mjs': '// looks at the lamps\n',
+    };
+    fixture.commit('alpha', pages);
+    const [p] = await read(health('alpha'));
+    assert.ok(p && 'rules' in p);
+    assert.deepEqual(p.procedures, { check: 1, judgement: 0, open: 0, text: 0, none: 0, away: 1 });
+    const words = [RULES_WORDS.en, RULES_WORDS.it].map((w) => proceduresText(w, p.procedures!));
+    assert.deepEqual(words, [
+      '1 checked, 0 judged, 0 open, 1 with a tool this project does not have',
+      '1 controllate, 0 giudicate, 0 aperte, 1 con uno strumento che questo progetto non ha',
+    ]);
+    fixture.commit('alpha', { ...pages, 'tools/hall.mjs': '// looks at the hall\n' });
+    const [q] = await read(health('alpha'));
+    assert.ok(q && 'rules' in q);
+    assert.deepEqual(q.procedures, { check: 2, judgement: 0, open: 0, text: 0, none: 0 });
+    assert.equal(proceduresText(RULES_WORDS.en, q.procedures!), '2 checked, 0 judged, 0 open');
+    // a step named for it says more than the missing tool
+    fixture.commit('alpha', {
+      ...pages,
+      'docs/rules-enforced.json': JSON.stringify({ ...answers, notRunning: { [instructionId(DIM)]: 'F-001-T03' } }),
+    });
+    const [r] = await read(health('alpha'));
+    assert.ok(r && 'rules' in r);
+    assert.deepEqual(r.procedures, { check: 1, judgement: 0, open: 1, text: 0, none: 0 });
+  });
+
   it('counts the instructions that stand on the procedure pages, as the check does, and an open one is not green', async () => {
     const [WIPE, DIM, COUNT] = ['- Wipe each lamp on Monday.', '- Dim the hall at night.', '- Count the lamps first.'];
     const pages = { 'docs/agents/lamps.md': `# Lamps\n\n${WIPE}\n${DIM}\n`, 'docs/backlog/hall.md': `${COUNT}\n` };
@@ -169,12 +208,13 @@ describe('the rules map', () => {
         {
           ...shared,
           procedures: {
-            [instructionId(DIM)]: { by: 'check', check: 'check:hall' },
+            [instructionId(DIM)]: { by: 'check', check: 'tools/hall.mjs' },
             '0badc0de': { by: 'open', why: 'stands on a page this project does not have' },
           },
         },
       ),
       ...pages,
+      'tools/hall.mjs': '// looks at the hall\n',
     });
     fixture.commit('alpha', project('judgement'));
     const [p] = await read(health('alpha'));
