@@ -34,7 +34,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3357,
+      "note": "built"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
