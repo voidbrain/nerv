@@ -8,7 +8,8 @@
   "acceptance": [
     "The steps that hold such a sentence today are read once, and each decision still valid gets its place; closed steps and archives too. Counted before and after",
     "Found on 2026-12-30 in no page and no step, by a search through the owner's messages; each is asked for or placed: 13 December, the checkouts of the harness and the Coordinator may be brought forward without asking; 15 December, release tags for every project; 22 December, the virtual Windows machine is not touched by us; 22 December, a finished screen is shown with a picture; 23 December, OpenClaw is no longer used and goes",
-    "The count before and after is that of F-256-T86; test/standing-decisions.test.ts passes on the new lines"
+    "The count before and after is that of F-256-T86; test/standing-decisions.test.ts passes on the new lines",
+    "2026-12-31: the 51 closed steps are named in docs/decisions-in-steps.json; each one placed leaves that list, and check:work fails while a line there is no longer needed"
   ],
   "dependsOn": [
     "F-256-T86"
@@ -16,7 +17,8 @@
   "resources": [
     "docs/decisions/standing-decisions.md",
     "docs/decisions/README.md",
-    "docs/work/tasks/**"
+    "docs/work/tasks/**",
+    "docs/decisions-in-steps.json"
   ],
   "capabilities": [
     "bounded-edit"

@@ -7,13 +7,18 @@
   "status": "implemented",
   "acceptance": [
     "A step cannot close while an approved decision stands only in its text: check:work names the step and the sentence. It reads the owner's words with a date in the acceptance lines, as the look for an approval without a step does (F-256-T47); failing test first with invented steps",
-    "Test: test/decisions-in-steps.test.mjs. tools/work-items.mjs is the harness's copy, so the check is a tool of NERV's own that check:work runs, as tools/check-worded-waits.mjs is"
+    "Test: test/decisions-in-steps.test.mjs. tools/work-items.mjs is the harness's copy, so the check is a tool of NERV's own that check:work runs, as tools/check-worded-waits.mjs is",
+    "2026-12-31, built and joined: check:work fails when a closed step holds a dated sentence of the owner with a word of decision and no line of it names an official page, and NERV's own closing leaves such a step open. 51 steps closed before the check stand in docs/decisions-in-steps.json, a list that only gets shorter: F-256-T89 reads them. What the check sees and does not see is in the head of tools/check-step-decisions.mjs: a decision in other words, or without a date, is not seen. Test: test/decisions-in-steps.test.mjs. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
     "tools/check-step-decisions.mjs",
     "package.json",
-    "test/decisions-in-steps.test.mjs"
+    "test/decisions-in-steps.test.mjs",
+    "tools/check-step-decisions.d.mts",
+    "docs/decisions-in-steps.json",
+    "src/queue-sweep.ts",
+    "src/sweep-pr.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,7 +35,7 @@
     "size": "medium",
     "estimate": "1.25 h agent",
     "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "reviewed": "2026-12-31",
     "agentHours": 0
   },
   "prs": [

@@ -8,7 +8,8 @@
   "acceptance": [
     "The brief of an agent outside the queues is made from a step of the plan and brings its record, decisions and earlier findings; NERV shows the agent on that step. Without a step there is no brief. The template's part goes to Project Harness first",
     "The part of the template is built in project-harness by a queue of that project; a job here builds what the brief brings and the agent shown on its step",
-    "Failing tests first, in test/step-brief.test.ts: a brief without a step; one with a step holds its record, its decisions and its findings"
+    "Failing tests first, in test/step-brief.test.ts: a brief without a step; one with a step holds its record, its decisions and its findings",
+    "2026-12-31, built and joined: `nerv agent brief --step REPO:ID` prints the step with its record, the decisions that name the record and the earlier findings, from the main of the project, and NERV shows the agent on that step; without a step, or on a closed one, there is no brief (src/step-brief.ts, docs/guides/agent-queue.md). Nothing obliges an agent to begin with it: the template's part is built in project-harness, and whether that project has a step for it was not read. Test: test/step-brief.test.ts. The template's part is work of project-harness, not of this step; it is asked for there"
   ],
   "dependsOn": [],
   "resources": [
@@ -16,7 +17,8 @@
     "src/outside-agents.ts",
     "src/cli-agent.ts",
     "src/keeper-clones.ts",
-    "test/step-brief.test.ts"
+    "test/step-brief.test.ts",
+    "docs/guides/agent-queue.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -33,7 +35,7 @@
     "size": "medium",
     "estimate": "1.5 h agent",
     "basis": "Split 2026-12-30 from F-256-T46 (8 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "reviewed": "2026-12-31",
     "agentHours": 0,
     "baselineAgentHours": 1.5
   },
