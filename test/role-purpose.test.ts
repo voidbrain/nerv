@@ -87,8 +87,8 @@ const UNREAD: PurposeFacts = {
   runningAgeHours: null,
   waitingStepAgeHours: null,
 };
-const graph = (nodes: object[], unknown: object[] = []) =>
-  ({ state: 'ready', unknown, graph: { nodes } }) as unknown as LiveIndexGraphView;
+const graph = (nodes: object[], unknown: object[] = [], snapshot: string | null = ago(0.1).toISOString()) =>
+  ({ state: 'ready', snapshot, unknown, graph: { nodes } }) as unknown as LiveIndexGraphView;
 const waiting = (implementedOn: string | null, more = {}) => ({
   kind: 'step',
   status: 'implemented',
@@ -121,13 +121,13 @@ test('F-256-T51: the lander counts from when a pull request may land, and one pr
     'CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, state TEXT, merged_as TEXT, proof TEXT, updated TEXT)',
   );
   const rounds = new LandingRounds(db);
-  const said = () => readPurposeFacts(db, null, NOW).greenPrAgeHours;
+  const said = (now = NOW) => readPurposeFacts(db, null, now).greenPrAgeHours;
   const round = (repo: string, hours: number, result: Parameters<LandingRounds['end']>[1]) => {
     rounds.begin(repo, ago(hours));
     rounds.end(repo, result, ago(hours));
   };
   round('alpha', 9, { prs: [{ pr: 1, lands: false, why: 'its checks run' }] });
-  assert.equal(said(), 0, 'what may not land is not the lander’s to land');
+  assert.equal(said(ago(8.5)), 0, 'what may not land is not the lander’s to land');
   round('alpha', 3, { prs: [{ pr: 1, lands: true, why: 'ready' }] });
   round('alpha', 1, { prs: [{ pr: 1, lands: true, why: 'ready' }] });
   assert.equal(said(), 3);
@@ -135,6 +135,7 @@ test('F-256-T51: the lander counts from when a pull request may land, and one pr
   assert.equal(said(), null, 'inside the limit, and beta may hold an older one');
   round('alpha', 1, { prs: [{ pr: 2, lands: true, why: 'ready' }] });
   round('gamma', 6, { prs: [{ pr: 3, lands: true, why: 'ready' }] });
+  round('gamma', 1, { prs: [{ pr: 3, lands: true, why: 'ready' }] });
   assert.equal(said(), 6, 'over the limit, whatever beta holds');
 });
 
@@ -187,4 +188,51 @@ test('F-256-T51: the answer of the roles has each purpose beside the last run, f
   // An index that fails takes no other figure with it.
   const without = await ask(() => Promise.reject(new Error('silent')));
   assert.deepEqual([without.purposes!['reviewer']!.reached, without.purposes!['dispatcher']!.figure], ['unread', 5]);
+});
+
+test('F-256-T51: a figure older than the rhythm of its role is not read, with its date, never reached', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(
+    'CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, state TEXT, merged_as TEXT, proof TEXT, updated TEXT)',
+  );
+  const rounds = new LandingRounds(db);
+  const keeper = new KeeperStore(db);
+  const units = new KeeperStore<'unit-version'>(db, {
+    prefix: 'unit:',
+    looksAt: () => [{ id: 'unit-version', look: 'hourly' }],
+  });
+  const look = (at: Date) => {
+    rounds.begin('alpha', at);
+    rounds.end('alpha', { prs: [] }, at);
+    keeper.keep('nerv', { 'queues-stopped': { found: [] } }, at);
+    units.keep('unit:oven', { 'unit-version': { found: [] } }, at);
+    new KeeperProofs(db).keep('unit:oven', 'unit-version', at, { behind: null });
+    return readPurposeFacts(db, graph([], [], at.toISOString()), NOW);
+  };
+  const said = (facts: PurposeFacts) =>
+    ['dispatcher', 'lander', 'updater', 'reviewer'].map((id) => {
+      const { reached, figure, readAt } = view(id, facts);
+      return { reached, figure, readAt };
+    });
+  const old = ago(9);
+  for (const p of said(look(old))) assert.deepEqual(p, { reached: 'unread', figure: null, readAt: old.toISOString() });
+  for (const p of said(look(ago(0.5)))) assert.deepEqual(p, { reached: 'reached', figure: 0, readAt: null });
+});
+
+test('F-256-T51: a new look that has no answer does not make an old figure of the lander new', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(
+    'CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, state TEXT, merged_as TEXT, proof TEXT, updated TEXT)',
+  );
+  const rounds = new LandingRounds(db);
+  rounds.end('alpha', {}, ago(9));
+  rounds.begin('alpha', ago(9));
+  rounds.end('alpha', { prs: [{ pr: 1, lands: true, why: 'ready' }] }, ago(9));
+  rounds.begin('alpha', ago(0.1));
+  assert.equal(readPurposeFacts(db, null, NOW).greenPrAgeHours, null, 'over the limit nine hours ago, not known now');
+});
+
+test('F-256-T51: the answer says that nobody has confirmed the limits', async () => {
+  const { purposeLimits } = await roleTimesNow(new DatabaseSync(':memory:'), [], {}, async () => graph([]), NOW);
+  assert.equal(purposeLimits, 'proposed');
 });
