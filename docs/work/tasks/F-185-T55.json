@@ -34,7 +34,12 @@
     "reviewed": "2026-12-30",
     "agentHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3223,
+      "note": "opened by NERV from coding/f-185-t55-a8834cd8"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
