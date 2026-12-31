@@ -54,6 +54,10 @@
     {
       "pr": 3316,
       "note": "design review done, two points repaired"
+    },
+    {
+      "pr": 3348,
+      "note": "opened by NERV from coding/b-472-t01-3c4be89e"
     }
   ],
   "areas": [
