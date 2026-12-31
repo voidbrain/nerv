@@ -61,11 +61,10 @@ export function writeReport(report,output){
 }
 /** A group that ran fewer tests than it must: its files moved to another group without their count, or tests are gone. */
 export function tooFewError(group,ran){return ran<group.minimumTests?`Group ${group.id} ran ${ran} tests; evals/suite.json asks for at least ${group.minimumTests}. When files moved to another group, move their number too.`:null;}
-// B-350, B-658-T02: a group past two thirds of its time budget fails, so a growing group is split before CI cuts it off;
-// the same group was seen to take 133 and 163 s on two machines of one day, so half of it would fail for a slow machine.
-function budgetError(id,durationMs,groupTimeoutMs){const most=Math.floor(groupTimeoutMs*2/3);return durationMs>most?`Group ${id} exceeded two thirds of its time budget (${durationMs}ms > ${most}ms)`:null;}
-// B-369: past 40% of the budget it is full, and that is said as a CI warning.
-function warnBudget(id,durationMs,groupTimeoutMs){const s=ms=>Math.round(ms/1000);if(durationMs>groupTimeoutMs*0.4)process.stderr.write(`::warning::Group ${id} took ${s(durationMs)} s: over ${s(groupTimeoutMs*0.4)} s is full, over ${s(groupTimeoutMs*2/3)} s fails\n`);}
+// B-350: a group past half its time budget fails, so a growing group is split before CI cuts it off.
+function budgetError(id,durationMs,groupTimeoutMs){const half=Math.floor(groupTimeoutMs/2);return durationMs>half?`Group ${id} exceeded 50% of time budget (${durationMs}ms > ${half}ms)`:null;}
+// B-369: over 80% of that half still passes, and is said as a CI warning.
+function warnBudget(id,durationMs,groupTimeoutMs){const half=groupTimeoutMs/2;if(durationMs>half*0.8&&durationMs<=half)process.stderr.write(`::warning::Group ${id} took ${Math.round(durationMs/1000)} s, over 80% of its ${half/1000} s limit\n`);}
 function checkGroupBudgets(report){
  const limit=report?.limits?.groupTimeoutMs;
  if(!Number.isSafeInteger(limit)||limit<=0||!Array.isArray(report?.results)||report.results.length===0)throw Error('Invalid evaluation report budget limits');

@@ -398,8 +398,7 @@ test('F-265-T07: a Stop on its way holds back a second tap on the same app only'
     for (const end = Date.now() + 5000; asked.length < 2 && Date.now() < end;)
       await new Promise((done) => setTimeout(done, 20));
     await new Promise((done) => setTimeout(done, 300));
-    // B-662: two requests sent together may arrive in either order; one of each is what counts.
-    assert.deepEqual(asked.toSorted(), ['/api/apps/atlas/stop', '/api/apps/plans/stop']);
+    assert.deepEqual(asked, ['/api/apps/atlas/stop', '/api/apps/plans/stop']);
     free();
     await until(`${button('plans', 'stop')}?.textContent.trim() === 'Stop'`);
     assert.deepEqual(errors, []);

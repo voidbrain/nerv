@@ -332,11 +332,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           deviceScaleFactor: 1,
           mobile: false,
         });
-        // B-656: until the windows stand in tabs they float over the page, and the first tab there is the viewer's own.
-        await until(
-          `!!document.querySelector('nerv-files-window') && !document.querySelector('.bx-wl-over-page')`,
-          10000,
-        );
         await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
         await evaluate(`document.querySelector('nerv-terminals-panel [role="tab"]').click()`);
         await until(`!!document.querySelector('[data-testid="fw-upload"]')`, 10000);

@@ -168,6 +168,10 @@
         "test/workshop-top.browser.mjs",
         "test/workshop-highlight-switch.browser.mjs",
         "test/workshop-highlight.browser.mjs",
+        "test/workshop-layouts.browser.mjs",
+        "test/workshop-queues.browser.mjs",
+        "test/workshop-macro.browser.mjs",
+        "test/workshop-gap-project.browser.mjs",
         "test/workshop-gap-table-style.browser.mjs"
       ],
       "families": [
@@ -175,7 +179,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 33
+      "minimumTests": 38
     },
     {
       "id": "browser-workshop-b",
@@ -253,6 +257,7 @@
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",
         "test/workshop-queues-select.browser.mjs",
+        "test/workshop-turn.browser.mjs",
         "test/workshop-verify-now.browser.mjs",
         "test/workshop-verify.browser.mjs",
         "test/workshop-working.browser.mjs",
@@ -265,8 +270,13 @@
         "test/workshop-baseline.browser.mjs",
         "test/workshop-plan-scroll.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
+        "test/queue-needs-save.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
-        "test/workshop-search-id-hit.browser.mjs"
+        "test/workshop-search-chips.browser.mjs",
+        "test/workshop-search-ideas.browser.mjs",
+        "test/workshop-search-popover.browser.mjs",
+        "test/workshop-search-id-hit.browser.mjs",
+        "test/workshop-search-tabs.browser.mjs"
       ],
       "families": [
         "workshop-search",
@@ -276,7 +286,7 @@
         "waiting-state",
         "accessibility"
       ],
-      "minimumTests": 42
+      "minimumTests": 53
     },
     {
       "id": "browser-workshop-e",
@@ -418,8 +428,6 @@
     {
       "id": "browser-workshop-j",
       "files": [
-        "test/workshop-search-popover.browser.mjs",
-        "test/workshop-turn.browser.mjs",
         "test/workshop-done-head.browser.mjs",
         "test/timeline-calendar-width.browser.mjs",
         "test/job-changes-explain.browser.mjs",
@@ -437,7 +445,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 19
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-k",
@@ -569,8 +577,7 @@
         "test/workshop-river-queue-menu.browser.mjs",
         "test/workshop-step-details.browser.mjs",
         "test/remote-files.browser.mjs",
-        "test/workshop-river-panels.browser.mjs",
-        "test/queue-needs-save.browser.mjs"
+        "test/workshop-river-panels.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -578,7 +585,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 27
+      "minimumTests": 25
     },
     {
       "id": "browser-workshop-p",
@@ -586,10 +593,7 @@
         "test/river-queue-health.browser.mjs",
         "test/workshop-page.browser.mjs",
         "test/workshop-river-job.browser.mjs",
-        "test/database-writes.browser.mjs",
-        "test/workshop-search-chips.browser.mjs",
-        "test/workshop-search-ideas.browser.mjs",
-        "test/workshop-search-tabs.browser.mjs"
+        "test/database-writes.browser.mjs"
       ],
       "families": [
         "coding-jobs",
@@ -598,7 +602,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 23
+      "minimumTests": 17
     },
     {
       "id": "browser-workshop-x",
@@ -823,18 +827,14 @@
         "test/browser-sign-in.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
         "test/workshop-late-step.browser.mjs",
-        "test/panels-phone.browser.mjs",
-        "test/workshop-layouts.browser.mjs",
-        "test/workshop-queues.browser.mjs",
-        "test/workshop-macro.browser.mjs",
-        "test/workshop-gap-project.browser.mjs"
+        "test/panels-phone.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 21
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-af",
