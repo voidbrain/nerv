@@ -17,11 +17,12 @@
   "id": "F-258-T15",
   "title": "The hours before a change are read from data, not from words",
   "goal": "A figure is read from a field of its own",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found by a fresh reader, 2026-12-30: the hours a step had before are read from the words in `basis`",
     "They are read from a field or from the Git history; the words in `basis` are for people only",
-    "Failing test first: the same hours with other words in `basis` give the same result"
+    "Failing test first: the same hours with other words in `basis` give the same result",
+    "2026-12-31, read on main 3f641ed by somebody who did not build it: the hours before come from the Git history (hoursBeforeCounted in tools/step-evidence.mjs, used by tools/estimate-make.mjs), and the reading of the words in the basis is gone. test/estimate-weekly.test.mjs gives the same hours with three different texts; it was committed before the change (a010d68ae, then c412ce803). CI run 52858111726 (pull request #3197, the same tree as main 3f641ed) is green with every test and browser group. Closed."
   ],
   "dependsOn": [],
   "resources": [
@@ -33,8 +34,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-30. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "basis": "Estimated 2026-12-30. Not a measurement. Closed 2026-12-31. No actual: the building time was not measured on this step.",
+    "reviewed": "2026-12-31",
     "agentHours": 0,
     "baselineAgentHours": 0.5
   },
