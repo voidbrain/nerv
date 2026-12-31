@@ -4487,6 +4487,17 @@
       ]
     },
     {
+      "id": "outside-projects",
+      "what": "What the owner keeps outside every project: a repository with its reason, a setting with who looks at it and how often",
+      "truth": "config.json, read by src/config.ts",
+      "module": "src/outside-projects.ts",
+      "repeats": [],
+      "file": "src/outside-projects.ts",
+      "names": [
+        "OutsideProjects"
+      ]
+    },
+    {
       "id": "solution-unowned",
       "what": "Repositories and settings that belong to no project, by name",
       "truth": "NERV SQLite solution_unowned (F-256-T13)",
