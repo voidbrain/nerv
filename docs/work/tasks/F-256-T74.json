@@ -4,15 +4,17 @@
   "parent": "F-256",
   "title": "A question to the owner is refused when he cannot follow it",
   "goal": "He is asked one thing, in words he knows",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A question to him is refused when it holds a name of the code or a number of a record without its words, or more than one question at once",
-    "Failing test first, committed first, in test/question-words.test.ts: a name of the code, a bare number of a record, two questions in one; a good question passes"
+    "Failing test first, committed first, in test/question-words.test.ts: a name of the code, a bare number of a record, two questions in one; a good question passes",
+    "2026-12-31, built: questions of Misato (src/runtime-planning.ts) and of a repair job (src/keeper-answer.ts, at queue_progress) are refused with the reason; src/queue-ask.ts asks the owner nothing itself and did not change. The sentences NERV itself writes are F-256-T41. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
     "src/question-words.ts",
-    "src/queue-ask.ts",
+    "src/keeper-answer.ts",
+    "src/runtime-planning.ts",
     "test/question-words.test.ts"
   ],
   "capabilities": [
@@ -28,12 +30,18 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Split 2026-12-30 from F-256-T54 (10 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "estimate": "0 h left",
+    "basis": "Built 2026-12-31. Split 2026-12-30 from F-256-T54 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
+    "baselineAgentHours": 1.5
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3252,
+      "note": "opened by NERV from coding/f-256-t74-a9f09bd8"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
