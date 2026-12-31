@@ -77,6 +77,7 @@ Decisions preserve rationale and alternatives. A date alone does not make them s
 | [One iPhone app](one-iphone-app.md) | Proposed 2026-12-30: the app made for the Mosaico shows NERV's pages too, so there is one icon; alerts stay on Telegram; the question of the seven days is open; F-130-T54 to T58 | The owner answers the seven days, or Apple's rules for free accounts change |
 | [Pilot persona cards](pilot-persona-cards.md) | Decided by the owner 2026-11-20: options 1A, 2A, 3A (editable names, one Apply per card, neutral silhouette) | The pilot card layout changes |
 | [Dashboard settings](dashboard-settings.md) | Decided by the owner 2026-11-19 (F-110-T01): every listed fixed value becomes a dashboard setting, defaults unchanged | A new fixed value, or a default changes |
+| [GitHub: the database first](github-database-first.md) | Accepted by the owner in its direction, 2026-12-31: programs ask NERV's database, one reader asks GitHub, with a fallback for shared work; a merge always asks GitHub itself (F-280) | F-280-T08 measures more than the goal, or the Mac gets an address GitHub can call |
 | [Old dashboard demo](dashboard-demo-mode.md) | Open owner question (2026-12-09, F-130-T27): port the demo to the workspace (a) or drop it (b) | The owner's answer |
 | [Weather source](weather-source.md) | Agent decision 2026-12-09, cheap to change before F-146-T02 is built: a free source for the pre-flight check | The owner prefers another source, or F-146-T02 is built |
 

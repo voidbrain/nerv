@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-653-T02",
+  "parent": "B-653",
+  "title": "A landing reads its pull requests whole only when they changed, and the stall watch knows the limit",
+  "goal": "A landing never uses up the limit of everybody",
+  "status": "implemented",
+  "acceptance": [
+    "While a landing runs, the look at the verdicts asks over REST whether a pull request or one of its comments changed and reads it whole only then, when a review of NERV itself changed, and every five minutes; the start of a landing reads it whole each time, as before. Tests: test/verdict-look.test.ts, test/lander-watch.test.ts",
+    "While the limit is short, or once GitHub refused, the stall watch asks nothing and keeps its notices. Test: test/stall-watch-limit.test.ts",
+    "2026-12-31, implemented. It closes when a recording on the installed NERV, while a landing runs, shows the calls gone. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/verdict-look.ts",
+    "src/review-gate.ts",
+    "src/store.ts",
+    "src/lander.ts",
+    "src/stall-watch.ts",
+    "test/verdict-look.test.ts",
+    "test/lander-watch.test.ts",
+    "test/stall-watch-limit.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Built 2026-12-31. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3304,
+      "note": "built"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
