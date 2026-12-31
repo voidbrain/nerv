@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 8 | 26 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 8 | 27 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -23411,6 +23411,44 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-18 |
 | Verification | Pending |
 | Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+## Closed 2026-12-31
+
+### B-649
+
+**A run on main that no machine took is called red, and gets a repair**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-31: Checked 2026-12-31 on the installed NERV (63575fd): three commits whose macOS run got no machine were each started again once; a run that really failed stays red; the earlier repair ended by itself. Test: test/main-did-not-run.test.ts, passed in CI run 52874515375 (#3210).
+
+| | |
+|---|---|
+| **Issue** | On 2026-12-30 every check on main passed but "Native macOS": GitHub found no machine for it, stopped looking after about 15 minutes and called the run failed. The project keeper then said "CI on main is red" and opened a repair, for code that nobody had tried. |
+| **Reproduce** | A run on main whose only job has no runner and no step (`conclusion: cancelled`, `runner_id: 0`, `steps: []`) while the run itself says `failure`. The keeper's look finds main red and offers a repair to the queues. |
+| **Check** | Such a run is said not to have run, in words, and is neither red nor green. The keeper starts it again once for each commit. A repair is offered only when a job ran and failed, and one that was already open for it ends by itself. `test/main-did-not-run.test.ts` holds each of these. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-31: Checked 2026-12-31 on the installed NERV (63575fd): three commits whose macOS run got no machine were each started again once; a run that really failed stays red; the earlier repair ended by itself. Test: test/main-did-not-run.test.ts, passed in CI run 52874515375 (#3210). 2026-12-30: opened and implemented with B-649-T01. Related: B-272 and B-139 (GitHub gives no macOS machine), B-134 (the lander starts such jobs of a pull request again). Not covered: a job that only collects the others' results and fails because one of them never ran still counts as failed. The late notices still take the live index's word, which calls such a run red: its own repair is the coordinator's.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-30 |
+| Verification | Pending |
+| Reviewed | 2026-12-30 |
 
 </details>
 
