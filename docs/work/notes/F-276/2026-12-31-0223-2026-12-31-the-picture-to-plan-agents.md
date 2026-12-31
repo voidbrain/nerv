@@ -1,0 +1,1 @@
+2026-12-31: the picture to plan agents is drawn (F-276-T05): docs/design/F-276/plan.html. It asks the owner whether one Save may approve a later start too; F-185-T46, F-276-T06 and F-276-T07 wait for that answer. Two parts are missing in Bricks: lanes on an axis of hours, and a limit under the same axis. Not opened in a browser yet: docs/design/F-276/check.mjs does it.
