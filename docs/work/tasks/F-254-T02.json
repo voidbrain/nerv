@@ -15,10 +15,11 @@
     "F-254-T01"
   ],
   "resources": [
-    "src/**",
     "web/src/**",
     "web/public/**",
-    "test/**",
+    "test/shell-cache.test.ts",
+    "test/pwa.browser.mjs",
+    "test/offline-cache.browser.mjs",
     "docs/work/records/F-254.md",
     "generated:backlog-views"
   ],

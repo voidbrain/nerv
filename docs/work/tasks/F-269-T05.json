@@ -15,7 +15,8 @@
   ],
   "resources": [
     "evals/gauntlet/**",
-    "src/**",
+    "src/web-read.ts",
+    "test/gauntlet-web-read.test.mjs",
     "docs/decisions/web-page-reading.md"
   ],
   "capabilities": [
