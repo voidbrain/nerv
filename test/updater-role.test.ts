@@ -9,12 +9,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AppRow } from '../src/app-row.ts';
 import { gitCommandEnv } from '../src/coding-job.ts';
+import { inItalian } from '../src/notice-italian.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { newestPassed } from '../src/update-green.ts';
 import { defaultAutoUpdatePolicy, type AutoUpdatePolicy } from '../src/update-policy.ts';
 import { Updater, withTarget, type Before, type Unit } from '../src/updater-role.ts';
 import { nervUnit } from '../src/updater-start.ts';
+import * as units from '../src/updater-units.ts';
 import { appHold, coordinatorUnit, lookAfter, mainReader, readBefore } from '../src/updater-units.ts';
 
 const A = 'a'.repeat(40);
@@ -35,6 +37,7 @@ function setup(policy: AutoUpdatePolicy = ALLOWED) {
     policy,
     broken: false,
   };
+  const before: Before = { ...BEFORE };
   const asked: string[] = [];
   const notices: string[] = [];
   const unit: Unit = {
@@ -55,9 +58,9 @@ function setup(policy: AutoUpdatePolicy = ALLOWED) {
   };
   const updater = new Updater(store.db, {
     units: async () => [unit],
-    now: async () => BEFORE,
-    look: async (before) => {
-      assert.deepEqual(before, BEFORE);
+    now: async () => before,
+    look: async (kept) => {
+      assert.deepEqual(kept, before);
       return now.wrong;
     },
     policy: () => now.policy,
@@ -74,7 +77,7 @@ function setup(policy: AutoUpdatePolicy = ALLOWED) {
     await round(NIGHT);
   };
   const row = (time: string) => updater.view(at(time))[0]!;
-  return { store, updater, unit, now, asked, notices, round, start, row, close: () => store.close() };
+  return { store, updater, unit, now, before, asked, notices, round, start, row, close: () => store.close() };
 }
 
 test('F-256-T18: the newest commit that passed is one with every check of its push ended well', () => {
@@ -357,6 +360,88 @@ test('F-256-T18: the look after an update reads the pages: every project with it
     'No queue starts anything any more.',
     'The Rules page does not answer: HTTP 500.',
   ]);
+});
+
+/** NERV's update looked at with the real look at the other bases, on an invented list of bases. */
+async function withBases() {
+  const s = setup();
+  const base = (baseId: string, more: object = {}) => ({
+    baseId,
+    status: 'enrolled',
+    self: false,
+    online: true,
+    health: { state: 'online', reasons: [] as string[] },
+    ...more,
+  });
+  const pages = { bases: [base('NERV-11', { self: true }), base('NERV-02'), base('NERV-03', { online: false })] };
+  const beside = units.besideNerv(async () => pages.bases, s.store.db);
+  Object.assign(s.before, await beside.now());
+  s.unit.also = beside.also;
+  await s.start();
+  s.now.runs = B;
+  await s.round('01:50');
+  return { s, base, pages };
+}
+
+test('F-256-T72: a second base that did not come back is named, and the version of this one stays', async () => {
+  const { s, base, pages } = await withBases();
+  try {
+    pages.bases[1] = base('NERV-02', { online: false, health: null });
+    await s.round('02:05');
+    assert.equal(s.row('02:06').last?.state, 'looking', 'a base takes its time too');
+    await s.round('02:20');
+    assert.equal(s.row('02:21').last?.state, 'failed');
+    assert.equal(
+      s.notices.at(-1),
+      'important: The update of Oven to bbbbbbbbb did not work: NERV-02 did not come back after the update.',
+    );
+    assert.deepEqual(s.asked, ['update b'], 'going back here brings no other base back');
+  } finally {
+    s.close();
+  }
+});
+
+test('F-256-T72: a second base that came back worse is named with its reasons; one the owner took out is not', async () => {
+  const { s, base, pages } = await withBases();
+  try {
+    pages.bases[1] = base('NERV-02', { health: { state: 'degraded', reasons: ['brain process not alive'] } });
+    await s.round('02:20');
+    assert.match(s.notices.at(-1)!, /NERV-02 works worse since the update: brain process not alive\.$/);
+    assert.equal(
+      inItalian('NERV-02 works worse since the update: invented.'),
+      'NERV-02 funziona peggio dopo l’aggiornamento: invented.',
+    );
+    assert.equal(
+      inItalian('NERV-02 did not come back after the update.'),
+      'NERV-02 non è tornata dopo l’aggiornamento.',
+    );
+  } finally {
+    s.close();
+  }
+  const t = await withBases();
+  try {
+    t.pages.bases[1] = t.base('NERV-02', { status: 'revoked', online: false });
+    await t.s.round('02:05');
+    assert.equal(t.s.row('02:06').last?.state, 'done');
+    assert.deepEqual(t.s.notices, []);
+  } finally {
+    t.s.close();
+  }
+});
+
+test('F-256-T72: bases that cannot be read are no good end', async () => {
+  const { s, pages } = await withBases();
+  try {
+    Object.defineProperty(pages, 'bases', {
+      get() {
+        throw new Error('HTTP 503');
+      },
+    });
+    await s.round('02:20');
+    assert.match(s.notices.at(-1)!, /The other bases cannot be read: HTTP 503\.$/);
+  } finally {
+    s.close();
+  }
 });
 
 test('F-256-T18: the owner allows one on its page, and only the owner', async () => {
