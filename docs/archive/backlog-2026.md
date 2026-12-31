@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 8 | 27 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 8 | 28 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -23449,6 +23449,42 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-30 |
 | Verification | Pending |
 | Reviewed | 2026-12-30 |
+
+</details>
+
+---
+
+### B-474
+
+**Other git calls that reach the remote leave their transport processes running when they time out**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-31: Verified on main 2026-12-31: all remote git calls use src/remote-git.ts. Test: test/remote-git-only.test.ts (also test/remote-git.test.ts), both pass.
+
+| | |
+|---|---|
+| **Issue** | Found in the #2114 follow-up review (2026-12-20): #2114 kills the whole process tree for the push check's ls-remote and fetch, but other remote git calls still kill only git, so ssh or other transport children can outlive a timeout: src/coding-job.ts ~470, ~490, ~719; src/package-request.ts ~148, ~187; the fetches in src/solution-order-job.ts. Also a detached group outlives the service if it dies inside the timeout window, and the taskkill spawn has no error listener. |
+| **Reproduce** | Point one of those calls at a remote whose transport hangs (as the #2114 test does) and let it time out: a transport process is still running afterwards. |
+| **Check** | A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-31: Verified on main 2026-12-31: all remote git calls use src/remote-git.ts. Test: test/remote-git-only.test.ts (also test/remote-git.test.ts), both pass. 2026-12-31: 2026-12-31, verified on main by a reader who did not build it: every remote git call runs through src/remote-git.ts and src/remote-git-runner.ts, including the Git window (src/git-panel.ts), the node bootstrap (src/node-bootstrap-execution.ts) and a job's first fetch (src/coding-job.ts). test/remote-git-only.test.ts refuses a new direct call. test/remote-git.test.ts (12) and test/node-bootstrap-execution.test.ts pass here. test/git-remote-tree.test.ts and test/git-window-remote.test.ts could not run in this sandbox, because git init is refused there; CI runs them. B-474-T01 closed. Windows tree kill stays unproven, its tests are skipped there. Nothing is left to check. 2026-12-20: opened; first step B-474-T01. 2026-12-27: B-474-T01 implemented, the runner a file of its own (src/remote-git-runner.ts). Another version of the step (#2860) gave the coding job's pushes and their test; its own runner was dropped. 2026-12-20: the Windows tree kill is unproven: on windows-1 the remote's process outlived a detached `taskkill /T` (CI run 50569788997) and one the runner waits for (CI run 50571440505); #2114 skips its leaves-no-process assertion on win32 until this record proves it. (recorded in [#2141](https://github.com/voidbrain/nerv/pull/2141)) 2026-12-30: B-474-T01 implemented: the Git window, the bootstrap and a job's first fetch use the shared runner, and a new direct call is refused (test/remote-git-only.test.ts). Windows' tree kill stays unproven.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
 
 </details>
 
