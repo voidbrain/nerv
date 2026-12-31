@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3218,
+      "note": "opened by NERV from coding/b-651-t04-d2e11ed4"
+    }
+  ],
   "ownerLink": "docs/design/B-651/README.md"
 }

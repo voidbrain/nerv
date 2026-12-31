@@ -38,7 +38,12 @@
     "baselineAgentHours": 6
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3218,
+      "note": "opened by NERV from coding/b-651-t04-d2e11ed4"
+    }
+  ],
   "areas": [
     "coding-agents"
   ],
