@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadReading } from '../src/machine-keeper.ts';
-import { diskOf, loadOf, observe, notObserved, sayObserved } from '../src/reading.ts';
+import { diskOf, loadOf, observe, notObserved, sayObserved, unreadOf } from '../src/reading.ts';
+
+test('the backups and the restore drill that were not read say of which base', () => {
+  assert.equal(
+    unreadOf('age of the last good backup', 'base-2', 'this base does not say how old its backups are'),
+    'The age of the last good backup of base-2 was not read: this base does not say how old its backups are.',
+  );
+});
 
 const NOW = new Date('2026-12-30T12:00:00.000Z');
 const MIN = 60_000;
