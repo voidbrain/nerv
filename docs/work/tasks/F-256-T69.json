@@ -35,7 +35,12 @@
     "agentHours": 1.5,
     "baselineAgentHours": 2.5
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3239,
+      "note": "opened by NERV from coding/f-256-t69-69e580bf"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
