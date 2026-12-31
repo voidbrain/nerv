@@ -28,6 +28,10 @@
     {
       "date": "2026-12-30",
       "text": "Implemented on branch coding/job-f-192-t21-ac127566: the day's amount is told while reviews run (ended runs as used, running ones as used so far); an unreadable subscription starts none for 30 minutes, is then told in one line, and reviews go on one at a time, 10 minutes apart; the old stop's Italian line and row 62 text are gone. Tests in test/review-starts.test.ts. Nothing is left to check."
+    },
+    {
+      "date": "2026-12-31",
+      "text": "Verified on main after #3197: items 1-3 by test/review-starts.test.ts and row 62 of docs/design/telegram-notice-levels.md; the week-alone repair by test/window-hold.test.ts:116. Left to see on the running NERV: that reviews start by themselves after the update; the owner or a live look does it, so the step stays implemented."
     }
   ],
   "validation": [
@@ -55,6 +59,10 @@
     {
       "pr": 3197,
       "note": "a reading of the week alone counts"
+    },
+    {
+      "pr": 3217,
+      "note": "opened by NERV from coding/f-192-t21-9eab8fc9"
     }
   ]
 }
