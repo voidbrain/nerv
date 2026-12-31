@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-185-T68",
+  "parent": "F-185",
+  "title": "A queue whose job's pull request waits for the owner's card names the card, and goes on with the next step",
+  "goal": "A queue whose job's pull request waits for the owner's card names the card, and goes on with the next step",
+  "status": "planned",
+  "acceptance": [
+    "Seen on 2026-12-31 with F-173-T55, T68, T69 and T75 of the harness: their pull requests change files that rightly ask the owner, the cards waited, and the queue said only that somebody must mark the step done or skip it. Q-01 and Q-02 stood for it",
+    "The queue says which card waits, with a link to it, in both languages; the step counts as built and waiting, and the next step that shares no file with it starts. After a no the step is open again with that reason; after a yes it is settled from its pull request",
+    "Nothing about what asks a card changes. Failing test first: test/ended-job.test.ts"
+  ],
+  "dependsOn": [
+    "F-185-T67"
+  ],
+  "resources": [
+    "src/ended-job.ts",
+    "src/queue-supervisor.ts",
+    "test/ended-job.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.25
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
