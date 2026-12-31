@@ -47,12 +47,16 @@
     {
       "pr": 3115,
       "note": "nerv-mosaico in the Rules section"
+    },
+    {
+      "pr": 3272,
+      "note": "opened by NERV from coding/f-256-t14-bd90ab69"
     }
   ],
   "id": "F-256-T14",
   "title": "Project keepers in NERV: one line per project, all green or what is wrong and since when, with the live map of every rule",
   "goal": "The owner sees at a glance that every rule of every project holds, from live readings and not from a page written by hand",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Built from Bricks' parts only; the catalogue is opened first",
     "A line per project opens its rules: the check behind each, the person who judges, or the open step; the page is all green only when nothing is open. Owner 2026-12-29: \"must be all green in the end\"",
@@ -62,12 +66,25 @@
     "2026-12-29, second reader (did not build it): reads only, never green without a reading; procedures are now counted from the pages with the harness's own tool. Test: test/rules-map.test.ts",
     "2026-12-30, repaired after the owner saw a green line beside \"Not counted yet\": a project is not green while its procedure pages are not counted, and the page leaves out the same pages as the check:rules of the harness (release notes, pages a tool writes), so 560 and 421 instructions without an answer were a mistake of the page. Test: test/rules-map.test.ts",
     "2026-12-30: `nerv-mosaico` is missing in the Rules section, because the live index does not know it; the old picture this section replaces had it. The owner said yes to it as one of the projects (coordinator:F-067-T09). Its line comes with coordinator:F-067-T18: until then it is not counted as green, and all green waits for it. It is private: only its name stands in this repository",
-    "2026-12-30, read against main: built: the Rules section with a line per project (#3066, #3078, #3115; src/rules-map.ts, web/src/rules-map.ts, test/rules-map.test.ts); left: the keepers' findings, with since when, on each project's line"
+    "2026-12-30, read against main: built: the Rules section with a line per project (#3066, #3078, #3115; src/rules-map.ts, web/src/rules-map.ts, test/rules-map.test.ts); left: the keepers' findings, with since when, on each project's line",
+    "2026-12-31, the keepers' findings are on each project's line (branch coding/f-256-t14-bd90ab69): /api/live-index/rules adds each project's keeper look (src/rules-map.ts, src/runtime.ts keeperProjects); a finding or a keeper that has not read keeps the line from green (src/rules-view.ts); the panel of a line lists each finding with since when and what clears it (web/src/rules-map.ts, web/src/rules-words.ts in both languages). Test: test/rules-map.test.ts, which needs Git fixtures the job's sandbox refuses, so CI runs it first. The line of nerv-mosaico is coordinator:F-067-T18's, as the 2026-12-30 line says: the page is all green only when that is there. Left: CI"
   ],
   "dependsOn": [
     "F-256-T12"
   ],
-  "resources": ["src/rules-view.ts", "src/rules-map.ts", "src/server-routes-live-index.ts", "src/runtime.ts", "web/src/rules-map.ts", "web/src/rules-words.ts", "test/rules-map.test.ts", "test/workshop-summary-rules.browser.mjs", "docs/style-guide/entries/nerv-rules-map.md", "docs/work/records/F-256.md", "generated:backlog-views"],
+  "resources": [
+    "src/rules-view.ts",
+    "src/rules-map.ts",
+    "src/server-routes-live-index.ts",
+    "src/runtime.ts",
+    "web/src/rules-map.ts",
+    "web/src/rules-words.ts",
+    "test/rules-map.test.ts",
+    "test/workshop-summary-rules.browser.mjs",
+    "docs/style-guide/entries/nerv-rules-map.md",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
   "capabilities": [
     "typescript",
     "regression-design"
@@ -78,6 +95,6 @@
     "estimate": "4 h agent",
     "basis": "Estimated 2026-12-29: the rules map is built, what is left is the keepers' findings on the lines. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 1
+    "agentHours": 0
   }
 }

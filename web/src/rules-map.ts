@@ -51,6 +51,14 @@ const behindCell = (behind: string): TableCell =>
       }
       <ng-template #panel let-row>
         @if (byRepo().get(row.id); as p) {
+          @if (p.keeper?.findings?.length) {
+            <bx-data-table
+              data-testid="rm-findings"
+              [label]="w().finding + ' · ' + name(p.repo)"
+              [columns]="findingColumns()"
+              [rows]="findingRows(p)"
+            />
+          }
           @if ('unread' in p) {
             <p data-testid="rm-unread">{{ w().notRead }} {{ p.unread }}</p>
           } @else {
@@ -178,7 +186,9 @@ export class RulesMap {
     const open = 'unread' in p ? 0 : openRules(p);
     return {
       kind: 'text',
-      label: problems.map((x) => w.problems[x].replace('{n}', String(open))).join(' · '),
+      label: problems
+        .map((x) => w.problems[x].replace('{n}', String(x === 'found' ? (p.keeper?.findings.length ?? 0) : open)))
+        .join(' · '),
       icon: 'warning',
       tone: problems.some((x) => x === 'open' || x === 'ci-red') ? 'danger' : 'warn',
     };
@@ -216,6 +226,24 @@ export class RulesMap {
       { id: 'page', label: w.page, sortable: true, muted: true },
     ];
   });
+
+  protected readonly findingColumns = computed((): TableColumn[] => {
+    const w = this.w();
+    return [
+      { id: 'what', label: w.finding, wrap: true },
+      { id: 'since', label: w.since, sortable: true },
+      { id: 'clears', label: w.clears, wrap: true },
+    ];
+  });
+
+  /** The keeper's findings of a project, oldest first as the keeper keeps them. */
+  protected findingRows(p: ProjectRules): TableRow[] {
+    return (p.keeper?.findings ?? []).map((f, i) => ({
+      id: `${f.kind}-${i}`,
+      cells: { what: f.what, since: formatDate(f.since, this.language.lang()).short, clears: f.clears },
+      sort: { since: Date.parse(f.since) },
+    }));
+  }
 
   /** What is open first, then the checks, the judged and the facts, each as the pages order them. */
   protected ruleRows(p: Extract<ProjectRules, { commit: string }>): TableRow[] {
