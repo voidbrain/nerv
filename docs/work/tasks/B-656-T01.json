@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "test/file-upload.browser.mjs and test/files-window.browser.mjs, the two that press the first tab while a file viewer is open, wait until no window floats over the page (`.bx-wl-over-page`)",
-    "2026-12-31, seen on a Mac with the headless shell: right after the change of width 18 names undecided and the viewer's tab first; at the next look none, with the windows' tabs. Both tests then passed there in both languages (the upload test without its mouse drag, which that browser does not do). Left: CI"
+    "2026-12-31, seen on a Mac with the headless shell: right after the change of width 18 names undecided and the viewer's tab first; at the next look none, with the windows' tabs. Both tests then passed there in both languages (the upload test without its mouse drag, which that browser does not do). Left: CI",
+    "2026-12-31, No test: the fault was in the test itself, which looked too early or expected one order; the repaired test is the proof"
   ],
   "dependsOn": [],
   "resources": [

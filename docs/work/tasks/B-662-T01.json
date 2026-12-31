@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Both tests pass in either order, and still fail when a second tap is sent or a receipt is kept.",
-    "2026-12-31, 2026-12-31, implemented: the requests are compared without their order, and the receipt's removal is waited for. Left: CI"
+    "2026-12-31, 2026-12-31, implemented: the requests are compared without their order, and the receipt's removal is waited for. Left: CI",
+    "2026-12-31, No test: the fault was in the test itself, which looked too early or expected one order; the repaired test is the proof"
   ],
   "dependsOn": [],
   "resources": [
