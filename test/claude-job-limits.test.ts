@@ -52,6 +52,12 @@ test('a job that used more than 3 dollars goes on to its end, and the owner is t
   try {
     assert.deepEqual(await ends('claude', 4.2), ['done', 4.2, 'important']);
     assert.deepEqual(await ends('claude', 2.9), ['done', undefined, 'info']);
+    // Claude counts the earlier runs of a job that goes on in what it reports: they are not added again.
+    assert.deepEqual(await ends('claude', 2.1, 1.6), ['done', undefined, 'info']);
+    assert.deepEqual(await ends('claude', 4.2, 1.6), ['done', 4.2, 'important']);
+    store.addCodingJobNotice('its card waits', undefined, { ...told.at(-1)!, outcome: 'waiting' }, 'debug');
+    const [kept] = store.db.prepare('SELECT level FROM delivery_levels').all() as { level: string }[];
+    assert.equal(kept!.level, 'important', 'a card that waits does not hide it');
     assert.deepEqual(await ends('claude-sdk', 4.2), ['done', undefined, 'info'], 'paid credit has its own words');
   } finally {
     store.close();

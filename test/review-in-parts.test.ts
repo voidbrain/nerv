@@ -104,6 +104,26 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     ]);
   });
 
+  it('a review over 3 million tokens is told also when a restart of NERV cut it; one that failed says it once', async () => {
+    const told = (w: ReturnType<typeof world>) => w.notices.filter((n) => n.includes('alpha#1'));
+    const w = world(jobs(1));
+    await w.look();
+    w.db.exec("UPDATE pr_reviews SET state='waiting', tokens=5000000");
+    w.state.now += 60 * 60_000;
+    await w.look();
+    assert.equal(w.row(1)!.state, 'approved');
+    assert.match(told(w).join(), /^The review of alpha#1 used 5\.0 million tokens, .*did not stop it\.$/);
+    const f = world(jobs(1), {
+      read: async () => {
+        throw new NoVerdict('it gave up', 4_000_000, [], true);
+      },
+    });
+    await f.look();
+    assert.equal(f.row(1)!.state, 'failed');
+    assert.equal(told(f).length, 1);
+    assert.match(told(f)[0]!, /failed/);
+  });
+
   it('a part that asks for changes ends the review with the findings of the parts, the last look at the joins included', async () => {
     let n = 0;
     const w = world([job(1, { files: many })], {
