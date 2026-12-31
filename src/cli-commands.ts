@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline/promises';
 import { markOwnServer, ownServers, unmarkOwnServer } from './own-servers.ts';
 import { parseQueueArg, queueName } from './queue-runs.ts';
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
+import { signedChatText } from './actor.ts';
 import { batchBrief } from './batch-brief.ts';
 import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
 import { countMoving, countMovingIn } from './still-drafts.ts';
@@ -944,8 +945,7 @@ export async function tryRunCliCommand(
     }
   } else if (command === 'chat') {
     // A request to Misato through the running service. It plans, the gate reviews each action, and the reply comes back.
-    const message = args.join(' ');
-    if (!message) throw new Error('Usage: chat "what you want"');
+    const message = signedChatText(args, process.env);
     const config = readConfig(home);
     const token = readToken(home);
     const requestId = randomUUID();

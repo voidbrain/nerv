@@ -27,6 +27,32 @@ export function codingJobActor(job: {
   };
 }
 
+/**
+ * F-256-T87: nobody writes in the owner's name. A terminal of a coding agent carries NERV_JOB_RUN: its chat message
+ * must name the agent (`--as <name>`) and is then shown as the agent's; without a name, or as the owner, it is
+ * refused. The owner's own terminal stays his.
+ */
+export function signedChat(
+  args: string[],
+  env: Record<string, string | undefined>,
+): { ok: true; message: string; actor: string } | { ok: false; error: string } {
+  const at = args.indexOf('--as');
+  const name = at >= 0 ? (args[at + 1] ?? '').trim() : '';
+  const message = (at >= 0 ? [...args.slice(0, at), ...args.slice(at + 2)] : args).join(' ');
+  if (!message) return { ok: false, error: 'Usage: chat [--as <agent>] "what you want"' };
+  if (!env.NERV_JOB_RUN) return { ok: true, message, actor: 'owner' };
+  if (!name || !/^[\w.-]{1,40}$/.test(name) || name.toLowerCase() === 'owner')
+    return { ok: false, error: 'A message from an agent names the agent, never the owner: chat --as <agent> "text".' };
+  return { ok: true, message: `[${name}] ${message}`, actor: name };
+}
+
+/** The text to send as the chat message, or an error when it may not be sent. */
+export function signedChatText(args: string[], env: Record<string, string | undefined>): string {
+  const signed = signedChat(args, env);
+  if (!signed.ok) throw new Error(signed.error);
+  return signed.message;
+}
+
 const WORDS = {
   en: { for: 'for', owner: 'owner', job: 'job', nerv: 'NERV' },
   it: { for: 'per', owner: 'owner', job: 'job', nerv: 'NERV' },
