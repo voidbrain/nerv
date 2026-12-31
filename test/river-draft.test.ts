@@ -104,12 +104,13 @@ test('F-185-T61: a step stands in one draft only, also when two queues hold it p
 
 test('F-185-T61: only the queues whose Save is offered keep a draft; none for a queue with jobs left', () => {
   const { drafts } = drawn({ queues: 2, limits: new Map([[1, 1]]), current: new Map([[1, kept(1, 4)]]) });
+  const line = (queue: number) => [{ save: [{ queue }] }];
   assert.deepEqual(
-    draftsOffered(drafts, new Set([1])).map((b) => b.queue),
+    draftsOffered(drafts, line(1)).map((b) => b.queue),
     [1],
   );
-  assert.deepEqual(draftsOffered(drafts, new Set([2])), []);
-  assert.deepEqual(draftsOffered(drafts, new Set()), []);
+  assert.deepEqual(draftsOffered(drafts, line(2)), []);
+  assert.deepEqual(draftsOffered(drafts, []), []);
 });
 
 test('F-185-T61: with jobs left, the steps past them are a draft of their own, not more of the batch that runs', () => {

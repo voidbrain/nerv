@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "The River shows as a draft the steps a queue would do next when its number of jobs is used up",
   "goal": "The River shows as a draft the steps a queue would do next when its number of jobs is used up",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner, 2026-12-30, about the Save that approves the queues again: \"but where do i see them? should be visualied, \"as draft\"?\"",
     "Today the River draws nowhere the steps beyond a queue's number of jobs (B-602, src/batch-river.ts `hidden`), so a queue with none left shows nothing of what a Save would start. They are drawn in their place as planned cards, in the queue's order, with the words \"draft: starts after Save\" in English and Italian; at most the next batch",
@@ -48,10 +48,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.25 h left",
+    "estimate": "0 h left",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. Raised 2026-12-31 for the points of the second reading.",
     "reviewed": "2026-12-31",
-    "agentHours": 1.25
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
