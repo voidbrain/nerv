@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-665-T01",
+  "parent": "B-665",
+  "title": "Register again is a button on the app's card, with Touch ID in place of the terminal",
+  "goal": "Register again is a button on the app's card, with Touch ID in place of the terminal",
+  "status": "planned",
+  "acceptance": [
+    "Each message that names a terminal command has its button on the Mac, and a new one without a button is refused by a check.",
+    "2027-01-01, A changed app's card has a Register button. NERV reads the app's files again with the checks of nerv apps add, and the card shows what changed: version, folder, program and the names of the variables, never their values. The person at this Mac says yes in the dialog of macOS (src/owner-confirm.ts, with the four digits the page shows too). What is registered is what was shown: when a file changed in between, it is refused. Nobody at the Mac, a phone, another base, a coding job, Misato or the admin token alone registers nothing. docs/decisions/app-contract.md says so, and a security review by somebody who did not write it is named in the PR"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
