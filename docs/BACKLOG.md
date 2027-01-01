@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 9 | 25 | 27 |
+| **This week** | 2 | 9 | 26 | 27 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 130 | 146 |
+| **Open** | 130 | 147 |
 | **Require Human 🧑** | 16 | 2 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1113.5 h agent + 27.75 h owner across 795 open steps of 122 features and 111 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1114.5 h agent + 27.75 h owner across 797 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7159,6 +7159,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-659-T01: [PR #3330](https://github.com/voidbrain/nerv/pull/3330) recorded; not repaired here. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-31 |
+| Verification | Pending |
+| Reviewed | 2026-12-31 |
+
+</details>
+
+---
+
+### <a id="b-661"></a>[🐞 B-661](#top)
+
+**While NERV waits to update, the time beside the step starts again every 15 seconds**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-661-T01 — The time beside an update's step counts from when the step began (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Seen by the owner on 2026-12-31: the line above every page stood at 0:14 and began again at 0. The waiting updater repeats its step every 15 seconds as a sign of life, and the page counted from that. |
+| **Reproduce** | Start nerv update while a landing runs, and look at the time above any page. |
+| **Check** | The time goes on for the whole wait and starts again only with a new step. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-661-t01"></a>B-661-T01 — The time beside an update's step counts from when the step began | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #3335](https://github.com/voidbrain/nerv/pull/3335) built |
+| 🟢 Small | <a id="b-661-t02"></a>B-661-T02 — An update that waits gets its turn between two landings of NERV's own lander | — | 0 h | 1 h | Planned | updates-and-reliability | — |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-661.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-661-T01: [PR #3335](https://github.com/voidbrain/nerv/pull/3335) built. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-31 |
