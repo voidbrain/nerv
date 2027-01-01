@@ -4,11 +4,12 @@
   "parent": "F-256",
   "title": "A step cannot close while an approved decision stands only in its text",
   "goal": "A finished step takes no decision with it into the archive",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A step cannot close while an approved decision stands only in its text: check:work names the step and the sentence. It reads the owner's words with a date in the acceptance lines, as the look for an approval without a step does (F-256-T47); failing test first with invented steps",
     "Test: test/decisions-in-steps.test.mjs. tools/work-items.mjs is the harness's copy, so the check is a tool of NERV's own that check:work runs, as tools/check-worded-waits.mjs is",
-    "2026-12-31, built and joined: check:work fails when a closed step holds a dated sentence of the owner with a word of decision and no line of it names an official page, and NERV's own closing leaves such a step open. Only a Markdown page of docs/ outside docs/work/ and docs/archive/ counts as official. 69 steps closed before the check stand in docs/decisions-in-steps.json, a list held against main that only gets shorter: F-256-T89 reads them. What the check sees and does not see is in the head of tools/check-step-decisions.mjs: a decision in other words, or without a date, is not seen. Test: test/decisions-in-steps.test.mjs. Nothing is left to check."
+    "2026-12-31, built and joined: check:work fails when a closed step holds a dated sentence of the owner with a word of decision and no line of it names an official page, and NERV's own closing leaves such a step open. Only a Markdown page of docs/ outside docs/work/ and docs/archive/ counts as official. 69 steps closed before the check stand in docs/decisions-in-steps.json, a list held against main that only gets shorter: F-256-T89 reads them. What the check sees and does not see is in the head of tools/check-step-decisions.mjs: a decision in other words, or without a date, is not seen. Test: test/decisions-in-steps.test.mjs. Nothing is left to check.",
+    "2027-01-01, Verified on main: test/decisions-in-steps.test.mjs passes (3 of 3), check:work runs tools/check-step-decisions.mjs and lists the 69 from before; merged with #3292"
   ],
   "dependsOn": [],
   "resources": [
