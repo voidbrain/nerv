@@ -45,6 +45,8 @@ const NEAR = 0.3;
 /** How many nearest open steps are read for each changed step. */
 const NEAREST = 3;
 const CLOSED = ['verified', 'closed', 'implemented'];
+/** A step that is built still holds its pin: its check is to come. */
+const OVER = ['verified', 'closed'];
 
 /** The steps added or closed since `before`, the status each had at the last round. */
 export const addedOrClosed = (steps: readonly OvertakenStep[], before: ReadonlyMap<string, string>): string[] =>
@@ -63,7 +65,6 @@ export const pairFingerprint = (a: OverlapStep, b: OverlapStep): string =>
 export function findOvertaken(input: OvertakenInput): OvertakenCandidate[] {
   const byId = new Map(input.steps.map((s) => [s.id, s]));
   const open = input.steps.filter((s) => !CLOSED.includes(s.status ?? ''));
-  const isOpen = (id: string) => open.some((s) => s.id === id);
   const found: OvertakenCandidate[] = [];
   const seen = new Set<string>();
   const add = (c: OvertakenCandidate) => {
@@ -109,7 +110,7 @@ export function findOvertaken(input: OvertakenInput): OvertakenCandidate[] {
 
   // A pin whose step is closed or unknown pins nothing.
   for (const id of [...new Set(input.pins)].sort())
-    if (!isOpen(id))
+    if (!byId.has(id) || OVER.includes(byId.get(id)!.status ?? ''))
       add({
         kind: 'dead-pin',
         step: id,

@@ -272,3 +272,9 @@ export const SUMMARY_WORDS = {
     smProposals: 'proposals',
   },
 } as const;
+
+/** F-192-T24: millions of tokens with one decimal, rounded up: a number over a limit never reads as the limit itself. */
+export function millionsOver(tokens: number, lang: 'en' | 'it'): string {
+  const n = (Math.ceil(tokens / 1e5) / 10).toFixed(1);
+  return lang === 'it' ? n.replace('.', ',') : n;
+}

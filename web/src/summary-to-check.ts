@@ -5,6 +5,7 @@ import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { toVerify } from '../../src/step-state.ts';
 import { Language } from './language.ts';
+import { millionsOver } from './summary-words.ts';
 import { FOLD_KEY, LAYOUT_KEY, readFolded, readLayoutChoice, VERIFY_KEY } from './work-graph.ts';
 
 /**
@@ -48,12 +49,11 @@ export class SummaryToCheck {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   protected readonly large = computed(() =>
-    this.largeReviews().map((review) => {
-      const n = (review.tokens / 1e6).toFixed(1);
-      return this.t()
-        .smLargeReview.replace('{n}', this.language.lang() === 'it' ? n.replace('.', ',') : n)
-        .replace('{change}', `${review.repo}#${review.pr}`);
-    }),
+    this.largeReviews().map((review) =>
+      this.t()
+        .smLargeReview.replace('{n}', millionsOver(review.tokens, this.language.lang()))
+        .replace('{change}', `${review.repo}#${review.pr}`),
+    ),
   );
   protected readonly results = computed(() => {
     const v = this.view();

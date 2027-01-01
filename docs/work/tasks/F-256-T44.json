@@ -12,7 +12,8 @@
     "Failing tests first, in test/role-runs.test.ts: a run without a conclusion, one that failed, one that was stopped, one with a security detail",
     "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T96",
     "2026-12-31, a part is built: src/role-runs.ts reads the last five runs of the coding pilots, the reviewer and Eva, and GET /api/live-index/roles gives them. Left: the researcher's report and the estimator's proposal as runs; the reading by project beside F-256-T28; the sentence of each run in Italian too, before F-256-T96 shows it; and a table that cannot be read says so, where today it looks like no runs",
-    "2026-12-31, left, from a second reading of #3289: `evaRun` in src/role-runs.ts tells a job of Eva that is `reconciled` as run to its end and one that is `uncertain` as failed, while `fromReceipt` in src/coding-job-history.ts takes both as cut off. One reading for both, failing test first"
+    "2026-12-31, left, from a second reading of #3289: `evaRun` in src/role-runs.ts tells a job of Eva that is `reconciled` as run to its end and one that is `uncertain` as failed, while `fromReceipt` in src/coding-job-history.ts takes both as cut off. One reading for both, failing test first",
+    "2027-01-01, mended, after NERV's review of #3308: a job of Eva that was cut off, also once released with `nerv eva reconcile`, is told as stopped; src/role-runs.ts and src/coding-job-history.ts share one reading (fromReceipt). Kept by test/role-runs.test.ts."
   ],
   "dependsOn": [
     "F-256-T15"

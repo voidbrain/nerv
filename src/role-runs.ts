@@ -6,6 +6,7 @@
  * Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { fromReceipt } from './coding-job-history.ts';
 
 /** `none`: it ended without a conclusion. */
 export type RunConclusion = 'concluded' | 'none' | 'failed' | 'stopped';
@@ -95,9 +96,15 @@ function reviewRun(r: EndedVerdict): RoleRun {
 }
 
 function evaRun(r: EvaRow): RoleRun {
-  if (r.state === 'cancelled')
-    return { at: r.ended, result: 'stopped', text: 'The job was cancelled.', came: 'nothing' };
-  if (r.state === 'completed' || r.state === 'reconciled')
+  const { result, interrupted } = fromReceipt(r.state);
+  if (result === 'stopped')
+    return {
+      at: r.ended,
+      result,
+      text: interrupted ? 'The job was cut off before its end.' : 'The job was cancelled.',
+      came: 'nothing',
+    };
+  if (result === 'finished')
     return { at: r.ended, result: 'concluded', text: 'The job ran to its end.', came: 'nothing' };
   return { at: r.ended, result: 'failed', text: 'The job failed; its receipt has why.', came: 'nothing' };
 }
