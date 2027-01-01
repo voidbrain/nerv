@@ -36,6 +36,7 @@ import {
 import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts';
 import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
+import { pilotTools } from './coding-pilots.ts';
 import { toolsOfJob } from './job-tools.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
@@ -75,6 +76,8 @@ export interface AgentCommandInput {
   queueMcp?: QueueMcpServer;
   /** B-614: the session a claude job goes on with after its usage limit. */
   resume?: string;
+  /** F-193-T19: the coding pilot that runs the job: it only narrows the job's tools and is checked before each call. */
+  pilot?: { name: string; rights: readonly string[] };
 }
 
 export interface QueueMcpServer {
@@ -122,7 +125,7 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       // B-561: a prompt that starts with a slash command would start a helper with no Skill call for the hook to refuse.
       '--disable-slash-commands',
       '--settings',
-      jobCliSettings(input.worktree),
+      jobCliSettings(input.worktree, input.pilot),
       '--append-system-prompt',
       jobSystemRules(input.worktree),
     );
@@ -134,7 +137,12 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     args.push('--strict-mcp-config');
     if (input.queueMcp) args.push('--allowedTools', `mcp__${QUEUE_MCP}__*`);
     // B-614: a session keeps the worktree it entered, also when resumed; its commits would miss the job's branch.
-    args.push('--disallowedTools', 'EnterWorktree', '--tools', toolsOfJob(input.worktree).join(','));
+    args.push(
+      '--disallowedTools',
+      'EnterWorktree',
+      '--tools',
+      (input.pilot ? pilotTools(input.pilot, toolsOfJob(input.worktree)) : toolsOfJob(input.worktree)).join(','),
+    );
     // B-614: the job's own session after its usage limit, with everything above as in its first run.
     if (input.resume) args.push('--resume', input.resume);
     if (input.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(input.maxBudgetUsd));

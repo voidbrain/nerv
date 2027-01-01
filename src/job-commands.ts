@@ -504,26 +504,23 @@ export function jobHookOutput(command: unknown, worktree: string) {
 }
 
 /** The `--settings` a `claude` CLI job gets: the same check as a command hook, and the same sandbox (B-375). */
-export function jobCliSettings(worktree: string): string {
+export function jobCliSettings(worktree: string, pilot?: { name: string; rights: readonly string[] }): string {
   const hook = join(import.meta.dirname, 'job-command-hook.ts');
   const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+  // F-193-T19: a pilot's job also has its rights checked before each call, Edit, Write and the web's tools included.
+  const asPilot = pilot ? ` ${q(JSON.stringify({ name: pilot.name, rights: pilot.rights }))}` : '';
+  const hooks = [
+    { type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}${asPilot}`, onFailure: 'block' },
+  ];
   return JSON.stringify({
     hooks: {
       PreToolUse: [
-        {
-          matcher: 'Bash',
-          hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
-        },
+        { matcher: 'Bash', hooks },
         // B-377: the same hook keeps Read, Glob and Grep inside the worktree.
-        {
-          matcher: READ_TOOLS.join('|'),
-          hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
-        },
+        { matcher: READ_TOOLS.join('|'), hooks },
         // B-561: and starts no helper but Explore, now or later.
-        {
-          matcher: HELPER_TOOLS.join('|'),
-          hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
-        },
+        { matcher: HELPER_TOOLS.join('|'), hooks },
+        ...(pilot ? [{ matcher: 'Edit|Write|WebSearch|WebFetch', hooks }] : []),
       ],
     },
     sandbox: jobSandbox(worktree),

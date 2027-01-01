@@ -8,6 +8,8 @@ import {
   pilotTools,
   type CodingPilot,
 } from '../src/coding-pilots.ts';
+import { buildAgentCommand } from '../src/coding-agents.ts';
+import { jobTools } from '../src/job-tools.ts';
 
 const WT = '/work/job-x';
 const pilot = (id: string, own?: Record<string, unknown>): CodingPilot => {
@@ -73,10 +75,21 @@ describe('F-193-T19 the rights of a pilot are enforced before each call', () => 
   });
 
   it('starts a program with only the tools of the rights', () => {
-    assert.deepEqual(pilotTools(pilot('reviewer'), undefined), ['Read', 'Glob', 'Grep', 'Bash']);
-    assert.ok(!pilotTools(pilot('reviewer'), undefined).includes('Edit'));
-    assert.ok(pilotTools(pilot('scout'), undefined).includes('WebSearch'));
-    assert.ok(!pilotTools(pilot('builder'), undefined).includes('WebSearch'));
+    const job = jobTools(undefined);
+    assert.deepEqual(pilotTools(pilot('reviewer'), job), ['Read', 'Glob', 'Grep', 'Bash']);
+    assert.ok(!pilotTools(pilot('reviewer'), job).includes('Edit'));
+    assert.ok(pilotTools(pilot('scout'), job).includes('WebSearch'));
+    assert.ok(!pilotTools(pilot('builder'), job).includes('WebSearch'));
+  });
+
+  it("starts the program with the pilot's tools and its rights in the hook", () => {
+    const { args } = buildAgentCommand('claude', { prompt: 'x', worktree: WT, pilot: pilot('reviewer') });
+    assert.equal(args[args.indexOf('--tools') + 1], 'Read,Glob,Grep,Bash');
+    const settings = args[args.indexOf('--settings') + 1];
+    assert.match(settings, /"rights\\":\[\\"read\\",\\"search\\",\\"tests\\"\]/);
+    assert.match(settings, /Edit\|Write\|WebSearch\|WebFetch/);
+    const plain = buildAgentCommand('claude', { prompt: 'x', worktree: WT }).args;
+    assert.doesNotMatch(plain[plain.indexOf('--settings') + 1], /rights/);
   });
 
   it('does not offer a program without a tool list for a pilot it cannot keep the rights of', () => {

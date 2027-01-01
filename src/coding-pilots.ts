@@ -5,6 +5,14 @@
  */
 import { claudeRefusal, effortRefusal, type ListedEffort } from './runner-models.ts';
 import { RUNNERS, runnerModels, type Runner } from './queue-runs.ts';
+import {
+  READ_TOOLS,
+  insideWorktree,
+  jobCommandVerdict,
+  jobHelperHookOutput,
+  jobReadVerdict,
+  type JobCommandVerdict,
+} from './job-commands.ts';
 
 /** What a pilot may do in its job: `helper` is the search helper, `commands` the project's own commands. */
 const RIGHTS = ['read', 'search', 'web', 'change', 'commands', 'tests', 'helper'] as const;
@@ -148,6 +156,80 @@ export function codingPilots(own: Readonly<Record<string, unknown>> = {}): Codin
     }
   }
   return list;
+}
+
+/** Programs with no tool list: they cannot be told to leave a tool out, so they keep only a job's own rights. */
+const NO_TOOL_LIST: readonly Runner[] = ['codex', 'opencode-local'];
+
+/** Whether the program can keep these rights: one with a tool list, always; one without, only the plain build rights. */
+export function runnerKeepsRights(runner: Runner, rights: readonly string[]): boolean {
+  if (!NO_TOOL_LIST.includes(runner)) return true;
+  return rights.length === BUILDS.length && BUILDS.every((r) => rights.includes(r));
+}
+
+/** The pilots a program can keep the rights of: the others are not offered. */
+export const offeredPilots = (pilots: readonly CodingPilot[]): CodingPilot[] =>
+  pilots.filter((p) => runnerKeepsRights(p.runner, p.rights));
+
+/** F-258-T06: whether the pilot may use the web: only when its rights say so. */
+export const pilotMayUseWeb = (pilot: RightsOf): boolean => pilot.rights.includes('web');
+
+/** What the check before a call needs of a pilot: its name and rights. */
+type RightsOf = { name: string; rights: readonly string[] };
+
+const WEB_TOOLS = ['WebSearch', 'WebFetch'];
+/** The tool of each right that names one; read is Read, search is Glob and Grep. */
+const TOOL_RIGHT: Record<string, (p: RightsOf) => boolean> = {
+  Read: (p) => p.rights.includes('read'),
+  Glob: (p) => p.rights.includes('search'),
+  Grep: (p) => p.rights.includes('search'),
+  Edit: (p) => p.rights.includes('change'),
+  Write: (p) => p.rights.includes('change'),
+  Bash: (p) => p.rights.includes('commands') || p.rights.includes('tests'),
+  Agent: (p) => p.rights.includes('helper'),
+  WebSearch: pilotMayUseWeb,
+  WebFetch: pilotMayUseWeb,
+};
+
+/** A job's tools narrowed to the pilot's rights; the web only when the pilot has it. */
+export function pilotTools(pilot: RightsOf, jobs: readonly string[]): string[] {
+  const tools = jobs.filter((t) => TOOL_RIGHT[t]?.(pilot));
+  return pilotMayUseWeb(pilot) ? [...tools, ...WEB_TOOLS] : tools;
+}
+
+const TESTS_ONLY = /^(npm test|npm run test[\w:-]*|node --test( [\w./-]+)*)$/;
+
+/**
+ * F-193-T19: the check before each call. A right is needed first; then the job's own check holds, so a pilot never does
+ * more than a job may, whatever its settings ask for.
+ */
+export function pilotCallVerdict(
+  pilot: RightsOf,
+  tool: string,
+  input: Record<string, unknown>,
+  worktree: string,
+): JobCommandVerdict {
+  const tools = tool === 'Task' ? 'Agent' : tool;
+  if (!TOOL_RIGHT[tools]?.(pilot)) return { ok: false, why: `${pilot.name} has no right to use ${tool}.` };
+  if (tools === 'Bash') {
+    const command = typeof input.command === 'string' ? input.command.trim() : '';
+    if (!pilot.rights.includes('commands') && !TESTS_ONLY.test(command))
+      return { ok: false, why: `${pilot.name} may run tests only.` };
+    return jobCommandVerdict(command, worktree);
+  }
+  if ((READ_TOOLS as readonly string[]).includes(tools)) return jobReadVerdict(tools, input, worktree);
+  if (tools === 'Agent') {
+    const out = jobHelperHookOutput(tool, input).hookSpecificOutput;
+    return out.permissionDecision === 'allow' ? { ok: true } : { ok: false, why: out.permissionDecisionReason };
+  }
+  // Edit and Write stay inside the worktree, as in any job; the web has no other check.
+  if (tools === 'Edit' || tools === 'Write') {
+    const path = input.file_path;
+    return typeof path === 'string' && insideWorktree(worktree, path)
+      ? { ok: true }
+      : { ok: false, why: `${String(path)} is outside the job's worktree.` };
+  }
+  return { ok: true };
 }
 
 /** The setting `codingPackages`: npm packages, each at an exact version. */
