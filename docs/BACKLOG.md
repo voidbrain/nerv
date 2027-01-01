@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1114 h agent + 27.75 h owner across 805 open steps of 122 features and 113 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1112 h agent + 27.75 h owner across 805 open steps of 122 features and 113 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1407,6 +1407,58 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-555"></a>[🐞 B-555](#top)
+
+**A refused update can leave NERV stopped until someone starts it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-555-T05 — An updater that ends between the stop and the start does not leave NERV off unsaid (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | nerv update and the updater of 04:00 stop NERV themselves. When the trial of the new version on a copy of the data then refuses, or the plan after the stop cannot be made, NERV stays stopped, although the result says that service and data are unchanged. Found in the review of F-267-T01 on a stand-in service; read in the installed code by the coordinator. Not seen live |
+| **Reproduce** | node --test test/update-start-again.test.ts without the fix: a stand-in Mac service, a candidate whose reader fails, then nerv nodes self-update or nerv update. The service is stopped and never started |
+| **Check** | After every end where the updater stopped NERV and nothing was changed, NERV runs again on the revision it had, or the result is uncertain and says that NERV is stopped and what to run; an uncertain update is never followed by a start |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-555-t05"></a>B-555-T05 — An updater that ends between the stop and the start does not leave NERV off unsaid | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #2825](https://github.com/voidbrain/nerv/pull/2825) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at; [PR #3372](https://github.com/voidbrain/nerv/pull/3372) opened by NERV from coding/b-555-t05-9ef733d7 |
+| 🟢 Small | **Total** | — | 0 h (0 of 5 steps recorded) | 0 h | 4 of 5 completed | | |
+
+<details><summary>Done steps (4)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-555-t01"></a>B-555-T01 — Start NERV again after every refused end of an update that stopped it | — | 0 h | Completed | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="b-555-t02"></a>B-555-T02 — Start NERV again after a failed backup, and check the disk before the stop | — | 0 h | Completed | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="b-555-t03"></a>B-555-T03 — Tell the owner too when one of NERV's own processes is still alive after an unfinished stop | — | 0 h | Completed | [PR #2710](https://github.com/voidbrain/nerv/pull/2710) implemented |
+| — | <a id="b-555-t04"></a>B-555-T04 — The notice that an update left NERV off goes out also when the base's right to use the bot has run out, and says so | — | 0 h | Completed | [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-555.md) · [Notes](work/notes/B-555/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T03: [PR #2710](https://github.com/voidbrain/nerv/pull/2710) implemented · B-555-T04: [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T05: [PR #2825](https://github.com/voidbrain/nerv/pull/2825) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at; [PR #3372](https://github.com/voidbrain/nerv/pull/3372) opened by NERV from coding/b-555-t05-9ef733d7; evidence: 1 entry, newest 2027-01-01 Verified on main: test/updater-killed.test.ts keeps the killed-updater cases; src/updater-job.ts and src/updater-killed.ts carry the fix. Left: a look at the next real update.. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
@@ -2902,58 +2954,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-550-T01: [PR #2430](https://github.com/voidbrain/nerv/pull/2430) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-550-T02: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-550-T03: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-550-T04: [PR #2451](https://github.com/voidbrain/nerv/pull/2451) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-550-T05: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-550-T06: [PR #2451](https://github.com/voidbrain/nerv/pull/2451) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-550-T07: [PR #2795](https://github.com/voidbrain/nerv/pull/2795) opened by NERV · B-550-T08: [PR #2864](https://github.com/voidbrain/nerv/pull/2864) recorded; [PR #2888](https://github.com/voidbrain/nerv/pull/2888) closed. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-22 |
-| Verification | Pending |
-| Reviewed | 2026-12-22 |
-
-</details>
-
----
-
-### <a id="b-555"></a>[🐞 B-555](#top)
-
-**A refused update can leave NERV stopped until someone starts it**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-555-T05 — An updater that ends between the stop and the start does not leave NERV off unsaid (Ready).
-
-| | |
-|---|---|
-| **Issue** | nerv update and the updater of 04:00 stop NERV themselves. When the trial of the new version on a copy of the data then refuses, or the plan after the stop cannot be made, NERV stays stopped, although the result says that service and data are unchanged. Found in the review of F-267-T01 on a stand-in service; read in the installed code by the coordinator. Not seen live |
-| **Reproduce** | node --test test/update-start-again.test.ts without the fix: a stand-in Mac service, a candidate whose reader fails, then nerv nodes self-update or nerv update. The service is stopped and never started |
-| **Check** | After every end where the updater stopped NERV and nothing was changed, NERV runs again on the revision it had, or the result is uncertain and says that NERV is stopped and what to run; an uncertain update is never followed by a start |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-555-t05"></a>B-555-T05 — An updater that ends between the stop and the start does not leave NERV off unsaid | — | 0 h | 2 h | Ready | updates-and-reliability | [PR #2825](https://github.com/voidbrain/nerv/pull/2825) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at |
-| 🟡 Medium | **Total** | — | 0 h (0 of 5 steps recorded) | 2 h | 4 of 5 completed | | |
-
-<details><summary>Done steps (4)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-555-t01"></a>B-555-T01 — Start NERV again after every refused end of an update that stopped it | — | 0 h | Completed | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="b-555-t02"></a>B-555-T02 — Start NERV again after a failed backup, and check the disk before the stop | — | 0 h | Completed | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="b-555-t03"></a>B-555-T03 — Tell the owner too when one of NERV's own processes is still alive after an unfinished stop | — | 0 h | Completed | [PR #2710](https://github.com/voidbrain/nerv/pull/2710) implemented |
-| — | <a id="b-555-t04"></a>B-555-T04 — The notice that an update left NERV off goes out also when the base's right to use the bot has run out, and says so | — | 0 h | Completed | [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-555.md) · [Notes](work/notes/B-555/)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T03: [PR #2710](https://github.com/voidbrain/nerv/pull/2710) implemented · B-555-T04: [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T05: [PR #2825](https://github.com/voidbrain/nerv/pull/2825) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
