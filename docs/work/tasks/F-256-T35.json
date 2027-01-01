@@ -2,6 +2,15 @@
   "version": 1,
   "parent": "F-256",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3271,
+      "train": 3422,
+      "commit": "7126a0989068d3d8d7c6f17ed408421c3b3de69e"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
