@@ -181,6 +181,7 @@ const updater: Rounds = () =>
         units: async () => [refusing(unit, is, seen, 'unit ')],
         now: async () => ({ steps: { alpha: 1 }, moving: 0, idle: 0 }),
         look: async () => [],
+        lacking: async () => ({ every: null, works: false }),
         policy: () => defaultAutoUpdatePolicy(),
         timeZone: () => 'UTC',
         notify: () => undefined,
