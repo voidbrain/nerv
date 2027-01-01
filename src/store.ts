@@ -109,6 +109,7 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { KeeperStore } from './keeper.ts';
+import { stepPage } from './not-landed.ts';
 import { Lander } from './lander.ts';
 import { LandingService } from './landing-service.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
@@ -916,6 +917,7 @@ export class Store {
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
       handBack: (jobId, target) => this.landing.sendBack(target, jobId),
+      stepPage: (repo, pr) => stepPage(this.db, readConfig(home).phone?.url, repo, pr),
     });
     return this.landerValue;
   }
