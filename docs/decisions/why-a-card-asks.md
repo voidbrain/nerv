@@ -1,6 +1,6 @@
 # Why a card asks
 
-Status: **decided**, 2027-01-01 (B-651-T05). The owner, 2026-12-30: "not sure should be asking most of times". Every action that can stop for an approval card stands here with its reason. `test/card-reasons.test.ts` reads this page and refuses an action without one.
+Status: **decided**, 2027-01-01 (B-651-T05), but for the one action under "Put to the owner" (B-651-T16). The owner, 2026-12-30: "not sure should be asking most of times". Every action that can stop for an approval card stands here with its reason. `test/card-reasons.test.ts` reads this page and refuses an action without one.
 
 ## The reasons
 
@@ -9,9 +9,9 @@ Status: **decided**, 2027-01-01 (B-651-T05). The owner, 2026-12-30: "not sure sh
 - **A merge**: it changes what every project runs. NERV's own lander merges without a card what a second model approved; these are the owner's own presses.
 - **Moves something real**: a printer, a page or a desktop acts at once.
 - **Memory**: what NERV keeps about the owner is only what the owner agreed to.
-- **The owner's own press**: the card says what a press or a request in chat will do before it happens. A queue that the owner saved does it without a card.
+- **The owner's own press**: a job or a batch uses tokens that do not come back, and a stopped one loses its run. The card says what a press or a request in chat will do before it happens. A queue that the owner saved does it without a card.
 - **Public at once**: it appears on GitHub before the owner saw it.
-- **Another base**: that base holds its own rules; this card is its only question.
+- **Another base**: the request can be anything that base may do, so nobody here can say that it can be undone; this card is its only question.
 
 ## The actions
 
@@ -42,11 +42,17 @@ An action that asks nothing by itself also gets a card when the request holds te
 ## What the numbers say
 
 - The starts stopped asking by themselves: since the owner's saved queues start their own batches, none was asked for after 17 December.
-- Opening a job's pull request is what is left: 104 cards from 25 December. Since the owner's yes of 30 December a new draft that changes only files the harness lists needs none. What still asks: a change of `.github/`, `.harness.json`, an agent's folder, or a file that makes a program fetch or run something (packages, settings that load code); a listed file that a light reader would pass; a branch that has a pull request already; and every push that is no new draft.
+- Opening a job's pull request is what is left: 104 cards from 25 December. Since the owner's yes of 30 December a new draft that changes only files the harness lists needs none. What still asks: a change of `.github/`, `.harness.json`, an agent's folder, or a file that makes a program fetch or run something (packages, settings that load code); a listed file that a light reader would pass; a branch that has a pull request already; a branch that is not a job's (`coding/…`); a repository that GitHub does not say is public; and every push that is no new draft.
 
 ## What goes on alone now
 
-Nothing more than before. No action here was refused more than once, but each one that still asks fails a part of the owner's rule of 2026-12-30: its effect cannot be undone, it is one of the five that always ask, or it is the owner's own press.
+Nothing more than before. The owner's rule of 2026-12-30: what was never refused and can be undone is put to them once, as one list. Of the actions that were never refused, the starts, the stops and another base's requests cannot be undone (see the reasons above), and packages and new pilots are new permissions, which always ask.
+
+## Put to the owner
+
+- `memory.remember`: asked 8 times, never refused, 3 ran out; `memory.forget` takes it back. Alone, NERV would keep a new fact without a card, say so in the chat, and forget it on a word. What speaks against it: three were left unanswered, and a fact read wrong would be used until somebody sees it.
+
+Until the answer it asks as today.
 
 ## Rejected options
 
