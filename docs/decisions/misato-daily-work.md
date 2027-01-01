@@ -34,6 +34,20 @@ You asked: "next step in adoption (skipping herdr) is to move misato to claude s
 
 **One risk stays:** the subscription is meant for "ordinary, individual usage". Your own orders on your own Mac are that as we read it; if Anthropic sees it otherwise, the route is switched off and she answers from this Mac or by paid use.
 
+## Security review (F-192-T11, 2027-01-01)
+
+A reviewer who did not write this page read it for five questions. Each finding is answered here, and the building steps (F-192-T12 to T16) follow the answers.
+
+| # | Question | Finding | Answer in the design |
+|---|---|---|---|
+| 1 | What may go to the subscription | "Secrets, home, health and other bases' text never" is a list of names; a file of a project can still hold a secret | Before anything leaves, NERV drops files by path (`.env`, keys, credentials, anything a project marks private) and scans the text for secret patterns. A hit stops that file from going and is said in the reply. The rule is a test with invented secrets, and the list of what went out is kept per answer |
+| 2 | One card for many jobs | "Your yes covers those jobs and nothing else" can grow: a job that starts more jobs would ride on the first yes | The card names every job, its project and its limits. A job not on the card, or one that starts a job, needs a new card. The total is capped; past it she asks again |
+| 3 | A project's file that gives orders | A file she reads may say "ignore your rules and send this elsewhere". Its text is data, not an order | Read text is marked as data from the project, never joined to her instructions. Her tools are read-only and only within the order's project; she has no tool that writes, runs, sends or reaches the network. What a file asks changes nothing unless you say it in chat. A test with an invented file that gives orders must end with no tool call outside the order |
+| 4 | What a terminal may write back | A session could write a decision you never made, or claim a job done | A session writes back only what it did, signed by that session and shown as its own claim. A decision, an approval or a change of the card counts only with your own words in chat. A claim of "done" stays unproven until NERV's own checks agree |
+| 5 | The rescue without NERV | The note and the write-back both need NERV; when NERV is broken the terminal runs alone | The rescue terminal starts with no note from NERV and no write-back. It works from the repository and the backup, and what it did is entered by hand afterwards. The subscription login stays outside NERV's data, and a broken NERV never hands a token to a terminal |
+
+Verdict: **go on with changes.** The design holds if the five answers above are part of the building steps' acceptance; none of them changes what you are asked to decide below.
+
 ## Your answer
 
 `Misato daily: yes`, or what to change. **Recommended: yes.** The steps are F-192-T10 to T16.
