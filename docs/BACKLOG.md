@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1091.5 h agent + 28 h owner across 807 open steps of 122 features and 111 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1091.5 h agent + 28 h owner across 808 open steps of 122 features and 111 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2791,7 +2791,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
 |---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="b-497-t06"></a>B-497-T06 — Failing test first: the other owner cards show no words a model wrote as if NERV had checked them | — | 0 h | 4 h | Planned | fpv | 🤖 | — |
-| 🟡 Medium | **Total** | — | 0 h (0 of 11 steps recorded) | 4 h | 10 of 11 completed | | | |
+| 🟢 Small | <a id="b-497-t12"></a>B-497-T12 — A look is not done: what only read is never reported as done, and several questions become the first | — | 0 h | 0 h | Implemented; verification pending | fpv | 🤖 | [PR #3442](https://github.com/voidbrain/nerv/pull/3442) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 12 steps recorded) | 4 h | 10 of 12 completed | | | |
 
 <details><summary>Done steps (10)</summary>
 
@@ -2817,7 +2818,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-497-T01: [PR #2227](https://github.com/voidbrain/nerv/pull/2227) failing test first, then fix; back bumper aliases; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-497-T02: [PR #2953](https://github.com/voidbrain/nerv/pull/2953) eighteenth and nineteenth groups; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read and closed · B-497-T03: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-497-T04: [PR #2953](https://github.com/voidbrain/nerv/pull/2953) eighteenth and nineteenth groups; [PR #3033](https://github.com/voidbrain/nerv/pull/3033) derived closing 2026-12-29 · B-497-T05: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T07: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T08: [PR #2641](https://github.com/voidbrain/nerv/pull/2641); [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open; [PR #3136](https://github.com/voidbrain/nerv/pull/3136) closed · B-497-T09: [PR #2641](https://github.com/voidbrain/nerv/pull/2641) · B-497-T10: [PR #2648](https://github.com/voidbrain/nerv/pull/2648); [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25 · B-497-T11: [PR #2885](https://github.com/voidbrain/nerv/pull/2885) fixed; [PR #2894](https://github.com/voidbrain/nerv/pull/2894) closed. — |
+| PR / evidence | Steps: B-497-T01: [PR #2227](https://github.com/voidbrain/nerv/pull/2227) failing test first, then fix; back bumper aliases; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-497-T02: [PR #2953](https://github.com/voidbrain/nerv/pull/2953) eighteenth and nineteenth groups; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read and closed · B-497-T03: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-497-T04: [PR #2953](https://github.com/voidbrain/nerv/pull/2953) eighteenth and nineteenth groups; [PR #3033](https://github.com/voidbrain/nerv/pull/3033) derived closing 2026-12-29 · B-497-T05: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T07: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T08: [PR #2641](https://github.com/voidbrain/nerv/pull/2641); [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open; [PR #3136](https://github.com/voidbrain/nerv/pull/3136) closed · B-497-T09: [PR #2641](https://github.com/voidbrain/nerv/pull/2641) · B-497-T10: [PR #2648](https://github.com/voidbrain/nerv/pull/2648); [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25 · B-497-T11: [PR #2885](https://github.com/voidbrain/nerv/pull/2885) fixed; [PR #2894](https://github.com/voidbrain/nerv/pull/2894) closed · B-497-T12: [PR #3442](https://github.com/voidbrain/nerv/pull/3442) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
