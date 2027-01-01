@@ -8,6 +8,7 @@ import { redactOutput } from './coding-job-output.ts';
 import type { Found, Reading } from './keeper.ts';
 import { inProgress, type LiveIndexGraphView } from './live-index.ts';
 import { BIG_STEP_HOURS } from './queue-projects.ts';
+import { agentHoursOf } from './queues.ts';
 
 /** Words that say it without the mark. */
 export const SAYS_TOO_BIG = /\btoo (?:big|large)\b/i;
@@ -60,7 +61,7 @@ export function tooBigReading(
       .all(n.id) as { id: number; note: string; at: string; hours: number | null }[];
     const last = marks[0];
     if (!last) continue;
-    const hours = n.agentHours ?? n.remainingHours;
+    const hours = agentHoursOf(n);
     if (last.hours === null && hours !== null)
       db.prepare('UPDATE queue_too_big SET hours = ? WHERE rowid = ?').run(hours, last.id);
     if (hours !== null && hours <= BIG_STEP_HOURS && last.hours !== null && hours < last.hours) continue;

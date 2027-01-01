@@ -115,7 +115,7 @@ function progressInput(args: Record<string, unknown>): {
   if (tooBig && (state !== 'skipped' || repair))
     throw new Error('tooBig goes with a skipped step of the backlog: a repair does a part and records the rest.');
   // A step set aside as too big in words alone would wait for somebody to read them.
-  if (state === 'skipped' && !tooBig && !repair && SAYS_TOO_BIG.test(note ?? ''))
+  if (state === 'skipped' && !tooBig && !repair && step !== 'sweep' && SAYS_TOO_BIG.test(note ?? ''))
     throw new Error('a step too big for one job is skipped with tooBig: true; for anything else use other words.');
   return { step, state: state as QueueStepState, pr: (pr as number | undefined) ?? null, note: note ?? null, tooBig };
 }
