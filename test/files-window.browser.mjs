@@ -381,6 +381,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           deviceScaleFactor: 1,
           mobile: false,
         });
+        // B-656: a viewer's own tab is there before the windows stand in tabs.
+        await until(
+          `!!document.querySelector('nerv-files-window') && !document.querySelector('.bx-wl-over-page')`,
+          10000,
+        );
         await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
         await evaluate(`document.querySelector('nerv-terminals-panel [role="tab"]').click()`);
         await until(`${rows}.length > 7`, 10000); // F-174-T31: the folder opened last is open again.

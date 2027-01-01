@@ -54,15 +54,15 @@ export interface CommentVerdict {
 }
 
 /**
- * The latest "Review verdict:" comment by a reviewer (`viewer`, the gh user NERV runs as, or an OWNER, MEMBER or
- * COLLABORATOR): APPROVE or CHANGES, the head it names and its text; null when there is none.
+ * The "Review verdict:" comments by a reviewer (`viewer`, the gh user NERV runs as, or an OWNER, MEMBER or
+ * COLLABORATOR), oldest first: APPROVE or CHANGES, the head it names and its text.
  */
-export function latestVerdict(
+export function verdicts(
   comments: unknown,
   viewer: string | null,
   reviewers: ReadonlySet<string> = REVIEWERS,
-): CommentVerdict | null {
-  let found: CommentVerdict | null = null;
+): CommentVerdict[] {
+  const found: CommentVerdict[] = [];
   for (const c of Array.isArray(comments) ? (comments as PrComment[]) : []) {
     const login = c?.author?.login;
     const trusted =
@@ -74,14 +74,19 @@ export function latestVerdict(
     // verdict further down is no verdict
     const v = /^\s*Review verdict:\s*(APPROVE|CHANGES)\b/.exec(body.split('\n', 1)[0]!);
     if (v)
-      found = {
+      found.push({
         verdict: v[1] as 'APPROVE' | 'CHANGES',
         head: /^[ \t]*head[ \t]+([0-9a-f]{40})[ \t\r]*$/m.exec(body)?.[1] ?? null,
         body,
         at: typeof c.createdAt === 'string' ? c.createdAt : null,
-      };
+      });
   }
   return found;
+}
+
+/** The latest of them; null when there is none. */
+export function latestVerdict(...of: Parameters<typeof verdicts>): CommentVerdict | null {
+  return verdicts(...of).at(-1) ?? null;
 }
 
 const OWNER_ONLY = new Set(['OWNER']);

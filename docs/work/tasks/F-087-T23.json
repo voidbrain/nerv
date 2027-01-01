@@ -19,7 +19,8 @@
   "resources": [
     "src/printer-lan.ts",
     "src/print-job.ts",
-    "test/**"
+    "test/printer-lan.test.ts",
+    "test/printer-watch.test.ts"
   ],
   "capabilities": [
     "typescript",
