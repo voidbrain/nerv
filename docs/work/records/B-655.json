@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-655",
+  "kind": "bug",
+  "title": "A path that NERV does not show ends in a sentence, with no way to reach it",
+  "priority": "P2",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}

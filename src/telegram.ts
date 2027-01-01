@@ -18,6 +18,7 @@ import type { ChatReply } from './runtime-api.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
+import { broughtText } from './package-brings.ts';
 import { printCardText } from './print-plate.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
@@ -317,7 +318,7 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
       ? `${c.tool}: “${oneLine(c.args.oldText, Infinity)}” → “${oneLine(c.args.text, Infinity)}”`
       : c.tool === 'coding.install_package'
-        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.replaces === undefined ? '' : ` instead of ${String(c.args.replaces)}`}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}`
+        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.replaces === undefined ? '' : ` instead of ${String(c.args.replaces)}`}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}${broughtText(c.args)}`
         : githubCardText(c.tool, c.args, 'en') !== null
           ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
           : `${c.tool} ${shownArgs(c.tool, c.args, c.outside !== undefined)}`;

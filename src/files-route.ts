@@ -27,6 +27,8 @@ export async function handleFilesRoute(
   remote?: RemoteFiles,
   saves?: Recorder<FileSave>,
   pages?: FilePages,
+  /** B-655: selects a path in Finder; only for a page of the dashboard on this very Mac. */
+  finder?: (path: string) => Promise<void>,
 ): Promise<void> {
   const input = async (limit?: number) => {
     const value = await readBody(req, limit);
@@ -55,6 +57,19 @@ export async function handleFilesRoute(
       const targets = linkTargets(value.targets);
       const from = value.from === undefined ? undefined : asked(value.from as Record<string, unknown>);
       reply(200, await filesApart('find', roots, { place: 'home', path: '', targets, from }));
+    } else if (path === '/api/files/finder' && req.method === 'POST') {
+      const value = await input();
+      if (!finder) throw new FilesRefused('not-shown');
+      const targets = linkTargets(value.targets);
+      const from = value.from === undefined ? undefined : asked(value.from as Record<string, unknown>);
+      const at = (await filesApart('where', roots, { place: 'home', path: '', targets, from })) as { path?: string };
+      if (!who()) throw new FilesRefused('off');
+      if (at.path)
+        await finder(at.path).catch(() => {
+          throw new FilesRefused('finder');
+        });
+      // The same for a path that is not there: what is in a closed folder is not told.
+      reply(200, {});
     } else if (path === FILE_PAGE_PATH && req.method === 'POST' && pages) {
       const read = await look('read');
       if (!isHtml(read.name) || !('text' in read)) throw new FilesRefused('not-shown');
@@ -82,6 +97,7 @@ export async function handleFilesRoute(
     } else reply(404, { error: 'Unknown operation.' });
   } catch (e) {
     if (!(e instanceof FilesRefused)) throw e;
-    reply(e.status, { error: e.message, code: e.code });
+    const offer = finder && path === '/api/files/find' && e.code === 'not-shown';
+    reply(e.status, { error: e.message, code: e.code, ...(offer && { finder: true }) });
   }
 }

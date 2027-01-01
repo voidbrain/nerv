@@ -20,6 +20,9 @@ export const screenWords = {
     tmLinkThere: '{name} è sull’altro computer: aprilo dalla finestra File.',
     tmLinkClosed: 'NERV non mostra {name}: è fuori dalle cartelle che può mostrare, o può contenere chiavi.',
     tmLinkGone: '{name} non c’è, o non più.',
+    tmFinder: 'Mostra nel Finder',
+    tmFinderAsked: 'Se {name} c’è, il Finder lo mostra su questo Mac.',
+    tmFinderFailed: 'Il Finder non ha risposto. Riprova.',
   },
   en: {
     tmLeave: 'Shift+Esc leaves the terminal',
@@ -41,5 +44,8 @@ export const screenWords = {
     tmLinkThere: '{name} is on the other computer: open it from the Files window.',
     tmLinkClosed: 'NERV does not show {name}: it is outside the folders it may show, or it may hold keys.',
     tmLinkGone: '{name} is not there, or not any more.',
+    tmFinder: 'Show in Finder',
+    tmFinderAsked: 'If {name} is there, Finder shows it on this Mac.',
+    tmFinderFailed: 'Finder did not answer. Try again.',
   },
 } as const;

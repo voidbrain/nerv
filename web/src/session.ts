@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { browserHalf, keepBrowserHalf, KEPT_AFTER_MS, nextPart, renewBrowser } from '../../src/browser-half.ts';
-import type { FileInPlace } from '../../src/files-view.ts';
+import type { FileInPlace, FinderOffer } from '../../src/files-view.ts';
 import { deviceLabel, forgetDevice, isPairingCode, keepDevice, keptDevice, pairDevice } from './device-pairing.ts';
 import { forgetRecent } from './recent-folders.ts';
 import { dropTabSession, keepTabSession, keptTabSession } from './tab-session.ts';
@@ -62,7 +62,7 @@ export class RequestError extends Error {
   readonly detail: string | undefined;
   /** F-174-T67: the existing file's version when an upload asks before replacing. */
   readonly version: string | undefined;
-  readonly inPlace: FileInPlace;
+  readonly inPlace: FileInPlace & FinderOffer;
   constructor(
     status: number,
     message: string,
@@ -71,7 +71,7 @@ export class RequestError extends Error {
     code?: string,
     detail?: string,
     version?: string,
-    inPlace: FileInPlace = {},
+    inPlace: FileInPlace & FinderOffer = {},
   ) {
     super(message);
     this.detail = detail;
@@ -481,7 +481,7 @@ export class Session {
         (data as { code?: string }).code,
         (data as { detail?: string }).detail,
         (data as { version?: string }).version,
-        data as FileInPlace,
+        data as FileInPlace & FinderOffer,
       );
     }
     return data;
