@@ -376,6 +376,7 @@
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
+        "test/workshop-river-stack-all.browser.mjs",
         "test/workshop-river-carried-card.browser.mjs",
         "test/database-window.browser.mjs",
         "test/file-editor.browser.mjs",

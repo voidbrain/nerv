@@ -2100,6 +2100,17 @@
       ]
     },
     {
+      "id": "outside-projects",
+      "what": "What the owner keeps outside every project: a repository with its reason, a setting with who looks at it and how often",
+      "truth": "config.json, read by src/config.ts",
+      "module": "src/outside-projects.ts",
+      "repeats": [],
+      "file": "src/outside-projects.ts",
+      "names": [
+        "OutsideProjects"
+      ]
+    },
+    {
       "id": "package-install",
       "what": "installs an approved package for a coding job, outside the job's sandbox and never in its worktree",
       "truth": "Written once, in src/package-install.ts",
@@ -4711,6 +4722,11 @@
     }
   ],
   "allow": [
+    {
+      "name": "Brought",
+      "file": "src/package-brings.ts",
+      "reason": "B-651-T06: what comes along with a package, found by the install and kept by the job until the owner's yes"
+    },
     {
       "name": "PictureTurnHost",
       "file": "src/picture-turn.ts",

@@ -28,6 +28,9 @@ export interface PackageCard {
   why: string;
   /** B-640-T02: the version in use that it replaces; absent for a new package. */
   replaces?: string;
+  /** B-651-T06: what comes along or moves with it, as the card names them (src/package-brings.ts). */
+  brings?: string[];
+  bringsKnown?: string[];
 }
 
 export const PACKAGE_REQUEST_MARK = 'NERV-PACKAGE-REQUEST';
