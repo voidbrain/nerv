@@ -35,7 +35,7 @@
   "effort": {
     "size": "medium",
     "estimate": "1.25 h agent",
-    "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement.",
+    "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement. No actual: the job's own time was not recorded when it was built. Closed 2027-01-01.",
     "reviewed": "2026-12-31",
     "agentHours": 0
   },
