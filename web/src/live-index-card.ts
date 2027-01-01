@@ -1600,8 +1600,7 @@ export class LiveIndexCard implements OnInit {
           /* not read: no step shows a queue */
         });
       this.graphView.set(shown);
-      if (shown.state === 'ready' && !filters)
-        this.forecastStore.measure(shown.graph.nodes, open ? 'reading' : undefined);
+      if (shown.state === 'ready' && !filters) this.forecastStore.measure(shown.graph, open ? 'reading' : undefined);
       this.graphFilters = filters;
       this.graphProblem.set('');
       if (open) void this.readDone(filters, read, open);
@@ -1635,7 +1634,7 @@ export class LiveIndexCard implements OnInit {
       if (read !== this.graphRead || d.state !== 'ready') return;
       const graph = mergeWorkGraphParts([open.graph, d.graph]);
       this.graphView.set({ ...open, graph, part: 'all' });
-      if (!filters) this.forecastStore.measure(graph.nodes);
+      if (!filters) this.forecastStore.measure(graph);
       if (!this.filterTarget()) this.goals.set(graph.nodes.map((n) => ({ id: n.id, title: n.title })));
       ok = true;
     } catch {
@@ -1644,7 +1643,7 @@ export class LiveIndexCard implements OnInit {
       if (read === this.graphRead) {
         this.doneLoading.set(false);
         this.doneFailed.set(!ok);
-        if (!ok && !filters) this.forecastStore.measure(open.graph.nodes, 'failed');
+        if (!ok && !filters) this.forecastStore.measure(open.graph, 'failed');
       }
     }
   }
