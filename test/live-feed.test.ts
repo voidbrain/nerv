@@ -321,6 +321,22 @@ test('B-300-T02: partial refreshes never push back the full safety read; the fal
   }
 });
 
+test('B-659: a stream refused with 401 ends the session at once, without waiting for the next poll', async () => {
+  const fetcher: typeof fetch = async (input) => {
+    const path = String(input);
+    if (path.startsWith('/api/dashboard/stream')) return new Response('{}', { status: 401 });
+    return new Response(path.includes('history') ? '{"delivered":0,"pending":0,"brief":null}' : '[]', { status: 200 });
+  };
+  const { session, feed } = await feedWith(fetcher, manualTimers().timers);
+  try {
+    feed.start();
+    await until(() => session.ended() === 'session');
+    assert.equal(session.token(), '');
+  } finally {
+    feed.stop();
+  }
+});
+
 test('B-300-T02 review: after a failed partial read the next refresh reads every page; the banner stays until it succeeds', async () => {
   const reads: string[] = [];
   let push: (text: string) => void = () => {};
