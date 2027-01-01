@@ -9,6 +9,8 @@ export interface UpdateShown {
   down?: true;
   at: string;
   step?: string;
+  /** When that step began. */
+  stepSince?: string;
   reasons?: string[];
   recovery?: string[];
 }
@@ -81,7 +83,7 @@ export function updateBanner(seen: UpdateSeen, now: number, language: 'en' | 'it
         tone: 'info',
         busy: true,
         text: `${w.running(rev)}: ${s.step ?? w.started}`,
-        time: elapsed(now - Date.parse(s.at)),
+        time: elapsed(now - Date.parse(s.stepSince ?? s.at)),
         lines: [w.runningNote],
       };
     const off = now - seen.offSince,
