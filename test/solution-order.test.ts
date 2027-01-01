@@ -260,10 +260,10 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
       base: BASE,
       deps: {},
       run: proposeRun(nextContent),
-      opener: ({ branch, baseBranch, title }) => {
+      opener: ({ branch, baseBranch, title, body }) => {
         assert.match(branch, /^reorder\//);
         assert.equal(baseBranch, 'main');
-        assert.match(title, /Reorder solution order/);
+        assert.match(title + body, /Reorder solution order[^]*\nNo repair: \S+ \S+/);
         return 'https://github.com/example/solution/pull/7';
       },
     });

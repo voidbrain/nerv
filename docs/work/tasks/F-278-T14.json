@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-278-T14",
+  "parent": "F-278",
+  "title": "The first weekly run of the unit tests on another day is read",
+  "goal": "What fails on another day, hour, time zone and home folder is known",
+  "status": "planned",
+  "acceptance": [
+    "After the merge: gh workflow run other-day.yml once; each failure is a finding for a bug record (or a time of its own for the test), never a gate"
+  ],
+  "dependsOn": [
+    "F-278-T13"
+  ],
+  "resources": [
+    ".github/workflows/other-day.yml"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "maintenance"
+  ]
+}

@@ -53,7 +53,7 @@ export function hooksOff(files, works) {
       ),
     );
   const off = [];
-  const missing = ['Bash', 'Edit', 'Write', 'Agent'].filter((t) => !has('PreToolUse', /guard/, t));
+  const missing = ['Bash', 'Edit', 'Write', 'NotebookEdit', 'Agent'].filter((t) => !has('PreToolUse', /guard/, t));
   if (missing.length)
     off.push(`the guard does not run here before: ${missing.join(', ')} (PreToolUse, tools/guard.mjs claude)`);
   if (!has('SessionEnd', /left-processes/))

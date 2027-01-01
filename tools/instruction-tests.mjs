@@ -5,12 +5,16 @@ import { isOwn } from './instruction-code.mjs';
 
 const TEST =
   /(?:^|\/)(?:tests?|e2e|__tests__|cypress|playwright)\/.*\.[cm]?[jt]sx?$|(?:^|\/)test-[^/]*\.[cm]?[jt]s$|[.-](?:spec|test|e2e|cy|fixtures?)\.[cm]?[jt]sx?$/;
-// a program that stands in for a slow one is slow on purpose; a test of it is a test
+// a program that stands in for a slow one is slow on purpose; a test of it is a test, and so is a helper that gives its
+// waits to the tests (F-174-T02)
 const STANDS_IN = /(?:^|\/)(?:fake|stub|mock)-[^/]*$/;
+const GIVES = /^\s*export\b|\bmodule\.exports\b|^\s*exports\.\w/m;
 const ITS_TEST = /\.(?:spec|test|e2e|cy)\.[cm]?[jt]sx?$/;
 const SOME = String.raw`(?!0\s*[,)])`; // no time at all is a turn of the event loop
 const TIMER = String.raw`(?:\w+\.)?setTimeout\(\s*(?:\w+|\(\)\s*=>\s*\w+\(\))\s*,\s*`;
 const PAUSE = String.raw`new Promise(?:<[^>]*>)?\(\s*(?:function\s*)?\(?\s*\w+\s*\)?\s*(?:=>)?\s*\{?\s*(?:return\s+)?${TIMER}`;
+// what opens the text of a program that a browser runs, and waits for
+const HANDED = String.raw`\bevaluate(?:Handle)?\(\s*`;
 const WAIT = new RegExp(
   [
     String.raw`\bwaitForTimeout\(`,
@@ -21,6 +25,7 @@ const WAIT = new RegExp(
     String.raw`\bawait\s+(?:\w+\.)*(?:setTimeout|sleep|delay|pause|wait)\(\s*${SOME}(?:\d|[A-Z][A-Z\d_]*\b)`,
     String.raw`\bawait\s+${PAUSE}${SOME}\S`,
     String.raw`(?:=>|\breturn)\s*${PAUSE}${SOME}\d`,
+    String.raw`(?<=${HANDED}['"\x60])\s*${PAUSE}${SOME}\S`,
   ].join('|'),
   'g',
 );
@@ -68,13 +73,33 @@ function polls(lines, at, column) {
   }
   return false;
 }
-/** Whether a place on a line stands in a text that began on that line. */
+// where a pattern may start; after anything else a stroke divides
+const PATTERN = /(?:^|[(,=:[!&|?{};+]|=>|\b(?:return|typeof|case|await))\s*$/;
+const RUN = new RegExp(`${HANDED}$`);
+/** Whether a place on a line stands in a text that began on that line, or in a comment: not in the code that a text is put
+ * together with (`${…}`), nor in a program that a browser is handed as a text. */
 function quoted(line, column) {
-  let open = '';
-  for (let i = 0; i < column; i++)
-    if (line[i] === '\\') i++;
-    else if (open ? line[i] === open : /['"`]/.test(line[i])) open = open ? '' : line[i];
-  return open !== '';
+  const open = []; // the texts around this place, each with its mark; `{` for code inside one
+  for (let i = 0; i < column; i++) {
+    const c = line[i],
+      at = open.at(-1);
+    if (at && at.mark !== '{') {
+      if (c === '\\') i++;
+      else if (c === at.mark) open.pop();
+      else if (at.mark === '`' && line.startsWith('${', i)) open.push({ mark: '{', deep: 0, from: ++i });
+    } else if (/['"`]/.test(c)) open.push({ mark: c, runs: RUN.test(line.slice(0, i)) });
+    else if (line.startsWith('//', i)) return true;
+    else if (line.startsWith('/*', i)) {
+      const to = line.indexOf('*/', i + 2);
+      if (to < 0 || to >= column) return true;
+      i = to + 1;
+    } else if (c === '/' && PATTERN.test(line.slice((at?.from ?? -1) + 1, i)))
+      i += /^\/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[])+\//.exec(line.slice(i))?.[0].length - 1 || 0;
+    else if (at && c === '{') at.deep++;
+    else if (at && c === '}' && !at.deep--) open.pop();
+  }
+  const at = open.at(-1);
+  return !!at && at.mark !== '{' && !at.runs;
 }
 /** The fixed waits of a test file: each one's line. */
 export function fixedWaits(source) {
@@ -96,7 +121,7 @@ export const TESTS = [
     counted: true,
     find: (here) =>
       here.files
-        .filter((f) => TEST.test(f) && !(STANDS_IN.test(f) && !ITS_TEST.test(f)))
+        .filter((f) => TEST.test(f) && !(STANDS_IN.test(f) && !ITS_TEST.test(f) && !GIVES.test(here.read(f))))
         .filter(isOwn(here))
         .flatMap((f) =>
           fixedWaits(here.read(f)).map((line) => [

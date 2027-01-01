@@ -2,6 +2,10 @@
 
 Read before you adopt task sources, or write or migrate record sources and task files. Moved from [parallel work](parallel-work.md) unchanged (F-148).
 
+## After a whole test run nothing of it is left
+
+A test takes only a server it started itself, in folders of its own; it never meets the server, folder or browser of another run. After a whole run, `node tools/nothing-left.mjs <project> [folder…]` names what is left: a listed folder still there, and a process (a server, a browser) that works in the project or in a listed folder. It exits 1 with the names, 0 with "Nothing left."; stop each process by PID and remove each folder. What works elsewhere is another run's: it is neither named nor stopped. A project makes its run's folders in one that goes away (this repository: `tools/temp-folder.mjs`) and lists that one.
+
 ## Records, tasks and source ownership
 
 Keep one stable B-/F- outcome per defect or feature. Split large work into explicit tasks named `F-001-T01` (or `B-001-T01`), each with one goal, acceptance, dependencies, affected resources, validation, privacy and escalation conditions. A bug's reproduction, fix and acceptance tasks retain the original bug identity; its committed failing regression and independent-review requirements still apply. Completing tasks does not close their parent without the parent's full acceptance.

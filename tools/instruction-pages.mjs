@@ -108,14 +108,14 @@ function rewritten(was, is) {
 }
 
 // F-173-T49: the pages that tell a project of its code, and the folders a name on them may start with
-const TELLS =
+export const TELLS =
   /^(?:(?:AGENTS|CLAUDE|README)\.md|docs\/(?:[A-Z][A-Z-]*\.md|agents\/.+\.md|guides\/.+\.md|backlog\/[^/]+\.md))$/;
 const TOPS = ['tools', 'docs', 'core', 'src', 'e2e', '.github', '.claude'];
 const STACKS = ['core', 'angular', 'solution'];
 const SCRIPT = /\bnpm run (?:-[\w=-]+ +)*([\w:.][\w:.-]*)/g; // after npm's own options
 const NO_PATH = /[<>{}*$|\\]|\.\.\.|:\/\/|^tools\/(?:list|call)$/; // a pattern, an address, a method of MCP
 /** What a line of a page names that can be gone: [name, kind]. A name is in code (`…`, or any line of a fence) or a link. */
-function named(line, fenced, base) {
+export function named(line, fenced, base) {
   const out = [];
   const code = fenced ? [line] : [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
   for (const c of code) {
@@ -222,7 +222,7 @@ export const PAGES = [
   },
   {
     name: 'review-report',
-    asks: ['b98b4575', 'f7216734', '8f9caf69', 'baf49fbb'],
+    asks: ['b98b4575', 'f7216734', 'e090403e', 'baf49fbb'],
     find: (here) =>
       here.is('A', REPORT).flatMap((f) => {
         const kind = REPORT.exec(f)[1],
