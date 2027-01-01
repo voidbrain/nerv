@@ -4,14 +4,15 @@
   "parent": "F-191",
   "title": "A PR that did not land stays on its lander's card with its reason, and the message leads to it",
   "goal": "The owner sees in the River which pull requests did not land, why, and who has them",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Seen by the owner on 2027-01-01: Telegram said that NERV no longer tries to land #3441 and to press Land. The step's batch was closed, so the River did not draw it; its own checks were green but a test failed on the train, so Land would have failed again",
     "The lander's card keeps a PR NERV gave up on until it is merged or closed, also when no lander or train runs for that project: its number, its queue, \"not landed\" and who has it (the project keeper, its author, or the owner)",
     "Folded it is the chips the card has today; the heading counts them: \"6 need work\"",
     "A press on the line opens the step's panel, where its buttons are; the number still opens GitHub. Bricks' card has no such press today: it is added there first, never built by hand",
     "The message says what happened and who has it, offers Land only where pressing it can help (no check failed on the train), and its link opens the step also after its batch closed",
-    "Failing tests first; Italian and English; axe; 1440 and 390 px. Built only after the owner said yes to the picture shown on 2027-01-01"
+    "Failing tests first; Italian and English; axe; 1440 and 390 px. Built only after the owner said yes to the picture shown on 2027-01-01",
+    "2027-01-01, the owner said ok to the picture; built on bricks:F-033-T72. Test: test/not-landed.test.ts, test/auto-land-tries.test.ts and test/workshop-river-not-landed.browser.mjs, failing first. When the keeper asks the owner, the line says \"your turn\". A PR with no step the page knows is not pressed. Left: CI"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,6 +26,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3453,
+      "train": 3455,
+      "commit": "39ad6e50835a8965ce43c330b70757ac3a9af76c"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -33,15 +43,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3.5 h agent",
-    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Built 2027-01-01. CI and landing remain. No actual: waits for GitHub and a landing in between were not measured.",
     "reviewed": "2027-01-01",
-    "agentHours": 3.5
+    "agentHours": 0,
+    "baselineAgentHours": 3.5
   },
   "category": "code",
   "prs": [
     {
       "pr": 3447,
+      "note": "recorded"
+    },
+    {
+      "pr": 3453,
       "note": "recorded"
     }
   ],

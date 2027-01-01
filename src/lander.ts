@@ -21,6 +21,7 @@ import type { PrTarget } from './github-actions.ts';
 import { killChild } from './kill-child.ts';
 import { leftoverRuns, processSays } from './lander-leftover.ts';
 import { landingNotice, landingOutcome, runNotice, sentBackOnHead } from './lander-words.ts';
+import { gaveUpWords } from './not-landed.ts';
 export { exitWords, landingNotice, landingOutcome, runNotice, sentBackOnHead };
 import { JOB_BRANCH } from './pr-roles.ts';
 import { LandingRounds } from './landing-rounds.ts';
@@ -105,6 +106,8 @@ export interface LanderDeps {
    * True when it did; false (or a throw) leaves the notice as it was.
    */
   handBack?(jobId: string, target: PrTarget & { why: string }): boolean;
+  /** F-191-T30: the page of the step that opened a pull request, for what the owner is told of it. */
+  stepPage?(repo: string, pr: number): string | null;
   tool?: string;
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
@@ -291,11 +294,8 @@ export class Lander {
     if (db.prepare('SELECT 1 FROM landings WHERE repo=? AND pr=? AND head=? AND gave_up=1').get(repo, pr, head)) return;
     db.prepare('UPDATE landings SET gave_up=1 WHERE repo=? AND pr=? AND head=?').run(repo, pr, head);
     const language = this.deps.language?.() ?? 'en';
-    const words = exitWords(code, language);
-    const message =
-      language === 'it'
-        ? `NERV non prova più a integrare ${repo}#${pr} da solo: ${tries === null ? 'il tentativo lo ha rimandato indietro' : `${tries} tentativi non riusciti`} (${words}). Premi Integra per riprovare.`
-        : `NERV no longer tries to land ${repo}#${pr} by itself: ${tries === null ? 'its landing sent it back' : `${tries} tries did not land it`} (${words}). Press Land to try again.`;
+    const page = this.deps.stepPage?.(repo, pr) ?? null;
+    const message = gaveUpWords(target, tries, exitWords(code, language), page, language);
     this.endWaits(repo, (n) => n === pr);
     this.addNotice(repo, [pr], 1, `gave up on ${head}`, false, 'important', message);
   }
