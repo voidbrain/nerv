@@ -102,6 +102,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 22d | The day's message of the project keepers: what was repaired, answered or stopped, and each question once (F-256-T13) | "Alpha: CI on main was red, repaired in #12" | `keeper-round.ts` | info; **important** when it asks | a question waits for the owner |
 | 22e | What the researcher found, once a round (F-256-T16) | "Alpha: two ideas from outside…" | `research-runner.ts` | none | inbox only: nothing goes to the phone |
 | 22f | What the estimator's weekly run did, or why it kept new hours back (F-258-T10) | "New hours for the open steps, 4 Jan…" | `estimator.ts` | none | inbox only: nothing goes to the phone |
+| 22g | A number NERV shows differs from its source, or could not be checked, once a day while it lasts (F-256-T68) | "The number "running jobs" shows 3, its source says 2." | `nightly-store.ts` | none | inbox only: nothing goes to the phone |
 
 ### Queues
 

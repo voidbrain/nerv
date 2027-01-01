@@ -8,7 +8,7 @@ import { builtinPackRegistry } from './packs.ts';
 import { photoFile, readPhoto, type TelegramPicture } from './telegram-photos.ts';
 export { parsePhotoCaption } from './telegram-photos.ts';
 import { formatTelegramChecklist } from './lists.ts';
-import { decisionText, endOfDecision, lateAnswer, NEVER_SENT, PRESS_WORDS } from './late-decision.ts';
+import { decisionText, endOfDecision, lateAnswer, NEVER_SENT, PRESS_WORDS, stillApplying } from './late-decision.ts';
 export { decisionText };
 import { ONLINE_MS } from './kaji-link.ts';
 import type { ChannelState } from './channel-state.ts';
@@ -977,6 +977,10 @@ export class TelegramChannel {
         const { remote } = this;
         let applied = true;
         let toasted = false;
+        const open = async () => {
+          if (!remote.pendingApprovalIds) throw new Error('No card status there.');
+          return (await remote.pendingApprovalIds(far[1]!, [far[3]!])).includes(far[3]!);
+        };
         const outcome = await Promise.resolve()
           .then(() => remote.decide(far[1]!, far[3]!, far[2] === 'a' ? 'approve' : 'reject'))
           .catch(async (e: unknown) => {
@@ -990,10 +994,6 @@ export class TelegramChannel {
             toasted = true;
             await answerLate(this.api, q.id, own(w.applyingShort));
             await this.sendLocal(own(`🛰 ${far[1]} · ${w.applying}`));
-            const open = async () => {
-              if (!remote.pendingApprovalIds) throw new Error('No card status there.');
-              return (await remote.pendingApprovalIds(far[1]!, [far[3]!])).includes(far[3]!);
-            };
             const end = await endOfDecision(e, open, { ...follow, inOrder: false });
             applied = end.decision === 'decided';
             return decisionText(end, language);
@@ -1003,8 +1003,10 @@ export class TelegramChannel {
         const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
           (row) => !row.some((b) => b.callback_data.endsWith(':' + far[3])),
         );
-        if (q.message && applied) await this.markup(q.message.message_id, rest).catch(() => {});
         await this.sendLocal(own(`🛰 ${far[1]} · ${outcome}`));
+        if (stillApplying(outcome))
+          applied = (await endOfDecision(null, open, { ...follow, inOrder: false })).decision === 'decided';
+        if (q.message && applied) await this.markup(q.message.message_id, rest).catch(() => {});
         return;
       }
       const tap = await choiceTap(q, this.store);
