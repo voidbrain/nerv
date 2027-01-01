@@ -38,7 +38,7 @@ function failed(e: unknown): OpenPrCount {
 /** F-185-T48: who has to act on each pull request that cannot become ready by itself (src/still-drafts.ts). */
 type Still = ReadonlyMap<number, StillDraft['who']>;
 
-/** The open PRs of voidbrain/`repo`, or why they cannot be counted; the drafts in `still` are named, not counted. */
+/** The open PRs of voidbrain/`repo`, or why they cannot be counted; those in `still` are named, not counted. */
 export function countOpenPrs(
   repo: string,
   run: (args: string[]) => string = ghList,
@@ -164,16 +164,21 @@ function parsed(out: string, stuck: Still): OpenPrCount {
   try {
     const list: unknown = JSON.parse(out);
     if (Array.isArray(list)) {
-      const all = (list as ({ number?: number; isDraft?: unknown } | null)[]).filter((p) => p?.isDraft === true);
-      const still = all.flatMap((p) => {
-        const who = stuck.get(p!.number!);
-        return who ? [{ pr: p!.number!, who }] : [];
-      });
+      type Pr = { number?: number; isDraft?: unknown };
+      const all = (list as (Pr | null)[]).filter((p) => p?.isDraft === true);
+      const named = (prs: (Pr | null)[]) =>
+        prs.flatMap((p) => {
+          const who = stuck.get(p?.number ?? 0);
+          return who ? [{ pr: p!.number!, who }] : [];
+        });
+      const still = named(all);
+      const ready = named((list as (Pr | null)[]).filter((p) => p?.isDraft !== true)); // F-185-T76
       const drafts = all.length - still.length;
       return {
-        open: list.length - all.length,
+        open: list.length - all.length - ready.length,
         ...(drafts ? { drafts } : {}),
         ...(still.length ? { still } : {}),
+        ...(ready.length ? { stuck: ready } : {}),
       };
     }
   } catch {

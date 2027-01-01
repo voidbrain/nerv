@@ -28,8 +28,11 @@ export const HOLDS_UP_WORDS = {
     huLateDay: '1 giorno dopo',
     huLateDays: '{n} giorni dopo',
     huLateNow: 'Ora {date}, {days}',
-    rvPrOver: '{repo} è saltato: {n} PR pronte, limite {limit}. Prima vanno i passi di altri progetti.',
+    rvPrOver: '{repo} è saltato: {n} PR pronte, limite {limit}{still}. Prima vanno i passi di altri progetti.',
     rvPrOverDrafts: '{repo} è saltato: {n} PR in bozza, limite {limit}{still}. Prima vanno i passi di altri progetti.',
+    rvPrOverAll:
+      '{repo} è saltato: {n} PR aperte in tutto, limite {limit}{still}. Prima vanno i passi di altri progetti.',
+    rvPrWaitAll: 'In attesa: {repo} ha {n} PR aperte in tutto (limite {limit})',
     rvPrOverUnknown:
       '{repo} è saltato: le sue PR aperte non si possono contare. Prima vanno i passi di altri progetti.',
   },
@@ -61,8 +64,10 @@ export const HOLDS_UP_WORDS = {
     huLateDay: '1 day later',
     huLateDays: '{n} days later',
     huLateNow: 'Now {date}, {days}',
-    rvPrOver: '{repo} is passed over: {n} ready PRs, limit {limit}. Steps of other projects go first.',
+    rvPrOver: '{repo} is passed over: {n} ready PRs, limit {limit}{still}. Steps of other projects go first.',
     rvPrOverDrafts: '{repo} is passed over: {n} draft PRs, limit {limit}{still}. Steps of other projects go first.',
+    rvPrOverAll: '{repo} is passed over: {n} open PRs in all, limit {limit}{still}. Steps of other projects go first.',
+    rvPrWaitAll: 'Waiting: {repo} has {n} open PRs in all (limit {limit})',
     rvPrOverUnknown: '{repo} is passed over: its open PRs cannot be counted. Steps of other projects go first.',
   },
 } as const;
