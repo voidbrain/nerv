@@ -109,7 +109,7 @@ const PR_WAIT_EVERY_MS = 30_000;
             }
           </select></label
         >
-        <nerv-queue-form [today]="today" />
+        <nerv-queue-form [today]="today" [nodes]="nodes()" [repos]="repos()" />
         <label
           >{{ t().tlHours }}
           <input

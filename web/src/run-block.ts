@@ -2,6 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
+import type { WorkGraphNode } from '../../src/live-index.ts';
+import type { RepoName } from '../../src/workshop-cards.ts';
 import { queueName, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
 import { ForecastStore, queuesText } from './forecast-store.ts';
 import { Language } from './language.ts';
@@ -70,7 +72,7 @@ import { QueueForm } from './queue-form.ts';
         </p>
       }
       <div class="rb-add bx-cluster bx-gap-2">
-        <nerv-queue-form [today]="today()" [label]="t().rvAddRun" />
+        <nerv-queue-form [today]="today()" [label]="t().rvAddRun" [nodes]="nodes()" [repos]="repos()" />
         <bx-button
           size="sm"
           variant="secondary"
@@ -170,6 +172,9 @@ export class RunBlock {
   readonly running = input(true);
   /** Today as YYYY-MM-DD, for + Queue. */
   readonly today = input.required<string>();
+  /** F-185-T78: the work graph and project names, for + Queue's choice of whole projects. */
+  readonly nodes = input<readonly WorkGraphNode[]>([]);
+  readonly repos = input<readonly RepoName[]>([]);
   /** The page's time (epoch ms): a queue set for a time before it is no longer listed. */
   readonly now = input.required<number>();
   /** F-181-T21: a what-if is drawn in the river; What if waits for its Apply or Discard. */

@@ -2262,9 +2262,8 @@ export class Runtime implements StoreApi {
   /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
   queueNext(queue: number): Promise<QueueNext> {
     const q = this.queues();
-    // F-185-T26: the steps the owner named on the queue's + Queue run go first.
+    // F-185-T26: the steps the owner named on the queue's + Queue run go first; F-185-T78: whole projects; F-252-T01: verify.
     const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
-    // F-252-T01: a verify queue freezes only implemented steps whose work merged.
     return readQueueNext(
       { home: this.home, toolsProcess: () => this.toolsProcess(), first: () => this.repairs().first() },
       q,
@@ -2279,6 +2278,7 @@ export class Runtime implements StoreApi {
         return jobsLeft(terms, q.grants, queue, now);
       },
       () => new Lanes(this.laneDb()).held(),
+      run?.projects,
     );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */

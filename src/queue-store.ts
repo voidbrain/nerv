@@ -11,7 +11,6 @@ import {
   type BatchBudget,
   awaitsVerification,
   waitsOnPrerequisite,
-  openPrerequisites,
   stepAgentHours,
   freezeBatch,
   namedSteps,
@@ -24,6 +23,8 @@ import {
 import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { nextUp } from './planner.ts';
+import { leftOutInProjects, outsideProjects } from './queue-projects.ts';
+import { stuckCauses, stuckReasons } from './queue-stuck.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { checkStepNote } from './queue-step-note.ts';
@@ -167,9 +168,6 @@ export interface QueueStuck {
 const TAKEN_SAID = 5;
 /** F-252-T01: how a verify queue's brief begins; a step once frozen with it is not frozen to verify again. */
 export const VERIFY_BRIEF = 'verify and close (implemented):';
-
-/** B-435-T04: the reasons kept for a stuck queue, the first in Workshop order. */
-const STUCK_REASONS = 10;
 
 /**
  * F-164-T93: the owner's control on a queue, one source for every page: Paused (its running step finishes, it takes
@@ -837,6 +835,8 @@ export class QueueStore {
     limit: number | null = null,
     /** F-223-T11: the steps a live lane holds; a freeze leaves them out. */
     lanes: Iterable<string> = [],
+    /** F-185-T78: whole projects the queue takes (its run's `projects`); undefined: every project. */
+    projects?: readonly string[],
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
@@ -872,6 +872,7 @@ export class QueueStore {
       undoable,
       size,
       lanes,
+      projects,
     );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
@@ -1074,6 +1075,8 @@ export class QueueStore {
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
     size = BATCH_SIZE,
     lanes: Iterable<string> = [],
+    /** F-185-T78: whole projects: the fresh steps come from these repositories only. */
+    projects: readonly string[] | undefined = undefined,
   ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const node = new Map(nodes.map((n) => [n.id, n]));
     const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
@@ -1160,13 +1163,21 @@ export class QueueStore {
       lead.length && carried >= budget
         ? []
         : freezeBatch(open, {
-            taken,
+            // F-185-T78: a step of another project is not this queue's (the graph stays whole for its prerequisites).
+            taken: projects?.length ? new Set([...taken, ...outsideProjects(open, projects)]) : taken,
             size: size - lead.length,
             hours: budget - carried,
             unreleased: new Set(unreleased.keys()),
             tier: batchTier(lead.map((s) => node.get(s)?.tier)),
             order: nextUp(this.db, now),
           });
+    if (projects?.length) {
+      const c = leftOutInProjects(open, projects, new Set(undoable.keys()));
+      if (c.owner + c.waiting + c.big)
+        notes.push(
+          `left out of ${projects.join(', ')}: ${c.big} too big for a job, ${c.owner} of the owner, ${c.waiting} waiting`,
+        );
+    }
     // B-445-T05: each step an agent could start but that is taken, with where, in Workshop order (at most TAKEN_SAID).
     const said = open
       .filter((n) => takenBy.has(n.id) && n.kind === 'step' && agentCanStart(n) && !waitsOnPrerequisite(n, node))
@@ -1305,6 +1316,7 @@ export class QueueStore {
     nodes: readonly WorkGraphNode[],
     now: Date,
     named: readonly string[] = [],
+    projects?: readonly string[],
   ): StuckReason[] | null {
     const row = this.db.prepare('SELECT reasons FROM queue_stuck WHERE queue = ?').get(queue) as
       { reasons: string } | undefined;
@@ -1340,7 +1352,7 @@ export class QueueStore {
         r.kind === 'undoable' ? [[r.step, r.need] as const] : [],
       ),
     );
-    const plan = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable);
+    const plan = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable, BATCH_SIZE, [], projects);
     if (plan.steps.length) return drop();
     const reasons = plan.reasons();
     this.db
@@ -1563,54 +1575,3 @@ export function batchPrWait(
 }
 
 export { queueBatchText } from './queue-batch-text.ts';
-
-/**
- * B-435-T04: why nothing was frozen, for each step an agent could start but for NERV's own rules (held, in a PR, a
- * prerequisite still open, an unreleased one), in Workshop order; with none, the steps that only wait on one open
- * prerequisite (locked, no block on their chain, not the owner's: review of #1884, so "it can start once that step is
- * done" holds); with none of those either, `none`. At most STUCK_REASONS.
- */
-function stuckReasons(
-  nodes: readonly WorkGraphNode[],
-  held: ReadonlyMap<string, StuckReason>,
-  waitsRelease: (n: WorkGraphNode) => string | undefined,
-): StuckReason[] {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const order = (a: WorkGraphNode, b: WorkGraphNode) =>
-    (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
-  const steps = nodes.filter((n) => n.kind === 'step' && n.state !== 'done').sort(order);
-  const why = (n: WorkGraphNode): StuckReason | undefined => {
-    const h = held.get(n.id);
-    if (h) return h;
-    const on = waitsOnPrerequisite(n, byId);
-    if (on) return { kind: 'prerequisite', step: n.id, on };
-    const release = waitsRelease(n);
-    return release ? { kind: 'release', step: n.id, on: release } : undefined;
-  };
-  let reasons = steps.filter(agentCanStart).flatMap((n) => why(n) ?? []);
-  if (!reasons.length)
-    reasons = steps
-      .filter((n) => n.state === 'locked' && n.block === null && !isOwnersStep(n))
-      .flatMap((n) => {
-        const on = openPrerequisites(n, byId);
-        return on.length === 1 ? [{ kind: 'prerequisite' as const, step: n.id, on: on[0]! }] : [];
-      });
-  return reasons.length ? reasons.slice(0, STUCK_REASONS) : [{ kind: 'none' }];
-}
-
-/** B-435-T04 (review of #1884): the causes of stuck reasons, a sorted set: steps and their order do not count. */
-function stuckCauses(reasons: readonly StuckReason[]): string[] {
-  const key = (r: StuckReason) =>
-    r.kind === 'prerequisite'
-      ? `prerequisite:${r.on}`
-      : r.kind === 'queue'
-        ? `queue:${r.queue}`
-        : r.kind === 'pr'
-          ? `pr:${r.pr}`
-          : r.kind === 'release'
-            ? `release:${r.on}`
-            : r.kind === 'skipped' || r.kind === 'undoable'
-              ? `${r.kind}:${r.step}`
-              : r.kind;
-  return [...new Set(reasons.map(key))].sort();
-}

@@ -44,6 +44,7 @@ import { listModules, type ModuleRow, type ServerListing } from './modules.ts';
 import { builtinPackRegistry } from './packs.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
+import { unreadNotes } from './queue-next-notes.ts';
 import { RpcFault } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
@@ -519,6 +520,8 @@ export async function readQueueNext(
   limit: () => number | null = () => null,
   /** F-223-T11: the steps (repo:ID) a live lane holds, read as it freezes. */
   lanes: () => readonly string[] = () => [],
+  /** F-185-T78: whole projects the queue takes; undefined: every project. */
+  projects?: readonly string[],
 ): Promise<QueueNext> {
   // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
   const open = queues.openBatchNext(queue);
@@ -579,36 +582,24 @@ export async function readQueueNext(
           verify,
           most === Infinity ? limit() : Math.min(limit() ?? most, most),
           lanes(),
+          projects,
         );
         const cutFiles = new Set(
           ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
         );
-        const said = [
-          ...[...cutFiles].map(
-            (pr) =>
-              ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
-          ),
-          ...unread.map(
-            (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
-          ),
-          ...open.unread.map((u) =>
-            u.cut
-              ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
-              : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
-          ),
-        ];
+        const said = unreadNotes([...cutFiles], unread, open.unread);
         return said.length ? { ...r, note: r.note + said.join('') } : r;
       };
       if (verify) return take(true);
       // F-240-T03: after a batch of its own work a queue closes a few built steps, unless the owner named what goes first.
-      if (!named.length && queues.didOwnWork(queue)) {
+      if (!named.length && !projects?.length && queues.didOwnWork(queue)) {
         const closing = await take(true, CLOSE_AFTER_BATCH);
         if (closing.frozen) return closing;
       }
       const work = await take(false);
       if (work.frozen) return work;
-      // Nothing of its own can start: it closes built steps instead of standing idle.
-      const closing = await take(true);
+      // Nothing of its own can start: it closes built steps instead of standing idle (F-185-T78: not of another project).
+      const closing = projects?.length ? work : await take(true);
       return closing.frozen ? closing : work;
     })().finally(() => running.delete(queue));
     running.set(queue, freeze);

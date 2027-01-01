@@ -267,14 +267,14 @@ interface ServedBatch extends ServedLane {
               <bx-toolbar-overflow data-testid="rv-more" [label]="t().rvMore">
                 <ng-container [ngTemplateOutlet]="stackAll" />
                 <ng-container [ngTemplateOutlet]="lines" />
-                <nerv-queue-form [today]="today" />
+                <nerv-queue-form [today]="today" [nodes]="nodes()" [repos]="repos()" />
               </bx-toolbar-overflow>
             </bx-toolbar-group>
           }
         </bx-toolbar>
         @if (wide()) {
           <!-- + Queue ends the toolbar row (the mock), outside the toolbar so its dialog keeps its own keys. -->
-          <nerv-queue-form [today]="today" />
+          <nerv-queue-form [today]="today" [nodes]="nodes()" [repos]="repos()" />
         }
       </div>
     </ng-template>
@@ -368,6 +368,8 @@ interface ServedBatch extends ServedLane {
         [running]="running()"
         [today]="today"
         [now]="now"
+        [nodes]="nodes()"
+        [repos]="repos()"
         [previewing]="extra() > 0"
         (whatIf)="extra.set(1)"
         (bringBack)="control($event, 'resume')"

@@ -117,6 +117,8 @@ export interface QueueRun {
   until?: RunUntil;
   /** F-185-T26: the steps it runs first, in their order: a bare step ID or repo:ID; then the Workshop order. */
   steps?: string[];
+  /** F-185-T78: whole projects (repository ids): the queue takes every step of them an agent can start, and no other. */
+  projects?: string[];
   /** F-213-T06: a claude-sdk queue's total dollar cap: once its runs together reach it, no new step starts. */
   capUsd?: number;
   /** F-213-T06: when the cap was set (epoch ms): only the spend since then counts, so a reused queue number starts at $0. */
@@ -135,6 +137,9 @@ export interface QueueRun {
 
 /** F-185-T26: at most this many named steps on one queue. */
 export const MAX_NAMED_STEPS = 20;
+/** F-185-T78: at most this many whole projects on one queue; a project is a repository id. */
+export const MAX_PROJECTS = 20;
+const PROJECT_ID = /^[a-z][a-z0-9-]*$/;
 const STEP_ID = /^(?:[a-z][a-z0-9-]*:)?[BF]-\d{3}-T\d{2}$/;
 
 /** At most this many queues run in parallel (the forecast settings' range). */
@@ -170,7 +175,18 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify', 'queue']);
+const RUN_KEYS = new Set([
+  'runner',
+  'model',
+  'start',
+  'until',
+  'steps',
+  'projects',
+  'capUsd',
+  'capSince',
+  'verify',
+  'queue',
+]);
 
 function parseRun(value: unknown, kept: readonly string[]): QueueRun {
   const v = value as Record<string, unknown> | null;
@@ -217,6 +233,20 @@ function parseRun(value: unknown, kept: readonly string[]): QueueRun {
       });
     run.steps = steps as string[];
   }
+  if (v.projects !== undefined) {
+    const p = v.projects;
+    if (
+      !Array.isArray(p) ||
+      p.length < 1 ||
+      p.length > MAX_PROJECTS ||
+      new Set(p).size !== p.length ||
+      p.some((x) => typeof x !== 'string' || !PROJECT_ID.test(x))
+    )
+      throw new QueueRunError('steps', `projects lists 1 to ${MAX_PROJECTS} different project IDs.`, {
+        n: String(MAX_PROJECTS),
+      });
+    run.projects = p as string[];
+  }
   if (v.capUsd !== undefined || v.capSince !== undefined) {
     if (
       runner !== 'claude-sdk' ||
@@ -233,8 +263,8 @@ function parseRun(value: unknown, kept: readonly string[]): QueueRun {
     run.capSince = v.capSince;
   }
   if (v.verify !== undefined) {
-    if (v.verify !== true || run.steps)
-      throw new QueueRunError('shape', 'verify is true or left out, and a verify queue names no steps.');
+    if (v.verify !== true || run.steps || run.projects)
+      throw new QueueRunError('shape', 'verify is true or left out, and a verify queue names no steps or projects.');
     run.verify = true;
   }
   if (v.queue !== undefined) {

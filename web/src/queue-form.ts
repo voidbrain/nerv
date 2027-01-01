@@ -2,7 +2,19 @@ import { modelLabel } from './model-label.ts';
 import { tierHint } from './step-tier-words.ts';
 import { toldTiers } from '../../src/queue-save-line.ts';
 import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
-import { BxButton, BxDialog, BxFormField, BxInput, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
+import {
+  BxButton,
+  BxCheckbox,
+  BxDialog,
+  BxFormField,
+  BxInput,
+  BxSelect,
+  type SelectOption,
+} from '@voidbrain/bricks/components';
+import { PROJECT_WORDS } from './queue-project-words.ts';
+import { idleProjects } from '../../src/queue-projects.ts';
+import { liveClaim, runningStepIds, type WorkGraphNode } from '../../src/live-index.ts';
+import type { RepoName } from '../../src/workshop-cards.ts';
 import { formatDate } from '../../src/dates.ts';
 import {
   addRun,
@@ -25,7 +37,7 @@ import { localTime, QueueLength, runErrorText } from './queue-length.ts';
  */
 @Component({
   selector: 'nerv-queue-form',
-  imports: [BxButton, BxDialog, BxFormField, BxInput, BxSelect, QueueLength],
+  imports: [BxButton, BxCheckbox, BxDialog, BxFormField, BxInput, BxSelect, QueueLength],
   template: `
     <bx-button size="sm" variant="secondary" data-testid="qf-open" (click)="openForm()">{{
       label() ?? t().qfAdd
@@ -62,6 +74,31 @@ import { localTime, QueueLength, runErrorText } from './queue-length.ts';
         <bx-form-field [label]="t().qfFirst">
           <bx-input data-testid="qf-first" [(value)]="first" />
         </bx-form-field>
+        <!-- F-185-T78: whole projects: the queue takes every step of them an agent can start, and no other. -->
+        @if (projectChoices().length) {
+          <div class="qf-projects" role="group" data-testid="qf-projects" [attr.aria-label]="words().title">
+            <p class="qf-tiers">{{ words().title }}</p>
+            <bx-button size="sm" variant="secondary" type="button" data-testid="qf-idle" (click)="pickIdle()">{{
+              words().idle
+            }}</bx-button>
+            @if (idle().length) {
+              <p class="qf-tiers" data-testid="qf-idle-names">
+                {{ words().idleNamed.replace('{names}', idleNames()) }}
+              </p>
+            } @else {
+              <p class="qf-tiers" data-testid="qf-idle-none">{{ words().noIdle }}</p>
+            }
+            @for (p of projectChoices(); track p.id) {
+              <bx-checkbox size="sm" [checked]="projects().has(p.id)" (checkedChange)="tickProject(p.id, $event)">
+                <span [attr.data-testid]="'qf-project-' + p.id"
+                  >{{ p.label }}@if (!idle().includes(p.id)) {
+                    ({{ words().busy }})
+                  }</span
+                >
+              </bx-checkbox>
+            }
+          </div>
+        }
         @if (runner() === 'claude-sdk') {
           <bx-form-field [label]="t().qfCap">
             <bx-input data-testid="qf-cap" type="number" [min]="1" [max]="1000" [(value)]="cap" />
@@ -104,6 +141,11 @@ import { localTime, QueueLength, runErrorText } from './queue-length.ts';
       margin: 0;
       color: var(--danger);
     }
+    .qf-projects {
+      display: grid;
+      gap: var(--bx-space-2);
+      min-width: 0;
+    }
   `,
 })
 export class QueueForm {
@@ -111,6 +153,9 @@ export class QueueForm {
   readonly today = input.required<string>();
   /** The open button's words: "+ Queue" by default, "+ Add a run" in the Run block (the mock). */
   readonly label = input<string | null>(null);
+  /** F-185-T78: the work graph and the projects' names, for the choice of whole projects; without them, none is offered. */
+  readonly nodes = input<readonly WorkGraphNode[]>([]);
+  readonly repos = input<readonly RepoName[]>([]);
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
@@ -127,6 +172,47 @@ export class QueueForm {
   protected readonly first = signal('');
   // F-213-T06: a claude-sdk queue's total dollar cap ($1 to $1000); empty: only the job and day caps apply.
   protected readonly cap = signal('');
+
+  protected readonly words = computed(() => PROJECT_WORDS[this.lang.lang() === 'it' ? 'it' : 'en']);
+  /** F-185-T78: the projects ticked. */
+  protected readonly projects = signal<ReadonlySet<string>>(new Set());
+  /** F-185-T78: each project of the graph with its name, in the graph's order. */
+  protected readonly projectChoices = computed(() => {
+    const names = new Map(this.repos().map((r) => [r.id, r.label]));
+    return [...new Set(this.nodes().map((n) => n.repo))].sort().map((id) => ({ id, label: names.get(id) ?? id }));
+  });
+  /** F-185-T78: the projects nobody works on: no queue step open, no coding job running, no live claim. */
+  protected readonly idle = computed(() => {
+    const now = new Date();
+    return idleProjects(
+      this.projectChoices().map((p) => p.id),
+      {
+        queued: this.store.batches().flatMap((b) => b.steps.filter((s) => s.state === 'open').map((s) => s.step)),
+        running: [...runningStepIds(this.store.jobs())],
+        claimed: this.nodes()
+          .filter((n) => liveClaim(n.claim, now))
+          .map((n) => n.id),
+      },
+    );
+  });
+  protected readonly idleNames = computed(() =>
+    this.projectChoices()
+      .filter((p) => this.idle().includes(p.id))
+      .map((p) => p.label)
+      .join(', '),
+  );
+
+  /** F-185-T78: All that nobody works on: exactly the idle projects, as found before the save. */
+  protected pickIdle(): void {
+    this.projects.set(new Set(this.idle()));
+  }
+
+  protected tickProject(id: string, on: boolean): void {
+    const next = new Set(this.projects());
+    if (on) next.add(id);
+    else next.delete(id);
+    this.projects.set(next);
+  }
 
   /** F-185-T25: beside the Save of a queue on its agent's default. */
   protected readonly tiers = tierHint(this.lang.lang);
@@ -147,6 +233,7 @@ export class QueueForm {
     this.day.set(this.today());
     this.first.set('');
     this.cap.set('');
+    this.projects.set(new Set());
     this.model.set(modelChoice(this.runner(), this.runs()));
     this.open.set(true);
   }
@@ -170,6 +257,7 @@ export class QueueForm {
       .split(/[\s,]+/)
       .filter(Boolean);
     if (first.length) run['steps'] = first;
+    if (this.projects().size) run['projects'] = [...this.projects()].sort();
     if (this.runner() === 'claude-sdk' && this.cap().trim()) {
       run['capUsd'] = Number(this.cap());
       // The cap counts from now: an earlier run on the same queue number does not count against it.

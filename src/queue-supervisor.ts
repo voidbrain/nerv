@@ -1537,8 +1537,8 @@ export class QueueSupervisor {
       }
       const nodes = await graph();
       if (!nodes) return;
-      const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
-      const reasons = this.store.stuckNow(queue, nodes, now, named);
+      const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run;
+      const reasons = this.store.stuckNow(queue, nodes, now, run?.steps ?? [], run?.projects);
       if (!reasons) continue;
       const card = this.stuckCard(queue, reasons);
       this.store.markStuckSaid(queue, now);
