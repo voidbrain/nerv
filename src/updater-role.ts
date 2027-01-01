@@ -203,12 +203,14 @@ export class Updater {
     const read = await this.sources.lacking().catch(() => null); // not read: it may still last
     if (read?.works) this.proofs.keep(BEFORE, 'told', now, null);
   }
-  /** The version stays: the owner is told what every queue lacks, once while it lasts. */
-  private async tellLack(now: Date): Promise<void> {
-    const { every } = await this.sources.lacking();
-    if (!every || every === this.told()) return;
-    this.sources.notify(LACKS[every], 'important');
-    this.proofs.keep(BEFORE, 'told', now, every);
+  /** The version stays: the owner is told what every queue lacks, once while it lasts. False when it was not read. */
+  private async tellLack(now: Date): Promise<boolean> {
+    const read = await this.sources.lacking().catch(() => null);
+    if (read?.every && read.every !== this.told()) {
+      this.sources.notify(LACKS[read.every], 'important');
+      this.proofs.keep(BEFORE, 'told', now, read.every);
+    }
+    return read !== null;
   }
 
   private async settle(run: UpdateRun, units: readonly Unit[], now: Date): Promise<void> {
@@ -252,7 +254,8 @@ export class Updater {
       ? await unit.look()
       : await this.sources.look(before ?? { steps: {}, moving: 0, idle: 0 });
     if (!problems.length) {
-      if (!unit.look) await this.tellLack(now);
+      // Not read: asked again at the next round, until the time is up; it never stops a good update.
+      if (!unit.look && !(await this.tellLack(now)) && age < GIVE_UP_MS) return;
       const lost = await beside();
       if (lost.length && age < GIVE_UP_MS) return;
       if (run.state === 'back') return end('undone', [run.why, ...lost].join(' '));

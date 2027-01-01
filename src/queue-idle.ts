@@ -446,6 +446,7 @@ const OWNER_CAUSES: readonly QueueCause[] = [
   'declined',
   'look',
   'run-stopped',
+  'signed-out',
 ];
 const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready'];
 const NOBODY_CAUSES: readonly QueueCause[] = ['paused', 'above', 'no-work'];
