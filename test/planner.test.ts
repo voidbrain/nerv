@@ -285,3 +285,29 @@ test('F-256-T17: findings nobody could read are named, by project; before any lo
   assert.equal(store.last()!.unread, undefined);
   assert.equal(store.lastLook()!.why, null);
 });
+
+test('F-256-T45: a round reads the steps added or closed since the last one, not one whose state changed otherwise', async () => {
+  const db = new DatabaseSync(':memory:');
+  const old = step('alpha:F-001-T01', { title: 'Export the invoice ledger as a spreadsheet file' });
+  const newer = { title: 'Download the invoice ledger as a spreadsheet export' };
+  const others = ['Rotate the signing certificate', 'Colour the calendar header', 'Retry a failed webhook'].map(
+    (title, i) => step(`alpha:F-003-T0${i + 1}`, { title }),
+  );
+  let nodes = [old, ...others];
+  const planner = plannerOf(db, {
+    liveIndexGraph: async () => ({ state: 'ready', unknown: [], graph: { nodes, records: [] } }) as never,
+    codingJobList: async () => [],
+    allowances: () => [],
+  });
+  let hour = 0;
+  const count = async (status?: string) => {
+    if (status) nodes = [old, ...others, step('beta:F-002-T01', { ...newer, status } as never)];
+    await planner.tick(new Date(NOW.getTime() + hour++ * 3_600_000));
+    return new PlanStore(db).last()!.overtaken;
+  };
+  assert.equal(await count(), 0);
+  assert.equal(await count('planned'), 1, 'added');
+  assert.equal(await count('ready'), 0, 'only made ready');
+  assert.equal(await count('verified'), 1, 'closed');
+  assert.equal(await count('verified'), 0, 'nothing new');
+});

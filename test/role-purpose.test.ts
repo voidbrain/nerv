@@ -6,6 +6,7 @@ import { KeeperProofs } from '../src/keeper-proofs.ts';
 import { KeeperStore } from '../src/keeper.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
 import type { LiveIndexGraphView } from '../src/live-index.ts';
+import { PlanStore, type Plan } from '../src/planner.ts';
 import { readPurposeFacts, rolePurpose, type PurposeFacts } from '../src/role-purpose.ts';
 import { roleTimesNow } from '../src/role-stalls.ts';
 import { roleState, type LastDone } from '../src/role-times.ts';
@@ -217,6 +218,21 @@ test('F-256-T51: a figure older than the rhythm of its role is not read, with it
   const old = ago(9);
   for (const p of said(look(old))) assert.deepEqual(p, { reached: 'unread', figure: null, readAt: old.toISOString() });
   for (const p of said(look(ago(0.5)))) assert.deepEqual(p, { reached: 'reached', figure: 0, readAt: null });
+});
+
+test('F-256-T45: the planner’s count of overtaken steps is a figure when it found some, never a 0 nor an old one', () => {
+  const db = new DatabaseSync(':memory:');
+  const store = new PlanStore(db);
+  const said = (overtaken: number | undefined, hours: number) => {
+    store.keep({ at: ago(hours).toISOString(), next: [], look: [], more: {}, overtaken } as unknown as Plan);
+    const { overtakenInOrder, readAt } = readPurposeFacts(db, null, NOW);
+    return [overtakenInOrder, readAt?.overtakenInOrder ?? null];
+  };
+  assert.deepEqual(said(3, 1), [3, null]);
+  assert.deepEqual(said(undefined, 1), [null, null]);
+  // A round compares what changed since the one before it: none found is not "none overtaken".
+  assert.deepEqual(said(0, 1), [null, null]);
+  assert.deepEqual(said(3, 99), [null, ago(99).toISOString()], 'an old plan says nothing of now');
 });
 
 test('F-256-T51: a new look that has no answer does not make an old figure of the lander new', () => {
