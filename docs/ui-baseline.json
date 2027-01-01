@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1268,
+  "total": 1267,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -488,9 +488,6 @@
     "web/src/update-prompt.ts": {
       "look": 3,
       "tokens": 8
-    },
-    "web/src/usage-panel.ts": {
-      "nav": 1
     },
     "web/src/usage-rings.ts": {
       "button": 1,
