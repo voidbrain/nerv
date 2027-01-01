@@ -22,6 +22,7 @@ import { nextUp } from './planner.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { checkStepNote } from './queue-step-note.ts';
+import { keepTooBig } from './queue-too-big.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { checkBatchSteps, MOST_OPEN, STEP, writeBatchSteps } from './batch-steps.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
@@ -1547,7 +1548,12 @@ export class QueueStore {
   progress(
     queue: number,
     step: string,
-    { state, pr = null, note = null }: { state: QueueStepState; pr?: number | null; note?: string | null },
+    {
+      state,
+      pr = null,
+      note = null,
+      tooBig = false,
+    }: { state: QueueStepState; pr?: number | null; note?: string | null; tooBig?: boolean },
     now = new Date(),
     /** B-445-T01: the work graph, when the caller has it, to mark a skip from. */
     nodes?: readonly WorkGraphNode[],
@@ -1564,6 +1570,7 @@ export class QueueStore {
       )
       .run(state, pr, note?.trim() || null, now.toISOString(), queue, b.batch, step);
     if (state === 'skipped') this.markSkip(step, nodes);
+    keepTooBig(this.db, { step, queue, batch: b.batch }, tooBig ? note : null, now);
     return this.current(queue)!;
   }
 }

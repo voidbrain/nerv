@@ -96,6 +96,11 @@ export const ROUTES: Record<FindingKind, Route> = {
     each: true,
     brief: 'Record the step that carries out what the owner agreed to, and name it beside his yes. Build nothing here.',
   },
+  'too-big': {
+    each: true,
+    brief:
+      'Split the step named, in the backlog only: build none of it. Read its task file and the code it touches. Each part is a step of the same record (of a new one when that has no number left) with at most 3 agent hours, the failing test it starts with in its acceptance, and the files it changes in its resources. The old step stays as the last part, with the hours it still has, fewer than before, and depends on the other parts: so they take its place in the order, and what waits for it still waits for all of it. Every line of its acceptance goes to one part; none is dropped. When only a line needs another reader, a real model, another machine or the owner, that line becomes a step of its own that depends on the old one, and the rest stays ready with the hours it needs. A stronger model is no answer to size. Ask the owner only when the split changes what is built.',
+  },
   'late-reviews': { brief: 'Do the review that is late, as its page says, and commit its dated result.' },
   coverage: { brief: 'Measure the coverage as the coverage guide says and commit the new table.' },
   'job-friction': { brief: 'Remove the cause named, in the script or brief that makes jobs repeat it.' },

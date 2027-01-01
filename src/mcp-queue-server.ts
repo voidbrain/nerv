@@ -16,7 +16,9 @@ import {
   type BatchEffort,
 } from './queue-store.ts';
 import type { OpenPrCount } from './queues.ts';
+import { REPAIR_STEP } from './at-work.ts';
 import { batchBrief, jobBrief } from './batch-brief.ts';
+import { SAYS_TOO_BIG } from './queue-too-big.ts';
 
 export interface QueueServerDeps {
   queue: number;
@@ -58,6 +60,11 @@ const TOOLS = [
         state: { type: 'string', enum: [...QUEUE_STEP_STATES] },
         pr: { type: 'integer', minimum: 1, maximum: MAX_PR },
         note: { type: 'string', maxLength: 500, description: 'One line; required when skipped.' },
+        tooBig: {
+          type: 'boolean',
+          description:
+            'With skipped: the step is too big for one job, so NERV has it split. The note says where it can be cut.',
+        },
       },
       required: ['step', 'state'],
       additionalProperties: false,
@@ -84,7 +91,7 @@ const TOOLS = [
 ];
 const ARGUMENTS: Record<string, string[]> = {
   queue_batch: [],
-  queue_progress: ['step', 'state', 'pr', 'note'],
+  queue_progress: ['step', 'state', 'pr', 'note', 'tooBig'],
   queue_report: ['text', 'hours', 'contextOut'],
 };
 
@@ -94,15 +101,23 @@ function progressInput(args: Record<string, unknown>): {
   state: QueueStepState;
   pr: number | null;
   note: string | null;
+  tooBig: boolean;
 } {
-  const { step, state, pr, note } = args;
+  const { step, state, pr, note, tooBig = false } = args;
   if (typeof step !== 'string' || !step || step.length > 201)
     throw new Error('step is a step reference of this batch (repository:ID).');
   if (typeof state !== 'string') throw new Error('state is open, done or skipped.');
   if (pr !== undefined && (typeof pr !== 'number' || !Number.isInteger(pr) || pr < 1 || pr > MAX_PR))
     throw new Error(`pr is a whole number from 1 to ${MAX_PR}.`);
   if (note !== undefined && typeof note !== 'string') throw new Error('note is text.');
-  return { step, state: state as QueueStepState, pr: (pr as number | undefined) ?? null, note: note ?? null };
+  if (typeof tooBig !== 'boolean') throw new Error('tooBig is true or false.');
+  const repair = REPAIR_STEP.test(step);
+  if (tooBig && (state !== 'skipped' || repair))
+    throw new Error('tooBig goes with a skipped step of the backlog: a repair does a part and records the rest.');
+  // A step set aside as too big in words alone would wait for somebody to read them.
+  if (state === 'skipped' && !tooBig && !repair && SAYS_TOO_BIG.test(note ?? ''))
+    throw new Error('a step too big for one job is skipped with tooBig: true; for anything else use other words.');
+  return { step, state: state as QueueStepState, pr: (pr as number | undefined) ?? null, note: note ?? null, tooBig };
 }
 
 /** F-185-T17: a queue_report's hours done and context, both or neither; the store checks their values. */

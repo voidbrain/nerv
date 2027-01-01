@@ -134,10 +134,10 @@ describe('F-185-T79: a step too big for one job', () => {
     new QueueStore(db).freeze(2, [STEP], LATER);
     new QueueStore(db).progress(2, STEP, { state: 'skipped', note: 'Still large.', tooBig: true }, LATER);
     const { what } = found(db).found[0]!;
-    assert.match(what, /^A step is too big for one job for the 2nd time: /);
+    assert.match(what, /^A step is too big for one job, 2 times now: /);
     assert.equal(
       plainFinding(what, 'it'),
-      'Un passo è troppo grande per un solo lavoro, per la 2ª volta: "Mend the invented lamp, All of it". Still large.',
+      'Un passo è troppo grande per un solo lavoro, già 2 volte: "Mend the invented lamp, All of it". Still large.',
     );
   });
 
