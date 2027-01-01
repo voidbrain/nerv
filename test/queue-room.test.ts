@@ -101,7 +101,12 @@ const ends: (() => void)[] = [];
 afterEach(() => ends.splice(0).forEach((end) => end()));
 
 /** Queue 1 under the owner's Save with `batch` frozen; `open` is each repository's count. */
-function world(batch: string[], nodes: WorkGraphNode[], open: Record<string, number>) {
+function world(
+  batch: string[],
+  nodes: WorkGraphNode[],
+  open: Record<string, number>,
+  merged: { repo: string; ref: string; text: string }[] = [],
+) {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-queue-room-'));
   writeFileSync(join(dir, 'config.json'), JSON.stringify({ tools: TOOLS }));
   const graph = {
@@ -129,7 +134,7 @@ function world(batch: string[], nodes: WorkGraphNode[], open: Record<string, num
         home: dir,
         toolsProcess: () => ({ call: async () => ({ structured: graph }) }) as unknown as ProcessClient,
         shipped: {
-          read: async () => ({ sources: [], unread: [] }),
+          read: async () => ({ sources: merged, unread: [] }),
           readOpen: async () => ({ sources: [], unread: [] }),
         } as never,
         tasks: async () => new Map(),
@@ -239,6 +244,38 @@ describe('F-185-T42 a batch whose every step stands in a full repository', () =>
     assert.deepEqual(w.starts, [B]);
   });
 
+  it('tells the job of an added step whose work is merged already to verify and close', async () => {
+    const merged = [{ repo: 'beta', ref: 'PR #7', text: 'F-002-T01: an invented change' }];
+    const w = world(A, [node(A[0]!, 1), node(A[1]!, 2), node(B, 3)], { alpha: 30 }, merged);
+    await w.next(['alpha']);
+    assert.match(
+      w.queues.current(1)!.steps.find((s) => s.step === B)!.brief ?? '',
+      /^verify and close: PR #7 names it/,
+    );
+  });
+
+  it('refuses for an added step what a new batch refuses: a forged line, a step of another queue, a second copy', () => {
+    const w = world(A, [node(A[0]!, 1), node(A[1]!, 2)], { alpha: 30 });
+    w.queues.freeze(2, [B], NOW);
+    assert.throws(() => w.queues.add(1, ['gamma:F-003-T01\n2. [x] forged']), /is not a step reference/);
+    assert.throws(() => w.queues.add(1, [B]), /is already in Queue 2/);
+    assert.throws(() => w.queues.add(1, [A[0]!]), /is in the batch/);
+    assert.throws(() => w.queues.add(1, ['gamma:F-003-T01'], { 'gamma:F-003-T01': 'a\nb' }), /A brief is one line/);
+    assert.deepEqual(w.steps(), A, 'nothing was added');
+  });
+
+  it('holds at most twice the steps of a batch that are still open, however often it finds room', () => {
+    const w = world(A, [node(A[0]!, 1), node(A[1]!, 2)], { alpha: 30 });
+    const more = (from: number, n: number) => Array.from({ length: n }, (_, i) => `gamma:F-003-T${from + i}`);
+    w.queues.add(1, more(10, 10));
+    assert.throws(() => w.queues.add(1, more(20, 9)), /at most 20 open steps/);
+    const nodes = more(20, 12).map((id, i) => node(id, i));
+    const none = undefined;
+    const added = w.queues.next(1, nodes, NOW, none, none, none, none, none, none, null, [], { room: true });
+    assert.equal(added.frozen, true);
+    assert.equal(w.steps().length, 20);
+  });
+
   it('gives a queue that only verifies no step to build', async () => {
     const w = world(A, [node(A[0]!, 1), node(A[1]!, 2), node(B, 3)], { alpha: 30 });
     assert.equal((await w.next(['alpha'], true)).frozen, false);
@@ -268,15 +305,24 @@ describe('F-185-T42 the words', () => {
     assert.deepEqual(wait, { repo: 'alpha', open: 30, limit: 20, passed: true });
     assert.match(
       queueBatchText(b, 1, wait),
-      /Passed over: alpha has 30 ready PRs \(limit 20\); the queue takes steps of other repositories meanwhile\./,
+      /Passed over: alpha has 30 ready PRs \(limit 20\); steps of other repositories go first\./,
     );
     assert.equal(
       prWaitText(wait!, 'Alpha', messages.en),
-      'Alpha is passed over: 30 ready PRs, limit 20. The queue takes steps of other projects.',
+      'Alpha is passed over: 30 ready PRs, limit 20. Steps of other projects go first.',
     );
     assert.match(
       prWaitText(wait!, 'Alpha', messages.it, 'it'),
-      /^Alpha è saltato: 30 PR pronte, limite 20\. La coda prende passi di altri progetti\.$/,
+      /^Alpha è saltato: 30 PR pronte, limite 20\. Prima vanno i passi di altri progetti\.$/,
+    );
+    const still = [{ pr: 5, who: 'owner' as const }];
+    assert.equal(
+      prWaitText(
+        { repo: 'alpha', open: 2, limit: 20, drafts: 30, draftCap: 30, still, all: true, passed: true },
+        'Alpha',
+        messages.en,
+      ),
+      'Alpha is passed over: 30 draft PRs, limit 30; among them: #5 needs you. Steps of other projects go first.',
     );
     assert.equal(batchPrWait(b, () => ({ open: 30 }), 20)?.passed, undefined, 'all full: it waits');
     const half = (repo: string) => (repo === 'alpha' ? { open: 30 } : undefined);
