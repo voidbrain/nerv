@@ -8,6 +8,13 @@ import { NoVerdict } from '../src/review-run.ts';
 import { reviewCommand } from '../src/cli-review.ts';
 import { job, sha, T0, world, type FakePr } from './fixtures/review-world.ts';
 
+/** Only main was merged into PR 1 after its approval. */
+const onlyMainMerged = (w: ReturnType<typeof world>) =>
+  Object.assign(w.prs[0]!, {
+    head: sha('b'),
+    commits: [{ oid: sha('a') }, { oid: sha('b'), title: "Merge branch 'main' into coding/job-1" }],
+  });
+
 describe('a review job for each pull request', () => {
   it('an approved job PR: the verdict names its commit, is written once, and the draft is ready', async () => {
     const w = world([job(1)]);
@@ -152,6 +159,31 @@ describe('a review job for each pull request', () => {
       await w.look();
       assert.equal(w.tasks.length, reads);
     }
+  });
+
+  it('F-260-T10: an approved commit GitHub can never compare is said once, and the PR is read again from main', async (t) => {
+    const said = t.mock.method(console, 'error', () => undefined);
+    const w = world([job(1)]);
+    await w.look();
+    onlyMainMerged(w);
+    w.state.gone = [sha('a')];
+    for (let i = 0; i < 3; i++) await w.look();
+    assert.equal(w.tasks.length, 2, 'read again, once');
+    const lines = said.mock.calls.map((c) => String(c.arguments[0]));
+    assert.equal(lines.length, 1, lines.join('\n'));
+    assert.match(lines[0]!, /alpha#1.*cannot compare/);
+  });
+
+  it('F-260-T10: a new commit GitHub does not know yet is asked again, and the approval then stays', async (t) => {
+    t.mock.method(console, 'error', () => undefined);
+    const w = world([job(1)]);
+    await w.look();
+    onlyMainMerged(w);
+    w.state.gone = [sha('b')];
+    await w.look();
+    w.state.gone = [];
+    await w.look();
+    assert.equal(w.tasks.length, 1);
   });
 
   it('records alone need none; a path that is risky on main is security, whatever the stored class was', async () => {

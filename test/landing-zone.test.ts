@@ -1,7 +1,7 @@
 // F-191-T03: the river's Landing zone reads each repository's merge trains (train/<numbers> PRs) through gh: the
 // open ones land, the ones merged in the last day move to the past; each names its PRs, its checks in words and each
 // failed check with the link that opens its run. Neutral invented data.
-import { after, describe, it, mock } from 'node:test';
+import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -166,54 +166,6 @@ describe('LandingZoneReader', () => {
       }),
       { state: 'failed', reason: "The solution's repositories cannot be read: the live index is down" },
     );
-  });
-
-  // F-260-T10: GitHub answers 404 for a commit it no longer has (a force-push): that never changes, so the reading says
-  // so once and the approval does not hold: the PR is read again from main, not asked about at every list.
-  it('a commit GitHub can never compare is said once, is not asked again, and holds no approval', async () => {
-    const approved = 'b'.repeat(40);
-    const head = 'c'.repeat(40);
-    const list = [
-      pr(51, 'feat/gone', {
-        headRefOid: head,
-        comments: [
-          {
-            author: { login: 'voidbrain' },
-            authorAssociation: 'OWNER',
-            body: `Review verdict: APPROVE\nhead ${approved}\n`,
-            createdAt: '2026-12-12T20:00:00Z',
-          },
-        ],
-        commits: [
-          { oid: approved, messageHeadline: 'Invented change' },
-          { oid: head, messageHeadline: "Merge branch 'main' into feat/gone" },
-        ],
-      }),
-    ];
-    let compares = 0;
-    let now = NOW;
-    const reader = new LandingZoneReader(
-      (args) => {
-        if (args[0] === 'api' && args[1]!.includes('/compare/')) {
-          compares++;
-          throw Object.assign(new Error('gh failed'), { stderr: 'gh: Not Found (HTTP 404)' });
-        }
-        return JSON.stringify(list);
-      },
-      () => now,
-    );
-    const warn = mock.method(console, 'warn', () => undefined);
-    try {
-      for (let i = 0; i < 3; i++) {
-        await reader.read({ allowlist: () => ['alpha'], solution: async () => ['alpha'] });
-        now += 6 * 60_000;
-      }
-      assert.equal(compares, 1, 'GitHub is asked once, not at every list');
-      assert.equal(warn.mock.callCount(), 1, 'said once');
-      assert.equal((list[0] as Record<string, unknown>).sameSince, undefined);
-    } finally {
-      warn.mock.restore();
-    }
   });
 });
 
