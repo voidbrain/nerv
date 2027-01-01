@@ -18,7 +18,6 @@
     "src/queue-too-big.ts",
     "src/mcp-queue-server.ts",
     "src/queue-store.ts",
-    "src/batch-brief.ts",
     "src/duty-types.ts",
     "src/keeper-duties.ts",
     "src/keeper-routes.ts",

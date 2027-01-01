@@ -63,7 +63,7 @@ const TOOLS = [
         tooBig: {
           type: 'boolean',
           description:
-            'With skipped: the step is too big for one job, so NERV has it split. The note says where it can be cut.',
+            'With skipped, only when no part of the step fits one job: NERV has it split the same day. The note says where it can be cut. A line that needs another reader, a real model or the owner does not make the rest too big: build the rest.',
         },
       },
       required: ['step', 'state'],

@@ -40,11 +40,6 @@ function brief(b: Batch, job: boolean): string {
     'Each step:',
     '- Read its task file (docs/work/tasks/<ID>.json) and its record first.',
     `- Skip it with the reason (${job ? 'queue_progress: skipped, with the note' : `nerv queue ${q} skip STEP --note TEXT`}) when it asks the owner a question with no recorded answer, needs a real model run, the live service or another machine, a release publish, a scheduled job, a purchase or hardware, or a Bricks part that does not exist yet (record the Bricks need in the step's notes; never work around it locally). No reason: a reader's approval (it comes later); an open detail (take the smallest, say so).`,
-    ...(job
-      ? [
-          '- Too big for one job: first build and commit what fits, and say what is left. Only when no part fits: queue_progress skipped with tooBig: true and where it can be cut; NERV has it split the same day. A line that needs another reader, a real model or the owner does not make the rest too big: build the rest.',
-        ]
-      : []),
     '- A bug fix, and any step titled "Failing test first", makes two commits: first only the failing test (run it and see it fail), then the fix, in the same step; when main already has it, skip the step with that reason. Never test and source in one commit, and never edit that test to pass; NERV sends back a "Failing test first" job whose commits do not.',
     '- UI work follows docs/STYLE-GUIDE.md, Bricks first; the PR carries a screenshot beside any approved mock.',
     job
