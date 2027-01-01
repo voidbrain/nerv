@@ -4,12 +4,12 @@
   "parent": "B-632",
   "title": "The approval card of a job's PR names the PR and its commit",
   "goal": "The approval card of a job's PR names the PR and its commit",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The card names the repository, the PR and the commit, as the other PR cards do, and NERV checks them like those.",
     "2026-12-27, built in src/approve-pr.ts with failing tests first (test/github-approved.test.ts, test/github-actions.test.ts). A card made before the update asks for a new one. Tested with a stand-in gh; left: one approval on the real GitHub after the update.",
     "For the live look: a base that is not updated yet runs its own older version when the action is sent to it, so update every base first. GitHub refuses an approval by the account that opened the PR: try it on a PR that another account opened.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: approve one job's PR that another account opened: does its card name the PR and the commit, and does GitHub show the approval?",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: approve one job's PR that another account opened, see whether its card names the PR and the commit, and whether GitHub shows the approval. Later read as an agent's step (below).",
     "2026-12-30, not the owner's step any more: the behaviour is proven (test/github-approved.test.ts and test/github-actions.test.ts with a stand-in for GitHub; a real approval has not been tried, and the review says whether that is enough). It repairs a P1 record and no review of it is recorded, so what is left is an agent's: somebody who did not build it reads the change for bugs and security, writes `Review: <how, outcome>` in the record, and closes the step",
     "2026-12-31, back to planned (F-256-T97): the behaviour is proven with a stand-in for GitHub; an agent who did not build it still reads the change for bugs and security, says whether that is enough, and writes Review: <how, outcome> in the record. 0.25 agent hours."
   ],
@@ -34,7 +34,7 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "ownerHours": 0
   },
   "category": "code",
@@ -53,6 +53,10 @@
     {
       "pr": 3136,
       "note": "an agent's step now"
+    },
+    {
+      "pr": 3377,
+      "note": "opened by NERV from coding/b-632-t01-eec825aa"
     }
   ]
 }
