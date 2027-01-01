@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1105.75 h agent + 27.75 h owner across 803 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1105.75 h agent + 27.75 h owner across 804 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3677,7 +3677,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🟣 Very large | 21.5 h agent + 0.25 h owner | — | — | 🤖 | — | ⏳ 🤔 |
 
-💻 **→** Next: B-651-T02 — Failing test first: a press whose answer comes late says what was decided (Planned).
+💻 **→** Next: B-651-T02 — Failing test first: a press whose answer comes late says what was decided (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -3689,7 +3689,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="b-651-t02"></a>B-651-T02 — Failing test first: a press whose answer comes late says what was decided | — | 0 h | 2 h | Planned | — | — | coding-agents | 🤖 | — |
+| 🟢 Small | <a id="b-651-t02"></a>B-651-T02 — Failing test first: a press whose answer comes late says what was decided | 2 h | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #3327](https://github.com/voidbrain/nerv/pull/3327) built; a real phone and two real bases are still to be seen |
 | 🟡 Medium | <a id="b-651-t03"></a>B-651-T03 — Failing test first: a keeper step on a package asks nothing while Dependabot has the pull request | — | 0 h | 2.5 h | Planned | — | — | coding-agents | 🤖 | — |
 | 🟢 Small | <a id="b-651-t04"></a>B-651-T04 — A picture of each kind of approval card in five short lines, for the owner before it is built | 6 h | 0 h | 0 h | Implemented; verification pending | — | [B-651-T07](#b-651-t07), [B-651-T10](#b-651-t10) | coding-agents | 🤖 | [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3288](https://github.com/voidbrain/nerv/pull/3288) opened by NERV from coding/b-651-t04-8e398bcd |
 | 🟡 Medium | <a id="b-651-t05"></a>B-651-T05 — NERV asks only when the owner has something to decide: each kind of card has its reason or goes | 4 h | 0 h | 2 h | Planned | — | — | coding-agents | 🤖 | — |
@@ -3697,12 +3697,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="b-651-t12"></a>B-651-T12 — A repair that NERV itself could not carry out does not use up the tries of what it was to repair | — | 0 h | 1.5 h | Planned | — | — | rules-enforced | 🤖 | — |
 | 🟡 Medium | <a id="b-651-t13"></a>B-651-T13 — A card can name a package that goes away | — | 0 h | 2 h | Planned | — | — | rules-enforced | 🤖 | — |
 | 🟡 Medium | <a id="b-651-t14"></a>B-651-T14 — A yes installs what the card was made from | — | 0 h | 3 h | Planned | — | — | rules-enforced | 🤖 | — |
+| 🟡 Medium | <a id="b-651-t15"></a>B-651-T15 — A card on the main base keeps its buttons until the other base says how the decision ended | — | 0 h | 2 h | Planned | — | — | rules-enforced | 🤖 | [PR #3327](https://github.com/voidbrain/nerv/pull/3327) the review's note that this step takes up |
 | 🟢 Small | <a id="b-651-t10"></a>B-651-T10 — Owner: review docs/design/B-651/README.md | — | 0 h | 0 h agent + 0.25 h owner | Planned | [B-651-T04](#b-651-t04) | [B-651-T07](#b-651-t07) | coding-agents | ⏳ 🤔 | [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4 |
 | 🟡 Medium | <a id="b-651-t07"></a>B-651-T07 — Every approval card in Telegram and the inbox says its five lines, from one table | — | 0 h | 2.5 h | Planned | [B-651-T04](#b-651-t04), [B-651-T10](#b-651-t10) | [B-651-T08](#b-651-t08), [B-651-T09](#b-651-t09) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="b-651-t08"></a>B-651-T08 — A card's Change… button takes the owner's own words back to the job, which asks again | — | 0 h | 2 h | Planned | [B-651-T07](#b-651-t07) | — | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="b-651-t09"></a>B-651-T09 — The River and the phone show an approval card in the same five lines | — | 0 h | 1.5 h | Planned | [B-651-T07](#b-651-t07) | — | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="b-651-t11"></a>B-651-T11 — A repair can raise a package that only another package brings in | — | 0 h | 2.5 h | Planned | [B-651-T06](#b-651-t06) | — | coding-agents | ⏳ 🤖 | — |
-| 🟣 Very large | **Total** | 15 h (3 of 14 steps) | 0 h (0 of 14 steps recorded) | 21.5 h agent + 0.25 h owner | 1 of 14 completed | | | | | |
+| 🟣 Very large | **Total** | 17 h (4 of 15 steps) | 0 h (0 of 15 steps recorded) | 21.5 h agent + 0.25 h owner | 1 of 15 completed | | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -3719,7 +3720,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-651-T01: [PR #3216](https://github.com/voidbrain/nerv/pull/3216) opened by NERV from coding/b-651-t01-ba2fab16; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3287](https://github.com/voidbrain/nerv/pull/3287) opened by NERV from coding/b-651-t01-9d745ea3 · B-651-T04: [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3288](https://github.com/voidbrain/nerv/pull/3288) opened by NERV from coding/b-651-t04-8e398bcd · B-651-T06: [PR #3354](https://github.com/voidbrain/nerv/pull/3354) built · B-651-T10: [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4. — |
+| PR / evidence | Steps: B-651-T01: [PR #3216](https://github.com/voidbrain/nerv/pull/3216) opened by NERV from coding/b-651-t01-ba2fab16; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3287](https://github.com/voidbrain/nerv/pull/3287) opened by NERV from coding/b-651-t01-9d745ea3 · B-651-T02: [PR #3327](https://github.com/voidbrain/nerv/pull/3327) built; a real phone and two real bases are still to be seen · B-651-T04: [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3288](https://github.com/voidbrain/nerv/pull/3288) opened by NERV from coding/b-651-t04-8e398bcd · B-651-T06: [PR #3354](https://github.com/voidbrain/nerv/pull/3354) built · B-651-T10: [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4 · B-651-T15: [PR #3327](https://github.com/voidbrain/nerv/pull/3327) the review's note that this step takes up. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-30 |
