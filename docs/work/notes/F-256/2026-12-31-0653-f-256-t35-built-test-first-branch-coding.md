@@ -1,0 +1,1 @@
+F-256-T35 built, test first (branch coding/f-256-t35-fcecb1d9): when an update leaves every queue signed out, not set up or without GitHub, the updater tells the owner once what it is and what to do, and the version stays. It is said again only after a queue has worked and a later update leaves them all without it again (test/updater-lacks.test.ts).

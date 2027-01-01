@@ -24,7 +24,7 @@ import { landingNotice, landingOutcome, runNotice, sentBackOnHead } from './land
 import { gaveUpWords } from './not-landed.ts';
 export { exitWords, landingNotice, landingOutcome, runNotice, sentBackOnHead };
 import { JOB_BRANCH } from './pr-roles.ts';
-import { LandingRounds } from './landing-rounds.ts';
+import { LandingRounds, TRAIN_SIZE } from './landing-rounds.ts';
 import type { MayLand } from './may-land.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
 import { later, rounds, soon } from './watch-rounds.ts';
@@ -477,8 +477,7 @@ export class Lander {
   /** `passed`: when verdicts are read, only the rows whose verdict was read and matched in that check. */
   private start(repo: string, passed?: Set<number>): void {
     if (this.stopped || this.children.has(repo)) return;
-    // B-562: the queue's PRs, each requested as 'one', are one run (--no-join, never a train); the owner's own
-    // request is that PR alone
+    // B-562: the queue's PRs, each requested as 'one', are one run (--no-join); the owner's own is that PR alone
     const waiting = (
       this.deps.db
         .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
@@ -489,7 +488,8 @@ export class Lander {
         const first = all[0]!;
         if (first.mode === 'train') return r.mode === 'train';
         return first.asked_by === 'owner' ? r === first : r.mode === 'one' && r.asked_by !== 'owner';
-      });
+      })
+      .slice(0, TRAIN_SIZE); // B-661-T02: one train a run, so a waiting update gets its turn
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
     // F-256-T13, F-256-T18: an update that waits, a keeper's repair and a pull request being read end first.
