@@ -16,7 +16,7 @@ export function queueBatchText(
   const waiting = !wait
     ? []
     : wait.passed
-      ? [`Passed over: ${prWaitText(wait, 'en')}; the queue takes steps of other repositories meanwhile.`]
+      ? [`Passed over: ${prWaitText(wait, 'en')}; steps of other repositories go first.`]
       : wait.open === null
         ? [
             `Waiting: the open PRs of ${wait.repo} cannot be counted (${wait.why}): the queue takes no new step until they can.`,

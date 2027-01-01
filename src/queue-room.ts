@@ -2,10 +2,8 @@
  * F-185-T42: a repository over its open-PR limit holds its own steps, never the queue. A batch whose every step stands
  * there gets the next steps of other repositories beside them, under the same Save. Plain TypeScript.
  */
-import type { DatabaseSync } from 'node:sqlite';
 import type { QueueBatch } from './queue-store.ts';
 import { OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './queues.ts';
-import { transaction } from './sqlite-transaction.ts';
 
 /** A queue that found no room is not looked at again before this. */
 const ROOM_AGAIN_MS = 10 * 60_000;
@@ -27,18 +25,6 @@ export function countsOf(
 ): Map<string, OpenPrCount> {
   const repos = new Set(steps.map((s) => s.slice(0, s.indexOf(':'))));
   return new Map([...repos].filter(free).map((r) => [r, count(r)]));
-}
-
-/** Adds steps at the end of a queue's open batch, so its own stay first. */
-export function addToBatch(db: DatabaseSync, { queue, batch, steps }: QueueBatch, more: readonly string[]): void {
-  const add = db.prepare("INSERT INTO queue_steps(queue, batch, position, step, state) VALUES(?, ?, ?, ?, 'open')");
-  const undraft = db.prepare('DELETE FROM queue_drafts WHERE step = ?');
-  transaction(db, () =>
-    more.forEach((step, i) => {
-      add.run(queue, batch, steps.length + i, step);
-      undraft.run(step);
-    }),
-  );
 }
 
 /** Asks for room once, then again after a while. */
@@ -69,8 +55,8 @@ export class RoomAsks {
 
 /**
  * F-185-T11: the wait before the batch's next open step, from the open PR count of that step's repository; null when
- * the queue may take it or nothing is open. `passed`: another open step's repository is known to have room, so the queue
- * goes on; one not counted yet says neither.
+ * the queue may take it or nothing is open. `passed`: another open step's repository is known to have room, so its
+ * steps go first; one not counted yet says neither.
  */
 export function batchPrWait(
   b: QueueBatch | null,

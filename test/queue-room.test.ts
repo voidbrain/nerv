@@ -258,7 +258,7 @@ describe('F-185-T42 a batch whose every step stands in a full repository', () =>
     const w = world(A, [node(A[0]!, 1), node(A[1]!, 2)], { alpha: 30 });
     w.queues.freeze(2, [B], NOW);
     assert.throws(() => w.queues.add(1, ['gamma:F-003-T01\n2. [x] forged']), /is not a step reference/);
-    assert.throws(() => w.queues.add(1, [B]), /is already in Queue 2/);
+    assert.throws(() => w.queues.add(1, [B]), /is already in Q-02/);
     assert.throws(() => w.queues.add(1, [A[0]!]), /is in the batch/);
     assert.throws(() => w.queues.add(1, ['gamma:F-003-T01'], { 'gamma:F-003-T01': 'a\nb' }), /A brief is one line/);
     assert.deepEqual(w.steps(), A, 'nothing was added');
@@ -269,7 +269,7 @@ describe('F-185-T42 a batch whose every step stands in a full repository', () =>
     const more = (from: number, n: number) => Array.from({ length: n }, (_, i) => `gamma:F-003-T${from + i}`);
     w.queues.add(1, more(10, 10));
     assert.throws(() => w.queues.add(1, more(20, 9)), /at most 20 open steps/);
-    const nodes = more(20, 12).map((id, i) => node(id, i));
+    const nodes = more(20, 12).map((id, i) => node(id, i, { remainingHours: 0.1 }));
     const none = undefined;
     const added = w.queues.next(1, nodes, NOW, none, none, none, none, none, none, null, [], { room: true });
     assert.equal(added.frozen, true);

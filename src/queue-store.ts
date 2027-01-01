@@ -24,7 +24,7 @@ import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { checkStepNote } from './queue-step-note.ts';
 import { QueueGrants } from './queue-grants.ts';
-import { addToBatch } from './queue-room.ts';
+import { checkBatchSteps, MOST_OPEN, STEP, writeBatchSteps } from './batch-steps.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { doneByQueue, lateDue, restsFree } from './queue-rest.ts';
@@ -204,7 +204,6 @@ const QUEUES_BEFORE_HISTORY: Readonly<Record<string, number>> = {
   '2026-12-07': 2,
   '2026-12-08': 2,
 };
-const STEP = /^[^\s:]{1,100}:[^\s]{1,100}$/;
 const hide = (s: string | null): string | null => (s === null ? null : redactOutput(s));
 const hideStuckReason = (r: StuckReason): StuckReason =>
   r.kind === 'skipped' ? { ...r, note: redactOutput(r.note) } : r;
@@ -721,52 +720,25 @@ export class QueueStore {
   /** Starts the queue's next batch; refused while its batch has open steps or a step is in another queue's batch. */
   freeze(queue: number, steps: string[], now = new Date(), notes: FreezeNotes = {}): QueueBatch {
     checkQueue(queue);
-    if (!steps.length || steps.length > BATCH_SIZE) throw new Error(`A batch holds 1 to ${BATCH_SIZE} steps.`);
-    if (new Set(steps).size !== steps.length) throw new Error('A step is in the batch twice.');
-    const bad = steps.find((s) => !STEP.test(s));
-    if (bad) throw new Error(`${bad} is not a step reference (repository:ID).`);
+    checkBatchSteps(steps, notes.briefs);
     // F-185-T07: a newline would forge lines in the batch text agents read back, as a progress note would.
     const note = notes.note?.trim() || null;
     if (note !== null && note.length > 500) throw new Error('A batch note is up to 500 characters.');
     if (note !== null && /[\u0000-\u001f\u007f]/.test(note))
       throw new Error('A batch note is one line, with no control characters.');
-    const briefs = Object.entries(notes.briefs ?? {});
-    for (const [step, brief] of briefs) {
-      if (!steps.includes(step)) throw new Error(`${step} is not in the batch: a brief is for one of its steps.`);
-      if (typeof brief !== 'string' || !brief.trim() || brief.length > 200)
-        throw new Error('A brief is up to 200 characters, and not empty.');
-      if (/[\u0000-\u001f\u007f]/.test(brief)) throw new Error('A brief is one line, with no control characters.');
-    }
     const last = this.current(queue);
     if (last?.steps.some((s) => s.state === 'open')) throw new Error(`${queueName(queue)} still has open steps.`);
     this.refuseUnclosed(queue, last);
-    for (const [other, list] of this.batches()) {
-      if (other === queue) continue;
-      const open = new Set(
-        this.current(other)!
-          .steps.filter((s) => s.state === 'open')
-          .map((s) => s.step),
-      );
-      const taken = steps.find((s) => list.includes(s) && open.has(s));
-      if (taken) throw new Error(`${taken} is already in ${queueName(other)}.`);
-    }
+    this.refuseTaken(queue, steps);
     const batch = (last?.batch ?? 0) + 1;
     this.db.exec('BEGIN');
     try {
       this.db
         .prepare('INSERT INTO queue_batches(queue, batch, frozen) VALUES(?, ?, ?)')
         .run(queue, batch, now.toISOString());
-      const add = this.db.prepare(
-        "INSERT INTO queue_steps(queue, batch, position, step, state) VALUES(?, ?, ?, ?, 'open')",
-      );
-      steps.forEach((step, i) => add.run(queue, batch, i, step));
+      writeBatchSteps(this.db, { queue, batch, from: 0 }, steps, notes.briefs);
       if (note !== null)
         this.db.prepare('INSERT INTO queue_batch_notes(queue, batch, note) VALUES(?, ?, ?)').run(queue, batch, note);
-      const brief = this.db.prepare('INSERT INTO queue_step_briefs(queue, batch, step, brief) VALUES(?, ?, ?, ?)');
-      for (const [step, text] of briefs) brief.run(queue, batch, step, text.trim());
-      // F-170-T15: a frozen step is no longer a night draft (Confirm batch, or a queue that froze it by hand).
-      const undraft = this.db.prepare('DELETE FROM queue_drafts WHERE step = ?');
-      steps.forEach((step) => undraft.run(step));
       // B-435-T04: a frozen batch ends the queue's stuck spell; a later one is said again.
       this.dropStuck(queue);
       this.ensureClosing(queue, batch);
@@ -776,6 +748,32 @@ export class QueueStore {
       throw e;
     }
     return this.current(queue)!;
+  }
+
+  /** F-185-T42: puts steps of other repositories at the end of the open batch, with the checks of a new one. */
+  add(queue: number, steps: string[], briefs: Record<string, string> = {}): QueueBatch {
+    checkQueue(queue);
+    checkBatchSteps(steps, briefs);
+    return transaction(this.db, () => {
+      const last = this.current(queue);
+      const open = last?.steps.filter((s) => s.state === 'open').length ?? 0;
+      if (!last || !open) throw new Error(`${queueName(queue)} has no open batch.`);
+      if (open + steps.length > MOST_OPEN) throw new Error(`A batch holds at most ${MOST_OPEN} open steps.`);
+      const twice = steps.find((s) => last.steps.some((own) => own.step === s));
+      if (twice) throw new Error(`${twice} is in the batch already.`);
+      this.refuseTaken(queue, steps);
+      writeBatchSteps(this.db, { queue, batch: last.batch, from: last.steps.length }, steps, briefs);
+      return this.current(queue)!;
+    });
+  }
+
+  /** A step open in another queue's batch is that queue's. */
+  private refuseTaken(queue: number, steps: readonly string[]): void {
+    for (const other of this.queueNumbers()) {
+      if (other === queue) continue;
+      const taken = this.current(other)!.steps.find((s) => s.state === 'open' && steps.includes(s.step));
+      if (taken) throw new Error(`${taken.step} is already in ${queueName(other)}.`);
+    }
   }
 
   /** F-185-T05: the one freeze gate. A batch frozen before closings has no row and is not gated. */
@@ -842,9 +840,11 @@ export class QueueStore {
     const last = this.current(queue);
     if (!open) this.refuseUnclosed(queue, last);
     if (limit !== null && limit < 1) return { frozen: false, batch: last, note: JOBS_USED_UP };
-    // F-185-T42: also with `room`, on purpose: steps of a full repository may fill the batch, and counted they would stop
-    // the queue again. So such a batch holds up to twice as many; each added step still needs the owner's Save.
-    const size = Math.min(BATCH_SIZE, limit ?? BATCH_SIZE);
+    // F-185-T42: steps of a full repository may fill the batch, and counted in BATCH_SIZE they would stop the queue again:
+    // with `room` a batch holds up to MOST_OPEN open steps. Each added step still needs the owner's Save.
+    const space = open ? MOST_OPEN - last!.steps.filter((s) => s.state === 'open').length : BATCH_SIZE;
+    if (space < 1) return { frozen: false, batch: last, note: `the batch holds ${MOST_OPEN} open steps already.` };
+    const size = Math.min(BATCH_SIZE, limit ?? BATCH_SIZE, space);
     if (verify) {
       const steps = this.verifyPlan(
         nodes.filter((n) => !full.has(n.repo)),
@@ -880,11 +880,6 @@ export class QueueStore {
       full,
     );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
-    if (open && steps.length) {
-      addToBatch(this.db, last!, steps);
-      this.seeOpen(nodes);
-      return { frozen: true, batch: this.current(queue), note: `${steps.length} steps of other repositories added.` };
-    }
     if (!steps.length) {
       if (!open) this.stuck(queue, reasons(), now);
       return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
@@ -898,8 +893,9 @@ export class QueueStore {
           `verify and close: ${shipped.get(s)} names it; confirm every acceptance item is on main; do whatever is not`,
         ]),
     );
-    const batch = this.freeze(queue, steps, now, { briefs });
+    const batch = open ? this.add(queue, steps, briefs) : this.freeze(queue, steps, now, { briefs });
     this.seeOpen(nodes);
+    if (open) return { frozen: true, batch, note: `${steps.length} steps of other repositories added.` };
     return {
       frozen: true,
       batch,
