@@ -2255,12 +2255,6 @@ export class RiverView {
   );
   private readonly boardCards = computed(() => this.board().flatMap((l) => [l.id, ...l.trains.map((x) => x.id)]));
   protected readonly stackedCards = computed(() => this.boardCards().filter((id) => this.openCards().includes(id)));
-  /** The labels of a queue's batches under the now line. */
-  private queueLabels(queue: string): string[] {
-    return this.batches()
-      .filter((b) => b.zone !== 'past' && b.queue === queue)
-      .map((b) => b.label);
-  }
   /** A batch or train that is gone is forgotten; a lander is kept, it comes back with its repository's next PR. */
   private keepOpenCards(ids: readonly string[], all = this.allOpen()): void {
     const drawn = new Set(this.drawnCards());
@@ -2284,16 +2278,6 @@ export class RiverView {
     } catch {
       /* Private mode: the choice lasts this page. */
     }
-  }
-  /** The queue menu's Stack: opens every batch of the queue, or folds them all. */
-  protected stackToggle(name: string): void {
-    const cards = this.queueLabels(name);
-    const others = this.openCards().filter((id) => !cards.includes(id));
-    this.keepOpenCards(this.queueOpen(name) ? others : [...others, ...cards]);
-  }
-  private queueOpen(name: string): boolean {
-    const cards = this.queueLabels(name);
-    return cards.length > 0 && cards.every((id) => this.openCards().includes(id));
   }
   protected bandStackToggle(batch: string): void {
     const label = this.batches().find((b) => b.id === batch)?.label;
@@ -2330,7 +2314,7 @@ export class RiverView {
           .find((a) => a.queue === queue)?.run ?? null);
     this.queueMenu()?.openAt(
       name,
-      later ? 'later' : this.queueOpen(name) ? 'stacked' : 'folded',
+      later,
       x,
       y,
       preview ? null : this.menuControls(settings, queue, above),
@@ -2354,8 +2338,7 @@ export class RiverView {
   }
   protected queueAction({ queue, action, model, runner, until }: QueueChoice): void {
     const n = this.queueNumber(queue);
-    if (action === 'stack') this.stackToggle(queue);
-    else if (action === 'ask') this.chat.open.set(true);
+    if (action === 'ask') this.chat.open.set(true);
     else if (action === 'model') this.store.keepRun(n, changeQueueModel(this.runSettings(), n, model!, this.now));
     else if (action === 'agent')
       this.store.keepRun(n, changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));

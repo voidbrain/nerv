@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-651-T12",
+  "parent": "B-651",
+  "title": "A repair that NERV itself could not carry out does not use up the tries of what it was to repair",
+  "goal": "A repair that NERV itself could not carry out does not use up the tries of what it was to repair",
+  "status": "planned",
+  "acceptance": [
+    "Seen on 2026-12-31 in the installed NERV: the security updates of five projects stand as tried and stopped until 2027-01-13, and none was really tried. All of them ended because the package could not be installed, which is NERV's own fault (T01)",
+    "A repair that ended for a reason of NERV's own (a package that could not be installed, no runner, no disk) is kept as such and counts for no try; it still counts for the day's limit, and three in a row say the reason once",
+    "When the reason is gone the finding is free at once: the next round starts it, without waiting for 14 days, and the tries kept before this step for that reason count no more",
+    "The day's message says that NERV could not try, and why, in the owner's language; not that it was tried and stopped",
+    "Test: test/keeper-repair-tries.test.ts, committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/keeper-tries.ts",
+    "src/keeper-repair.ts",
+    "src/keeper-day.ts",
+    "test/keeper-repair-tries.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
