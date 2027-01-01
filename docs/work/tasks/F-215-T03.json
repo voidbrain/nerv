@@ -40,6 +40,10 @@
     {
       "pr": 1599,
       "note": "recorded"
+    },
+    {
+      "pr": 3250,
+      "note": "its Bricks part is there (the sweep of #3358)"
     }
   ],
   "areas": [
@@ -51,5 +55,8 @@
       "kind": "distinct",
       "why": "F-130-T32 draws the bases topology; this shows each host's usage"
     }
+  ],
+  "externalMet": [
+    "bricks:F-057-T02"
   ]
 }

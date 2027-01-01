@@ -1892,12 +1892,12 @@ export class QueueSupervisor {
         last?.state === 'ended'
           ? endedJob(this.deps.db, last, ctx.now, this.deps.language(), this.keepsApprovals())
           : null;
+      const took = await this.beside.taken(s.step, ended, this.deps.cancelCard);
       const missing = ended && 'leave' in ended;
       const reopened = missing && last!.ended! < (s.updated ?? '');
-      if (spent || (missing && !reopened)) {
-        const note = spent
-          ? `${this.failure(spent)[this.deps.language()].reason} (coding/${spent.jobId})`
-          : (ended as { leave: string }).leave;
+      if (took || spent || (missing && !reopened)) {
+        const failed = spent && `${this.failure(spent)[this.deps.language()].reason} (coding/${spent.jobId})`;
+        const note = took ?? failed ?? (ended as { leave: string }).leave;
         const nodes = (await ctx.graph()) ?? undefined;
         this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
         left = true;
