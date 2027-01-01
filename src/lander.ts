@@ -26,7 +26,7 @@ import { JOB_BRANCH } from './pr-roles.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import type { MayLand } from './may-land.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
-import { later, rounds } from './watch-rounds.ts';
+import { later, rounds, soon } from './watch-rounds.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
 
 export type LandingMode = 'one' | 'train';
@@ -225,7 +225,7 @@ export class Lander {
       )
       .run(target.repo, target.pr, target.head, mode, now, now, by);
     // on the next turn, so the PRs added together join one train
-    setImmediate(() => this.kick(target.repo));
+    soon(`The lander of ${target.repo}`, () => this.kick(target.repo));
     return this.deps.db.prepare('SELECT * FROM landings WHERE id=?').get(lastInsertRowid) as unknown as LandingRow;
   }
 
@@ -552,13 +552,11 @@ export class Lander {
     const end = () => {
       killChild(child, 'SIGTERM');
       // the tool ends its running watch first; one that does not end in a minute is killed
-      setTimeout(() => child.exitCode === null && killChild(child, 'SIGKILL'), 60_000).unref();
+      const kill = () => child.exitCode === null && killChild(child, 'SIGKILL');
+      later(`The end of the lander of ${repo}`, kill, 60_000).unref();
     };
-    const timer = setTimeout(() => {
-      timedOut = true;
-      end();
-    }, limit);
-    timer.unref();
+    const late = () => ((timedOut = true), end());
+    const timer = later(`The limit of the lander of ${repo}`, late, limit).unref();
     const verdicts = this.watchVerdicts(repo, waiting, end);
     const run = new Promise<void>((resolve) => {
       let ended = false;
