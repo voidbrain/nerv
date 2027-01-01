@@ -214,7 +214,9 @@ test('F-258-T10: no doubt: one pull request with the numbers, named in the log, 
   assert.equal(JSON.parse(w.git(w.github, 'show', `${branch}:docs/work/hours-proposal.json`)).digest, said.digest);
   assert.equal(step.effort.agentHours, 0.5);
   assert.match(step.effort.basis, /4 h before, checked by Ada\. New hours .*; 0\.6 h before, checked by the review/);
-  assert.match(w.git(w.github, 'show', `${branch}:docs/archive/reconciliation-2026.md`), /#41\b/);
+  // B-664: the log of the year the branch was made in, a new file on the first run of a year.
+  const year = String(branch).match(/\d{4}/)?.[0];
+  assert.match(w.git(w.github, 'show', `${branch}:docs/archive/reconciliation-${year}.md`), /#41\b/);
   const files = w.git(w.github, 'ls-tree', '-r', '--name-only', String(branch));
   assert.doesNotMatch(files, /hours-reviews\/(?!d\.json)/, 'nobody reviewed it yet, so no review is claimed');
   const ask = JSON.parse(readFileSync(w.asked, 'utf8'));
