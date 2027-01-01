@@ -2,7 +2,7 @@ import { ChatPictures, PICTURE_DAYS } from './chat-pictures.ts';
 import type { readConfig } from './config.ts';
 import type { KajiLink } from './kaji-link.ts';
 import type { NoticeWay } from './notice-level.ts';
-import { type NumberCheck, startNumberCheck } from './number-check.ts';
+import { type NumberCheck, runningJobs, startNumberCheck } from './number-check.ts';
 import { nightlyPrune } from './retention.ts';
 import { startSnapshots } from './snapshots.ts';
 
@@ -13,13 +13,13 @@ export function startNightlyStore(o: {
   settings: () => Pick<ReturnType<typeof readConfig>, 'timeZone' | 'language' | 'backup' | 'chatPictureDays'>;
   kaji: () => Pick<KajiLink, 'sendBackup'> | undefined;
   notice: (message: string, options: NoticeWay) => Promise<void>;
-  /** F-256-T68: the numbers shown, each with its source, compared once a day. */
-  numbers: NumberCheck[];
+  /** F-256-T68: the running jobs as the jobs list shows them, compared once a day with their source. */
+  running: NumberCheck['shown'];
 }): () => Promise<void> {
   startPictureSweep(o.home, o.settings);
   startNumberCheck({
     home: o.home,
-    checks: o.numbers,
+    checks: [runningJobs(o.path(), o.running)],
     language: () => o.settings().language,
     say: (line) => o.notice(line, { inboxOnly: true }),
   });

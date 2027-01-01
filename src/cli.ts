@@ -21,7 +21,6 @@ import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startNightlyStore } from './nightly-store.ts';
-import { runningJobs } from './number-check.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
@@ -827,15 +826,14 @@ try {
         setInterval(rotate, 3_600_000).unref();
         // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
         void runtime.warmModel('service start');
-        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers,
-        // and F-137-T03: what is past its limit goes.
+        // F-062-T02/T03/T06, F-137-T03: each night a snapshot, its copies, and what is past its limit goes.
         startNightlyStore({
           home,
           path: () => databasePath(home),
           settings: live,
           kaji: () => kaji,
           notice: (message, options) => runtime.notice(message, options),
-          numbers: [runningJobs(databasePath(home), async () => (await runtime.codingRuns({ limit: 1 })).of?.running)],
+          running: async () => (await runtime.codingRuns({ limit: 1 })).of?.running,
         });
         runtime.startInstrumentality(() => {
           const c = live();
