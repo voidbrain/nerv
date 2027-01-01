@@ -4,10 +4,13 @@
   "parent": "B-442",
   "title": "Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV",
   "goal": "Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV",
-  "status": "ready",
+  "status": "closed",
   "acceptance": [
     "Tabgha's service is lifecycle-owned (adopted or moved like the Mac's 2026-11-23 nerv service move) and updates to main on its own; a refused update on any base reaches the owner within a day with its reason (joins B-441's proactive notices); failing test first for the notice.",
-    "2026-12-31, Read on Tabgha: its install is lifecycle-owned (updates by hand completed on 20 and 24 December) and a refusal of 26 December reached the daily digest of the next morning. What was missing: automatic updating was off there (switched on today, the owner: \"enable\"), and Windows had no updater job, so a scheduled update could never start. Open until a scheduled update completed on Tabgha by itself"
+    "2026-12-31, Read on Tabgha: its install is lifecycle-owned (updates by hand completed on 20 and 24 December) and a refusal of 26 December reached the daily digest of the next morning. What was missing: automatic updating was off there (switched on today, the owner: \"enable\"), and Windows had no updater job, so a scheduled update could never start. Open until a scheduled update completed on Tabgha by itself",
+    "2027-01-01, 2027-01-01: seen on Tabgha itself: its own scheduled update started at 03:00 with nobody there and completed at 03:17 (51c30f31, health ok, 182 tables and 2795 rows before and after).",
+    "2027-01-01, kept repaired by test/updater-job.test.ts (the updater job on Windows) and test/refused-update-other-base.test.ts (a refusal on another base reaches the owner).",
+    "2027-01-01, No review: this pull request changes records only; the repair itself was reviewed on #3321."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,9 +38,9 @@
   "effort": {
     "size": "medium",
     "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "basis": "No actual: the work was done in parts on several days, and no job measured it.",
     "reviewed": "2026-12-17",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -48,6 +51,10 @@
     {
       "pr": 3321,
       "note": "The updater job for Windows and the test of the notice's whole way"
+    },
+    {
+      "pr": 3369,
+      "note": "closes the step"
     }
   ],
   "areas": [
