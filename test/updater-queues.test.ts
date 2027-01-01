@@ -44,6 +44,7 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
     'limit': 'normal',
     'credit': 'normal',
     'usage-unread': 'normal',
+    'signed-out': 'own',
     'run-stopped': 'own',
     'look': 'own',
     'run-failed': 'broken',
