@@ -26,7 +26,7 @@
   "effort": {
     "size": "small",
     "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement. 2027-01-01: built, 0 h left. Left: CI",
     "reviewed": "2026-12-31",
     "agentHours": 0
   },
