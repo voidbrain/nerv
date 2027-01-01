@@ -92,6 +92,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 |---|---|---|---|---|---|
 | 18 | Update failed, is uncertain, or its result cannot be read | "⚠️ Update abc1234 failed: …" | `update-scheduler.ts:320`, `updater-result.ts:87` | **important** | NERV may be down or on an old copy |
 | 18b | An update left NERV stopped; the updater sends it to Telegram itself, as NERV is off (B-555-T02) | "⚠️ NERV is stopped on BASE-01: its update did not finish…" | `updater-notice.ts` | **important** | nothing else can say it |
+| 18c | An updater that was killed left NERV stopped or perhaps stopped, or NERV may not start while an update is held; sent as 18b is, tried again each minute until it went out (B-589-T03, B-555-T05) | "⚠️ NERV is stopped on BASE-01…" | `updater-killed.ts`, through `updater-notice.ts` | **important** | nothing else can say it |
 | 19 | Update applied, refused with a next try, or skipped | "✅ Update abc1234 applied…" | `update-scheduler.ts:320`, `updater-result.ts:87` | info | an outcome |
 | 20 | Update available, applied at 03:00 by default unless "wait"; notify only; cancelled | "🔄 Update abc1234 available…" | `update-scheduler.ts:368`, `update-scheduler.ts:351`, `update-scheduler.ts:289` | **important** | the owner can still say "wait" before it is applied |
 | 21 | Applying now; update started | "🔄 Applying update abc1234 now…" | `update-scheduler.ts:300`, `update-scheduler.ts:320` | debug | 18 or 19 follows |

@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "The 40 finished steps that still carry hours are read against main and put right",
   "goal": "A finished step says truly whether a builder has work left",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The rule: since Harness 18.4.0, check:work (tools/finished-steps.mjs) refuses an implemented step that has agent hours, as soon as a branch adds or changes it. Implemented means that nothing is left for a builder; a check by somebody else is no hours",
     "Until this is done, the draft of a queue that touches one of these steps goes red, also when NERV only writes the number of the pull request into it",
@@ -23,6 +23,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3300,
+      "train": 3336,
+      "commit": "0396935ba7afe1b4314ef32dd06642cb4805efdc"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -33,7 +42,7 @@
   "effort": {
     "size": "medium",
     "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-30: about two minutes for each step. Not a measurement.",
+    "basis": "Estimated 2026-12-30: about two minutes for each step. Not a measurement. Closed 2026-12-31. No actual: a records-only check, not timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0
   },
@@ -46,6 +55,10 @@
     {
       "pr": 3236,
       "note": "joined"
+    },
+    {
+      "pr": 3300,
+      "note": "opened by NERV from coding/f-256-t97-37eced6c"
     }
   ],
   "areas": [

@@ -87,8 +87,8 @@ export interface LanderDeps {
   /** B-441-T18: whether a PR has the approval it needs, asked again just before it lands: only an APPROVE of the row's
    * head lets it land; anything else, a reader that throws included, keeps it out. */
   readVerdict?(repo: string, pr: number): Promise<MayLand | null>;
-  /** F-256-T18: an update of NERV waits for what runs, so no lander starts. */
-  updateWaits?(): boolean;
+  watchVerdict?(): NonNullable<LanderDeps['readVerdict']>; // B-653: a new reader for each run's look at the verdicts
+  updateWaits?(): boolean; // F-256-T18: an update of NERV waits for what runs, so no lander starts
   taken?(repo: string, pr: number): boolean; // F-256-T13: another worker has it or its project (src/at-work.ts)
   /**
    * F-191-T11: whether NERV may land by itself (config autoLand; absent: it may). When not, no row NERV asked for starts,
@@ -500,9 +500,9 @@ export class Lander {
     for (const id of ids) mark.run(new Date().toISOString(), id);
     const args = [
       this.deps.tool ?? INSTALLED_TOOL,
-      // B-538: 'one' is --no-join, not --one: only the PRs named land, and the tool may build a train of them alone when
-      // their run was only a selection of the tests (🦺 Harness B-206; with --one it stops with exit 11 instead)
-      ...(waiting[0]!.mode === 'one' ? ['--no-join'] : []),
+      // B-538, B-472: always --no-join: only the PRs named land, never a ready one whose review nobody asked for. Not
+      // --one: a run of only a selection of the tests needs a train of them alone (🦺 Harness B-206, else exit 11)
+      '--no-join',
       ...waiting.map((r) => String(r.pr)),
       ...waiting.flatMap((r) => ['--expect', `${r.pr}=${r.head}`]),
       ...(this.deps.every ? ['--every', String(this.deps.every)] : []),
@@ -604,7 +604,7 @@ export class Lander {
    */
   private watchVerdicts(repo: string, rows: LandingRow[], end: () => void): { out: Map<number, string>; stop(): void } {
     const out = new Map<number, string>();
-    const read = this.deps.readVerdict;
+    const read = this.deps.watchVerdict?.() ?? this.deps.readVerdict;
     if (!read) return { out, stop: () => undefined };
     const failures = new Map<number, number>();
     let busy = false,

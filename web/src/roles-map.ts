@@ -5,7 +5,7 @@ import { formatDate } from '../../src/dates.ts';
 import { DUTIES, enforcement, RHYTHMS, ROLES, type Doer, type ProjectRole } from '../../src/keeper-duties.ts';
 import type { PlacesView } from '../../src/at-work.ts';
 import { millions } from '../../src/job-rules.ts';
-import type { RepairDay } from '../../src/repair-day.ts';
+import { DRAFT_PR_CAP } from '../../src/queues.ts';
 import { inLanguage } from '../../src/notice-italian.ts';
 import { roleState, type LastDone, type RoleState, type RoleTimes } from '../../src/role-times.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
@@ -45,7 +45,7 @@ const ORDER: readonly RoleState[] = [
         }
         @if (t.places; as p) {
           <p data-testid="ro-places">{{ places(p) }}</p>
-          <p data-testid="ro-day">{{ day(p.day) }}</p>
+          <p data-testid="ro-day">{{ day(p) }}</p>
         }
         <bx-alert data-testid="ro-all" [tone]="notFilled() ? 'warn' : 'ok'">{{ headline() }}</bx-alert>
         <bx-data-table
@@ -139,13 +139,15 @@ export class RolesMap {
   }
 
   /** The repairs of the last 24 hours against their limits, and that the rest waits once one is reached. */
-  protected day(d: RepairDay): string {
+  protected day({ day: d, looks }: PlacesView): string {
     const lang = this.language.lang();
     const n = { ...d, tokens: millions(d.tokens, lang), tokenLimit: millions(d.tokenLimit, lang) };
     const words = this.w();
     const next = d.next && formatDate(d.next, lang);
     return [
       words.day.replace(/\{(\w+)\}/g, (_, key: string) => String(n[key as keyof typeof n])),
+      ...(looks ? [words.looks.replace('{ran}', `${looks.ran}`).replace('{limit}', `${looks.limit}`)] : []),
+      ...(looks ? [words.looksDrafts.replace('{drafts}', `${DRAFT_PR_CAP / 2}`)] : []),
       ...(d.full ? [words.dayFull] : []),
       ...(next ? [words.dayNext.replace('{when}', `${next.short}, ${next.time}`)] : []),
     ].join(' ');

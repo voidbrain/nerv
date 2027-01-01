@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-654",
+  "kind": "bug",
+  "title": "A file or folder dropped from Finder on a terminal does not paste its path",
+  "priority": "P1",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}

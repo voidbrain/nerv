@@ -10,12 +10,10 @@ import {
   readFileSync,
   readSync,
   realpathSync,
-  statSync,
   writeFileSync,
   readlinkSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { spawn } from 'node:child_process';
@@ -25,9 +23,6 @@ import { lastingNode, renderService } from './service.ts';
 import { NODE_FLAGS } from './process-client.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
 import { READER_ENTRY, type RehearsalReport } from './upgrade-rehearsal.ts';
-import { macServiceHost } from './node-lifecycle-mac.ts';
-import { linuxServiceHost } from './node-lifecycle-linux.ts';
-import { windowsServiceHost } from './node-lifecycle-windows.ts';
 import { isRemoteGitArgs, runRemoteGitAsync } from './remote-git.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -229,11 +224,12 @@ export interface ServiceHost {
   identity?(pid: number): Promise<string | undefined>;
 }
 export const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
-/** The handler identity covers this file, the rehearsal comparison it gates updates on and the reader contract, so a plan made under other code or bounds is refused. */
+/** The handler identity covers this file, the startup guard, the rehearsal comparison it gates updates on and the reader contract, so a plan made under other code or bounds is refused. */
 export const handler = () =>
   hash(
     Buffer.concat([
       readFileSync(fileURLToPath(import.meta.url)),
+      readFileSync(fileURLToPath(new URL('./service-startup.ts', import.meta.url))),
       readFileSync(fileURLToPath(new URL('./upgrade-rehearsal.ts', import.meta.url))),
       Buffer.from(canonical(UPGRADE_CONTRACT)),
     ]),
@@ -662,92 +658,6 @@ export function ownIdentity(query: (pid: number) => Promise<string | undefined> 
   return async () => (known ??= await query(process.pid));
 }
 export const handlerIdentity = ownIdentity();
-/** A retained resource fences ordinary startup. Only the exact manager-owned start already recorded by its live handler can pass. */
-export async function assertServiceStartup(host: ServiceHost, managedStart = false): Promise<void> {
-  const db = journal(host.context);
-  if (!db) return;
-  let snapshot: ServiceReceipt | undefined, plan: ServicePlan | undefined;
-  try {
-    if (!held(db)) return;
-    const owner = db.prepare('SELECT * FROM resource WHERE id=1').get()!;
-    snapshot = stored(db, String(owner.digest));
-    if (!snapshot || snapshot.fence !== owner.fence || snapshot.nonce !== owner.nonce || snapshot.pid !== owner.pid)
-      throw Error('Lifecycle ownership requires reconciliation.');
-    if (
-      !managedStart ||
-      snapshot.state !== 'running' ||
-      snapshot.steps.at(-1) !== 'start:started' ||
-      !host.authorizedStart
-    )
-      throw Error('Lifecycle operation is unresolved; inspect its receipt before startup.');
-    const row = db.prepare('SELECT plan FROM operations WHERE digest=?').get(snapshot.digest) as { plan: string };
-    plan = planOf(JSON.parse(row.plan), host);
-  } finally {
-    db.close();
-  }
-  if (
-    !snapshot ||
-    !plan ||
-    // An update starts the candidate revision, whose lifecycle files may differ from the installed code that made the
-    // plan; the live applying handler (identity below) checked its own handler at apply time and owns this start.
-    (plan.action !== 'update' && plan.handler !== handler()) ||
-    (await (host.identity ?? processIdentity)(snapshot.pid)) !== snapshot.identity ||
-    !(await host.authorizedStart!(plan))
-  )
-    throw Error('Lifecycle startup is not authorized by the live selected operation.');
-  const check = journal(host.context)!;
-  try {
-    const owner = check.prepare('SELECT * FROM resource WHERE id=1').get();
-    if (!owner) return;
-    const current = stored(check, snapshot.digest);
-    if (
-      !current ||
-      canonical(current) !== canonical(snapshot) ||
-      owner.digest !== snapshot.digest ||
-      owner.fence !== snapshot.fence ||
-      owner.nonce !== snapshot.nonce ||
-      owner.pid !== snapshot.pid
-    )
-      throw Error('Lifecycle startup ownership changed.');
-  } finally {
-    check.close();
-  }
-}
-/** The OS service manages only the user's default data folder (every lifecycle host refuses another profile), so a
- * command on another folder, such as a test's temporary home, never reads the service journal (B-365, B-273: an
- * unresolved live update failed every local CLI test). The folder is compared by identity, so a symlink or another
- * case of ~/.nerv stays fenced; `actsOnService` keeps the fence for the legacy `nerv service` actions, which drive the
- * one OS service whatever folder they are given. `passes` lets the command through that resolves what is held (B-488). */
-export async function guardLocalService(
-  home: string,
-  managedStart = false,
-  actsOnService = false,
-  passes?: (host: ServiceHost) => boolean,
-): Promise<void> {
-  const serviceHome = resolve(join(homedir(), '.nerv'));
-  if (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') return;
-  const own = sameFolder(home, serviceHome);
-  if ((!own && !actsOnService) || !present(join(homedir(), '.nerv-lifecycle'))) return;
-  const host =
-    process.platform === 'win32'
-      ? windowsServiceHost(serviceHome)
-      : process.platform === 'linux'
-        ? linuxServiceHost(serviceHome)
-        : macServiceHost(serviceHome);
-  if (passes?.(host)) return;
-  await assertServiceStartup(host, managedStart && own);
-}
-function sameFolder(a: string, b: string): boolean {
-  if (resolve(a) === resolve(b)) return true;
-  try {
-    const x = statSync(a),
-      y = statSync(b);
-    return x.dev === y.dev && x.ino === y.ino;
-  } catch (e) {
-    if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return false;
-    throw e;
-  }
-}
 export async function waitFor(check: () => Promise<boolean>): Promise<void> {
   for (let i = 0; i < 80; i++) {
     if (await check()) return;
@@ -1152,3 +1062,4 @@ export { applyService, releaseService, releaseObservedService, recoverServiceUpd
 export { macRegistrationMatches, macServiceHost, macServiceAdapter } from './node-lifecycle-mac.ts';
 export { linuxServiceHost, linuxServiceAdapter } from './node-lifecycle-linux.ts';
 export { windowsRegistrationMatches, windowsServiceHost, windowsServiceAdapter } from './node-lifecycle-windows.ts';
+export { assertServiceStartup, guardLocalService, type HeldReports, type HeldStart } from './service-startup.ts';

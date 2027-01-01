@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-280-T08",
+  "parent": "F-280",
+  "title": "A real working day is measured against the goal",
+  "goal": "It is seen, not believed",
+  "status": "planned",
+  "acceptance": [
+    "The counter of a day with four queues and two landings: points for each hour and spender, the landings that ended because of the limit, and how old the answers were. Goal: under 1,500 points an hour and no landing lost",
+    "What is over the goal becomes a step",
+    "The design is docs/decisions/github-database-first.md"
+  ],
+  "dependsOn": [
+    "F-280-T04",
+    "F-280-T05"
+  ],
+  "resources": [
+    "docs/evaluations/github-spend.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

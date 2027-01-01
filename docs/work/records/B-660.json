@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-660",
+  "kind": "bug",
+  "title": "The locked-down tools process no longer starts",
+  "priority": "P1",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}
