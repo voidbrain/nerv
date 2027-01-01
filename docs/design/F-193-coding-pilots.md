@@ -1,6 +1,6 @@
 # Coding pilots
 
-Plan, 2026-12-29. Nothing here is built yet but the tools per step (F-258-T05).
+Plan, 2026-12-29. Built so far: the tools per step (F-258-T05) and the list of pilots in the settings (F-193-T15, `codingPilots` in `config.json`, `src/coding-pilots.ts`); no queue uses a pilot yet, and the rights are not enforced yet.
 
 Owner, 2026-12-29: "more coding pilots with different rights (and models? local / claude) so they are picked in coding page and everywhere for coding?" and "eva machine should show them working ?"
 
