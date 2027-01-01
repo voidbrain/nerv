@@ -85,6 +85,14 @@ export function budgetNotice(
     : `The reviews of the last 24 hours used ${m(tokens)} million tokens, more than the ${m(budget)} million planned for a day.${named ? ` Over 3 million each: ${named}.` : ''} They go on: NERV tells you once in 24 hours.`;
 }
 
+/** F-192-T20: one review used more than 3 million tokens; told once, and it goes on. */
+export function largeNotice(row: ReviewRow, language: LanguageCode): string {
+  const [n, m] = [millions(row.tokens), REVIEW_LARGE_TOKENS / 1e6];
+  return language === 'it'
+    ? `La revisione di ${name(row)} ha usato ${n} milioni di token, più dei ${m} che dovrebbero bastare. Non si è fermata per questo.`
+    : `The review of ${name(row)} used ${n} million tokens, more than the ${m} million one should need. This did not stop it.`;
+}
+
 /** F-192-T21: the use of the subscription cannot be read, and reviews go on slower. */
 export function unreadNotice(language: LanguageCode): string {
   return language === 'it'
