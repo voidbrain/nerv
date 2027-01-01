@@ -39,6 +39,7 @@ import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutc
 import { NEEDS_ATTENTION, promptHash, type SessionLimitResumes } from './session-limit-resume.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { JobEnd } from './queue-grants.ts';
+import { CLAUDE_JOB_LARGE_USD } from './queue-limits.ts';
 import {
   parsePackageRequest,
   readKnownPackages,
@@ -722,6 +723,8 @@ export class CodingJobs {
     };
     // B-450: what the job came to, as data beside its inbox line (Telegram shows it by outcome).
     const notice = (outcome: CodingJobOutcome, text: string, prUrl?: string): CodingJobNotice => {
+      // What claude reports for a job that went on holds its earlier runs (B-614).
+      const usedUsd = input.agent === 'claude' ? (summary.spend?.costUsd ?? 0) : 0;
       return {
         outcome,
         jobId: runId,
@@ -732,6 +735,7 @@ export class CodingJobs {
         ...(input.laneId ? { lane: input.laneId } : {}),
         ...(input.byOwner ? { byOwner: true } : {}),
         durationMs: Date.now() - Date.parse(summary.started),
+        ...(usedUsd > CLAUDE_JOB_LARGE_USD ? { usedUsd } : {}),
         summary: text,
         ...(prUrl ? { prUrl } : {}),
       };

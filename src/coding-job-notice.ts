@@ -7,6 +7,7 @@ export type CodingJobOutcome = (typeof CODING_OUTCOMES)[number];
 
 import type { Actor } from './actor.ts';
 import { redactOutput } from './coding-job-output.ts';
+import { CLAUDE_JOB_LARGE_USD } from './queue-limits.ts';
 import { queueName } from './queue-runs.ts';
 
 export interface CodingJobNotice {
@@ -22,6 +23,8 @@ export interface CodingJobNotice {
   /** F-249: the owner asked for this run on a queue's job (changes asked for); no queue retries it. */
   byOwner?: boolean;
   durationMs?: number;
+  /** B-582: what a claude job used at list price, when that is more than a job should need. */
+  usedUsd?: number;
   summary?: string;
   prUrl?: string;
 }
@@ -39,6 +42,9 @@ const escape = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const prNumber = (url: string) => /\/pull\/(\d+)/.exec(url)?.[1];
+
+const used = (n: CodingJobNotice) =>
+  n.usedUsd !== undefined ? [`used $${n.usedUsd.toFixed(2)} (more than $${CLAUDE_JOB_LARGE_USD})`] : [];
 
 function duration(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));
@@ -83,14 +89,16 @@ function parts(n: CodingJobNotice) {
 export function codingNoticeHtml(n: CodingJobNotice): string {
   const { head, pr, url, summary } = parts(n);
   const link = pr && url && /^https:\/\//.test(url) ? `<a href="${escape(url)}">PR #${pr}</a>` : pr ? `PR #${pr}` : '';
-  const second = [link, n.durationMs !== undefined ? duration(n.durationMs) : ''].filter(Boolean).join(' · ');
+  const second = [link, n.durationMs !== undefined ? duration(n.durationMs) : '', ...used(n)]
+    .filter(Boolean)
+    .join(' · ');
   return [`<b>${escape(head)}</b>`, second, escape(summary)].filter(Boolean).join('\n');
 }
 
 /** The same notice as plain text, for a relay through the main base (plain text only). */
 export function codingNoticeText(n: CodingJobNotice): string {
   const { head, pr, url, summary } = parts(n);
-  const second = [pr ? `PR #${pr} ${url}` : '', n.durationMs !== undefined ? duration(n.durationMs) : '']
+  const second = [pr ? `PR #${pr} ${url}` : '', n.durationMs !== undefined ? duration(n.durationMs) : '', ...used(n)]
     .filter(Boolean)
     .join(' · ');
   return [head, second, summary].filter(Boolean).join('\n');
@@ -98,7 +106,7 @@ export function codingNoticeText(n: CodingJobNotice): string {
 
 function jobLine(n: CodingJobNotice): string {
   const pr = n.prUrl ? prNumber(n.prUrl) : undefined;
-  return [`${EMOJI[n.outcome]} ${n.stepId ?? n.jobId}`, ...(pr ? [`PR #${pr}`] : [])].join(' · ');
+  return [`${EMOJI[n.outcome]} ${n.stepId ?? n.jobId}`, ...(pr ? [`PR #${pr}`] : []), ...used(n)].join(' · ');
 }
 
 /** Long enough for a closing sweep's steps after its headings. */
