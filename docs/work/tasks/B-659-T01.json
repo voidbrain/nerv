@@ -43,6 +43,10 @@
     {
       "pr": 3330,
       "note": "recorded; not repaired here"
+    },
+    {
+      "pr": 3382,
+      "note": "opened by NERV from coding/b-659-t01-a7e6f3a6"
     }
   ],
   "areas": [
