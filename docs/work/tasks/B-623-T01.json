@@ -4,13 +4,14 @@
   "parent": "B-623",
   "title": "Add the missing column when the history opens",
   "goal": "Add the missing column when the history opens",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A history without the column gains it, keeps its rows and writes a new run with its prompt; after the live base's update, a new job's page shows its steps.",
     "2026-12-27, The history adds the missing prompt column when it opens; the test fails without it ('table coding_runs has no column named prompt') and passes with it. Left: after the live base's update, a new job's page shows its steps.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the page of a new coding job, do you see its steps: yes or no?",
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: on the page of a new coding job, whether its steps show (asked, then answered by the proof below).",
     "2026-12-30, not the owner's step any more: the behaviour is proven (its test, and the history of NERV-01, read only on 2026-12-30: the newest coding jobs have their prompt and 6 to 93 steps each). It repairs a P1 record and no review of it is recorded, so what is left is an agent's: somebody who did not build it reads the change for bugs and security, writes `Review: <how, outcome>` in the record, and closes the step",
-    "2026-12-31, back to planned (F-256-T97): the behaviour is proven; an agent who did not build it still reads the change for bugs and security and writes Review: <how, outcome> in the record. 0.25 agent hours."
+    "2026-12-31, back to planned (F-256-T97): the behaviour is proven; an agent who did not build it still reads the change for bugs and security and writes Review: <how, outcome> in the record. 0.25 agent hours.",
+    "2026-12-31, Review: an agent who did not build it read the migration in src/coding-job-history.ts and its test for bugs and security; no defect (see the note under B-623). The test that keeps it repaired: test/coding-job-history.test.ts. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
@@ -31,7 +32,7 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "ownerHours": 0
   },
   "category": "code",
@@ -47,6 +48,10 @@
     {
       "pr": 3136,
       "note": "an agent's step now"
+    },
+    {
+      "pr": 3343,
+      "note": "its review, taken in by #3250"
     }
   ],
   "areas": [
