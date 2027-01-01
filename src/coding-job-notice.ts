@@ -43,6 +43,10 @@ const escape = (s: string) =>
 
 const prNumber = (url: string) => /\/pull\/(\d+)/.exec(url)?.[1];
 
+/** What a large claude job used. What claude reports for a job that went on holds its earlier runs (B-614). */
+export const largeUse = (agent: string | undefined, costUsd = 0): { usedUsd?: number } =>
+  agent === 'claude' && costUsd > CLAUDE_JOB_LARGE_USD ? { usedUsd: costUsd } : {};
+
 const used = (n: CodingJobNotice) =>
   n.usedUsd !== undefined ? [`used $${n.usedUsd.toFixed(2)} (more than $${CLAUDE_JOB_LARGE_USD})`] : [];
 
