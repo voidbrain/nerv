@@ -7,6 +7,7 @@ import { keeperReaders } from '../src/keeper-readers.ts';
 import type { Reading } from '../src/keeper.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
 import { inItalian } from '../src/notice-italian.ts';
+import { OPEN_ABOVE_LIMIT } from '../src/open-pr-limit.ts';
 import { DRAFT_PR_CAP, DRAFTS_IN_ALL, OPEN_PR_LIMIT } from '../src/queues.ts';
 import { keeperWorld } from './fixtures/keeper-round.ts';
 
@@ -26,7 +27,7 @@ test('each limit of the pull requests is a finding at 80 % and not under it', ()
   const limits = pullRequestLimits();
   assert.deepEqual(
     limits.map((l) => l.max),
-    [OPEN_PR_LIMIT, DRAFT_PR_CAP, DRAFTS_IN_ALL],
+    [OPEN_PR_LIMIT, DRAFT_PR_CAP, DRAFTS_IN_ALL, OPEN_PR_LIMIT + OPEN_ABOVE_LIMIT],
   );
   const still = (n: number) => Array.from({ length: n }, (_, i) => ({ pr: i + 1, who: 'owner' as const }));
   assert.deepEqual(ids(limitReading(limits, { open: 7, drafts: 7, still: still(16) })), []);
@@ -37,6 +38,18 @@ test('each limit of the pull requests is a finding at 80 % and not under it', ()
   // The number the owner set counts, not the one in the code.
   assert.deepEqual(ids(limitReading(pullRequestLimits(20), { open: 15 })), []);
   assert.deepEqual(ids(limitReading(pullRequestLimits(20), { open: 16 })), ['ready-prs']);
+});
+
+test('F-185-T76: all open ones together are a limit of their own, those that no landing can take too', () => {
+  const some = (n: number) => Array.from({ length: n }, (_, i) => ({ pr: i + 1, who: 'owner' as const }));
+  const limits = pullRequestLimits(20); // 50 in all, near at 40
+  const open = (stuck: number) => ({ open: 10, stuck: some(stuck), drafts: 5, still: some(5) });
+  assert.deepEqual(ids(limitReading(limits, open(19))), []);
+  assert.deepEqual(ids(limitReading(limits, open(20))), ['all-open']);
+  const [near] = found(limitReading(limits, open(20)));
+  assert.match(near!.what, /at 40 of 50\. When it is reached, the queues take no new step/);
+  assert.doesNotMatch(inItalian(near!.what), /\b(the|queues|open|reached|landing)\b/);
+  assert.match(pullRequestLimits()[0]!.name, /that a landing can take/);
 });
 
 test('a finding says how much is used and what happens then, in both languages', () => {
