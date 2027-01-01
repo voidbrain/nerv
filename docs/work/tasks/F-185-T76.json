@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-185-T76",
+  "parent": "F-185",
+  "title": "A red or left pull request does not hold the queues: the limit counts what a landing can take",
+  "goal": "The queues wait only for something that moves",
+  "status": "planned",
+  "acceptance": [
+    "Measured 2026-12-31: 30 open pull requests against a limit of 20. Seven were green and approved; about fifteen were red or drafts of days before, which no landing can take, and they alone nearly filled the limit",
+    "A failing test first: a pull request that failed, conflicts, or waits for its owner does not count towards queueOpenPrLimit; it goes to the role that takes it next (F-192-T17), and the queue's line names it with that role",
+    "A second, higher limit on all open ones stays, so that they cannot pile up without end; reaching it is told to the owner as important, with the list"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
