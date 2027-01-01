@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { questionRefusal } from '../src/question-words.ts';
+import { firstQuestion, questionRefusal } from '../src/question-words.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 
@@ -47,6 +47,28 @@ test('F-256-T74: more than one question at once is refused', () => {
       'Quale lampada accendo, e a che ora?',
     ],
     /more than one question/,
+  );
+});
+
+test('B-497-T12: the first of several questions stands alone, and passes the same look', () => {
+  for (const [several, first] of [
+    ['Which lamp? And for how long?', 'Which lamp?'],
+    ['There are two lamps. Is it blue?Is it red?', 'There are two lamps. Is it blue?'],
+    ['Which lamp should go on and when should it go off?', 'Which lamp should go on?'],
+    ['Quale lampada accendo, e a che ora?', 'Quale lampada accendo?'],
+  ] as const) {
+    assert.equal(firstQuestion(several), first);
+    assert.equal(questionRefusal(first), null);
+  }
+  assert.equal(
+    firstQuestion('May readLamps() run? And when?'),
+    null,
+    'a first part the owner cannot follow is not asked',
+  );
+  assert.equal(
+    firstQuestion('Is it "on? off?" or not? And why?'),
+    'Is it "on? off?" or not?',
+    'quoted marks end nothing',
   );
 });
 
