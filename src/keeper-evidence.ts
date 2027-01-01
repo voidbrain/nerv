@@ -16,9 +16,10 @@ import type { FindingKind } from './keeper-duties.ts';
 import { didNotRun, mainRuns } from './main-runs.ts';
 import { neutralText } from './neutral-words.ts';
 import { waitsForOwner } from './owner-answer.ts';
+import { dependabotPrs, newer, npmVersions, versionToAsk, type NpmVersions } from './package-version.ts';
 import { PrReviews } from './pr-reviews.ts';
 import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
-import type { RepairRead } from './repair-evidence.ts';
+import { dependabotHas, type RepairRead } from './repair-evidence.ts';
 import { prReviewClass } from './review-class.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { strayQuestion } from './stray-documents.ts';
@@ -163,40 +164,61 @@ async function openPr(db: DatabaseSync, gh: GhRun, repo: string, subject: string
 
 const PACKAGE = /^(?:@[\w.-]+\/)?[\w.-]+(?:[/:][\w.-]+)*$/;
 const VERSION = /^\d+(?:\.\d+)*(?:[-+.][\w.-]+)?$/;
-const newer = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }) > 0;
 
-async function packages(gh: GhRun, repo: string): Promise<RepairRead> {
+async function packages(gh: GhRun, repo: string, now: Date, npm: NpmVersions): Promise<RepairRead> {
   const list = JSON.parse(
     await gh([
       'api',
       `repos/${OWNER}/${repo}/dependabot/alerts?state=open&per_page=100`,
       '--jq',
-      '[.[] | {name: .dependency.package.name, fixed: .security_vulnerability.first_patched_version.identifier}]',
+      '[.[] | {name: .dependency.package.name, ecosystem: .dependency.package.ecosystem, fixed: .security_vulnerability.first_patched_version.identifier}]',
     ]),
-  ) as { name: unknown; fixed: unknown }[];
+  ) as { name: unknown; ecosystem?: unknown; fixed: unknown }[];
   if (!Array.isArray(list)) throw new Unread('GitHub answered something that is not a list');
   const to = new Map<string, string>();
   const without = new Set<string>();
-  for (const { name, fixed } of list) {
+  const onNpm = new Set<string>();
+  for (const { name, ecosystem, fixed } of list) {
     if (typeof name !== 'string' || !PACKAGE.test(name)) continue;
+    if (ecosystem === 'npm') onNpm.add(name);
     if (typeof fixed !== 'string' || !VERSION.test(fixed)) without.add(name);
     else if (!to.has(name) || newer(fixed, to.get(name)!)) to.set(name, fixed);
   }
-  const text = [...to].map(([name, fixed]) => `Update ${name} to ${fixed} or newer.`).join('\n');
+  // B-651-T03: what Dependabot brings in a pull request is no work for a job.
+  const prs = (to.size ? await dependabotPrs(gh, `${OWNER}/${repo}`) : []).filter(
+    (p) => to.has(p.name) && !newer(to.get(p.name)!, p.to),
+  );
+  for (const p of prs) to.delete(p.name);
+  const lines: string[] = [];
+  for (const [name, fixed] of to)
+    if (onNpm.has(name)) {
+      const published = await npm(name).catch((e: unknown) => {
+        throw new Unread(`npm did not answer: ${whyFailed(e)}`);
+      });
+      lines.push(`Update ${name} to ${versionToAsk(fixed, published, now)}.`);
+    } else lines.push(`Update ${name} to ${fixed} or newer.`);
+  const text = lines.join('\n');
   // What no version repairs, or what is no package, is not for a job.
   const names = [...without].sort();
-  if (to.size && neutralText(text)) return { text, delicate: true, without: names };
+  if (to.size && neutralText(text)) return { text, delicate: true, without: names, prs };
+  if (!to.size && prs.length) return { held: dependabotHas(prs), without: names, prs };
   return names.length
     ? { owner: `${repo}: no newer version repairs ${names.join(', ')}. What should happen with them?`, without: names }
     : { owner: `${repo} has open alerts that name no package a job can update. Who looks at them?` };
 }
 
 /** What NERV reads for a repair; `unread` when it could not, so that it is read again and no job starts. */
-export async function evidenceOf(db: DatabaseSync, gh: GhRun, ask: EvidenceAsk, now = new Date()): Promise<RepairRead> {
+export async function evidenceOf(
+  db: DatabaseSync,
+  gh: GhRun,
+  ask: EvidenceAsk,
+  now = new Date(),
+  npm: NpmVersions = npmVersions,
+): Promise<RepairRead> {
   try {
     if (ask.kind === 'main-ci') return await redMain(gh, ask.repo);
     if (ask.kind === 'idle-prs') return await openPr(db, gh, ask.repo, ask.subjects[0] ?? '', now);
-    if (ask.kind === 'security-alerts') return await packages(gh, ask.repo);
+    if (ask.kind === 'security-alerts') return await packages(gh, ask.repo, now, npm);
     if (ask.kind === 'stray-documents') return { owner: strayQuestion(ask.subjects) };
     return { unread: `nothing is read for ${ask.kind}` };
   } catch (e) {
