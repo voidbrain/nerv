@@ -4,7 +4,7 @@
   "parent": "F-191",
   "title": "The lander asks for the verdicts just before it merges, and closes its own train when it is stopped",
   "goal": "No merge after a CHANGES, and the other PRs of the train still land",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Left by F-191-T24. NERV stops tools/merge-when-green.mjs from outside, at most 30 s after a CHANGES; the tool finishes the round it is in, so a verdict in that time can still be too late",
     "Left by F-191-T24. A stopped tool leaves its train PR and branch on GitHub, so the next run of a PR of that train ends with exit 9 until the owner deletes the branch; a restart of NERV during a train does the same today",
@@ -35,9 +35,9 @@
   "effort": {
     "size": "medium",
     "estimate": "1 h agent",
-    "basis": "Left: one train with a refused pull request in it is watched",
+    "basis": "Left: after the merge, watch one train with a refused pull request in it, then close the step",
     "reviewed": "2027-01-01",
-    "agentHours": 0
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [
