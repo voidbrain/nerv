@@ -8,14 +8,18 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
+import { GithubSpend } from './github-spend.ts';
 import { agentCanStart, type WorkGraphNode } from './live-index.ts';
 import { awaitsVerification } from './queues.ts';
 
 /** The GitHub CLI with these arguments, its standard output. */
 export type GhRun = (args: string[]) => Promise<string>;
 
-export const ghLater: GhRun = async (args) =>
-  (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 10_000 })).stdout;
+/** F-280-T01: counted by who asked (NERV_SPEND_WHO names the process, else "service"). */
+export const ghLater: GhRun = new GithubSpend(undefined, undefined, process.env['NERV_SPEND_WHO'] ?? 'service').counted(
+  async (args) =>
+    (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 10_000 })).stdout,
+);
 
 const repoOf = (id: string) => id.slice(0, id.indexOf(':'));
 const SEMVER = /^v?(\d+)\.(\d+)\.(\d+)$/;

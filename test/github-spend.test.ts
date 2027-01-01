@@ -20,7 +20,9 @@ it('counts each asker, from the largest down, and shows what GitHub spent beyond
     const resetA = (now + 30 * 60_000) / 1000;
     const resetB = (now + 50 * 60_000) / 1000;
     // Three processes (two readers and a lander) each hold their own counter over the one file.
-    const [threads, rows, lander] = ['thread reader', 'pr rows', 'lander'].map((who) => new GithubSpend(file, () => now, who));
+    const [threads, rows, lander] = ['thread reader', 'pr rows', 'lander'].map(
+      (who) => new GithubSpend(file, () => now, who),
+    );
     const pr = async () => '{}';
     for (let i = 0; i < 3; i++) await threads.counted(pr)(['pr', 'list', '--repo', 'alpha']);
     await rows.counted(pr)(['pr', 'view', '7']);
@@ -66,5 +68,10 @@ it('Health shows the last hour in English and Italian', () => {
   assert.match(en.text, /^lander 180 · pr rows 40 · the rest 25 · 3100 left, renews at 0?9:44/);
   const it = healthRows({ githubSpend: spend }, null, 'it').find((r) => r.key === 'github-spend')!;
   assert.match(it.text, /^lander 180 · pr rows 40 · il resto 25 · 3100 rimaste, si rinnova alle 0?9:44/);
-  assert.equal(healthRows({ githubSpend: { spenders: [], rest: 0, left: null, resetAt: null } }, null, 'en').find((r) => r.key === 'github-spend'), undefined);
+  assert.equal(
+    healthRows({ githubSpend: { spenders: [], rest: 0, left: null, resetAt: null } }, null, 'en').find(
+      (r) => r.key === 'github-spend',
+    ),
+    undefined,
+  );
 });

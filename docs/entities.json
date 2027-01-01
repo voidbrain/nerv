@@ -4745,6 +4745,11 @@
   ],
   "allow": [
     {
+      "name": "GithubSpend",
+      "file": "src/github-spend.ts",
+      "reason": "F-280-T01: the counter of who spends GitHub's hourly limit, written by every gh runner and read by the doctor; no thing of its own"
+    },
+    {
       "name": "Brought",
       "file": "src/package-brings.ts",
       "reason": "B-651-T06: what comes along with a package, found by the install and kept by the job until the owner's yes"
