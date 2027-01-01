@@ -202,7 +202,7 @@ for (const [language, words] of /** @type {const} */ ([
         // Clicking a record ID opens the record in the Workshop task panel.
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the explain panel open');
-        await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-record"]').click()`);
+        await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-record"] button').click()`);
         await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
@@ -231,7 +231,7 @@ for (const [language, words] of /** @type {const} */ ([
           `(() => { const i = ${gapPanel}.querySelector('[data-testid="li-gap-reason"] input'); i.value = 'not ours'; i.dispatchEvent(new Event('input')); })()`,
         );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the reason open');
-        await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-decline-send"]').click()`);
+        await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-decline-send"] button').click()`);
         await until(`${rows}.length === 2`, 10000);
         assert.deepEqual(
           store

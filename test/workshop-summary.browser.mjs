@@ -450,23 +450,17 @@ for (const [language, words] of /** @type {const} */ ([
           5000,
         );
         // Metric (Steps/Hours) and Breakdown (Status/Type of job/Areas) switches update the charts cleanly.
-        await evaluate(`document.querySelector('[data-testid="li-metric-hours"]').click()`);
-        await until(
-          `document.querySelector('[data-testid="li-metric-hours"]').getAttribute('aria-pressed') === 'true'`,
-          5000,
-        );
-        await evaluate(`document.querySelector('[data-testid="li-breakdown-area"]').click()`);
-        await until(
-          `document.querySelector('[data-testid="li-breakdown-area"]').getAttribute('aria-pressed') === 'true'`,
-          5000,
-        );
-        await evaluate(`document.querySelector('[data-testid="li-breakdown-category"]').click()`);
-        await until(
-          `document.querySelector('[data-testid="li-breakdown-category"]').getAttribute('aria-pressed') === 'true'`,
-          5000,
-        );
-        await evaluate(`document.querySelector('[data-testid="li-metric-steps"]').click()`);
-        await evaluate(`document.querySelector('[data-testid="li-breakdown-status"]').click()`);
+        // Bricks' bx-segmented: one radio per option, its value the option's.
+        const radio = (/** @type {string} */ group, /** @type {string} */ value) =>
+          `document.querySelector('[data-testid="${group}"] input[value="${value}"]')`;
+        await evaluate(`${radio('li-metric', 'hours')}.click()`);
+        await until(`${radio('li-metric', 'hours')}.checked`, 5000);
+        await evaluate(`${radio('li-breakdown', 'area')}.click()`);
+        await until(`${radio('li-breakdown', 'area')}.checked`, 5000);
+        await evaluate(`${radio('li-breakdown', 'category')}.click()`);
+        await until(`${radio('li-breakdown', 'category')}.checked`, 5000);
+        await evaluate(`${radio('li-metric', 'steps')}.click()`);
+        await evaluate(`${radio('li-breakdown', 'status')}.click()`);
         await evaluate(AXE_SOURCE);
         const pick = (index, value) =>
           evaluate(
@@ -551,7 +545,7 @@ for (const [language, words] of /** @type {const} */ ([
           `[...${procs}.querySelectorAll('button.bx-data-table-action')].find((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).click()`,
         );
         await until(`document.querySelector('dialog[open]')?.textContent.includes('docs/agents/audit.md')`, 10000);
-        await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]').click()`);
+        await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-doc-close"] button').click()`);
         await until(`!document.querySelector('dialog[open]')`, 10000);
         assert.ok(
           (await evaluate(`${procs}.querySelector('[data-state="overdue"]')?.textContent ?? ''`)).includes(

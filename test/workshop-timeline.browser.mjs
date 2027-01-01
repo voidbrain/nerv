@@ -118,7 +118,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // F-170-T09 (owner 3a): the side column folds while the Timeline shows; one click brings it back, and the saved
         // choice is untouched when another view shows.
-        const side = `document.querySelector('[data-testid="wg-side-toggle"]')`;
+        const side = `document.querySelector('[data-testid="wg-side-toggle"] button')`;
         assert.equal(await evaluate(`${side}.getAttribute('aria-expanded')`), 'true');
         await evaluate(`${button('wg-view-timeline')}.click()`);
         await until(`document.querySelectorAll('[data-testid="wg-timeline"] bx-gantt').length === 1`, 10000);

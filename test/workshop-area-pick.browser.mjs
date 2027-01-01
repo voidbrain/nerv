@@ -80,7 +80,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-    const button = (ref) => `document.querySelector('[data-testid="wg-areas"] button[data-area="${ref}"]')`;
+    const button = (ref) => `document.querySelector('[data-testid="wg-areas"] bx-button[data-area="${ref}"] button')`;
     const shown = `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node-box[data-node-id]')].map((n) => n.dataset.nodeId).sort())`;
     const dimmed = `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node-box.outside')].map((n) => n.dataset.nodeId).sort())`;
     const all = JSON.stringify(steps.map(([id]) => id).sort());
@@ -96,10 +96,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-hide-others"]')`), false, 'no switch');
 
         // Hover dims the other areas' steps; leaving ends it. Focus does what hover does.
-        await evaluate(`${button('alpha:api')}.dispatchEvent(new MouseEvent('mouseenter'))`);
+        await evaluate(`${button('alpha:api')}.closest('bx-button').dispatchEvent(new MouseEvent('mouseenter'))`);
         await until(`${dimmed} === '["alpha:F-002-T01","beta:F-003-T01"]'`, 5000);
         assert.equal(await evaluate(shown), all, 'hover hides nothing');
-        await evaluate(`${button('alpha:api')}.dispatchEvent(new MouseEvent('mouseleave'))`);
+        await evaluate(`${button('alpha:api')}.closest('bx-button').dispatchEvent(new MouseEvent('mouseleave'))`);
         await until(`${dimmed} === '[]'`, 5000);
         await evaluate(`${button('beta:docs')}.focus()`);
         await until(`${dimmed} === '["alpha:F-001-T01","alpha:F-002-T01"]'`, 5000);

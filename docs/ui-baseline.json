@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1268,
+  "total": 1200,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -35,9 +35,8 @@
       "copy": 2
     },
     "web/src/areas-panel.ts": {
-      "button": 1,
       "copy": 8,
-      "look": 9,
+      "look": 3,
       "tokens": 1
     },
     "web/src/assign-menu.ts": {
@@ -246,15 +245,13 @@
       "tokens": 1
     },
     "web/src/live-index-card.ts": {
-      "button": 7,
       "copy": 3,
       "look": 14,
       "tokens": 2
     },
     "web/src/live-index-search.ts": {
-      "button": 5,
       "copy": 2,
-      "look": 11,
+      "look": 4,
       "tokens": 2
     },
     "web/src/mock-compare.ts": {
@@ -446,9 +443,8 @@
     },
     "web/src/summary-panel.ts": {
       "article": 2,
-      "button": 24,
-      "copy": 10,
-      "look": 24,
+      "copy": 8,
+      "look": 9,
       "nav": 1,
       "tokens": 3
     },
@@ -499,7 +495,7 @@
     "web/src/work-graph.ts": {
       "button": 32,
       "canvas": 1,
-      "copy": 10,
+      "copy": 9,
       "input": 2,
       "line": 1,
       "look": 107,
