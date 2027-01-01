@@ -16,8 +16,7 @@ import { Language } from './language.ts';
 import { QueueLength } from './queue-length.ts';
 
 /** What a queue head's ⋯ menu can do. */
-export type QueueAction =
-  'stack' | 'ask' | 'remove' | 'model' | 'agent' | 'length' | 'pause' | 'resume' | 'stop' | 'card';
+export type QueueAction = 'ask' | 'remove' | 'model' | 'agent' | 'length' | 'pause' | 'resume' | 'stop' | 'card';
 
 /** A choice from the menu; `model` names the model picked in Change model…'s dialog. */
 export interface QueueChoice {
@@ -42,7 +41,7 @@ export interface MenuControls extends QueueControls {
 
 /**
  * F-181-T39: a River queue head's ⋯ (the approved mock), a 🧱 Bricks bx-menu at the button. A queue running now offers
- * Stack or Unstack (a band's Stack) and Ask Misato (the Run block's link); a queue set for later offers Remove. The
+ * Ask Misato (the Run block's link); a queue set for later offers Remove. The
  * River does the action. F-185-T24: a queue + Queue added offers Change agent…, Change length… (F-185-T44) and Change model… (a 🧱 Bricks bx-dialog with its
  * runner's models), a queue running now Pause or Resume and Stop, through the queue's one
  * stored control (F-164-T93, /api/queues/controls; src/queue-runs.ts queueControls).
@@ -144,8 +143,9 @@ export class QueueMenu {
   protected readonly open = signal(false);
   protected readonly point = signal<MenuPoint | null>(null);
   protected readonly queue = signal('');
-  private readonly kind = signal<'later' | 'stacked' | 'folded'>('stacked');
-  /** Null for a what-if's preview queue: only Stack or Unstack and Ask Misato. */
+  /** A queue set for later. */
+  private readonly later = signal(false);
+  /** Null for a what-if's preview queue: only Ask Misato. */
   protected readonly controls = signal<MenuControls | null>(null);
   protected readonly picking = signal(false);
   protected readonly pickingAgent = signal(false);
@@ -172,7 +172,6 @@ export class QueueMenu {
 
   protected readonly items = computed<MenuItem[]>(() => {
     const t = this.t();
-    const kind = this.kind();
     const c = this.controls();
     const model: MenuItem[] = c?.models.length
       ? [
@@ -181,7 +180,7 @@ export class QueueMenu {
           { value: 'length', label: t.rvChangeLength },
         ]
       : [];
-    if (kind === 'later') return [...model, { value: 'remove', label: t.rvRemoveQueue }];
+    if (this.later()) return [...model, { value: 'remove', label: t.rvRemoveQueue }];
     const controls: MenuItem[] = c
       ? [
           ...(c.card ? [{ value: 'card', label: t.rvOpenCard }] : []),
@@ -196,11 +195,7 @@ export class QueueMenu {
             : []),
         ]
       : [];
-    return [
-      { value: 'stack', label: kind === 'stacked' ? t.rvUnstack : t.rvStack },
-      ...controls,
-      { value: 'ask', label: t.rvAskMisato },
-    ];
+    return [...controls, { value: 'ask', label: t.rvAskMisato }];
   });
 
   protected pick(value: string): void {
@@ -254,7 +249,7 @@ export class QueueMenu {
   /** Opens the menu of `queue` at a point in the viewport; `model`, `runner` and `until` are the queue's now. */
   openAt(
     queue: string,
-    kind: 'later' | 'stacked' | 'folded',
+    later: boolean,
     x: number,
     y: number,
     controls: MenuControls | null,
@@ -263,7 +258,7 @@ export class QueueMenu {
     until: RunUntil | undefined,
   ): void {
     this.queue.set(queue);
-    this.kind.set(kind);
+    this.later.set(later);
     this.controls.set(controls);
     this.current = model;
     this.currentRunner = runner;
