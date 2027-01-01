@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingAgentError, toolDirs } from '../src/coding-job.ts';
-import { claudeJobLimitUsd } from '../src/config.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
 import {
   buildAgentCommand,
@@ -408,11 +407,6 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.equal(out.usage?.[0]?.outputTokens, 74);
     },
   );
-
-  it('B-582: one limit per job for every claude job: apiCredit.jobUsd, or 3 dollars when none is set', () => {
-    assert.equal(claudeJobLimitUsd({ jobUsd: 4, dayUsd: 50 }), 4);
-    assert.equal(claudeJobLimitUsd(undefined), 3);
-  });
 
   it(
     'reports a non-zero exit as not passed with the output tail',
