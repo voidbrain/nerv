@@ -508,6 +508,23 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     );
   });
 
+  it('a commit that changes nothing since a no is read whole, and does not fail', async () => {
+    const w = world(jobs(1), {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    w.prs[0]!.head = sha('b');
+    await w.look();
+    const last = w.tasks.at(-1)!;
+    assert.equal(last.since, undefined);
+    assert.equal(last.from, sha('0'));
+    assert.equal(w.tasks.length, 3);
+  });
+
   it('the files between two commits count as GitHub lists them, a moved one once', async () => {
     const list = (count: number) =>
       filesBetween(
