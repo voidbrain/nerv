@@ -43,6 +43,10 @@
     {
       "pr": 3273,
       "note": "opened by NERV from coding/f-256-t86-e08d66ae"
+    },
+    {
+      "pr": 3427,
+      "note": "verified on main and closed"
     }
   ],
   "areas": [
