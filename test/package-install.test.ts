@@ -131,7 +131,8 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
     assert.equal(git(repo, 'rev-parse', branch), git(repo, 'rev-parse', 'main'));
   });
 
-  it('stops when the lockfile changes beyond the named package', async () => {
+  // B-651-T06: any other than one that the package needs is refused (test/package-brings.test.ts).
+  it('sends a package in use that would move to the owner', async () => {
     // The branch's package.json wants tiny-util 1.0.0 but its lockfile holds 0.9.0: npm would move it.
     const stale = {
       'node_modules/tiny-util': {
@@ -157,7 +158,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       ...own(),
     });
     assert.equal(out.ok, false);
-    assert.match(!out.ok ? out.why : '', /beyond/);
+    assert.match(!out.ok ? out.why : '', /needs your approval: it changes tiny-util@1\.0\.0/);
     assert.equal(git(repo, 'rev-parse', branch), git(repo, 'rev-parse', 'main'));
   });
 
@@ -553,10 +554,10 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
       assert.match(JSON.stringify(await install(r, w, version, '1.2.3')), /is not newer than 1\.2\.3/);
   });
 
-  it('refuses it when another locked package would move too', async () => {
+  it('sends another package that would move too to the owner, and commits nothing', async () => {
     const r = using();
     const w = worktree(r.repo, r.root);
-    assert.match(JSON.stringify(await install(r, w, '2.0.0', '1.2.3')), /beyond the named package/);
+    assert.match(JSON.stringify(await install(r, w, '2.0.0', '1.2.3')), /it changes tiny-util@2\.0\.0/);
     assert.equal(git(r.repo, 'rev-parse', w.branch), git(r.repo, 'rev-parse', 'main'));
   });
 
@@ -838,13 +839,12 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
   // were known before the card.
   // What stands beside the package is in test/package-look.test.ts.
   describe('B-651-T01 a card only when the install can work', () => {
-    // Two of the eight: the new version needs another version of its own dependency.
+    // Two of the eight: the new version needs another version of its own dependency. B-651-T06: the card says so.
     for (const list of ['dependencies', 'devDependencies'] as const)
-      it(`makes no card for a version that moves its own dependency, in ${list}`, async () => {
+      it(`names the own dependency that a version moves on its card, in ${list}`, async () => {
         const h = upgrade('2.0.0', { list });
         const jobId = await h.run();
-        assert.equal(h.waiting(), undefined, h.inbox.join('\n'));
-        assert.match(h.inbox.join('\n'), /beyond the named package/);
+        assert.deepEqual(h.waiting()?.card.args.brings, ['tiny-util 1.0.0 → 2.0.0'], h.inbox.join('\n'));
         assert.equal(h.jobs.list().length, 1);
         assert.equal(git(h.repo, 'rev-list', '--count', `main..coding/${jobId}`), '0');
       });

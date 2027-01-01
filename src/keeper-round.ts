@@ -294,7 +294,6 @@ export function keeperRoundOf(
   },
   { clones = CLONES, gh = ghLater }: { clones?: string; gh?: GhRun } = {},
 ): KeeperRound {
-  const allowed = () => (nerv.home ? (readConfig(nerv.home).codingRepos ?? []) : []).map((r) => r.id);
   return new KeeperRound(db, {
     async graph() {
       const view = await nerv.liveIndexGraph();
@@ -305,7 +304,7 @@ export function keeperRoundOf(
     merged: (repo, pr, step) => mergedOf(gh, repo, pr, step),
     evidence: (ask) => evidenceOf(db, (args) => (args.includes('--log-failed') ? ghLogs(args) : gh(args)), ask),
     off: () => repairsOff(db, nerv.home ? readConfig(nerv.home) : {}),
-    solution: solutionReaders(gh, allowed),
+    solution: solutionReaders(gh, () => (nerv.home ? readConfig(nerv.home) : {})),
     tell: (message, level) => nerv.notice(message, { level }),
     timeZone: () => nerv.scheduleSettings().timeZone,
     language: () => ownerLanguage(nerv.home),

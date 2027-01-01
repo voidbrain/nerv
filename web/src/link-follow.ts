@@ -18,6 +18,12 @@ export function linkName(address: string): string {
   return origin + truncateMiddle(rest, Math.max(16, MAX_NAME - origin.length));
 }
 
+/** Why a path does not open; `finder` selects it in Finder on this Mac and answers what to say (B-655). */
+export interface NotOpened {
+  why: string;
+  finder?: () => Promise<string>;
+}
+
 /** B-647-T06: opens an address of a terminal or of a page: a web one in a new tab, a file or folder in its window. */
 @Injectable({ providedIn: 'root' })
 export class LinkFollow {
@@ -36,16 +42,30 @@ export class LinkFollow {
     return '';
   }
 
-  /** Where the first of `targets` is: the base decides. Else why it does not open, in words. */
-  async find(targets: readonly LinkTarget[], name: string, from?: FileAt): Promise<FileLinked | string> {
+  /** Where the first of `targets` is: the base decides. Else why it does not open. */
+  async find(targets: readonly LinkTarget[], name: string, from?: FileAt): Promise<FileLinked | NotOpened> {
+    const body = JSON.stringify({ targets, ...(from && { from }) });
     try {
-      const body = JSON.stringify({ targets, ...(from && { from }) });
       return (await this.session.request('files/find', { method: 'POST', body })) as FileLinked;
     } catch (e) {
       const t = this.t();
       const code = e instanceof RequestError ? e.code : '';
       const why = code === 'not-shown' ? t.tmLinkClosed : code === 'gone' ? t.tmLinkGone : '';
-      return why ? why.replace('{name}', () => shownName(name)) : filesProblem(e, t, name);
+      const offered = e instanceof RequestError && e.inPlace.finder;
+      return {
+        why: why ? why.replace('{name}', () => shownName(name)) : filesProblem(e, t, name),
+        ...(offered && { finder: () => this.select(body, name) }),
+      };
+    }
+  }
+
+  private async select(body: string, name: string): Promise<string> {
+    try {
+      await this.session.request('files/finder', { method: 'POST', body });
+      return this.t().tmFinderAsked.replace('{name}', () => shownName(name));
+    } catch (e) {
+      const failed = e instanceof RequestError && e.code === 'finder';
+      return failed ? this.t().tmFinderFailed : filesProblem(e, this.t(), name);
     }
   }
 
