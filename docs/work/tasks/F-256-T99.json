@@ -36,7 +36,9 @@
   },
   "category": "code",
   "prs": [
-    3440
+    {
+      "pr": 3440
+    }
   ],
   "areas": [
     "rules-enforced"
