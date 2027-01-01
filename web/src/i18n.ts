@@ -3,6 +3,7 @@ import { FILE_WINDOW_WORDS } from './file-window-words.ts';
 import { HOLDS_UP_WORDS } from './holds-up-words.ts';
 import { MODEL_ROUTE_WORDS } from './model-route-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
+import { RIVER_DRAFT_WORDS } from './river-draft-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
 import { measuredWords } from './measured-words.ts';
@@ -1552,8 +1553,7 @@ export const messages = {
     rvBandWaitsOnOwner: 'aspetta te',
     rvBandYou: 'tu',
     rvBandSkipped: 'saltato',
-    rvDraft: 'bozza: parte dopo Salva',
-    rvDraftShow: 'Mostra la bozza',
+    ...RIVER_DRAFT_WORDS.it,
     rvBandSkippedCount: 'saltati',
     rvBandOf: 'di',
     rvBandFrom: 'portato da',
@@ -3821,8 +3821,7 @@ export const messages = {
     rvBandWaitsOnOwner: 'waits on you',
     rvBandYou: 'you',
     rvBandSkipped: 'skipped',
-    rvDraft: 'draft: starts after Save',
-    rvDraftShow: 'Show the draft',
+    ...RIVER_DRAFT_WORDS.en,
     rvBandSkippedCount: 'skipped',
     rvBandOf: 'of',
     rvBandFrom: 'carried from',
