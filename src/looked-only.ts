@@ -22,8 +22,8 @@ function lookedReply(language: 'it' | 'en', ran: Ran[]): string {
     : `I did not manage it: I only looked (${what}) and changed nothing. Try asking me in other words.`;
 }
 
-/** How a request ends that stops after what ran, and what the owner reads. */
-export function ranReply(language: 'it' | 'en', ran: Ran[]): ['done' | 'failed', string] {
-  const changed = changes(ran);
+/** How a request ends that stops after what ran, and what the owner reads. In NERV's own watch a look is the whole job. */
+export function ranReply(language: 'it' | 'en', ran: Ran[], watch: boolean): ['done' | 'failed', string] {
+  const changed = watch ? ran : changes(ran);
   return changed.length ? ['done', doneReply(language, changed)] : ['failed', lookedReply(language, ran)];
 }

@@ -341,7 +341,7 @@ export class RuntimePlanning {
         .filter((s) => s.outcome === 'grant' && !s.error && s.tool && s.tool !== TOOL_INDEX_READ)
         .map((s) => ({ tool: s.tool!, args: s.args ?? {} }));
     // B-497-T12: only what may have changed something is told as done; looks alone are told as looks.
-    const finishRan = () => finish(...ranReply(lang(), ranSteps()));
+    const finishRan = () => finish(...ranReply(lang(), ranSteps(), !!proactive));
     // B-598-T02: the model can only copy the mark that stands for a secret NERV no longer has.
     const needsSecret = (args: unknown) => followup?.secretGone === true && hasSecretMark(args);
     // F-087-T11: a message that only asks how the printer is gets the printer's own answer: no model writes it.

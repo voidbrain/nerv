@@ -11,6 +11,7 @@
     "Several questions asked again after the refusal become the first of them, which passes the same look. Test: test/question-words.test.ts and test/looked-only.test.ts",
     "The two other places that said Done from every tool that ran (a change asked again, a print started from its own words) use the same text. Test: test/looked-only.test.ts",
     "A daily job asked for in chat stays F-256-T04; until then she cannot make one",
+    "In NERV's own watch a look is the whole job, so there it stays done. Test: test/watch-runtime.test.ts",
     "2027-01-01, implemented: the tests were committed failing first. Left to see: on the base, after its update, a request like that one no longer ends with \"Fatto\""
   ],
   "dependsOn": [],
