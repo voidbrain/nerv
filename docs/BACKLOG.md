@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 9 | 22 | 27 |
+| **This week** | 2 | 9 | 23 | 27 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 130 | 143 |
+| **Open** | 130 | 144 |
 | **Require Human 🧑** | 16 | 2 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1107.75 h agent + 27.75 h owner across 789 open steps of 122 features and 108 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1107.75 h agent + 27.75 h owner across 790 open steps of 122 features and 109 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1969,6 +1969,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-31 |
 | Verification | Pending |
 | Reviewed | 2026-12-31 |
+
+</details>
+
+---
+
+### <a id="b-664"></a>[🐞 B-664](#top)
+
+**On 1 January tests fail that expect a date without its year**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-664-T01 — The tests that hold a date of 2026 pass in any year, and a check refuses a new one (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | On 1 January 2027 the checks of every pull request and every landing turned red: the page shows a day of another year with its year (5 Dec 2026), and some tests expect it without; one test held the yearly log's name of 2026. |
+| **Reproduce** | Run test/workshop-recap.browser.mjs after 2026. |
+| **Check** | The browser tests and test/estimate-weekly.test.mjs pass in 2027; test/browser-clock.test.ts refuses a browser test that expects a day without its year on today's clock. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-664-t01"></a>B-664-T01 — The tests that hold a date of 2026 pass in any year, and a check refuses a new one | — | 0 h | 0 h | Implemented; verification pending | ci-and-tests | [PR #3362](https://github.com/voidbrain/nerv/pull/3362) the repair |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-664.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-664-T01: [PR #3362](https://github.com/voidbrain/nerv/pull/3362) the repair. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2027-01-01 |
+| Verification | Pending |
+| Reviewed | 2027-01-01 |
 
 </details>
 
