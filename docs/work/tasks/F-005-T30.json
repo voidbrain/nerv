@@ -22,12 +22,7 @@
     "F-005-T36"
   ],
   "resources": [
-    "src/**",
-    "shared/**",
-    "web/**",
-    "native/**",
-    "test/**",
-    "docs/**",
+    "docs/work/records/F-005.md",
     "generated:backlog-views",
     "contract:service-lifecycle"
   ],

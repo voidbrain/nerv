@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-651-T17",
+  "parent": "B-651",
+  "title": "NERV remembers a new fact without a card and says so in the chat",
+  "goal": "A new fact about the owner or a project is kept at once, told in the chat, and forgotten on a word",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2027-01-01, asked \"May NERV remember new facts without asking you with a card first, as long as it tells you in the chat each time?\": \"yes\" (docs/decisions/standing-decisions.md)",
+    "memory.remember runs without a card, in the chat and in the nightly learning. Each fact that is kept is said in the chat in one line, with its words and how to take it back; \"forget that\" takes it back (memory.forget). A fact that could not be said is not kept in silence: it is said at the next message",
+    "What was asked of the owner named facts about him and his projects. A fact drawn from what comes from outside (a mail, a page, a file of somebody else: the mark `tainted`) still asks with a card, so that nobody outside can write into the memory (the memory rows of docs/security/agentic-threats.md). Every other card stays as it is: editing a fact, documents, reminders",
+    "Cards for a fact that wait at the time of the update stay as they are and end in their own time",
+    "docs/decisions/why-a-card-asks.md says it, and B-651-T16 closes with this answer. An independent security reading of the whole change before it lands",
+    "Failing tests first, committed first: a fact said by the owner is kept and told with no card; one from a tainted request asks; one is forgotten on a word; the nightly learning keeps, tells and asks in the same way"
+  ],
+  "dependsOn": [
+    "B-651-T05"
+  ],
+  "resources": [
+    "src/executors.ts",
+    "src/store-sorties.ts",
+    "src/runtime-instrumentality.ts",
+    "docs/decisions/why-a-card-asks.md",
+    "test/memory-without-card.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3250,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

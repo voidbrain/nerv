@@ -7,10 +7,11 @@
   "status": "planned",
   "acceptance": [
     "A step whose task has \"worker\": \"session\" (project-harness:F-174-T12 adds the field) is never started by a queue, nor put in a batch or a draft of one. It stays open and in its order for whoever takes it in a session",
-    "The River and the list of steps say \"done in a session\", in Italian \"si fa in una sessione\", where they would say when a queue starts it. A task without the field is taken as today",
+    "The River and the list of steps say who does such a step, where they would say when a queue starts it: \"waits for a session\", in Italian \"aspetta una sessione\", until F-192-T12 is built, and from then on \"Misato does it\", in Italian \"la fa Misato\". A task without the field is taken as today",
     "Seen in the night of 2026-12-31: four queue jobs were spent on steps that say only in their text that a session does them (project-harness F-173-T53, T85, T88 and T89)",
     "NERV reads the steps from the live index (src/live-index.ts), so the field has to reach it there. While the index does not send it nothing changes, and the step says so. Whether a step may start is asked in one place, agentCanStart (src/live-index.ts), which the choice of a batch and of the next step (src/queues.ts) and the River (src/batch-river.ts) use: the answer belongs there, not in each of them",
-    "Failing test first, committed first: test/queue-supervisor.test.ts, a batch of a step for a session and one for a queue starts only the second and never freezes the first; a step without the field starts as before"
+    "Failing test first, committed first: test/queue-supervisor.test.ts, a batch of a step for a session and one for a queue starts only the second and never freezes the first; a step without the field starts as before",
+    "Owner, 2027-01-01, on the first wording, which only kept the queues away: \"in future, will misato see them and handle in session instead of code job?\" and \"in a word, stale\". It did not follow the decision of 2026-12-30 (docs/decisions/misato-daily-work.md). Misato takes these steps: F-192-T12"
   ],
   "dependsOn": [],
   "resources": [
