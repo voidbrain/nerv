@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-663",
+  "kind": "bug",
+  "title": "A queue the owner adds never starts",
+  "priority": "P1",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}
