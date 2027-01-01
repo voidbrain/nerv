@@ -34,7 +34,9 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    3440
+  ],
   "areas": [
     "rules-enforced"
   ],
