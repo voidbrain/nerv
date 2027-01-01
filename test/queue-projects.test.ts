@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { parseQueueRuns } from '../src/queue-runs.ts';
 import { idleProjects, leftOutInProjects, outsideProjects } from '../src/queue-projects.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { QueueStore } from '../src/queue-store.ts';
 
 const node = (repo: string, id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode =>
   ({
@@ -44,6 +46,36 @@ test('F-185-T78: a project nobody works on has no queue step, no running job and
     ['delta'],
   );
   assert.deepEqual(idleProjects(repos, { queued: [], running: [], claimed: [] }), repos);
+});
+
+test('F-185-T78: the freeze of a queue on whole projects takes their steps only, and says what it left out', () => {
+  const step = (repo: string, id: string, placement: number, over: Partial<WorkGraphNode> = {}) =>
+    node(repo, id, { placement, area: 'misc', parent: null, agentHours: 1, prs: [], tier: null, ...over });
+  const nodes = [
+    step('beta', 'B-001-T01', 1),
+    step('alpha', 'B-001-T01', 2),
+    step('alpha', 'B-001-T02', 3, { ownerKind: 'answer', agentReady: false }),
+  ];
+  const q = new QueueStore(new DatabaseSync(':memory:'));
+  const r = q.next(
+    1,
+    nodes,
+    new Date('2030-01-07T09:00:00Z'),
+    new Map(),
+    [],
+    new Map(),
+    new Map(),
+    new Map(),
+    false,
+    null,
+    [],
+    ['alpha'],
+  );
+  assert.deepEqual(
+    r.batch?.steps.map((s) => s.step),
+    ['alpha:B-001-T01'],
+  );
+  assert.match(r.note, /left out of alpha: 0 too big for a job, 1 of the owner, 0 waiting/);
 });
 
 test('F-185-T78: what the queue does not take is counted: the owner’s, the waiting, and what is too big', () => {

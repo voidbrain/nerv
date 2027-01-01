@@ -223,6 +223,7 @@
         "test/workshop-river-pool.browser.mjs",
         "test/workshop-river-queue-form.browser.mjs",
         "test/queue-cap-line.browser.mjs",
+        "test/queue-projects.browser.mjs",
         "test/workshop-river-phone-side.browser.mjs",
         "test/workshop-river-lines.browser.mjs",
         "test/workshop-landing-jobs.browser.mjs",
