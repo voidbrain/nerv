@@ -54,6 +54,10 @@ export const PRESS_WORDS = {
   },
 };
 
+/** B-651-T15: whether another base's answer says only that the decision runs there; that base tells its end itself. */
+export const stillApplying = (answer: string): boolean =>
+  Object.values(PRESS_WORDS).some(({ applying }) => applying === answer);
+
 export interface Decided {
   /** approve, reject, expired…; or, when no answer came: `error` (nothing was decided), `decided`, `open`, `unknown`. */
   decision: string;
