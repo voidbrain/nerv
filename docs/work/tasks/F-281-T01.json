@@ -39,7 +39,12 @@
     "agentHours": 3
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3431,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
