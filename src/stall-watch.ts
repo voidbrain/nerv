@@ -152,6 +152,15 @@ export class StallLedger {
     )?.queue;
   }
 
+  /** F-185-T66: whether an agent was started by hand on the queue after `since`. */
+  startedByHand(queue: number, since: string): boolean {
+    try {
+      return !!this.db.prepare('SELECT 1 FROM queue_agents WHERE queue = ? AND since > ? LIMIT 1').get(queue, since);
+    } catch {
+      return false; // no queues kept in this database
+    }
+  }
+
   /** Every stall kept, oldest first: Your turn lists those said. */
   open(): StallRow[] {
     return (
@@ -242,7 +251,9 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
     if (r.kind !== 'idle' || !c.jobs) return undefined;
     const queue = r.key.startsWith('idle:queue:') ? Number(r.key.slice('idle:queue:'.length)) : null;
     const after = jobs.filter((j) => j.state !== 'not_started' && Date.parse(j.started) > Date.parse(r.since));
-    return after.find((j) => queue === null || c.ledger.queueOf(j) === queue) ?? null;
+    const own = after.find((j) => queue === null || c.ledger.queueOf(j) === queue);
+    // F-185-T66: a start by hand (nerv queue N start) ends a queue's wait as a start by itself does, unnamed.
+    return own ?? (queue !== null && c.ledger.startedByHand(queue, r.since) ? ({} as Job) : null);
   };
   const moved = gone
     .filter(

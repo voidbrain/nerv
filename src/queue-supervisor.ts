@@ -25,7 +25,7 @@ import {
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
 import { nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
-import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
+import { loadWait, queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   PUT_ASIDE,
   queueName,
@@ -187,7 +187,7 @@ export interface QueueSupervisorDeps {
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
   freeGB?(): number;
   /** F-256-T19: the load of this machine while it is too high (src/machine-keeper.ts): no new job starts; null: it is not. */
-  overload?(now: Date): { load: number; cores: number } | null;
+  overload?(now: Date): { load: number; cores: number; at: string } | null;
   /** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, open or not (absent: none known). */
   branchPrs?(repo: string, branch: string): Promise<readonly number[]>;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
@@ -371,7 +371,6 @@ const WORDS = {
       `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first', later: 'says in its own words that it is not to start yet, with no day and no step it waits on', model: 'needs a run with a real model a job cannot make', through: 'opens only through another record or step that is still open and not in its dependsOn' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
-    load: (load: string, cores: number) => `waits for this machine: its load is ${load} on ${cores} cores`,
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `The disk is nearly full: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB. The queues start no new job until space is back; the worktree sweep runs now.`,
@@ -507,7 +506,6 @@ const WORDS = {
       `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks', later: 'dice con le sue parole di non partire ancora, senza un giorno né un passo da cui dipende', model: 'richiede una corsa con un modello reale che un job non può fare', through: 'si apre solo attraverso un altro record o passo ancora aperto e non in dependsOn' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
-    load: (load: string, cores: number) => `aspetta questa macchina: il carico è ${load} su ${cores} core`,
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `Il disco è quasi pieno: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB. Le code non avviano nuovi job finché lo spazio non torna; la pulizia dei worktree parte ora.`,
@@ -845,7 +843,8 @@ export class QueueSupervisor {
         }
         // F-256-T19: nor does a machine whose load has been over its cores for ten minutes.
         if (over && !running) {
-          waitFor(st, this.words.load(over.load.toFixed(1), over.cores), 'load');
+          const old = now.getTime() - Date.parse(over.at) > 120_000;
+          waitFor(st, loadWait(this.deps.language(), over, this.at(over.at, now), old), 'load');
           continue;
         }
         const old = running ? null : await this.settleOld(queue, b, graph, now);
