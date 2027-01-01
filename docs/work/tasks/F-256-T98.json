@@ -4,10 +4,11 @@
   "parent": "F-256",
   "title": "Your yes to one more hook on this Mac: an answer that points to a file outside our folders is stopped",
   "goal": "Documents and pictures for the owner are always in our own folders",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Harness 18.4.0 has the check (guard.mjs claude-stop). It runs only as a Stop hook in Claude's settings on this Mac, beside the hook that is there; until then only saving outside is refused, not pointing to it",
-    "The owner says yes or no to that one line in their Claude settings; the answer and its date go in F-256's notes, and F-256-T99 sets it"
+    "The owner says yes or no to that one line in their Claude settings; the answer and its date go in F-256's notes, and F-256-T99 sets it",
+    "2027-01-01, the owner in chat: \"F-256-T98 yes\", after reading what it does and that it is one line to take out"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,14 +27,18 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. No actual: one answer in chat, not timed.",
+    "reviewed": "2027-01-01",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3440
+    }
+  ],
   "areas": [
     "rules-enforced"
   ],
