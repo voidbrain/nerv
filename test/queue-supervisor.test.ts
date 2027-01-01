@@ -363,7 +363,7 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
-    assert.match(h.status(1).wait!, /job ended, step still open: waits for you/);
+    assert.match(h.status(1).wait!, /job ended, step still open: a coding session finishes it/);
   });
 
   it('B-437-T01: a job that ended without reporting its step is flagged to the owner once, across ticks and a restart', async () => {

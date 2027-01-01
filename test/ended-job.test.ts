@@ -11,6 +11,7 @@ import { at, keeperWorld, NIGHT, one } from './fixtures/keeper-round.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { InstallOutcome } from '../src/package-install.ts';
+import { causeActor } from '../src/queue-idle.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -270,7 +271,8 @@ describe('B-640-T01 a job that ended with its step still open', () => {
       const again = h.jobs.list().find((j) => j.jobId !== job)!;
       await h.jobs.settled(again.jobId);
       await h.tick();
-      assert.match(h.status().wait!, /waits for you to mark it done, skip it or start it again/);
+      // B-666 changed this deliberately: a session finishes the step.
+      assert.match(h.status().wait!, /a coding session finishes it; nothing for you to press/);
     });
 
   it('leaves the step out when the install fails after the yes', async () => {
@@ -296,11 +298,21 @@ describe('B-640-T01 a job that ended with its step still open', () => {
       assert.doesNotMatch(h.status().wait!, NOT_YOURS);
     });
 
-  it('names the decision for a job that only did not report its step', async () => {
-    const h = setup('I looked at it.');
-    await h.firstJob();
-    await h.tick();
-    assert.match(h.status().wait!, /waits for you to mark it done, skip it or start it again/);
-    assert.equal(h.notes.filter((n) => /ended without reporting its step/.test(n)).length, 1);
-  });
+  // B-666: a session finishes such a step, so neither the River nor the message puts it on the owner.
+  for (const [language, said, noted] of [
+    ['en', /a coding session finishes it; nothing for you to press/, /ended without reporting its step/],
+    ['it', /lo finisce una sessione di lavoro; tu non devi premere nulla/, /finito senza riportare il suo passo/],
+  ] as const)
+    it(`puts a job that only did not report its step on a session, not on the owner, in ${language}`, async () => {
+      const h = setup('I looked at it.', { language });
+      await h.firstJob();
+      await h.tick();
+      assert.match(h.status().wait!, said);
+      assert.doesNotMatch(h.status().wait!, NOT_YOURS);
+      assert.deepEqual(h.status().causes.map(causeActor), ['agent']);
+      const notes = h.notes.filter((n) => noted.test(n));
+      assert.equal(notes.length, 1);
+      assert.match(notes[0]!, said);
+      assert.doesNotMatch(notes[0]!, NOT_YOURS);
+    });
 });
