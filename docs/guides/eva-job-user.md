@@ -6,9 +6,10 @@ EVA jobs can run as a separate macOS user, `_nervjob`, so that every process a j
 
 ## 1. Create the user
 
-The first line looks for a free number between 400 and 499. Never take one that is in use: a job's processes would then belong to another service, and ending the job would end that service too.
+The first line looks for a free number between 400 and 499. Never take one that is in use: a job's processes would then belong to another service, and ending the job would end that service too. The brackets around the block make it stop there when no number is free: paste it whole.
 
 ```bash
+(
 N=$(for i in $(seq 499 400); do dscl . -list /Users UniqueID | awk '{print $2}' | grep -qx "$i" || { echo "$i"; break; }; done); echo "free number: ${N:?none is free, stop here}"
 sudo dscl . -create /Users/_nervjob
 sudo dscl . -create /Users/_nervjob UniqueID "$N"
@@ -18,6 +19,7 @@ sudo dscl . -create /Users/_nervjob NFSHomeDirectory /var/empty
 sudo dscl . -create /Users/_nervjob RealName "NERV EVA jobs"
 sudo dscl . -create /Users/_nervjob IsHidden 1
 id _nervjob
+)
 ```
 
 Expected: the last line reads `uid=…(_nervjob) gid=4294967294(nogroup) …`, with the free number of the first line. Not `staff`: your home folder is readable by `staff`, never by `_nervjob`.
