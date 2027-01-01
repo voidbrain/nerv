@@ -47,9 +47,10 @@ import {
   type PackageRequest,
 } from './package-request.ts';
 import { packageMissing } from './ended-job.ts';
-import { requestedUpgrade, type Upgrade } from './package-upgrade.ts';
+import { requestedUpgrade } from './package-upgrade.ts';
 import { installApprovedPackage, installInput, lookBeforeCard, withinCard } from './package-install.ts';
 import type { InstallInput, InstallOutcome } from './package-install.ts';
+import { broughtOnCard, type Brought } from './package-brings.ts';
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepResources, stepTitle } from './step-file.ts';
@@ -247,6 +248,7 @@ export class CodingJobs {
       tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice;
       replaces: string | undefined;
       integrity: string | undefined;
+      brings: Brought[] | undefined;
     }
   >();
   /** F-239-T02: whether a job may start beside the ones that run in its repository. */
@@ -1015,7 +1017,7 @@ export class CodingJobs {
     pkg: PackageRequest,
     signal: AbortSignal,
     /** The owner's yes, with the version it said this one replaces (B-640-T02). */
-    approved?: Pick<PackageCard, 'replaces'> & { dev?: boolean; integrity?: string | undefined },
+    approved?: Pick<PackageCard, 'replaces'> & { dev?: boolean; integrity?: string | undefined; brings: Brought[] },
   ): Promise<InstallOutcome> {
     const id = `${pkg.name}@${pkg.version}`;
     const no = this.noRestart(input, res);
@@ -1041,18 +1043,21 @@ export class CodingJobs {
       if (restarts >= MAX_PACKAGE_RESTARTS)
         return { ok: false, again: true, why: `the job was already restarted ${restarts} times for packages` };
       const install = this.deps.installPackage ?? installApprovedPackage;
-      // B-651-T01: no card for an install that must fail: the job gets the reason.
-      const asks = !approved && first.decision !== 'refused' && (upgrade || first.decision === 'owner');
       const asked = { repo, res, pkg, gate, signal, dataDir: this.deps.dataDir };
-      const looked = asks && (await lookBeforeCard(install, { ...asked, replaces: upgrade?.replaces }));
-      if (looked && !looked.ok) return looked;
-      const card = { ok: false as const, owner: [id], integrity: looked ? looked.integrity : undefined };
-      if (upgrade && !approved && first.decision !== 'refused')
-        return { ...card, why: `${id} would replace ${upgrade.replaces}, which is in use`, upgrade };
-      if (first.decision !== 'pre-approved') return { ...card, why: first.why };
-      const { replaces, integrity } = approved ?? {};
-      const out = await install(installInput({ ...asked, replaces, integrity }));
+      // B-651-T01: no card for an install that must fail: the job gets the reason.
+      const ask = async (why: string): Promise<InstallOutcome> => {
+        const looked = await lookBeforeCard(install, { ...asked, replaces: upgrade?.replaces });
+        if (!looked.ok) return looked;
+        return { ...looked, ok: false, owner: [id], why, ...(upgrade ? { upgrade } : {}) };
+      };
+      if (first.decision === 'refused') return { ok: false, owner: [id], why: first.why };
+      if (upgrade && !approved) return await ask(`${id} would replace ${upgrade.replaces}, which is in use`);
+      if (first.decision === 'owner') return await ask(first.why);
+      const { replaces, integrity, brings } = approved ?? {};
+      const out = await install(installInput({ ...asked, replaces, integrity, brings }));
       if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
+      // B-651-T06: known itself, but what it brings is not, or it moves one in use here.
+      if (!approved && !out.ok && out.owner) return await ask(out.why);
       if (out.ok) this.packageRestarts.set(input.jobId, restarts + 1);
       return withinCard(out, pkg);
     } catch (e) {
@@ -1114,7 +1119,7 @@ export class CodingJobs {
     pkg: PackageRequest,
     sortieId: string,
     tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice,
-    { upgrade, integrity }: { upgrade?: Upgrade; integrity?: string | undefined },
+    { upgrade, integrity, brings }: Pick<InstallOutcome & { ok: false }, 'upgrade' | 'integrity' | 'brings'>,
   ): boolean {
     if (!this.deps.requestPackageApproval) return false;
     try {
@@ -1128,28 +1133,32 @@ export class CodingJobs {
         dev: upgrade?.dev ?? pkg.dev,
         why: pkg.why,
         ...(upgrade ? { replaces: upgrade.replaces } : {}),
+        ...broughtOnCard(brings),
       });
     } catch (e) {
       console.error(`Coding job ${input.runId}: the package card was not made: ${e instanceof Error ? e.message : e}`);
       return false;
     }
-    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId, tell, replaces: upgrade?.replaces, integrity });
+    const replaces = upgrade?.replaces;
+    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId, tell, replaces, integrity, brings });
     return true;
   }
 
   /** F-228-T05: the owner approved the card: the install and the restart run now, for exactly that package. */
   async approvePackage(
-    card: Pick<PackageCard, 'runId' | 'name' | 'version' | 'replaces'> & { dev?: boolean },
+    card: Pick<PackageCard, 'runId' | 'name' | 'version' | 'replaces' | 'brings' | 'bringsKnown'> & { dev?: boolean },
     sortieId: string,
   ): Promise<{ jobId: string; package: string; restartId: string }> {
     const waiting = this.waitingPackages.get(card.runId);
-    const kept = waiting && [waiting.pkg.name, waiting.pkg.version, waiting.replaces];
-    if (!waiting || !isDeepStrictEqual(kept, [card.name, card.version, card.replaces]))
+    const { brings, bringsKnown } = broughtOnCard(waiting?.brings);
+    const kept = waiting && [waiting.pkg.name, waiting.pkg.version, waiting.replaces, brings, bringsKnown];
+    const said = [card.name, card.version, card.replaces, card.brings, card.bringsKnown];
+    if (!waiting || !isDeepStrictEqual(kept, said))
       throw new Error(`Nothing is waiting for ${card.name}@${card.version} from job ${card.runId}: ask the job again.`);
     this.waitingPackages.delete(card.runId);
     const { input, res, pkg, integrity } = waiting;
     const id = `${pkg.name}@${pkg.version}`;
-    const approved = { ...card, integrity };
+    const approved = { ...card, integrity, brings: waiting.brings ?? [] };
     const installed = await this.packageFor(input, res, pkg, new AbortController().signal, approved);
     if (!installed.ok) {
       const line = `Coding job ${input.runId} (${input.repoId}): you approved ${id}, but the install stopped: ${installed.why}.`;

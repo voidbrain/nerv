@@ -18,7 +18,7 @@ import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
 import { closed, holdsKeys, inside, keepsSignIns, names } from './file-names.ts';
 import type { FileListing, FileLocked, FilePlace, FileRead, FileShown, LinkTarget } from './files-view.ts';
-import { findLinked, readShownPicture } from './linked-files.ts';
+import { findLinked, readShownPicture, whereLinked } from './linked-files.ts';
 
 export interface FileRoots {
   home: string;
@@ -69,6 +69,7 @@ const WHY = {
   'host-sign-in': [503, 'That computer did not take your sign-in.'],
   'host-unread': [503, 'That computer does not let this be read.'],
   'host-silent': [503, 'That computer does not answer.'],
+  'finder': [503, 'Finder did not answer.'],
 } as const;
 
 export class FilesRefused extends Error {
@@ -501,8 +502,8 @@ const MAX_BUSY = 8;
 let busy = 0;
 const AGAIN_MS = 5000;
 
-/** `folder` and `file` ask only where it is (`locate`), `find` where the first of the `targets` is (src/linked-files.ts). */
-type Look = 'list' | 'read' | 'folder' | 'file' | 'write' | 'picture' | 'find';
+/** `folder`, `file`: only where it is (`locate`); `find`, `where`: where the first of `targets` is (src/linked-files.ts). */
+type Look = 'list' | 'read' | 'folder' | 'file' | 'write' | 'picture' | 'find' | 'where';
 
 /** Lists or reads in a process of its own (src/apart.ts), so a folder that never answers holds nothing here. */
 export async function filesApart(
@@ -518,7 +519,10 @@ export async function filesApart(
     roots,
     asked: asked(input),
     ...(what === 'write' && { text: input.text as string, version: input.version as string }),
-    ...(what === 'find' && { targets: input.targets as LinkTarget[], from: input.from as Asked | undefined }),
+    ...((what === 'find' || what === 'where') && {
+      targets: input.targets as LinkTarget[],
+      from: input.from as Asked | undefined,
+    }),
   };
   // Refused before a process starts.
   placePath(roots, request.asked.place);
@@ -580,6 +584,7 @@ const look = ({
   if (what === 'write') return writeShownFile(roots, asked, text, version);
   if (what === 'picture') return readShownPicture(roots, asked);
   if (what === 'find') return findLinked(roots, targets, from);
+  if (what === 'where') return whereLinked(roots, targets, from);
   return what === 'read' ? readShownFile(roots, asked) : locate(roots, asked, what);
 };
 
