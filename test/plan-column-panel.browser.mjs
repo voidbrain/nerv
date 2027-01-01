@@ -131,11 +131,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             // so hover the X with the mouse, then focus it and send a Shift key-up as keyboard focus does.
             const tipIsBack = `[...${panel}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden && t.textContent.includes(${JSON.stringify(w.back)}))`;
             const tipShown = `[...${bar}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden)`;
-            const at2 = await evaluate(
-              `(() => { const b = ${x}.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
-            );
-            await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at2.x, y: at2.y });
-            await until(tipShown, 5000);
+            // The panel still slides a little after it opened: the mouse goes where the X is now, until its words show.
+            for (const end = Date.now() + 5000; !(await evaluate(tipShown)) && Date.now() < end;) {
+              const now = await evaluate(
+                `new Promise((done) => requestAnimationFrame(() => { const b = ${x}.getBoundingClientRect(); done({ x: b.x + b.width / 2, y: b.y + b.height / 2 }); }))`,
+              );
+              await page('Input.dispatchMouseEvent', { type: 'mouseMoved', ...now });
+            }
+            assert.ok(await evaluate(tipShown), `${at}: the X says its words on hover`);
             assert.equal(await evaluate(tipIsBack), false, `${at}: no tooltip reads Back on hover`);
             await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
             await until(`!(${tipShown})`, 5000);
