@@ -37,6 +37,11 @@
   "areas": [
     "coding-agents"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3436,
+      "note": "opened by NERV from coding/f-192-t11-a4a92f61"
+    }
+  ],
   "ownerLink": "docs/decisions/misato-daily-work.md"
 }
