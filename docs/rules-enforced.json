@@ -579,11 +579,13 @@
   "procedures": {
     "d992ba83": {
       "by": "check",
-      "check": "test/review-gate.test.ts"
+      "check": "test/review-gate.test.ts",
+      "role": "project"
     },
     "eecb8921": {
       "by": "check",
-      "check": "test/review-jobs.test.ts"
+      "check": "test/review-jobs.test.ts",
+      "role": "project"
     },
     "e6c5f873": {
       "by": "text",
@@ -603,11 +605,13 @@
     },
     "2843d4e4": {
       "by": "check",
-      "check": "tools/backlog-recap.mjs"
+      "check": "tools/backlog-recap.mjs",
+      "role": "project"
     },
     "53d511bf": {
       "by": "check",
-      "check": "test/bricks-first.test.ts"
+      "check": "test/bricks-first.test.ts",
+      "role": "bricks"
     },
     "81de20b0": {
       "by": "text",
@@ -615,15 +619,18 @@
     },
     "0babf2f1": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "a290421b": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "fc7e06a8": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "7c7fed7c": {
       "by": "text",
@@ -631,19 +638,23 @@
     },
     "e772261c": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "399b9725": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "066d4d46": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "424e5d84": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "5ea469a2": {
       "by": "text",
@@ -651,55 +662,68 @@
     },
     "9328f0d5": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "f8526167": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "02bfbe0d": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "dbeb7183": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "089eb730": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "7b9122cc": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "df204eef": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "c484b08c": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "79cd7f84": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "33cf0589": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "0083ba11": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "7413c058": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "47c890aa": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "2f32f781": {
       "by": "text",
@@ -707,27 +731,33 @@
     },
     "14a21436": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "8021dbfa": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "99d25805": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "2585e558": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "f92f927a": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "a2fd542a": {
       "by": "judgement",
-      "who": "the pull request reviewer"
+      "who": "the pull request reviewer",
+      "role": "reviewer"
     },
     "50997f83": {
       "by": "text",
@@ -735,31 +765,37 @@
     },
     "5e415a9c": {
       "by": "judgement",
-      "who": "the pull request reviewer"
+      "who": "the pull request reviewer",
+      "role": "reviewer"
     },
     "562499f2": {
       "by": "judgement",
-      "who": "the pull request reviewer"
+      "who": "the pull request reviewer",
+      "role": "reviewer"
     },
     "2161e7b4": {
       "rule": "- One axe pass per main route in the browser suite, with `tools/axe-routes.mjs`",
       "by": "check",
-      "check": "test/page-check-settings.test.mjs"
+      "check": "test/page-check-settings.test.mjs",
+      "role": "project"
     },
     "d0b175b0": {
       "rule": "- NERV's routes stand in `web/src/app.ts`, which `check:rules` does not read: `t",
       "by": "check",
-      "check": "test/page-check-settings.test.mjs"
+      "check": "test/page-check-settings.test.mjs",
+      "role": "project"
     },
     "fbe08f56": {
       "rule": "The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules`",
       "by": "check",
-      "check": "test/page-check-settings.test.mjs"
+      "check": "test/page-check-settings.test.mjs",
+      "role": "project"
     },
     "1e2fe08b": {
       "by": "open",
       "step": "F-191-T28",
-      "why": "no browser test runs tools/page-check.mjs yet"
+      "why": "no browser test runs tools/page-check.mjs yet",
+      "role": "project"
     },
     "dbe91d7e": {
       "by": "text",
@@ -767,7 +803,8 @@
     },
     "e98eff59": {
       "by": "judgement",
-      "who": "the pull request reviewer"
+      "who": "the pull request reviewer",
+      "role": "reviewer"
     }
   },
   "openProcedures": 1
