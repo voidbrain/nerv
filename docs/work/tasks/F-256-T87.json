@@ -4,22 +4,40 @@
   "parent": "F-256",
   "title": "A chat message sent by an agent is signed as the agent's or refused",
   "goal": "Nobody writes in the owner's name",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Left: a chat message sent by an agent is signed as the agent's or refused, never as the owner's; failing test first",
-    "Test: test/chat-signed.test.ts: a message from a terminal of an agent without its name is refused, one with it is shown as the agent's, one of the owner stays his"
+    "Test: test/chat-signed.test.ts: a message from a terminal of an agent without its name is refused, one with it is shown as the agent's, one of the owner stays his",
+    "2026-12-31, mended after a second reading: a signed message goes to POST /api/chat with `as`, and has a conversation of its own (agent:<name>). It answers no question asked to the owner, runs none of his commands, stays on this base, and the gate reads it as text from outside, named on its cards; tests from the request to the ledger in test/chat-agent-join.test.ts. A name that reads as the owner's (also by the account NERV runs in), as Misato's or as another role's is refused (src/agent-name.ts); --as=NAME is read and any other form refused; a terminal of Claude Code (CLAUDECODE) must sign, as one of a coding job must",
+    "What cannot be recognised: an agent of another maker in a terminal without NERV_JOB_RUN or CLAUDECODE, one that removes these marks, and a program that reads NERV's token and writes to /api/chat by itself without `as`. Their messages still read as the owner's. NERV knows its owner only by the name of the account, not by his other names",
+    "The history does not name the agent yet: older messages and the trace show a signed message without its name. That is B-657-T01",
+    "2026-12-31, 2026-12-31, mended after NERV's review of #3308: a name that holds the owner's or one of NERV's own is refused as one word too (MisatoBot, NervAdmin, the owner's name with a letter or a digit), and a 1 is read as l and as i; test/chat-signed.test.ts"
   ],
   "dependsOn": [],
   "resources": [
     "src/actor.ts",
     "src/runtime-chat.ts",
     "src/cli.ts",
-    "test/chat-signed.test.ts"
+    "test/chat-signed.test.ts",
+    "src/agent-name.ts",
+    "src/chat-as.ts",
+    "src/server-routes-chat.ts",
+    "src/kept-here.ts",
+    "test/chat-agent-join.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3353,
+      "train": 3367,
+      "commit": "2740707ddf0de5e5c4022e37aea055ab8d59df86"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -32,9 +50,22 @@
     "estimate": "1.25 h agent",
     "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.25
+    "agentHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3277,
+      "note": "opened by NERV from coding/f-256-t87-c84241b7"
+    },
+    {
+      "pr": 3308,
+      "note": "the second group of 31 December"
+    },
+    {
+      "pr": 3353,
+      "note": "taken out of #3308"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
