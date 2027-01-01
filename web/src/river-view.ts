@@ -128,11 +128,9 @@ import { RunBlock } from './run-block.ts';
 import { OPEN_GROUPS_KEY, saveOpenCards, storedOpenCards, storedOpenGroups, storedStackAll } from './river-kept.ts';
 import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
+import { changeQueueAgent, changeQueueLength, changeQueueModel } from '../../src/queue-run-change.ts';
 import {
   batchRunner,
-  changeQueueAgent,
-  changeQueueLength,
-  changeQueueModel,
   laterRuns,
   queueControls,
   queueName,

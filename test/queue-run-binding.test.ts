@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { ForecastSettingsStore } from '../src/forecast-settings-store.ts';
-import { addRun, changeQueueAgent, laterRuns, runRows, type QueueRun, type RunSettings } from '../src/queue-runs.ts';
+import { changeQueueAgent } from '../src/queue-run-change.ts';
+import { addRun, laterRuns, runRows, type QueueRun, type RunSettings } from '../src/queue-runs.ts';
 
 const NOW = Date.UTC(2030, 0, 8);
 const run = (runner: QueueRun['runner'], more: Partial<QueueRun> = {}): QueueRun => ({

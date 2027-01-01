@@ -10,7 +10,8 @@ import type { WorkGraphNode } from '../src/live-index.ts';
 import { fingerprint } from '../src/mcp.ts';
 import type { ProcessClient } from '../src/process-client.ts';
 import { freeProjects, projectTakes } from '../src/queue-projects.ts';
-import { changeQueueProjects, parseQueueRuns } from '../src/queue-runs.ts';
+import { changeQueueProjects } from '../src/queue-run-change.ts';
+import { parseQueueRuns } from '../src/queue-runs.ts';
 import { readQueueNext } from '../src/runtime-tools.ts';
 import { Store } from '../src/store.ts';
 
