@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-653",
+  "kind": "bug",
+  "title": "A landing that waits makes NERV read every open pull request each minute, until GitHub refuses everybody",
+  "priority": "P1",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}

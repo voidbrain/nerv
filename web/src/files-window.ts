@@ -23,7 +23,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
 import { DATABASE_NAME } from '../../src/database-view.ts';
-import { shownName, type FileListing, type FilePlace } from '../../src/files-view.ts';
+import { shownName, terminalFolder, type FileListing, type FilePlace } from '../../src/files-view.ts';
 import { hostOf } from '../../src/terminal-windows.ts';
 import { droppedUploadFiles, isExternalFileDrag, runFileUploads, type UploadTarget } from './files-upload.ts';
 import { Language } from './language.ts';
@@ -398,10 +398,10 @@ export class FilesWindow {
     const place = this.places().find((p) => p.id === at.place);
     return { ...at, pathInTree: path, name: entry.name, readOnly: !!hostOf(at.place) || !!place?.readOnly };
   }
-  /** The folder at a path of the tree that a terminal can open in (not files, headings or SSH hosts). */
+  /** The folder at a path of the tree that a terminal can open in (not files, headings, SSH hosts or NERV's installed folder). */
   private folderAt(path: string): FolderTarget | null {
     const folder = this.dropFolderAt(path);
-    return folder && !hostOf(folder.place) ? folder : null;
+    return folder && terminalFolder(folder) ? folder : null;
   }
   /** The place of a file of the tree that is named as a SQLite file and is on this Mac. */
   private databaseAt(path: string): FileAt | null {

@@ -18,7 +18,9 @@
     "web/src/timeline-view.ts",
     "web/src/forecast-store.ts",
     "web/src/i18n.ts",
-    "test/**"
+    "test/action-feedback.test.ts",
+    "test/summary-retry.browser.mjs",
+    "test/timeline-rows.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"

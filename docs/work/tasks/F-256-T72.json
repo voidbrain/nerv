@@ -4,23 +4,37 @@
   "parent": "F-256",
   "title": "After a restart or an update all that must be there is there, on each base",
   "goal": "What must survive a restart does",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A list says what must be there after a restart, and a test restarts and compares",
     "After an update each base is looked at, not only the main one",
-    "Failing tests first, committed first: test/restart-kept.test.ts, and test/updater-role.test.ts for a second base that did not come back"
+    "Failing tests first, committed first: test/restart-kept.test.ts, and test/updater-role.test.ts for a second base that did not come back",
+    "2026-12-31, built and joined: src/restart-kept.ts lists nine kinds of open things that must be there after a restart, and test/restart-kept.test.ts restarts and compares. After an update of NERV on the main base, each other base that was on before is looked at too: one that is not back or works worse after 25 minutes, and what could not be read before or after, is said in a message and kept beside the update, which counts as done; after an update that failed or went back it is said too. A base away already when the update came is not named. A pause that the owner ends in the minutes of an update is named like a lost one, because nothing else tells them apart. The reason a base gives stays in English inside the Italian sentence: F-185-T72. An update that another base makes by itself at another time is not looked at from here. Tests: test/updater-role.test.ts. Not seen yet: a real update with a second base on; it is read once after the first one"
   ],
   "dependsOn": [],
   "resources": [
     "src/restart-kept.ts",
     "src/updater-role.ts",
     "test/restart-kept.test.ts",
-    "test/updater-role.test.ts"
+    "test/updater-role.test.ts",
+    "src/updater-units.ts",
+    "src/updater-start.ts",
+    "src/notice-italian.ts",
+    "docs/guides/updates.md"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3384,
+      "train": 3394,
+      "commit": "b6fcc6862e7530f0dc36b8034ce459485924153a"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -32,10 +46,20 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 from F-256-T55 (8 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
+    "baselineAgentHours": 2
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3255,
+      "note": "opened by NERV from coding/f-256-t72-2246af64"
+    },
+    {
+      "pr": 3384,
+      "note": "opened by NERV from coding/f-256-t72-9a813b28"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

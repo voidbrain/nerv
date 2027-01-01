@@ -4,11 +4,12 @@
   "parent": "F-185",
   "title": "The built steps that hold most others are confirmed first",
   "goal": "A confirmation frees as much waiting work as it can",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Built but unconfirmed steps that hold others are confirmed first, the one that holds most at the top. On 2026-12-30: 24 built steps held 45 waits; F-256-T13, T12, T15 and T17 alone 22 of them",
     "There already: verifyPlan (src/queue-store.ts:900, F-240-T03) puts the built steps that most open steps wait on first. Left: a test of that order, and a look why the steps named here stood all the same: a step taken once to be verified is not taken again by it",
-    "Test, committed first, in test/queue-verify-run.test.ts: of three built steps the one that holds two others is taken first, then the one that holds one"
+    "Test, committed first, in test/queue-verify-run.test.ts: of three built steps the one that holds two others is taken first, then the one that holds one",
+    "2026-12-31: the test is in and passes against verifyPlan unchanged (the order was right). Why the named steps stood all the same: verifyPlan leaves out a step a verify brief froze once, one an open PR names, and an owner check, so a step taken once is not taken again. A step gets its next check when what it misses changes: that is F-240-T06, which writes the dated reason a later run reads (docs/decisions/verify-job.md, outcome 3)."
   ],
   "dependsOn": [],
   "resources": [
@@ -19,6 +20,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3301,
+      "train": 3336,
+      "commit": "7612724ed1a9eb57e1fd836deb90aa96a72f07e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,11 +39,24 @@
   "effort": {
     "size": "small",
     "estimate": "0.5 h agent",
-    "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement.",
+    "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement. Closed 2026-12-31. No actual: verified on main by reading, no time measured.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "agentHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3223,
+      "note": "opened by NERV from coding/f-185-t55-a8834cd8"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
+    },
+    {
+      "pr": 3301,
+      "note": "opened by NERV from coding/f-185-t55-23c0dec3"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

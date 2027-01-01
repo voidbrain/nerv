@@ -4,14 +4,16 @@
   "parent": "B-651",
   "title": "A picture of each kind of approval card in five short lines, for the owner before it is built",
   "goal": "A picture of each kind of approval card in five short lines, for the owner before it is built",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30: \"it does not say in which queue, it is a wall of text, dont see what asking and want to change\". That card had 5,247 characters: the whole text of a pull request, the queue only inside it",
     "The same five lines for every card, in Telegram, the inbox, the River and on the phone: the queue or who asks, with the project and its icon; the step with its title; what is asked, as one sentence with a verb; why it asks and does not go on alone; what happens after yes and after no",
     "No more than 400 characters before the buttons. The files, the text of the pull request and the job's report are behind \"Details\", which opens the job in NERV",
     "No names of tools, seats or inner parts (coding.push_pr, Casper, write-external), and no words a model wrote as if NERV had checked them (B-497-T06)",
     "A picture of each kind for the owner before it is built (docs/design/B-651), with invented jobs, in Telegram and in NERV, made of Bricks' parts; also the button Change…",
-    "2026-12-30, split: the lines are B-651-T07, the button B-651-T08, the River and the phone B-651-T09"
+    "2026-12-30, split: the lines are B-651-T07, the button B-651-T08, the River and the phone B-651-T09",
+    "2026-12-31, drawn on branch coding/b-651-t04-d2e11ed4: docs/design/B-651/cards.html, 16 kinds in Telegram and NERV, English and Italian, the longest 345 characters, with Change… and its new card; README.md has the kinds and three questions. Looked at in a browser on 2026-12-31 at 1440 and 390 px, with two pictures (kinds-1440.png, change-1440.png). NERV's cards are drawn by hand in the look of Bricks' parts; B-651-T07 and T09 use the parts themselves. No test: a drawing changes no code; the test of the five lines is B-651-T07's",
+    "🧑 The owner sees the drawing and answers its three questions before B-651-T07 starts"
   ],
   "dependsOn": [],
   "resources": [
@@ -21,6 +23,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3288,
+      "train": 3336,
+      "commit": "766775ee6071f536323ced1b607039ddfb0f4d77"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,14 +40,27 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Drawn 2026-12-31; the owner's answer is B-651-T10. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
     "baselineAgentHours": 6
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3218,
+      "note": "opened by NERV from coding/b-651-t04-d2e11ed4"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
+    },
+    {
+      "pr": 3288,
+      "note": "opened by NERV from coding/b-651-t04-8e398bcd"
+    }
+  ],
   "areas": [
     "coding-agents"
   ],

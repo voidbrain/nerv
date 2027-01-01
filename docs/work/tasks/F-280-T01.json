@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-280-T01",
+  "parent": "F-280",
+  "title": "A counter says who spends GitHub's hourly limit",
+  "goal": "When the limit is short, one look says who spent it",
+  "status": "planned",
+  "acceptance": [
+    "Every question NERV, its landers and its jobs ask GitHub is counted by who asked (reader, page, queue, lander, job, session), kind and project. `gh pr …` prints no headers, so a question counts with its known price, and the counted sum is held against what GitHub's own answers say was spent, for both of its counts; the difference is shown as the rest",
+    "The service, the nervous process, the landers and the jobs are separate processes: they write into one place. What the lander's copied tool counts by itself is a step of project-harness; until then it is counted from outside",
+    "The Health page shows the last hour: each spender from the largest down, the rest, what is left and when it renews. English and Italian, with Bricks' parts",
+    "Failing test first: two readers and a lander, invented answers with headers, two counts",
+    "The design is docs/decisions/github-database-first.md"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/github-limit.ts",
+    "src/github-spend.ts",
+    "src/runtime-routes.ts",
+    "web/src/health-panel.ts",
+    "test/github-spend.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

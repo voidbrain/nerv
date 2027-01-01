@@ -57,6 +57,7 @@ import { Language } from './language.ts';
 import { COMPARE_WINDOW_ID } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
 import { withId } from './own-window-layout.ts';
+import { terminalFolder } from '../../src/files-view.ts';
 import type { ScreenLike } from './screen-set.ts';
 import { KeptLayout } from './kept-layout.ts';
 import { SelectionPasted, showPasted } from './selection-send.ts';
@@ -70,7 +71,6 @@ import { TerminalUnguard } from './terminal-unguard.ts';
 import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
 import {
-  HOME_PLACES,
   folderLabel,
   isRemoteWindow,
   pastAgent,
@@ -886,10 +886,9 @@ export class TerminalsPanel {
     await this.open({ folder: w.folder, agent: w.agent, host: w.host, within: w.within, conversation }, w);
   }
   /** F-174-T66: a new terminal in a folder of the Files window. */
-  protected openAt({ place, path }: FileAt): Promise<void> {
-    const folder = place.startsWith('project:') ? place.slice('project:'.length) : 'home';
-    const within = [HOME_PLACES[place], path].filter(Boolean).join('/');
-    return this.open({ folder, within });
+  protected async openAt(at: FileAt): Promise<void> {
+    const folder = terminalFolder(at);
+    if (folder) await this.open(folder);
   }
   /** F-174-T85: the terminal the owner was in last, or the newest one: the menu of a file pastes there. */
   private readonly stood = signal('');

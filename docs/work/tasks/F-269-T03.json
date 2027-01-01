@@ -16,8 +16,8 @@
     "F-269-T02"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/web-read.ts",
+    "test/web-read.test.ts",
     "docs/decisions/web-page-reading.md"
   ],
   "capabilities": [

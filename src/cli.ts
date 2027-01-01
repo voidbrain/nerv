@@ -1,5 +1,8 @@
 #!/usr/bin/env -S node --use-system-ca
 import { openUrl, type OpenPage } from './open-browser.ts';
+import { finderOf } from './finder.ts';
+import { heldReports, tellStartedAgain } from './updater-killed.ts';
+import { guardCommand } from './service-startup.ts';
 import { finishedNow } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
@@ -123,7 +126,6 @@ import {
 } from './coordinator-serve.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
 import {
-  guardLocalService,
   linuxServiceHost,
   macServiceHost,
   windowsServiceHost,
@@ -146,12 +148,12 @@ import { confirmAtMac } from './owner-confirm.ts';
 import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
+import { adviceForConversation } from './session-fresh-read.ts';
 import { startUpdaterJob } from './updater-job.ts';
 import { newestUntried, startUpdaterRole } from './updater-start.ts';
 import { listenPanel, makePanelServer, panelAddress } from './panel-server.ts';
 import { serviceMove } from './install-move-cli.ts';
 import { updateCommand } from './update-cli.ts';
-import { updateResolves } from './lifecycle-unresolved-stop.ts';
 import { initializeNativeTLS, loadNativeTLS, nativeAdmin, NativeAuth, type Invitation } from './native-auth.ts';
 import { Runtime, type ChatReply } from './runtime.ts';
 
@@ -258,17 +260,7 @@ try {
   if (!(command === 'kaji' && args[0] === 'promote') && !['help', 'service', undefined].includes(command))
     assertNoPromotionInProgress(home);
   if (!['root-migration', 'nodes', 'help'].includes(command ?? 'help')) assertRootMigrationReady(home);
-  if (
-    !['nodes', 'help', 'backup'].includes(command ?? 'help') &&
-    !(command === 'root-migration' && args[0] !== 'apply') &&
-    !(command === 'service' && args[0] === 'status')
-  )
-    await guardLocalService(
-      home,
-      command === 'serve' || command === 'launch',
-      command === 'service',
-      command === 'update' ? updateResolves(args) : undefined,
-    );
+  await guardCommand(home, command, args, heldReports(home));
   if (command === 'root-migration') {
     console.log(JSON.stringify(await rootMigrationCommand(home, args), null, 2));
   } else if (command === 'backup') {
@@ -891,6 +883,15 @@ try {
           terminals = new Terminals({
             folders,
             finished: finishedNow(gitPlaces),
+            // F-256-T49: counts of each Claude conversation's log on this Mac; the installed version is not read yet.
+            fresh: (conversation, finished) =>
+              adviceForConversation(conversation, {
+                root: join(homedir(), '.claude', 'projects'),
+                maxCompactions: readConfig(home).freshMaxCompactions ?? 3,
+                finished,
+                claudeVersion: '',
+                watched: [join(homedir(), '.claude', 'CLAUDE.md'), join(homedir(), '.claude', 'settings.json')],
+              }),
             find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
             ...terminalCalls(runtime),
             about: (folder) =>
@@ -930,6 +931,7 @@ try {
             sshConfig: join(homedir(), '.ssh', 'config'), // F-174-T24: only read, when the owner adds a host
             indexClones: join(homedir(), '.coordinator-index', 'clones'), // F-256-T14: only read
             files: fileRoots,
+            finder: finderOf(process.platform),
             fileSaves: { record: records.file },
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
             databases: { roots: () => ({ ...fileRoots(), data: home, installs }), record: records.database },
@@ -1039,6 +1041,7 @@ try {
           : undefined;
         runtime.setUpdatePostpone((text) => updates?.scheduler.postpone(text));
         const updater = startUpdaterRole({ runtime, home, apps, control, port: config.port });
+        void tellStartedAgain((text) => runtime.notice(text, { level: 'important' }));
         // B-493-T10: what an agy job left running when NERV was killed. No test looks at this machine's programs.
         if (process.platform === 'darwin' && !underTestRunner())
           void lookAgain(
@@ -1268,6 +1271,13 @@ try {
               sortie: (sortieId) => runtime.sortie(sortieId),
               events: (sortieId, after, limit) => runtime.events(sortieId, after, limit),
               kept: (ids) => runtime.keptHere(ids),
+              late: {
+                open: async (id) => (await runtime.pendingApprovalIds([id])).includes(id),
+                tell: async (text) =>
+                  (await kaji?.relay({ text, cards: [], urgent: true })) ||
+                  runtime.notice(text, { level: 'important' }),
+                language: () => runtime.language(),
+              },
             }),
             onPendingApprovals: (ids) => runtime.pendingApprovalIds(ids),
             // Dispatch, on the main base: a request asked on another base, with its own conversation per base and channel.
@@ -1467,6 +1477,7 @@ try {
           agent
             ? createAgentRunner(agent, {
                 timeoutMs: 30 * 60_000,
+                dataDir: home,
                 maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
                 ...(model !== undefined ? { model } : {}),
               })

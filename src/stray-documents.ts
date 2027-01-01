@@ -6,7 +6,7 @@
  * Plain TypeScript.
  */
 import { readdir, readFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { redactOutput } from './coding-job-output.ts';
 import type { Found, Reading } from './keeper.ts';
 import { whyFailed } from './why-failed.ts';
@@ -94,7 +94,9 @@ export async function strayReading(home: string, repos: readonly Repo[]): Promis
   // Many a project has the name of a common thing: inside a text only its address tells it.
   const told = new RegExp(`\\bNERV\\b|voidbrain/(?:${ids})\\b`);
   const found = new Map<string, Found>();
-  const short = (path: string) => (path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path);
+  // One form on every system, as the owner writes it in the list: `~/x.md`, also where Windows says `\\`.
+  const short = (path: string) =>
+    (path.startsWith(home + sep) ? `~${path.slice(home.length)}` : path).replaceAll(sep, '/');
   const unread = (path: string) => {
     const subject = short(path);
     found.set(subject, {

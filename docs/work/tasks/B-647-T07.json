@@ -32,7 +32,7 @@
   "resources": [
     "web/src/files-window.ts",
     "src/files.ts",
-    "test/**"
+    "test/files.test.ts"
   ],
   "effort": {
     "size": "medium",

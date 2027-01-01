@@ -23,7 +23,7 @@ import {
 } from './keeper.ts';
 import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
-import { updaterHas } from './at-work.ts';
+import { queuedSteps, updaterHas } from './at-work.ts';
 import { serviceReading } from './keeper-service.ts';
 import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
@@ -32,11 +32,14 @@ import { queueName } from './queue-runs.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
-import { versionMark, type Activity, type LiveIndexHealthView } from './workshop-health.ts';
+import type { Activity, LiveIndexHealthView } from './workshop-health.ts';
+import { planRollout } from './harness-rollout.ts';
 import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { mainRuns, startAgain } from './main-runs.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
+import type { LiveIndexGraphView } from './live-index.ts';
+import { lateLookReading } from './late-looks.ts';
 import { sideBranchReading } from './side-branches.ts';
 import { strayReading } from './stray-documents.ts';
 import { whyFailed } from './why-failed.ts';
@@ -63,7 +66,7 @@ async function harnessVersion(clones: string, project: string, main: string): Pr
   const tags = (await inClone(clones, template, 'tag', '--list', 'v*', '--sort=-version:refname')).split('\n');
   const newest = tags.find((t) => VERSION.test(t.slice(1)))?.slice(1);
   if (!newest) return { unread: `The template ${template} has no released version here.` };
-  if (versionMark(version, newest) !== 'behind') return { found: [] };
+  if (!planRollout(newest, [{ project, version }]).length) return { found: [] };
   const what = `The harness is ${version}; the newest is ${newest}.`;
   return { found: [{ subject: 'harness', what, clears: 'The project is reconciled with the newest harness.' }] };
 }
@@ -250,7 +253,7 @@ function stoppedQueues(health: readonly QueueHealth[] | undefined, now: Date): R
   return {
     found: stopped.map((h) => ({
       subject: queueName(h.queue),
-      what: `${queueName(h.queue)}, batch ${h.batch}, has started nothing for over 30 minutes: ${h.wait}.`,
+      what: `${queueName(h.queue)}${h.batch === null ? '' : `, batch ${h.batch},`} has started nothing for over 30 minutes: ${h.wait}.`,
       clears: 'The queue starts a step, or its batch closes.',
       since: h.since!,
     })),
@@ -261,6 +264,8 @@ export interface KeeperSources {
   index: {
     liveIndexHealth(): Promise<LiveIndexHealthView>;
     liveIndexGaps(): Promise<LiveIndexGapsView>;
+    /** F-256-T78: the steps, for the built ones whose look is late. */
+    liveIndexGraph?(): Promise<LiveIndexGraphView>;
     /** F-185-T48: each coding queue as its supervisor's last pass left it. */
     queueHealth?(): readonly QueueHealth[];
   };
@@ -281,10 +286,14 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
   const failed = (why: string) => ({ state: 'failed' as const, reason: why });
   let health: LiveIndexHealthView = failed('It was not asked yet.');
   let gaps: LiveIndexGapsView = health;
+  let graph: LiveIndexGraphView = health;
   return {
     async projects() {
       health = await sources.index.liveIndexHealth().catch((e: unknown) => failed(whyFailed(e)));
       gaps = await sources.index.liveIndexGaps().catch((e: unknown) => failed(whyFailed(e)));
+      graph = sources.index.liveIndexGraph
+        ? await sources.index.liveIndexGraph().catch((e: unknown) => failed(whyFailed(e)))
+        : failed('The step graph is not offered.');
       const known = sources.known();
       if (health.state !== 'ready') return { projects: known, complete: false };
       // One that NERV works on and the index leaves out is looked at too, and says that it is not read.
@@ -314,6 +323,9 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
           ? { unread: old }
           : await approvalReading(clones, project, health.state === 'ready' ? health.projects.map((x) => x.repo) : []),
         'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
+        'late-looks': old
+          ? { unread: old }
+          : lateLookReading(graph, project, now(), sources.db ? queuedSteps(sources.db()) : new Set()),
         ...(looksAt(project).some((d) => d.id === 'service-behind')
           ? {
               'service-behind': old

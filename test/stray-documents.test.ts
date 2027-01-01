@@ -103,7 +103,9 @@ test('one that is linked, or left out with a reason, is no finding; without a re
   }
 });
 
-test('a folder that cannot be read is said, and what the others hold is still found', async (t) => {
+// Node's chmod takes no right to read away on Windows.
+const noRights = process.platform === 'win32' && 'Windows: chmod closes no folder';
+test('a folder that cannot be read is said, and what the others hold is still found', { skip: noRights }, async (t) => {
   const m = mac(t);
   m.write('Projects/plan.md');
   m.write('Downloads/x.md');
@@ -115,7 +117,10 @@ test('a folder that cannot be read is said, and what the others hold is still fo
   assert.deepEqual(subjects(read), ['~/Downloads', '~/Projects/closed', '~/Projects/plan.md']);
   assert.match(found(read)[0]!.what, /cannot be read/);
   assert.match(found(read)[1]!.what, /cannot be read/);
-  assert.ok('unread' in (await strayReading(m.home, [])), 'no repository known: nobody can say what is outside');
+});
+
+test('no repository known: nobody can say what is outside', async (t) => {
+  assert.ok('unread' in (await strayReading(mac(t).home, [])));
 });
 
 test('the join: the nightly look of NERV finds it, no job starts, and the owner is asked once in his language', async (t) => {

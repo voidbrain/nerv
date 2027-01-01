@@ -1,5 +1,5 @@
 // @ts-check
-// F-174-T04: files dropped from the Mac on a terminal, in Chrome (run `npm run build` first) with a stand-in terminal host:
+// F-174-T04, B-654: files and folders dropped from the Mac on a terminal, in Chrome (run `npm run build` first) with a stand-in terminal host:
 // the path is pasted between marks, one of several is picked, and what cannot be pasted says why. Invented names only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,16 +19,16 @@ const WORDS = {
     unsafe:
       'A path has a character that is invisible or could act as a key in a terminal (some emoji hide one), so it was not pasted.',
     plain: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
-    none: "other.stl was not found. NERV looks in this terminal's folder, the repositories, the Desktop, Downloads and Documents.",
-    folder: 'Only the path of a file is pasted here, not of a folder.',
+    none: "other.stl was not found. NERV looks in this terminal's folder, the repositories, the Desktop, Downloads and Documents, also when a cloud app keeps them, but not in hidden folders.",
+    folder: (/** @type {string} */ x) => `Which of these is ${x}? Other folders may have the same name.`,
     unread:
       'NERV could not read ~/Desktop. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
     silent: 'No answer from ~/code/relay, so NERV did not look there.',
-    asks: 'No answer from ~/Downloads, so NERV did not look there. macOS may be asking for your permission: answer its question, or allow it in System Settings, Privacy & Security, Files and Folders. Then drop the file again.',
-    files: 'Only a file can be dropped here.',
+    asks: 'No answer from ~/Downloads, so NERV did not look there. macOS may be asking for your permission: answer its question, or allow it in System Settings, Privacy & Security, Files and Folders. Then drop it again.',
+    files: 'Only files and folders can be dropped here.',
     closed: 'This terminal is not connected, so nothing was pasted.',
-    busy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
-    many: 'Only the first 20 files were taken.',
+    busy: 'NERV is still looking for what you dropped before, so this was not taken. Drop it again afterwards.',
+    many: 'Only the first 20 items were taken.',
   },
   it: {
     pick: 'Quale di questi è plan.stl?',
@@ -37,21 +37,21 @@ const WORDS = {
       'Un percorso contiene un carattere invisibile o che nel terminale potrebbe agire come un tasto (alcune emoji ne nascondono uno), quindi non è stato incollato.',
     plain:
       'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
-    none: 'Non trovo other.stl. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania, in Download e in Documenti.',
-    folder: 'Qui si incollano i percorsi dei file, non delle cartelle.',
+    none: 'Non trovo other.stl. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania, in Download e in Documenti, anche se li tiene un’app cloud, ma non nelle cartelle nascoste.',
+    folder: (/** @type {string} */ x) => `Quale di questi è ${x}? Altre cartelle possono avere lo stesso nome.`,
     unread:
       'NERV non ha potuto leggere ~/Desktop. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
     silent: 'Nessuna risposta da ~/code/relay: lì NERV non ha cercato.',
-    asks: 'Nessuna risposta da ~/Downloads: lì NERV non ha cercato. Forse macOS sta chiedendo il tuo permesso: rispondi alla sua domanda, oppure permettilo in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle. Poi lascia di nuovo il file.',
-    files: 'Qui si può lasciare solo un file.',
+    asks: 'Nessuna risposta da ~/Downloads: lì NERV non ha cercato. Forse macOS sta chiedendo il tuo permesso: rispondi alla sua domanda, oppure permettilo in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle. Poi lascialo qui di nuovo.',
+    files: 'Qui si possono lasciare solo file e cartelle.',
     closed: 'Questo terminale non è collegato, quindi non è stato incollato nulla.',
-    busy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
-    many: 'Sono stati presi solo i primi 20 file.',
+    busy: 'NERV sta ancora cercando quello che hai lasciato prima, quindi questo non è stato preso. Lascialo di nuovo dopo.',
+    many: 'Sono stati presi solo i primi 20 elementi.',
   },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
-  test(`a file dropped on a terminal (${language})`, { timeout: 120000 }, async () => {
+  test(`files and folders dropped on a terminal (${language})`, { timeout: 120000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-drop-web-'));
     const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-drop-home-')));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -205,13 +205,39 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await drop(...many);
         await until(`${said} === ${JSON.stringify(words.many)}`, 20000);
         assert.equal((await pasted(6))[0].split(home).length - 1, 20);
-        await drop(join(home, 'Desktop'));
-        await until(`${said} === ${JSON.stringify(words.folder)}`, 10000);
+        // B-654: a folder and a file together, in their order; another folder with the same name holds something else.
+        put("Desktop/it's plans/a.txt");
+        put("Desktop/it's plans/sub/b.txt");
+        put("Downloads/it's plans/c.txt");
+        await drop(join(home, "Desktop/it's plans"), second);
+        // Spotlight does not know a folder this new, so the owner is asked.
+        await until(`${pick}?.getAttribute('aria-label') === ${JSON.stringify(words.folder("it's plans"))}`, 10000);
+        assert.deepEqual(await evaluate(`${buttons}.map((b) => b.textContent.trim())`), [
+          "~/Desktop/it's plans",
+          words.no,
+        ]);
+        await evaluate(`${buttons}[0].click()`);
+        assert.deepEqual(
+          await pasted(7),
+          [`\x1b[200~'${home}/Desktop/it'\\''s plans' '${home}/Downloads/caffè.stl' \x1b[201~`],
+          'the folder and the file in one paste, with no Enter',
+        );
+        assert.equal(await evaluate(said), '');
+        // Only its name tells an empty folder, so the owner is asked.
+        mkdirSync(join(home, 'Downloads/empty'));
+        await drop(join(home, 'Downloads/empty'));
+        await until(`${pick}?.getAttribute('aria-label') === ${JSON.stringify(words.folder('empty'))}`, 10000);
+        assert.deepEqual(await evaluate(`${buttons}.map((b) => b.textContent.trim())`), [
+          '~/Downloads/empty',
+          words.no,
+        ]);
+        await evaluate(`${buttons}[0].click()`);
+        assert.deepEqual(await pasted(8), [`\x1b[200~'${home}/Downloads/empty' \x1b[201~`]);
         say({ type: 'data', id, data: Buffer.from('\x1b[?2004l\r\nold> ') });
         await until(`document.querySelector('.xterm-rows').textContent.includes('old>')`, 10000);
         await drop(first);
         await until(`${said} === ${JSON.stringify(words.plain)}`, 10000);
-        assert.equal(typed.length, 6, 'none of the refused typed anything');
+        assert.equal(typed.length, 8, 'none of the refused typed anything');
 
         // On a narrow page the terminal joins anew under its tab, and gets its marks back.
         say({ type: 'data', id, data: Buffer.from('\x1b[?2004h') });
@@ -236,7 +262,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await drop(first);
         await until(`${said} === ${JSON.stringify(words.closed)}`, 4000).catch(() => drop(first));
         await until(`${said} === ${JSON.stringify(words.closed)}`, 10000);
-        assert.equal(typed.length, 6);
+        assert.equal(typed.length, 8);
         assert.deepEqual(errors, []);
       });
     } finally {

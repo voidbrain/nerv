@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en" data-theme="simple" data-mode="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plan agents on a timeline</title>
+<style>
+:root{--accent:#ff6600;--on:#000;--ok:#22c55e;--bg:#0b0c10;--panel:#12141a;--panel2:#0e1015;--border:#2a2e3a;--edge:#6b748a;--text:#e6e8ee;--muted:#98a1b5;--warn:#f59e0b;--danger:#ff6b6b;--r:8px;--r2:4px;--font:system-ui,-apple-system,sans-serif;--head:var(--panel);--head-text:var(--text)}
+[data-theme=eva]{--bg:#050508;--panel:#0d0d12;--panel2:#09090d;--border:rgba(255,102,0,.4);--edge:#b88b5f;--text:#ffaa66;--muted:#c0946a;--warn:#ffcc00;--danger:#ff6b78;--r:0px;--r2:0px;--font:ui-monospace,Menlo,Consolas,monospace;--head:#ff6600;--head-text:#000}
+[data-mode=light]{--accent:#b34700;--on:#fff;--ok:#166534;--bg:#f4f5f7;--panel:#fff;--panel2:#f7f8fa;--border:#c3cad8;--edge:#6b748a;--text:#1a1d26;--muted:#525a6e;--warn:#8f5000;--danger:#b91c1c}
+[data-theme=eva][data-mode=light]{--bg:#f3f1ec;--panel2:#f8f7f3;--border:rgba(179,71,0,.45);--edge:#a34000;--text:#5a2400;--muted:#8f3800;--head:#ff6600;--head-text:#000}
+*{box-sizing:border-box}
+html{color-scheme:dark}html[data-mode=light]{color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--font)}
+button,summary,select,input{font:inherit;color:inherit}button,summary,select{cursor:pointer}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+p,h1,h2,h3,ul,ol,fieldset{margin:0;padding:0}ul,ol{list-style:none}fieldset{border:0;min-width:0}
+.page{max-width:1440px;margin:auto;padding:16px 24px 32px}
+.frame,.ph,.adds,.say,.ex,.save,.acts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.frame{justify-content:space-between;border:1px dashed var(--border);border-radius:var(--r);padding:8px 12px;margin-bottom:16px;color:var(--muted)}
+.set{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:var(--r);overflow:hidden}
+.seg button{border:0;background:none;padding:0 12px;min-height:32px;min-width:44px}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg [aria-pressed=true]{background:var(--accent);color:var(--on);font-weight:600}
+.seg button:focus-visible{outline-offset:-3px}
+.panel{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);overflow:hidden;margin-bottom:16px}
+.ph{padding:10px 16px;background:var(--head);color:var(--head-text);border-bottom:1px solid var(--border)}
+h1,.ph h2{font-size:15px;font-weight:700}[data-theme=eva] .ph :is(h1,h2){text-transform:uppercase;letter-spacing:.06em}
+.ph .seg{margin-left:auto}
+[data-theme=eva] .ph .seg,[data-theme=eva] .ph .seg button+button{border-color:#000}
+[data-theme=eva] .ph .seg [aria-pressed=true]{background:#000;color:#ffaa66}
+[data-theme=eva] .ph :focus-visible{outline-color:#000}[data-theme=eva] .ph [aria-pressed=true]:focus-visible{outline-color:#ffaa66}
+.box{padding:12px 16px;border-top:1px solid var(--border)}
+.say label{font-weight:600}.say input{flex:1 1 320px;min-width:0}
+input:not([type=radio]),select{background:var(--panel2);border:1px solid var(--edge);border-radius:var(--r2);min-height:36px;padding:0 10px;max-width:100%}
+.btn{border:1px solid var(--edge);background:var(--panel);border-radius:var(--r);min-height:36px;padding:0 14px}
+.btn.main{border-color:var(--accent);background:var(--accent);color:var(--on);font-weight:600}
+.btn.chip{touch-action:none;cursor:grab;border-style:dashed;border-color:var(--accent)}
+.ex{margin-top:8px;color:var(--muted);font-size:13px}.ex .btn{min-height:32px;font-size:13px;text-align:left}
+.read{margin-top:8px}.read:empty{display:none}
+.row{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;gap:8px 16px;align-items:center;padding:8px 16px;border-top:1px solid var(--border)}
+.row.axis{border-top:0;padding-block:6px 4px;color:var(--muted);font-size:12px}
+.grp{font-size:12px;font-weight:600;color:var(--muted);padding:14px 16px 6px;border-top:1px solid var(--border)}
+.grp+ul>.row:first-child{border-top:0}
+.who b{display:block}.who span,.now p,.hint{color:var(--muted);font-size:13px}
+.track,.ticks{position:relative;height:40px}.ticks{height:18px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.ticks .nowt{color:var(--text);font-weight:600}
+.track{background:var(--panel2);background-image:var(--grid);overflow:hidden}
+.track::after{content:"";position:absolute;inset:0 auto 0 var(--now);width:2px;margin-left:-1px;background:var(--accent);pointer-events:none}
+.bar,.seg2{position:absolute;top:5px;height:30px;border:1px solid var(--edge);border-radius:var(--r2);background:var(--panel);overflow:hidden;white-space:nowrap;font-size:12px}
+.bar{min-width:4px;padding:0 6px;text-align:left;text-overflow:ellipsis}
+.bar.tiny{padding:0;text-align:center;font-size:11px}
+.bar.ok{border-color:var(--ok)}.bar.bad{border-color:var(--danger)}.bar.run{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.hatch{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--muted) 55%,transparent) 5px 7px),var(--panel)}
+.blk{position:absolute;top:3px;height:34px;min-width:10px}
+.blk .b{position:absolute;inset:0;width:100%;border:2px solid var(--accent);border-radius:var(--r2);background:var(--panel);padding:0;overflow:hidden;text-align:left;font-size:12px;white-space:nowrap;touch-action:none;cursor:grab}
+.blk.new .b{border-style:dashed}.blk.bad .b{border-color:var(--danger)}
+.blk .b:focus-visible,.bar:focus-visible{outline-offset:-3px}
+.blk i{position:absolute;top:0;bottom:0}.blk i.idle{background:var(--panel2);border-inline:1px dotted var(--muted)}
+.blk .tx{position:absolute;left:4px;top:4px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;background:var(--panel);padding:2px 5px;border-radius:2px}
+.blk .h{position:absolute;top:0;bottom:0;width:12px;cursor:ew-resize;touch-action:none;z-index:1}.blk .h.l{left:-3px}.blk .h.r{right:-3px}
+.blk .h::after{content:"";position:absolute;inset:9px 5px;background:var(--text)}
+.sel{outline:2px solid var(--text);outline-offset:-1px}
+.badge{border:1px solid var(--edge);border-radius:var(--r2);padding:0 7px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge.run{background:var(--accent);border-color:var(--accent);color:var(--on)}.badge.new{border-style:dashed;border-color:var(--accent)}.badge.bad{color:var(--danger);border-color:var(--danger)}
+.st{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.err{color:var(--danger);font-weight:600}
+.ed{grid-column:1/-1;border:1px solid var(--edge);border-radius:var(--r);padding:12px 14px;background:var(--panel2);display:grid;gap:12px}
+.ed h3{font-size:14px}.flds{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end}.flds label{display:grid;gap:3px;font-size:13px}.flds input[type=number]{width:110px}
+.lim svg{position:absolute;inset:0;width:100%;height:100%}.lim path{fill:none;stroke:var(--text);stroke-width:2;vector-effect:non-scaling-stroke}
+.lim .hold{position:absolute;top:0;bottom:0}.lim .mk{position:absolute;top:0;bottom:0;border-left:1px dashed var(--ok)}
+.lim .unk{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px;border:1px dotted var(--edge)}
+.save{border-top:2px solid var(--accent)}.save>div{flex:1 1 420px}.save li{padding-left:14px;text-indent:-14px}.save li::before{content:"– "}
+.q{border-left:4px solid var(--warn)}.q h2{font-size:16px;margin-bottom:6px}.q label{display:flex;gap:10px;padding:10px 0;align-items:start}.q input{margin-top:3px;width:18px;height:18px;flex:none}
+.river li{display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 16px;border-top:1px solid var(--border);align-items:center}.river li:first-child{border-top:0}.river b{min-width:120px}
+.notes{color:var(--muted);max-width:110ch}.notes h2{color:var(--text);font-size:14px;margin:14px 0 4px}.notes li{margin:4px 0;padding-left:16px;text-indent:-16px}.notes li::before{content:"– "}
+.list{display:none}.ghost{position:fixed;z-index:9;pointer-events:none;padding:6px 10px;border:2px dashed var(--accent);background:var(--panel);border-radius:var(--r2);font-size:12px}
+@media(max-width:900px){
+.page{padding:12px}.row{grid-template-columns:minmax(0,1fr);padding:12px}.row.axis,.track,.wide{display:none}
+.list{display:block}.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--border);font-size:13px}
+.btn,.ex .btn,.seg button,input:not([type=radio]),select,summary{min-height:44px}.ph .seg{margin-left:0;width:100%}.ph .seg button{flex:1}
+.save .btn{flex:1}.btn.chip{touch-action:auto;cursor:pointer}.who{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}.box{padding:12px}
+summary{padding:12px 0}.flds label{flex:1 1 130px}.flds :is(input,select){width:100%!important}
+}
+</style></head>
+<body><main class="page">
+<div class="frame"><span>Preview, not built. Every agent, step, price and time is invented. Nothing here starts an agent.</span>
+<div class="set"><div class="seg" role="group" aria-label="Theme"><button data-set="theme" data-v="simple">Simple</button><button data-set="theme" data-v="eva">Eva</button></div>
+<div class="seg" role="group" aria-label="Mode"><button data-set="mode" data-v="dark">Dark</button><button data-set="mode" data-v="light">Light</button></div></div></div>
+<section class="panel" aria-labelledby="ti">
+<div class="ph"><h1 id="ti">Agents</h1><span id="sum"></span><div class="seg wide" role="group" aria-label="How much time to show"><button data-view="near">12 h</button><button data-view="day">24 h</button></div></div>
+<div class="box" style="border-top:0"><form class="say" id="form"><label for="words">Say it</label><input id="words" autocomplete="off" placeholder="add 3 claude agents from now to tomorrow morning"><button class="btn main">Draw it</button></form>
+<div class="ex" id="ex"><span>Try:</span></div><p class="read" id="read" role="status"></p></div>
+<div class="box adds"><b id="addl">Add an agent</b><span class="set" id="chips" role="group" aria-labelledby="addl"></span><span class="hint wide">Drag one onto the timeline, or press it to start now. Drag a block to move it, its ends to stretch it. Keyboard: arrows move it 15 min, Shift and arrows change its end, Enter opens it.</span><span class="hint list">Press one to start it now, then change its times.</span></div>
+<div id="out"></div>
+<div class="box save" id="save"></div>
+</section>
+<section class="panel q box" aria-labelledby="qh"><h2 id="qh">The question: may one Save approve everything that is drawn, also what starts later?</h2>
+<p>Example: at 14:30 you press Save, and an agent starts at 05:00 while you sleep. Choose one to see the picture change. This page keeps no answer: tell it in the chat.</p>
+<fieldset><legend class="hint">Your answer</legend>
+<label><input type="radio" name="q" value="yes" checked><span><b>Yes.</b> Save is the approval. Each agent starts at its time without asking again, inside the times, steps and price you saved.</span></label>
+<label><input type="radio" name="q" value="no"><span><b>No.</b> Save approves only what starts now. At its time each later agent asks you with a card, and waits until you answer.</span></label></fieldset></section>
+<section class="panel" aria-labelledby="rh"><div class="ph"><h2 id="rh">In the River, at the same moment</h2></div><ul class="river" id="river"></ul>
+<p class="box hint">The role is named only on the queue or the landing it acts on. The words go when its run ends, also after a crash.</p></section>
+<section class="notes"><h2>A lane and a queue</h2><ul>
+<li>They are the same thing: a lane shows a queue’s agent over time, the River shows its steps in order. An agent you add here is a new queue there.</li>
+<li>The next step is chosen by the code the queues use today, for both pages.</li>
+<li>What goes away: the length of a queue in its ⋯ menu, and the Night lane of the calendar.</li></ul>
+<h2>What the forecast does not know</h2><ul>
+<li>It counts at most five agents at once and the stop at 90% of a subscription. It does not count the rule of three in one repository: which steps come is known only then.</li>
+<li>It assumes there are always steps ready, and leaves out the roles’ own use. A weekly limit would be a second line.</li>
+<li>An agent finishes the step it is on, so it may end up to an hour after its block.</li></ul></section>
+</main>
+<script>
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)],copy=x=>JSON.parse(JSON.stringify(x));
+const NOW=14*60+30,END=1440,STEP=50,SNAP=15; // minutes; every other time is counted from now
+// ---- invented data
+const ACC={
+ sub:{name:'Claude subscription',agent:'Claude · Opus',word:'Claude',used:52,rate:8,renew:100,every:300,was:[[-240,20],[-60,44],[0,52]]},
+ api:{name:'Claude API, paid by use',agent:'Claude API · Sonnet',word:'Claude API',price:1.8},
+ gem:{name:'Gemini',agent:'Antigravity · Gemini',word:'Gemini',unknown:'Its provider does not say what is left'},
+ mac:{name:'Qwen on this Mac',agent:'Qwen · on this Mac',word:'Qwen',max:1}};
+// In the closing order. `hard`: not for the model on this Mac.
+const POOL=[['F-012-T05','Rain chart by month','Garden','Pages',1],['F-009-T04','Watering plan, printed','Garden','Pages',1],['B-024-T01','Wrong unit in the rain chart','Garden','Repairs'],['F-015-T03','Door camera, night picture','Door camera','Pages',1],['B-025-T01','A light stays on after a restart','Lights','Repairs'],['F-016-T03','Quiet hours by day','Lights','Pages',1],['F-019-T01','Heating by room','Heating','Pages',1],['F-019-T02','Heating, a week at a glance','Heating','Pages',1],['B-026-T01','Two notices for one alarm','Door camera','Repairs'],['F-020-T01','Read the water meter','Garden','Sensors',1],['F-020-T02','Water used by day','Garden','Sensors',1],['F-021-T01','Lights by sunset','Lights','Sensors',1],['B-028-T01','Clock an hour late in winter','Heating','Repairs'],['F-021-T02','Lights while away','Lights','Sensors',1],['B-029-T01','A long name is cut on the phone','Garden','Repairs'],['F-022-T01','Door bell on the tablet','Door camera','Pages',1],['F-022-T02','Who rang today','Door camera','Pages',1],['F-023-T01','Wind sensor on the roof','Garden','Sensors',1],['F-023-T02','Close the awning in wind','Garden','Sensors',1],['F-024-T01','Energy used by room','Heating','Pages',1]].map(([id,title,project,area,hard])=>({id,title,project,area,hard}));
+const SCOPES=[['','Any free step (NERV chooses)'],['project:Garden','Only project Garden'],['project:Lights','Only project Lights'],['area:Repairs','Only area Repairs'],['area:Translations','Only area Translations'],['steps:F-019-T01,F-019-T02','Only F-019-T01 and F-019-T02']];
+const START=[
+ {id:'q1',name:'Queue 1',acc:'sub',scope:'',cur:'F-012-T04 Rain chart by week',past:[[-240,-165,'ok','F-012-T02 Keep a reading every hour'],[-165,-140,'wait','Waited for the checks'],[-140,-47,'ok','F-012-T03 Do not water after rain'],[-47,0,'run','F-012-T04 Rain chart by week']],blocks:[{from:0,to:210,after:'pause'}]},
+ {id:'q2',name:'Queue 2',acc:'mac',scope:'area:Repairs',cur:'',past:[[-220,-22,'ok','B-022-T01 Chart is cut on the phone']],blocks:[{from:570,steps:3,after:'stop'}]},
+ {id:'q3',name:'Queue 3',acc:'gem',scope:'area:Translations',cur:'',past:[[-150,-60,'ok','F-017-T02 Missing words in Settings'],[-60,-10,'bad','F-017-T03 Two pages in Italian']],blocks:[{from:0,to:240,after:'close'}]}];
+const ROLES=[
+ {name:'Reviewer',what:'Reads PR 412, the rain chart',since:9,at:'Queue 1',past:[[-190,-172,'ok','PR 409: approved','Read every changed file and ran its 14 tests; all passed.'],[-85,-60,'ok','PR 411: two changes asked','A number was rounded twice. The failing case is in the review.']]},
+ {name:'Lander',what:'Lands train 88, two PRs',since:3,at:'Landing',past:[[-130,-112,'ok','Train 87: three PRs landed','Every check passed on the joined commit.']]},
+ {name:'Project keeper',past:[[-205,-201,'ok','Nine projects read, all well','Read the CI of every main; nine of nine passed.'],[-85,-80,'ok','One finding: a branch left behind','A finished branch of Lights is seven days old. It became step B-027-T01.'],[-25,-21,'ok','Nine projects read, all well','Read the CI of every main; nine of nine passed.']]},
+ {name:'Researcher',past:[[-170,-128,'ok','Two ideas, one became a step','Read four pages about water meters; F-020-T02 names them.']]},
+ {name:'Planner',past:[[-100,-92,'bad','Stopped: one project could not be read','The clone of Heating was busy. It tries again at 15:00.']]}];
+const SAY=['add 3 claude agents, 2 api claude, from now to tomorrow morning','add 1 gemini starting from 5am to 9am, then close','queue 1 continue other 5 steps then pause','add 1 api claude for 4 steps, limit $6'];
+const AFTER={pause:'then pause',stop:'then stop',close:'then close'},AFTER_LONG={pause:'Pause: keeps its place, goes on when you say',stop:'Stop: stays here with no work until you plan it',close:'Close: leaves this page when its work has landed'};
+const KIND={run:['▶','working'],ok:['✓','finished'],bad:['✕','failed'],wait:['⏸','waiting']};
+// ---- words
+const hm=t=>{const m=((NOW+t)%1440+1440)%1440;return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const when=t=>t===0?'now':hm(t)+(NOW+t>=1440?' tomorrow':'');
+const dur=m=>m<60?m+' min':(m/60|0)+' h'+(m%60?' '+m%60+' min':'');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const span=b=>b.steps?`from ${when(b.from)}, ${plural(b.steps,'step')}, ${AFTER[b.after]}`:`${when(b.from)} to ${when(b.to)}, ${AFTER[b.after]}`;
+// ---- state: `saved` is what Save approved, `lanes` what is drawn
+let saved=copy(START),lanes=copy(START),view='day',open=null,answer='yes',serial=0,told='';
+const old=(l,b)=>{const s=saved.find(x=>x.id===l.id);return !!s&&s.scope===l.scope&&s.blocks.some(x=>JSON.stringify(x)===JSON.stringify(b))};
+const changed=()=>JSON.stringify(saved)!==JSON.stringify(lanes);
+const noPrice=()=>lanes.flatMap(l=>l.blocks.map((b,i)=>({l,b,i}))).filter(({l,b})=>ACC[l.acc].price&&!(b.price>0));
+const fits=(l,s)=>(!l.scope||(l.scope.startsWith('project:')?l.scope.slice(8)===s.project:l.scope.startsWith('area:')?l.scope.slice(5)===s.area:l.scope.slice(6).split(',').includes(s.id)))&&!(l.acc==='mac'&&s.hard);
+const NEXT=new Map(); // lane → the step it would take next
+function choose(){const taken=new Set(lanes.map(l=>l.cur.split(' ')[0]));NEXT.clear();for(const l of lanes){const s=l.blocks.length?POOL.find(s=>!taken.has(s.id)&&fits(l,s)):null;if(s){NEXT.set(l.id,`${s.id} ${s.title}`);taken.add(s.id)}}}
+/** Walks the plan in steps of five minutes: who works, who waits and why, and what each account has left. */
+function forecast(){
+ choose();const used={},line={},out={},hold={};for(const k in ACC){used[k]=ACC[k].used;line[k]=[];out[k]=null;hold[k]=[]}
+ const F=new Map();for(const l of lanes)for(const b of l.blocks)F.set(b,{segs:[],work:0,end:null,cost:0});
+ for(let t=0;t<END;t+=5){
+  for(const k in ACC){const a=ACC[k];if(a.renew!==undefined&&t>=a.renew&&(t-a.renew)%a.every===0)used[k]=0;if(a.renew!==undefined)line[k].push([t,used[k]])}
+  let all=0;const per={};
+  for(const l of lanes)for(const b of l.blocks){const f=F.get(b),a=ACC[l.acc];if(f.end!==null||t<b.from)continue;
+   if(b.steps?f.work>=b.steps*STEP:t>=b.to){f.end=t;continue}
+   if(a.price&&b.price>0&&f.cost+a.price/12>b.price+1e-9){f.end=t;f.capped=true;continue}
+   let kind='work',why='';
+   if(b.from>0&&answer==='no'){kind='wait';why='asks you first'}
+   else if(!NEXT.has(l.id)&&!l.cur){kind='idle';why='nothing it can do'}
+   else if(all>=5){kind='wait';why='five agents work already'}
+   else if(a.max&&(per[l.acc]||0)>=a.max){kind='wait';why='one at a time on this Mac'}
+   else if(a.renew!==undefined&&used[l.acc]>=90){kind='wait';const r=t<a.renew?a.renew:a.renew+(((t-a.renew)/a.every|0)+1)*a.every;why='limit reached, until '+when(r);out[l.acc]??=t;const h=hold[l.acc].at(-1);h&&h[1]===r?0:hold[l.acc].push([t,r])}
+   if(kind==='work'){all++;per[l.acc]=(per[l.acc]||0)+1;f.work+=5;if(a.renew!==undefined)used[l.acc]+=a.rate/12;if(a.price)f.cost+=a.price/12}
+   const s=f.segs.at(-1);s&&s.kind===kind&&s.why===why?s.to=t+5:f.segs.push({from:t,to:t+5,kind,why})}}
+ for(const [b,f] of F)if(f.end===null)f.end=b.steps?END:Math.min(b.to,END);
+ return {F,line,out,hold};
+}
+// ---- drawing
+const VIEW={near:[-120,600,60],day:[-240,1200,180]};
+const pct=t=>{const [a,b]=VIEW[view];return (100*(t-a)/(b-a)).toFixed(3)+'%'},wide=(a,b)=>(100*(b-a)/(VIEW[view][1]-VIEW[view][0])).toFixed(3)+'%';
+const perMin=()=>Math.max(300,($('#out').clientWidth||1390)-564)/(VIEW[view][1]-VIEW[view][0]);
+function pastBars(name,past,key){const [a]=VIEW[view];return past.map((p,i)=>[p,i]).filter(([p])=>p[1]>a).map(([p,i])=>{const f=Math.max(p[0],a),w=(p[1]-f)*perMin(),k=KIND[p[2]],s=`${k[1]}, ${p[3]}, ${hm(p[0])} to ${p[1]?hm(p[1]):'now'}`;
+ return `<button class="bar ${p[2]} ${p[2]==='wait'?'hatch':''} ${w<60?'tiny':''} ${isOpen(key,'past',i)?'sel':''}" data-key="${key}:past:${i}" style="left:${pct(f)};width:${wide(f,p[1])}" title="${esc(s)}" aria-label="${esc(name+': '+s)}" aria-expanded="${isOpen(key,'past',i)}">${w<14?'':w<60?k[0]:p[2]==='wait'?'':k[0]+' '+esc(p[3])}</button>`}).join('')}
+const isOpen=(id,kind,i)=>!!open&&open.id===id&&open.kind===kind&&open.i===i;
+const waits=f=>f.segs.filter(s=>s.kind!=='work').map(s=>`${s.kind==='idle'?'idle':'waits'} ${when(s.from)} to ${when(s.to)}: ${s.why}`);
+const blockSay=(l,b,f)=>[span(b),b.steps&&f.end<END?'ends about '+when(f.end):'',ACC[l.acc].price?(b.price>0?'at most $'+b.price+(f.capped?', reached about '+when(f.end):''):'no price limit'):'',...waits(f),old(l,b)?'':'not saved'].filter(Boolean).join('; ');
+const atWork=(l,b)=>b.from===0&&!!l.cur; // its start is past: it cannot move
+const missing=(l,b)=>ACC[l.acc].price&&!(b.price>0);
+function blockBar(l,b,i,f){const e=Math.max(f.end,b.from+SNAP),label=(missing(l,b)?'! no price limit · ':ACC[l.acc].price?'$'+b.price+' · ':'')+(b.steps?plural(b.steps,'step'):'to '+when(b.to))+', '+AFTER[b.after];
+ return `<div class="blk ${old(l,b)?'':'new'} ${missing(l,b)?'bad':''}" data-lane="${l.id}" data-i="${i}" style="left:${pct(b.from)};width:${wide(b.from,e)}">
+ <button class="b ${isOpen(l.id,'block',i)?'sel':''}" data-key="${l.id}:block:${i}" title="${esc(blockSay(l,b,f))}" aria-label="${esc(l.name+', planned: '+blockSay(l,b,f))}" aria-expanded="${isOpen(l.id,'block',i)}">${f.segs.filter(s=>s.kind!=='work').map(s=>`<i class="${s.kind==='idle'?'idle':'hatch'}" style="left:${100*(s.from-b.from)/(e-b.from)}%;width:${100*(s.to-s.from)/(e-b.from)}%"></i>`).join('')}<span class="tx">${esc(label)}</span></button>
+ ${!atWork(l,b)?'<span class="h l" aria-hidden="true"></span>':''}<span class="h r" aria-hidden="true"></span></div>`}
+function state(l,F){const b=l.blocks.find(b=>F.get(b).segs[0]?.from===0),later=l.blocks.filter(b=>b.from>0).sort((x,y)=>x.from-y.from)[0];
+ if(l.blocks.some(b=>missing(l,b)))return ['bad','! needs a price limit',''];
+ if(b){const s=F.get(b).segs[0];if(!old(l,b)&&!l.cur)return ['new','not saved',s.kind==='wait'?'would wait: '+s.why:s.kind==='idle'?s.why:'would start now'];
+  return s.kind==='work'?['run','▶ working',l.past.at(-1)?.[1]===0?'for '+dur(-l.past.at(-1)[0]):'just started']:s.kind==='idle'?['','· idle',s.why]:['','⏸ waiting',s.why]}
+ if(later)return old(l,later)?['','starts '+when(later.from),answer==='no'?'asks you first':'']:['new','not saved','would start '+when(later.from)];
+ return ['','no plan',l.cur?'finishes its step':'']}
+function editor(l,i,f){const b=l.blocks[i],a=ACC[l.acc],id=n=>`e-${n}`,run=atWork(l,b),t=x=>`${((NOW+x)/1440|0)}`;
+ const opt=(v,w,cur)=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(w)}</option>`,time=(n,x,off)=>`<label>${n==='from'?'Starts':'Ends'}<input type="time" step="900" data-f="${n}" value="${hm(x)}" ${off?'disabled':''}></label><label>Day<select data-f="${n}Day" ${off?'disabled':''} aria-label="${n==='from'?'Day it starts':'Day it ends'}">${opt(0,'Today',t(x))}${opt(1,'Tomorrow',t(x))}</select></label>`;
+ return `<div class="ed" role="group" aria-label="${esc(l.name)}, planned block"><h3>${esc(l.name)}: ${esc(span(b))}</h3>
+ <div class="flds">${time('from',b.from,run)}<label>Until<select data-f="mode">${opt('time','A time',b.steps?'steps':'time')}${opt('steps','A number of steps',b.steps?'steps':'time')}</select></label>${b.steps?`<label>Steps<input type="number" min="1" max="50" data-f="steps" value="${b.steps}"></label>`:time('to',b.to)}
+ <label>After that<select data-f="after">${Object.entries(AFTER_LONG).map(([k,w])=>opt(k,w,b.after)).join('')}</select></label>
+ ${a.price?`<label>Price limit, in $<input type="number" min="1" step="1" data-f="price" value="${b.price||''}" aria-invalid="${!(b.price>0)}" ${b.price>0?'':'aria-describedby="e-err"'}></label>`:''}
+ <label>Works on<select data-f="scope">${SCOPES.map(([v,w])=>opt(v,w,l.scope)).join('')}</select></label></div>
+ ${a.price&&!(b.price>0)?'<p class="err" id="e-err">Paid by use: set a price limit, or it cannot be saved.</p>':''}
+ <p class="hint">${esc([a.price?`About $${a.price.toFixed(2)} an hour, measured on its last 20 jobs`:'',f.capped?`stops at its price limit about ${when(f.end)}`:'',...waits(f)].filter(Boolean).join('. ')||'It fits in the limits.')}</p>
+ <div class="acts"><button class="btn" data-do="earlier" ${run||b.from===0?'disabled':''}>15 min earlier</button><button class="btn" data-do="later" ${run?'disabled':''}>15 min later</button><button class="btn" data-do="shorter">Shorter</button><button class="btn" data-do="longer">Longer</button><button class="btn" data-do="another">Add another block</button><button class="btn" data-do="remove">Remove</button><button class="btn" data-do="close">Done</button></div></div>`}
+function pastView(name,p,key){const role=key.startsWith('r');return `<div class="ed" role="group" aria-label="${esc(name)}, what it did"><h3>${KIND[p[2]][0]} ${esc(p[3])}</h3><p>${KIND[p[2]][1]}, ${hm(p[0])} to ${p[1]?hm(p[1])+', '+dur(p[1]-p[0]):'now'}.</p>${role?`<p><b>Conclusion and proof:</b> ${esc(p[4])}</p>`:'<p class="hint">In NERV this opens the job.</p>'}<div class="acts"><button class="btn" data-do="close">Done</button></div></div>`}
+function row({name,sub,track,now,list,ed,cls=''}){return `<li class="row ${cls}"><div class="who"><b>${esc(name)}</b><span>${esc(sub)}</span></div><div class="track">${track}</div><div class="now">${now}</div>${list?`<ul class="list" aria-label="${esc(name)}, times">${list}</ul>`:''}${ed||''}</li>`}
+const pastList=(past,key)=>[...past].map((p,i)=>[p,i]).filter(([p])=>p[1]<0).reverse().map(([p,i])=>`<li><span>${hm(p[0])} to ${hm(p[1])}: ${KIND[p[2]][0]} ${KIND[p[2]][1]}, ${esc(p[3])}</span><button class="btn" data-key="${key}:past:${i}" data-small aria-expanded="${isOpen(key,'past',i)}" aria-label="Open: ${esc(p[3])}, ${hm(p[0])}">Open</button></li>`).join('');
+function draw(focus){
+ const {F,line,out,hold}=forecast(),[a,z,every]=VIEW[view],ticks=[];for(let t=Math.ceil((NOW+a)/every)*every-NOW;t<z;t+=every)if(t>a+every/4&&t<z-every/4)ticks.push(t);
+ $('#out').style.setProperty('--now',pct(0));$('#out').style.setProperty('--grid',ticks.map(t=>`linear-gradient(90deg,transparent calc(${pct(t)} - .5px),var(--border) calc(${pct(t)} - .5px) calc(${pct(t)} + .5px),transparent calc(${pct(t)} + .5px))`).join(','));
+ let h=`<div class="row axis" aria-hidden="true"><span></span><div class="ticks">${ticks.filter(t=>Math.abs(t)*perMin()>70).map(t=>`<span style="left:${pct(t)}">${hm(t)}${NOW+t===1440?' tomorrow':''}</span>`).join('')}<span class="nowt" style="left:${pct(0)}">now ${hm(0)}</span></div><span></span></div>`;
+ h+='<h2 class="grp">Agents that build</h2><ul id="lanes">';let work=0,wait=0;
+ for(const l of lanes){const [c,w,m]=state(l,F);if(c==='run')work++;if(w.startsWith('⏸'))wait++;const ed=open&&open.id===l.id?(open.kind==='block'?(l.blocks[open.i]?editor(l,open.i,F.get(l.blocks[open.i])):''):pastView(l.name,l.past[open.i],l.id)):'';
+  const scope=SCOPES.find(s=>s[0]===l.scope)[1];
+  h+=row({name:l.name,sub:ACC[l.acc].agent,ed,track:pastBars(l.name,l.past,l.id)+l.blocks.map((b,i)=>blockBar(l,b,i,F.get(b))).join(''),
+   now:`<div class="st"><span class="badge ${c}">${esc(w)}</span><span>${esc(m)}</span></div>${l.cur?`<p>On ${esc(l.cur)}</p>`:''}<p>${NEXT.has(l.id)?`${l.cur?'Next':'Would take'}: ${esc(NEXT.get(l.id))}`:l.blocks.length?`No free step fits “${esc(scope)}”. Its limit goes to the others.`:'Nothing planned.'}</p>${l.scope&&NEXT.has(l.id)?`<p>${esc(scope)}</p>`:''}${l.blocks.length?'':`<button class="btn" data-plan="${l.id}">Plan it</button>`}`,
+   list:l.blocks.map((b,i)=>`<li><span>${esc(blockSay(l,b,F.get(b)))}</span><button class="btn" data-key="${l.id}:block:${i}" data-small aria-expanded="${isOpen(l.id,'block',i)}" aria-label="Change ${esc(l.name)}, ${esc(span(b))}">Change</button></li>`).join('')+pastList(l.past,l.id)})}
+ h+='</ul><h2 class="grp">What is left</h2><ul>';
+ for(const k in ACC){const A=ACC[k],mine=lanes.filter(l=>l.acc===k);if(!mine.length)continue;let track='',now='';
+  if(A.renew!==undefined){const y=u=>(38-36*Math.max(0,100-u)/100).toFixed(1),pts=[...A.was,...line[k]].filter(p=>p[0]>=a&&p[0]<=z);track=hold[k].filter(([s])=>s<z).map(([s,e])=>`<span class="hold hatch" style="left:${pct(s)};width:${wide(s,Math.min(e,z))}"></span>`).join('')+`<svg viewBox="${a} 0 ${z-a} 40" preserveAspectRatio="none" aria-hidden="true"><path d="M${pts.map(p=>p[0]+' '+y(p[1])).join('L')}"/></svg>`;for(let r=A.renew;r<z;r+=A.every)track+=`<span class="mk" style="left:${pct(r)}"></span>`;
+   now=`<div class="st"><b>${100-A.used}% left</b><span>renews ${when(A.renew)}, then every 5 h</span></div><p>${out[k]===null?'The plan fits: it does not run out.':`<span class="err">Runs out ${when(out[k])}.</span> Agents wait until it renews at ${when(hold[k][0][1])}${hold[k].length>1?`; ${plural(hold[k].length,'wait')} in all`:''}.`}</p><p>Forecast from its last 20 jobs: ${A.rate}% an hour for each agent. NERV stops at 10% left.</p>`}
+  else if(A.price){const bs=mine.flatMap(l=>l.blocks),cost=bs.reduce((s,b)=>s+F.get(b).cost,0),top=bs.reduce((s,b)=>s+(b.price>0?+b.price:0),0),none=bs.some(b=>!(b.price>0));track='<span class="unk">No window: only the price limit of each block</span>';now=`<div class="st"><b>About $${cost.toFixed(2)}</b><span>${none?'no limit yet on a block':'of at most $'+top}</span></div><p>Forecast from its last 20 jobs: $${A.price.toFixed(2)} an hour.</p>`}
+  else if(A.unknown){track='<span class="unk">Not known</span>';now=`<div class="st"><b>Not known</b></div><p>${A.unknown}, so NERV cannot say if the plan fits.</p>`}
+  else{track='<span class="unk">No limit</span>';now='<div class="st"><b>No limit</b><span>one agent at a time</span></div>'}
+  h+=row({name:A.name,sub:plural(mine.length,'agent'),track,now,cls:'lim'})}
+ h+='</ul><h2 class="grp">Roles: they work by themselves, there is nothing to plan</h2><ul>';
+ ROLES.forEach((r,n)=>{const key='r'+n,past=r.since?[...r.past,[-r.since,0,'run',r.what,'Still at work: no conclusion yet.']]:r.past,last=r.past.at(-1);
+  h+=row({name:r.name,sub:'Role',track:pastBars(r.name,past,key),ed:open&&open.id===key?pastView(r.name,past[open.i],key):'',now:`<div class="st"><span class="badge ${r.since?'run':''}">${r.since?'▶ working':'not working'}</span><span>${r.since?`since ${hm(-r.since)}, ${dur(r.since)}`:`last ran ${hm(last[0])}`}</span></div>${r.since?`<p>${r.what}</p>`:''}<p>Last result: ${last[3]}</p>`,list:pastList(past,key)})});
+ h+='</ul><p class="box hint">No run in these hours: Dispatcher, Estimator, Updater, Coordinator, Keeper of the machine, Security reviewer, Interface reviewer.</p>';
+ $('#out').innerHTML=h;
+ $('#sum').textContent=`${work} working · ${wait} waiting · ${ROLES.filter(r=>r.since).length} roles at work`;
+ $$('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+ drawSave(F);
+ if(focus){const all=$$(focus);const el=all.find(e=>e.offsetParent)||all[0];(el?.disabled?$('[data-do=close]'):el)?.focus()}
+}
+function drawSave(F){
+ const news={},gone=[];for(const l of lanes)for(const b of l.blocks)if(!old(l,b)){const isNew=!saved.some(s=>s.id===l.id),k=(isNew?'new|'+ACC[l.acc].word:'chg|'+l.name)+'|'+span(b)+'|'+(b.price||'')+'|'+l.scope;(news[k]??={n:0,l,b,isNew}).n++}
+ for(const s of saved){const l=lanes.find(x=>x.id===s.id);if(!l||l.blocks.length<s.blocks.length)gone.push(`${s.name}: ${plural(s.blocks.length-(l?l.blocks.length:0),'block')} removed`)}
+ const items=Object.values(news).map(({n,l,b,isNew})=>`${isNew?`${n} new ${ACC[l.acc].word} ${n===1?'agent':'agents'}`:l.name}: ${span(b)}${ACC[l.acc].price?(b.price>0?`, at most $${b.price}${n>1?' each':''}`:', no price limit'):''}${l.scope?', '+SCOPES.find(s=>s[0]===l.scope)[1].replace('Only','only'):''}${b.from>0&&answer==='no'?'. Asks you at '+when(b.from)+' before it starts':''}`).concat(gone);
+ const bad=noPrice();
+ $('#save').innerHTML=!changed()?`<div><b>${told||'Nothing to save.'}</b><p class="hint">What you draw starts nothing before Save.</p></div>`:
+ `<div><b>Not saved yet. Save approves:</b><ul>${items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul><p class="hint">They take steps in the closing order and open pull requests. What needs its own card today still asks you. Nothing starts before Save.</p>${bad.length?`<p class="err" id="why">${plural(bad.length,'block')} paid by use ${bad.length===1?'has':'have'} no price limit. Set one to save.</p>`:''}</div>
+ ${bad.length?'<button class="btn" id="price">Set the price limit</button>':''}<button class="btn" id="undo">Discard</button><button class="btn main" id="ok" ${bad.length?'aria-disabled="true" aria-describedby="why"':''}>Save</button>`;
+}
+// ---- changes
+const tell=s=>{$('#read').textContent=s};
+const lane=id=>lanes.find(l=>l.id===id);
+const endOf=(b)=>b.steps?b.from+b.steps*STEP:b.to;
+/** One door for every change of a block: hand, keyboard, fields and buttons. Refuses what cannot be, and says why. */
+function change(l,i,next){
+ const b={...l.blocks[i],...next};b.from=Math.max(0,b.from);
+ if(b.steps)delete b.to;else delete b.steps;
+ if(!b.steps&&b.to<=b.from)return tell('It cannot end before it starts.'),false;
+ if(endOf(b)>END)return tell('This page plans one day ahead, until 14:30 tomorrow.'),false;
+ if(l.blocks.some((o,j)=>j!==i&&b.from<endOf(o)&&o.from<endOf(b)))return tell('Another block of this agent is there.'),false;
+ l.blocks[i]=b;told='';tell(`${l.name}: ${span(b)}. Not saved.`);return true;
+}
+function move(l,i,by){const b=l.blocks[i];if(atWork(l,b)){tell('It works now: its start cannot move.');return}const d=Math.max(by,-b.from);if(d)change(l,i,b.steps?{from:b.from+d}:{from:b.from+d,to:b.to+d})}
+const stretch=(l,i,by)=>{const b=l.blocks[i];change(l,i,b.steps?{steps:Math.max(1,b.steps+Math.sign(by))}:{to:b.to+by})};
+function add(acc,b){const n=lanes.filter(l=>l.acc===acc&&l.id.startsWith('n')).length+1,l={id:'n'+ ++serial,name:`New ${ACC[acc].word} ${n}`,acc,scope:'',cur:'',past:[],blocks:[b]};lanes.push(l);told='';return l}
+function show(id,kind,i){open={id,kind,i}}
+// ---- a sentence
+const NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6};
+function clock(s,after=0){ // the words of a time → minutes from now
+ s=s.trim();if(/^now\b/.test(s))return 0;const m=s.match(/(\d{1,2})(?::(\d\d))?\s*(am|pm)?/),tom=/tomorrow/.test(s);
+ let t;if(m){let h=+m[1];if(h>23||+(m[2]||0)>59)return null;if(m[3]==='pm'&&h<12)h+=12;if(m[3]==='am'&&h===12)h=0;if(!m[3]&&h<12&&/evening|tonight/.test(s)&&h>4)h+=12;t=h*60+ +(m[2]||0)}
+ else if(/midnight/.test(s))t=0;else if(/morning/.test(s))t=480;else if(/tonight|evening/.test(s))t=1200;else if(/noon/.test(s))t=720;else return null;
+ t-=NOW;if(tom)t+=1440;while(t<=after)t+=1440;return t;
+}
+function understand(text){
+ const s=' '+text.toLowerCase().replace(/[“”"]/g,'').replace(/\s+/g,' ')+' ',time='((?:tomorrow |this )?(?:at )?(?:now|\\d{1,2}(?::\\d\\d)?(?:\\s*(?:am|pm))?|tomorrow|tonight|midnight|noon|morning|evening)(?: (?:tomorrow|tonight|morning|evening|in the morning|at \\d{1,2}(?::\\d\\d)?(?:\\s*(?:am|pm))?))*)';
+ const from=s.match(new RegExp(`(?:starting from|starting at|starting|from|start at) ${time}`)),to=s.match(new RegExp(` (?:to|until|till) ${time}`)),steps=s.match(/(\d+|one|two|three|four|five|six) (?:more |other )?steps?/),price=s.match(/\$ ?(\d+)|(\d+) ?(?:\$|dollars?)/),after=s.match(/\b(pause|stop|close)\b/)?.[1]||'stop';
+ const start=from?clock(from[1],-1):0;if(start===null)return {err:'I did not understand when it starts.'};
+ const end=to?clock(/tomorrow$/.test(to[1])?to[1]+' morning':to[1],start):null;if(to&&end===null)return {err:'I did not understand when it ends.'};
+ const n=steps?(NUM[steps[1]]||+steps[1]):0,b={from:start,...(n?{steps:n}:{to:end??start+180}),after};if(price)b.price=+(price[1]||price[2]);
+ if(steps&&!n||endOf(b)>END)return {err:'This page plans one day ahead, until 14:30 tomorrow.'};
+ const guess=[/morning|tomorrow$/.test(to?.[1]||'')&&!/\d/.test(to[1])?'“Morning” is read as 08:00.':'',!n&&!to?'You gave no end, so it is three hours.':'',/\b(pause|stop|close)\b/.test(s)?'':'You did not say what comes after, so it stops.'].filter(Boolean).join(' ');
+ const q=s.match(/queue (\d+)/);if(q){const l=lanes.find(l=>l.name==='Queue '+q[1]);return l?{lane:l,b,guess}:{err:`There is no Queue ${q[1]}.`}}
+ const who=[...s.matchAll(/(?:(\d+|an?|one|two|three|four|five|six) )?(api claude|claude api|claude|gemini|antigravity|qwen)/g)].map(m=>({n:m[1]?NUM[m[1]]||+m[1]:1,acc:/api/.test(m[2])?'api':/claude/.test(m[2])?'sub':/qwen/.test(m[2])?'mac':'gem'}));
+ if(!who.length)return {err:'I found no agent in it. Say Claude, API Claude, Gemini, Qwen or a queue’s number.'};
+ if(who.some(w=>w.n<1)||who.reduce((x,w)=>x+w.n,0)>8)return {err:'Add one to eight agents at a time.'};
+ return {who,b,guess};
+}
+function speak(text){
+ const r=understand(text);if(r.err){tell(r.err+' Nothing was drawn.');return}
+ if(r.lane){const l=r.lane;if(!ACC[l.acc].price)delete r.b.price;const i=l.blocks.findIndex(b=>b.from===r.b.from);if(i>=0){if(!change(l,i,{steps:undefined,to:undefined,...r.b}))return}else{l.blocks.push(r.b);if(!change(l,l.blocks.length-1,{})){l.blocks.pop();return}}open=null;tell(`Drawn, not saved. ${l.name}: ${span(r.b)}. ${r.guess}`)}
+ else{for(const w of r.who)for(let i=0;i<w.n;i++){const b={...r.b};if(!ACC[w.acc].price)delete b.price;add(w.acc,b)}open=null;tell(`Drawn, not saved: ${r.who.map(w=>`${w.n} ${ACC[w.acc].word}`).join(', ')}, ${span(r.b)}. ${r.guess}`)}
+ draw();
+}
+// ---- events
+const toggle=(key,small)=>{const [id,kind,i]=key.split(':');if(isOpen(id,kind,+i))open=null;else show(id,kind,+i);draw(`[data-key="${key}"]${small?'[data-small]':''}`)};
+let skip=false;
+$('#out').addEventListener('click',e=>{
+ if(skip){skip=false;return}
+ const k=e.target.closest('[data-key]'),d=e.target.closest('[data-do]'),p=e.target.closest('[data-plan]');
+ if(k)return toggle(k.dataset.key,k.dataset.small!==undefined);
+ if(p){const l=lane(p.dataset.plan);l.blocks.push({from:0,to:180,after:'stop'});told='';show(l.id,'block',0);tell(`${l.name}: ${span(l.blocks[0])}. Not saved.`);return draw(`[data-key="${l.id}:block:0"]`)}
+ if(!d)return;const key=`[data-key="${open.id}:${open.kind}:${open.i}"]`;
+ if(d.dataset.do==='close'){open=null;return draw(key)}
+ const l=lane(open.id),i=open.i,what=d.dataset.do;let back=`[data-do="${what}"]`;
+ if(what==='earlier')move(l,i,-SNAP);if(what==='later')move(l,i,SNAP);if(what==='shorter')stretch(l,i,-SNAP);if(what==='longer')stretch(l,i,SNAP);
+ if(what==='another'){const at=Math.max(...l.blocks.map(endOf)),from=Math.ceil((at+60)/SNAP)*SNAP;if(from+60>END)tell('No room is left in this day.');else{l.blocks.push({from,to:Math.min(END,from+120),after:'stop'});told='';open.i=l.blocks.length-1;tell(`${l.name}: ${span(l.blocks.at(-1))}. Not saved.`)}}
+ if(what==='remove'){l.blocks.splice(i,1);told='';open=null;if(!l.blocks.length&&!saved.some(s=>s.id===l.id))lanes=lanes.filter(x=>x!==l);tell(`${l.name}: block removed. Not saved.`);back=changed()?'#undo':'#words'}
+ draw(back)});
+$('#out').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f||!open)return;const l=lane(open.id),i=open.i,b=l.blocks[i],v=e.target.value,at=n=>{const [h,m]=($(`[data-f=${n}]`).value||'0:0').split(':').map(Number);return $(`[data-f=${n}Day]`).value*1440+h*60+m-NOW};
+ if(f==='scope'){l.scope=v;told='';tell(`${l.name}: ${SCOPES.find(s=>s[0]===v)[1]}. Not saved.`)}
+ else if(f==='mode')change(l,i,v==='steps'?{steps:3}:{steps:undefined,to:Math.min(END,Math.ceil(endOf(b)/SNAP)*SNAP)});
+ else if(f==='steps'){if(+v>=1&&+v<=50)change(l,i,{steps:Math.round(+v)});else tell('Give one to fifty steps.')}
+ else if(f==='price'){if(+v>0)change(l,i,{price:+v});else{change(l,i,{price:undefined});tell('Set a price limit above zero.')}}
+ else if(f==='after')change(l,i,{after:v});
+ else if(f.startsWith('from')){const t=at('from');if(t<0)tell('That time has passed.');else change(l,i,{from:t})}
+ else change(l,i,{to:at('to')});
+ draw(`[data-f="${f}"]`)});
+$('#out').addEventListener('keydown',e=>{const k=e.target.closest('.b[data-key]');if(!k||!/^Arrow(Left|Right)$|^Delete$/.test(e.key))return;e.preventDefault();const [id,,i]=k.dataset.key.split(':'),l=lane(id),by=e.key==='ArrowLeft'?-SNAP:SNAP;
+ if(e.key==='Delete'){show(id,'block',+i);draw();$('[data-do=remove]').click();return}
+ e.shiftKey?stretch(l,+i,by):move(l,+i,by);draw(`.b[data-key="${k.dataset.key}"]`)});
+// Drag a block or one of its ends: it follows the pointer, and the plan is counted again when it is let go.
+$('#out').addEventListener('pointerdown',e=>{const el=e.target.closest('.blk');if(!el||e.button)return;
+ const l=lane(el.dataset.lane),i=+el.dataset.i,b=l.blocks[i],side=e.target.classList.contains('h')?(e.target.classList.contains('l')?'from':'to'):'all',x0=e.clientX,px=el.parentElement.getBoundingClientRect().width/(VIEW[view][1]-VIEW[view][0]),left=el.offsetLeft,w=el.offsetWidth,id=e.pointerId,tx=el.querySelector('.tx');let by=0;
+ const mv=ev=>{if(ev.pointerId!==id)return;by=Math.round((ev.clientX-x0)/px/SNAP)*SNAP;if(!by)return;const d=by*px;if(side!=='to')el.style.left=left+d+'px';if(side!=='all')el.style.width=Math.max(10,w+(side==='to'?d:-d))+'px';tx.textContent=side==='to'?(b.steps?`${Math.max(1,b.steps+Math.round(by/STEP))} steps`:'to '+when(b.to+by)):'from '+when(Math.max(0,b.from+by))};
+ const up=ev=>{if(ev.pointerId!==id)return;for(const n of ['pointermove','pointerup','pointercancel'])removeEventListener(n,n==='pointermove'?mv:up);
+  if(!by)return;skip=true;setTimeout(()=>{skip=false});
+  if(ev.type==='pointerup'){if(side==='all')move(l,i,by);else if(side==='from')change(l,i,{from:b.from+by});else change(l,i,b.steps?{steps:Math.max(1,b.steps+Math.round(by/STEP))}:{to:b.to+by})}
+  draw(`.b[data-key="${l.id}:block:${i}"]`)};
+ // On the window: a captured pointer would send the click to the block, not to its button.
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+// An agent from the row above: dropped on the timeline it starts there, pressed it starts now.
+$('#chips').innerHTML=Object.entries(ACC).map(([k,a])=>`<button class="btn chip" data-acc="${k}">+ ${a.word}</button>`).join('');
+const place=(acc,from)=>{const l=add(acc,{from,to:Math.min(END,from+180),after:'stop'});show(l.id,'block',0);tell(`${l.name}: ${span(l.blocks[0])}. Not saved.`);draw(ACC[acc].price?'[data-f=price]':`[data-key="${l.id}:block:0"]`)};
+$('#chips').addEventListener('click',e=>{const c=e.target.closest('[data-acc]');if(c&&!skip)place(c.dataset.acc,0)});
+$('#chips').addEventListener('pointerdown',e=>{const c=e.target.closest('[data-acc]'),tr=$('.ticks');if(!c||e.button||!tr.offsetParent)return;const id=e.pointerId,x0=e.clientX,y0=e.clientY;let g=null,from=null;
+ const mv=ev=>{if(ev.pointerId!==id)return;if(!g&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;if(!g){g=document.createElement('div');g.className='ghost';document.body.append(g)}
+  const r=tr.getBoundingClientRect(),o=$('#out').getBoundingClientRect(),[a,z]=VIEW[view],t=Math.round((a+(ev.clientX-r.left)/r.width*(z-a))/SNAP)*SNAP;from=ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=o.top&&ev.clientY<=o.bottom?Math.min(END-60,Math.max(0,t)):null;
+  g.textContent=ACC[c.dataset.acc].word+(from===null?'':', from '+when(from));g.style.left=ev.clientX+12+'px';g.style.top=ev.clientY+12+'px'};
+ const up=ev=>{if(ev.pointerId!==id)return;removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!g)return;g.remove();skip=true;setTimeout(()=>{skip=false});if(ev.type==='pointerup'&&from!==null)place(c.dataset.acc,from)};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+$('#ex').insertAdjacentHTML('beforeend',SAY.map(s=>`<button class="btn" type="button">${esc(s)}</button>`).join(''));
+$('#ex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#words').value=b.textContent;speak(b.textContent)}});
+$('#form').addEventListener('submit',e=>{e.preventDefault();speak($('#words').value)});
+$('#save').addEventListener('click',e=>{const id=e.target.id,bad=noPrice();
+ if(id==='price'||id==='ok'&&bad.length){show(bad[0].l.id,'block',bad[0].i);return draw('[data-f=price]')}
+ if(id==='undo'){lanes=copy(saved);open=null;told='Discarded. The plan is as it was.';tell('');draw('#words')}
+ if(id==='ok'){const {F}=forecast();for(const l of lanes)if(l.id.startsWith('n')&&!saved.some(s=>s.id===l.id)){l.name='Queue '+(lanes.filter(x=>/^Queue /.test(x.name)).length+1);}for(const l of lanes)if(!l.cur&&l.blocks.some(b=>F.get(b).segs[0]?.from===0&&F.get(b).segs[0].kind==='work'))l.cur=NEXT.get(l.id);saved=copy(lanes);open=null;told='Saved. In NERV each agent would now start at its time.';tell(told);draw('#words')}});
+$$('[name=q]').forEach(r=>r.addEventListener('change',()=>{answer=r.value;draw()}));
+$('#river').innerHTML=[['Queue 1','F-012-T04 Rain chart by week'],['Queue 2','Starts '+when(570)],['Landing','Train 88, two PRs']].map(([n,w])=>{const r=ROLES.find(r=>r.at===n&&r.since);return `<li><b>${n}</b><span>${w}</span>${r?`<span class="badge run">▶ working now: ${r.name}</span><span class="hint">since ${hm(-r.since)}</span>`:''}</li>`}).join('');
+const root=document.documentElement,look=(k,v)=>{root.dataset[k]=v;$$(`[data-set=${k}]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))};
+$$('[data-set]').forEach(b=>b.addEventListener('click',()=>look(b.dataset.set,b.dataset.v)));
+$$('[data-view]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;draw()}));
+const q=new URLSearchParams(location.search);look('theme',q.get('theme')==='eva'?'eva':'simple');look('mode',q.get('mode')==='light'?'light':'dark');
+draw();if(q.get('say'))speak(q.get('say'));
+let width=innerWidth;addEventListener('resize',()=>{if(innerWidth!==width){width=innerWidth;draw()}});
+</script></body></html>

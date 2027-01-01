@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-260-T10",
+  "parent": "F-260",
+  "title": "A commit GitHub can never compare does not keep a project unread for ever",
+  "goal": "A commit GitHub can never compare does not keep a project unread for ever",
+  "status": "planned",
+  "acceptance": [
+    "When GitHub says that two commits have no common history, or one is gone, the reading says so once and starts again from main; it is neither shown as read nor kept as unread for ever",
+    "Test: a new case in the test of that reading, committed failing first, with invented projects"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/landing-zone.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

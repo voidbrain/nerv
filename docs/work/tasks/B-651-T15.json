@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-651-T15",
+  "parent": "B-651",
+  "title": "A card on the main base keeps its buttons until the other base says how the decision ended",
+  "goal": "A card on the main base keeps its buttons until the other base says how the decision ended",
+  "status": "planned",
+  "acceptance": [
+    "From NERV's review of #3327, a note: when a decision takes longer than 5 s on the base that owns the card, its answer \"is being applied\" counts as applied on the main base and the card loses its buttons (src/peer-handlers.ts, src/telegram.ts); if the owning base then says that nothing was decided, the owner has no button to press again. Failing test first, across the two bases; nothing runs twice"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3327,
+      "train": 3386,
+      "commit": "c4badd3ae135ce88f611871c45c1d5b6e425fa7b"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3327,
+      "note": "the review's note that this step takes up"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}
