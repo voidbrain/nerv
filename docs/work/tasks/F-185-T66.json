@@ -34,7 +34,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3385,
+      "note": "opened by NERV from coding/f-185-t66-0aa1fd64"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
