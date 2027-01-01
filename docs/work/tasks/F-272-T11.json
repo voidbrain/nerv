@@ -4,7 +4,7 @@
   "parent": "F-272",
   "title": "At 90% of the weekly window queues and keeper jobs start nothing new on that subscription",
   "goal": "One step owns the weekly hold, and there is always a way past it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first, on invented readings: from 90% of the week no queue and no keeper job starts a job on that subscription, a running one finishes; other subscriptions, local models and the API key are not touched; an old or missing reading holds nothing and is said once",
     "The same hold as F-268-T07's five hours in src/window-hold.ts, with the same number and the weekly window of F-272-T02's reading, for queues and for keeper jobs (F-192-T01). When both windows are full, both must be free or lifted",
@@ -35,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.5 h left",
+    "estimate": "0 h left",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-30; the keeper-job hook remains.",
     "reviewed": "2026-12-31",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
