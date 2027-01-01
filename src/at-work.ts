@@ -124,6 +124,17 @@ function heldNow(db: DatabaseSync, step: string): boolean {
     .get(n) as { n: number; held: number };
   return look.n > 0 && look.n === look.held;
 }
+/** B-651-T03: what Dependabot has of a repair that a queue holds, as its reason; null for any other step. */
+export function dependabotTook(db: DatabaseSync, step: string): string | null {
+  const n = REPAIR_STEP.exec(step)?.[1];
+  if (!n || !has(db, 'keeper_evidence') || !has(db, 'keeper_repairs')) return null;
+  const row = db
+    .prepare(
+      "SELECT e.held FROM keeper_evidence e JOIN keeper_repairs r ON r.n=e.repair WHERE r.n=? AND r.kind='security-alerts'",
+    )
+    .get(Number(n)) as { held: string | null } | undefined;
+  return row?.held ?? null;
+}
 /** A pull request the lander has in its line is the lander's, though it does not run yet. */
 function givenToLander(db: DatabaseSync, repo: string, pr: number): AtWork | null {
   const row =

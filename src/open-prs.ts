@@ -163,21 +163,26 @@ export class OpenPrCounts {
 function parsed(out: string, stuck: Still): OpenPrCount {
   try {
     const list: unknown = JSON.parse(out);
-    if (Array.isArray(list)) {
-      const all = (list as ({ number?: number; isDraft?: unknown } | null)[]).filter((p) => p?.isDraft === true);
-      const still = all.flatMap((p) => {
-        const who = stuck.get(p!.number!);
-        return who ? [{ pr: p!.number!, who }] : [];
-      });
-      const drafts = all.length - still.length;
-      return {
-        open: list.length - all.length,
-        ...(drafts ? { drafts } : {}),
-        ...(still.length ? { still } : {}),
-      };
-    }
+    if (Array.isArray(list)) return countOf(list as Listed[], stuck);
   } catch {
     // An answer that is not JSON falls through to the plain reason.
   }
   return { open: null, why: 'gh answered something that is not a list of PRs' };
+}
+
+type Listed = { number?: number; isDraft?: unknown } | null;
+
+/** The open pull requests of a list as the queues count them. */
+export function countOf(list: readonly Listed[], stuck: Still): Exclude<OpenPrCount, { open: null }> {
+  const all = list.filter((p) => p?.isDraft === true);
+  const still = all.flatMap((p) => {
+    const who = stuck.get(p!.number!);
+    return who ? [{ pr: p!.number!, who }] : [];
+  });
+  const drafts = all.length - still.length;
+  return {
+    open: list.length - all.length,
+    ...(drafts ? { drafts } : {}),
+    ...(still.length ? { still } : {}),
+  };
 }

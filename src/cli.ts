@@ -87,7 +87,6 @@ import type { ActionDetail, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
 import { makeServer } from './server.ts';
 import {
-  claudeJobLimitUsd,
   dataHome,
   databasePath,
   initialize,
@@ -103,6 +102,7 @@ import {
   type Base,
   setUpdatePolicy,
 } from './config.ts';
+import { claudeJobLimitUsd } from './queue-limits.ts';
 
 import { TelegramApi, TelegramChannel, telegramBase } from './telegram.ts';
 import {
@@ -826,14 +826,14 @@ try {
         setInterval(rotate, 3_600_000).unref();
         // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
         void runtime.warmModel('service start');
-        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers,
-        // and F-137-T03: what is past its limit goes.
+        // F-062-T02/T03/T06, F-137-T03: each night a snapshot, its copies, and what is past its limit goes.
         startNightlyStore({
           home,
           path: () => databasePath(home),
           settings: live,
           kaji: () => kaji,
           notice: (message, options) => runtime.notice(message, options),
+          running: async () => (await runtime.codingRuns({ limit: 1 })).of?.running,
         });
         runtime.startInstrumentality(() => {
           const c = live();
@@ -1478,7 +1478,7 @@ try {
             ? createAgentRunner(agent, {
                 timeoutMs: 30 * 60_000,
                 dataDir: home,
-                maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
+                maxBudgetUsd: claudeJobLimitUsd(readConfig(home)),
                 ...(model !== undefined ? { model } : {}),
               })
             : noRunner('No live coding-agent runner bound in CLI (use --agent).'),

@@ -23,8 +23,9 @@ export const REPAIRS_OFF = 'The repairs are switched off, or the look of the pro
 
 /** Why a queue lets a repair go when somebody has it in hand at its start; no failed try. */
 export const REPAIR_HELD = 'Somebody has it in hand, or it waits for the owner.';
-/** None of them is a try. */
-export const LET_GO: readonly string[] = [NEXT_DAY, REPAIRS_OFF, REPAIR_HELD];
+/** None of them is a try; who has it in hand may follow. */
+export const letGo = (note: string | null): boolean =>
+  [NEXT_DAY, REPAIRS_OFF, REPAIR_HELD].some((why) => note?.startsWith(why));
 
 export interface RepairDay {
   ran: number;

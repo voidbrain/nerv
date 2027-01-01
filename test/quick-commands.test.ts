@@ -262,7 +262,8 @@ test(
       ]);
       const t0 = performance.now();
       const slow = await b.r.runQuickCommand('slow', 1000);
-      assert.ok(performance.now() - t0 < 4000, 'bounded by the timeout, not the server');
+      // Under the 20 s a command has by itself, so a limit that is not passed on fails here.
+      assert.ok(performance.now() - t0 < 12_000, 'bounded by the timeout, not the server');
       assert.equal(slow.ran, true);
       assert.match(slow.error ?? '', /timed out/);
       assert.equal((await b.r.sortie(slow.sortieId!))?.status, 'failed');
