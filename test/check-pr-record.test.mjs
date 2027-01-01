@@ -126,6 +126,8 @@ describe('F-105: a pull request names itself in the backlog', () => {
         changed: [],
         said,
         reconciles: false,
+        finishesB: false,
+        known: '',
         ...more,
       }).join('\n');
     const page = { changed: [{ path: 'AGENTS.md', lines: 1 }] };
@@ -139,6 +141,25 @@ describe('F-105: a pull request names itself in the backlog', () => {
     assert.match(ask(fork, 'Review: not ready yet'), /name the review/);
     assert.equal(ask(fork, 'Review: read by another agent, no finding'), '');
     assert.equal(ask({ ...page, reconciles: true }), '');
+  });
+
+  it("Harness 18.6.0: NERV's own copy asks what a pull request repairs, and refuses a half-taken copy", () => {
+    const ask = (/** @type {object} */ more, said = '') =>
+      pullProblems({
+        pull: { base: { ref: 'main' }, head: { ref: 'fix/one' }, body: '' },
+        stamp: {},
+        changed: [{ path: 'src/one.ts', lines: 1 }],
+        said,
+        reconciles: false,
+        finishesB: false,
+        known: '',
+        ...more,
+      }).join('\n');
+    assert.match(ask({}), /answers the eight lines/);
+    assert.equal(ask({}, 'No repair: a new page'), '');
+    assert.match(ask({ finishesB: true }, 'No repair: a new page'), /finishes a B- step, which is a repair/);
+    assert.equal(ask({ changed: [{ path: 'docs/work/tasks/F-001-T01.json', lines: 1 }] }), '');
+    assert.match(ask({ finishesB: undefined }), /not worked out here: finishesB/);
   });
 
   it("B-370: this repository's implemented steps each name a PR", () => {

@@ -32,6 +32,9 @@ import { noteEvidence, type NotesPrRequest } from './step-notes.ts';
 import { withRunner, type RunnerPrRequest } from './step-runner.ts';
 import { draftRecord, nextRecordId, type NewRecordRequest } from './new-record.ts';
 
+/** Harness 18.6.0: check:pr-record asks this of each pull request that changes more than records. */
+const NO_REPAIR = 'No repair: a change of the plan that the owner approved in NERV.';
+
 /** config.json `solution`: the coordinator checkout the reorder job runs against. */
 export interface SolutionConfig {
   checkout: string;
@@ -190,7 +193,7 @@ export function openReorderPr(
         head: branchHead(worktreePath, branch),
         baseBranch,
         title: proposal.title,
-        body: `Reorder of the solution order, approved by the owner on the NERV live index card.\nMoves: ${proposal.moves.map((m) => (m.from === null ? `add ${m.ref} at ${m.to}` : `${m.ref} ${m.from}→${m.to}`)).join(', ')}`,
+        body: `Reorder of the solution order, approved by the owner on the NERV live index card.\nMoves: ${proposal.moves.map((m) => (m.from === null ? `add ${m.ref} at ${m.to}` : `${m.ref} ${m.from}→${m.to}`)).join(', ')}\n\n${NO_REPAIR}`,
       },
       options.opener,
     );
@@ -348,7 +351,7 @@ export function openPositionsPr(
         head: branchHead(worktreePath, branch),
         baseBranch,
         title: r.title,
-        body: `Solution positions and area order, approved by the owner in the NERV Workshop.\nFiles: ${r.files.map((f) => f.path).join(', ')}`,
+        body: `Solution positions and area order, approved by the owner in the NERV Workshop.\nFiles: ${r.files.map((f) => f.path).join(', ')}\n\n${NO_REPAIR}`,
       },
       options.opener,
     );
@@ -471,7 +474,7 @@ export function openAreaEditPrs(
           head: branchHead(worktreePath, branch),
           baseBranch,
           title: answer.title,
-          body: `Area edit, approved by the owner in the NERV Workshop (one PR per repository touched).\nFiles: ${files.map((f) => f.path).join(', ')}`,
+          body: `Area edit, approved by the owner in the NERV Workshop (one PR per repository touched).\nFiles: ${files.map((f) => f.path).join(', ')}\n\n${NO_REPAIR}`,
         },
         options.opener,
       );

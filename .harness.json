@@ -890,9 +890,9 @@
       ]
     ],
     "uiReconciled": {
-      "version": "18.5.0",
-      "total": 1268,
-      "previous": 1276
+      "version": "18.11.0",
+      "total": 1254,
+      "previous": 1268
     },
     "tokenFiles": [
       "src/dashboard-theme.ts"
@@ -1571,5 +1571,8 @@
       "check:freshness": "It reads GitHub's runs and branches, and names what the day made due; the session start runs it.",
       "check:audits": "Only the event of a CI run tells it that a change is judged, not the day; the session start asks for a due audit."
     }
+  },
+  "otherDay": {
+    "setup": "npm run ci:sandboxes"
   }
 }

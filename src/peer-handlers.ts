@@ -92,7 +92,7 @@ export function createPeerHandlers<TChat extends object, TSortie, TEvent>(
           decisionText({ decision: 'error', error: e instanceof Error ? e.message : '' }, language),
         )
         .then((text) => late.tell(text))
-        // Neither the main base nor the inbox here took it: the card's history on the dashboard has the end.
+        // Nobody was told, neither the main base nor the inbox here: the card's history on the dashboard still has the end.
         .catch(() => {});
       return PRESS_WORDS[language].applying;
     },
