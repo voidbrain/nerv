@@ -7,7 +7,9 @@ import { agentCanStart, pasteTexts, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 import { failedRead } from './live-index-cache.ts';
 import { CLOSE_AFTER_BATCH, freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
-import { readTaskTexts, undoableSteps, type TaskText } from './queue-undoable.ts';
+import type { QueueNextOptions } from './queue-next-options.ts';
+import { bigSteps } from './queue-projects.ts';
+import { readTaskTexts, undoableSteps } from './queue-undoable.ts';
 import { nextActionOf } from './step-recap.ts';
 import { decisionOptions, problemOf } from './owner-brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -502,18 +504,7 @@ const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
  * B-467: a step whose task file on its repository's origin default branch says a job cannot finish it is left out.
  */
 export async function readQueueNext(
-  options: {
-    home?: string;
-    toolsProcess: () => ProcessClient;
-    deadlineMs?: number;
-    shipped?: ShippedReader;
-    tasks?: (steps: readonly string[]) => Promise<ReadonlyMap<string, TaskText>>;
-    /** F-256-T13: the repairs of the project keepers, taken before the steps of the live index. */
-    first?: () => readonly WorkGraphNode[];
-    /** F-185-T42: those at their open-PR limit; `room`: the open batch stands in these, and gets steps of others. */
-    full?: (repos: readonly string[]) => ReadonlySet<string>;
-    room?: readonly string[] | undefined;
-  },
+  options: QueueNextOptions,
   queues: QueueStore,
   queue: number,
   named: readonly string[] = [],
@@ -543,6 +534,7 @@ export async function readQueueNext(
         // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
         const ready = nodes
           .filter((n) => n.kind === 'step' && (verify ? toVerify(n) : agentCanStart(n)))
+          .filter((n) => options.projects?.includes(n.repo) ?? true)
           .map((n) => n.id);
         const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
         const reader = options.shipped ?? shippedWork;
@@ -571,20 +563,23 @@ export async function readQueueNext(
           verify ? verifiedWork(nodes, ready, sources) : shippedSteps(ready, sources),
           openPrs,
           // B-467-T07: a record or step a line opens "only through" is open while one of its steps is neither done nor merged.
-          undoableSteps(ready, texts, (repo, id) =>
-            nodes.some(
-              (n) =>
-                n.repo === repo &&
-                n.kind === 'step' &&
-                (n.stepId === id || n.stepId.startsWith(`${id}-T`)) &&
-                n.state !== 'done' &&
-                n.status !== 'implemented',
+          new Map([
+            ...(options.projects ? bigSteps(nodes, ready) : []),
+            ...undoableSteps(ready, texts, (repo, id) =>
+              nodes.some(
+                (n) =>
+                  n.repo === repo &&
+                  n.kind === 'step' &&
+                  (n.stepId === id || n.stepId.startsWith(`${id}-T`)) &&
+                  n.state !== 'done' &&
+                  n.status !== 'implemented',
+              ),
             ),
-          ),
+          ]),
           verify,
           most === Infinity ? limit() : Math.min(limit() ?? most, most),
           lanes(),
-          { full, room: !!options.room },
+          { full, room: !!options.room, projects: options.projects },
         );
         const said = unreadNotes(ready, openPrs, unread, open);
         return said.length ? { ...r, note: r.note + said.join('') } : r;

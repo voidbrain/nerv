@@ -8,6 +8,7 @@
 // 2026-12-16 "1800 lowers"): Pause, Resume and Stop set the queue's one stored control (/api/queues/controls); a stopped
 // queue keeps its head, offering Resume, and the forecast counts one queue fewer.
 // F-185-T44 (changed on purpose, the menu grew): Change length… beside Change model….
+// F-185-T78 (changed on purpose, the menu grew): Change projects… after Change length….
 // F-185-T43 (changed on purpose, the menu grew): Remove takes a queue with nothing running off the River; the Run block
 // names it with Bring back.
 // F-221-T04 (changed on purpose): every running queue offers Stop, and Stop asks once first.
@@ -26,11 +27,38 @@ const CLOCK = pinClock();
 const WORDS = {
   en: {
     more: 'Actions for Q-01',
-    running: ['Change agent…', 'Change model…', 'Change length…', 'Pause', 'Stop', 'Remove', 'Ask Misato'],
-    last: ['Change agent…', 'Change model…', 'Change length…', 'Pause', 'Stop', 'Remove', 'Ask Misato'],
-    lastPaused: ['Change agent…', 'Change model…', 'Change length…', 'Resume', 'Stop', 'Remove', 'Ask Misato'],
-    stopped: ['Change agent…', 'Change model…', 'Change length…', 'Resume', 'Remove', 'Ask Misato'],
-    later: ['Change agent…', 'Change model…', 'Change length…', 'Remove'],
+    running: [
+      'Change agent…',
+      'Change model…',
+      'Change length…',
+      'Change projects…',
+      'Pause',
+      'Stop',
+      'Remove',
+      'Ask Misato',
+    ],
+    last: [
+      'Change agent…',
+      'Change model…',
+      'Change length…',
+      'Change projects…',
+      'Pause',
+      'Stop',
+      'Remove',
+      'Ask Misato',
+    ],
+    lastPaused: [
+      'Change agent…',
+      'Change model…',
+      'Change length…',
+      'Change projects…',
+      'Resume',
+      'Stop',
+      'Remove',
+      'Ask Misato',
+    ],
+    stopped: ['Change agent…', 'Change model…', 'Change length…', 'Change projects…', 'Resume', 'Remove', 'Ask Misato'],
+    later: ['Change agent…', 'Change model…', 'Change length…', 'Change projects…', 'Remove'],
     laterRow: /^Start 1 agent at /,
     back: 'Bring back Q-01',
     wrongLength: /The length is a number of steps from 1 to 1000/,
@@ -43,6 +71,7 @@ const WORDS = {
       'Cambia agente…',
       'Cambia modello…',
       'Cambia durata…',
+      'Cambia progetti…',
       'Metti in pausa',
       'Ferma',
       'Rimuovi',
@@ -52,6 +81,7 @@ const WORDS = {
       'Cambia agente…',
       'Cambia modello…',
       'Cambia durata…',
+      'Cambia progetti…',
       'Metti in pausa',
       'Ferma',
       'Rimuovi',
@@ -61,13 +91,22 @@ const WORDS = {
       'Cambia agente…',
       'Cambia modello…',
       'Cambia durata…',
+      'Cambia progetti…',
       'Riprendi',
       'Ferma',
       'Rimuovi',
       'Chiedi a Misato',
     ],
-    stopped: ['Cambia agente…', 'Cambia modello…', 'Cambia durata…', 'Riprendi', 'Rimuovi', 'Chiedi a Misato'],
-    later: ['Cambia agente…', 'Cambia modello…', 'Cambia durata…', 'Rimuovi'],
+    stopped: [
+      'Cambia agente…',
+      'Cambia modello…',
+      'Cambia durata…',
+      'Cambia progetti…',
+      'Riprendi',
+      'Rimuovi',
+      'Chiedi a Misato',
+    ],
+    later: ['Cambia agente…', 'Cambia modello…', 'Cambia durata…', 'Cambia progetti…', 'Rimuovi'],
     laterRow: /^Avvia 1 agente alle /,
     back: 'Riporta Q-01',
     wrongLength: /La durata è/,
@@ -151,7 +190,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           { violations: [], undecided: [] },
         );
         // Ask Misato opens the Workshop's chat, as the Run block's link does.
-        await evaluate(choose(w.running[6]));
+        await evaluate(choose(w.running[7]));
         await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
         await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 
@@ -176,11 +215,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           }
         };
         assert.deepEqual(await menuOf(1), w.last);
-        await evaluate(choose(w.last[3]));
+        await evaluate(choose(w.last[4]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await menuOnceSaved(1, w.lastPaused), w.lastPaused);
         assert.deepEqual(await fixture.controls(), [{ queue: 2, control: 'paused' }]);
-        await evaluate(choose(w.lastPaused[3]));
+        await evaluate(choose(w.lastPaused[4]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await menuOnceSaved(1, w.last), w.last);
         // Change model… opens a dialog with the runner's models; saved, the Run block names the new model.
@@ -290,7 +329,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // The queue set for later: Remove takes its run out; its dashed head and its Run block row go.
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head[data-later]').length`), 1);
         assert.deepEqual(await menuOf(2), w.later);
-        await evaluate(choose(w.later[3]));
+        await evaluate(choose(w.later[4]));
         await until(`${river}.querySelectorAll('.bx-rv-head[data-later]').length === 0`, 5000);
         const rows = await evaluate(
           `[...document.querySelectorAll('[data-testid="rv-run-row"] summary')].map((s) => s.textContent.trim())`,
@@ -309,7 +348,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Stop on the last queue still running: its stored control is stopped, its head stays and offers Resume.
         assert.deepEqual(await fixture.controls(), []);
         await menuOf(1);
-        await evaluate(choose(w.last[4]));
+        await evaluate(choose(w.last[5]));
         const yes = `document.querySelector('[data-testid="wg-river"] [data-testid="queue-stop"] dialog[open] [data-testid="queue-stop-yes"] button')`;
         await until(`!!${yes}`, 5000);
         await evaluate(`${yes}.click()`);
@@ -319,7 +358,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Stopped, the queue has no batch left to be open: its menu offers Stack (F-238-T07, each card its own choice).
         // The stored control is read back, but the panel may not have it yet: open the menu again until it offers Resume.
         assert.deepEqual(await menuOnceSaved(1, w.stopped), w.stopped);
-        await evaluate(choose(w.stopped[3]));
+        await evaluate(choose(w.stopped[4]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await settled([]), []);
 
