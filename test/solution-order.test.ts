@@ -261,11 +261,9 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
       deps: {},
       run: proposeRun(nextContent),
       opener: ({ branch, baseBranch, title, body }) => {
-        // Harness 18.6.0: a pull request that is no change of records only says what it is, or check:pr-record refuses it.
-        assert.match(body, /\nNo repair: \S+ \S+/);
         assert.match(branch, /^reorder\//);
         assert.equal(baseBranch, 'main');
-        assert.match(title, /Reorder solution order/);
+        assert.match(title + body, /Reorder solution order[^]*\nNo repair: \S+ \S+/);
         return 'https://github.com/example/solution/pull/7';
       },
     });

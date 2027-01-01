@@ -10,7 +10,7 @@
     "A pull request that NERV opens itself, and that of a coding job, says what it repairs or that it repairs nothing (failing test first)",
     "2027-01-01: 52 copied files were not those of v18.11.0; they are now, 14 of them new. The forked check of a pull request took the template's change without a conflict. check:facts finds no double; check:fast has the four checks that only CI ran. No list of earlier cases was raised: three dropped errors that the new reading named are answered. The setting guard.repositories stays as it was: it names the folder above the projects from the home folder, which still works, and naming each one would put private names here",
     "2027-01-01: hand-built interface goes from 1268 to 1254: 13 by the new way of counting, one by a real part, Ask Misato in the Run block, now the Bricks button. Before and after, in both languages: docs/design/F-278/run-block-before-en.png and its three neighbours",
-    "2027-01-01: optional and not switched on: a limit of hours for a step (rules.stepHours) and of the queue of GitHub (lander.queueLimit). Left: CI, and the restart of the running lander, which keeps its release until then."
+    "2027-01-01: optional and not switched on: a limit of hours for a step (rules.stepHours) and of the queue of GitHub (lander.queueLimit). The running lander keeps its release until it is started again. Left: CI"
   ],
   "dependsOn": [],
   "resources": [

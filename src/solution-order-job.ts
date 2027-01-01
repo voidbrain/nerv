@@ -28,12 +28,9 @@ import {
   type PositionsView,
 } from './workshop-positions.ts';
 import { areaEditArgs, readAreaEditAnswer, type AreaEditProposal, type AreaEditRequest } from './area-edit.ts';
-import { noteEvidence, type NotesPrRequest } from './step-notes.ts';
+import { NO_REPAIR, noteEvidence, type NotesPrRequest } from './step-notes.ts';
 import { withRunner, type RunnerPrRequest } from './step-runner.ts';
 import { draftRecord, nextRecordId, type NewRecordRequest } from './new-record.ts';
-
-/** Harness 18.6.0: check:pr-record asks this of each pull request that changes more than records. */
-const NO_REPAIR = 'No repair: a change of the plan that the owner approved in NERV.';
 
 /** config.json `solution`: the coordinator checkout the reorder job runs against. */
 export interface SolutionConfig {
