@@ -2,11 +2,15 @@
  * F-185-T42: a repository over its open-PR limit holds its own steps, never the queue. A batch whose every step stands
  * there gets the next steps of other repositories beside them, under the same Save. Plain TypeScript.
  */
+import type { DateLanguage } from './dates.ts';
+import { whoActs } from './job-rules.ts';
 import type { QueueBatch } from './queue-store.ts';
 import { OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './queues.ts';
 
 /** A queue that found no room is not looked at again before this. */
 const ROOM_AGAIN_MS = 10 * 60_000;
+/** F-185-T76: how often the owner is told that a repository has too many open ones in all. */
+const PILE_AGAIN_MS = 24 * 60 * 60_000;
 
 /** The repositories a queue takes no new step from now; one not counted yet is not among them. */
 export function fullRepos(
@@ -27,9 +31,33 @@ export function countsOf(
   return new Map([...repos].filter(free).map((r) => [r, count(r)]));
 }
 
+/** F-185-T76: what the owner is told when a repository is over the limit of all its open pull requests. */
+function pileText(w: PrWait, language: DateLanguage): string {
+  const list = (w.still ?? []).map((s) => whoActs(s, language)).join(', ');
+  return language === 'it'
+    ? `${w.repo} ha ${w.open} pull request aperte (limite ${w.limit}): le code non iniziano altro lavoro lì. ${list ? `Ferme: ${list}.` : 'Nessuna è ferma: aspettano la revisione o l’unione.'}`
+    : `${w.repo} has ${w.open} open pull requests (limit ${w.limit}): the queues start no other work there. ${list ? `These do not move: ${list}.` : 'None is stuck: they wait for their review or their landing.'}`;
+}
+
 /** Asks for room once, then again after a while. */
 export class RoomAsks {
   private readonly until = new Map<number, number>();
+  private readonly told = new Map<string, number>();
+  /** F-185-T76: tells the owner, once a day, of each repository over the limit of all its open pull requests. */
+  piles(
+    counts: ReadonlyMap<string, OpenPrCount>,
+    now: Date,
+    deps: { prLimit?: number; language(): DateLanguage; quiet?(now: Date): boolean },
+    say: (text: string, undo: () => void) => void,
+  ): void {
+    for (const [repo, count] of counts) {
+      const wait = prWait(repo, count, deps.prLimit);
+      if (!wait?.all || wait.draftCap !== undefined) continue;
+      if (now.getTime() < (this.told.get(repo) ?? 0) + PILE_AGAIN_MS || deps.quiet?.(now)) continue;
+      this.told.set(repo, now.getTime());
+      say(pileText(wait, deps.language()), () => this.told.delete(repo));
+    }
+  }
   /** Whether the queue's batch got steps it can take now. */
   async found(
     queue: number,
