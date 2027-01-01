@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1268,
+  "total": 1259,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -256,12 +256,6 @@
       "copy": 2,
       "look": 11,
       "tokens": 2
-    },
-    "web/src/mock-compare.ts": {
-      "figcaption": 2,
-      "figure": 2,
-      "img": 2,
-      "look": 3
     },
     "web/src/models-panel.ts": {
       "copy": 1

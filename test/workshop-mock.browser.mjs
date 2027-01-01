@@ -34,8 +34,8 @@ for (const [language, words] of /** @type {const} */ ([
       off: 'Does not match the mock yet. Waiting for the owner to compare the build with the mock.',
       none: 'Does not match the mock yet. No side-by-side screenshot yet.',
       on: 'Matches the approved mock: the owner accepted it in F-002-T03.',
-      caption: '^mock-1440\\.png · Approved .*11 Dec by owner$',
-      built: '^Built, side by side · F-001-T02 · .*12 Dec$',
+      caption: '^mock-1440\\.png · Approved by owner · 11 Dec$',
+      built: '^Built, side by side · F-001-T02 · 12 Dec$',
     },
   ],
   [
@@ -45,8 +45,8 @@ for (const [language, words] of /** @type {const} */ ([
       off: 'Non corrisponde ancora al mock. Si attende il confronto del proprietario tra la build e il mock.',
       none: 'Non corrisponde ancora al mock. Ancora nessuno screenshot affiancato.',
       on: 'Corrisponde al mock approvato: il proprietario l’ha accettato in F-002-T03.',
-      caption: '^mock-1440\\.png · Approvato .*11 dic da owner$',
-      built: '^Costruito, affiancato · F-001-T02 · .*12 dic$',
+      caption: '^mock-1440\\.png · Approvato da owner · 11 dic$',
+      built: '^Costruito, affiancato · F-001-T02 · 12 dic$',
     },
   ],
 ])) {
@@ -135,7 +135,11 @@ for (const [language, words] of /** @type {const} */ ([
           await open(evaluate, until, 'F-001-T01');
           await until(`!!document.querySelector('[data-testid="wg-mock"]')`, 10000);
           assert.equal(await evaluate(text('[data-testid="wg-mock"] h4')), words.heading);
-          assert.equal(await evaluate(text('[data-testid="wg-mock-state"]')), words.off, 'no owner acceptance yet');
+          assert.equal(
+            await evaluate(text('[data-testid="wg-mock"] .bx-mc-state')),
+            words.off,
+            'no owner acceptance yet',
+          );
           assert.deepEqual(
             await evaluate(
               `[...document.querySelectorAll('[data-testid="wg-mock"] img')].map((i) => i.getAttribute('src') === ${JSON.stringify(PNG)} && !!i.getAttribute('alt'))`,
@@ -143,8 +147,11 @@ for (const [language, words] of /** @type {const} */ ([
             [true, true, true],
             'both mock pictures and the screenshot, each with its alt text',
           );
-          assert.match(await evaluate(text('[data-testid="wg-mock-caption"]')), new RegExp(words.caption));
-          assert.match(await evaluate(text('[data-testid="wg-mock-built"]')), new RegExp(words.built));
+          assert.match(await evaluate(text('[data-testid="wg-mock"] figcaption')), new RegExp(words.caption));
+          assert.match(
+            await evaluate(text('[data-testid="wg-mock"] figure:last-child figcaption')),
+            new RegExp(words.built),
+          );
           assert.deepEqual(
             await evaluate(
               `[...document.querySelectorAll('[data-testid="wg-mock"] time')].map((t) => t.getAttribute('datetime'))`,
@@ -156,9 +163,9 @@ for (const [language, words] of /** @type {const} */ ([
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the mock open');
 
           await open(evaluate, until, 'F-002-T01');
-          await until(`${text('[data-testid="wg-mock-state"]')} === ${JSON.stringify(words.on)}`, 10000);
+          await until(`${text('[data-testid="wg-mock"] .bx-mc-state')} === ${JSON.stringify(words.on)}`, 10000);
           await open(evaluate, until, 'F-003-T01');
-          await until(`${text('[data-testid="wg-mock-state"]')} === ${JSON.stringify(words.none)}`, 10000);
+          await until(`${text('[data-testid="wg-mock"] .bx-mc-state')} === ${JSON.stringify(words.none)}`, 10000);
           assert.equal(await evaluate(`document.querySelectorAll('[data-testid="wg-mock"] img').length`), 2);
           await open(evaluate, until, 'F-004-T01');
           await until(`!document.querySelector('[data-testid="wg-mock"]')`, 10000);
