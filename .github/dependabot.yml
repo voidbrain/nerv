@@ -19,6 +19,14 @@ updates:
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: '@voidbrain/bricks'
+      # Each of these moves with something else: three with Bricks, TypeScript with Angular, and the types of Node with
+      # the oldest Node that package.json's engines allow. Security updates still come.
+      - dependency-name: three
+        update-types: ['version-update:semver-patch', 'version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       small-updates:
         update-types: [minor, patch]
