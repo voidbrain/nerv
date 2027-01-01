@@ -4,7 +4,7 @@
   "parent": "B-654",
   "title": "The Files window opens a Desktop or Documents that a cloud drive keeps",
   "goal": "The Files window opens a Desktop or Documents that a cloud drive keeps",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Desktop, Documents and Downloads open in the Files window when their real path is in a cloud drive's folder under ~/Library, with one rule shared with the drop search (`topOf` in src/terminal-drop.ts); nothing else under ~/Library opens, and what is closed inside them stays closed",
     "Seen 2026-12-31 with invented folders: `resolved` in src/files.ts answers not-shown for such a Desktop, and opens Downloads",
@@ -32,10 +32,15 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3390,
+      "note": "opened by NERV from coding/b-654-t02-91384c34"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
