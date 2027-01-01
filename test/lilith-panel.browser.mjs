@@ -11,7 +11,11 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
+import { pinClock } from './fixtures/clock.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+// B-664: the dates below are of 2026, and a day of another year is shown with its year.
+const CLOCK = pinClock(Date.parse('2026-12-14T10:00:00Z'));
 
 test(
   'F-130-T11 join: Lilith reads and changes the owner facts through the memory routes',
@@ -59,6 +63,7 @@ test(
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         await page('Page.navigate', { url: origin + '/full#code=' + login.code });
         await until(`${panel}?.querySelectorAll('[data-fact]').length === 1`, 30000);
         assert.deepEqual(await evaluate(facts), ['Prefers tea in the morning owner']);
