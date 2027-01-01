@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-185-T80",
+  "parent": "F-185",
+  "title": "A Save of a queue always says what it did, also when nothing changed",
+  "goal": "The owner always knows whether a Save gave a queue new jobs",
+  "status": "planned",
+  "acceptance": [
+    "Seen by the owner on 2027-01-01: one job was left of 20, they pressed Save with the same number to allow 20 more, nothing happened and nothing was said; the queue would have stopped after that job. \"how to know?\" Cause, read in web/src/forecast-store.ts: keepRun passes no pressed Save, so sendQueues returns at once when the settings are the same",
+    "Change length… in a queue's menu: a Save is always the owner's approval, also with the same number, and the queue then has that many new jobs from now. The page says so: \"Saved: 20 new jobs from now.\"",
+    "A Save that gives nothing says why, for example \"Not saved: …\"; no Save ends without words",
+    "When three jobs or fewer are left and more steps wait, the queue's card says it before the queue stops, with the Save beside it",
+    "Failing tests first, one for each; Italian and English; Bricks parts only, a picture of the card at 390 and 1440 px for the owner before it is built",
+    "Nothing else approves a queue: a setting changed elsewhere on the page sends no approval"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/forecast-store.ts",
+    "web/src/queue-length.ts",
+    "web/src/queue-save-lines.ts",
+    "src/queue-save-line.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3445,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
