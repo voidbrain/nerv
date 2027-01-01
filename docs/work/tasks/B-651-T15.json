@@ -4,9 +4,10 @@
   "parent": "B-651",
   "title": "A card on the main base keeps its buttons until the other base says how the decision ended",
   "goal": "A card on the main base keeps its buttons until the other base says how the decision ended",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "From NERV's review of #3327, a note: when a decision takes longer than 5 s on the base that owns the card, its answer \"is being applied\" counts as applied on the main base and the card loses its buttons (src/peer-handlers.ts, src/telegram.ts); if the owning base then says that nothing was decided, the owner has no button to press again. Failing test first, across the two bases; nothing runs twice"
+    "From NERV's review of #3327, a note: when a decision takes longer than 5 s on the base that owns the card, its answer \"is being applied\" counts as applied on the main base and the card loses its buttons (src/peer-handlers.ts, src/telegram.ts); if the owning base then says that nothing was decided, the owner has no button to press again. Failing test first, across the two bases; nothing runs twice",
+    "2027-01-01, Built: the main base takes \"being applied\" for no end; it looks the card up on the base that owns it, and the buttons go only when it is decided there. That base says the end, once. Test: test/telegram-late-press.test.ts, across the two bases, committed failing first. Left: CI"
   ],
   "dependsOn": [],
   "resources": [
@@ -23,6 +24,13 @@
       "pr": 3327,
       "train": 3386,
       "commit": "c4badd3ae135ce88f611871c45c1d5b6e425fa7b"
+    },
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3400,
+      "train": 3405,
+      "commit": "3ebca6dc2671f34c7b41bea283399c03c34ac876"
     }
   ],
   "validation": [
@@ -34,15 +42,19 @@
   "effort": {
     "size": "medium",
     "estimate": "2 h agent",
-    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "basis": "2027-01-01. Left: CI",
     "reviewed": "2027-01-01",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 3327,
       "note": "the review's note that this step takes up"
+    },
+    {
+      "pr": 3400,
+      "note": "recorded"
     }
   ],
   "areas": [
