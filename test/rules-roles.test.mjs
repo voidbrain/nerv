@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { ROLES } from '../src/keeper-roles.ts';
 
 const file = JSON.parse(readFileSync(new URL('../docs/rules-enforced.json', import.meta.url), 'utf8'));
-const answers = Object.entries(file.rules);
+const answers = [...Object.entries(file.rules), ...Object.entries(file.procedures)];
 const ids = new Set(ROLES.map((r) => r.id));
 
 test('every answer that is a rule or an open step names a role the table knows', () => {
