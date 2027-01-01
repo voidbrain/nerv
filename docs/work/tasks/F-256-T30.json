@@ -17,7 +17,7 @@
   "id": "F-256-T30",
   "title": "NERV silent for an hour is seen from outside it",
   "goal": "A stopped NERV, or its stopped stall watch, never looks like a quiet day",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-256-T13. Owner 2026-12-30: \"btw i would always enforce by default\". The stall watch tells the owner when the scheduler or the keepers are late, stuck or not proven, but it runs inside NERV: with NERV down, or that watch stopped, nobody is told",
     "A look that is not in that program (another base, or a timer of the Mac) says when NERV did no round for an hour; it reads one time and starts nothing",
@@ -40,10 +40,10 @@
   "category": "code",
   "effort": {
     "size": "small",
-    "estimate": "2 h left",
-    "basis": "Estimated 2026-12-30. 2026-12-31: the look is built on a branch; the timer, the message and the three repairs are left. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 2,
+    "estimate": "0 h left",
+    "basis": "Estimated 2026-12-30. 2027-01-01: the look, the hourly timer of the Mac, the message and the three repairs are in code; the owner reinstalls the service on the Mac so the timer loads. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0,
     "baselineAgentHours": 2
   },
   "prs": [

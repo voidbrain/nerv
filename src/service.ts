@@ -17,6 +17,7 @@ import { delimiter, dirname, isAbsolute, join, posix, resolve, win32 } from 'nod
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { NODE_FLAGS } from './process-client.ts';
+import { installSilentTimer, removeSilentTimer } from './silent-timer.ts';
 import { readConfig, readToken } from './config.ts';
 import { serviceSource } from './install-source.ts';
 import { lifecycleDrained, type DrainOptions } from './update-drain.ts';
@@ -468,8 +469,12 @@ export function service(action: string, home: string): void {
       mode: 0o600,
     });
     rmSync(join(home, SERVICE_STOPPED), { force: true });
-    if (platform === 'darwin') run('launchctl', ['bootstrap', domain, path]);
-    else {
+    if (platform === 'darwin') {
+      run('launchctl', ['bootstrap', domain, path]);
+      // F-256-T30: the look from outside NERV, a timer of its own, so a stopped service is still seen.
+      const node = resolveStableNodeExecutable(lastingNode(process.execPath));
+      installSilentTimer(directory, home, root, node, domain, run);
+    } else {
       run('systemctl', ['--user', 'daemon-reload']);
       run('systemctl', ['--user', 'enable', '--now', unit]);
     }
@@ -486,6 +491,7 @@ export function service(action: string, home: string): void {
   if (platform === 'darwin') {
     if (action === 'status') run('launchctl', ['print', domain + '/' + names.label]);
     if (action === 'uninstall') run('launchctl', ['bootout', domain + '/' + names.label], true);
+    if (action === 'uninstall') removeSilentTimer(directory, domain, run);
     if (action === 'stop') {
       const target = domain + '/' + names.label;
       const { status } = spawnSync('launchctl', ['bootout', target], { stdio: 'inherit' });

@@ -83,7 +83,8 @@ export type Evidence =
         | 'pr-reviews'
         | 'research'
         | 'plans'
-        | 'new-hours';
+        | 'new-hours'
+        | 'silent-look';
     }
   | { check: string };
 

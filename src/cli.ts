@@ -21,7 +21,7 @@ import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startNightlyStore } from './nightly-store.ts';
-
+import { silentLookCommand } from './silent-look.ts';
 import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
 import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
@@ -50,7 +50,6 @@ import { clickDesktopControl } from './desktop-control.ts';
 import { desktopDriverFor } from './desktop-macos-driver.ts';
 import { appWorkflowPlanHash, parseAppWorkflowPlan, runAppWorkflow } from './app-workflow.ts';
 import { createMacAppWorkflowDriver } from './app-workflow-macos.ts';
-
 import { SeatPool } from './seat-pool.ts';
 
 import { assertRootMigrationReady, rootMigrationCommand } from './root-migration.ts';
@@ -372,7 +371,8 @@ try {
           Buffer.from(JSON.stringify(invitation)).toString('base64url'),
       );
     } else console.log(JSON.stringify(value, null, 2));
-  } else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
+  } else if (command === 'silent-look') process.exitCode = silentLookCommand(databasePath(home));
+  else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
   else if (command === 'update') await updateCommand(args, home);
   else if (command === 'service') {
     if (!(await serviceCommand(args[0] ?? '', home))) process.exitCode = 1;

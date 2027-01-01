@@ -338,6 +338,11 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       { name: 'reload', about: 'Make the running service re-read its configuration' },
       {
+        name: 'silent-look',
+        about:
+          'For a timer outside NERV: says when NERV did no round for an hour (exit 1, and a message of the Mac) and keeps its own run; starts nothing',
+      },
+      {
         name: 'update',
         args: '[--check | --release-stop FENCE | --confirm-running FENCE]',
         about: 'Update the install folder to origin/main; --check only reports',
