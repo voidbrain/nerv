@@ -22,6 +22,7 @@ import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import { dependabotHas, type RepairRead } from './repair-evidence.ts';
 import { prReviewClass } from './review-class.ts';
 import type { GhRun } from './released-prerequisites.ts';
+import { strayQuestion } from './stray-documents.ts';
 import { whyFailed } from './why-failed.ts';
 
 export interface EvidenceAsk {
@@ -218,6 +219,7 @@ export async function evidenceOf(
     if (ask.kind === 'main-ci') return await redMain(gh, ask.repo);
     if (ask.kind === 'idle-prs') return await openPr(db, gh, ask.repo, ask.subjects[0] ?? '', now);
     if (ask.kind === 'security-alerts') return await packages(gh, ask.repo, now, npm);
+    if (ask.kind === 'stray-documents') return { owner: strayQuestion(ask.subjects) };
     return { unread: `nothing is read for ${ask.kind}` };
   } catch (e) {
     return { unread: e instanceof Unread ? e.message : `GitHub did not answer: ${whyFailed(e)}` };

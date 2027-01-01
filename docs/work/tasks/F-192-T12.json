@@ -12,7 +12,8 @@
     "The plan and its card are F-193-T05's; its pieces can be coding jobs of any project, started by the queues' own code with their limits. The card names each job and covers only those: a job more is a new card; what the gate gives to the owner stays his",
     "A question only he can answer is asked once with F-173-T02 and holds only what depends on it. Without an answer nothing is assumed",
     "One message at the end, in the chat and on the phone: what came out, the proof of each job, what failed, what is left. At 90% of the subscription the order waits and says until when",
-    "Italian and English, 390 px, axe"
+    "Italian and English, 390 px, axe",
+    "Owner, 2027-01-01: a step that only a session can do (F-185-T69: \"worker\": \"session\", such as one that reads or changes several projects) is taken by Misato, not by a coding job of one project. Misato finds these steps in the order of the pinned list without being told, does them as one order with the card and limits above, and says which one is in hand. Failing test first, with two invented projects: a queue leaves the step, Misato takes it once, and a restart does not start it twice"
   ],
   "dependsOn": [
     "F-192-T11",
