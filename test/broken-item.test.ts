@@ -303,6 +303,117 @@ test('QueueSupervisor pass: a queue starts its step while the batch of another c
   }
 });
 
+const quietDeps = (store: Store, notify: (m: string) => void, extra: Record<string, unknown> = {}) => ({
+  db: store.db,
+  settings: () => ({ queues: 2 }),
+  nodes: async () => [],
+  repos: () => ['alpha'],
+  queueRunner: () => DEFAULT_QUEUE_RUNNER,
+  localModel: () => undefined,
+  language: () => 'en' as const,
+  timeZone: () => 'UTC',
+  note: () => undefined,
+  approval: () => null,
+  act: async () => undefined as never,
+  startStep: async () => assert.fail('no step starts'),
+  notify,
+  ...extra,
+});
+
+test('QueueSupervisor sayStuck: a queue whose card cannot be made does not stop the card of the queue after it', async (t) => {
+  const store = new Store(':memory:');
+  try {
+    const said: string[] = [];
+    for (const queue of [1, 2])
+      store.db
+        .prepare('INSERT INTO queue_stuck(queue, reasons, causes, since, said) VALUES(?, ?, ?, ?, NULL)')
+        .run(queue, '[{"kind":"none"}]', '["none"]', '2030-01-08T09:00:00.000Z');
+    const read = QueueStore.prototype.stuckNow as (...a: unknown[]) => unknown;
+    t.mock.method(QueueStore.prototype, 'stuckNow', function (this: QueueStore, ...a: unknown[]) {
+      if (a[0] === 1) throw new Error('the first queue cannot be read');
+      return read.apply(this, a);
+    });
+    const supervisor = new QueueSupervisor({
+      ...quietDeps(store, (m) => void said.push(m)),
+      now: () => new Date('2030-01-08T09:00:00.000Z'),
+    });
+    await supervisor.tick();
+    assert.ok(
+      said.some((m) => m.includes('Q-02')),
+      'the second queue was said',
+    );
+  } finally {
+    store.close();
+  }
+});
+
+test('QueueStore.freeze: a batch that cannot be read is named as the cause, by its queue', (t) => {
+  const store = new Store(':memory:');
+  try {
+    const queues = store.queues();
+    queues.freeze(1, ['alpha:F-001-T01']);
+    const read = QueueStore.prototype.current as (...a: unknown[]) => unknown;
+    t.mock.method(QueueStore.prototype, 'current', function (this: QueueStore, ...a: unknown[]) {
+      if (a[0] === 1) throw new Error('the first queue cannot be read');
+      return read.apply(this, a);
+    });
+    assert.throws(
+      () => queues.freeze(2, ['alpha:F-009-T01']),
+      (e: unknown) => (e as { queue?: number }).queue === 1,
+    );
+  } finally {
+    store.close();
+  }
+});
+
+for (const language of ['en', 'it'] as const)
+  test(`QueueSupervisor pass (${language}): the queues name the unreadable batch as their reason, and the owner hears after an hour and when it is over`, async (t) => {
+    const store = new Store(':memory:');
+    try {
+      const queues = store.queues();
+      const [A, B, NEXT] = ['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-002-T01'];
+      queues.freeze(1, [A!], new Date('2030-01-08T08:00:00.000Z'));
+      queues.freeze(2, [B!], new Date('2030-01-08T08:00:00.000Z'));
+      queues.progress(2, B!, { state: 'done', pr: 1 }, new Date('2030-01-08T08:30:00.000Z'));
+      let now = new Date('2030-01-08T09:00:00.000Z');
+      const said: string[] = [];
+      const supervisor = new QueueSupervisor({
+        ...quietDeps(store, (m) => void said.push(m), {
+          language: () => language,
+          sweepEvidence: () => new Map(),
+          next: async (queue: number) => {
+            const batch = queues.freeze(queue, [NEXT!], now);
+            return { frozen: true, batch, note: 'frozen' };
+          },
+        }),
+        now: () => now,
+      });
+      const read = QueueStore.prototype.current as (...a: unknown[]) => unknown;
+      const broken = t.mock.method(QueueStore.prototype, 'current', function (this: QueueStore, ...a: unknown[]) {
+        if (a[0] === 1) throw new Error('the first queue cannot be read');
+        return read.apply(this, a);
+      });
+      await supervisor.tick();
+      const named = supervisor.health()[1]!.wait ?? '';
+      assert.match(named, /Q-01/, 'the wait names the queue that cannot be read');
+      assert.doesNotMatch(named, /done/);
+      const told = () => said.filter((m) => m.includes('Q-01') && m.includes('Q-02'));
+      assert.equal(told().length, 0, 'nothing is said before the hour');
+      now = new Date(now.getTime() + 61 * 60_000);
+      await supervisor.tick();
+      assert.equal(told().length, 1, 'one message after an hour');
+      now = new Date(now.getTime() + 5 * 60_000);
+      await supervisor.tick();
+      assert.equal(told().length, 1, 'and only one while it lasts');
+      broken.mock.restore();
+      now = new Date(now.getTime() + 2 * 60 * 60_000);
+      await supervisor.tick();
+      assert.equal(told().length, 2, 'one more when it is over');
+    } finally {
+      store.close();
+    }
+  });
+
 test('MachineKeeper round: a base whose word cannot be read does not stop the bases after it, and is named', async () => {
   const store = new Store(':memory:');
   try {
