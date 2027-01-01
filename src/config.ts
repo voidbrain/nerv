@@ -76,6 +76,8 @@ export interface Config extends QueueLimits, Switches {
   codingPackages?: string[];
   /** F-128-T04: a coding route's context window per agent and model; it wins over the model's reported length. */
   codingContextWindows?: CodingContextWindows;
+  /** F-256-T49: a Claude conversation compacted more often than this is advised to start fresh (default 3). */
+  freshMaxCompactions?: number;
   /** F-213-T02: cost caps of claude-sdk jobs on the owner's Console API credit (default DEFAULT_API_CREDIT_CAPS). */
   apiCredit?: ApiCreditCaps;
   pilots?: Pilot[];
@@ -142,6 +144,7 @@ const SETTINGS: Record<keyof Config, true> = {
   ...QUEUE_LIMIT_KEYS,
   codingPackages: true,
   codingContextWindows: true,
+  freshMaxCompactions: true,
   apiCredit: true,
   pilots: true,
   tools: true,
@@ -381,6 +384,11 @@ export function readConfig(home: string): Config {
   }
   if ('codingContextWindows' in raw)
     config.codingContextWindows = validateCodingContextWindows(raw.codingContextWindows);
+  if ('freshMaxCompactions' in raw) {
+    const n = raw.freshMaxCompactions as number;
+    if (!Number.isInteger(n) || n < 0) throw new Error('Invalid freshMaxCompactions: a whole number, 0 or more.');
+    config.freshMaxCompactions = n;
+  }
   if ('apiCredit' in raw) config.apiCredit = validateApiCredit(raw.apiCredit);
   if ('brief' in raw) {
     const b = raw.brief as Record<string, unknown>;

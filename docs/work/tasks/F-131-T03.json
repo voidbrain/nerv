@@ -18,8 +18,8 @@
     "fpvbuddy:F-011-T05"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/quick-commands.ts",
+    "test/quick-commands.test.ts",
     "docs/work/records/F-131.md",
     "generated:backlog-views"
   ],

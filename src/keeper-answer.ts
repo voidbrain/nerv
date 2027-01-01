@@ -4,6 +4,7 @@
  * model, which reads the finding, the reason and the proof itself. Plain TypeScript.
  */
 import { MATTERS, type Matter } from './keeper-outcome.ts';
+import { questionRefusal } from './question-words.ts';
 
 export type Answer =
   | { outcome: 'step'; proof: string }
@@ -15,7 +16,7 @@ export const ANSWER_FORMS = [
   'outcome: step | proof: REPOSITORY:STEP-ID (an open step that covers it)',
   'outcome: declined | proof: a file (long: file:line) or full commit of main | why: one sentence',
   'outcome: nothing | proof: a file (long: file:line) or full commit of main | why: one sentence',
-  'outcome: owner | matter: money, taste or risk | question: one short question he can answer with a word',
+  'outcome: owner | matter: money, taste or risk | question: one short question he can answer with a word, without names of the code or bare numbers',
 ];
 
 const STEP = /^[a-z][a-z0-9-]*:[BF]-\d{3}-T\d{2}$/;
@@ -41,6 +42,14 @@ export function readAnswer(note: string | null): Answer | null {
   const matter = MATTERS.find((m) => m === parts.get('matter')?.toLowerCase());
   const question = parts.get('question') ?? '';
   return matter && question && question.length <= MAX_QUESTION ? { outcome, matter, question } : null;
+}
+
+/** F-256-T74: refuses a skip that does not say why, or that asks the owner what the owner cannot follow. */
+export function checkSkip(note: string | null): void {
+  if (!note?.trim()) throw new Error('a skipped step says why (--note).');
+  const answer = readAnswer(note);
+  const refusal = answer?.outcome === 'owner' ? questionRefusal(answer.question) : null;
+  if (refusal) throw new Error(refusal);
 }
 
 export interface Reader {

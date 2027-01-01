@@ -12,6 +12,7 @@ import { cloneReadings, folderReading, keeperReaders } from '../src/keeper-reade
 import { finishedFolders } from '../src/finished-folders.ts';
 import { looksAt } from '../src/keeper-duties.ts';
 import { type Reading } from '../src/keeper.ts';
+import type { WorkGraphData } from '../src/live-index.ts';
 import { gitProject, run } from './fixtures/git-project.ts';
 
 // The invented repositories are their own, also when a job runs this file with its own Git settings.
@@ -413,4 +414,47 @@ test('F-256-T12: a project the live index leaves out is still named, and unread'
   const read = await readers.look('alpha', { night: false });
   for (const kind of ['main-ci', 'copied-files', 'waits-on-done', 'finding-outcomes'] as const)
     assert.match(unread(read[kind]), /does not know this project/);
+});
+
+test('F-256-T78: the keeper reads a late look from the step graph, and a project the graph does not hold is not read', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  const at = '2030-03-10T12:00:00Z';
+  const alpha = { repo: 'alpha', harnessVersion: '3.1.0', lastAudit: null, reviews: [], readAt: at };
+  let unknown: { repo: string; reason: string }[] = [];
+  const late = { id: 'alpha:B-001-T01', repo: 'alpha', kind: 'step', state: 'available', status: 'implemented' };
+  const nodes = [
+    {
+      ...late,
+      title: 'An invented step',
+      implementedOn: '2030-03-01',
+      block: null,
+      claim: null,
+      prs: [],
+      dependsOn: [],
+    },
+  ];
+  const graph = { nodes, edges: [], problems: [] } as unknown as WorkGraphData;
+  const readers = keeperReaders({
+    index: {
+      liveIndexHealth: async () => ({ state: 'ready', projects: [alpha] }) as never,
+      liveIndexGaps: async () => ({ state: 'ready', gaps: [], notServed: [] }),
+      liveIndexGraph: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot: at, unknown, graph }),
+    },
+    folders: () => [],
+    known: () => ['alpha'],
+    clones: c.root,
+    gh: async () => '[]',
+    now: () => new Date(at),
+  });
+  const look = async () => {
+    await readers.projects();
+    return (await readers.look('alpha', { night: false }))['late-looks'];
+  };
+  const [first, ...others] = found(await look());
+  assert.equal(first?.subject, 'alpha:B-001-T01');
+  assert.match(first.what, /"An invented step"/);
+  assert.deepEqual(others, []);
+  unknown = [{ repo: 'alpha', reason: 'invented' }];
+  assert.ok(unread(await look()));
 });

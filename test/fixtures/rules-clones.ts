@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { gitCommandEnv } from '../../src/coding-job.ts';
 
 /** F-256-T14: clones as the live index keeps them (<clones>/<project>.git), each with one commit of invented files. */
-export function rulesClones() {
-  const root = mkdtempSync(join(tmpdir(), 'nerv-rules-clones-'));
+export function rulesClones(root = mkdtempSync(join(tmpdir(), 'nerv-rules-clones-'))) {
+  mkdirSync(root, { recursive: true });
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], {
       env: gitCommandEnv(),

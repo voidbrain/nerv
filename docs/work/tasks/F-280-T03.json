@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-280-T03",
+  "parent": "F-280",
+  "title": "Programs ask NERV first, and GitHub when NERV cannot answer",
+  "goal": "One command for every tool, with the fallback inside it",
+  "status": "planned",
+  "acceptance": [
+    "A local address and one small command answer: the pull request, its checks, the open ones of a project. The asker says how old the answer may be; the answer says when it was read",
+    "NERV off, slow, not installed, or without a row that is new enough: the command asks GitHub itself and says so once. The answer has the same form either way",
+    "Only this Mac may ask; no answer holds a token. Failing test first for each of the four fallbacks",
+    "The design is docs/decisions/github-database-first.md"
+  ],
+  "dependsOn": [
+    "F-280-T02"
+  ],
+  "resources": [
+    "src/github-answer.ts",
+    "src/server-routes-live-index.ts",
+    "tools/github-ask.mjs",
+    "test/github-answer.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

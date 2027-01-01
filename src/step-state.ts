@@ -2,7 +2,7 @@
  * One step state and one set of words for every page (Graph, Kanban, List, search, recap, Summary, agenda).
  * Plain TypeScript, no framework, browser-safe.
  */
-import { inProgress, liveClaim, type WorkGraphNode } from './live-index.ts';
+import { inProgress, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
 
 export type StepState = 'done' | 'progress' | 'pr' | 'verify' | 'available' | 'locked' | 'blocked';
 
@@ -36,6 +36,10 @@ const EMPTY_RUNNING: ReadonlySet<string> = new Set();
 export function toVerify(node: { state: string; status?: string }): boolean {
   return node.state !== 'done' && (node.status ?? '').toLowerCase() === 'implemented';
 }
+
+/** F-256-T78: whether a queue can look at a built step: not the owner's, not one that waits for his answer, no night run. */
+export const queueCanLook = (n: WorkGraphNode): boolean =>
+  !isOwnersStep(n) && n.block?.kind !== 'owner' && n.category !== 'night-run';
 
 /** The canonical state a page shows for a step, combining done, inProgress (running/claim/PR), toVerify, and graph state. */
 export function stepState(

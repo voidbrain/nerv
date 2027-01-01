@@ -3259,6 +3259,13 @@
       ]
     },
     {
+      "id": "session-fresh",
+      "file": "src/session-fresh.ts",
+      "names": [
+        "FreshAdvice"
+      ]
+    },
+    {
       "id": "terminal-working",
       "what": "before an update or a stop of NERV ends the terminals, the owner hears in which an agent still works, and it goes on only after his yes",
       "truth": "Written once, in src/terminal-working.ts",
@@ -4704,6 +4711,11 @@
     }
   ],
   "allow": [
+    {
+      "name": "PictureTurnHost",
+      "file": "src/picture-turn.ts",
+      "reason": "F-256-T87: what the chat and the reading of its answered questions (src/clarification-history.ts, split from src/runtime-chat.ts) need of the runtime; no thing of its own"
+    },
     {
       "name": "WeekRun",
       "file": "src/week-run.ts",

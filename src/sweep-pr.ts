@@ -5,6 +5,7 @@
  * `coding.push_pr`, approved with the owner's decision as its source. It never merges: the
  * lander role does (src/landing-duty.ts), while the PR changes the backlog only. Plain TypeScript.
  */
+import { decisionsIn } from './step-decisions.ts';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -87,6 +88,7 @@ export function closeTask(raw: string, id: string, pr: number, openPrs: Readonly
     return { left: 'its check is not an agent’s' };
   if (acceptance.some((a) => checkWordsIn(a) !== null || LEFT_TO_SEE.test(a)))
     return { left: 'it names a check a merge cannot prove' };
+  if (decisionsIn(acceptance).length) return { left: 'a decision of the owner stands only in its text' };
   const ownerKind = task.ownerKind ?? effort.ownerKind;
   if (openOwnerQuestions({ acceptance, ...(typeof ownerKind === 'string' ? { ownerKind } : {}) }).length)
     return { left: 'it asks the owner something' };
