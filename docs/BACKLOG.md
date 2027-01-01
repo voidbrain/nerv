@@ -9,12 +9,12 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 9 | 27 | 27 |
+| **This week** | 2 | 9 | 27 | 28 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 130 | 148 |
-| **Require Human 🧑** | 16 | 2 |
+| **Open** | 130 | 147 |
+| **Require Human 🧑** | 16 | 3 |
 
 ### Require Human 🧑
 
@@ -22,8 +22,8 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 |---|---|---|---|
 | **Procedures 🧑‍🔧** | **Decisions 🤔** | **Procedures 🧑‍🔧** | **Decisions 🤔** |
 | [F-130](#f-130) | [F-130](#f-130) | [B-543](#b-543) | — |
-| [F-181](#f-181) | [F-192](#f-192) | [B-099](#b-099) |  |
-| [F-011](#f-011) | [F-256](#f-256) |  |  |
+| [F-181](#f-181) | [F-192](#f-192) | [B-456](#b-456) |  |
+| [F-011](#f-011) | [F-256](#f-256) | [B-099](#b-099) |  |
 | [F-062](#f-062) | [F-120](#f-120) |  |  |
 | [F-159](#f-159) | [F-234](#f-234) |  |  |
 | [F-265](#f-265) |  |  |  |
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1112 h agent + 27.75 h owner across 805 open steps of 122 features and 113 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1109 h agent + 27.75 h owner across 804 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -260,47 +260,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-01 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
-
-</details>
-
----
-
-### <a id="b-442"></a>[🐞 B-442](#top)
-
-**Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | [B-456-T03](#b-456-t03), [B-494-T02](#b-494-t02) | 🤖 | — | — |
-
-💻 **→** Next: B-442-T01 — Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV (Ready).
-
-| | |
-|---|---|
-| **Issue** | 2026-12-17: ~/.nerv/updater-status.json on Tabgha: state refused since 2026-11-26T20:15Z, revision 40615c4af (6561 commits behind main), reasons 'Service or runtime ownership is unknown or belongs elsewhere.' and 'The definition must exactly match this profile, source and Node.' The service runs from C:\\Projects\\nerv through ~/.nerv/nerv-service.vbs (Node v24.22.2 under nvm), not a lifecycle-owned definition, so every automatic update refuses. No notice reached the owner in 3 weeks; F-087-T08's LAN print (#1839) and the F-121 slicing for the Mac are not live there, which blocks nerv:F-087-T10. |
-| **Reproduce** | ssh Tabgha, type %USERPROFILE%\\.nerv\\updater-status.json: state refused, at 2026-11-26. |
-| **Check** | Tabgha's service is lifecycle-owned (adopted or moved like the Mac's 2026-11-23 nerv service move) and updates to main on its own; a refused update on any base reaches the owner within a day with its reason (joins B-441's proactive notices); failing test first for the notice. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-442-t01"></a>B-442-T01 — Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV | — | 0 h | 3 h | Ready | — | [B-456-T03](#b-456-t03), [B-494-T02](#b-494-t02) | updates-and-reliability | [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record; [PR #3321](https://github.com/voidbrain/nerv/pull/3321) The updater job for Windows and the test of the notice's whole way |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-442.md) · [Notes](work/notes/B-442/)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-442-T01: [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record; [PR #3321](https://github.com/voidbrain/nerv/pull/3321) The updater job for Windows and the test of the notice's whole way. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-17 |
-| Verification | Pending |
-| Reviewed | 2026-12-17 |
 
 </details>
 
@@ -1166,56 +1125,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-456"></a>[🐞 B-456](#top)
-
-**printer.start on Tabgha says 'the device is not printer <serial>' for the right printer, and Misato says the job is queued**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 0.25 h owner | [B-442-T01](#b-442-t01) | — | — | ⏳ 🧑‍🔧 | — |
-
-💻 **→** Next: B-456-T03 — Owner check: a real print from Tabgha after its update (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-18, sortie S-CF2B: printer.start on Tabgha (NERV-02, Windows) failed 'The device at <printer address> is not printer <serial>: nothing was sent.' The IP and serial are right: from the Mac the printer's certificate on 8883 and 990 is CN=<serial>, issuer BBL CA, TLS 1.2, and a second 990 connection with the first one's session is not resumed. The check (src/printer-lan.ts tlsPrinterConnect) compares the peer certificate's CN with the serial in checkServerIdentity and again on secureConnect; the FTPS data connection (printer-lan.ts:348) reuses the control connection's TLS session, where a resumed session may hand back no peer certificate, so the CN reads empty. Not yet shown which of the three connections (990 control, the data port, 8883) failed on Tabgha. Misato's reply then said 'Il lavoro è già stato inviato alla stampante su NERV-02 ed è in coda' above the failure line. |
-| **Reproduce** | Ask Misato to print a part with printer.start routed to Tabgha: the result is the identity error and Misato's text says the job is queued. |
-| **Check** | printer.start names the connection (port) that failed and what CN it saw (or 'no certificate on a resumed session'); a resumed session is accepted when it resumes a session whose certificate was already checked; a test with a fake printer that resumes the data session without a certificate; Misato never says a job is queued or sent when the tool result says it failed. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="b-456-t03"></a>B-456-T03 — Owner check: a real print from Tabgha after its update | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-442-T01](#b-442-t01) | — | fpv | ⏳ 🧑‍🔧 | — |
-| 🟢 Small | **Total** | 0 h (1 of 3 steps) | 0 h (0 of 3 steps recorded) | 0.25 h owner | 2 of 3 completed | | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-456-t01"></a>B-456-T01 — Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen | — | 0 h | Completed | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: resumed FTPS data session accepted behind a checked control certificate; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 |
-| — | <a id="b-456-t02"></a>B-456-T02 — Failing test first: Misato never says a job is queued or sent when the tool result says it failed | — | 0 h | Completed | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: a failed remote result leads the reply; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-456.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-456-T01: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: resumed FTPS data session accepted behind a checked control certificate; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-456-T02: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: a failed remote result leads the reply; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-18 |
-| Verification | Pending |
-| Reviewed | 2026-12-18 |
-
-</details>
-
----
-
 ### <a id="b-483"></a>[🐞 B-483](#top)
 
 **A chat print request goes to FPVBuddy and Blueprints directly, so the second outside read is refused and no print card comes**
@@ -1321,7 +1230,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 0.25 h | [B-442-T01](#b-442-t01) | — | ⏳ | — | — |
+| 🔴 Open | 🔺 P1 | 🟢 Small | 0.25 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-494-T02 — Agent check: a slice on Tabgha leaves its checkout clean (Planned).
 
@@ -1333,10 +1242,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-494-t02"></a>B-494-T02 — Agent check: a slice on Tabgha leaves its checkout clean | — | 0 h | 0.25 h | Planned | [B-442-T01](#b-442-t01) | — | fpv | — |
-| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.25 h | 1 of 2 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-494-t02"></a>B-494-T02 — Agent check: a slice on Tabgha leaves its checkout clean | — | 0 h | 0.25 h | Planned | fpv | — |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.25 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -3923,6 +3832,56 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-31 |
 | Verification | Pending |
 | Reviewed | 2026-12-31 |
+
+</details>
+
+---
+
+### <a id="b-456"></a>[🐞 B-456](#top)
+
+**printer.start on Tabgha says 'the device is not printer <serial>' for the right printer, and Misato says the job is queued**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 0.25 h owner | — | — | — | 🧑‍🔧 | — |
+
+🧑 **→** Next: [🧑‍🔧](work/records/B-456.md) B-456-T03 — Owner check: a real print from Tabgha after its update (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-18, sortie S-CF2B: printer.start on Tabgha (NERV-02, Windows) failed 'The device at <printer address> is not printer <serial>: nothing was sent.' The IP and serial are right: from the Mac the printer's certificate on 8883 and 990 is CN=<serial>, issuer BBL CA, TLS 1.2, and a second 990 connection with the first one's session is not resumed. The check (src/printer-lan.ts tlsPrinterConnect) compares the peer certificate's CN with the serial in checkServerIdentity and again on secureConnect; the FTPS data connection (printer-lan.ts:348) reuses the control connection's TLS session, where a resumed session may hand back no peer certificate, so the CN reads empty. Not yet shown which of the three connections (990 control, the data port, 8883) failed on Tabgha. Misato's reply then said 'Il lavoro è già stato inviato alla stampante su NERV-02 ed è in coda' above the failure line. |
+| **Reproduce** | Ask Misato to print a part with printer.start routed to Tabgha: the result is the identity error and Misato's text says the job is queued. |
+| **Check** | printer.start names the connection (port) that failed and what CN it saw (or 'no certificate on a resumed session'); a resumed session is accepted when it resumes a session whose certificate was already checked; a test with a fake printer that resumes the data session without a certificate; Misato never says a job is queued or sent when the tool result says it failed. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
+|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="b-456-t03"></a>B-456-T03 — Owner check: a real print from Tabgha after its update | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | fpv | [🧑‍🔧](work/records/B-456.md) | — |
+| 🟢 Small | **Total** | 0 h (1 of 3 steps) | 0 h (0 of 3 steps recorded) | 0.25 h owner | 2 of 3 completed | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-456-t01"></a>B-456-T01 — Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen | — | 0 h | Completed | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: resumed FTPS data session accepted behind a checked control certificate; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 |
+| — | <a id="b-456-t02"></a>B-456-T02 — Failing test first: Misato never says a job is queued or sent when the tool result says it failed | — | 0 h | Completed | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: a failed remote result leads the reply; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-456.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-456-T01: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: resumed FTPS data session accepted behind a checked control certificate; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-456-T02: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: a failed remote result leads the reply; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
