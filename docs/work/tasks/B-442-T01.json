@@ -49,6 +49,10 @@
     {
       "pr": 3321,
       "note": "The updater job for Windows and the test of the notice's whole way"
+    },
+    {
+      "pr": 3369,
+      "note": "closes the step"
     }
   ],
   "areas": [
