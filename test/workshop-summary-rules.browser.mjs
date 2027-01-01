@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { limitReading, pullRequestLimits } from '../src/fixed-limits.ts';
 import { DUTIES, looksAt, ROLES } from '../src/keeper-duties.ts';
 import { KeeperStore } from '../src/keeper.ts';
 import { ruleId } from '../tools/check-rules.mjs';
@@ -42,8 +43,12 @@ for (const [language, words] of /** @type {const} */ ([
       open: 'Open: 1',
       uncounted: 'Procedures not counted',
       unread: 'Not read',
-      keeper: ['Keeper found: 1', 'Keeper has not read all', 'test coverage is measured'],
-      finding: ['A built step waits for its look since 1 Dec: "Mend the invented lamp".', '28 Dec'],
+      keeper: ['Keeper found: 2', 'Keeper has not read all', 'test coverage is measured'],
+      finding: [
+        'A built step waits for its look since 1 Dec: "Mend the invented lamp".',
+        '28 Dec',
+        'is at 8 of 10. When it is reached, the queues take no new step',
+      ],
       procedures: 'Not counted yet',
       ci: 'Green, ',
       age: '5 min ago',
@@ -93,8 +98,12 @@ for (const [language, words] of /** @type {const} */ ([
       open: 'Aperte: 1',
       uncounted: 'Procedure non contate',
       unread: 'Non letto',
-      keeper: ['Il custode ha trovato: 1', 'Il custode non ha letto tutto', 'la copertura dei test è misurata'],
-      finding: ['Un passo costruito aspetta di essere guardato dal 1 dic: "Mend the invented lamp".', '28 dic'],
+      keeper: ['Il custode ha trovato: 2', 'Il custode non ha letto tutto', 'la copertura dei test è misurata'],
+      finding: [
+        'Un passo costruito aspetta di essere guardato dal 1 dic: "Mend the invented lamp".',
+        '28 dic',
+        'è a 8 su 10. Quando è raggiunto, le code non prendono altri passi',
+      ],
       procedures: 'Non ancora contate',
       ci: 'Verde, ',
       age: '5 min fa',
@@ -244,7 +253,8 @@ for (const [language, words] of /** @type {const} */ ([
       },
       duties: Object.fromEntries(DUTIES.filter((d) => d.look).map((d) => [d.id, ago(5)])),
     };
-    // The keeper found a late look in Beta, and could not read one thing there; the others are as they should be.
+    // The keeper found a late look and a limit that is near (F-256-T73) in Beta, and could not read one thing there; the
+    // others are as they should be.
     const keepers = new KeeperStore(store.db);
     const keep = (/** @type {string} */ project, /** @type {object} */ other = {}) =>
       keepers.keep(
@@ -264,6 +274,7 @@ for (const [language, words] of /** @type {const} */ ([
           },
         ],
       },
+      'limits-near': limitReading(pullRequestLimits(), { open: 8 }),
       coverage: { unread: 'invented' },
     });
     Object.assign(store, { roleTimes: async () => roleTimes, laneDb: () => store.db });
