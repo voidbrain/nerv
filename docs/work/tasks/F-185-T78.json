@@ -33,7 +33,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3376,
+      "note": "opened by NERV from coding/f-185-t78-4570d30b"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
