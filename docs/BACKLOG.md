@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1102.75 h agent + 27.75 h owner across 803 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1102.25 h agent + 27.75 h owner across 803 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -8630,7 +8630,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-537-T03 — What the local answer still writes: its sortie and notes, older cards, cooking timers (Planned).
 
@@ -8645,8 +8645,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-537-t03"></a>B-537-T03 — What the local answer still writes: its sortie and notes, older cards, cooking timers | — | 0 h | 1.5 h | Planned | security | [PR #2412](https://github.com/voidbrain/nerv/pull/2412) recorded |
-| 🟢 Small | <a id="b-537-t04"></a>B-537-T04 — Background work with no role check: brief, watch, alerts, night run, queues, landings | 1.5 h | 0 h | 0.5 h | Planned | security | [PR #3180](https://github.com/voidbrain/nerv/pull/3180) opened by NERV from coding/b-537-t04-86622394; [PR #3193](https://github.com/voidbrain/nerv/pull/3193) built in part |
-| 🟡 Medium | **Total** | 3 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 2 h | 2 of 4 completed | | |
+| 🟢 Small | <a id="b-537-t04"></a>B-537-T04 — Background work with no role check: brief, watch, alerts, night run, queues, landings | 1.5 h | 0 h | 0 h | Implemented; verification pending | security | [PR #3180](https://github.com/voidbrain/nerv/pull/3180) opened by NERV from coding/b-537-t04-86622394; [PR #3193](https://github.com/voidbrain/nerv/pull/3193) built in part; [PR #3389](https://github.com/voidbrain/nerv/pull/3389) opened by NERV from coding/b-537-t04-854b9f5a |
+| 🟡 Medium | **Total** | 3 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 1.5 h | 2 of 4 completed | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -8660,11 +8660,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/B-537.md)
+[Full notes & evidence](work/records/B-537.md) · [Notes](work/notes/B-537/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-537-T01: [PR #2393](https://github.com/voidbrain/nerv/pull/2393) recorded; [PR #2396](https://github.com/voidbrain/nerv/pull/2396) draft: failing test and fix; [PR #3127](https://github.com/voidbrain/nerv/pull/3127) closed · B-537-T02: [PR #2396](https://github.com/voidbrain/nerv/pull/2396) draft: failing test and fix; [PR #3127](https://github.com/voidbrain/nerv/pull/3127) closed · B-537-T03: [PR #2412](https://github.com/voidbrain/nerv/pull/2412) recorded · B-537-T04: [PR #3180](https://github.com/voidbrain/nerv/pull/3180) opened by NERV from coding/b-537-t04-86622394; [PR #3193](https://github.com/voidbrain/nerv/pull/3193) built in part. — |
+| PR / evidence | Steps: B-537-T01: [PR #2393](https://github.com/voidbrain/nerv/pull/2393) recorded; [PR #2396](https://github.com/voidbrain/nerv/pull/2396) draft: failing test and fix; [PR #3127](https://github.com/voidbrain/nerv/pull/3127) closed · B-537-T02: [PR #2396](https://github.com/voidbrain/nerv/pull/2396) draft: failing test and fix; [PR #3127](https://github.com/voidbrain/nerv/pull/3127) closed · B-537-T03: [PR #2412](https://github.com/voidbrain/nerv/pull/2412) recorded · B-537-T04: [PR #3180](https://github.com/voidbrain/nerv/pull/3180) opened by NERV from coding/b-537-t04-86622394; [PR #3193](https://github.com/voidbrain/nerv/pull/3193) built in part; [PR #3389](https://github.com/voidbrain/nerv/pull/3389) opened by NERV from coding/b-537-t04-854b9f5a. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
