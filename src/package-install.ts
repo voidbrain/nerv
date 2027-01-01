@@ -15,6 +15,7 @@ import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
 import { commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
+import { broughtBy, sameBrought, type Brought } from './package-brings.ts';
 import { lockEntries, VERSION, type GateVerdict, type PackageRequest } from './package-request.ts';
 import { branchBytes, branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade } from './package-upgrade.ts';
 
@@ -34,10 +35,18 @@ import { branchBytes, branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade
 export const PUBLIC_REGISTRY = 'https://registry.npmjs.org';
 
 export type InstallOutcome =
-  /** `integrity` (B-651-T01): the checksum a look found for the named package. */
-  | { ok: true; commit: string; integrity?: string }
+  /** What a look found: the named package's checksum (B-651-T01) and what comes along with it (B-651-T06). */
+  | { ok: true; commit: string; integrity?: string; brings?: Brought[] }
   /** `again` (B-640-T01): the package is not what stopped it, so asking the job again can help; `upgrade`: the owner is asked for one. */
-  | { ok: false; why: string; owner?: string[]; again?: true; upgrade?: Upgrade; integrity?: string | undefined };
+  | {
+      ok: false;
+      why: string;
+      owner?: string[];
+      again?: true;
+      upgrade?: Upgrade;
+      integrity?: string | undefined;
+      brings?: Brought[] | undefined;
+    };
 
 export interface InstallInput {
   repoPath: string;
@@ -52,6 +61,8 @@ export interface InstallInput {
   gate: (pkg: { name: string; version: string; integrity?: string }) => GateVerdict;
   /** B-651-T01: the checksum the look before the card found, which the install must find too; absent without a card. */
   integrity?: string | undefined;
+  /** B-651-T06: what the card said comes along, which the install must find too, no more and no less; absent without a card. */
+  brings?: Brought[] | undefined;
   /** NERV's data folder, which no job may write: npm's folder is made in it, and without it nothing is installed. */
   dataDir: string | undefined;
   signal?: AbortSignal;
@@ -161,7 +172,7 @@ function foreignSpec(pkg: Record<string, unknown>, landed?: Record<string, unkno
 }
 
 /** What a coding job's request, look or install, is made of. */
-export interface PackageAsk extends Pick<InstallInput, 'gate' | 'integrity' | 'dataDir'> {
+export interface PackageAsk extends Pick<InstallInput, 'gate' | 'integrity' | 'brings' | 'dataDir'> {
   repo: { localPath: string; defaultBranch: string };
   res: { worktreePath: string; branch: string };
   pkg: PackageRequest;
@@ -200,8 +211,8 @@ export async function lookBeforeCard(
 }
 
 /**
- * A yes covers the named package at that version and nothing it brings: when the install asks for others, a card would
- * end in a refusal after the yes (B-651-T06 is to name them on it), so the job gets the reason and nobody is asked.
+ * A yes covers the named package and what the card says it brings. When the job's own branch locks others that nobody
+ * approved, a card would end in a refusal after the yes, so the job gets the reason and nobody is asked.
  */
 export function withinCard(out: InstallOutcome, { name, version }: PackageRequest): InstallOutcome {
   const id = `${name}@${version}`;
@@ -416,14 +427,18 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     )
       return { ok: false, why: 'package.json changed beyond the named package' };
 
-    const old = lockEntries(before['package-lock.json']!);
-    const now = lockEntries(after['package-lock.json']!);
-    const moved = upgrade ? `node_modules/${req.name}` : undefined;
-    if (moved && (now.get(moved)?.name !== req.name || now.get(moved)?.version !== req.version))
-      return { ok: false, why: `npm did not lock ${id}` };
-    for (const [path, e] of old)
-      if (path !== moved && !isDeepStrictEqual(now.get(path)?.raw, e.raw))
-        return { ok: false, why: `the lockfile changed beyond the named package: ${path}` };
+    const named = lockEntries(after['package-lock.json']!).get(`node_modules/${req.name}`);
+    if (named?.name !== req.name || named.version !== req.version) return { ok: false, why: `npm did not lock ${id}` };
+    const brought = broughtBy(
+      req.name,
+      {
+        start: landed?.start['package-lock.json'] ?? '',
+        branch: before['package-lock.json']!,
+        now: after['package-lock.json']!,
+      },
+      (p) => input.gate(p).decision === 'pre-approved',
+    );
+    if ('why' in brought) return { ok: false, why: brought.why };
     const oldRoot = JSON.parse(before['package-lock.json']!).packages?.[''] ?? {};
     const newRoot = JSON.parse(after['package-lock.json']!).packages?.[''] ?? {};
     if (!isDeepStrictEqual(withoutDep(newRoot, req.name), withoutDep(oldRoot, req.name)))
@@ -433,10 +448,23 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     for (const p of Object.keys(oldLock))
       if (p !== '' && !p.includes('node_modules/') && !isDeepStrictEqual(newLockPackages[p], oldLock[p]))
         return { ok: false, why: `the lockfile changed beyond the named package: workspace ${p}` };
-    const named = now.get(`node_modules/${req.name}`);
-    if (named?.name !== req.name || named.version !== req.version) return { ok: false, why: `npm did not lock ${id}` };
-    const newLock = checkLock(after['package-lock.json']!, base, registry, input.gate);
+    if (input.brings && !sameBrought(brought, input.brings))
+      return { ok: false, why: `what comes along with ${id} is no longer what the card said` };
+    // A look gathers them for the card, and the yes covers what the card said; what the gate refuses stays refused.
+    const onCard = input.dryRun ? brought : (input.brings ?? []);
+    const newLock = checkLock(after['package-lock.json']!, base, registry, (p) => {
+      const verdict = input.gate(p);
+      const { name, version, integrity } = p;
+      return verdict.decision === 'owner' &&
+        onCard.some((b) => b.name === name && b.version === version && b.integrity === integrity)
+        ? { decision: 'pre-approved', why: `${name}@${version} is on the card` }
+        : verdict;
+    });
     if (newLock) return { ok: false, ...newLock };
+    // One in use here moves only with a card that says so, also when another repository uses the new version.
+    const moves = brought.filter((b) => b.from !== undefined).map((b) => `${b.name}@${b.version}`);
+    if (moves.length && !input.dryRun && !input.brings)
+      return { ok: false, why: `needs your approval: it changes ${moves.join(', ')}`, owner: moves };
     if (input.integrity !== undefined && named.integrity !== input.integrity)
       return { ok: false, why: `${id} has another checksum now than when the card was made` };
 
@@ -448,7 +476,12 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       } catch (e) {
         return { ok: false, why: `npm could not fetch what the project already uses: ${stderr(e)}` };
       }
-      return { ok: true, commit: '', ...(named.integrity ? { integrity: named.integrity } : {}) };
+      return {
+        ok: true,
+        commit: '',
+        ...(named.integrity ? { integrity: named.integrity } : {}),
+        ...(brought.length ? { brings: brought } : {}),
+      };
     }
     // Tarballs into the cache, each checked against its lockfile integrity; scripts stay off.
     try {

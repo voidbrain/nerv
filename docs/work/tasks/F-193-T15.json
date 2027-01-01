@@ -2,6 +2,22 @@
   "version": 1,
   "parent": "F-193",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3361,
+      "train": 3371,
+      "commit": "3e5851ba3077e37b1c4ef0b9a69c2c3d5254256e"
+    },
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3381,
+      "train": 3383,
+      "commit": "c4eac62f9ea8589f3a5067d8f9d0bc57d2dd88b4"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -17,7 +33,7 @@
   "id": "F-193-T15",
   "title": "One list of coding pilots with program, model, effort and rights, in the settings",
   "goal": "A pilot is chosen from one list",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-29: \"more coding pilots with different rights (and models? local / claude) so they are picked in coding page and everywhere for coding?\" Plan: docs/design/F-193-coding-pilots.md",
     "Six pilots to start with (Scout, Fixer, Builder, Interface, Architect, Reviewer), each to be changed in the settings; one bad entry is refused with its reason and the others stay",
@@ -35,9 +51,9 @@
   "effort": {
     "size": "medium",
     "estimate": "2.5 h agent",
-    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement.",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement. Closed 2027-01-01. No actual: no time was measured for this step.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.5,
+    "agentHours": 0,
     "baselineAgentHours": 5,
     "estimateAgentHours": 2.5
   },
@@ -45,6 +61,18 @@
     {
       "pr": 3028,
       "note": "step planned"
+    },
+    {
+      "pr": 3298,
+      "note": "opened by NERV from coding/f-193-t15-f37e7ee3"
+    },
+    {
+      "pr": 3361,
+      "note": "taken out of #3308"
+    },
+    {
+      "pr": 3381,
+      "note": "opened by NERV from coding/f-193-t15-8098683d"
     }
   ]
 }

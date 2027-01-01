@@ -221,3 +221,26 @@ export class ShippedReader {
     return read;
   }
 }
+
+/** What a freeze could not read of GitHub, in words for its note; `openPrs`: the steps an open PR names. */
+export function unreadNotes(
+  ready: readonly string[],
+  openPrs: ReadonlyMap<string, number>,
+  unread: readonly UnreadWork[],
+  open: { sources: readonly ShippedWork[]; unread: readonly UnreadWork[] },
+): string[] {
+  const cutFiles = new Set(
+    ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
+  );
+  return [
+    ...[...cutFiles].map(
+      (pr) => ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
+    ),
+    ...unread.map((u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`),
+    ...open.unread.map((u) =>
+      u.cut
+        ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
+        : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
+    ),
+  ];
+}

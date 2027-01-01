@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-651-T14",
+  "parent": "B-651",
+  "title": "A yes installs what the card was made from",
+  "goal": "A yes installs what the card was made from",
+  "status": "planned",
+  "acceptance": [
+    "A package published between the card and the yes does not make the install stop: the lockfile the look made is kept and installed after every check is repeated; and what npm ci would refuse in it is found before the card"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}
