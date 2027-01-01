@@ -27,6 +27,7 @@ export interface PeerHandlersDeps<TChat extends object, TSortie, TEvent> {
   /** B-651-T02: a decision that takes longer than the main base waits: whether its card is open, and where its end goes. */
   late?: {
     open(approvalId: string): Promise<boolean>;
+    /** To the main base, or to the inbox here when the main base is gone by then. */
     tell(text: string): Promise<unknown>;
     language?(): Lang;
     /** Tests. */

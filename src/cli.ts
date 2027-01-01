@@ -1273,7 +1273,6 @@ try {
               kept: (ids) => runtime.keptHere(ids),
               late: {
                 open: async (id) => (await runtime.pendingApprovalIds([id])).includes(id),
-                // The main base may be gone by then: the inbox here takes it.
                 tell: async (text) =>
                   (await kaji?.relay({ text, cards: [], urgent: true })) ||
                   runtime.notice(text, { level: 'important' }),
