@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-280",
+  "kind": "feature",
+  "title": "GitHub: the database first, one reader, and a fallback for shared work",
+  "priority": "P1",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}

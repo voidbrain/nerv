@@ -5,7 +5,7 @@
  * Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
  */
 import type { AtWork } from './at-work.ts';
-import type { RepairDay } from './repair-day.ts';
+import type { LookDay, RepairDay } from './repair-day.ts';
 import type { PrWait } from './queues.ts';
 import type { DateLanguage } from './dates.ts';
 
@@ -22,8 +22,8 @@ export const ADD_ONLY_FILES: readonly string[] = ['web/src/i18n.ts', 'docs/BACKL
 export type JobWait =
   /** F-256-T13: a keeper's repair waits for who has its pull request, or works in its project (src/at-work.ts). */
   | { cause: 'at-work'; repo: string; by: AtWork }
-  /** F-256-T13: the repairs of the last 24 hours reached their limit. */
-  | { cause: 'repair-day'; repo: string; day: RepairDay }
+  /** F-256-T13: the repairs of the last 24 hours reached their limit, or only the late looks among them (F-256-T78). */
+  | { cause: 'repair-day'; repo: string; day: RepairDay; looks?: LookDay }
   /** F-256-T13: the repairs are switched off, or the keepers' look is paused. */
   | { cause: 'repair-off'; repo: string }
   /** F-256-T13: somebody has what the repair is for in hand, or it waits for the owner. */
@@ -130,6 +130,8 @@ const TEXT = {
     },
     day: (d: RepairDay) =>
       `waits for the next day: ${d.ran} of at most ${d.limit} repairs and ${millions(d.tokens, 'en')} of at most ${millions(d.tokenLimit, 'en')} million tokens in 24 hours`,
+    looks: (d: LookDay) =>
+      `waits for the next day: ${d.ran} of at most ${d.limit} late looks at built steps in 24 hours`,
     off: 'the repairs are switched off',
     held: 'somebody has it in hand, or it waits for the owner',
     busy: (repo: string) => `repository ${repo} busy`,
@@ -150,6 +152,8 @@ const TEXT = {
     },
     day: (d: RepairDay) =>
       `aspetta il giorno dopo: ${d.ran} riparazioni su al massimo ${d.limit} e ${millions(d.tokens, 'it')} milioni di token su al massimo ${millions(d.tokenLimit, 'it')} in 24 ore`,
+    looks: (d: LookDay) =>
+      `aspetta il giorno dopo: ${d.ran} controlli in ritardo di passi costruiti su al massimo ${d.limit} in 24 ore`,
     off: 'le riparazioni sono spente',
     held: 'qualcuno ci sta lavorando, o aspetta il proprietario',
     busy: (repo: string) => `repository ${repo} occupato`,
@@ -168,7 +172,7 @@ export function jobWaitText(w: JobWait, language: DateLanguage): string {
   const t = TEXT[language];
   if (w.cause === 'git-settings') return t.settings(w.repo);
   if (w.cause === 'at-work') return t.by(w.by);
-  if (w.cause === 'repair-day') return t.day(w.day);
+  if (w.cause === 'repair-day') return w.looks ? t.looks(w.looks) : t.day(w.day);
   if (w.cause === 'repair-off') return t.off;
   if (w.cause === 'repair-held') return t.held;
   if (w.cause === 'jobs-all') return t.all(w.limit);

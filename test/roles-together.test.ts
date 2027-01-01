@@ -201,6 +201,7 @@ test('coding jobs, repairs and reviews share five places, and the page can say w
     reviews: 2,
     reviewLimit: 2,
     day: { ran: 2, limit: 12, tokens: 8_000_000, tokenLimit: 40_000_000, full: false, next: null },
+    looks: { ran: 0, limit: 2 },
   });
   assert.throws(
     () =>

@@ -13,6 +13,7 @@ export const TELL_FROM_MINUTES = 9 * 60;
 const QUESTIONS = 3;
 const LINES = 4;
 const ID = /(?<![\w-])(?:[a-z][a-z0-9-]*:)?[BFK]-\d{3,}(?:-T\d{2,})?(?![\w-])/g;
+const AFTER_TITLE = new RegExp(`" \\(${ID.source}\\)`, 'g');
 
 const WORDS = {
   en: {
@@ -25,7 +26,7 @@ const WORDS = {
     yours: 'For you to decide',
     more: 'and {n} more',
     repository: 'Repositories on no project list: {names}. Add them, or leave them?',
-    setting: 'Settings that belong to no project: {names}. Move them into one, or keep them?',
+    setting: 'Settings of no project that nobody looks at: {names}. Who looks at them, and how often?',
     matter: { money: 'money', taste: 'taste', risk: 'risk' } satisfies Record<Matter, string>,
   },
   it: {
@@ -38,10 +39,22 @@ const WORDS = {
     yours: 'Da decidere tu',
     more: 'e altri {n}',
     repository: 'Repository in nessun elenco di progetti: {names}. Aggiungerli o lasciarli?',
-    setting: 'Impostazioni che non sono di nessun progetto: {names}. Spostarle in uno o tenerle?',
+    setting: 'Impostazioni di nessun progetto che nessuno guarda: {names}. Chi le guarda, e ogni quanto?',
     matter: { money: 'soldi', taste: 'gusto', risk: 'rischio' } satisfies Record<Matter, string>,
   },
 } as const;
+
+/** A day of its own, not one in the name of a file. */
+const DAY = /(?<![\w/.-])\d{4}-\d{2}-\d{2}(?![\w/-]|\.\w)/g;
+/**
+ * What was found is kept in English, with days as the machine writes them and with the IDs of the backlog, which say
+ * nothing to him: the one after a title goes, the others are "a step".
+ */
+export const plainFinding = (text: string, language: 'en' | 'it'): string =>
+  inLanguage(text, language)
+    .replace(AFTER_TITLE, '"')
+    .replace(ID, WORDS[language].step)
+    .replace(DAY, (day) => formatDate(day, language).short);
 
 export interface DayMessage {
   text: string;
@@ -57,8 +70,7 @@ export function dayMessage(
   language: 'en' | 'it',
 ): DayMessage | null {
   const w = WORDS[language];
-  // What was found is kept in English, with the IDs of the backlog, which say nothing to him.
-  const plain = (text: string) => inLanguage(text, language).replace(ID, w.step);
+  const plain = (text: string) => plainFinding(text, language);
   const short = (text: string) => {
     const t = plain(text);
     return t.length > 140 ? `${t.slice(0, 139).trimEnd()}…` : t;

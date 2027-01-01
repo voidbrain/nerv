@@ -528,3 +528,25 @@ test('F-267-T03: a read that was late just before NERV stopped waits for the upd
   await session.signIn(TOKEN);
   assert.deepEqual(await session.request('agenda'), { ok: true });
 });
+
+test('B-661: the time beside a step counts from its start, not from the updater’s last sign of life', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2030-01-01T00:00:00.000Z') });
+  const home = mkdtempSync(join(tmpdir(), 'nerv-b661-'));
+  const time = () =>
+    updateBanner({ status: readUpdaterStatus(home), offSince: null, offer: false }, Date.now(), 'en')?.time;
+  try {
+    markUpdaterRunning(home, RUN);
+    markUpdaterStep(home, 'Waiting for the lander');
+    // A wait says the same step again at each look, so that Health does not take it for silent.
+    for (let look = 0; look < 80; look++) {
+      t.mock.timers.setTime(Date.now() + 15_000);
+      markUpdaterStep(home, 'Waiting for the lander');
+    }
+    assert.equal(readUpdaterStatus(home)?.state, 'running', 'still heard of after 20 minutes');
+    assert.equal(time(), '20:00');
+    markUpdaterStep(home, UPDATE_STEPS.en.stop);
+    assert.equal(time(), '0:00', 'a new step counts from its own start');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

@@ -5,6 +5,7 @@
  */
 import { explained, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import { execFile } from 'node:child_process';
+import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import type { AppRow } from './app-row.ts';
 import type { AppRunner } from './apps-launchd.ts';
@@ -14,6 +15,7 @@ import { inClone, REPOSITORY } from './keeper-clones.ts';
 import { heldAt, runningService, SERVICES } from './keeper-service.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { remoteGitText } from './remote-git.ts';
+import { lostKept, readKept } from './restart-kept.ts';
 import { newestPassed, RUNS_READ } from './update-green.ts';
 import { QUEUE_LACKS, type Before, type QueueLack, type Unit } from './updater-role.ts';
 
@@ -208,6 +210,70 @@ export async function lacking(get: Get): Promise<{ every: QueueLack | null; work
   const every = QUEUE_LACKS.find((lack) => counted.length > 0 && counted.every((q) => q.causes.includes(lack)));
   return { every: every ?? null, works: queues.some((q) => q.state === 'working') };
 }
+
+const words = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\.$/, '');
+
+/** One heard of later than this before an update was there when it came. */
+const THERE_MS = 10 * 60_000;
+
+/** The other bases that are on: each with whether it says that all works there. */
+async function readBases(get: Get) {
+  const list = (await get('/api/bases')) as {
+    baseId: string;
+    status: string;
+    self: boolean;
+    online: boolean;
+    lastSeen?: string | null;
+    health: { state: string; reasons: string[] } | null;
+  }[];
+  return list.filter((b) => b.status === 'enrolled' && !b.self);
+}
+
+/**
+ * F-256-T72: what an update of NERV can break beside its own pages: the other bases, and what was open here. The version
+ * before mends neither, so it is said and nothing goes back.
+ */
+export const besideNerv = (get: Get, db: DatabaseSync) => ({
+  async now(): Promise<Pick<Before, 'bases' | 'kept' | 'unread'>> {
+    const now: Pick<Before, 'bases' | 'kept'> = {};
+    const unread: string[] = [];
+    try {
+      const on = (await readBases(get)).filter((b) => b.online);
+      now.bases = Object.fromEntries(on.map((b) => [b.baseId, b.health?.state !== 'degraded']));
+    } catch (e) {
+      unread.push(`The other bases were not read before the update: ${words(e)}.`);
+    }
+    try {
+      now.kept = readKept(db);
+    } catch (e) {
+      unread.push(`What was open was not read before the update: ${words(e)}.`);
+    }
+    return { ...now, ...(unread.length ? { unread } : {}) };
+  },
+  async also(before: Before, began: string): Promise<string[]> {
+    const wrong = [...(before.unread ?? [])];
+    try {
+      wrong.push(...lostKept(before.kept ?? {}, db));
+    } catch (e) {
+      wrong.push(`What is open cannot be read: ${words(e)}.`);
+    }
+    try {
+      // One that the owner took out meanwhile is not in the list.
+      for (const { baseId, online, lastSeen, health } of await readBases(get)) {
+        const well = before.bases?.[baseId];
+        if (well === undefined) continue;
+        // The reading before is up to an hour old: one that fell asleep since then was away already.
+        const away = !!lastSeen && Date.parse(began) - Date.parse(lastSeen) > THERE_MS;
+        if (!online) wrong.push(...(away ? [] : [`${baseId} did not come back after the update.`]));
+        else if (well && health?.state === 'degraded')
+          wrong.push(`${baseId} works worse since the update: ${health.reasons.join(', ')}.`);
+      }
+    } catch (e) {
+      wrong.push(`The other bases cannot be read: ${words(e)}.`);
+    }
+    return wrong;
+  },
+});
 
 /** What does not work any more after an update; an empty list: all does. */
 export async function lookAfter(get: Get, before: Before): Promise<string[]> {

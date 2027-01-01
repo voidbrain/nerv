@@ -35,10 +35,6 @@ export type QueueStatus = QueueWhy & {
   state: QueueState;
   /** F-164-T93: the owner's Pause or Stop, or null while it runs. */
   control: QueueControl | null;
-  /** B-441-T04: NERV's own pause while every open step waits on other work (src/queue-hold.ts), or null. */
-  held: string | null;
-  /** B-441-T04, review of #1907: NERV's hold has lasted past QUEUE_HOLD_STUCK_MS: the queue is stuck. */
-  heldStuck?: boolean;
   /** B-505-T02: the queue is above the count: its running job finishes and nothing new starts. */
   drains?: boolean;
   batch: number | null;

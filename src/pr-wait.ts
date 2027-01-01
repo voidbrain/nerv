@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readConfig } from './config.ts';
 import type { StoreApi } from './runtime.ts';
 
@@ -22,6 +22,15 @@ export function isOwnMachine(req: IncomingMessage): boolean {
     LOCAL_HOSTS.has(host) &&
     !FORWARDED.some((h) => req.headers[h] !== undefined)
   );
+}
+
+/**
+ * B-653: a landing's two questions are answered after minutes, and the server closes a connection silent for 15 seconds:
+ * every lander then read GitHub each minute instead. This is more than the longest wait below, 600 seconds.
+ */
+export function answersLate(req: IncomingMessage, res: ServerResponse): void {
+  req.setTimeout(605_000);
+  res.once('finish', () => req.socket.setTimeout(15_000));
 }
 
 function valid(b: Record<string, unknown>): b is { repo: string; prs: number[]; timeoutSeconds: number } {

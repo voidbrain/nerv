@@ -18,6 +18,7 @@ import type { ForecastSettings } from './forecast.ts';
 import type { LiveIndexGraphView } from './live-index.ts';
 import { wentOn, type CodingJobSummary } from './coding-job-output.ts';
 import { gitCommandEnv } from './coding-job.ts';
+import { githubLimit, refusedForLimit } from './github-limit.ts';
 import { parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
 import {
   isDue,
@@ -32,6 +33,7 @@ import {
   type StallScan,
   type StallsView,
 } from './stall-notices.ts';
+import { whyFailed } from './why-failed.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
 import type { QueueHealth } from './queue-idle.ts';
 
@@ -420,20 +422,45 @@ export interface StallSources {
   /** The repositories in the owner's coding allowlist. */
   allowlist: () => string[];
   green?: (repo: string) => Promise<number[]>;
+  /** B-653: whether GitHub's hourly limit has room for this look (`githubLimit` when `green` is not given). */
+  spare?: () => Promise<boolean>;
   lockDir?: string;
   alive?: (pid: number) => boolean;
+  /** F-256-T55: a reading that fails is said here, by its name (the error output when none is given). */
+  log?: (line: string) => void;
 }
 
 /** Everything one scan reads; a source that fails is unread (its notices stay), never an empty answer. */
 export async function readStallInput(s: StallSources, now: Date, timeZone: string): Promise<StallInput> {
-  const graph = await s.graph().catch(() => null);
-  const jobs = await s.jobs().catch(() => null);
+  // F-256-T55: an unread source is named, so a silent gap is never a mystery.
+  const unread = (what: string) => (e: unknown) => {
+    (s.log ?? console.error)(`Stall watch: could not read ${what}: ${whyFailed(e)}`);
+    return null;
+  };
+  const graph = await s.graph().catch(unread('the graph'));
+  const jobs = await s.jobs().catch(unread('the jobs'));
   const ready = graph?.state === 'ready' ? graph.graph : null;
   // Green PRs are read in the solution's repositories the owner lets NERV code in.
   const allowed = s.allowlist();
   const repos = ready ? ready.repos.map((r) => r.id).filter((r) => allowed.includes(r)) : [];
   const green = new Map<string, number[] | null>();
-  for (const repo of repos) green.set(repo, await (s.green ?? ((r: string) => greenPrs(r)))(repo).catch(() => null));
+  const readGreen = s.green ?? greenPrs;
+  // B-653: a background look; while the limit is short, or once it is refused, the rest stays unread.
+  let room = await (s.spare ?? (s.green ? async () => true : () => githubLimit.spare()))();
+  if (!room && repos.length) unread('the green pull requests')("GitHub's hourly limit is nearly used up");
+  for (const repo of repos)
+    green.set(
+      repo,
+      room
+        ? await readGreen(repo).catch((e) => {
+            if (refusedForLimit(e)) {
+              githubLimit.refuse();
+              room = false;
+            }
+            return unread(`the green pull requests of ${repo}`)(e);
+          })
+        : null,
+    );
   const dir = s.lockDir ?? landerLockDir();
   const landers = new Set(repos.filter((r) => landerHeld(r, dir, s.alive ?? processAlive)));
   try {
@@ -457,8 +484,8 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
   } catch {
     // No landings table yet.
   }
-  const health = await s.health().catch(() => null);
-  const roles = (await s.roles?.().catch(() => null)) ?? (s.roles ? null : undefined);
+  const health = await s.health().catch(unread('the health of the projects'));
+  const roles = (await s.roles?.().catch(unread('the last runs of the roles'))) ?? (s.roles ? null : undefined);
   return {
     now,
     timeZone,

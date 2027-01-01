@@ -22,7 +22,8 @@
     "Found by a fresh reader of the joined roles, 2026-12-30: when every queue has the same of not set up, signed out, or GitHub not read after an update, nobody is told",
     "One message names the cause and what the owner does about it; it is not said again while it lasts, and the version stays",
     "Failing test first, with every queue on one cause, with one queue apart, and with the cause gone and back",
-    "2026-12-31, built test first on coding/f-256-t35-fcecb1d9 (PR #3114 had only planned it): the look after an update tells one important message for the cause that every queue has, and keeps it until a queue works again. A queue that is paused, stopped, above the number or without a batch does not count. A signed-out agent is a cause of its own now (src/queue-idle.ts), before it was one with limits and timeouts. Proven by test/updater-lacks.test.ts for each of the three causes. The message each queue already sends when its own run fails is unchanged. Nothing is left to check."
+    "2026-12-31, built test first on coding/f-256-t35-fcecb1d9 (PR #3114 had only planned it): the look after an update tells one important message for the cause that every queue has, and keeps it until a queue works again. A queue that is paused, stopped, above the number or without a batch does not count. A signed-out agent is a cause of its own now (src/queue-idle.ts), before it was one with limits and timeouts. Proven by test/updater-lacks.test.ts for each of the three causes. The message each queue already sends when its own run fails is unchanged. Nothing is left to check.",
+    "2027-01-01, main joined: what an update can break beside NERV (F-256-T72) and what every queue lacks are both said after an update; the lack is said first and once while it lasts, also when the other waits. Left: CI"
   ],
   "dependsOn": [
     "F-256-T34"
