@@ -3,6 +3,8 @@ import type { StillDraft } from './job-rules.ts';
 
 /** F-185-T11: a queue takes no new step while the step's repository has more than this many open PRs (a setting). */
 export const OPEN_PR_LIMIT = 10;
+/** F-185-T76: how many more than that may be open in all, those that no landing can take and the drafts too. */
+export const OPEN_ABOVE_LIMIT = 30;
 
 /** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
 export const DRAFT_PR_CAP = 10;
@@ -10,10 +12,11 @@ export const DRAFT_PR_CAP = 10;
 export const DRAFTS_IN_ALL = 30;
 
 /**
- * A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts that still move (none when absent),
- * `still` names the other drafts; or why it cannot be read.
+ * A repository's open PR count: `open` counts the ready PRs that a landing can take, `stuck` names the other ready ones;
+ * `drafts` counts the drafts that still move (none when absent), `still` names the other drafts; or why it cannot be read.
  */
-export type OpenPrCount = { open: number; drafts?: number; still?: StillDraft[] } | { open: null; why: string };
+export type OpenPrCount =
+  { open: number; drafts?: number; still?: StillDraft[]; stuck?: StillDraft[] } | { open: null; why: string };
 
 /**
  * F-185-T11: the queue waits for merging to catch up (`open` ready PRs above `limit`), for a count it cannot read, or
@@ -26,7 +29,7 @@ export interface PrWait {
   why?: string;
   drafts?: number;
   draftCap?: number;
-  /** The drafts that cannot move: `drafts` leaves them out, or counts them too (`all`). */
+  /** Those that cannot move: the number leaves them out, or counts them too (`all`). */
   still?: StillDraft[];
   all?: true;
   /** F-185-T42: only this repository's steps wait: the queue goes on with those of others. */
@@ -43,7 +46,17 @@ export const fewDrafts = (count: OpenPrCount | undefined): boolean =>
 /** The wait the count asks for, or null when the queue may take the step. */
 export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
   if (count.open === null) return { repo, open: null, limit, why: count.why };
-  if (count.open > limit) return { repo, open: count.open, limit };
+  const stuck = count.stuck ?? [];
+  const inAll = count.open + stuck.length + (count.drafts ?? 0) + (count.still?.length ?? 0);
+  if (inAll > limit + OPEN_ABOVE_LIMIT)
+    return {
+      repo,
+      open: inAll,
+      limit: limit + OPEN_ABOVE_LIMIT,
+      still: [...stuck, ...(count.still ?? [])],
+      all: true,
+    };
+  if (count.open > limit) return { repo, open: count.open, limit, ...(stuck.length ? { still: stuck } : {}) };
   const drafts = count.drafts ?? 0;
   const all = drafts + (count.still?.length ?? 0);
   if (drafts < DRAFT_PR_CAP)
