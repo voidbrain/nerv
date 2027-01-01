@@ -4,7 +4,7 @@
   "parent": "B-651",
   "title": "A package card shows the package's own dependencies by name, and only those may change",
   "goal": "A package card shows the package's own dependencies by name, and only those may change",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A change of the lockfile that belongs to the named package (its own dependencies) is shown on the card by name and version, and only those are allowed. Anything else is refused as today",
     "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
@@ -40,6 +40,13 @@
       "pr": 3354,
       "train": 3371,
       "commit": "37b779688e2d50ec8350253f9de95e41c9e84889"
+    },
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3388,
+      "train": 3394,
+      "commit": "5a9d00b90d8ae6f3d5eec80c14e92dfdb9e2f6a2"
     }
   ],
   "validation": [
@@ -51,7 +58,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Left: CI",
+    "basis": "Closed 2027-01-01. No actual: not measured.",
     "reviewed": "2026-12-30",
     "agentHours": 0
   },
@@ -63,6 +70,10 @@
     {
       "pr": 3354,
       "note": "built"
+    },
+    {
+      "pr": 3388,
+      "note": "opened by NERV from coding/b-651-t06-08151f74"
     }
   ]
 }
