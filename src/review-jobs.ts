@@ -10,6 +10,7 @@ import type { NoticeLevel } from './notice-level.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import {
   REVIEW_DAY_TOKENS,
+  REVIEW_LARGE_TOKENS,
   REVIEW_LIMIT_MS,
   REVIEW_RANK,
   REVIEW_RUN_TOKENS,
