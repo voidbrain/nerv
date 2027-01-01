@@ -493,8 +493,12 @@ export class LandingZoneReader {
           ),
         );
         this.same.set(key, sameChange(before!, now!));
-      } catch {
-        return;
+      } catch (e) {
+        // A commit GitHub never compares (gone, or no common history) never will: said once, the approval does not hold
+        // and the PR is read again from its base. Any other failure is asked again.
+        if (!/HTTP (404|422)|no common ancestor/i.test(String((e as { stderr?: unknown }).stderr ?? e))) return;
+        console.warn(`${repo}: GitHub cannot compare ${approved.slice(0, 7)} with ${base}; its approval is not kept.`);
+        this.same.set(key, false);
       }
     if (this.same.get(key)) row.sameSince = approved;
   }

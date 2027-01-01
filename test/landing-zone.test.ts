@@ -210,7 +210,7 @@ describe('LandingZoneReader', () => {
       }
       assert.equal(compares, 1, 'GitHub is asked once, not at every list');
       assert.equal(warn.mock.callCount(), 1, 'said once');
-      assert.equal(list[0]!.sameSince, undefined);
+      assert.equal((list[0] as Record<string, unknown>).sameSince, undefined);
     } finally {
       warn.mock.restore();
     }
