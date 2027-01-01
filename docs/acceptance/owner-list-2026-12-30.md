@@ -178,7 +178,7 @@ About 60 minutes, on the Mac, with your password, a USB stick and the UT2 switch
 3. **Two read tools for Misato:** one command and one question each. [Page](owner-sessions-2026-12-23.md#read-tools). (F-159-T08)
 4. **Hobo's share link:** switch on the public address for shared trips only, as you chose on 14 December. The commands are in [the step](https://github.com/voidbrain/hobo/blob/main/docs/work/tasks/F-008-T05.json). (hobo:F-008-T05)
 5. **Backup:** put the copies on the UT2, the key on a USB stick, and restore one copy. [Page](f062-t07-restore-drill.md). (F-062-T07)
-6. **iCloud Drive for FPVBuddy's backup:** switch it on, then paste two lines from [the step](https://github.com/voidbrain/FPVBuddy/blob/main/docs/work/tasks/F-016-T05.json). (fpvbuddy:F-016-T05)
+6. **FPVBuddy's backup:** since 2027-01-01 it goes to the home backup drive; what is left is in [the step](https://github.com/voidbrain/FPVBuddy/blob/main/docs/work/tasks/F-016-T05.json). (fpvbuddy:F-016-T05)
 7. **User account for NERV's jobs:** three blocks to paste. Read the warning at the top of [the page](../guides/eva-job-user.md) first. (B-099-T03)
 8. **Test captures without a password:** `brew install --cask wireshark-chmodbpf`, then log out and in. (F-172-T08)
 
