@@ -1,6 +1,7 @@
 import { ACCENTS, isAccent, type Accent } from './dashboard-theme.ts';
 import { SWITCH_SETTINGS, validateSwitches, type Switches } from './config-switches.ts';
 import { keyIdentity } from './kaji.ts';
+import { renameOver, withConfigLock } from './config-lock.ts';
 import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
 import { validatePilots, type Pilot } from './pilots.ts';
@@ -14,10 +15,6 @@ import {
   chmodSync,
   renameSync,
   rmSync,
-  openSync,
-  closeSync,
-  writeSync,
-  linkSync,
   statSync,
 } from 'node:fs';
 import type { ApiCreditGrant } from './usage-allowance.ts';
@@ -51,7 +48,10 @@ import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 import { QUEUE_LIMIT_KEYS, validateQueueLimits, type QueueLimits } from './queue-limits.ts';
 import { validatePictureDays } from './chat-pictures.ts';
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
-import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
+import { validateCodingPackages, validateCodingPilots } from './coding-pilots.ts';
+import { validateCodingContextWindows, validateFreshMax, type CodingContextWindows } from './coding-route-window.ts';
+import { validateOutsideProjects, type OutsideProjects } from './outside-projects.ts';
+export { withConfigLock } from './config-lock.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
 export interface Config extends QueueLimits, Switches {
   port: number;
@@ -76,6 +76,10 @@ export interface Config extends QueueLimits, Switches {
   codingPackages?: string[];
   /** F-128-T04: a coding route's context window per agent and model; it wins over the model's reported length. */
   codingContextWindows?: CodingContextWindows;
+  /** F-193-T15: the owner's changes to the coding pilots, by id; `codingPilots()` (src/coding-pilots.ts) checks each. */
+  codingPilots?: Record<string, unknown>;
+  /** F-256-T49: a Claude conversation compacted more often than this is advised to start fresh (default 3). */
+  freshMaxCompactions?: number;
   /** F-213-T02: cost caps of claude-sdk jobs on the owner's Console API credit (default DEFAULT_API_CREDIT_CAPS). */
   apiCredit?: ApiCreditCaps;
   pilots?: Pilot[];
@@ -109,6 +113,8 @@ export interface Config extends QueueLimits, Switches {
   chatPictureDays?: number; // F-142-T03: how long a picture given to Misato is kept (default 7)
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
+  /** F-256-T24: the repositories and settings that belong to no project on purpose. */
+  outsideProjects?: OutsideProjects;
 }
 function validatePanel(value: unknown, taken: number[]): { port: number } {
   const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -142,6 +148,8 @@ const SETTINGS: Record<keyof Config, true> = {
   ...QUEUE_LIMIT_KEYS,
   codingPackages: true,
   codingContextWindows: true,
+  codingPilots: true,
+  freshMaxCompactions: true,
   apiCredit: true,
   pilots: true,
   tools: true,
@@ -165,6 +173,7 @@ const SETTINGS: Record<keyof Config, true> = {
   ...SWITCH_SETTINGS,
   queueRunner: true,
   chatPictureDays: true,
+  outsideProjects: true,
 };
 export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
@@ -274,6 +283,7 @@ export function readConfig(home: string): Config {
   if ('chatPictureDays' in raw) config.chatPictureDays = validatePictureDays(raw.chatPictureDays);
   Object.assign(config, validateSwitches(raw as Record<string, unknown>));
   if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
+  if ('outsideProjects' in raw) config.outsideProjects = validateOutsideProjects(raw.outsideProjects);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;
     if (
@@ -370,17 +380,11 @@ export function readConfig(home: string): Config {
       );
     config.codingRepos = list.map((r) => ({ id: r.id, localPath: r.localPath, defaultBranch: r.defaultBranch }));
   }
-  if ('codingPackages' in raw) {
-    const list = raw.codingPackages;
-    const ok = (p: unknown) =>
-      typeof p === 'string' &&
-      /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(p);
-    if (!Array.isArray(list) || !list.every(ok))
-      throw new Error('Invalid codingPackages: a list of npm packages at an exact version, like "left-pad@1.3.0".');
-    config.codingPackages = [...list] as string[];
-  }
+  if ('codingPackages' in raw) config.codingPackages = validateCodingPackages(raw.codingPackages);
   if ('codingContextWindows' in raw)
     config.codingContextWindows = validateCodingContextWindows(raw.codingContextWindows);
+  if ('codingPilots' in raw) config.codingPilots = validateCodingPilots(raw.codingPilots);
+  if ('freshMaxCompactions' in raw) config.freshMaxCompactions = validateFreshMax(raw.freshMaxCompactions);
   if ('apiCredit' in raw) config.apiCredit = validateApiCredit(raw.apiCredit);
   if ('brief' in raw) {
     const b = raw.brief as Record<string, unknown>;
@@ -726,110 +730,6 @@ export function readTelegramToken(home: string): string | undefined {
   if (!isTelegramToken(token))
     throw new Error(`Invalid token in ${file}: run nerv telegram token and paste the token BotFather gave you.`);
   return token;
-}
-/** How long a save waits for another process's save; a save takes milliseconds, and the wait blocks its thread. */
-const CONFIG_LOCK_WAIT_MS = 3_000;
-/** A lock older than this was left by a process that stopped mid-save, even if its process id is in use again. */
-const CONFIG_LOCK_STALE_MS = 30_000;
-/** B-557: what Windows answers to an open of the lock while its holder is deleting it. */
-const LOCK_DELETING = new Set(['EPERM', 'EACCES', 'EBUSY']);
-const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-/**
- * B-557-T02: Windows refuses to delete a file another process has open for a moment: try again a few times. Never an
- * error, as the save it follows is already written or has its own error; a lock that stays is taken over once stale.
- */
-function removeLock(path: string): void {
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    try {
-      return rmSync(path, { force: true });
-    } catch {
-      pause(20);
-    }
-  }
-}
-/**
- * B-422-T01 review: a lock whose process is gone, or older than any save, is moved aside under a name of its own
- * before it is removed, so two waiters never both break it. The caller tries to take the lock again either way.
- */
-function breakStaleLock(lock: string): void {
-  let seen: ReturnType<typeof statSync>, pid: number;
-  try {
-    seen = statSync(lock);
-    pid = Number(readFileSync(lock, 'utf8'));
-  } catch {
-    return; // released meanwhile
-  }
-  const dead = Number.isInteger(pid) && pid > 0 && !processAlive(pid);
-  if (!dead && Date.now() - seen.mtimeMs <= CONFIG_LOCK_STALE_MS) return;
-  const aside = `${lock}.stale-${randomBytes(6).toString('hex')}`;
-  try {
-    renameSync(lock, aside);
-  } catch {
-    return; // another waiter moved it first, or Windows refused the move
-  }
-  // Between the check and the move another waiter may have broken it and taken a lock of its own: put that one back.
-  if (statSync(aside).ino !== seen.ino)
-    try {
-      linkSync(aside, lock);
-    } catch {
-      // a third process holds the lock now
-    }
-  removeLock(aside);
-}
-/** Windows refuses a rename over a file another process has open for a moment: try again a few times. */
-function renameOver(from: string, to: string): void {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return renameSync(from, to);
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code;
-      if (attempt >= 5 || (code !== 'EPERM' && code !== 'EBUSY')) throw e;
-      pause(20);
-    }
-  }
-}
-/**
- * B-422-T01: runs `fn` holding config.json.lock (its holder's process id inside), so no two NERV processes (the
- * service, its child processes, a CLI command, a root migration) change config.json at once. A lock left by a process
- * that is gone is taken over; a live holder is waited for at most {@link CONFIG_LOCK_WAIT_MS}. On Windows a lock being
- * deleted is waited for the same way (B-557), then its own error is thrown.
- */
-export function withConfigLock<T>(home: string, fn: () => T): T {
-  const lock = join(home, 'config.json.lock');
-  for (const until = Date.now() + CONFIG_LOCK_WAIT_MS; ;) {
-    let fd: number;
-    try {
-      fd = openSync(lock, 'wx', 0o600);
-    } catch (e) {
-      const { code } = e as NodeJS.ErrnoException;
-      const deleting = process.platform === 'win32' && LOCK_DELETING.has(code ?? '');
-      if (code !== 'EEXIST' && !deleting) throw e;
-      if (!deleting) breakStaleLock(lock);
-      if (Date.now() > until)
-        throw deleting ? e : new Error('config.json is being saved by another NERV process: try again.');
-      pause(10);
-      continue;
-    }
-    try {
-      writeSync(fd, String(process.pid));
-    } finally {
-      closeSync(fd);
-    }
-    break;
-  }
-  try {
-    return fn();
-  } finally {
-    removeLock(lock);
-  }
 }
 /**
  * B-422-T01: every change to config.json reads it, changes it and replaces it under {@link withConfigLock}, so two

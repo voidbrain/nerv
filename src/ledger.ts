@@ -198,7 +198,7 @@ const iso = (now: Date, plus = 0) => new Date(now.getTime() + plus).toISOString(
 export class Ledger {
   readonly db: DatabaseSync;
   readonly tools: ReadonlyMap<string, Tool>;
-  readonly policy: Policy;
+  policy: Policy;
   readonly grantTtlMs: number;
   readonly approvalTtlMs: number;
   /** F-223-T03: set by the Store; without it no proposal is ever covered by a lane. */

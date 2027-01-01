@@ -28,6 +28,9 @@ export interface PackageCard {
   why: string;
   /** B-640-T02: the version in use that it replaces; absent for a new package. */
   replaces?: string;
+  /** B-651-T06: what comes along or moves with it, as the card names them (src/package-brings.ts). */
+  brings?: string[];
+  bringsKnown?: string[];
 }
 
 export const PACKAGE_REQUEST_MARK = 'NERV-PACKAGE-REQUEST';
@@ -213,6 +216,21 @@ export async function readKnownPackages(
 }
 
 export type GateVerdict = { decision: 'pre-approved' | 'owner' | 'refused'; why: string };
+
+/** F-228-T05: the gate of one request: the owner's tap covers this package at this version only; a refusal stands. */
+export function requestGate(
+  known: KnownPackages,
+  allowlist: readonly string[],
+  pkg: PackageRequest,
+  approved: boolean,
+): (p: { name: string; version: string; integrity?: string }) => GateVerdict {
+  return (p) => {
+    const verdict = gatePackage(p, known, allowlist);
+    return approved && verdict.decision === 'owner' && p.name === pkg.name && p.version === pkg.version
+      ? { decision: 'pre-approved', why: `${pkg.name}@${pkg.version} was approved by the owner` }
+      : verdict;
+  };
+}
 
 /** The gate for one package at one version (and, once resolved, its registry integrity). */
 export function gatePackage(

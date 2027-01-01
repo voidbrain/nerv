@@ -14,7 +14,9 @@
     "Seen on the running NERV: two steps of one record work at the same time, or the queue names the file that both change",
     "2026-12-30: built, tests first; what is left is the look at the running NERV once #3178 is installed there",
     "2026-12-30, after an independent reading, failing tests first: a step that names only its record, AGENTS.md, generated views or files that are only added to names no file, and files that were not read hold the start; they are never taken as none",
-    "To look at when it is seen running: a `contract:` entry counts as a named file, so two steps of one record with different contracts and no file may run together; decide with a test whether they should"
+    "To look at when it is seen running: a `contract:` entry counts as a named file, so two steps of one record with different contracts and no file may run together; decide with a test whether they should",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it: two steps of one record ran at the same time in two queues, B-651-T01 in queue 2 beside B-651-T02 and then B-651-T04 in queue 3, from 00:23 to 00:39 UTC; five more such pairs since 2026-12-30 23:02 UTC. Not closed. Left: only the line above on `contract:` entries, decided with a test; today no test names one.",
+    "2026-12-31, read once more by a queue's job (#3215): the rule, its tests and the limits are on main. The look at the running NERV, which it still missed, was made the same day (the line above); the step stays planned for the test on `contract:` entries alone"
   ],
   "dependsOn": [
     "F-239-T02"
@@ -48,9 +50,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h left: the look at the running NERV",
+    "estimate": "0.25 h left: the test that decides on contract entries",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "reviewed": "2026-12-31",
     "agentHours": 0.25,
     "baselineAgentHours": 1
   },
@@ -62,6 +64,14 @@
     {
       "pr": 3178,
       "note": "built"
+    },
+    {
+      "pr": 3215,
+      "note": "opened by NERV from coding/f-239-t08-702784eb"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
     }
   ]
 }

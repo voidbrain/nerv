@@ -42,6 +42,7 @@ test('B-341: Misato gets every tool grouped by subject and keeps 2 KB of room un
       'queue.start_batch',
       'queue.set',
       'queue.go_on',
+      'policy.lower_sync', // F-110-T08: only the threshold setting proposes it
       'memory.forget_episode',
       'memory.restore_episode',
       'coding.install_package',

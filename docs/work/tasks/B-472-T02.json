@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-472-T02",
+  "parent": "B-472",
+  "title": "The follow-ups of the design review of what may land",
+  "goal": "An approval counts for exactly what was approved",
+  "status": "planned",
+  "acceptance": [
+    "The points in the private notes of 2026-12-31 are answered, each with a failing test first or with the reason why not",
+    "One independent security reading"
+  ],
+  "dependsOn": [
+    "B-472-T01"
+  ],
+  "resources": [
+    "src/review-gate.ts",
+    "src/review-reads.ts",
+    "src/approve-pr.ts",
+    "test/review-gate.test.ts",
+    "test/review-jobs.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

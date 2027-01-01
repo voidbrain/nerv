@@ -26,7 +26,7 @@
   "id": "F-256-T17",
   "title": "A planner proposes which step comes next, and says why",
   "goal": "The order of the work follows the facts of the day and stays the owner's",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-29, on the list of roles without anybody: \"approve all, implement all, enforce all\"",
     "Plain code reads the solution order, what waits on what, the hours left, the findings of the keepers and the room on each subscription, and proposes the next steps: first what repairs something broken, then what is half done, then new work",
@@ -39,7 +39,8 @@
     "Owner 2026-12-30, on each role: is it global or per project, and what happens to what belongs to no project; \"must be checked for all\". An idea without a project (the Coordinator holds them) and a yes of the owner without a step can be proposed too, each named as such; it opens no project and no repository",
     "Owner 2026-12-30: \"btw i would always enforce by default\". When: every night, and when a step closes. No proposal for a day and a half is a finding with its date",
     "2026-12-30, after a fresh reader: each try is kept (plan_looks): why there is no new plan, or what a plan was made without, shown above the proposals; after three hours the planner is late with that reason, also when it never made one. A finding is named by what it is about and the page, in no English sentence and with no record number",
-    "2026-12-30, after a second reader: findings of a project that nobody could read, or that nobody looked at yet, are named in the proposals and make the planner partly done"
+    "2026-12-30, after a second reader: findings of a project that nobody could read, or that nobody looked at yet, are named in the proposals and make the planner partly done",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it, 00:40 UTC: the plan of 00:14 UTC names its next steps in the promised order (repairs, bugs, work begun, records, new), each with its reason, counts the rest, names waits that are over, steps nobody works on and what stood still, and gives the room of three subscriptions; its last look has no fault. The page is proven by test/planner-panel.browser.mjs in both languages, no browser was opened here. CI run 52858111726 (pull request #3197, the same tree as main 3f641ed) is green with every test and browser group. Closed."
   ],
   "dependsOn": [
     "F-256-T12"
@@ -53,9 +54,9 @@
   "effort": {
     "size": "medium",
     "estimate": "0.5 h agent",
-    "basis": "Left on 2026-12-30: the check on the installed NERV. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "basis": "Left on 2026-12-30: the check on the installed NERV. Not a measurement. Closed 2026-12-31. No actual: the building time was not measured on this step.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "prs": [
     {

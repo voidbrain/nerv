@@ -13,6 +13,8 @@ export interface FakePr {
   head: string;
   branch: string;
   files: string[];
+  /** The old name of a file that moved, by its new one. */
+  moved?: Record<string, string>;
   /** How many files GitHub says it changes, when it does not list them all. */
   changed?: number;
   draft?: boolean;
@@ -111,9 +113,13 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     }
     const compared = /\/compare\/([^.]+)\.\.\.([0-9a-f]{40})$/.exec(path);
     if (compared && args.includes('.merge_base_commit.sha')) return `${state.bases[compared[2]!] ?? sha('0')}\n`;
+    const listed = (p: FakePr) => p.files.map((f) => JSON.stringify([f, p.moved?.[f] ?? []].flat())).join('\n');
+    if (compared && args.includes('.files[].filename'))
+      return prs.map((p) => p.files.join('\n')).find(Boolean) + '\n';
+    if (compared && args.some((a) => a.includes('.previous_filename'))) return prs.map(listed).find(Boolean) + '\n';
     if (compared) return prs.map((p) => p.diffs?.[compared[2]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
     const pr = find(/\/pulls\/(\d+)/.exec(path)?.[1]);
-    return path.includes('/files') ? pr.files.map((f) => JSON.stringify([f])).join('\n') : `${pr.head}\n`;
+    return path.includes('/files') ? listed(pr) : `${pr.head}\n`;
   };
   const db = new DatabaseSync(':memory:');
   const reviews = new PrReviews(db);

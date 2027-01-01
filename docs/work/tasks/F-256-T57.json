@@ -24,7 +24,8 @@
     "The brief of a verifying job says: when every item is met on main, close the step, with 0 hours and why no real time is known, and close the record with its last step; otherwise say what is left and who does it",
     "The brief of every job names the command for its note, so that NERV finds it",
     "Test: test/batch-brief.test.ts",
-    "Left, seen on the installed NERV after its update: the next three verifying jobs end with a merged pull request and no hand of a person. A builder that writes \"Nothing is left to check.\" is still closed by NERV after the merge (src/sweep-pr.ts)"
+    "Left, seen on the installed NERV after its update: the next three verifying jobs end with a merged pull request and no hand of a person. A builder that writes \"Nothing is left to check.\" is still closed by NERV after the merge (src/sweep-pr.ts)",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built; no builder work waits on it, only a check by somebody else."
   ],
   "dependsOn": [],
   "resources": [
@@ -37,12 +38,16 @@
     "estimate": "0.25 h agent",
     "basis": "The look after the update is left. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "prs": [
     {
       "pr": 3161,
       "note": "built"
+    },
+    {
+      "pr": 3234,
+      "note": "opened by NERV from coding/f-256-t57-a8aa097f"
     }
   ]
 }

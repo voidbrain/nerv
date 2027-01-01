@@ -22,7 +22,10 @@
     "Found by the reader of the keepers' repairs, 2026-12-30: the question about a repair that stays on this Mac has no action behind it, and the refusal says that the owner is asked also when nobody asks him",
     "\"Reword it\" starts one job on the same work with the reason of the refusal; \"leave it\" ends the repair and says what happens with its branch; each works once",
     "\"The owner is asked\" is said only when the question is kept for him; otherwise the refusal says that nobody was asked",
-    "Failing test first in test/repair-stops.test.ts: both answers, a second answer, and a refusal of a repair nobody knows"
+    "Added 2026-12-31 from F-256-T74: the two questions NERV itself writes, about a repair that is not pushed (src/repair-push.ts) and about a pull request that was replaced (src/keeper-repair.ts), pass questionRefusal of src/question-words.ts: no branch name, no number without its words",
+    "Failing test first in test/repair-stops.test.ts: both answers, a second answer, and a refusal of a repair nobody knows",
+    "2026-12-31, from the second reading of #3292: src/keeper-evidence.ts also writes two such questions (a review without its repairer), with a bare number; and questionRefusal does not see a branch name (coding/...) yet, so it learns that first, with a failing test",
+    "2026-12-31, same reading: questionRefusal in the chat knows only the owner's words. 'Which file: report.json or notes.py?' after a tool found both is refused, each refusal costs one of the 6 turns, and the request can end with 'Step limit (6) reached.' and no question. Names and numbers that a tool of this request returned count as known, and after two refusals the question goes through; failing test first in test/question-words.test.ts"
   ],
   "dependsOn": [
     "F-256-T13"
@@ -39,15 +42,19 @@
     "src/rpc-schemas-owner.ts",
     "test/repair-stops.test.ts",
     "test/mcp.test.ts",
-    "test/misato-system-room.test.ts"
+    "test/misato-system-room.test.ts",
+    "src/keeper-evidence.ts",
+    "src/question-words.ts",
+    "src/runtime-planning.ts",
+    "test/question-words.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-30. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-30: 2 h; 2026-12-31: 1 h more for the wording findings of the second reading of #3292. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
   },
   "prs": [
     {

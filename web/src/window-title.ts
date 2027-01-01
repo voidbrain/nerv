@@ -1,18 +1,11 @@
 /** Shared window title and place helpers for the Coding page's windows and their standalone browser windows. */
 import { presetLayout, type WindowPreset } from '@voidbrain/bricks/components';
-import { shownName } from '../../src/files-view.ts';
+import { HOME_PLACES, shownName } from '../../src/files-view.ts';
 import type { SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { FILES_IDS, NO_FOLDER, NO_PROJECT, hostOf, placed } from '../../src/terminal-windows.ts';
 import type { FileAt } from './files-window.ts';
 import type { Language } from './language.ts';
 import { FULL_BAND, inBand, type PlacementBand } from './windows-placement.ts';
-
-/** The places of the Files window that are folders of the home folder; their names are the Mac's own. */
-export const HOME_PLACES: Record<string, string> = {
-  desktop: 'Desktop',
-  downloads: 'Downloads',
-  documents: 'Documents',
-};
 
 type Words = ReturnType<Language['t']>;
 

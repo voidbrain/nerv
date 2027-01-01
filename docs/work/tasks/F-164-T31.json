@@ -85,5 +85,8 @@
       "pr": 3102,
       "note": "waits on bricks:F-006-T36"
     }
+  ],
+  "externalMet": [
+    "coordinator:F-033-T08"
   ]
 }

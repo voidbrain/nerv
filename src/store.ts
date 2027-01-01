@@ -83,7 +83,9 @@ import type { WorkerLease } from './worker-jobs.ts';
 import { keepsSharedConfigIn } from './shared-git-config.ts';
 import { GitSettings } from './git-settings.ts';
 import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { checkSyncThreshold, writeSyncThreshold } from './sync-threshold.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
+import { codingPilots } from './coding-pilots.ts';
 import {
   approveStartBatch,
   onGrantRunner,
@@ -461,6 +463,7 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
+              dataDir: home,
               maxBudgetUsd,
               ...goesOn,
               ...(model ? { model } : {}),
@@ -906,6 +909,7 @@ export class Store {
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
+      watchVerdict: () => this.reviewGate.watch(),
       automatic: () => readConfig(home).autoLand !== false,
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
@@ -1959,6 +1963,8 @@ export class Store {
         ? {
             credentials: credentialAges(this.home),
             credentialFailures: authFailureSummary(join(this.home, AUTH_FAILURES_FILE)),
+            // F-193-T15: the coding pilots, and each entry of config.json that is refused, with its reason.
+            codingPilots: codingPilots(readConfig(this.home).codingPilots),
           }
         : {}),
       ...this.coordinatorDoctor(),
@@ -2308,6 +2314,44 @@ export class Store {
       });
     });
     return action;
+  }
+  /** F-110-T08: saves a threshold to scrolls.json and makes the running gate use it at once. */
+  private saveSyncThreshold(value: number): number {
+    if (this.home) writeSyncThreshold(this.home, value);
+    this.ledger.policy = { ...this.ledger.policy, syncThreshold: value };
+    return value;
+  }
+  /**
+   * F-110-T08 (owner decision F-110-T07, b): the nervous RPC policy.setSyncThreshold. Raising the threshold (or keeping it)
+   * saves at once; lowering it makes a policy.lower_sync card and saves nothing until the owner approves it.
+   */
+  changeSyncThreshold(value: unknown): { syncThreshold: number; pending?: string } {
+    const to = checkSyncThreshold(value);
+    const from = this.ledger.policy.syncThreshold;
+    if (to >= from) return { syncThreshold: this.saveSyncThreshold(to) };
+    const sortieId = this.ledger.openSortie(
+      OWNER_SOURCE,
+      `Lower the Sync Ratio threshold from ${from}% to ${to}%`,
+      'trusted',
+    );
+    const p = this.ledger.propose(sortieId, {
+      tool: 'policy.lower_sync',
+      stage: 'production',
+      args: { from, to },
+    });
+    if (p.ballot.outcome !== 'approval' || !p.approvalId)
+      throw new Error(`the gate answered ${p.ballot.outcome}: ${p.ballot.reason}`);
+    return { syncThreshold: from, pending: p.approvalId };
+  }
+  /** F-110-T08: the policy.lower_sync executor, run once the owner approved its card. */
+  lowerSyncThreshold(args: Record<string, unknown>) {
+    const { from, to } = args;
+    if (Object.keys(args).length !== 2 || typeof from !== 'number' || typeof to !== 'number' || !(to < from))
+      throw new Error('policy.lower_sync takes from and to, with to below from.');
+    // The card is still about the value the owner saw: a threshold changed since then asks again.
+    if (this.ledger.policy.syncThreshold !== from)
+      throw new Error(`The threshold is now ${this.ledger.policy.syncThreshold}%, not ${from}%: ask again.`);
+    return { syncThreshold: this.saveSyncThreshold(to) };
   }
   /** F-268-T03: one act of the owner's own, through the gate and the Ledger; a refusal throws, so nothing is saved. */
   private approveOwner(tool: 'queue.set' | 'queue.go_on', request: string, args: object, by: string): void {

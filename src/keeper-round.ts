@@ -219,7 +219,10 @@ export class KeeperRound {
     if (!projects?.length) return this.miss('live-index', 'the live index named no projects');
     for (const kind of due) {
       const { repositories, settings } = this.deps.solution;
-      const names = await (kind === 'repository' ? repositories(projects, now) : settings(projects));
+      // One kind that cannot be read is said, and the other is still looked at.
+      const names = await (kind === 'repository' ? repositories(projects, now) : settings(projects)).catch(
+        (e: unknown) => ({ unread: said(e) }),
+      );
       this.solution.keep(kind, names, now);
       if ('unread' in names) this.miss(`solution:${kind}`, names.unread);
     }
@@ -291,7 +294,6 @@ export function keeperRoundOf(
   },
   { clones = CLONES, gh = ghLater }: { clones?: string; gh?: GhRun } = {},
 ): KeeperRound {
-  const allowed = () => (nerv.home ? (readConfig(nerv.home).codingRepos ?? []) : []).map((r) => r.id);
   return new KeeperRound(db, {
     async graph() {
       const view = await nerv.liveIndexGraph();
@@ -302,7 +304,7 @@ export function keeperRoundOf(
     merged: (repo, pr, step) => mergedOf(gh, repo, pr, step),
     evidence: (ask) => evidenceOf(db, (args) => (args.includes('--log-failed') ? ghLogs(args) : gh(args)), ask),
     off: () => repairsOff(db, nerv.home ? readConfig(nerv.home) : {}),
-    solution: solutionReaders(gh, allowed),
+    solution: solutionReaders(gh, () => (nerv.home ? readConfig(nerv.home) : {})),
     tell: (message, level) => nerv.notice(message, { level }),
     timeZone: () => nerv.scheduleSettings().timeZone,
     language: () => ownerLanguage(nerv.home),

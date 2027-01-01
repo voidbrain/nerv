@@ -14,6 +14,9 @@ import { LinkFollow, linkName } from './link-follow.ts';
   imports: [BxButton, BxMenu],
   template: `
     <span role="status" data-testid="tm-link">{{ said() }}</span>
+    @if (finder(); as select) {
+      <bx-button size="sm" data-testid="tm-finder" (click)="reveal(select)">{{ t().tmFinder }}</bx-button>
+    }
     <div #at><bx-button size="sm" variant="ghost" data-testid="tm-links" (click)="list()">{{ t().tmLinks }}</bx-button></div>
     <bx-menu
       data-testid="tm-links-menu"
@@ -53,19 +56,31 @@ export class TerminalLinks {
   );
   /** Why the last one did not open. */
   protected readonly said = signal('');
+  /** B-655: selects it in Finder, when NERV does not show it and this is the Mac it lies on. */
+  protected readonly finder = signal<(() => Promise<string>) | undefined>(undefined);
 
   protected list(): void {
     this.links.set(this.shown()());
+    this.finder.set(undefined);
     this.open.set(this.links().length > 0);
     this.said.set(this.open() ? '' : this.t().tmLinksNone);
   }
 
   async follow({ kind, text, targets }: TerminalLink): Promise<void> {
     this.said.set('');
+    this.finder.set(undefined);
     if (kind !== 'file') return this.said.set(this.to.web(targets[0]!.target));
     if (this.remote()) return this.said.set(this.t().tmLinkThere.replace('{name}', () => shownName(text)));
     const found = await this.to.find(targets, text);
-    if (typeof found === 'string') this.said.set(found);
-    else this.to.show(found);
+    if ('why' in found) {
+      this.said.set(found.why);
+      this.finder.set(found.finder);
+    } else this.to.show(found);
+  }
+
+  /** The button stays, so the keyboard keeps its place; a path pressed meanwhile has the last word. */
+  protected async reveal(select: () => Promise<string>): Promise<void> {
+    const said = await select();
+    if (this.finder() === select) this.said.set(said);
   }
 }

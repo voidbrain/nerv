@@ -4,7 +4,8 @@
  * - in a repository or a worktree everything but what git and tools keep keys in (`keepsSignIns`, src/file-names.ts);
  * - elsewhere under the owner's home nothing hidden (a name with a dot in front: keys, NERV's data, the sign-ins of
  *   agents and tools) and nothing in a `Library`, where macOS keeps browser profiles and keys;
- * - nothing outside home and the repositories, and never NERV's data or its install folder, wherever they are;
+ * - nothing outside home and the repositories, and never NERV's data or its install folder, wherever they are; the
+ *   install folder alone is listed and read in its own read-only place (`INSTALL_PLACE`, F-174-T83), through no link;
  * - in no place a file whose name says that it holds keys or passwords (`holdsKeys`).
  * What is closed is left out of its folder, and asking for it is refused.
  */
@@ -17,7 +18,7 @@ import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
 import { closed, holdsKeys, inside, keepsSignIns, names } from './file-names.ts';
 import type { FileListing, FileLocked, FilePlace, FileRead, FileShown, LinkTarget } from './files-view.ts';
-import { findLinked, readShownPicture } from './linked-files.ts';
+import { findLinked, readShownPicture, whereLinked } from './linked-files.ts';
 
 export interface FileRoots {
   home: string;
@@ -25,7 +26,12 @@ export interface FileRoots {
   projects: readonly { id: string; label: string; path: string; readOnly?: true }[];
   /** NERV's own data and install folders. */
   denied: readonly string[];
+  /** F-174-T83: NERV's install folder, shown read-only in a place of its own (`INSTALL_PLACE`) and in no other. */
+  install?: string;
 }
+
+/** F-174-T83: the one place that lists and reads the install folder; a save, an upload, a terminal and a job never take it. */
+export const INSTALL_PLACE = 'nerv-app';
 
 /** What the page asks for: a place of the tree's top, and the way from there. */
 export interface Asked {
@@ -63,6 +69,7 @@ const WHY = {
   'host-sign-in': [503, 'That computer did not take your sign-in.'],
   'host-unread': [503, 'That computer does not let this be read.'],
   'host-silent': [503, 'That computer does not answer.'],
+  'finder': [503, 'Finder did not answer.'],
 } as const;
 
 export class FilesRefused extends Error {
@@ -85,6 +92,8 @@ export interface Known {
   home: string;
   projects: string[];
   denied: string[];
+  /** F-174-T83: the install folder, when it is what is asked: then only it is shown, and no link is followed in it. */
+  only?: string;
 }
 
 /** The folders as they really are; another project counts as it is written, since opening it is not what was asked. */
@@ -94,6 +103,18 @@ async function known(roots: FileRoots, place: string): Promise<Known> {
       if (e.code === 'ENOENT') return path;
       throw e;
     });
+  if (place === INSTALL_PLACE && roots.install) {
+    // Only the install folder itself opens, once in the list: every other denied folder keeps what it holds closed, and
+    // closes the whole place when it is the same folder or contains it.
+    const itself = roots.denied.indexOf(roots.install);
+    const others = roots.denied.filter((_, i) => i !== itself);
+    const [home, only, denied] = await Promise.all([
+      real(roots.home),
+      real(roots.install),
+      Promise.all(others.map(real)),
+    ]);
+    return { home, projects: [], denied: [...others, ...denied], only };
+  }
   const [home, projects, denied] = await Promise.all([
     real(roots.home),
     Promise.all(roots.projects.map((p) => (`project:${p.id}` === place ? real(p.path) : p.path))),
@@ -113,6 +134,10 @@ const projectOf = (path: string, k: Known): string | undefined =>
 
 export function shown(path: string, k: Known): boolean {
   if (k.denied.some((d) => inside(path, d))) return false;
+  if (k.only) {
+    const parts = names(path, k.only);
+    return inside(path, k.only) && !keepsSignIns(parts) && !closed(parts);
+  }
   const project = projectOf(path, k);
   if (!project && !inside(path, k.home)) return false;
   const parts = names(path, project ?? k.home);
@@ -131,6 +156,7 @@ export const filePlaces = (roots: FileRoots): FilePlace[] => [
   { id: 'downloads', label: 'Downloads' },
   { id: 'documents', label: 'Documents' },
   { id: 'home', label: '~' },
+  ...(roots.install ? [{ id: INSTALL_PLACE, label: 'NERV (installed)', readOnly: true as const }] : []),
 ];
 
 export function placePath(roots: FileRoots, place: string): string {
@@ -138,6 +164,7 @@ export function placePath(roots: FileRoots, place: string): string {
   if (place === 'downloads') return join(roots.home, 'Downloads');
   if (place === 'documents') return join(roots.home, 'Documents');
   if (place === 'home') return roots.home;
+  if (place === INSTALL_PLACE && roots.install) return roots.install;
   const project = roots.projects.find((p) => `project:${p.id}` === place);
   if (!project) throw new FilesRefused('gone');
   return project.path;
@@ -150,12 +177,17 @@ async function nearest(path: string): Promise<string> {
   return join(await realpath(up).catch(() => nearest(up)), basename(path));
 }
 
-/** The real path of what the page asks for, when it may be shown. */
+/**
+ * The real path of what the page asks for, when it may be shown. The install folder's place is taken only with
+ * `install`, by the one list and the one read (F-174-T83); every other reader is refused it.
+ */
 export async function resolved(
   roots: FileRoots,
   { place, path }: Asked,
   what: 'folder' | 'file',
+  install = false,
 ): Promise<{ path: string; k: Known }> {
+  if (place === INSTALL_PLACE && !install) throw new FilesRefused('not-shown');
   const k = await known(roots, place);
   const may = (p: string) => shown(p, k) && !(what === 'file' && holdsKeys(p));
   const at = join(await realpath(placePath(roots, place)), path);
@@ -167,7 +199,8 @@ export async function resolved(
     if (!may(there)) throw new FilesRefused('not-shown');
     throw e;
   });
-  if (!may(found)) throw new FilesRefused('not-shown');
+  // No link is followed in the install folder: the path asked for is the real one.
+  if (!may(found) || (k.only && found !== at)) throw new FilesRefused('not-shown');
   return { path: found, k };
 }
 
@@ -184,7 +217,7 @@ export const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /** One folder's entries, folders first. What is not shown is left out. */
 export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileListing> {
-  const { path, k } = await resolved(roots, asked, 'folder');
+  const { path, k } = await resolved(roots, asked, 'folder', true);
   const found: Dirent[] = [];
   let more = false;
   for await (const e of await openFolder(path)) {
@@ -197,6 +230,7 @@ export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileLi
   // A link shows as what it leads to, when that may be shown itself.
   const target = async (e: Dirent): Promise<Dirent | Stats | undefined> => {
     if (!e.isSymbolicLink()) return e;
+    if (k.only) return undefined;
     const to = await realpath(join(path, e.name));
     if (!shown(to, k)) return undefined;
     const info = await stat(to);
@@ -299,7 +333,7 @@ async function contents(file: FileHandle): Promise<{ info: Stats; bytes: Buffer 
 
 /** A file's text with its secrets hidden, or why there is none. */
 export async function readShownFile(roots: FileRoots, asked: Asked): Promise<FileRead> {
-  const { path, k } = await resolved(roots, asked, 'file');
+  const { path, k } = await resolved(roots, asked, 'file', true);
   const name = basename(path);
   if (!(await stat(path)).isFile()) return { name, missing: 'binary' };
   const file = await openReal(path);
@@ -468,8 +502,8 @@ const MAX_BUSY = 8;
 let busy = 0;
 const AGAIN_MS = 5000;
 
-/** `folder` and `file` ask only where it is (`locate`), `find` where the first of the `targets` is (src/linked-files.ts). */
-type Look = 'list' | 'read' | 'folder' | 'file' | 'write' | 'picture' | 'find';
+/** `folder`, `file`: only where it is (`locate`); `find`, `where`: where the first of `targets` is (src/linked-files.ts). */
+type Look = 'list' | 'read' | 'folder' | 'file' | 'write' | 'picture' | 'find' | 'where';
 
 /** Lists or reads in a process of its own (src/apart.ts), so a folder that never answers holds nothing here. */
 export async function filesApart(
@@ -485,7 +519,10 @@ export async function filesApart(
     roots,
     asked: asked(input),
     ...(what === 'write' && { text: input.text as string, version: input.version as string }),
-    ...(what === 'find' && { targets: input.targets as LinkTarget[], from: input.from as Asked | undefined }),
+    ...((what === 'find' || what === 'where') && {
+      targets: input.targets as LinkTarget[],
+      from: input.from as Asked | undefined,
+    }),
   };
   // Refused before a process starts.
   placePath(roots, request.asked.place);
@@ -547,6 +584,7 @@ const look = ({
   if (what === 'write') return writeShownFile(roots, asked, text, version);
   if (what === 'picture') return readShownPicture(roots, asked);
   if (what === 'find') return findLinked(roots, targets, from);
+  if (what === 'where') return whereLinked(roots, targets, from);
   return what === 'read' ? readShownFile(roots, asked) : locate(roots, asked, what);
 };
 

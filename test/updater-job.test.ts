@@ -52,10 +52,59 @@ test('B-108: starting the job replaces a finished earlier run on macOS, uses sys
   );
   assert.match(calls[0]!, /nodes self-update --revision b{40} --channel main$/);
 
-  await assert.rejects(startUpdaterJob(context, { channel: 'main', revision: B }, run, 'win32'), /No updater/);
+  await assert.rejects(startUpdaterJob(context, { channel: 'main', revision: B }, run, 'freebsd'), /No updater/);
   const failing = async () => ({ status: 5, err: 'Bootstrap failed: 5: Input/output error' });
   await assert.rejects(
     startUpdaterJob(context, { channel: 'main', revision: B }, failing, 'darwin', () => {}),
     /bootstrap of the updater failed/,
   );
+});
+
+test("B-442-T01: the Windows updater is a task of its own in the owner's desktop session, run once and hidden", async () => {
+  const windows = {
+    userHome: 'C:\\Users\\tester',
+    home: 'C:\\Users\\tester\\.nerv',
+    source: 'C:\\Projects\\nerv & co',
+    node: 'C:\\Program Files\\nodejs\\node.exe',
+    uid: 0,
+  };
+  const calls: string[][] = [];
+  const written = new Map<string, string>();
+  const run = async (program: string, args: string[]) => {
+    calls.push([program, ...args]);
+    return { status: 0 };
+  };
+  const write = (path: string, body: string | Buffer) =>
+    void written.set(path, typeof body === 'string' ? body : body.toString('utf16le'));
+  await startUpdaterJob(windows, { channel: 'main', revision: B }, run, 'win32', write);
+  const [vbs, task] = [...written.keys()];
+  assert.equal(vbs, 'C:\\Users\\tester\\.nerv\\nerv-updater.vbs');
+  assert.equal(task, 'C:\\Users\\tester\\.nerv\\nerv-updater-task.xml');
+  assert.deepEqual(calls, [
+    ['schtasks', '/Create', '/TN', 'NERV Updater', '/XML', task!, '/F'],
+    ['schtasks', '/Run', '/TN', 'NERV Updater'],
+  ]);
+  const xml = written.get(task!)!;
+  // The desktop session: over SSH the lifecycle refuses to start the service.
+  assert.match(xml, /<LogonType>InteractiveToken<\/LogonType>/);
+  assert.match(xml, /<StopIfGoingOnBatteries>false</);
+  assert.match(xml, /<ExecutionTimeLimit>PT0S</);
+  assert.ok(!/Trigger>|RestartOnFailure/.test(xml), 'never by itself, never again after a failure');
+  assert.match(xml, /nerv-updater\.vbs/);
+  assert.match(xml, /C:\\Projects\\nerv &amp; co/);
+  const launcher = written.get(vbs!)!;
+  assert.match(launcher, /\("NERV_HOME"\) = "C:\\Users\\tester\\\.nerv"/);
+  assert.match(launcher, /nodes self-update --revision b{40} --channel main >> ""C:[^"]*updater\.log"" 2>&1/);
+  assert.match(launcher, /, 0, True\)/, 'no window');
+  // What the service's stop takes along: its own launcher and `serve`, never the updater.
+  assert.ok(!/nerv-service\.vbs|serve|launch /.test(launcher));
+
+  for (const step of ['/Create', '/Run']) {
+    const failing = async (_: string, args: string[]) =>
+      args[0] === step ? { status: 1, err: 'ERROR: Access is denied.' } : { status: 0 };
+    await assert.rejects(
+      startUpdaterJob(windows, { channel: 'main', revision: B }, failing, 'win32', write),
+      /updater failed: ERROR: Access is denied/,
+    );
+  }
 });

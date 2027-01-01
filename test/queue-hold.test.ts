@@ -1,12 +1,14 @@
 // B-441-T04: a queue whose every open step waits on another repository's work, a failing check or an owner decision
 // is paused by NERV with that reason, and resumes by itself when the cause clears; the owner's Pause or Stop stays.
-// Invented data.
+// F-185-T50 (requirement changed, owner 2026-12-30): the supervisor no longer pauses such a queue; it puts the steps
+// aside and the next batch starts (the last describe). Invented data.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
+import { riverPlan, servedLanes } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { heldText, nervHold } from '../src/queue-hold.ts';
-import { queueHealth, shouldWork, trackIdle, type QueueIdleStatus } from '../src/queue-idle.ts';
+import { nervHold } from '../src/queue-hold.ts';
+import { queueHealth, type QueueIdleStatus } from '../src/queue-idle.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -26,6 +28,12 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode =>
     lane: 'agent',
     agentHours: 1,
     ownerHours: 0,
+    stepId: id.slice(id.indexOf(':') + 1),
+    kind: 'step',
+    title: `Invented ${id}`,
+    remainingHours: 1,
+    runner: null,
+    placement: null,
     ...over,
   }) as WorkGraphNode;
 
@@ -43,8 +51,6 @@ describe('B-441-T04 nervHold', () => {
     assert.deepEqual(hold?.on, ['bricks:F-9-T01', 'nerv:F-1-T00 #42', 'nerv:F-1-T09']);
     // B-441-T08, review of #2000: a failing check and an owner step are their own causes, not 'prerequisite'.
     assert.deepEqual(hold?.causes, ['prerequisite', 'pr-check', 'owner']);
-    assert.equal(heldText(hold!.on, 'en'), 'paused by NERV: waits on bricks:F-9-T01, nerv:F-1-T00 #42, nerv:F-1-T09');
-    assert.match(heldText(hold!.on, 'it'), /^in pausa da NERV: aspetta bricks:F-9-T01/);
   });
 
   it('the owner block a prerequisite reaches is named', () => {
@@ -85,10 +91,9 @@ describe('B-441-T04 nervHold', () => {
     const status: QueueIdleStatus = {
       queue: 1,
       control: null,
-      held: heldText(hold!.on, 'en'),
       batch: 32,
       job: null,
-      wait: heldText(hold!.on, 'en'),
+      wait: `waits on ${hold!.on.join(', ')}`,
       causes: hold!.causes,
     };
     const [h] = queueHealth([status], new Map(), new Date('2030-01-01T01:00:00Z'), 'en');
@@ -105,47 +110,31 @@ describe('B-441-T04 nervHold', () => {
     assert.ok(nervHold(['nerv:F-1-T01'], [out, node('bricks:F-9-T01')]));
     assert.equal(nervHold(['nerv:F-1-T01'], [out, node('bricks:F-9-T01', { state: 'done' })]), null);
   });
-
-  it('a queue held by NERV is not idle; the owner control still wins', () => {
-    const held: QueueIdleStatus = {
-      queue: 1,
-      control: null,
-      held: 'paused by NERV: waits on bricks:F-9-T01',
-      batch: 32,
-      job: null,
-      wait: 'paused by NERV: waits on bricks:F-9-T01',
-      causes: ['prerequisite'],
-    };
-    assert.equal(shouldWork(held, 1), false);
-    const since = trackIdle(new Map([[1, '2030-01-01T00:00:00.000Z']]), [held], 1, new Date('2030-01-01T01:00:00Z'));
-    // B-441-T08 (requirement changed): a held queue starts nothing, so health never says "working" for it.
-    const [h] = queueHealth([held], since, new Date('2030-01-01T01:00:00Z'), 'en');
-    assert.equal(h!.state, 'waiting');
-    assert.equal(h!.wait, held.wait);
-    assert.deepEqual(h!.causes, ['prerequisite']);
-    assert.equal(shouldWork({ ...held, held: null }, 1), true);
-    assert.equal(shouldWork({ ...held, held: null, control: 'paused' }, 1), false);
-  });
 });
 
-// Review of #1907: a held queue was never reported idle or stuck, and its hold had no notice and no time limit. Across
-// the join: queue store → supervisor pass → hold → notice, status and health, with quiet hours 23:00-08:00 (UTC here).
-describe('B-441-T04 a held queue tells the owner and turns stuck when the hold lasts', () => {
-  it('says the hold once after quiet hours, is stuck after 2 hours, and resumes when the cause clears', async () => {
-    const A1 = 'alpha:F-001-T01';
-    const B9 = 'beta:F-009-T01';
+// F-185-T50 (owner 2026-12-30: "it should never have stopped the whole queue"; it replaces the hold of B-441-T04 and
+// review of #1907). Across the join: queue store → supervisor pass → steps put aside → next freeze.
+describe('F-185-T50 a batch whose every step waits is put aside, and the queue goes on', () => {
+  const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+  const A1 = 'alpha:F-001-T01';
+  const B9 = 'beta:F-009-T01';
+  const A2 = 'alpha:F-002-T01';
+
+  it('puts the steps aside with their reason, is not paused, and the next batch takes them back once the wait is over', async () => {
     const db = new DatabaseSync(':memory:');
     const queues = new QueueStore(db);
-    let clock = new Date('2030-01-08T23:30:00Z');
-    let prereq = node(B9);
-    let count = 1;
+    const clock = new Date('2030-01-08T10:30:00Z');
+    let graph = [
+      node(A1, { dependsOn: [B9], agentReady: true } as Partial<WorkGraphNode>),
+      node(B9, { category: 'owner-check' }),
+    ];
     const cards: { id: string; args: StartBatchCard }[] = [];
     const notes: string[] = [];
     const starts: string[] = [];
     const supervisor = new QueueSupervisor({
       db,
-      settings: () => ({ queues: count }),
-      nodes: async () => [node(A1, { dependsOn: [B9] }), prereq],
+      settings: () => ({ queues: 1 }),
+      nodes: async () => graph,
       repos: () => ['alpha'],
       queueRunner: () => DEFAULT_QUEUE_RUNNER,
       localModel: () => undefined,
@@ -161,7 +150,6 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
         return { state: 'running', jobId: 'job-1' };
       },
       notify: (message) => notes.push(message),
-      quiet: (at) => at.getUTCHours() >= 23 || at.getUTCHours() < 8,
       now: () => clock,
     });
     queues.freeze(1, [A1], clock);
@@ -172,44 +160,100 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
       'ap-1',
     );
     await supervisor.tick();
-    const status = () => supervisor.status()[0]!;
-    assert.match(status().held!, /beta:F-009-T01/);
-    assert.equal(status().state, 'paused');
-    // F-276-T08: the queue's history names who paused it; NERV's own hold is never the owner's pause.
-    const said = () => ({
-      ...db.prepare('SELECT state, reason_en, reason_it FROM queue_state_changes ORDER BY id DESC LIMIT 1').get(),
+    const status = supervisor.status()[0]!;
+    assert.notEqual(status.state, 'paused');
+    assert.deepEqual(
+      queues.current(1)!.steps.map((s) => [s.step, s.state, s.note]),
+      [[A1, 'skipped', `put aside: waits on ${B9}`]],
+    );
+    assert.equal(queues.grants.get(1, 1)!.state, 'ended');
+    assert.deepEqual(starts, []);
+    // Nothing changed: the next freeze leaves the step aside and says so.
+    queues.sweep(1, 'skipped', 'invented');
+    queues.report(1, REPORT);
+    assert.equal(queues.next(1, graph, clock).frozen, false);
+    // The wait is over: the step comes back by itself in the next batch.
+    graph = [
+      node(A1, { dependsOn: [B9], agentReady: true } as Partial<WorkGraphNode>),
+      node(B9, { status: 'done', state: 'done' }),
+    ];
+    const again = queues.next(1, graph, clock);
+    assert.ok(again.frozen && again.batch!.steps.some((s) => s.step === A1), again.note);
+  });
+
+  for (const language of ['en', 'it'] as const)
+    it(`a step put aside for two waits running comes back once the second is over (${language})`, async () => {
+      const db = new DatabaseSync(':memory:');
+      const queues = new QueueStore(db);
+      const clock = new Date('2030-01-08T10:30:00Z');
+      const B8 = 'beta:F-008-T01';
+      const graphOf = (open: string[], done: string[]) => [
+        node(A1, { dependsOn: [...done, ...open], agentReady: true } as Partial<WorkGraphNode>),
+        ...open.map((id) => node(id)),
+        ...done.map((id) => node(id, { status: 'done', state: 'done' })),
+      ];
+      let graph = graphOf([B9], []);
+      const cards: { id: string; args: StartBatchCard }[] = [];
+      const supervisor = new QueueSupervisor({
+        db,
+        settings: () => ({ queues: 1 }),
+        nodes: async () => graph,
+        repos: () => ['alpha'],
+        queueRunner: () => DEFAULT_QUEUE_RUNNER,
+        localModel: () => undefined,
+        language: () => language,
+        note: () => undefined,
+        approval: () => null,
+        act: async (a) => {
+          cards.push({ id: `ap-${cards.length + 1}`, args: a.args as unknown as StartBatchCard });
+          return { approvalId: `ap-${cards.length}`, outcome: 'approval', reason: 'r' };
+        },
+        startStep: async () => ({ state: 'running', jobId: 'job-1' }),
+        notify: () => undefined,
+        now: () => clock,
+      });
+      queues.freeze(1, [A1], clock);
+      const putAside = async (batch: number) => {
+        await supervisor.tick();
+        const { args, id } = cards.at(-1)!;
+        assert.equal(args.batch, batch);
+        approveStartBatch({ grants: queues.grants, queues, count: 1 }, { ...args }, id);
+        await supervisor.tick();
+        assert.equal(queues.current(1)!.steps[0]!.state, 'skipped');
+        queues.sweep(1, 'skipped', 'invented');
+        queues.report(1, REPORT);
+      };
+      await putAside(1);
+      graph = graphOf([], [B9]);
+      assert.ok(queues.next(1, graph, clock).frozen);
+      graph = graphOf([B8], [B9]);
+      await putAside(2);
+      assert.deepEqual(queues.skippedTwice(), [], 'it does not wait on the owner either');
+      graph = graphOf([], [B9, B8]);
+      const third = queues.next(1, graph, clock);
+      assert.ok(third.frozen && third.batch!.steps.some((s) => s.step === A1), third.note);
     });
-    assert.deepEqual(said(), {
-      state: 'paused',
-      reason_en: 'paused by NERV: waits on beta:F-009-T01',
-      reason_it: 'in pausa da NERV: aspetta beta:F-009-T01',
-    });
-    assert.deepEqual(notes, [], 'quiet hours hold the notice');
-    clock = new Date('2030-01-09T01:00:00Z');
-    await supervisor.tick();
-    assert.equal(supervisor.health()[0]!.state, 'waiting', 'a hold under 2 hours is waiting, not stuck, not working');
-    assert.equal(supervisor.health()[0]!.noEnd, null, 'B-505-T02: a hold within its limit is no Stuck one');
-    clock = new Date('2030-01-09T08:05:00Z');
-    await supervisor.tick();
-    assert.equal(notes.length, 1, 'said at the first pass after quiet hours');
-    assert.match(notes[0]!, /^Q-01 .*beta:F-009-T01/);
-    assert.equal(status().state, 'stuck', 'a hold past 2 hours is stuck');
-    const h = supervisor.health()[0]!;
-    assert.equal(h.state, 'idle');
-    assert.deepEqual(h.causes, ['prerequisite']);
-    assert.match(h.wait!, /beta:F-009-T01/);
-    assert.equal(h.since, '2030-01-08T23:30:00.000Z', 'since the hold began');
-    assert.equal(h.noEnd, 'stuck', 'B-505-T02: nothing says when it ends');
-    await supervisor.tick();
-    assert.equal(notes.length, 1, 'once per hold spell');
-    prereq = node(B9, { state: 'done' });
-    await supervisor.tick();
-    assert.deepEqual(starts, [A1], 'the cause cleared: the queue starts its step');
-    assert.equal(supervisor.health()[0]!.state, 'working', 'working while its job runs');
-    assert.equal(status().held, null);
-    assert.equal(supervisor.health()[0]!.noEnd, null);
-    count = 0;
-    await supervisor.tick();
-    assert.equal(supervisor.health()[0]!.noEnd, 'drain', 'B-505-T02: above the count, its running job is its last');
+
+  it('the river plans it so too: back in its own queue, and in no other queue before', () => {
+    const nodes = Array.from({ length: 30 }, (_, i) =>
+      node(`alpha:F-1${String(i).padStart(2, '0')}-T01`, { agentReady: true, placement: i } as Partial<WorkGraphNode>),
+    );
+    const aside = nodes[0]!.id;
+    const batch = {
+      queue: 2,
+      batch: 2,
+      frozen: '2030-01-08T10:00:00Z',
+      closing: { sweep: 'skipped', updated: '2030-01-08T11:00:00Z' },
+      carried: [{ step: aside, from: 1, reason: `put aside: waits on ${B9}` }],
+      steps: [{ step: aside, state: 'skipped', note: 'put aside: waits on beta:F-008-T01', pr: null }],
+    };
+    const { closed, numbers } = servedLanes([batch], []);
+    const plan = riverPlan(nodes, { queues: 2, rounds: 1, current: new Map(), closed, numbers });
+    const holds = (queue: number) => plan.some((b) => b.queue === queue && b.steps.some((s) => s.id === aside));
+    assert.deepEqual([holds(1), holds(2)], [false, true]);
+  });
+
+  it('a batch with one step that can still run is not put aside', async () => {
+    assert.equal(nervHold([A1, A2], [node(A1, { dependsOn: [B9] }), node(B9), node(A2)]), null);
   });
 });

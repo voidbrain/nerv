@@ -120,6 +120,7 @@ export const communicationGraph = [
       'queue.coverBatch',
       'queue.saveSetting',
       'queue.goOn',
+      'policy.setSyncThreshold',
       'queue.landGreen',
       'landing.mayMerge',
       'queue.openSweepPr',

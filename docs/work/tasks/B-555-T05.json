@@ -4,20 +4,42 @@
   "parent": "B-555",
   "title": "An updater that ends between the stop and the start does not leave NERV off unsaid",
   "goal": "Also when the updater's own process is killed or the Mac restarts, NERV comes back or the owner is told",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Left uncovered by B-555-T01 and B-555-T02 (the record's notes, twice): the updater itself is ended after it stopped NERV and before it started it again. First read and record what happens then: whether the operating system starts NERV again at the next login, and what the lifecycle journal says",
     "Failing test first, on the stand-in service: the updater is killed before the checkout begins, and again after it. NERV runs again on the revision it had when that is provably safe; otherwise it stays stopped, and the owner is told that it is stopped and what to run",
-    "Or, if no safe way is found, the coordinator accepts the gap in words here and the record closes with it named"
+    "Or, if no safe way is found, the coordinator accepts the gap in words here and the record closes with it named",
+    "2026-12-31, Read: launchd starts NERV at the next login only (RunAtLoad), never when the updater alone is killed, and the guard refused that start while the journal held the update as running. Now the updater job outlives its updater, starts NERV when nothing was changed, and otherwise the owner is told"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/service-startup.ts",
+    "src/node-lifecycle-execution.ts",
+    "src/node-lifecycle-apply.ts",
+    "docs/decisions/node-lifecycle.md",
+    "src/updater-killed.ts",
+    "src/updater-job.ts",
+    "src/cli.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3318,
+      "train": 3334,
+      "commit": "5eccb51d4d5a09a15acffc9ca62f08e5545a8e23"
+    }
+  ],
+  "evidence": [
+    {
+      "date": "2027-01-01",
+      "text": "Verified on main: test/updater-killed.test.ts keeps the killed-updater cases; src/updater-job.ts and src/updater-killed.ts carry the fix. Left: a look at the next real update."
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,13 +51,21 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2825,
       "note": "recorded"
+    },
+    {
+      "pr": 3318,
+      "note": "Builds it; closes after the next real update was looked at"
+    },
+    {
+      "pr": 3372,
+      "note": "opened by NERV from coding/b-555-t05-9ef733d7"
     }
   ],
   "areas": [

@@ -26,7 +26,7 @@ afterEach(() => {
 
 const S1 = 'sample:F-001-T01';
 const S2 = 'sample:F-001-T02';
-const node = (id: string): WorkGraphNode =>
+const node = (id: string, status = 'planned'): WorkGraphNode =>
   ({
     id,
     repo: 'sample',
@@ -34,7 +34,7 @@ const node = (id: string): WorkGraphNode =>
     kind: 'step',
     title: `Invented ${id}`,
     state: 'available',
-    status: 'planned',
+    status,
     remainingHours: 1,
     dependsOn: [],
     category: 'code',
@@ -47,7 +47,15 @@ const REQUEST =
 /** A queue with a batch of `steps`; the first job's agent answers `reply`, a later one waits for `finish`. */
 function setup(
   reply: string,
-  options: { steps?: string[]; install?: InstallOutcome; approved?: string[]; language?: 'en' | 'it' } = {},
+  options: {
+    steps?: string[];
+    install?: InstallOutcome;
+    /** The open or merged pull requests of the job's branch, as GitHub names them. */
+    prs?: number[];
+    approved?: string[];
+    language?: 'en' | 'it';
+    status?: string;
+  } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-ended-job-'));
   dirs.push(root);
@@ -72,7 +80,8 @@ function setup(
       if (!first) await later;
       return { testPassed: true, testSummary: first ? reply : 'ok', tokens: 1, costUsd: 0 };
     },
-    installPackage: async () => options.install ?? { ok: true, commit },
+    // B-651-T01: the look before the card finds nothing; the install itself may still fail.
+    installPackage: async (i) => (i.dryRun ? undefined : options.install) ?? { ok: true, commit },
     packageAllowlist: () => options.approved ?? [],
     requestPackageApproval: (c) => store.proposePackageCard(c),
     notify: () => {},
@@ -87,7 +96,7 @@ function setup(
   const supervisor = new QueueSupervisor({
     db: store.db,
     settings: () => ({ queues: 1 }),
-    nodes: async () => steps.map(node),
+    nodes: async () => steps.map((id) => node(id, options.status)),
     repos: () => ['sample'],
     queueRunner: () => DEFAULT_QUEUE_RUNNER,
     localModel: () => undefined,
@@ -112,10 +121,13 @@ function setup(
     },
     notify: (message) => notes.push(message),
     timeZone: () => 'UTC',
-    branchPrs: async () => [],
+    branchPrs: async () => options.prs ?? [],
     cancelCard: async (id) => store.decide(id, 'reject', 'queue-supervisor'),
   });
-  queues.freeze(1, steps);
+  // A step that is implemented runs only to be checked.
+  const brief = 'verify and close (implemented): PR #7 merged';
+  const briefs = options.status === 'implemented' ? { briefs: Object.fromEntries(steps.map((s) => [s, brief])) } : {};
+  queues.freeze(1, steps, new Date(), briefs);
   return {
     store,
     jobs,
@@ -148,6 +160,29 @@ const STOPPED: InstallOutcome = { ok: false, why: 'npm could not resolve tiny-da
 const NOT_YOURS = /waits for you|Mark it done|aspetta te|Segnalo fatto/;
 
 describe('B-640-T01 a job that ended with its step still open', () => {
+  it('looks again for a pull request that NERV opened after the first look, and says the end once', async () => {
+    const prs: number[] = [];
+    const h = setup('Part of it is done.', { prs });
+    await h.firstJob();
+    await h.tick();
+    assert.equal(h.step().state, 'open');
+    await h.tick();
+    assert.ok(h.notes.length <= 1, h.notes.join());
+    prs.push(12);
+    await h.tick();
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+  });
+
+  it("marks the step done from the job's own pull request, also before the index knows it, and goes on", async () => {
+    const h = setup('Part of it is done.', { steps: [S1, S2], prs: [12] });
+    await h.firstJob();
+    await h.tick();
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+    assert.match(h.step().note!, /ended without reporting; marked done from its PR #12/);
+    assert.deepEqual(h.starts, [S1, S2], 'the next step starts');
+    h.finish();
+  });
+
   it('leaves out a step whose package NERV could not add, says what is missing and who adds it, and goes on', async () => {
     const h = setup(REQUEST, { steps: [S1, S2], install: STOPPED, approved: ['tiny-date@1.2.3'] });
     const job = await h.firstJob();
@@ -246,6 +281,20 @@ describe('B-640-T01 a job that ended with its step still open', () => {
     assert.equal(h.step().state, 'skipped');
     assert.match(h.step().note!, /tiny-date@1\.2\.3: npm could not resolve/);
   });
+
+  // F-185-T52: a step whose check ended with it still implemented waits for a look, not "to be marked done".
+  for (const [language, said] of [
+    ['en', /needs a look at the running NERV/],
+    ['it', /serve uno sguardo a NERV in esecuzione/],
+  ] as const)
+    it(`names the look at the running NERV for an implemented step, in ${language}`, async () => {
+      const h = setup('I looked at it.', { status: 'implemented', language });
+      await h.firstJob();
+      await h.tick();
+      assert.match(h.status().wait!, said);
+      assert.deepEqual(h.status().causes, ['look']);
+      assert.doesNotMatch(h.status().wait!, NOT_YOURS);
+    });
 
   it('names the decision for a job that only did not report its step', async () => {
     const h = setup('I looked at it.');

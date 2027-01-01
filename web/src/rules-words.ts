@@ -1,4 +1,4 @@
-import type { Behind, RuleProblem } from '../../src/rules-view.ts';
+import type { Behind, ProcedureCounts, RuleProblem } from '../../src/rules-view.ts';
 
 /** F-256-T14: the words of the Summary's rules map (rules-map.ts). */
 export interface RulesWords {
@@ -18,6 +18,8 @@ export interface RulesWords {
   counts: Record<'open' | 'check' | 'judgement' | 'text', { label: string; hint: string }>;
   procedures: string;
   procedureCounts: string;
+  /** Follows the counts when a check of the harness has no tool in the project. */
+  procedureAway: string;
   proceduresNone: string;
   ci: string;
   ciHint: string;
@@ -36,6 +38,12 @@ export interface RulesWords {
   behind: string;
   page: string;
   kinds: Record<Behind, string>;
+  /** The keeper's findings in a project's panel. */
+  finding: string;
+  since: string;
+  /** Before the looks the keeper did not make. */
+  keeperUnread: string;
+  keeperNone: string;
 }
 
 export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
@@ -55,6 +63,8 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
       'ci-red': 'CI red',
       'ci-unknown': 'CI not known',
       old: 'Old reading',
+      found: 'Keeper found: {n}',
+      'keeper-unread': 'Keeper has not read all',
     },
     project: 'Project',
     state: 'State',
@@ -67,6 +77,7 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
     },
     procedures: 'Procedures',
     procedureCounts: '{check} checked, {judgement} judged, {open} open',
+    procedureAway: ', {away} with a tool this project does not have',
     proceduresNone: 'Not counted yet',
     ci: 'CI of main',
     ciHint: 'The last run on main, which runs the checks',
@@ -90,6 +101,10 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
       judgement: 'A person decides',
       text: 'No rule',
     },
+    finding: 'What the keeper found',
+    since: 'Since',
+    keeperUnread: 'The keeper has not read whether:',
+    keeperNone: 'The keeper has not looked at this project.',
   },
   it: {
     title: 'Regole',
@@ -107,6 +122,8 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
       'ci-red': 'CI rossa',
       'ci-unknown': 'CI non nota',
       old: 'Lettura vecchia',
+      found: 'Il custode ha trovato: {n}',
+      'keeper-unread': 'Il custode non ha letto tutto',
     },
     project: 'Progetto',
     state: 'Stato',
@@ -119,6 +136,7 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
     },
     procedures: 'Procedure',
     procedureCounts: '{check} controllate, {judgement} giudicate, {open} aperte',
+    procedureAway: ', {away} con uno strumento che questo progetto non ha',
     proceduresNone: 'Non ancora contate',
     ci: 'CI di main',
     ciHint: 'L’ultima esecuzione su main, che esegue i controlli',
@@ -142,7 +160,19 @@ export const RULES_WORDS: Record<'en' | 'it', RulesWords> = {
       judgement: 'Decide una persona',
       text: 'Non è una regola',
     },
+    finding: 'Che cosa ha trovato il custode',
+    since: 'Da',
+    keeperUnread: 'Il custode non ha letto se:',
+    keeperNone: 'Il custode non ha guardato questo progetto.',
   },
 };
+
+/** How many instructions of a project have what behind them, in words. */
+export const proceduresText = (w: RulesWords, c: ProcedureCounts): string =>
+  (w.procedureCounts + (c.away ? w.procedureAway : ''))
+    .replace('{check}', String(c.check))
+    .replace('{judgement}', String(c.judgement))
+    .replace('{open}', String(c.open + c.none))
+    .replace('{away}', String(c.away));
 
 export const rulesTitle = (language: 'en' | 'it'): string => RULES_WORDS[language].title;

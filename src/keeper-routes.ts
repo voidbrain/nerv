@@ -18,6 +18,8 @@ export interface Route {
   repo?: string;
   /** Each finding is a job of its own; otherwise those of one kind in one project are one job. */
   each?: true;
+  /** Many can wait at once and none is urgent: a limit of its own a day, and only where few drafts stand (src/repair-day.ts). */
+  spare?: true;
   /** What stands in its place still has to be closed by a person: the repair ends in that question. */
   replaces?: true;
   /** NERV reads what is to be repaired and hands it over (src/keeper-evidence.ts); without it no job starts. */
@@ -113,5 +115,11 @@ export const ROUTES: Record<FindingKind, Route> = {
     byItself: 48,
     repo: 'nerv',
     brief: 'The nightly sweep left these folders for two days. Find why it does not take them and repair the sweep.',
+  },
+  'late-looks': {
+    each: true,
+    spare: true,
+    brief:
+      'Look at the step as its acceptance says, with the evidence in its record: close it, or open it again with what is missing. When only the owner can look, give that look a step of his and let this one depend on it.',
   },
 };

@@ -88,6 +88,7 @@ const ASKS: Record<string, [en: string, it: string]> = {
   'lane.approve': ['Turn on a lane', 'Attiva una corsia'],
   'queue.start_batch': ['Start a batch', 'Avvia un lotto'],
   'queue.set': ['Save a queue', 'Salva una coda'],
+  'policy.lower_sync': ['Lower the Sync Ratio threshold', 'Abbassa la soglia del Sync Ratio'],
   'queue.change': ['Add or change a queue', 'Aggiungi o cambia una coda'],
   'queue.go_on': ['Let a queue go on past 90%', 'Lascia andare avanti una coda oltre il 90%'],
   'coding.stop_job': ['Stop a coding job', 'Ferma un lavoro di programmazione'],
@@ -132,6 +133,9 @@ const NAMES: Record<string, [en: string, it: string]> = {
   end: ['Until', 'Fino a'],
   to: ['To', 'A'],
   subject: ['Subject', 'Oggetto'],
+  // B-651-T06: the lists of a package card.
+  brings: ['Also brings or changes', 'Porta o cambia anche'],
+  bringsKnown: ['Also brings, known already', 'Porta anche, già noti'],
 };
 const plain = (words: Record<string, [string, string]>, key: string, language: DateLanguage) =>
   Object.hasOwn(words, key) ? words[key]![language === 'it' ? 1 : 0] : key;
