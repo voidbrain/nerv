@@ -190,15 +190,11 @@ export function ownCardNote(language: 'en' | 'it'): string {
     : 'opencode-local runs unsandboxed: it asks with its own cards.';
 }
 
-/** F-268-T11: what the queue's end and step limit do for a batch with a card of its own; `counts`: the limit holds too. */
-export function ownCardLimits(language: 'en' | 'it', counts: boolean): string {
-  if (language === 'it')
-    return counts
-      ? 'La fine della coda e il suo limite di passi valgono anche per questo lotto.'
-      : 'La fine della coda vale anche per questo lotto; il suo limite di passi non conta questi passi.';
-  return counts
-    ? 'The queue’s end time and its step limit hold for this batch.'
-    : 'The queue’s end time holds for this batch; its step limit does not count these steps.';
+/** F-268-T11, F-268-T14: the queue's end and step limit hold for a batch with a card of its own, also a switch's. */
+export function ownCardLimits(language: 'en' | 'it'): string {
+  return language === 'it'
+    ? 'La fine della coda e il suo limite di passi valgono anche per questo lotto.'
+    : 'The queue’s end time and its step limit hold for this batch.';
 }
 
 /** F-185-T34: every step of the card runs on the queue grant's runner and model; F-185-T25: or a tier's its Save named. */
@@ -289,6 +285,10 @@ export function startQueueStep(
       if (!deps.grants.stepAllowed(s, step))
         throw new Error(`${queueName(queue)}'s queue grant has started its ${s.steps} steps: nothing starts.`);
     }
+    // F-268-T14: a batch switched to another agent counts towards the queue's step limit too.
+    const counted = grant.switchTo ? deps.grants.standing(queue) : null;
+    if (counted && !deps.grants.stepAllowed(counted, step))
+      throw new Error(`${queueName(queue)}'s queue grant has started its ${counted.steps} steps: nothing starts.`);
     const agent = runnerAgent(entry.runner);
     if (!agent) throw new Error(`${step}: ${entry.runner} has no headless job adapter.`);
     const running = deps.grants.running(queue);

@@ -1457,8 +1457,8 @@ export class QueueSupervisor {
     if ((terms.runner === 'opencode-local' || g?.switchTo) && !st.job) {
       if (terms.until !== null && terms.until <= ctx.now.toISOString())
         return waitFor(st, this.words.runEnded, 'run-over');
-      // The switch's card says that the step limit does not count its steps.
-      if (terms.runner === 'opencode-local' && this.jobsLeft(queue, ctx.now) === 0) {
+      // F-268-T14: a switched batch counts towards the queue's job limit, as its card says.
+      if (this.jobsLeft(queue, ctx.now) === 0) {
         st.agent = terms.runner;
         return waitFor(st, this.words.jobsUsed, 'approval-limit');
       }
@@ -1830,7 +1830,7 @@ export class QueueSupervisor {
     if (made) return waits(made);
     try {
       const res = await this.deps.act({
-        request: `${ctx.rest ? `${ctx.rest.changed ? changedCardNote(this.deps.language()) : this.words.restCard} ` : ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language(), !ctx.switchTo)}` : ''}`,
+        request: `${ctx.rest ? `${ctx.rest.changed ? changedCardNote(this.deps.language()) : this.words.restCard} ` : ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language())}` : ''}`,
         tool: 'queue.start_batch',
         args: { ...card },
       });

@@ -298,11 +298,11 @@ export class QueueGrants {
     return cards.map((c) => c.approval);
   }
 
-  /** Review of #1888: the distinct steps started under a queue grant (a retry of a step counts once). */
+  /** Review of #1888: the distinct steps started under a queue grant (a retry counts once), F-268-T14: and in its batches switched to another agent. */
   stepsUsed(id: string): string[] {
-    return (
-      this.db.prepare('SELECT DISTINCT step FROM queue_jobs WHERE grant_id = ?').all(id) as { step: string }[]
-    ).map((r) => r.step);
+    const sql =
+      'SELECT DISTINCT j.step FROM queue_jobs j JOIN queue_standing s ON s.id = ? WHERE j.grant_id = s.id OR (j.grant_id IS NULL AND j.queue = s.queue AND j.started >= s.created AND EXISTS (SELECT 1 FROM queue_grants g WHERE g.queue = j.queue AND g.batch = j.batch AND g.switch_to IS NOT NULL))';
+    return (this.db.prepare(sql).all(id) as { step: string }[]).map((r) => r.step);
   }
 
   /** Review of #1888: the grant may start this step: no step count, the step already started under it, or room left. */

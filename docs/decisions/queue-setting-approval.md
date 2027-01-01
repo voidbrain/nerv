@@ -2,7 +2,7 @@
 
 Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
 Built in F-268-T03, F-268-T04, F-268-T05 (the use limits), F-268-T07 (the 90% rule) and F-268-T08 (its buttons on the
-River).
+River) and F-268-T14 (the steps of a switched batch count towards the job limit).
 
 ## The owner's words
 
@@ -98,8 +98,11 @@ Both came from an owner answer from before 2026-12-23; he was asked again, and b
 
 As built (F-268-T11): a batch approved by one of these cards starts no step after the queue's end time, and NERV asks for
 no new card after it (a switch offer included); a running job finishes and hands in its work. A queue on opencode-local
-also holds to its step limit, counted from its Save. A switched batch's steps are not counted against a step limit: the
-card says so in one sentence, in English and Italian. Stop or a changed Save still ends the batch at once.
+also holds to its step limit, counted from its Save. The steps of a switched batch count towards the queue's step limit
+(the owner on 2026-12-24: a limit of 5 means 5 in all, whichever agent did them; built in F-268-T14): a step tried on
+both agents counts once, the last job goes on and hands in its work, no start goes past the limit also on an approved
+card, and the queue then waits for a Save, which counts anew. The card says that the end and the limit hold, in one
+sentence, in English and Italian. Stop or a changed Save still ends the batch at once.
 
 ## At 90% of a subscription's window
 

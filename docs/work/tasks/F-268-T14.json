@@ -4,7 +4,13 @@
   "parent": "F-268",
   "title": "The steps of a batch switched to another agent count towards the queue's job limit",
   "goal": "A queue limited to 5 jobs does 5 in all, whichever agent did them",
-  "status": "planned",
+  "status": "implemented",
+  "evidence": [
+    {
+      "date": "2026-12-31",
+      "text": "Branch coding/job-f-268-t14-e6234cbe. The two commits of voidbrain on feat/f-268-t11-own-card-end (7bd4b1e3f tests, b5ab582ae code, 2026-12-24) brought onto main's form of F-268-T11, tests first: src/queue-grants.ts stepsUsed counts also the jobs of a switched batch, which name no grant; src/queue-start.ts refuses a start past the limit on an approved switch card and the card's sentence says the end and the limit hold, en and it; src/queue-supervisor.ts waits on the used-up jobs. test/queue-standing-grant.test.ts could not run in the job's sandbox (git init is refused there): CI runs it. The branch feat/f-268-t11-own-card-end can go."
+    }
+  ],
   "acceptance": [
     "Tests first, failing (test/queue-standing-grant.test.ts): a batch switched to another agent stops once the queue has started its limit in all, says why and asks nothing; its last job finishes and hands in its work; a start past the limit is refused also on the approved card; a Save counts anew; a later queue on opencode-local is not stopped by it",
     "A step tried on both agents counts once, as a retry does",
@@ -35,9 +41,9 @@
   "effort": {
     "size": "small",
     "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-30: two built commits to bring onto a main that moved. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1
+    "basis": "Estimated 2026-12-30: two built commits to bring onto a main that moved. Not a measurement. Implemented 2026-12-31.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
