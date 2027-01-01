@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-185-T77",
+  "parent": "F-185",
+  "title": "A landing somebody else runs takes the approved ones along: the landing slot never works for one session alone",
+  "goal": "Green and approved work lands with the next train, whoever runs it",
+  "status": "planned",
+  "acceptance": [
+    "Measured 2026-12-31: a session's landing held nerv's lock from midday with its own five pull requests, tried twice, while seven green and approved ones waited; NERV saw them, named them in its log, and could do nothing",
+    "A failing test first: while a lander outside NERV holds the lock, NERV's own green and approved pull requests stand in a list that lander reads; each of its next trains takes them, each at the approved head only (B-472-T01: nothing joins unasked)",
+    "A lock held for more than an hour while approved ones wait is told once, with who holds it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

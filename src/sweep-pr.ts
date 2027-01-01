@@ -14,7 +14,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { refWriteGitEnvAsync } from './coding-job-git-env.ts';
 import { gitCommandEnv, protectedPushFiles, type AllowedCodingRepo } from './coding-job.ts';
 import { readConfig } from './config.ts';
-import { DRAFT_PR_CAP, OPEN_PR_LIMIT } from './queues.ts';
+import { DRAFT_PR_CAP, OPEN_ABOVE_LIMIT, OPEN_PR_LIMIT } from './open-pr-limit.ts';
 import { landFailure } from './queue-land.ts';
 import { checkWordsIn, openOwnerQuestions, SWEEP_KEEP_CATEGORIES } from './queue-sweep.ts';
 import { SWEEP_PR_STEPS, SweepPrs, type SweepRow } from './queue-sweep-prs.ts';
@@ -138,8 +138,11 @@ function held(host: SweepPrHost, repo: string, open: readonly GhPr[], now: Date)
   if (sweep) return `the sweep PR #${sweep.number} is open`;
   const limit = (host.home ? readConfig(host.home).queueOpenPrLimit : undefined) ?? OPEN_PR_LIMIT;
   const all = open.filter((p) => p.isDraft === true);
-  if (open.length - all.length >= limit) return `${open.length - all.length} PRs are open (limit ${limit})`;
   const still = stillDrafts(host.db, repo, now);
+  const ready = open.filter((p) => p.isDraft !== true && !still.has(p.number)).length;
+  if (ready >= limit) return `${ready} PRs are open (limit ${limit})`;
+  if (open.length >= limit + OPEN_ABOVE_LIMIT)
+    return `${open.length} PRs are open in all (limit ${limit + OPEN_ABOVE_LIMIT})`;
   const drafts = all.filter((p) => !still.has(p.number)).length;
   return drafts >= DRAFT_PR_CAP ? `${drafts} draft PRs are open (cap ${DRAFT_PR_CAP})` : null;
 }
