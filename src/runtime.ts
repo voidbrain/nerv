@@ -42,7 +42,6 @@ import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { RetriedSortie } from './store-sorties.ts';
 import type { Reminder, ReminderInput, InboxEntry, InboxPage } from './store.ts';
-import type { DecidedPrint } from './approved-print.ts';
 import type { RouteHealth } from './route-health.ts';
 import type { ModelChange, ModelSetup } from './model-setup.ts';
 import {
@@ -580,7 +579,7 @@ export class Runtime implements StoreApi {
     const tool = match?.card.tool;
     try {
       // B-132: an approved executor that answers later is awaited here, within its own bound (not the IPC default).
-      const decided = (await this.itemLocks.withLock(keys, () =>
+      const decided = this.itemLocks.withLock(keys, () =>
         this.nervous.call(
           'approvals.decide',
           {
@@ -593,7 +592,7 @@ export class Runtime implements StoreApi {
           // A print has the longest bound: an answer given up on here would leave it open.
           decision === 'approve' ? gateCallTimeoutMs(tool === 'fleet.print' ? undefined : tool) : undefined,
         ),
-      )) as DecidedPrint;
+      );
       return await this.approvalsController.finishApproved(decided);
     } finally {
       if (decision === 'approve' && match?.card.tool === 'queue.change')
