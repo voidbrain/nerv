@@ -171,13 +171,13 @@ About 35 minutes, on the Mac.
 
 ### Sitting: terminal
 
-About 60 minutes, on the Mac, with your password and an external disk.
+About 60 minutes, on the Mac, with your password, a USB stick and the UT2 switched on.
 
 1. **Hobo:** it is installed and running, so start at step 3 of [its page](https://github.com/voidbrain/hobo/blob/main/docs/acceptance/f-037-t02-hobo-service.md). Check the numbers, choose your home, then connect NERV. (hobo:F-037-T02)
 2. **Blueprints:** `nerv apps add blueprints`, type `blueprints`, then press Open in Apps. (blueprints:F-028-T02)
 3. **Two read tools for Misato:** one command and one question each. [Page](owner-sessions-2026-12-23.md#read-tools). (F-159-T08)
 4. **Hobo's share link:** switch on the public address for shared trips only, as you chose on 14 December. The commands are in [the step](https://github.com/voidbrain/hobo/blob/main/docs/work/tasks/F-008-T05.json). (hobo:F-008-T05)
-5. **Backup:** make the key on the external disk and restore one copy. [Page](f062-t07-restore-drill.md). (F-062-T07)
+5. **Backup:** put the copies on the UT2, the key on a USB stick, and restore one copy. [Page](f062-t07-restore-drill.md). (F-062-T07)
 6. **iCloud Drive for FPVBuddy's backup:** switch it on, then paste two lines from [the step](https://github.com/voidbrain/FPVBuddy/blob/main/docs/work/tasks/F-016-T05.json). (fpvbuddy:F-016-T05)
 7. **User account for NERV's jobs:** three blocks to paste. Read the warning at the top of [the page](../guides/eva-job-user.md) first. (B-099-T03)
 8. **Test captures without a password:** `brew install --cask wireshark-chmodbpf`, then log out and in. (F-172-T08)
