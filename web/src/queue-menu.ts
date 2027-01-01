@@ -11,12 +11,21 @@ import {
   type MenuPoint,
   type SelectOption,
 } from '@voidbrain/bricks/components';
-import { RUNNERS, runnerModels, type QueueControls, type Runner, type RunUntil } from '../../src/queue-runs.ts';
+import {
+  parseQueueArg,
+  RUNNERS,
+  runnerModels,
+  type QueueControls,
+  type Runner,
+  type RunUntil,
+} from '../../src/queue-runs.ts';
 import { Language } from './language.ts';
 import { QueueLength } from './queue-length.ts';
+import { QueueProjects } from './queue-projects.ts';
 
 /** What a queue head's ⋯ menu can do. */
-export type QueueAction = 'ask' | 'remove' | 'model' | 'agent' | 'length' | 'pause' | 'resume' | 'stop' | 'card';
+export type QueueAction =
+  'ask' | 'remove' | 'model' | 'agent' | 'length' | 'projects' | 'pause' | 'resume' | 'stop' | 'card';
 
 /** A choice from the menu; `model` names the model picked in Change model…'s dialog. */
 export interface QueueChoice {
@@ -27,6 +36,8 @@ export interface QueueChoice {
   runner?: Runner;
   /** Change length…'s choice; left out: without end. */
   until?: RunUntil;
+  /** Change projects…'s choice; left out: every project. */
+  projects?: string[];
 }
 
 /** B-545: a queue's controls as the page knows them now. */
@@ -48,7 +59,7 @@ export interface MenuControls extends QueueControls {
  */
 @Component({
   selector: 'nerv-queue-menu',
-  imports: [BxButton, BxDialog, BxFormField, BxMenu, BxSelect, QueueLength],
+  imports: [BxButton, BxDialog, BxFormField, BxMenu, BxSelect, QueueLength, QueueProjects],
   template: `
     <bx-menu
       data-testid="rv-queue-menu"
@@ -110,6 +121,21 @@ export interface MenuControls extends QueueControls {
         </form>
       </bx-dialog>
     }
+    @if (pickingProjects()) {
+      <bx-dialog
+        data-testid="rv-projects-dialog"
+        [open]="pickingProjects()"
+        [heading]="t().rvProjectsHeading.replace('{queue}', queue())"
+        (closed)="pickingProjects.set(false)"
+      >
+        <form class="qm-form" (submit)="$event.preventDefault(); saveProjects()">
+          <nerv-queue-projects [own]="number()" />
+          <p class="qm-note">{{ t().rvProjectsNote }}</p>
+          <p class="qm-error" data-testid="rv-projects-error" role="alert">{{ error() }}</p>
+          <bx-button type="submit" size="sm" data-testid="rv-projects-save">{{ t().rvModelSave }}</bx-button>
+        </form>
+      </bx-dialog>
+    }
   `,
   styles: `
     :host,
@@ -150,10 +176,14 @@ export class QueueMenu {
   protected readonly picking = signal(false);
   protected readonly pickingAgent = signal(false);
   protected readonly pickingLength = signal(false);
+  protected readonly pickingProjects = signal(false);
+  protected readonly number = computed(() => parseQueueArg(this.queue()));
   /** Why the length was refused. */
   readonly error = signal('');
   private readonly length = viewChild(QueueLength);
   private currentUntil: RunUntil | undefined;
+  private readonly what = viewChild(QueueProjects);
+  private currentProjects: readonly string[] | undefined;
   protected readonly runner = signal<Runner>('claude');
   protected readonly runners: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
   protected readonly model = signal('default');
@@ -178,6 +208,7 @@ export class QueueMenu {
           { value: 'agent', label: t.rvChangeAgent },
           { value: 'model', label: t.rvChangeModel },
           { value: 'length', label: t.rvChangeLength },
+          { value: 'projects', label: t.rvChangeProjects },
         ]
       : [];
     if (this.later()) return [...model, { value: 'remove', label: t.rvRemoveQueue }];
@@ -209,6 +240,9 @@ export class QueueMenu {
     } else if (value === 'length') {
       this.error.set('');
       this.pickingLength.set(true);
+    } else if (value === 'projects') {
+      this.error.set('');
+      this.pickingProjects.set(true);
     } else this.chosen.emit({ queue: this.queue(), action: value as QueueAction });
   }
 
@@ -234,6 +268,10 @@ export class QueueMenu {
       const fields = this.length();
       if (fields) untracked(() => fields.show(this.currentUntil));
     });
+    effect(() => {
+      const what = this.what();
+      if (what) untracked(() => what.show(this.currentProjects));
+    });
   }
 
   /** The dialog closes once the River took the length; a refused one stays open with why. */
@@ -246,7 +284,16 @@ export class QueueMenu {
     if (!this.error()) this.pickingLength.set(false);
   }
 
-  /** Opens the menu of `queue` at a point in the viewport; `model`, `runner` and `until` are the queue's now. */
+  /** As the length's: a refused choice stays open with why. */
+  protected saveProjects(): void {
+    if (!this.pickingProjects()) return;
+    this.error.set('');
+    const projects = this.what()?.projects();
+    this.chosen.emit({ queue: this.queue(), action: 'projects', ...(projects ? { projects } : {}) });
+    if (!this.error()) this.pickingProjects.set(false);
+  }
+
+  /** Opens the menu of `queue` at a point in the viewport; the rest is the queue's now. */
   openAt(
     queue: string,
     later: boolean,
@@ -256,6 +303,7 @@ export class QueueMenu {
     model: string,
     runner: Runner,
     until: RunUntil | undefined,
+    projects: readonly string[] | undefined,
   ): void {
     this.queue.set(queue);
     this.later.set(later);
@@ -263,6 +311,7 @@ export class QueueMenu {
     this.current = model;
     this.currentRunner = runner;
     this.currentUntil = until;
+    this.currentProjects = projects;
     this.point.set({ x, y });
     this.open.set(true);
   }

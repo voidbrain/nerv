@@ -69,13 +69,13 @@ export function changeQueueLength<S extends RunSettings>(
 export function changeQueueProjects<S extends RunSettings>(
   settings: S,
   queue: number,
-  projects: readonly string[],
+  projects: readonly string[] | undefined,
   now: number,
 ): S & { runs: QueueRun[] } {
   const run = queueRun(settings, queue, now);
   if (!run) throw new Error(`${queueName(queue)} has no runner of its own: its runner is config queueRunner.`);
   const { projects: _was, ...rest } = run;
-  const changed: QueueRun = projects.length ? { ...rest, projects: [...projects] } : rest;
+  const changed: QueueRun = projects ? { ...rest, projects: [...projects] } : rest;
   parseQueueRuns([changed], [run.model]);
   return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? changed : r)) };
 }

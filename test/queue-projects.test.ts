@@ -58,7 +58,8 @@ describe('F-185-T78 the setting', () => {
     const settings = { queues: 1, runs: parseQueueRuns([{ ...RUN, queue: 1, steps: ['F-001-T02'] }]) };
     const set = changeQueueProjects(settings, 1, ['beta'], NOW.getTime());
     assert.deepEqual(set.runs[0], { ...RUN, queue: 1, steps: ['F-001-T02'], projects: ['beta'] });
-    assert.deepEqual(changeQueueProjects(set, 1, [], NOW.getTime()).runs, settings.runs);
+    assert.deepEqual(changeQueueProjects(set, 1, undefined, NOW.getTime()).runs, settings.runs);
+    assert.throws(() => changeQueueProjects(set, 1, [], NOW.getTime()), /projects lists/);
   });
 });
 

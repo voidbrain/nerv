@@ -13,7 +13,17 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/queue-projects.ts",
+    "src/queue-runs.ts",
+    "src/queue-run-change.ts",
+    "src/queue-supervisor.ts",
+    "src/queue-store.ts",
+    "src/batch-river.ts",
+    "web/src/queue-projects.ts",
+    "web/src/queue-form.ts",
+    "web/src/queue-menu.ts",
+    "web/src/river-view.ts",
+    "web/src/run-block.ts"
   ],
   "capabilities": [
     "bounded-edit"
