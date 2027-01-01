@@ -162,6 +162,14 @@ export class PrReviews {
     return this.read('ORDER BY COALESCE(ended, started, asked) DESC, id DESC LIMIT ?', limit);
   }
 
+  /** The reviews of the last 24 hours that used more than `REVIEW_LARGE_TOKENS` each, the newest first. */
+  large(now: Date): ReviewRow[] {
+    const since = now.getTime() - 24 * 60 * 60_000;
+    return this.newest(500).filter(
+      (r) => r.tokens > REVIEW_LARGE_TOKENS && Date.parse(r.ended ?? r.started ?? r.asked) >= since,
+    );
+  }
+
   /**
    * Asks for the review of a commit. One that was asked stays as it is, unless the PR now needs a stricter one than it
    * got, or it was given up because the PR had moved on or was closed. What must be mended stays known.
