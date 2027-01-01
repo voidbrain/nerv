@@ -6,7 +6,7 @@
   "goal": "Find why the page did not ask for a new sign-in: a slow machine, or a revoke it can miss; failing test first when it can",
   "status": "implemented",
   "acceptance": [
-    "A revoked browser shows the sign-in box within a named time, also when the page asks nothing by itself (test/live-feed.test.ts: a stream refused with 401 ends the session at once)."
+    "A revoked browser shows the sign-in box within a named time, also when the page asks nothing by itself (test/live-feed-revoked.test.ts: a stream refused with 401 ends the session at once)."
   ],
   "dependsOn": [],
   "resources": [
