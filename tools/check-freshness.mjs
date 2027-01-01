@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join, posix, sep } from 'node:path';
 import { architectureProblems, architectureTouched, couplingsTouched, describe, plan } from './impact-map.mjs';
-import { byChange, due, elsewhere, unnamed, unsettled } from './due.mjs';
+import { byChange, due, elsewhere, noRunSince, unnamed, unsettled } from './due.mjs';
 
 const github = process.argv.includes('--github');
 // Quiet by default: findings, then one line for the maintenance evidence; --verbose prints its full JSON.
@@ -746,7 +746,7 @@ if (existsSync(new URL('../docs/ui-baseline.json', import.meta.url))) {
         (ui.previous !== undefined && !Number.isInteger(ui.previous))
       ? `record this reconcile's hand-built UI in conventions.uiReconciled in .harness.json: { "version": "${stamp.version}", "total": ${total}, "previous": <the last reconcile's total; none at the first> } (docs/apply/reconcile.md).`
       : ui.previous !== undefined && ui.total > 0 && ui.total >= ui.previous && !String(ui.reason ?? '').trim()
-        ? `hand-built UI did not go down at the ${stamp.version} reconcile (${ui.total}, previous ${ui.previous}): lower it, or add the reason the owner accepted as conventions.uiReconciled.reason.`
+        ? `hand-built UI did not go down at the ${stamp.version} reconcile (${ui.total}, previous ${ui.previous}): lower it, or add the reason the owner accepted as conventions.uiReconciled.reason. A lower count is asked at every upgrade of the harness, also when the shared library has no new version, because what it has already still stands built by hand here; markup that is only joined lowers nothing.`
         : null;
   if (text) {
     console.error(github ? `::error title=Hand-built UI::${text}` : `✗ ${text}`);
@@ -890,13 +890,12 @@ if (existsSync(readmeFile)) {
 }
 
 // 4e. F-146-T01: workflows that run on the default branch after a merge or on a schedule (mainWorkflows in
-// .harness.json, file names). Listed when the last finished run there is red, or when none ran in the last day.
+// .harness.json, file names). Listed when the last finished run there is red, or none ran since its schedule asked (or in a day).
 const mainWorkflows = stamp.mainWorkflows;
 const mainListValid = Array.isArray(mainWorkflows) && mainWorkflows.every((w) => typeof w === 'string' && w.trim());
 if (mainWorkflows !== undefined && !mainListValid)
   warn('mainWorkflows in .harness.json must be a list of workflow file names; ignored.');
 if (mainListValid) {
-  const now = new Date(process.env.FRESHNESS_TODAY ?? Date.now());
   for (const workflow of mainWorkflows) {
     const listed = gh(
       'run',
@@ -922,9 +921,10 @@ if (mainListValid) {
       warn(
         `${workflow}'s last run on ${branch} failed (${done.createdAt}): read ${done.url}, then fix it or record why.`,
       );
-    if (!runs.length || now - new Date(runs[0].createdAt) > 86_400_000)
+    const missed = noRunSince(`.github/workflows/${workflow}`, runs[0]?.createdAt);
+    if (missed)
       warn(
-        `${workflow} has no run on ${branch} in the last day (last: ${runs[0]?.createdAt ?? 'none'}): check its trigger and its runs (gh run list --workflow ${workflow}).`,
+        `${workflow} has no run on ${branch} ${missed} (last: ${runs[0]?.createdAt ?? 'none'}): check its trigger and its runs (gh run list --workflow ${workflow}).`,
       );
   }
 }

@@ -608,7 +608,7 @@
       "check": "tools/backlog-recap.mjs",
       "role": "project"
     },
-    "53d511bf": {
+    "d9585259": {
       "by": "check",
       "check": "test/bricks-first.test.ts",
       "role": "bricks"
@@ -754,7 +754,7 @@
       "who": "the models reviewer",
       "role": "reviewer"
     },
-    "a2fd542a": {
+    "fc9ab199": {
       "by": "judgement",
       "who": "the pull request reviewer",
       "role": "reviewer"
@@ -805,6 +805,13 @@
       "by": "judgement",
       "who": "the pull request reviewer",
       "role": "reviewer"
+    },
+    "6fd514f2": {
+      "by": "check",
+      "check": "tools/fact-twice.mjs",
+      "proof": "harness",
+      "like": "1f035bd6",
+      "role": "harness"
     }
   },
   "openProcedures": 1
