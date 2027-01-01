@@ -1449,7 +1449,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-589-t03"></a>B-589-T03 — Decide and build: NERV starts again after a crash while an update is held | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at; [PR #3349](https://github.com/voidbrain/nerv/pull/3349) its check on main, taken in by #3250; [PR #3412](https://github.com/voidbrain/nerv/pull/3412) opened by NERV from coding/b-589-t03-d62dc53d |
+| 🟢 Small | <a id="b-589-t03"></a>B-589-T03 — Decide and build: NERV starts again after a crash while an update is held | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at; [PR #3349](https://github.com/voidbrain/nerv/pull/3349) its check on main, taken in by #3250; [PR #3412](https://github.com/voidbrain/nerv/pull/3412) opened by NERV from coding/b-589-t03-d62dc53d; [PR #3420](https://github.com/voidbrain/nerv/pull/3420) recorded |
 | 🟢 Small | **Total** | 3 h (1 of 4 steps) | 0 h (0 of 4 steps recorded) | 0 h | 3 of 4 completed | | |
 
 <details><summary>Done steps (3)</summary>
@@ -1469,7 +1469,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-589-T01: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #2757](https://github.com/voidbrain/nerv/pull/2757) recorded · B-589-T02: [PR #2531](https://github.com/voidbrain/nerv/pull/2531) recorded; [PR #2561](https://github.com/voidbrain/nerv/pull/2561) closed, records PR · B-589-T03: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at; [PR #3349](https://github.com/voidbrain/nerv/pull/3349) its check on main, taken in by #3250; [PR #3412](https://github.com/voidbrain/nerv/pull/3412) opened by NERV from coding/b-589-t03-d62dc53d · B-589-T04: [PR #2561](https://github.com/voidbrain/nerv/pull/2561) recorded; [PR #2708](https://github.com/voidbrain/nerv/pull/2708) implemented. — |
+| PR / evidence | Steps: B-589-T01: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #2757](https://github.com/voidbrain/nerv/pull/2757) recorded · B-589-T02: [PR #2531](https://github.com/voidbrain/nerv/pull/2531) recorded; [PR #2561](https://github.com/voidbrain/nerv/pull/2561) closed, records PR · B-589-T03: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded; [PR #3318](https://github.com/voidbrain/nerv/pull/3318) Builds it; closes after the next real update was looked at; [PR #3349](https://github.com/voidbrain/nerv/pull/3349) its check on main, taken in by #3250; [PR #3412](https://github.com/voidbrain/nerv/pull/3412) opened by NERV from coding/b-589-t03-d62dc53d; [PR #3420](https://github.com/voidbrain/nerv/pull/3420) recorded · B-589-T04: [PR #2561](https://github.com/voidbrain/nerv/pull/2561) recorded; [PR #2708](https://github.com/voidbrain/nerv/pull/2708) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
