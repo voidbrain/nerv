@@ -8,7 +8,9 @@
   "acceptance": [
     "The procedure page names each command and its expected output: a hidden service user `_nervjob` (no password, no login, no home), `/Users/Shared/nerv-eva`, and a sudoers file allowing only `/usr/bin/sandbox-exec` and `/bin/kill` as `_nervjob`",
     "`sudo -n -u _nervjob /usr/bin/true` is refused and `sudo -n -u _nervjob /bin/kill -0 -1` is allowed, as the page says",
-    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-terminal; its result is recorded here from that one answer. The steps themselves: docs/guides/eva-job-user.md"
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-terminal; its result is recorded here from that one answer. The steps themselves: docs/guides/eva-job-user.md",
+    "2027-01-01, looked at before the owner pastes anything: the page named user number 499 as usually free, and on the owner's Mac a system service has it; the page now finds a free number and stops when it is taken. On a managed Mac with admin rights only for a while, the lasting rule of block 3 outlives those rights: who manages the Mac is asked first, or the account is made on a machine of the owner's own",
+    "2027-01-01, the owner: \"on hold, with these reasons\". (1) The number the page named belonged to a system service, so ending a job could have ended that too; the page is corrected. (2) On a managed Mac with admin rights only for a while, the lasting rule for sudo would outlive them. (3) A hidden account with such a rule looks like what an intruder leaves. Until then jobs run as today, and now and then a process can outlive its job. It comes back only when who manages the Mac agrees, or for a machine of the owner's own; the date is the day to ask whether it is still wanted"
   ],
   "dependsOn": [
     "B-099-T02"
@@ -56,9 +58,14 @@
     {
       "pr": 3136,
       "note": "what is left for the owner"
+    },
+    {
+      "pr": 3437,
+      "note": "the page finds a free number"
     }
   ],
   "areas": [
     "coding-agents"
-  ]
+  ],
+  "notBefore": "2027-06-30"
 }
