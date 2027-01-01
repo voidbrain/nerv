@@ -16,7 +16,7 @@ export interface Published {
 export type NpmVersions = (name: string) => Promise<Published[]>;
 
 export const npmVersions: NpmVersions = async (name) => {
-  const r = await fetch(`${PUBLIC_REGISTRY}/${name.replace('/', '%2F')}`, { signal: AbortSignal.timeout(30_000) });
+  const r = await fetch(`${PUBLIC_REGISTRY}/${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(30_000) });
   if (!r.ok) throw new Error(`npm answered ${r.status}`);
   const { time, versions } = (await r.json()) as {
     time: Record<string, string>;
