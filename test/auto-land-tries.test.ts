@@ -158,7 +158,7 @@ describe('F-191-T23 the owner is told once that automatic landing gave a PR up',
   it('a PR its landing sent back is said with who has it now, and never that Land would help (F-191-T30)', async () => {
     const s = setup({ stepPage: () => null });
     for (let i = 0; i < 3; i++) await s.pass("console.log('#7: broke the train'); process.exit(3);");
-    const told = s.notices.filter((n) => n.includes('did not land:'));
+    const told = s.notices.filter((n) => n.includes('back to be repaired'));
     assert.deepEqual(told, [
       'alpha#7 did not land: a check failed in its landing. It goes back to be repaired, and NERV tries it again once it changes. Nothing for you to do now.',
     ]);

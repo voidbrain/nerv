@@ -5,10 +5,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { it } from 'node:test';
 import { KeeperRepairs } from '../src/keeper-repair.ts';
 import type { KeeperStore } from '../src/keeper.ts';
-import { landingBoard } from '../src/landing-board.ts';
+import { landingBoard, needWork, prStep } from '../src/landing-board.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
 import type { LandingZoneView } from '../src/landing-zone.ts';
-import { notLanded, type NotLanded } from '../src/not-landed.ts';
+import { notLanded, stepPage, type NotLanded } from '../src/not-landed.ts';
 import { messages } from '../web/src/i18n.ts';
 
 const WHY = 'did not land: a check failed; NERV does not try it again until its head changes';
@@ -103,4 +103,39 @@ it('says it once, and not while a lander or a train has it again', () => {
     prs: [],
   };
   assert.deepEqual(landingBoard(view(back, { trains: [train] }), [], messages.en)[0]!.waiting, []);
+});
+
+it('counts what needs work on a card with one that did not land, and leaves the other cards alone', () => {
+  const prs = [green(1), { ...green(5), status: 'pending' as const }];
+  const landers = [{ repo: 'alpha', prs: [5] }];
+  const [card] = landingBoard(view([{ repo: 'alpha', pr: 1, who: 'keeper' }], { prs, landers }), [], messages.en);
+  assert.deepEqual(needWork(card!, messages.en), { waitingWord: '1 needs work' });
+  const [plain] = landingBoard(view([], { prs, landers }), [], messages.en);
+  assert.deepEqual(needWork(plain!, messages.en), {});
+});
+
+it("finds a pull request's step by its queue, else by its record, and only one the page has", () => {
+  const batches = [{ queue: 8, steps: [{ step: 'alpha:F-001-T02', pr: 7 }] }];
+  const nodes = [
+    { id: 'alpha:F-001', prs: [{ number: 7 }] },
+    { id: 'alpha:F-001-T02', prs: [] },
+    { id: 'beta:F-001-T01', prs: [{ number: 8 }] },
+  ];
+  assert.equal(prStep(batches, nodes, 'alpha', '#7'), 'alpha:F-001-T02');
+  assert.equal(prStep([], nodes, 'alpha', '#7'), 'alpha:F-001');
+  assert.equal(prStep(batches, [], 'alpha', '#7'), null);
+  assert.equal(prStep(batches, nodes, 'alpha', '#8'), null, 'a number of another repository');
+});
+
+it('gives the address of the step for a message, and none without a phone address or a step', () => {
+  const db = new DatabaseSync(':memory:');
+  assert.equal(stepPage(db, 'https://nerv.example.ts.net', 'alpha', 7), null, 'before the table');
+  db.exec('CREATE TABLE queue_steps(step TEXT, pr INTEGER, updated TEXT)');
+  db.exec("INSERT INTO queue_steps VALUES('alphabet:F-009-T01', 7, '3'), ('alpha:F-001-T02', 7, '2')");
+  assert.equal(
+    stepPage(db, 'https://nerv.example.ts.net', 'alpha', 7),
+    'https://nerv.example.ts.net/workshop?step=alpha%3AF-001-T02',
+  );
+  assert.equal(stepPage(db, undefined, 'alpha', 7), null);
+  assert.equal(stepPage(db, 'https://nerv.example.ts.net', 'alpha', 8), null);
 });
