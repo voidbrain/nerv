@@ -368,7 +368,7 @@ const WORDS = {
     skippedOnce: (step: string, note: string) =>
       `${step} was skipped${note ? ` (${note})` : ''} and nothing changed for it since: it can start again once its status, readiness, block or hours, a prerequisite or its PR changes, when you name it on the queue's run (once), or when you freeze it by hand.`,
     undoable: (step: string, need: UndoableNeed) =>
-      `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first', later: 'says in its own words that it is not to start yet, with no day and no step it waits on', model: 'needs a run with a real model a job cannot make', through: 'opens only through another record or step that is still open and not in its dependsOn' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
+      `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first', later: 'says in its own words that it is not to start yet, with no day and no step it waits on', model: 'needs a run with a real model a job cannot make', through: 'opens only through another record or step that is still open and not in its dependsOn', size: 'is planned at more than 3 h and is split into smaller steps first' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
     load: (load: string, cores: number) => `waits for this machine: its load is ${load} on ${cores} cores`,
@@ -504,7 +504,7 @@ const WORDS = {
     skippedOnce: (step: string, note: string) =>
       `${step} è stato saltato${note ? ` (${note})` : ''} e da allora non è cambiato nulla: può ripartire quando cambiano il suo stato, la prontezza, il blocco o le ore, un prerequisito o la sua PR, quando lo indichi nella corsa della coda (una volta), o quando lo congeli a mano.`,
     undoable: (step: string, need: UndoableNeed) =>
-      `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks', later: 'dice con le sue parole di non partire ancora, senza un giorno né un passo da cui dipende', model: 'richiede una corsa con un modello reale che un job non può fare', through: 'si apre solo attraverso un altro record o passo ancora aperto e non in dependsOn' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
+      `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks', later: 'dice con le sue parole di non partire ancora, senza un giorno né un passo da cui dipende', model: 'richiede una corsa con un modello reale che un job non può fare', through: 'si apre solo attraverso un altro record o passo ancora aperto e non in dependsOn', size: 'è previsto oltre 3 h e prima va diviso in passi più piccoli' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
     load: (load: string, cores: number) => `aspetta questa macchina: il carico è ${load} su ${cores} core`,
@@ -1540,8 +1540,8 @@ export class QueueSupervisor {
       }
       const nodes = await graph();
       if (!nodes) return;
-      const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
-      const reasons = this.store.stuckNow(queue, nodes, now, named);
+      const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run;
+      const reasons = this.store.stuckNow(queue, nodes, now, run?.steps, run?.projects);
       if (!reasons) continue;
       const card = this.stuckCard(queue, reasons);
       this.store.markStuckSaid(queue, now);
@@ -1892,12 +1892,12 @@ export class QueueSupervisor {
         last?.state === 'ended'
           ? endedJob(this.deps.db, last, ctx.now, this.deps.language(), this.keepsApprovals())
           : null;
+      const took = await this.beside.taken(s.step, ended, this.deps.cancelCard);
       const missing = ended && 'leave' in ended;
       const reopened = missing && last!.ended! < (s.updated ?? '');
-      if (spent || (missing && !reopened)) {
-        const note = spent
-          ? `${this.failure(spent)[this.deps.language()].reason} (coding/${spent.jobId})`
-          : (ended as { leave: string }).leave;
+      if (took || spent || (missing && !reopened)) {
+        const failed = spent && `${this.failure(spent)[this.deps.language()].reason} (coding/${spent.jobId})`;
+        const note = took ?? failed ?? (ended as { leave: string }).leave;
         const nodes = (await ctx.graph()) ?? undefined;
         this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
         left = true;

@@ -224,6 +224,29 @@ test('files that hold keys and passwords stay closed by their name in every plac
   await assert.rejects(readShownFile(m.roots, { place: 'desktop', path: 'notes.txt' }), refused('not-shown'));
 });
 
+test('Desktop, Documents and Downloads that a cloud drive keeps open; nothing else in Library does', async (t) => {
+  const m = mac(t);
+  const lib = join(m.home, 'Library');
+  rmSync(join(m.home, 'Desktop'), { recursive: true });
+  rmSync(join(m.home, 'Downloads'), { recursive: true });
+  m.put('home/Library/CloudStorage/Drive-a/Desktop/a.txt');
+  m.put('home/Library/CloudStorage/Drive-a/Desktop/.ssh/key');
+  m.put('home/Library/CloudStorage/Drive-a/Desktop/Library/x.txt');
+  m.put('home/Library/Mobile Documents/com~apple~CloudDocs/Documents/plan.txt');
+  m.put('home/Library/Keychains/login.txt');
+  m.put('home/Library/Application Support/Chrome/Login Data');
+  symlinkSync(join(lib, 'CloudStorage/Drive-a/Desktop'), join(m.home, 'Desktop'));
+  symlinkSync(join(lib, 'Mobile Documents/com~apple~CloudDocs/Documents'), join(m.home, 'Documents'));
+  symlinkSync(join(lib, 'Keychains'), join(m.home, 'Downloads'));
+  assert.deepEqual(await m.list('desktop'), ['a.txt']);
+  assert.deepEqual(await m.list('documents'), ['plan.txt']);
+  assert.ok('text' in (await readShownFile(m.roots, { place: 'desktop', path: 'a.txt' })));
+  await assert.rejects(m.list('downloads'), refused('not-shown'));
+  for (const path of ['.ssh', 'Library'])
+    await assert.rejects(listFolder(m.roots, { place: 'desktop', path }), refused('not-shown'), path);
+  await assert.rejects(listFolder(m.roots, { place: 'home', path: 'Library/CloudStorage' }), refused('not-shown'));
+});
+
 test('a file with a second name elsewhere opens only in a repository', async (t) => {
   const m = mac(t);
   linkSync(m.put('home/.ssh/key'), join(m.home, 'Desktop/notes.txt'));
