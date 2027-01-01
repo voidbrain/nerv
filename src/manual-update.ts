@@ -97,7 +97,11 @@ function availabilityRefusalReason(availability: UpdateAvailability): string {
   }
 }
 
-function readStoredReceipt(deps: ManualUpdateDeps, host: ServiceHost, digest: string): ServiceReceipt | undefined {
+function readStoredReceipt(
+  deps: Pick<ManualUpdateDeps, 'readReceipt'>,
+  host: ServiceHost,
+  digest: string,
+): ServiceReceipt | undefined {
   try {
     const stored = (deps.readReceipt ?? serviceReceipt)(host, digest);
     return 'digest' in stored ? stored : undefined;
@@ -510,8 +514,8 @@ async function stopService(
 }
 
 /** B-108, B-555: put the service back after a refusal found only once it was stopped. */
-async function startAgain(
-  deps: ManualUpdateDeps,
+export async function startAgain(
+  deps: Pick<ManualUpdateDeps, 'plan' | 'applyPlan' | 'readReceipt'>,
   host: ServiceHost,
   refused: ManualUpdateResult,
 ): Promise<ManualUpdateResult> {

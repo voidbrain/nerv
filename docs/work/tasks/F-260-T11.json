@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-260-T11",
+  "parent": "F-260",
+  "title": "A queue's draft gets one short run on GitHub; the full run is for the group or the train that lands it",
+  "goal": "GitHub's machines run what decides a landing, not the same draft twice",
+  "status": "planned",
+  "acceptance": [
+    "Measured on 2026-12-31, the runs since midnight: 113 of the 141 runs of the CI came from 56 branches of queue jobs; 51 of the 56 ran exactly twice; 59 of the 113 were cancelled, 39 of those after more than three minutes",
+    "First find out what starts the second run of a branch, and make it one run. Likely, not proven: the commit that names the pull request in its step's record, which NERV pushes after the pull request is open (src/coding-job.ts)",
+    "A draft on the branch of a queue job gets the light checks and the tests of what it changes. Ready, in a group or in a train, it gets the full run. .github/workflows/ci.yml names no types for pull_request, so by GitHub's defaults a draft made ready starts no run today: that start is part of this step",
+    "A short run never counts as the full one: the required check stays missing until the full run passed, and nothing lands without it. No check is removed",
+    "NERV's review of a finished draft says which run it rests on, the short or the full one",
+    "Failing tests first, committed first: a draft, the same one made ready, a train, and a short run that must not let anything land",
+    "Seen: the runs and the cancelled runs for each finished step, one day before and one day after"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/codeql.yml",
+    "src/coding-job.ts",
+    "src/pr-reviews.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 by the coordinator. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

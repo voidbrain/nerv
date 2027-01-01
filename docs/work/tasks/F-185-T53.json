@@ -4,22 +4,44 @@
   "parent": "F-185",
   "title": "NERV makes a look itself where its own data already answers it",
   "goal": "No step waits for a person to look at what NERV already knows",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "NERV does that look itself where the table of roles or a page's data already answers it, and marks the step with what it saw and when; where it cannot, the look is named with what to look at",
     "Failing test first, committed first, in test/own-look.test.ts: a look that is already answered; one that the data do not answer stays open, with what to look at",
-    "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the look at what a role last left, src/own-look.ts; its first use is the step that waits for a look, marked with what NERV saw and when, on the branch coding/f-185-t53-3618c7ed (#3211). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: its words are English only; a page's data, the other half of the step, is not read"
+    "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the look at what a role last left, src/own-look.ts; its first use is the step that waits for a look, marked with what NERV saw and when, on the branch coding/f-185-t53-3618c7ed (#3211). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: its words are English only; a page's data, the other half of the step, is not read",
+    "2026-12-31, built on the branch coding/f-185-t53-0e45f758, which takes over what #3211 held (that pull request is not needed any more): a step names the look with an exact mark, [look: role <id>] or [look: duty <id>] (src/batch-brief.ts tells every agent). The late closing sweep (src/queue-supervisor.ts) reads it once the PR is merged on green CI: what the role of the table, or the duty in the data of the Roles page, last left since the service runs the change marks the step in the queue and in the owner's digest, in both languages, with what NERV saw and when. Until then it waits; three days after the merge, or with an unknown name, the owner gets it with what to look at. The data of other pages are not read: such a look is named for a person. NERV marks the step and does not close it. Nothing is left to build. Still to be seen on the installed NERV after its update, by whoever verifies this step: the first step with such a mark, marked by NERV",
+    "2026-12-31, from a second reading: a role is judged by its last run and how old that is, not by a step of the role that is still open. Another project's step is named for a person at once; an unknown running commit, a copy of the code that cannot be read and a service without the change each have their own words. The digest says that it ran, when and with what result, no more"
   ],
   "dependsOn": [],
   "resources": [
     "src/own-look.ts",
     "src/role-times.ts",
+    "src/queue-sweep.ts",
+    "src/queue-supervisor.ts",
+    "src/queue-store.ts",
+    "src/batch-brief.ts",
     "test/own-look.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3275,
+      "train": 3281,
+      "commit": "88f9f02f65080fadc25fe2e6c6819f0387d4f062"
+    },
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3291,
+      "train": 3305,
+      "commit": "c291a5176a439748d99f62d19dac13d6a2a1fd33"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,16 +51,28 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1 h left",
-    "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1,
+    "estimate": "0 h left",
+    "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Built 2026-12-31; the look on the installed NERV is left. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
     "baselineAgentHours": 1.5
   },
   "prs": [
     {
       "pr": 3211,
       "note": "opened by NERV from coding/f-185-t53-3618c7ed; not landed, its branch is kept"
+    },
+    {
+      "pr": 3240,
+      "note": "opened by NERV from coding/f-185-t53-0e45f758"
+    },
+    {
+      "pr": 3275,
+      "note": "joined, mended after the reading"
+    },
+    {
+      "pr": 3291,
+      "note": "opened by NERV from coding/f-185-t53-2bfad0b7"
     }
   ],
   "areas": [

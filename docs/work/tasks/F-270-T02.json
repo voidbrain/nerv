@@ -18,7 +18,8 @@
   "acceptance": [
     "Owner 2026-12-29: \"yes\" to Dependabot updates for NERV (audit of 2026-12-24, findings 8 and 9)",
     ".github/dependabot.yml: weekly, small updates together, at most three open, a version is taken a week after its release; Bricks stays with its own builds",
-    "Verified when Dependabot has opened its first pull request on main"
+    "Verified when Dependabot has opened its first pull request on main",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): .github/dependabot.yml is built; no builder work waits on it, only seeing Dependabot's first pull request on main, a check by somebody else."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

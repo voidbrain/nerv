@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 8 | 27 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 9 | 27 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -23449,6 +23449,42 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-30 |
 | Verification | Pending |
 | Reviewed | 2026-12-30 |
+
+</details>
+
+---
+
+### F-216
+
+**Job panel on the Coding page: a coding job as a structured timeline of agent actions**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-31: F-216-T15 verified on main: test/failure-links.test.ts, test/failure-places.test.ts, test/job-page.browser.mjs (opens file at line in Changes and viewer, line marked); web/src/file-view.ts:55, file-window.ts:99 pass line to bx-code-view.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~23:55 (via the coordinator): 'ok job panel'. Running and finished coding jobs get a job panel on the Coding page (/coding, NERV:F-174-T01's design; NERV's pages are Simple, Dashboard, Workshop and Coding); clicking a running step in the River opens its job there; the Dashboard's coding jobs card shrinks to a summary ('3 jobs running') that links to the panel. The panel: a header (step, repo, agent, model, state, start time and duration, cost and tokens for API jobs); a structured timeline of actions instead of the raw text waterfall (one row per action: read a file, edited a file, ran a command, ran tests with N passed and M failed, opened PR #..., each with an icon, its result and its time; failed tests and errors highlighted; runs of the same kind folded); tabs Changes (diff, changed files, rendered docs, file tree) and PR (checks, review comments, Open PR), from src/coding-job-view.ts (CodingJobView) and src/coding-job-output.ts (CodingJobSummary); the raw output one click away. Owner details ~23:58: vertical, newest at the bottom with auto-scroll that stops when the owner scrolls up, 390 px; a tick strip coloured by result in the panel header and on the River's running step, a tick jumps to its row; one icon per action kind with a label and tooltip; rows open to their details (command and output tail, failing test names and messages, an edit's diff hunk, a search's files); expand all and collapse all; errors and failed tests start open. Events come from each runner's own stream: Claude Code --output-format stream-json and the Agent SDK messages for claude-sdk (NERV#1587, F-213-T02); codex, antigravity and opencode-local show raw text until parsed. |
+| **Reproduce** | On main 624677897: the Dashboard's coding jobs card (web/src/coding-jobs-card.ts, F-090-T12) shows the job's raw output as text; there is no /coding route (web/src/app.ts has '', 'full' and 'workshop'); nothing parses a runner's event stream into actions. |
+| **Check** | A running and a finished Claude Code job and a claude-sdk job each open on /coding as the header, the action timeline (Bricks F-058), Changes and PR tabs and the raw output a click away; codex, antigravity and opencode-local jobs show the raw output with 'actions not parsed for this runner'; events stored per job, bounded and redacted; live while running; the River's running step links to it with a tick strip; the Dashboard card is a summary that links there; Italian and English; axe; 390 px; a screenshot compared with the approved design. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-31: F-216-T15 verified on main: test/failure-links.test.ts, test/failure-places.test.ts, test/job-page.browser.mjs (opens file at line in Changes and viewer, line marked); web/src/file-view.ts:55, file-window.ts:99 pass line to bx-code-view. 2026-12-23: F-216-T19 opened: a file's name on its own line at 390 px. F-216-T06 and F-216-T08 written together: finished jobs keep their actions and output over a restart, and every run has a row (docs/decisions/coding-jobs.md, "What NERV keeps of a job"). 2026-12-22: F-216-T01 closed; F-216-T02 also makes ordinary claude jobs stream their actions (only claude-sdk did); F-216-T06 opened: finished jobs keep their actions after a restart. F-216-T07 opened: a secret split over two text messages. The owner asked for the changes in a diff view (F-216-T04) and whether coding jobs deserve a list and a page of their own: F-216-T08 to F-216-T12 hold the proposal. The owner approved the list and the page the same evening, about 23:55: "yes, build the jobs list and job page" (F-216-T12, deleting a work folder, was dropped). The panel was drawn the same day ([1440 px](../design/F-216/job-panel-1440.png), [390 px](../design/F-216/job-panel-390.png)); owner: "coding job nice". The Coding page as a whole, with F-174's windows, is still to be drawn. 2026-12-14: owner "coding page up": F-174-T11 builds the Coding page first; F-216-T03 depends on it and no longer creates the page. 2026-12-13 (NERV#1601): opened; F-216-T01 event model (3 h), T02 live to the web (2 h), T03 panel on /coding, creating the bare Coding page if absent (4.5 h), T04 Changes and PR tabs (2 h), T05 River link and Dashboard summary (2 h): 13.5 h agent. Bricks first: 🧱 Bricks:F-058 (action timeline, tick strip). Related, not duplicated: F-174 (the /coding design; no F-174 step creates the page shell, so T03 does if /coding is absent (owner 2026-12-14)), F-090-T10 (the live stream T02 extends), F-090-T12 (job view parts T04 moves), B-368-T03 (outside agents, read-only, no timeline), F-185-T21 (T05 lands after it), F-211-T01 (spans share T01's parsing), F-191-T08 (PR buttons in T04's tab), F-213-T02 (NERV#1587, claude-sdk messages). 2026-12-27: F-216-T15 implemented. A failure's place is a link: to the Changes tab for a file in the job's diff, else to the read-only viewer, else to GitHub at a pushed commit, else plain text. The code view cannot go to a line yet (Bricks F-006-T30). 2026-12-28: F-216-T23 implemented: a wait in the job panel's browser test; the page is unchanged.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 

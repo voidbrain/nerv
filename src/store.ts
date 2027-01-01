@@ -85,6 +85,7 @@ import { GitSettings } from './git-settings.ts';
 import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { checkSyncThreshold, writeSyncThreshold } from './sync-threshold.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
+import { codingPilots } from './coding-pilots.ts';
 import {
   approveStartBatch,
   onGrantRunner,
@@ -462,6 +463,7 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
+              dataDir: home,
               maxBudgetUsd,
               ...goesOn,
               ...(model ? { model } : {}),
@@ -907,6 +909,7 @@ export class Store {
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
+      watchVerdict: () => this.reviewGate.watch(),
       automatic: () => readConfig(home).autoLand !== false,
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
@@ -1960,6 +1963,8 @@ export class Store {
         ? {
             credentials: credentialAges(this.home),
             credentialFailures: authFailureSummary(join(this.home, AUTH_FAILURES_FILE)),
+            // F-193-T15: the coding pilots, and each entry of config.json that is refused, with its reason.
+            codingPilots: codingPilots(readConfig(this.home).codingPilots),
           }
         : {}),
       ...this.coordinatorDoctor(),

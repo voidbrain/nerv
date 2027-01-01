@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
-import { BxDocumentView } from '@voidbrain/bricks/components';
+import { BxButton, BxDocumentView } from '@voidbrain/bricks/components';
 import { isHtml, isPicture, shownName, type FilePicture } from '../../src/files-view.ts';
 import { renderMarkdown } from '../../src/markdown.ts';
 import { hostOf } from '../../src/terminal-windows.ts';
@@ -19,10 +19,13 @@ const AGAIN_MS = 2000;
  */
 @Component({
   selector: 'nerv-file-page',
-  imports: [BxDocumentView],
+  imports: [BxButton, BxDocumentView],
   template: `
     @if (said()) {
       <p role="status" data-testid="fv-note">{{ said() }}</p>
+    }
+    @if (finder(); as select) {
+      <p><bx-button size="sm" data-testid="fv-finder" (click)="reveal(select)">{{ t().tmFinder }}</bx-button></p>
     }
     @if (kind() === 'html') {
       <p data-testid="fp-apart">{{ asText() ? t().fpAsText : t().fpApart }}</p>
@@ -83,6 +86,8 @@ export class FilePage {
   protected readonly asText = signal(false);
   protected readonly picture = signal('');
   protected readonly said = signal('');
+  /** B-655: selects a linked file in Finder, when NERV does not show it and this is the Mac it lies on. */
+  protected readonly finder = signal<(() => Promise<string>) | undefined>(undefined);
   /** Goes up with each file, so that an answer about the one before is not taken for this one's. */
   private turn = 0;
   private asked = 0;
@@ -96,6 +101,7 @@ export class FilePage {
       clean(() => this.turn++);
       untracked(() => {
         this.said.set('');
+        this.finder.set(undefined);
         this.frame.set(null);
         this.asText.set(false);
         this.picture.set('');
@@ -142,15 +148,24 @@ export class FilePage {
   /** A link of the page: a web address, or a file beside this one. */
   protected async follow(href: string): Promise<void> {
     this.said.set('');
+    this.finder.set(undefined);
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return this.said.set(this.to.web(href));
     const [path = '', part = ''] = href.split('#');
     if (hostOf(this.place())) return this.said.set(this.t().tmLinkThere.replace('{name}', () => shownName(path)));
     const line = /^L(\d+)/.exec(part)?.[1];
     const from = { place: this.place(), path: this.path() };
     const found = await this.to.find([{ target: decoded(path), ...(line && { line: Number(line) }) }], path, from);
-    if (typeof found === 'string') this.said.set(found);
-    else if (found.kind === 'folder') this.to.show(found);
+    if ('why' in found) {
+      this.said.set(found.why);
+      this.finder.set(found.finder);
+    } else if (found.kind === 'folder') this.to.show(found);
     else this.open.emit({ place: found.place, path: found.path, line: found.line ?? null });
+  }
+
+  /** The button stays, so the keyboard keeps its place; a path pressed meanwhile has the last word. */
+  protected async reveal(select: () => Promise<string>): Promise<void> {
+    const said = await select();
+    if (this.finder() === select) this.said.set(said);
   }
 }
 

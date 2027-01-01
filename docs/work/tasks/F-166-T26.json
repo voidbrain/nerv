@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Column heads as icons with the review's name and description on hover, marks centred",
   "goal": "Column heads as icons with the review's name and description on hover, marks centred",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-08 in chat (screenshot of Projects compared, Bricks panel open): \"can also use icons for table headers and 'Keep the rules working / Whether the project's rules and checks still catch what they should' on hover (align center - as ✓ and ✗)\": each review column heads with an icon; its name and what it checks show on hover and focus and are the head's accessible name; mark columns are centred",
     "Bricks first: an icon head in bx-data-table is built in Bricks if the column hint does not already cover it; Italian and English; axe; phone width",
@@ -34,7 +34,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0.25 h agent remaining",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. What is left estimated 2026-12-30. Not a measurement.",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. What is left estimated 2026-12-30. Not a measurement. Closed 2026-12-31. No actual: verified on main by reading, not timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
@@ -68,6 +68,10 @@
     {
       "pr": 3102,
       "note": "centred marks"
+    },
+    {
+      "pr": 3254,
+      "note": "opened by NERV from coding/f-166-t26-8e193ae7"
     }
   ],
   "areas": [

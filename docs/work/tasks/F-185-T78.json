@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-185-T78",
+  "parent": "F-185",
+  "title": "A new queue takes whole projects: one, several, or all that nobody works on",
+  "goal": "A new queue takes whole projects: one, several, or all that nobody works on",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-31: \"should be able to select project/s and all the taks of not busy project in queue creation\". When a queue is made or changed, one or more projects can be chosen; the queue then takes every step of them that an agent can start, in the solution's order, also those that come later, and no step of another project",
+    "\"All that nobody works on\" means: no queue holds a step of the project, no coding job runs in it and no session has claimed a step there; the choice names the projects it found before the save",
+    "A step too big, one of the owner, or one that waits is left out and counted, so the owner sees what the queue does not take",
+    "An existing queue with named steps keeps working as before; test: a failing one first, then a browser test in both languages at 1440 and 390 px"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -7,8 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { riverPlan, servedLanes } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { heldText, nervHold } from '../src/queue-hold.ts';
-import { queueHealth, shouldWork, trackIdle, type QueueIdleStatus } from '../src/queue-idle.ts';
+import { nervHold } from '../src/queue-hold.ts';
+import { queueHealth, type QueueIdleStatus } from '../src/queue-idle.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -51,8 +51,6 @@ describe('B-441-T04 nervHold', () => {
     assert.deepEqual(hold?.on, ['bricks:F-9-T01', 'nerv:F-1-T00 #42', 'nerv:F-1-T09']);
     // B-441-T08, review of #2000: a failing check and an owner step are their own causes, not 'prerequisite'.
     assert.deepEqual(hold?.causes, ['prerequisite', 'pr-check', 'owner']);
-    assert.equal(heldText(hold!.on, 'en'), 'paused by NERV: waits on bricks:F-9-T01, nerv:F-1-T00 #42, nerv:F-1-T09');
-    assert.match(heldText(hold!.on, 'it'), /^in pausa da NERV: aspetta bricks:F-9-T01/);
   });
 
   it('the owner block a prerequisite reaches is named', () => {
@@ -93,10 +91,9 @@ describe('B-441-T04 nervHold', () => {
     const status: QueueIdleStatus = {
       queue: 1,
       control: null,
-      held: heldText(hold!.on, 'en'),
       batch: 32,
       job: null,
-      wait: heldText(hold!.on, 'en'),
+      wait: `waits on ${hold!.on.join(', ')}`,
       causes: hold!.causes,
     };
     const [h] = queueHealth([status], new Map(), new Date('2030-01-01T01:00:00Z'), 'en');
@@ -112,27 +109,6 @@ describe('B-441-T04 nervHold', () => {
     const out = node('nerv:F-1-T01', { dependsOn: ['bricks:F-9-T01'] });
     assert.ok(nervHold(['nerv:F-1-T01'], [out, node('bricks:F-9-T01')]));
     assert.equal(nervHold(['nerv:F-1-T01'], [out, node('bricks:F-9-T01', { state: 'done' })]), null);
-  });
-
-  it('a queue held by NERV is not idle; the owner control still wins', () => {
-    const held: QueueIdleStatus = {
-      queue: 1,
-      control: null,
-      held: 'paused by NERV: waits on bricks:F-9-T01',
-      batch: 32,
-      job: null,
-      wait: 'paused by NERV: waits on bricks:F-9-T01',
-      causes: ['prerequisite'],
-    };
-    assert.equal(shouldWork(held, 1), false);
-    const since = trackIdle(new Map([[1, '2030-01-01T00:00:00.000Z']]), [held], 1, new Date('2030-01-01T01:00:00Z'));
-    // B-441-T08 (requirement changed): a held queue starts nothing, so health never says "working" for it.
-    const [h] = queueHealth([held], since, new Date('2030-01-01T01:00:00Z'), 'en');
-    assert.equal(h!.state, 'waiting');
-    assert.equal(h!.wait, held.wait);
-    assert.deepEqual(h!.causes, ['prerequisite']);
-    assert.equal(shouldWork({ ...held, held: null }, 1), true);
-    assert.equal(shouldWork({ ...held, held: null, control: 'paused' }, 1), false);
   });
 });
 
@@ -185,7 +161,6 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
     );
     await supervisor.tick();
     const status = supervisor.status()[0]!;
-    assert.equal(status.held, null, 'not shown as paused');
     assert.notEqual(status.state, 'paused');
     assert.deepEqual(
       queues.current(1)!.steps.map((s) => [s.step, s.state, s.note]),

@@ -34,6 +34,9 @@ export interface RolesWords {
   places: string;
   /** The repairs of the last 24 hours; `dayFull` when the rest waits, with when the next may start. */
   day: string;
+  /** How many of them are late looks at built steps, and where none starts. */
+  looks: string;
+  looksDrafts: string;
   dayFull: string;
   dayNext: string;
   read: string;
@@ -115,6 +118,8 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     },
     since: 'since {when}',
     day: 'Repairs in the last 24 hours, in every project: {ran} of at most {limit}, {tokens} of at most {tokenLimit} million tokens.',
+    looks: 'Late looks at built steps among them: {ran} of at most {limit}.',
+    looksDrafts: 'None starts in a project with {drafts} open drafts or more.',
     dayFull: 'The rest waits for the next day.',
     dayNext: 'The next may start on {when}.',
     places:
@@ -214,6 +219,8 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     },
     since: 'dal giorno {when}',
     day: 'Riparazioni nelle ultime 24 ore, in ogni progetto: {ran} su al massimo {limit}, {tokens} milioni di token su al massimo {tokenLimit}.',
+    looks: 'Di queste, controlli in ritardo di passi costruiti: {ran} su al massimo {limit}.',
+    looksDrafts: 'Nessuno parte in un progetto con {drafts} bozze aperte o più.',
     dayFull: 'Il resto aspetta il giorno dopo.',
     dayNext: 'La prossima può partire il {when}.',
     places:

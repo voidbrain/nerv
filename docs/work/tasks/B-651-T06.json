@@ -4,24 +4,51 @@
   "parent": "B-651",
   "title": "A package card shows the package's own dependencies by name, and only those may change",
   "goal": "A package card shows the package's own dependencies by name, and only those may change",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A change of the lockfile that belongs to the named package (its own dependencies) is shown on the card by name and version, and only those are allowed. Anything else is refused as today",
     "No check becomes looser without an independent security reading of the whole change; install scripts stay off",
-    "Failing tests first, committed first, with invented packages: a new version that needs another version of its own dependency, and a change of the lockfile that belongs to no named package"
+    "Failing tests first, committed first, with invented packages: a new version that needs another version of its own dependency, and a change of the lockfile that belongs to no named package",
+    "2026-12-31: since B-651-T01 a package that brings another nobody approved gets no card, because a yes covers the named one alone; here the card names them all and one yes covers them. Seen with minimatch 11.0.25 and 11.0.31, which move @isaacs/nonrecursive-glob-match",
+    "2026-12-31: the card also names the packages that come along and are known already",
+    "From the same reading: when the asked package has an optional dependency that npm leaves out, the look says yes and the install after the owner's yes stops, because package.json and the lockfile do not match. The look refuses a new lockfile that leaves out what its packages name",
+    "2026-12-31, 2026-12-31, implemented: the card names what comes along, what moves and what is in use elsewhere already; the install takes that list with its checksums and nothing else; a version in use never moves without a card. Test: test/package-brings.test.ts, failing first. Left: CI"
   ],
   "dependsOn": [
     "B-651-T01"
   ],
   "resources": [
+    "src/package-brings.ts",
     "src/package-install.ts",
     "src/package-request.ts",
-    "test/package-install.test.ts"
+    "src/coding-job-runner.ts",
+    "src/executors.ts",
+    "src/telegram.ts",
+    "test/package-brings.test.ts",
+    "test/package-install.test.ts",
+    "test/package-look.test.ts",
+    "test/package-install-fixture.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3354,
+      "train": 3371,
+      "commit": "37b779688e2d50ec8350253f9de95e41c9e84889"
+    },
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3388,
+      "train": 3394,
+      "commit": "5a9d00b90d8ae6f3d5eec80c14e92dfdb9e2f6a2"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,13 +57,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Closed 2027-01-01. No actual: not measured.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 3354,
+      "note": "built"
+    },
+    {
+      "pr": 3388,
+      "note": "opened by NERV from coding/b-651-t06-08151f74"
+    }
   ]
 }

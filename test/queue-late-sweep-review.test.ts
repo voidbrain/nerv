@@ -161,7 +161,7 @@ describe('B-482 review of #2169', () => {
     };
     try {
       const evidence = await readSweepEvidence(batch, slowGh);
-      assert.deepEqual(calls, ['api', 'pr', 'run']);
+      assert.deepEqual(calls, ['pr', 'run', 'api']);
       assert.deepEqual(evidence.get(A)!.pr, { state: 'MERGED', mergeCommit: 'abcdef1234567' });
       assert.ok(ticks >= 3, `timers ran while gh was read (${ticks})`);
     } finally {

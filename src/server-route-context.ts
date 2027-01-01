@@ -81,6 +81,8 @@ export type ServerOptions = {
   indexClones?: string;
   /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
   files?: () => FileRoots;
+  /** B-655: selects a path in Finder on this Mac; none by default, so no test opens the real one. */
+  finder?: (path: string) => Promise<void>;
   /** F-174-T15: the ledger of what is saved there; without it nothing is. */
   fileSaves?: Recorder<FileSave>;
   /** F-174-T18: the SQLite databases the Coding page may read. */

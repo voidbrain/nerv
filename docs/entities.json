@@ -2100,6 +2100,17 @@
       ]
     },
     {
+      "id": "outside-projects",
+      "what": "What the owner keeps outside every project: a repository with its reason, a setting with who looks at it and how often",
+      "truth": "config.json, read by src/config.ts",
+      "module": "src/outside-projects.ts",
+      "repeats": [],
+      "file": "src/outside-projects.ts",
+      "names": [
+        "OutsideProjects"
+      ]
+    },
+    {
       "id": "package-install",
       "what": "installs an approved package for a coding job, outside the job's sandbox and never in its worktree",
       "truth": "Written once, in src/package-install.ts",
@@ -3259,6 +3270,13 @@
       ]
     },
     {
+      "id": "session-fresh",
+      "file": "src/session-fresh.ts",
+      "names": [
+        "FreshAdvice"
+      ]
+    },
+    {
       "id": "terminal-working",
       "what": "before an update or a stop of NERV ends the terminals, the owner hears in which an agent still works, and it goes on only after his yes",
       "truth": "Written once, in src/terminal-working.ts",
@@ -4339,7 +4357,7 @@
     },
     {
       "id": "role-times",
-      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15)",
+      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15), and whether each purpose is reached (F-256-T51, src/role-purpose.ts)",
       "truth": "NERV's own database, read by src/role-times.ts",
       "module": "src/role-times.ts",
       "repeats": [],
@@ -4705,6 +4723,16 @@
   ],
   "allow": [
     {
+      "name": "Brought",
+      "file": "src/package-brings.ts",
+      "reason": "B-651-T06: what comes along with a package, found by the install and kept by the job until the owner's yes"
+    },
+    {
+      "name": "PictureTurnHost",
+      "file": "src/picture-turn.ts",
+      "reason": "F-256-T87: what the chat and the reading of its answered questions (src/clarification-history.ts, split from src/runtime-chat.ts) need of the runtime; no thing of its own"
+    },
+    {
       "name": "WeekRun",
       "file": "src/week-run.ts",
       "reason": "F-258-T10: what one weekly run of the estimator leaves, kept and read back by the two files of that role"
@@ -4758,6 +4786,16 @@
       "name": "OpenPrCounts",
       "file": "src/open-prs.ts",
       "reason": "F-185-T12, T48: the kept count of a project's open pull requests; the runtime holds it and src/still-drafts.ts makes it, one thing used in one way"
+    },
+    {
+      "name": "PrWait",
+      "file": "src/open-pr-limit.ts",
+      "reason": "F-185-T11, T42: why a queue takes no new step of a project; one rule makes it, the queue, its texts and the pages say it"
+    },
+    {
+      "name": "OpenPrCount",
+      "file": "src/open-pr-limit.ts",
+      "reason": "F-185-T11, T48: how many pull requests of a project are open, or why that is not known; what the one limit is asked with"
     }
   ]
 }

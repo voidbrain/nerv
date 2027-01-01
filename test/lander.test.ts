@@ -401,6 +401,7 @@ describe('B-441-T18: verdicts are read again just before a queued PR lands', () 
       const ran = existsSync(log) ? (JSON.parse(readFileSync(log, 'utf8')) as string[]) : [];
       assert.equal(ran.includes('14'), false, `the tool ran with ${ran.join(' ')}`);
       assert.equal(ran.includes('13'), mode === 'train');
+      if (ran.length) assert.equal(ran[0], '--no-join', 'nothing joins that nobody asked for');
       const row14 = lander.rows().find((r) => r.pr === 14)!;
       assert.equal(row14.state, 'not-ready');
       assert.equal(row14.reason, 'no review verdict');
