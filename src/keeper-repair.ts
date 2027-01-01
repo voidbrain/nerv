@@ -297,10 +297,7 @@ export class KeeperRepairs {
   }
   private evidence = (r: Repair) => this.read.of(r.n, stepOf(r));
 
-  /**
-   * Repairs of a pull request that a queue has and whose job has not begun; B-651-T03: those that Dependabot may take over
-   * also while their job runs.
-   */
+  /** Repairs of a pull request in a queue whose job has not begun; those Dependabot may take over also while it runs. */
   waiting(): { repair: Repair; about: OutcomeRow[] }[] {
     return this.repairs()
       .filter((r) => r.state === 'open' && this.queued(r)?.state === 'open')
