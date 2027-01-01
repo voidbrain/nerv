@@ -381,9 +381,9 @@ export class LiveFeed {
           signal: controller.signal,
         });
         if (response.status === 401) {
-          // B-659: a revoked credential is refused at the stream too: back to the sign-in box now, not at the next poll.
-          this.stop();
-          this.session.end();
+          // B-659: a revoked sign-in is refused at the stream too: a read now, not at the next poll. The read asks for
+          // the browser's next session first, and ends this one only when there is none.
+          void this.refresh();
           return;
         }
         if (!response.ok || !response.body) return;
