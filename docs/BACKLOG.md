@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 9 | 26 | 27 |
+| **This week** | 2 | 9 | 27 | 27 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 130 | 147 |
+| **Open** | 130 | 148 |
 | **Require Human 🧑** | 16 | 2 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1114.5 h agent + 27.75 h owner across 797 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1115 h agent + 27.75 h owner across 799 open steps of 122 features and 113 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7041,6 +7041,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-30 |
 | Verification | Pending |
 | Reviewed | 2026-12-30 |
+
+</details>
+
+---
+
+### <a id="b-655"></a>[🐞 B-655](#top)
+
+**A path that NERV does not show ends in a sentence, with no way to reach it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-655-T01 — A path that NERV does not show can be selected in Finder (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-31: "cant even open a folder inside nerv or on finder clicking". They pressed a path in a terminal, a folder that an agent had made for them under `~/.nerv`. NERV said that it does not show it, and nothing more. Finder hides such folders too, so the owner could not reach the files. |
+| **Reproduce** | On the Coding page, press with Cmd on `~/.ssh` printed in a terminal: a sentence says why it does not open, and there is nothing to do. |
+| **Check** | Beside the sentence stands "Show in Finder"; it selects the file or folder in Finder and opens nothing. NERV still shows nothing of it. Proof is the owner's own press on the running NERV. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-655-t01"></a>B-655-T01 — A path that NERV does not show can be selected in Finder | — | 0 h | 0 h | Implemented; verification pending | — | [B-655-T02](#b-655-t02) | coding-agents | [PR #3309](https://github.com/voidbrain/nerv/pull/3309) recorded |
+| 🟢 Small | <a id="b-655-t02"></a>B-655-T02 — "Show in Finder" is offered only where it can work | — | 0 h | 0.5 h | Planned | [B-655-T01](#b-655-t01) | — | coding-agents | — |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.5 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-655.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-655-T01: [PR #3309](https://github.com/voidbrain/nerv/pull/3309) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-31 |
+| Verification | Pending |
+| Reviewed | 2026-12-31 |
 
 </details>
 

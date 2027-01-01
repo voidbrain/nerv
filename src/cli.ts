@@ -1,5 +1,6 @@
 #!/usr/bin/env -S node --use-system-ca
 import { openUrl, type OpenPage } from './open-browser.ts';
+import { finderOf } from './finder.ts';
 import { heldReports, tellStartedAgain } from './updater-killed.ts';
 import { guardCommand } from './service-startup.ts';
 import { finishedNow } from './finished-folders.ts';
@@ -930,6 +931,7 @@ try {
             sshConfig: join(homedir(), '.ssh', 'config'), // F-174-T24: only read, when the owner adds a host
             indexClones: join(homedir(), '.coordinator-index', 'clones'), // F-256-T14: only read
             files: fileRoots,
+            finder: finderOf(process.platform),
             fileSaves: { record: records.file },
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
             databases: { roots: () => ({ ...fileRoots(), data: home, installs }), record: records.database },
