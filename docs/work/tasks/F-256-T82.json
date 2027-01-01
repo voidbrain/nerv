@@ -4,12 +4,13 @@
   "parent": "F-256",
   "title": "The same look finds documents and drawings that stand outside NERV and every repository",
   "goal": "Nothing about NERV lies where nobody looks",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The same look lists documents about NERV or a project that stand outside NERV and every repository: previews, agents' notes and plans, downloads. On 2026-12-30 there were 17 text documents beside the repositories. Each is moved in, linked or left out with a reason; private ones go to NERV's own folder, never to Git",
     "2026-12-30, \"still using out of nerv folders\": pictures and drawings count too. The stray ones about NERV were moved that day, into docs/design/<record>/ or, private, into ~/.nerv/private-notes. What saves a new one outside is stopped by project-harness:F-173-T44 once the hook of this Mac runs 18.4.0, except by a few commands that the next harness release adds; an answer that points to one is stopped once the Stop hook is set (F-256-T99); this look finds the rest",
     "A job here builds the look and tries it on invented folders; it cannot reach the folders of the Mac, so what is found there is moved, linked or left out by the role that gets the finding",
-    "Failing test first, in test/stray-documents.test.ts, on invented folders: a document outside, a picture, and a private one that never goes to Git"
+    "Failing test first, in test/stray-documents.test.ts, on invented folders: a document outside, a picture, and a private one that never goes to Git",
+    "2027-01-01, read after its red run on GitHub: on Windows the paths were said with `\\`, so the list of what stays and the owner's question did not match them. They have one form everywhere now. The test of a closed folder is left out on Windows, where chmod closes none. Main joined: the look stands beside the look at the repositories. Left: CI"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,9 +34,15 @@
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 from F-256-T47 (6 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2
+    "agentHours": 0,
+    "baselineAgentHours": 2
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3260,
+      "note": "opened by NERV from coding/f-256-t82-4880d0ac"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
