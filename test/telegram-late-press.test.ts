@@ -225,6 +225,50 @@ test('the base that owns the card answers before the main base gives up, and tel
   assert.match(told[0]!, /^Approved and done: .*installed/);
 });
 
+test('B-651-T15: "being applied" from the other base is no end: the buttons go only when its card is decided', async () => {
+  for (const language of ['en', 'it'] as const)
+    for (const [end, decidedThere] of [
+      [gone, false],
+      [() => ({ decision: 'approve', result: 'installed' }), true],
+    ] as const) {
+      const told: string[] = [];
+      let decides = 0;
+      let open = true;
+      const owning = createPeerHandlers({
+        base: { id: 'NERV-02', name: 'Tabgha' },
+        getAoba: () => undefined,
+        bases: async () => [],
+        decide: async () => {
+          decides++;
+          throw tookTooLong(() => {
+            open = !decidedThere;
+            return end();
+          });
+        },
+        chat: async () => ({}),
+        sortie: async () => null,
+        events: async () => [],
+        kept: () => [],
+        late: { open: async () => open, tell: async (text) => told.push(text), afterMs: 10, language: () => language },
+      });
+      const r = await press({
+        data: FAR,
+        remote: {
+          decide: (_base: string, card: string, decision: 'approve' | 'reject') =>
+            owning.onDecide(card, decision, 'NERV-01'),
+          pendingApprovalIds: async (_base: string, ids: string[]) => {
+            await new Promise((done) => setTimeout(done, 5));
+            return open ? ids : [];
+          },
+        },
+      });
+      await until(() => told.length > 0);
+      assert.equal(r.sent.length, 1, 'the base that owns the card says the end, once');
+      assert.equal(r.markups, decidedThere ? 1 : 0);
+      assert.equal(decides, 1, 'nothing runs twice');
+    }
+});
+
 test('a full queue is not named to the owner, and nothing was decided', async () => {
   const r = await press({
     data: `q:${CARD}:yes`,
