@@ -119,6 +119,18 @@ describe('F-185-T79: a step too big for one job', () => {
     assert.deepEqual(found(big, graph(node({ agentHours: 2 }))).found, []);
   });
 
+  it('counts the hours as the queues do: those left come before those planned', async () => {
+    const db = queue();
+    await setAside(db);
+    assert.equal(found(db, graph(node({ agentHours: 5, remainingHours: 5 }))).found.length, 1);
+    assert.deepEqual(found(db, graph(node({ agentHours: 5, remainingHours: 2 }))).found, []);
+  });
+
+  it('a closing sweep may say "too large" in its note: it has no such mark', async () => {
+    const said = await report(queue(), { state: 'skipped', note: 'The list is too large.' }, 'sweep');
+    assert.doesNotMatch(said.text, /tooBig/);
+  });
+
   it('is held while somebody works on it', async () => {
     const db = queue();
     await setAside(db);
