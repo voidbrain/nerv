@@ -793,7 +793,8 @@
     ]
   },
   "landing": {
-    "waitService": "http://127.0.0.1:4317/api/pr-events/wait"
+    "waitService": "http://127.0.0.1:4317/api/pr-events/wait",
+    "mergeCheck": "http://127.0.0.1:4317/api/landing/may-merge"
   },
   "ciStatus": {
     "workflow": "CI",
