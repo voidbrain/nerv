@@ -75,3 +75,10 @@ export function validateCodingContextWindows(raw: unknown): CodingContextWindows
     );
   return structuredClone(raw) as CodingContextWindows;
 }
+
+/** The setting `freshMaxCompactions`. */
+export function validateFreshMax(n: unknown): number {
+  if (!Number.isInteger(n) || (n as number) < 0)
+    throw new Error('Invalid freshMaxCompactions: a whole number, 0 or more.');
+  return n as number;
+}

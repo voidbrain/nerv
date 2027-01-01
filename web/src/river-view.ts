@@ -125,7 +125,7 @@ import { QueueForm } from './queue-form.ts';
 import { onQueuesMoved, QueueHealthReading } from './queue-health.ts';
 import { jobText } from './queue-rows.ts';
 import { RunBlock } from './run-block.ts';
-import { OPEN_CARDS_KEY, OPEN_GROUPS_KEY, storedOpenCards, storedOpenGroups } from './river-kept.ts';
+import { OPEN_GROUPS_KEY, saveOpenCards, storedOpenCards, storedOpenGroups, storedStackAll } from './river-kept.ts';
 import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import {
@@ -283,8 +283,8 @@ interface ServedBatch extends ServedLane {
         type="button"
         class="rv-btn"
         data-testid="rv-stack-all"
-        [attr.aria-pressed]="shownAll()"
-        (click)="showAll(!shownAll())"
+        [attr.aria-pressed]="allOpen()"
+        (click)="showAll(!allOpen())"
       >
         {{ t().rvStackAll }}
       </button>
@@ -2244,7 +2244,11 @@ export class RiverView {
     return { startReason: startReason(this.label(before), { hold, time }, this.t()) };
   }
   /** F-238-T07: the batches, landers and trains opened (OPEN_CARDS_KEY); a card opens on its own button. */
-  private readonly openCards = signal<readonly string[]>(storedOpenCards());
+  private readonly keptCards = signal<readonly string[]>(storedOpenCards());
+  /** F-238-T16: Stack all is on until it is pressed again or a card is folded: every card is open, a later one too. */
+  protected readonly allOpen = signal(storedStackAll());
+  private readonly openCards = computed(() => (this.allOpen() ? this.drawnCards() : this.keptCards()));
+  private readonly drawnCards = computed(() => [...this.batches().map((b) => b.label), ...this.boardCards()]);
   protected readonly stackedBatches = computed(() =>
     this.batches()
       .filter((b) => this.openCards().includes(b.label))
@@ -2252,27 +2256,13 @@ export class RiverView {
   );
   private readonly boardCards = computed(() => this.board().flatMap((l) => [l.id, ...l.trains.map((x) => x.id)]));
   protected readonly stackedCards = computed(() => this.boardCards().filter((id) => this.openCards().includes(id)));
-  /** Stack all is pressed once every batch under the now line, lander and train is open. */
-  protected readonly shownAll = computed(() => {
-    const cards = [...this.queueLabels(), ...this.boardCards()];
-    return cards.length > 0 && cards.every((id) => this.openCards().includes(id));
-  });
-  /** The labels of every queue's batches under the now line. */
-  private queueLabels(): string[] {
-    return this.batches()
-      .filter((b) => b.zone !== 'past')
-      .map((b) => b.label);
-  }
   /** A batch or train that is gone is forgotten; a lander is kept, it comes back with its repository's next PR. */
-  private keepOpenCards(ids: readonly string[]): void {
-    const drawn = new Set([...this.batches().map((b) => b.label), ...this.boardCards()]);
+  private keepOpenCards(ids: readonly string[], all = this.allOpen()): void {
+    const drawn = new Set(this.drawnCards());
     const kept = ids.filter((id) => drawn.has(id) || this.repos().some((r) => r.id === id));
-    this.openCards.set(kept);
-    try {
-      localStorage.setItem(OPEN_CARDS_KEY, JSON.stringify(kept));
-    } catch {
-      /* Private mode: the choice lasts this page. */
-    }
+    this.keptCards.set(kept);
+    this.allOpen.set(all && [...drawn].every((id) => kept.includes(id)));
+    saveOpenCards(kept, this.allOpen());
   }
   protected cardStackToggle(id: string): void {
     const now = this.openCards();
@@ -2591,7 +2581,7 @@ export class RiverView {
     }));
   });
   protected showAll(on: boolean): void {
-    this.keepOpenCards(on ? [...this.batches().map((b) => b.label), ...this.boardCards()] : []);
+    this.keepOpenCards(on ? this.drawnCards() : [], on);
   }
   /** F-181-T09: the last search and where it found the step, null before any. */
   private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);
