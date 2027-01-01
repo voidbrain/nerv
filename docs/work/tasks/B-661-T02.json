@@ -4,9 +4,9 @@
   "parent": "B-661",
   "title": "An update that waits gets its turn between two landings of NERV's own lander",
   "goal": "An update that waits gets its turn between two landings of NERV's own lander",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Seen 2026-12-31: an update waited from 18:55 for NERV's lander, which had eleven pull requests to land one train after another, and gave up at 19:30. While an update waits, the lander finishes the train in hand and starts no other; the rest land after the update. A test holds it."
+    "Seen 2026-12-31: an update waited from 18:55 for NERV's lander, which had eleven pull requests to land one train after another, and gave up at 19:30. While an update waits, the lander finishes the train in hand and starts no other; the rest land after the update. A test holds it: test/drain-lander-reviews.test.ts."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +27,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

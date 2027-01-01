@@ -150,13 +150,18 @@ setTimeout(() => process.exit(0), 300);`,
           .filter(Boolean)
           .map((l) => l.split(',').length)
       : [];
+  let refused = 0;
   const lander = new Lander({
     db: w.db,
     checkout: () => w.dir,
     notify: () => undefined,
     readPr: () => ({ state: 'MERGED', headRefOid: HEAD, statusCheckRollup: [] }),
     tool,
-    updateWaits: () => activeDrain(w.db) !== undefined,
+    updateWaits: () => {
+      const waits = activeDrain(w.db) !== undefined;
+      if (waits) refused++;
+      return waits;
+    },
     retryMs: 20,
   });
   const pause = (ms: number) => new Promise((later) => setTimeout(later, ms));
@@ -165,7 +170,9 @@ setTimeout(() => process.exit(0), 300);`,
     for (let i = 0; i < 200 && !runs().length; i++) await pause(10);
     // an update begins to wait while the first train is in hand
     requestDrain(w.db, 'update');
-    await pause(900);
+    // the lander is asked to start again and refused, more than once, while the update waits
+    for (let i = 0; i < 400 && refused < 3; i++) await pause(10);
+    assert.ok(refused >= 3, 'the lander asked to start again');
     assert.deepEqual(runs(), [5], 'the train in hand is finished and no other starts');
     assert.equal(lander.rows().filter((r) => r.state === 'waiting').length, 6, 'the rest wait for the update');
     clearDrain(w.db);
