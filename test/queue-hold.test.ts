@@ -253,6 +253,38 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
     assert.deepEqual([holds(1), holds(2)], [false, true]);
   });
 
+  // F-185-T65: a step put aside is known by its mark, not by the first words of its note (the owner's language).
+  describe('F-185-T65 the mark of a step put aside', () => {
+    const open = (note: string, aside: boolean, queues: QueueStore, clock: Date) => {
+      queues.progress(1, A1, { state: 'skipped', note, ...(aside ? { aside: true } : {}) } as never, clock);
+      queues.sweep(1, 'skipped', 'invented');
+      queues.report(1, REPORT);
+    };
+
+    it('a wait put aside never counts as skipped, whatever its note says, and the verification wait too', () => {
+      const queues = new QueueStore(new DatabaseSync(':memory:'));
+      const clock = new Date('2030-01-08T10:30:00Z');
+      const graph = [node(A1, { agentReady: true } as Partial<WorkGraphNode>)];
+      queues.freeze(1, [A1], clock);
+      open('in attesa di un controllo', true, queues, clock);
+      assert.ok(queues.next(1, graph, clock).frozen);
+      open(`waits on ${B9}, awaiting verification`, true, queues, clock);
+      assert.deepEqual(queues.skippedTwice(), []);
+      assert.ok(queues.next(1, graph, clock).frozen, 'it comes back by itself');
+    });
+
+    it('a note that only begins with the old words is a real skip without the mark', () => {
+      const queues = new QueueStore(new DatabaseSync(':memory:'));
+      const clock = new Date('2030-01-08T10:30:00Z');
+      const graph = [node(A1, { agentReady: true } as Partial<WorkGraphNode>)];
+      queues.freeze(1, [A1], clock);
+      open('put aside: by hand', false, queues, clock);
+      assert.ok(queues.next(1, graph, clock).frozen);
+      open('put aside: by hand', false, queues, clock);
+      assert.equal(queues.skippedTwice().length, 1);
+    });
+  });
+
   it('a batch with one step that can still run is not put aside', async () => {
     assert.equal(nervHold([A1, A2], [node(A1, { dependsOn: [B9] }), node(B9), node(A2)]), null);
   });
