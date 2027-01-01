@@ -13,6 +13,8 @@ For **every modification**, including a backlog-only edit, check README, AGENTS 
 
 A page names what exists: a path, a link, an `npm run` script. A change that renames, moves or removes a tool, a route, a script or a setting that a page names updates that page in the same PR. `check:rules` (`page-names-exist`) names each gone one with its page and line; the count of a page only goes down.
 
+A fact stands in one page; the others link to it. A fact is a sentence of twelve words or more that stands word for word, apart from capitals, spaces and marks, in two of `AGENTS.md` and `docs/agents/*.md`. `check:facts` names each with both places; none is allowed, or in a project that had some when the check came, at most the count `facts.twice` in `.harness.json`, which only goes down (`check:rules`). A template's own copy under `core/` is not a double.
+
 On every change or review, actively reassess whether each affected status, next action, human dependency, blocker, verification result/date and PR evidence can advance. When the next action is authorized and feasible, perform it; do not merely rewrite an “Agent can…” reminder or stop at a review. Pause only for an actual dependency or missing required human evidence, record it explicitly, and continue independent authorized work. Never advance a state without the required evidence.
 
 Run `npm run check:backlog` after every ledger edit. CI validates active signal widths, remaining-effort colours, words and rationale, visible titles, human cues and all three recap rows on every record, collapsed next actions and metadata, dates, unique IDs, status/priority cues and balanced details. Historical archives remain outside this active-layout schema.

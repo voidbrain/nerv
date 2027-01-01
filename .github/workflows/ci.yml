@@ -210,6 +210,8 @@ jobs:
         run: npm run check:queue
       - name: Steps added or reworded are not near-copies of open steps (F-129)
         run: npm run check:overlap
+      - name: A fact stands in one page of the instructions, not two (F-173-T78)
+        run: npm run check:facts
       # Known vulnerabilities in production dependencies: warn by default, `audit.dependencies` in .harness.json (F-106).
       - run: npm run deps:audit
 
@@ -289,6 +291,8 @@ jobs:
       - run: npm run check:private
       - run: npm run check:unused
       - run: npm run check:source-sizes
+      - name: check:fast runs every light check of this workflow (F-173)
+        run: npm run check:fast-parts
       - name: Rule load budgets
         run: npm run check:rule-load
       - run: npm run check:maintenance
