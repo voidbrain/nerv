@@ -2,7 +2,7 @@
  * B-647-T06: a path that a program printed in a terminal, as the place and the way the Files window knows it by, and a
  * picture's bytes. What may be shown is decided by src/files.ts alone: a printed path opens nothing that the tree hides.
  */
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,6 +84,21 @@ export async function findLinked(roots: FileRoots, targets: readonly LinkTarget[
     }
   }
   throw new FilesRefused((['unread', 'gone'] as const).find((code) => codes.has(code)) ?? 'not-shown');
+}
+
+/** B-655: the real path of the first reading that is there, shown by the tree or not: for Finder, never for the page. */
+export async function whereLinked(
+  roots: FileRoots,
+  targets: readonly LinkTarget[],
+  from?: Asked,
+): Promise<{ path?: string }> {
+  const folder = from && dirname(join(placePath(roots, from.place), from.path));
+  for (const { target } of targets) {
+    const full = fullPath(target, roots.home, folder);
+    const path = full && !full.includes('\0') && (await realpath(full).catch(() => ''));
+    if (path) return { path };
+  }
+  return {};
 }
 
 /** The largest picture that opens. */

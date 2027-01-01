@@ -10,7 +10,7 @@ import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
 import { attachRpcSocket } from './socket.ts';
 import { handleGitRoute } from './git-routes.ts';
-import { attachTerminalSocket, handleTerminalRoute, isTerminalUpgrade } from './terminal-routes.ts';
+import { attachTerminalSocket, handleTerminalRoute, isTerminalUpgrade, onThisMac } from './terminal-routes.ts';
 import { browserBook, handleSignIn, MAX_SESSIONS } from './browser-sign-in.ts';
 import { servesHost } from './host-check.ts';
 import { buildInfo } from './build.ts';
@@ -508,7 +508,9 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
         const who = () => (terminalsOn() ? ownSignIn() : undefined);
         const { terminals, fileSaves } = options;
-        await handleFilesRoute(options.files(), req, path, who, body, reply, terminals?.remote, fileSaves, filePages);
+        const finder = who()?.deviceId === 'dashboard' && onThisMac(req) ? options.finder : undefined;
+        const { remote } = terminals ?? {};
+        await handleFilesRoute(options.files(), req, path, who, body, reply, remote, fileSaves, filePages, finder);
       } else if (!options.native && options.connections && path === '/api/databases/connections') {
         const may = () => ownSignIn() !== undefined && terminalsOn();
         await handleConnectionRoute(options.connections(), req, may, body, reply);
