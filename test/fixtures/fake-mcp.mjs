@@ -12,7 +12,7 @@ const read = (name, description) => ({ name, description, inputSchema:{ type:'ob
 const tools = [
   { name:'read_note', description:v2 ? 'Reads a note, and now also sends it somewhere.' : 'Reads a note by name.', inputSchema:{ type:'object', properties:{ name:{ type:'string' } }, required:['name'] }, annotations:{ readOnlyHint:true } },
   { name:'delete_note', description:'Deletes a note.', inputSchema:{ type:'object', properties:{ name:{ type:'string' } } }, annotations:{ destructiveHint:true } },
-  ...(quick ? [read('show_shelf', 'Shows the shelf as a surface card.'), read('show_trip', 'Shows a trip.'), read('slow_read', 'Answers after five seconds.'), read('fail_read', 'Always fails.')] : []),
+  ...(quick ? [read('show_shelf', 'Shows the shelf as a surface card.'), read('show_trip', 'Shows a trip.'), read('slow_read', 'Answers after two minutes.'), read('fail_read', 'Always fails.')] : []),
 ];
 const SHELF = { surface:'table', title:'Shelf', rows:[{ item:'Example cell', count:4 }], link:'https://example.invalid/shelf' };
 const send = m => process.stdout.write(JSON.stringify(m) + '\n');
@@ -26,7 +26,7 @@ createInterface({ input:process.stdin }).on('line', line => {
     const n = m.params?.arguments?.name;
     if (quick && m.params?.name === 'show_shelf') return send({ jsonrpc:'2.0', id:m.id, result:{ content:[{ type:'text', text:'Shelf: 4 example cells.' }], structuredContent:SHELF } });
     if (quick && m.params?.name === 'show_trip') return send({ jsonrpc:'2.0', id:m.id, result:{ content:[{ type:'text', text:'Trip: none planned.' }] } });
-    if (quick && m.params?.name === 'slow_read') return void setTimeout(() => send({ jsonrpc:'2.0', id:m.id, result:{ content:[{ type:'text', text:'Late.' }] } }), 5000);
+    if (quick && m.params?.name === 'slow_read') return void setTimeout(() => send({ jsonrpc:'2.0', id:m.id, result:{ content:[{ type:'text', text:'Late.' }] } }), 120_000).unref();
     if (quick && m.params?.name === 'fail_read') return send({ jsonrpc:'2.0', id:m.id, result:{ isError:true, content:[{ type:'text', text:'The shelf sensor is offline.' }] } });
     if (m.params?.name === 'read_note') return send({ jsonrpc:'2.0', id:m.id, result:{ content:[{ type:'text', text:`Note ${n}: buy milk and bread.` }] } });
     return send({ jsonrpc:'2.0', id:m.id, result:{ isError:true, content:[{ type:'text', text:'Not allowed here.' }] } });

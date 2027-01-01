@@ -16,8 +16,8 @@ import { repairNode, repairNote, repairOnCard } from './keeper-ticket.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { prNumber, REPAIR_STEP, REPAIRS_AT_ONCE } from './at-work.ts';
 import { KeeperTries, NOT_ITS_FAULT } from './keeper-tries.ts';
-import { LET_GO } from './repair-day.ts';
-import { RepairEvidence, type RepairRead } from './repair-evidence.ts';
+import { letGo } from './repair-day.ts';
+import { dependabotHas, RepairEvidence, type RepairRead } from './repair-evidence.ts';
 import { promptHash } from './session-limit-resume.ts';
 import { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -215,7 +215,7 @@ export class KeeperRepairs {
         if (this.halt(r, failed.at(-1)?.reason ?? 'It ended with nothing to show.', now)) continue;
         const s = this.queued(r);
         if (s?.state === 'done') this.set(r, { state: 'ended', ended: s.updated, pr: s.pr });
-        else if (s?.state === 'skipped' && LET_GO.includes(s.note ?? '')) this.set(r, { attempt: r.attempt + 1 });
+        else if (s?.state === 'skipped' && letGo(s.note)) this.set(r, { attempt: r.attempt + 1 });
         else if (s?.state === 'skipped') {
           const answer = readAnswer(s.note);
           // F-185-T48: skipped before a job of it ran, nobody tried it.
@@ -289,6 +289,7 @@ export class KeeperRepairs {
   /** Keeps what was read for a repair; a question is the owner's, and no job starts. */
   hand(r: Repair, said: RepairRead, now: Date): void {
     const without = ('without' in said && said.without) || [];
+    if ('prs' in said && said.prs) this.read.askPrs(r.repo, said.prs, now);
     const fresh = this.read.ask(r.repo, without, now, 'owner' in said);
     if (!('owner' in said)) return this.read.keep(r.n, stepOf(r), said, now);
     this.answer(r, { outcome: 'owner', matter: 'risk', question: said.owner }, {}, now);
@@ -296,15 +297,23 @@ export class KeeperRepairs {
   }
   private evidence = (r: Repair) => this.read.of(r.n, stepOf(r));
 
-  /** Repairs of a pull request that a queue has and whose job has not begun. */
+  /** Repairs of a pull request in a queue whose job has not begun; those Dependabot may take over also while it runs. */
   waiting(): { repair: Repair; about: OutcomeRow[] }[] {
     return this.repairs()
-      .filter((r) => r.state === 'open' && ROUTES[r.kind].replaces)
-      .filter((r) => this.queued(r)?.state === 'open' && !this.begun(r))
+      .filter((r) => r.state === 'open' && this.queued(r)?.state === 'open')
+      .filter((r) => ROUTES[r.kind].bot || (ROUTES[r.kind].replaces && !this.begun(r)))
       .map((repair) => ({ repair, about: this.about(repair) }));
   }
   /** What was read of one of them now: only whether somebody has it in hand, or that it is the owner's, changes it. */
   again(r: Repair, said: RepairRead, now: Date): void {
+    if (ROUTES[r.kind].bot) {
+      // Its job was told of all its packages: one that Dependabot has by now ends it, and the rest gets a new step.
+      if (!('prs' in said) || !said.prs) return;
+      this.read.askPrs(r.repo, said.prs, now);
+      const told = this.evidence(r)?.text ?? '';
+      const taken = said.prs.filter((p) => told.includes(`Update ${p.name} to `));
+      return this.read.hold(r.n, taken.length ? dependabotHas(taken) : null);
+    }
     if ('owner' in said) this.hand(r, said, now);
     else if (!('unread' in said)) this.read.hold(r.n, 'held' in said ? said.held : null);
   }
@@ -533,7 +542,7 @@ export class KeeperRepairs {
     // The last one never had its chance: what kept it may still stand.
     const last = { ...r, attempt: r.attempt - 1 };
     const left = this.queued(last);
-    const skipped = left?.state === 'skipped' && !this.begun(last) && !LET_GO.includes(left.note ?? '');
+    const skipped = left?.state === 'skipped' && !this.begun(last) && !letGo(left.note);
     return !(skipped || this.noChance(last)) || now.getTime() - Date.parse(left?.updated ?? '') >= AGAIN_MS;
   }
 
