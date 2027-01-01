@@ -13,6 +13,8 @@ function world() {
   const notices: string[] = [];
   const backs: string[] = [];
   let version = 1;
+  /** The next reads of the queues' health by the lack that do not answer. */
+  let silent = 0;
   let minute = -5;
   let queues: InventedQueue[] = ['works', 'works'];
   const commit = () => String(version).repeat(40);
@@ -31,7 +33,10 @@ function world() {
     ],
     now: async () => ({ steps: { alpha: 1 }, moving: 1, idle: 0 }),
     look: (before) => lookAfter(get, before),
-    lacking: () => lacking(get),
+    lacking: async () => {
+      if (silent-- > 0) throw new Error('invented silence');
+      return lacking(get);
+    },
     policy: () => ({ enabled: true, channels: ['main'], targets: ['NERV-11'] }),
     timeZone: () => 'UTC',
     notify: (message, level) => void notices.push(`${level}: ${message}`),
@@ -49,7 +54,8 @@ function world() {
     await pass(...now);
     assert.equal(updater.view(new Date(T + minute * 60_000))[0]!.last?.state, 'done', 'the version stays');
   };
-  return { notices, backs, pass, update, close: () => store.close() };
+  const silence = (reads: number) => void (silent = reads);
+  return { notices, backs, pass, update, silence, close: () => store.close() };
 }
 
 for (const [cause, names, does] of [
@@ -114,6 +120,20 @@ test('F-256-T35: another cause than the one said is said too; no queue at all sa
     await w.update(['signed-out'], ['signed-out']);
     await w.update(['github-unread'], ['github-unread']);
     assert.equal(w.notices.length, 2);
+  } finally {
+    w.close();
+  }
+});
+
+test('F-256-T35: queues that cannot be read once do not stop a good update, and the lack is still told', async () => {
+  const w = world();
+  try {
+    await w.pass('works', 'works');
+    w.silence(1);
+    await w.update(['signed-out'], ['signed-out']);
+    assert.equal(w.notices.length, 1);
+    w.silence(1000);
+    await w.update('works', 'works');
   } finally {
     w.close();
   }
