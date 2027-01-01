@@ -4,21 +4,41 @@
   "parent": "F-185",
   "title": "A new queue takes whole projects: one, several, or all that nobody works on",
   "goal": "A new queue takes whole projects: one, several, or all that nobody works on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-31: \"should be able to select project/s and all the taks of not busy project in queue creation\". When a queue is made or changed, one or more projects can be chosen; the queue then takes every step of them that an agent can start, in the solution's order, also those that come later, and no step of another project",
     "\"All that nobody works on\" means: no queue holds a step of the project, no coding job runs in it and no session has claimed a step there; the choice names the projects it found before the save",
     "A step too big, one of the owner, or one that waits is left out and counted, so the owner sees what the queue does not take",
-    "An existing queue with named steps keeps working as before; test: a failing one first, then a browser test in both languages at 1440 and 390 px"
+    "An existing queue with named steps keeps working as before; test: a failing one first, then a browser test in both languages at 1440 and 390 px",
+    "2027-01-01, Built 2027-01-01: + Queue and a queue's new Change projects… choose the order of every project, chosen projects, or all that nobody works on; the run keeps `projects` (1 to 50), the freeze, the closing of built steps, the stuck reasons and the River's plan read it. The form says how many steps the queue takes now and counts what it leaves out (waiting, over 3 h, the owner's). \"All that nobody works on\" is read once, at the save: a project that becomes free later does not join by itself (assumed; cheap to change). NERV's own job built the same step at the same time (#3376), because the step was not claimed; this one is kept, as it also changes a queue that exists and the plan. Left: CI"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/queue-projects.ts",
+    "src/queue-runs.ts",
+    "src/queue-run-change.ts",
+    "src/queue-supervisor.ts",
+    "src/queue-store.ts",
+    "src/batch-river.ts",
+    "web/src/queue-projects.ts",
+    "web/src/queue-form.ts",
+    "web/src/queue-menu.ts",
+    "web/src/river-view.ts",
+    "web/src/run-block.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3380,
+      "train": 3401,
+      "commit": "eddc19aec694ced5d4e1a4c209215294c7001464"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,12 +48,17 @@
   "effort": {
     "size": "medium",
     "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 3
+    "basis": "Left: CI",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3380,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

@@ -4053,6 +4053,17 @@
       ]
     },
     {
+      "id": "queue-stuck",
+      "what": "Why a queue finds nothing to take, a reason per step",
+      "truth": "Written once, in src/queue-stuck.ts",
+      "module": "src/queue-stuck.ts",
+      "repeats": [],
+      "file": "src/queue-stuck.ts",
+      "names": [
+        "StuckReason"
+      ]
+    },
+    {
       "id": "web/queue-length",
       "what": "A local day and time as epoch milliseconds",
       "truth": "Written once, in web/src/queue-length.ts",
@@ -4061,6 +4072,17 @@
       "file": "web/src/queue-length.ts",
       "names": [
         "QueueLength"
+      ]
+    },
+    {
+      "id": "web/queue-projects",
+      "what": "What a queue takes: the order of every project, the projects chosen, or all that nobody works on",
+      "truth": "Written once, in web/src/queue-projects.ts",
+      "module": "web/src/queue-projects.ts",
+      "repeats": [],
+      "file": "web/src/queue-projects.ts",
+      "names": [
+        "QueueProjects"
       ]
     },
     {
