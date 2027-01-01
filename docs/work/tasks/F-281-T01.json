@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Owner, 2027-01-01: \"install and try it on the River after the clean-up.\"",
-    "After the clean-up: F-256-T14 is all green first",
+    "After the clean-up: every condition of F-256-T14 is green first, also when its status already says implemented",
     "It runs only against a NERV started by the test with invented data, in a data home of its own, on a free port, with no account, key, printer or runner: it presses every button it finds. Failing test first: the start refuses the real data home and the real port",
     "At least four rules are written: a removed queue holds no other; a queue that stands says why; the same step is never in two queues; no page shows an error or stays empty",
     "The version and its checksum are pinned, and what the program sends out is looked at once on the network before the trial, since its pages do not say",
