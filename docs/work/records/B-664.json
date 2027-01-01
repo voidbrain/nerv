@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-664",
+  "kind": "bug",
+  "title": "On 1 January tests fail that expect a date without its year",
+  "priority": "P1",
+  "opened": "2027-01-01",
+  "reviewed": "2027-01-01"
+}
