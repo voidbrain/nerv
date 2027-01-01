@@ -12,8 +12,12 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { pinClock } from './fixtures/clock.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { measuredSteps } from './fixtures/measured-steps.mjs';
+
+// B-664: the dates below are of 2026, and a day of another year is shown with its year.
+const CLOCK = pinClock(Date.parse('2026-12-14T10:00:00Z'));
 
 const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -110,6 +114,7 @@ for (const [language, words] of /** @type {const} */ ([
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('${card('beta:F-010-T01')}')`, 30000);
         assert.equal(await evaluate(`document.querySelector('${card('beta:F-010-T01')}').title`), line, 'hover title');

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-664-T01",
+  "parent": "B-664",
+  "title": "The tests that hold a date of 2026 pass in any year, and a check refuses a new one",
+  "goal": "The tests that hold a date of 2026 pass in any year, and a check refuses a new one",
+  "status": "implemented",
+  "acceptance": [
+    "The browser tests and test/estimate-weekly.test.mjs pass in 2027; test/browser-clock.test.ts refuses a browser test that expects a day without its year on today's clock."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/browser-clock.test.ts",
+    "test/estimate-weekly.test.mjs",
+    "test/lilith-panel.browser.mjs",
+    "test/workshop-mock.browser.mjs",
+    "test/workshop-recap.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Left: CI",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
