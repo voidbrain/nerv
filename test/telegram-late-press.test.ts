@@ -233,6 +233,7 @@ test('B-651-T15: "being applied" from the other base is no end: the buttons go o
     ] as const) {
       const told: string[] = [];
       let decides = 0;
+      let looks = 0;
       let open = true;
       const owning = createPeerHandlers({
         base: { id: 'NERV-02', name: 'Tabgha' },
@@ -257,7 +258,8 @@ test('B-651-T15: "being applied" from the other base is no end: the buttons go o
           decide: (_base: string, card: string, decision: 'approve' | 'reject') =>
             owning.onDecide(card, decision, 'NERV-01'),
           pendingApprovalIds: async (_base: string, ids: string[]) => {
-            await new Promise((done) => setTimeout(done, 5));
+            // The first look finds it open; the next one comes after the end.
+            if (looks++) await until(() => told.length > 0);
             return open ? ids : [];
           },
         },
