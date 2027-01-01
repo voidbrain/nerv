@@ -56,8 +56,12 @@ for (const language of /** @type {const} */ (['en', 'it']))
     try {
       await browser(async (b) => {
         const { evaluate, until, page } = b;
-        // The board is drawn again after a resize.
-        const settled = () => new Promise((done) => setTimeout(done, 500));
+        // The board is drawn again after a resize: its place and size are the same in ten frames on end.
+        const settled = () =>
+          until(
+            `new Promise((done) => { const at = () => JSON.stringify(${board}.getBoundingClientRect()); const first = at(); let n = 0; const frame = () => (at() !== first ? done(false) : ++n === 10 ? done(true) : requestAnimationFrame(frame)); requestAnimationFrame(frame); })`,
+            5000,
+          );
         for (const width of [1440, 390]) {
           await page('Emulation.setDeviceMetricsOverride', {
             width,
