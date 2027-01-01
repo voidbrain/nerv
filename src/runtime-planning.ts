@@ -11,7 +11,6 @@ import {
   aloneRefusal,
   MAX_REPLY_CHARS,
   MAX_STEPS,
-  doneReply,
   adviserTools,
   filterConsultantInput,
   formatFleetChatReply,
@@ -71,7 +70,8 @@ import { asksForSecret, cutText, hasSecretMark, hideParts, hideSecrets, secretPa
 import { withContext } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute, withNotes } from './print-route.ts';
 import type { ProcessClient } from './process-client.ts';
-import { questionRefusal } from './question-words.ts';
+import { changes, ranReply } from './looked-only.ts';
+import { askedAgain, questionRefusal } from './question-words.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
 import { ActionStillRunning, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
@@ -340,6 +340,8 @@ export class RuntimePlanning {
       steps
         .filter((s) => s.outcome === 'grant' && !s.error && s.tool && s.tool !== TOOL_INDEX_READ)
         .map((s) => ({ tool: s.tool!, args: s.args ?? {} }));
+    // B-497-T12: only what may have changed something is told as done; looks alone are told as looks.
+    const finishRan = () => finish(...ranReply(lang(), ranSteps()));
     // B-598-T02: the model can only copy the mark that stands for a secret NERV no longer has.
     const needsSecret = (args: unknown) => followup?.secretGone === true && hasSecretMark(args);
     // F-087-T11: a message that only asks how the printer is gets the printer's own answer: no model writes it.
@@ -405,7 +407,7 @@ export class RuntimePlanning {
       if (outcome === 'reject') return finish('done', startReply(lang(), asked, 'again'));
       if (reason === GATE_UNKNOWN) return finish('done', unknownReply(lang(), tool, args));
       if (outcome === 'invalid') return finish('done', startReply(lang(), asked, 'closed'));
-      return finish('done', doneReply(lang(), ranSteps()));
+      return finishRan();
     }
     // F-087-T16: "riprendi la stampa": the state first, then the owner's card (as printer.start), then the printer's
     // own answer: no model proposes the action or writes the reply.
@@ -744,8 +746,9 @@ export class RuntimePlanning {
         return this.host.chatOnce(message, followup.conversation, undefined, stillLocal(chosen, followup.stop));
       }
       // F-256-T74: what the owner cannot follow goes back to Misato; the names the owner used are known.
-      const unclear =
-        'ask' in out.plan ? questionRefusal(out.plan.ask, [fromPage, queryText, ...ownWords].join(' ')) : null;
+      const known = [fromPage, queryText, ...ownWords].join(' ');
+      if ('ask' in out.plan) out.plan.ask = askedAgain(out.plan.ask, known, steps);
+      const unclear = 'ask' in out.plan ? questionRefusal(out.plan.ask, known) : null;
       if (unclear) {
         await record(sortieId, steps, { outcome: 'invalid', error: unclear }, undefined, stepDurationMs);
         continue;
@@ -1091,7 +1094,7 @@ export class RuntimePlanning {
       }
       // B-497-T11: a plate that was sliced and never started is not done: NERV asks whether to print it.
       if (ran)
-        return (await askStart('no-answer')) ?? finish('done', slicedReply(ran) ?? doneReply(lang(), ranSteps()));
+        return (await askStart('no-answer')) ?? (slicedReply(ran) ? finish('done', slicedReply(ran)) : finishRan());
       // B-069: the owner already declined this tool in this request, or let its card expire: it is never asked again.
       // The sortie closes with a reply instead of a new card after every expiry (a card every hour, all night).
       const declined = steps.find((s) => s.tool === tool && ownerDeclined(s));
@@ -1207,10 +1210,11 @@ export class RuntimePlanning {
     }
     const plate = await askStart('no-answer');
     if (plate) return plate;
-    // At the step limit, what did run is reported as done rather than "could not finish".
-    if (ranSteps().length) return finish('done', doneReply(lang(), ranSteps()));
+    // At the step limit, what changed something is reported as done rather than "could not finish".
+    if (changes(ranSteps()).length) return finishRan();
     const unsure = steps.find((s) => s.reason === GATE_UNKNOWN);
     if (unsure) return finish('done', unknownReply(lang(), unsure.tool!, unsure.args ?? {}));
+    if (ranSteps().length) return finishRan();
     return finish('failed', undefined, `Step limit (${MAX_STEPS}) reached.`);
   }
 }

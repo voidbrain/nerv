@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-497-T12",
+  "parent": "B-497",
+  "title": "A look is not done: what only read is never reported as done, and several questions become the first",
+  "goal": "NERV never says Done when nothing was done",
+  "status": "implemented",
+  "acceptance": [
+    "Seen on 2027-01-01: the owner asked \"ogni mattina alle 8 controlla il River\" and read \"Fatto: memory.recall.\" Nothing was set up: she had searched her memory once, then her question was refused five times for being several, until the step limit, where every tool that ran counted as done",
+    "At the step limit only what may have changed something is reported as done; when only looks ran, the request ends as failed and the reply says in the owner's language that nothing changed. Test: test/looked-only.test.ts and test/misato.test.ts",
+    "Several questions asked again after the refusal become the first of them, which passes the same look. Test: test/question-words.test.ts and test/looked-only.test.ts",
+    "The two other places that said Done from every tool that ran (a change asked again, a print started from its own words) use the same text. Test: test/looked-only.test.ts",
+    "A daily job asked for in chat stays F-256-T04; until then she cannot make one",
+    "2027-01-01, implemented: the tests were committed failing first. Left to see: on the base, after its update, a request like that one no longer ends with \"Fatto\""
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/looked-only.ts",
+    "src/question-words.ts",
+    "src/runtime-planning.ts",
+    "test/misato.test.ts",
+    "test/question-words.test.ts",
+    "test/looked-only.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement. No actual: one of several things done in the same session.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
