@@ -4,9 +4,10 @@
   "parent": "B-659",
   "title": "Find why the page did not ask for a new sign-in: a slow machine, or a revoke it can miss; failing test first when it can",
   "goal": "Find why the page did not ask for a new sign-in: a slow machine, or a revoke it can miss; failing test first when it can",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A revoked browser shows the sign-in box within a named time, also when the page asks nothing by itself."
+    "A revoked browser shows the sign-in box within a named time, also when the page asks nothing by itself (test/live-feed-revoked.test.ts: a stream refused with 401 ends the session at once).",
+    "2027-01-01, a refused stream asks for a read at once, which first asks for the browser's next session. The first form of this fix ended the session itself, so a page whose 12 hours were over showed the sign-in box (seen in test/browser-sign-in.browser.mjs on #3382). Test: test/live-feed-revoked.test.ts, both cases fail without the fix. Left: CI"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,13 +37,17 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 3330,
       "note": "recorded; not repaired here"
+    },
+    {
+      "pr": 3382,
+      "note": "opened by NERV from coding/b-659-t01-a7e6f3a6"
     }
   ],
   "areas": [
