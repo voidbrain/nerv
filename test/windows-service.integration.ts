@@ -1,10 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
+import { startUpdaterJob, UPDATER_TASK } from '../src/updater-job.ts';
 // F-037: the real Task Scheduler, on the Windows CI runner only (the job builds first: install needs dist/).
 test(
   'Windows: service install registers the logon task, status reads it, stop ends NERV, uninstall removes the task and its files',
@@ -89,5 +99,43 @@ test(
       );
     }
     if (failure !== undefined) throw failure;
+  },
+);
+
+test(
+  'B-442-T01: Windows: the updater runs as a task of its own, with its data home, its folder and its log, and once more after that',
+  { skip: process.platform !== 'win32', timeout: 90000 },
+  async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'nerv updater & co-'));
+    const home = join(folder, 'home');
+    const source = join(folder, 'source');
+    mkdirSync(home);
+    mkdirSync(join(source, 'src'), { recursive: true });
+    // Stands in for `nerv nodes self-update`: says how it was started.
+    writeFileSync(
+      join(source, 'src', 'cli.ts'),
+      'console.log(JSON.stringify({ args: process.argv.slice(2), home: process.env.NERV_HOME, cwd: process.cwd() }));\n',
+    );
+    const context = { userHome: folder, home, source, node: process.execPath, uid: 0 };
+    const run = async (program: string, args: string[]) => {
+      const r = spawnSync(program, args, { encoding: 'utf8' });
+      return { status: r.status, err: r.stderr };
+    };
+    const log = join(home, 'updater.log');
+    try {
+      for (const [n, revision] of ['a'.repeat(40), 'b'.repeat(40)].entries()) {
+        await startUpdaterJob(context, { channel: 'main', revision }, run);
+        const lines = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split(/\r?\n/).filter(Boolean) : []);
+        for (let i = 0; i < 60 && lines().length <= n; i++) await new Promise((r) => setTimeout(r, 500));
+        assert.equal(lines().length, n + 1, `the updater wrote its log: ${lines().join('\n')}`);
+        const said = JSON.parse(lines()[n]!) as { args: string[]; home: string; cwd: string };
+        assert.deepEqual(said.args, ['nodes', 'self-update', '--revision', revision, '--channel', 'main']);
+        assert.equal(said.home, home);
+        assert.equal(realpathSync(said.cwd), realpathSync(source));
+      }
+    } finally {
+      spawnSync('schtasks', ['/Delete', '/TN', UPDATER_TASK, '/F']);
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
   },
 );

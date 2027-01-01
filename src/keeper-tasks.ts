@@ -14,7 +14,8 @@ import { KeeperStore } from './keeper.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { PlanStore, type Plan } from './planner.ts';
 import { plannerOf } from './planner-round.ts';
-import { repairDay, repairsOff } from './repair-day.ts';
+import { lookDay, repairDay, repairsOff } from './repair-day.ts';
+import { fewDrafts, type OpenPrCount } from './queues.ts';
 import { researcherOf } from './research-runner.ts';
 
 type Nerv = Parameters<typeof keeperRoundOf>[1] &
@@ -49,6 +50,8 @@ export function repairSteps(
   /** config.json: with the repairs off, or no room left in the day, none is offered. */
   settings: () => Switches = () => ({}),
   language: () => 'en' | 'it' = () => 'en',
+  /** A repository's open pull requests; undefined while nobody counted them. */
+  openPrs: (repo: string) => OpenPrCount | undefined = () => undefined,
 ): { first(): WorkGraphNode[]; onCard(step: string): ReturnType<KeeperRepairs['onCard']> } {
   const repairs = known.get(db) ?? new KeeperRepairs(db, new KeeperStore(db));
   known.set(db, repairs);
@@ -57,8 +60,16 @@ export function repairSteps(
     const day = repairDay(db, limits);
     return !repairsOff(db, limits) && !day.full ? day.limit - day.ran : 0;
   };
-  return { first: () => repairs.nodes(allowed(), room()), onCard: (step) => repairs.onCard(step, language()) };
+  const looks = () => {
+    const { ran, limit } = lookDay(db);
+    return { room: limit - ran, few: (repo: string) => fewDrafts(openPrs(repo)) };
+  };
+  return {
+    first: () => repairs.nodes(allowed(), room(), new Date(), looks()),
+    onCard: (step) => repairs.onCard(step, language()),
+  };
 }
 
+export { nextUp } from './planner.ts';
 /** The planner's newest proposals; null before its first round. */
 export const lastPlan = (db: DatabaseSync): Plan | null => new PlanStore(db).last();

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-474-T02",
+  "parent": "B-474",
+  "title": "On Windows a git call that times out ends the remote's process too",
+  "goal": "A git call that is stopped leaves nothing running, on Windows as elsewhere",
+  "status": "planned",
+  "acceptance": [
+    "Split 2026-12-31 from B-474-T01, which is shown on a Mac and on Linux only. On a Windows runner the remote's process outlived a detached `taskkill /T` (CI run 50569788997) and one the runner waited for (CI run 50571440505)",
+    "The tests that no process is left run on Windows too: their skip for win32 goes from test/git-remote-tree.test.ts, test/remote-git.test.ts and test/coding-job-pr-proposal.test.ts, first alone, so that CI's Windows jobs show the failure; then src/remote-git-runner.ts is repaired",
+    "Or the reason Windows cannot do it is written in src/remote-git-runner.ts with what is left running, and the skips name that reason"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/remote-git-runner.ts",
+    "test/git-remote-tree.test.ts",
+    "test/remote-git.test.ts",
+    "test/coding-job-pr-proposal.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-31; the wait for CI's Windows jobs is not in it. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

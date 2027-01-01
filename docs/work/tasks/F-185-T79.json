@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-185-T79",
+  "parent": "F-185",
+  "title": "A step set aside as too big is split by the planner the same day",
+  "goal": "A step set aside as too big is split by the planner the same day",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-31: must it be split, when, and by whom. A job that stops because its step is too big says so as a kind of its own, not only in words; the planner reads those and writes the parts within the day",
+    "The parts stand where the step stood in the order, the first under its old ID with fewer hours, each of at most 3 agent hours and with a failing test of its own",
+    "What only looks big is told apart: when only the last line needs another reader or the owner, that line becomes its own step and the rest starts again. Seen on project-harness:F-173-T54: set aside as too big on 30 December, built in ten minutes on 31 December",
+    "A step set aside twice as too big is a red finding on the rules map; the owner is asked only when the split changes what is built",
+    "A stronger model is no answer to size: it takes the step only when a job failed at the difficulty (F-185-T25)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

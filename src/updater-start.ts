@@ -14,6 +14,7 @@ import { reportUpdaterResult } from './updater-result.ts';
 import { Updater, type Unit } from './updater-role.ts';
 import {
   appUnits,
+  besideNerv,
   coordinatorUnit,
   lookAfter,
   mainReader,
@@ -93,21 +94,25 @@ export function startUpdaterRole(from: {
   const main = mainReader(join(homedir(), '.coordinator-index', 'clones'));
   const pages = ownPages(`http://127.0.0.1:${port}`, () => readToken(home));
   const { commit } = buildInfo();
-  const nerv = nervUnit({
-    commit,
-    target: readConfig(home).base.id,
-    main,
-    runs: () => runsInTheWay(runtime),
-    approvals: () => approvalsInTheWay(runtime),
-    evaluate: control?.evaluate,
-  });
+  const beside = besideNerv(pages, runtime.laneDb());
+  const nerv: Unit = {
+    ...nervUnit({
+      commit,
+      target: readConfig(home).base.id,
+      main,
+      runs: () => runsInTheWay(runtime),
+      approvals: () => approvalsInTheWay(runtime),
+      evaluate: control?.evaluate,
+    }),
+    also: beside.also,
+  };
   const onMac = process.platform === 'darwin';
   const updater = new Updater(runtime.laneDb(), {
     units: async () => [
       nerv,
       ...(onMac ? [coordinatorUnit(main), ...appUnits(apps, main, () => readConfig(home).codingRepos ?? [])] : []),
     ],
-    now: () => readBefore(pages),
+    now: async () => ({ ...(await readBefore(pages)), ...(await beside.now()) }),
     look: (before) => lookAfter(pages, before),
     policy: () => readConfig(home).updatePolicy ?? defaultAutoUpdatePolicy(),
     timeZone: () => runtime.scheduleSettings().timeZone,

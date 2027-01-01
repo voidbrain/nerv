@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-651-T13",
+  "parent": "B-651",
+  "title": "A card can name a package that goes away",
+  "goal": "A card can name a package that goes away",
+  "status": "planned",
+  "acceptance": [
+    "An upgrade whose new version drops a dependency gets a card that names what goes away, instead of a refusal; also one after which a shared package serves only the tests"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

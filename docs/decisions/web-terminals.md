@@ -25,6 +25,18 @@ links to `/coding`; the full card moves.
 
 Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job view moved, and the Dashboard's lines.
 
+### A path that NERV does not show (B-655)
+
+A path pressed in a terminal, or a link in a shown file, may lead where NERV shows nothing: a hidden folder, one outside
+the home folder, a file that may hold keys. NERV goes on refusing it, and offers "Show in Finder" beside the reason.
+
+- The base runs `/usr/bin/open -R` with the real path, without a shell. `-R` only selects: nothing is opened or started.
+- The button comes only to a dashboard sign-in in a browser on this very Mac, by the same test as an unguarded terminal
+  (`onThisMac`), and only when the base is a Mac. A paired phone, a browser elsewhere and the admin token get neither the
+  button nor the request. A path of another computer never gets that far.
+- The answer is the same whether or not a closed path is there, so it tells nothing about a closed folder. No path is
+  written down.
+
 ## 2. Transport: a pty per session, on the owner's base only
 
 - **Terminal host.** A process of its own owns every pty, so a crash in it ends the terminals, never the service
@@ -216,20 +228,37 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 
 ## 5. Drag a file for its path
 
-A browser never gives a page the absolute path of a file dropped from Finder: it sees only the name, size and date.
+A browser never gives a page the absolute path of what is dropped from Finder: it sees only the name, size and date of a
+file, and the names in a folder.
 So, by source:
 
 - **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
   it quoted. No question. The file's menu does the same without a mouse, in the terminal used last (F-174-T85).
-- **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
-  terminal's folder, Desktop and Downloads, then in the allowlisted repositories, and last, since it can be large, in
-  Documents (owner's yes, 2026-12-24); one match pastes its quoted path, several offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
+- **From the Mac** (answer 4; B-654): the base looks for what was dropped in the terminal's folder, Desktop, Downloads,
+  the allowlisted repositories and Documents (owner's yes, 2026-12-24). One match pastes its quoted path, several offer a
+  choice in that order, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
   nothing; a drop on a folder of the tree uploads into it (F-174-T67); on the file viewer it only opens the file.
-  The search enters no hidden folder, `node_modules` or `~/Library`, follows no link, and of the home folder reads only
-  the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04). A folder that macOS
-  does not let NERV read is named in the window. One that does not answer within a second is left out and named apart;
-  the others are searched all the same. The search runs in a process of its own that ends with it, so a dead disk holds
-  nothing of the service.
+  - **A file** is told by name, size and modification time. **A folder** is told by its name and at most 30 names in it,
+    hidden ones left out; the page reads and sends nothing else of it. Another folder can be alike, such as `src` in
+    another worktree. So a single match pastes without a question only when Spotlight names it and no other folder of that
+    name anywhere on the Mac; in every other case, and for an empty folder, the owner is asked with its path. That there
+    may be others is said, never where. A copy that Spotlight does not list, as in a hidden folder, stays unknown.
+    Files and folders dropped together paste in their order.
+  - **Spotlight first**, on a Mac: `mdfind`, started without a shell, names what has exactly that name. Only what lies in
+    the folders above and still matches is offered. It gets 1.5 seconds. It may be off or not know a new file: when it
+    gives no match, NERV walks through the folders. A match ends the search, so a second copy of a file, with the same
+    name, size and date, that Spotlight does not list yet is not offered.
+  - **The walk** goes through all folders side by side, each from its top level down. Each has an equal share of 400,000
+    entries, and what the small ones leave goes to the others, so a huge folder takes nothing from them. The whole search
+    stops after 4 seconds and says so.
+  - **What stays closed**, for both: hidden folders, `node_modules` and `~/Library`; no link is followed. Of the home
+    folder only what lies directly in it counts. Desktop, Documents and Downloads are searched also when a cloud drive
+    keeps them (their real path is then in `~/Library/CloudStorage` or `~/Library/Mobile Documents`), and the path pasted
+    is the short one, `~/Desktop/…`. The search opens no file, so it downloads none from a cloud drive; macOS may fetch
+    the list of names of a folder that is not on the disk yet.
+  - A folder that macOS does not let NERV read is named in the window. One that does not answer within a second is left
+    out and named apart; the others are searched all the same. The search runs in a process of its own that ends with it,
+    so a dead disk holds nothing of the service.
 
 **A file's name is another person's text** (F-174-T04). A path with a control character, a line break, an escape
 sequence or a sign that is not seen or reorders text is refused, never cleaned. The quoting has one form for every shell

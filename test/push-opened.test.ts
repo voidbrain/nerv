@@ -199,7 +199,8 @@ test('B-170: no click event at all: the opened app reports a kept receipt once i
     await phone.tap(phone.shown[0]!, { event: false });
     app.visible();
     await until(() => t.state(second.id) === 'opened');
-    assert.equal([...t.caches.stores.get('nerv-push-pending')!.keys()].length, 0, 'reported receipts are dropped');
+    // B-662: the page drops a receipt once NERV's answer is back, a moment after NERV has written it down.
+    await until(() => [...t.caches.stores.get('nerv-push-pending')!.keys()].length === 0);
   } finally {
     await t.close();
   }

@@ -30,6 +30,29 @@ export const mainOf = (clones: string, project: string): Promise<string | null> 
     () => null,
   );
 
+/** The text of each file of a commit under `paths`, from one read of Git; none when the project has none of them. */
+export async function textsOf(
+  clones: string,
+  repo: string,
+  commit: string,
+  ...paths: string[]
+): Promise<Map<string, string>> {
+  // One read of Git gives every line of every file, each after the file's name.
+  const said = await inClone(clones, repo, 'grep', '-z', '-n', '-I', '-e', '', commit, '--', ...paths)
+    // It ends with 1 when the project has none of these folders.
+    .catch((e: { code?: unknown }) => (e.code === 1 ? '' : Promise.reject(e as Error)));
+  const files = new Map<string, string[]>();
+  for (const line of said.split('\n')) {
+    const [name, , ...rest] = line.split('\0');
+    if (!name || !rest.length) continue;
+    const path = name.slice(commit.length + 1);
+    const lines = files.get(path);
+    if (lines) lines.push(rest.join('\0'));
+    else files.set(path, [rest.join('\0')]);
+  }
+  return new Map([...files].map(([path, lines]) => [path, lines.join('\n')]));
+}
+
 /** Each file of a commit with the check sum of its content. */
 export async function filesOf(clones: string, repo: string, commit: string): Promise<Map<string, string>> {
   const out = await inClone(clones, repo, 'ls-tree', '-r', '-z', commit);
