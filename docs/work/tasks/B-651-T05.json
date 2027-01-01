@@ -4,7 +4,7 @@
   "parent": "B-651",
   "title": "NERV asks only when the owner has something to decide: each kind of card has its reason or goes",
   "goal": "Fewer cards, and each one worth reading",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-30: \"not sure should be asking most of times\". From 29 December 15:00 to 30 December 16:15: 241 requests, 209 went on alone, 14 cards for opening a job's pull request and 9 for a package were pressed by hand, all with yes",
     "The 14: a change of guard or harness files is not covered by the standing approval, so NERV asks before it opens a draft. Nothing merges from a draft: a second model must approve the newest commit and all checks pass (owner, 2026-12-30). Whether these drafts open without a card is the owner's answer; it is written here and in docs/decisions/standing-decisions.md before any code",
@@ -14,7 +14,7 @@
     "2026-12-30, the first part is built (src/draft-push.ts, test/draft-push.test.ts). Owner: \"yes open draft without asking\". A queue job's push with files the harness only lists opens its pull request as a draft with no card. Still asking: .github/, .harness.json, .claude/settings.json, agy's folders, a listed file that would land unread, a repository or branch GitHub does not say is fit for a draft, and every push that is not a new draft. The rest of this step is open",
     "2026-12-30, after the first security reading: files that make a program fetch or run something still ask, in any folder, and so does a branch that has a pull request already; a run with no recorded model counts as built by the usual one (test/draft-push.test.ts, test/review-jobs.test.ts)",
     "2026-12-30, after two security readings of the first part (approved at 435717cc5): the rule that a new package needs the owner holds for every push of a job, whichever file names it, and so do the settings of an agent; a job with no run on record counts as built by the default model. Tests with invented projects",
-    "2027-01-01, 2027-01-01, every kind of card is listed with its reason and how often it asked and was refused in 30 days: docs/decisions/why-a-card-asks.md. test/card-reasons.test.ts refuses an action that asks without a reason there. The list put to the owner has two points, both drafts of a job (.harness.json; package.json with no package changed). Left for a builder after the owner's answer: what was said yes to goes into src/draft-push.ts, and the answer into the page and the standing decisions"
+    "2027-01-01, every kind of card is listed with its reason and how often it asked and was refused in 30 days: docs/decisions/why-a-card-asks.md. test/card-reasons.test.ts refuses an action that asks without a reason there. NERV's review of #3395 found that the two drafts first meant for the owner's list (.harness.json; package.json with no package changed) would let a job weaken or run what judges it: both keep asking, and nothing is left to put to the owner"
   ],
   "dependsOn": [],
   "resources": [
@@ -38,9 +38,9 @@
   "effort": {
     "size": "small",
     "estimate": "2 h agent",
-    "basis": "Left: after the owner answered the list of docs/decisions/why-a-card-asks.md, its yes goes into src/draft-push.ts",
+    "basis": "2027-01-01. Left: CI",
     "reviewed": "2027-01-01",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 4
   },
   "category": "code",

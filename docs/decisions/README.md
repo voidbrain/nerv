@@ -5,7 +5,7 @@ Decisions preserve rationale and alternatives. A date alone does not make them s
 | Decision | Scope | Reconsider when |
 |---|---|---|
 | [Standing decisions](standing-decisions.md) | Decided by the owner, each with its date: what holds for all work (NERV first, enforced by default, a repair closes the door, Bricks first, what is merged without asking), and what enforces each | The owner decides anew |
-| [Why a card asks](why-a-card-asks.md) | Every action that stops for an approval card, its reason, and how often it asked and was refused in 30 days; what is put to the owner to go on alone (B-651-T05) | A new kind of card, or the owner's answer to the list |
+| [Why a card asks](why-a-card-asks.md) | Every action that stops for an approval card, its reason, and how often it asked and was refused in 30 days; what was not let go on alone, and why (B-651-T05) | A new kind of card, or the owner's answer to the list |
 | [Browser sign-in](browser-sign-in.md) | Decided by the owner 2026-12-30: each browser stays signed in for 30 days, renewed when used. A credential in two halves, an HttpOnly cookie and a part only NERV's own pages can read, good for nothing but a 12-hour session (F-130-T59) | The owner decides anew, or the page is served from an address where scripts of others run |
 | [Hyuga watch](hyuga-watch.md) | Durable proactive admission, immutable gate limits, local planning and quiet-hour delivery; F-026 accepted | Changed trigger, trust, backfill, cancellation or delivery boundary |
 | [Native approvals](native-approvals.md) | Read-only companion cards and existing dashboard owner authority; rendering/delivery pending F-023 | Observed owner needs require a separately authorized decision capability |

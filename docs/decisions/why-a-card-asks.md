@@ -1,6 +1,6 @@
 # Why a card asks
 
-Status: **the list is complete, its last part waits for the owner's answer**, 2027-01-01 (B-651-T05). The owner, 2026-12-30: "not sure should be asking most of times". Every action that can stop for an approval card stands here with its reason. `test/card-reasons.test.ts` reads this page and refuses an action without one.
+Status: **decided**, 2027-01-01 (B-651-T05). The owner, 2026-12-30: "not sure should be asking most of times". Every action that can stop for an approval card stands here with its reason. `test/card-reasons.test.ts` reads this page and refuses an action without one.
 
 ## The reasons
 
@@ -42,18 +42,15 @@ An action that asks nothing by itself also gets a card when the request holds te
 ## What the numbers say
 
 - The starts stopped asking by themselves: since the owner's saved queues start their own batches, none was asked for after 17 December.
-- Opening a job's pull request is what is left: 104 cards from 25 December. Since the owner's yes of 30 December a draft that changes only files the harness lists needs none. What still asks changes `.harness.json` or a package file.
+- Opening a job's pull request is what is left: 104 cards from 25 December. Since the owner's yes of 30 December a new draft that changes only files the harness lists needs none. What still asks: a change of `.github/`, `.harness.json`, an agent's folder, or a file that makes a program fetch or run something (packages, settings that load code); a listed file that a light reader would pass; a branch that has a pull request already; and every push that is no new draft.
 
-## Put to the owner, as one list
+## What goes on alone now
 
-Never refused in these 30 days but once, and nothing merges from a draft: a second model must approve it and all checks pass.
-
-1. A job's new draft that changes `.harness.json` opens without a card.
-2. A job's new draft that changes `package.json`, with no package added, removed or raised, opens without a card.
-
-Until the answer stands here and in [standing decisions](standing-decisions.md), both ask. A package that is new or raised always asks.
+Nothing more than before. No action here was refused more than once, but each one that still asks fails a part of the owner's rule of 2026-12-30: its effect cannot be undone, it is one of the five that always ask, or it is the owner's own press.
 
 ## Rejected options
 
 - **Everything that was never refused goes on alone.** Money, deleting, messages to people, new permissions and an unread merge always ask (the owner, 2026-12-30), however often the answer was yes.
+- **A job's draft that changes `.harness.json` opens without a card.** That file says what is guarded and how a change is read, so a job could weaken the rules that judge its own draft; a second model's yes and green checks are no answer to that (`src/draft-push.ts`; NERV's review of #3395).
+- **A job's draft that changes `package.json` opens without a card when no package changes.** Its scripts run on GitHub as soon as the checks do, before anybody read them.
 - **The reasons in the code.** Nothing would use them yet: B-651-T07 writes them on the cards from one table, and the test then reads that table.

@@ -34,10 +34,3 @@ test('each action that can stop for a card has one reason, which the page explai
       `"${why}" is the reason of none`,
     );
 });
-
-test('what the owner said always asks is never put to him to go on alone', () => {
-  const list = page.slice(page.indexOf('## Put to the owner'));
-  const fixed = ['Messages to people', 'New permissions', 'A merge', 'Moves something real', 'Memory'];
-  for (const r of rows.filter((x) => fixed.includes(x.why)))
-    for (const tool of r.tools) assert.ok(!list.includes(`\`${tool}\``), tool);
-});
