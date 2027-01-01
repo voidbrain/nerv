@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { frameworkImports, looseTypes, shapes } from './convention-imports.mjs';
+import { builds as buildsOf, drawn, handBuilt, joinedParts, kindsIn } from './hand-built.mjs';
 import { libraryStyles } from './library-styles.mjs';
 import { literalColours } from './literal-colours.mjs';
 
@@ -23,9 +24,9 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 // Framework-free folders and the @angular/core names each may import (conventions.pureDirs in .harness.json), e.g.
 // [["src/app/core/", ["signal", "computed", "untracked"]]]: signals run without the framework. None: no such layer.
 const stamp = join(root, '.harness.json');
-const conventions = existsSync(stamp)
-  ? JSON.parse(readFileSync(stamp, 'utf8')).conventions
-  : undefined;
+const { conventions, defaultBranch = 'main' } = existsSync(stamp)
+  ? JSON.parse(readFileSync(stamp, 'utf8'))
+  : {};
 const PURE_DIRS = conventions?.pureDirs ?? [];
 // F-098: the app's source folders (conventions.sourceDirs), e.g. ["apps/client/src"]; without the setting, src/.
 const configured = conventions?.sourceDirs !== undefined;
@@ -527,92 +528,7 @@ if (existsSync(registry)) {
   }
 }
 
-// F-173-T01: what a file builds by hand. Refused by default: every element that is not plain text or arrangement, every
-// role, every declaration that gives a look, a global rule for a plain element (it bends each library part that has one
-// inside), and a piece that stands in two files: a style rule of three lines or more, or five elements in a row.
-const PLAIN = new Set(
-  'a abbr b bdi br cite code dd div dl dt em h1 h2 h3 h4 h5 h6 html head body title meta link base script i kbd label li main mark ol p pre q s samp section small span strong sub sup time u ul var wbr ng-container ng-content ng-template router-outlet'.split(
-    ' ',
-  ),
-);
-const LOOK =
-  /^(?:background(?:-color|-image)?|border(?:-(?:block|inline)(?:-(?:start|end))?|-top|-right|-bottom|-left)?(?:-(?:color|style|width|radius))?|border-(?:top|bottom|start|end)-(?:left|right|start|end)-radius|box-shadow|text-shadow|filter|backdrop-filter|font-family)$/;
-const NO_LOOK = /^(?:0|none|transparent|inherit|unset|initial|revert)$/;
-function handBuilt(mapped) {
-  const literals = (code, key) =>
-    [
-      ...code.matchAll(
-        new RegExp(
-          `\\b${key}:\\s*\\[?\\s*(\`(?:[^\`\\\\]|\\\\.)*\`|'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*")`,
-          'g',
-        ),
-      ),
-    ]
-      .map(([, literal]) => literal.slice(1, -1))
-      .join('\n');
-  const found = new Map();
-  const pieces = new Map();
-  const styles = inSources(/\.s?css$/);
-  for (const file of new Set([...app.filter((f) => /\.(ts|html)$/.test(f)), ...styles])) {
-    const code = text[file] ?? readFileSync(file, 'utf8');
-    const sheet = /\.(css|scss)$/.test(file);
-    const html = (file.endsWith('.html') ? code : sheet ? '' : literals(code, 'template'))
-      .split('<!--') // without its comments
-      .map((part, i) => (i ? part.split('-->').slice(1).join('-->') : part))
-      .join('');
-    const css = (
-      sheet ? code.replace(/(^|\s)\/\/[^\n]*/g, '$1') : literals(code, 'styles')
-    ).replace(/\/\*[\s\S]*?\*\//g, '');
-    const own = {};
-    const add = (kind) => (own[kind] = (own[kind] ?? 0) + 1);
-    for (const [, tag] of html.matchAll(/<([a-z][a-z0-9-]*)(?=[\s/>])/g))
-      if (!PLAIN.has(tag) && !tag.includes('-') && !mapped.has(tag)) add(tag);
-    for (const [, role] of html.matchAll(/(?:^|[\s"'])role="([a-z]+)"/g))
-      if (WIDGET.has(role) && !mapped.has(`[role=${role}]`)) add(`[role=${role}]`);
-    const rules = [...css.matchAll(/([^{};]*)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
-      selector,
-      lines: body
-        .split(';')
-        .map((l) => l.trim().replace(/\s+/g, ' '))
-        .filter(Boolean),
-    }));
-    const seen = new Set();
-    for (const { selector, lines } of rules) {
-      for (const line of lines) {
-        const [name = '', value = ''] = line.split(/:\s*/, 2);
-        if (LOOK.test(name) && !NO_LOOK.test(value)) add('look');
-      }
-      if (sheet && globalSheet(file))
-        for (const one of selector.split(','))
-          if (
-            /^[a-z][a-z0-9]*(?::[a-z-]+)*$/.test(one.trim()) &&
-            !/^(?:html|body|from|to)$/.test(one.trim())
-          )
-            add('rule for a plain element');
-      if (lines.length >= 3) seen.add(lines.toSorted().join('; '));
-    }
-    const tags = [...html.matchAll(/<([a-z][\w-]*)((?:[^<>"]|"[^"]*")*)>/g)].map(
-      ([, tag, rest]) =>
-        `${tag}.${(/\sclass="([^"]*)"/.exec(rest)?.[1] ?? '').split(/\s+/).sort().join('.')}`,
-    );
-    for (let i = 0; i + 5 <= tags.length; i++) {
-      const five = tags.slice(i, i + 5);
-      if (new Set(five).size >= 3) seen.add(five.join(' '));
-    }
-    const rel = relative(root, file).split(sep).join('/');
-    for (const piece of seen) pieces.set(piece, [...(pieces.get(piece) ?? []), rel]);
-    found.set(rel, own);
-  }
-  for (const at of pieces.values())
-    if (at.length > 1) for (const rel of at) found.get(rel).copy = (found.get(rel).copy ?? 0) + 1;
-  return found;
-}
-// Roles that make a control or a panel; a region, a status or a list says what text is.
-const WIDGET = new Set(
-  'alertdialog button checkbox combobox dialog grid listbox menu menubar menuitem option progressbar radio radiogroup searchbox slider spinbutton switch tab tablist tabpanel textbox toolbar tooltip tree treegrid treeitem'.split(
-    ' ',
-  ),
-);
+const ofFile = (f) => [fromRoot(f).slice(1), text[f] ?? readFileSync(f, 'utf8')];
 // A style file beside its component reaches that component only; any other reaches every page.
 const globalSheet = (file) =>
   !existsSync(file.replace(/\.(css|scss)$/, '.ts')) &&
@@ -727,6 +643,60 @@ if (ui.roles !== undefined) {
     visit(source);
     return uncommented(out);
   };
+  /** The parts that are drawn more often than they are written since their markup was joined: against the default branch,
+   * or as the list here says when that is not in this checkout. */
+  const joinedNow = (counted, byRole, listed) => {
+    const git = (...args) => {
+      try {
+        return execFileSync('git', ['-C', root, ...args], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          maxBuffer: 256 * 1024 * 1024,
+        });
+      } catch {
+        return null;
+      }
+    };
+    const inApp = (rel) =>
+      /\.(ts|html)$/.test(rel) && !rel.endsWith('.spec.ts') && !`/${rel}`.includes('/testing/');
+    const kinds = kindsIn(roles, all);
+    const kindsOf = (rel, tag) =>
+      kinds(tag).filter((kind) => !exceptions.some((e) => e.file === rel && e.role === kind));
+    const now = drawn(
+      app.map(ofFile).filter(([rel]) => inApp(rel)),
+      kindsOf,
+    );
+    const from = git('merge-base', 'HEAD', `origin/${defaultBranch}`)?.trim();
+    if (!from) return joinedParts({ was: listed, before: now, now, fell: {} });
+    let list = null;
+    try {
+      list = JSON.parse(git('show', `${from}:./docs/ui-baseline.json`));
+    } catch {
+      // there was none: nothing was counted yet
+    }
+    if (!list?.files) return {};
+    const fell = Object.fromEntries(
+      Object.entries(byRole(list.files)).map(([r, n]) => [r, n - (counted[r] ?? 0)]),
+    );
+    const files =
+      Object.values(fell).some((n) => n > 0) || list.joined
+        ? (git('ls-tree', '-r', '-z', '--name-only', from, '--', ...SOURCE_DIRS) ?? '')
+            .split('\0')
+            .filter(inApp)
+        : null;
+    if (!files) return {};
+    const changed = new Set(
+      (git('diff', '--name-only', '--relative', '-z', from) ?? '').split('\0'),
+    );
+    const before = drawn(
+      files.map((rel) => [
+        rel,
+        (changed.has(rel) ? git('show', `${from}:./${rel}`) : ofFile(join(root, rel))[1]) ?? '',
+      ]),
+      kindsOf,
+    );
+    return joinedParts({ was: list.joined, before, now, fell });
+  };
   const used = new Set();
   // F-139-T04: counted, not reported, once docs/ui-baseline.json exists or --baseline writes it the first time
   const ledgerFile = join(root, 'docs/ui-baseline.json');
@@ -734,15 +704,7 @@ if (ui.roles !== undefined) {
   const ledger = existsSync(ledgerFile) || writing ? ledgerFile : null;
   const counts = {};
   for (const { role, part, match } of roles ?? []) {
-    // [role=menu] in a selector (a query, a style) is no markup; [role]="…" and [attr.role]="…" are bindings (B-205)
-    const builds = match.map((m) =>
-      m.startsWith('[role=')
-        ? new RegExp(
-            `(?<![\\w-])(?:\\[(?:attr\\.)?role\\]|(?<!\\[\\s*)(?:attr\\.)?role)["']?\\s*[:=]\\s*["'\`]{0,2}${m.slice(6, -1)}(?![\\w-])`,
-            'gi',
-          )
-        : new RegExp(`<${m}(?=[\\s>/])`, 'gi'),
-    );
+    const builds = match.map(buildsOf);
     const selector = new RegExp(`selector:\\s*["'\`]${part}(?=["'\`,\\s])`);
     for (const file of app.filter((f) => /\.(ts|html)$/.test(f))) {
       const component = file.endsWith('.html') ? text[file.replace(/\.html$/, '.ts')] : text[file];
@@ -772,8 +734,15 @@ if (ui.roles !== undefined) {
   }
   // F-173-T01: in a project that uses the library, everything it builds by hand counts, whatever the part. The library
   // itself (its role map is its own file, not an installed one) builds parts: only the roles above count there.
-  if (roles && String(ui.roles).startsWith('node_modules/'))
-    for (const [rel, own] of handBuilt(new Set(roles.flatMap((r) => r.match))))
+  const all = String(ui.roles).startsWith('node_modules/');
+  if (roles && all)
+    for (const [rel, own] of handBuilt(
+      [...new Set([...app.filter((f) => /\.(ts|html)$/.test(f)), ...inSources(/\.s?css$/)])].map(
+        ofFile,
+      ),
+      new Set(roles.flatMap((r) => r.match)),
+      (rel) => globalSheet(join(root, rel)),
+    ))
       for (const [kind, n] of Object.entries(own)) {
         const exception = exceptions.find((e) => e.role === kind && e.file === rel);
         if (exception) used.add(exception);
@@ -840,6 +809,7 @@ if (ui.roles !== undefined) {
     );
     const sum = (files) =>
       Object.values(files).reduce((a, f) => a + Object.values(f).reduce((b, n) => b + n, 0), 0);
+    const add = (counts) => Object.values(counts ?? {}).reduce((a, n) => a + n, 0);
     const byRole = (files) => {
       const out = {};
       for (const f of Object.values(files))
@@ -864,7 +834,8 @@ if (ui.roles !== undefined) {
             typeof f === 'object' &&
             Object.values(f).every((n) => Number.isInteger(n) && n >= 0),
         ) &&
-        base.total === sum(base.files));
+        Object.values(base.joined ?? {}).every((n) => Number.isInteger(n) && n > 0) &&
+        base.total === sum(base.files) + add(base.joined));
     // Version 2 names the role map's kinds it counted; the check's own (tokens, looks) are always counted. A kind the
     // list never counted enters once, with what stands today (F-173).
     const counted = (list, was, r) =>
@@ -888,9 +859,15 @@ if (ui.roles !== undefined) {
         if (counted(main, was, r) && n > (was[r] ?? 0))
           problems.push(`hand-built ${r}: ${n}, and main has ${was[r] ?? 0}: use the shared part`);
     }
+    // F-174-T05: markup that is written once now and drawn as often as before stays in the count
+    const joined = valid ? joinedNow(byRole(flat), byRole, base.joined) : {};
+    const total = sum(flat) + add(joined);
+    const more = Object.entries(joined).filter(([r, n]) => n > (base.joined?.[r] ?? 0));
+    const still = more.map(([r, n]) => `${n} ${r}`).join(', ');
+    const stays = `hand-built UI: markup was joined, and what it draws is still drawn (${still}), so the count stays ${total}: it falls when a shared part takes their place or they leave the page`;
     if (!valid)
       problems.push(
-        'docs/ui-baseline.json must hold { version: 2, kinds, total, files: { <file>: { <role>: count } } }, total the sum of the counts',
+        'docs/ui-baseline.json must hold { version: 2, kinds, total, files: { <file>: { <role>: count } } }, total the sum of the counts (with "joined": { <role>: count }, when there is one)',
       );
     else if (writing) {
       const was = base.files ? byRole(base.files) : null;
@@ -909,8 +886,9 @@ if (ui.roles !== undefined) {
         mkdirSync(join(root, 'docs'), { recursive: true });
         writeFileSync(
           ledgerFile,
-          `${JSON.stringify({ version: 2, kinds: roles.map((r) => r.role).sort(), total: sum(flat), files: flat }, null, 2)}\n`,
+          `${JSON.stringify({ version: 2, kinds: roles.map((r) => r.role).sort(), total, ...(add(joined) && { joined }), files: flat }, null, 2)}\n`,
         );
+        if (more.length) console.log(stays);
       }
     } else {
       const known = tidy(base.files);
@@ -923,10 +901,17 @@ if (ui.roles !== undefined) {
               `${f}: ${n} hand-built ${r}, baseline ${known[f]?.[r] ?? 0}: use ${counts[f][r].part} (docs/ui-baseline.json); moved from another file? run --baseline`,
             );
           }
-      if (!rose && JSON.stringify(flat) !== JSON.stringify(known))
-        problems.push(
-          `hand-built UI went down to ${sum(flat)} (baseline ${base.total}): run node tools/check-conventions.mjs --baseline and commit docs/ui-baseline.json in this PR`,
-        );
+      const write =
+        'run node tools/check-conventions.mjs --baseline and commit docs/ui-baseline.json in this PR';
+      if (more.length) problems.push(`${stays}. To write down where they stand, ${write}`);
+      const lists = (files, parts = {}) =>
+        JSON.stringify([files, Object.entries(parts).sort(([a], [b]) => (a < b ? -1 : 1))]);
+      if (
+        !rose &&
+        !(more.length && total >= base.total) &&
+        lists(flat, joined) !== lists(known, base.joined)
+      )
+        problems.push(`hand-built UI went down to ${total} (baseline ${base.total}): ${write}`);
     }
   }
 }
