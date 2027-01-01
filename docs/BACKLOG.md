@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1089.25 h agent + 28 h owner across 805 open steps of 122 features and 110 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1089 h agent + 28 h owner across 805 open steps of 122 features and 110 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3579,7 +3579,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 11.75 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 11.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-647-T01 — NERV takes the Bricks terminal that sends each typed letter once (Implemented; verification pending).
 
@@ -3595,13 +3595,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-647-t01"></a>B-647-T01 — NERV takes the Bricks terminal that sends each typed letter once | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open |
 | 🟢 Small | <a id="b-647-t04"></a>B-647-T04 — Coding: a new window leaves the open ones as they are | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3025](https://github.com/voidbrain/nerv/pull/3025) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open |
-| 🟢 Small | <a id="b-647-t05"></a>B-647-T05 — A terminal has arrows to go from one of your questions to the next, and keeps more lines | — | 0 h | 0.25 h | Planned | coding-agents | [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned; [PR #3084](https://github.com/voidbrain/nerv/pull/3084) recorded |
+| 🟢 Small | <a id="b-647-t05"></a>B-647-T05 — A terminal has arrows to go from one of your questions to the next, and keeps more lines | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned; [PR #3084](https://github.com/voidbrain/nerv/pull/3084) recorded; [PR #3416](https://github.com/voidbrain/nerv/pull/3416) opened by NERV from coding/b-647-t05-2ae797f0 |
 | 🔴 Large | <a id="b-647-t07"></a>B-647-T07 — Open anything: one field that finds a file or a folder on the Mac and opens it | — | 0 h | 6 h | Planned | coding-agents | [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned |
 | 🟢 Small | <a id="b-647-t08"></a>B-647-T08 — A page that joins late still knows that a program fills the screen | — | 0 h | 0.5 h | Planned | coding-agents | [PR #3084](https://github.com/voidbrain/nerv/pull/3084) recorded; [PR #3164](https://github.com/voidbrain/nerv/pull/3164) opened by NERV from coding/b-647-t08-0547a672 |
 | 🟢 Small | <a id="b-647-t09"></a>B-647-T09 — The terminal's bar stays under the hand while another device types | — | 0 h | 1 h | Planned | coding-agents | [PR #3112](https://github.com/voidbrain/nerv/pull/3112) recorded |
 | 🟡 Medium | <a id="b-647-t10"></a>B-647-T10 — An HTML page from disk runs its scripts, when the owner asks for it | — | 0 h | 2 h | Planned | coding-agents | — |
 | 🟡 Medium | <a id="b-647-t11"></a>B-647-T11 — An HTML page goes out with a list of what is allowed, and a picture that is swapped has a test | — | 0 h | 2 h | Planned | coding-agents | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 11 steps recorded) | 11.75 h | 3 of 11 completed | | |
+| 🟣 Very large | **Total** | — | 0 h (0 of 11 steps recorded) | 11.5 h | 3 of 11 completed | | |
 
 <details><summary>Done steps (3)</summary>
 
@@ -3620,7 +3620,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-647-T01: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open · B-647-T02: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open; [PR #3105](https://github.com/voidbrain/nerv/pull/3105) read and closed · B-647-T03: [PR #3015](https://github.com/voidbrain/nerv/pull/3015) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open; [PR #3105](https://github.com/voidbrain/nerv/pull/3105) read and closed · B-647-T04: [PR #3025](https://github.com/voidbrain/nerv/pull/3025) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open · B-647-T05: [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned; [PR #3084](https://github.com/voidbrain/nerv/pull/3084) recorded · B-647-T06: [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned; [PR #3151](https://github.com/voidbrain/nerv/pull/3151) recorded; [PR #3158](https://github.com/voidbrain/nerv/pull/3158) built · B-647-T07: [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned · B-647-T08: [PR #3084](https://github.com/voidbrain/nerv/pull/3084) recorded; [PR #3164](https://github.com/voidbrain/nerv/pull/3164) opened by NERV from coding/b-647-t08-0547a672 · B-647-T09: [PR #3112](https://github.com/voidbrain/nerv/pull/3112) recorded. — |
+| PR / evidence | Steps: B-647-T01: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open · B-647-T02: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open; [PR #3105](https://github.com/voidbrain/nerv/pull/3105) read and closed · B-647-T03: [PR #3015](https://github.com/voidbrain/nerv/pull/3015) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open; [PR #3105](https://github.com/voidbrain/nerv/pull/3105) read and closed · B-647-T04: [PR #3025](https://github.com/voidbrain/nerv/pull/3025) built; [PR #3097](https://github.com/voidbrain/nerv/pull/3097) read, stays open · B-647-T05: [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned; [PR #3084](https://github.com/voidbrain/nerv/pull/3084) recorded; [PR #3416](https://github.com/voidbrain/nerv/pull/3416) opened by NERV from coding/b-647-t05-2ae797f0 · B-647-T06: [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned; [PR #3151](https://github.com/voidbrain/nerv/pull/3151) recorded; [PR #3158](https://github.com/voidbrain/nerv/pull/3158) built · B-647-T07: [PR #3057](https://github.com/voidbrain/nerv/pull/3057) planned · B-647-T08: [PR #3084](https://github.com/voidbrain/nerv/pull/3084) recorded; [PR #3164](https://github.com/voidbrain/nerv/pull/3164) opened by NERV from coding/b-647-t08-0547a672 · B-647-T09: [PR #3112](https://github.com/voidbrain/nerv/pull/3112) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-29 |
