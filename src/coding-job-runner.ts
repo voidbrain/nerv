@@ -890,7 +890,7 @@ export class CodingJobs {
               if (stepId) await this.ownerCheck(repo, res, stepId, signal);
               // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
               const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
-              const job = { repo, jobId, stepId, res, actedBy, judged, signal };
+              const job = { repo, jobId, stepId, res, actedBy, judged, signal, neighbours: this.neighbours };
               proposed = await proposeJobPr(job, jobLine, { ...this.deps, onPrs: this.onPrs });
             }
           } finally {

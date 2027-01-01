@@ -9,7 +9,11 @@ const named = ['src/a.ts', 'web/lamp/**', 'docs/work/tasks/F-001-T01.json'];
 test('F-239-T11: the files a job changed beyond those its step names, add-only files left out', () => {
   const changed = ['src/a.ts', 'web/lamp/on.ts', 'src/b.ts', 'docs/work/records/F-001.md', 'docs/BACKLOG.md'];
   assert.deepEqual(strayFiles(changed, named, ADD_ONLY_FILES), ['src/b.ts']);
-  assert.deepEqual(strayFiles(['src/b.ts'], ['AGENTS.md', 'generated:x'], ADD_ONLY_FILES), [], 'no files named: no guess');
+  assert.deepEqual(
+    strayFiles(['src/b.ts'], ['AGENTS.md', 'generated:x'], ADD_ONLY_FILES),
+    [],
+    'no files named: no guess',
+  );
 });
 
 test('F-239-T11: a stray file that another running job names holds the PR; the rest do not', () => {

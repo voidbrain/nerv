@@ -4,7 +4,7 @@
   "parent": "F-239",
   "title": "A job that changed a file it did not name is looked at before its pull request",
   "goal": "A job that changed a file it did not name is looked at before its pull request",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "When a job ends, the files it changed are held against those it named; one that another running job names stops the pull request until the other is done, and any other is written in the pull request in one line",
     "Files that only get longer (records, notes) are left out",
@@ -31,7 +31,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

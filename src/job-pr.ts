@@ -148,6 +148,12 @@ function safe(text: string, stepId: string | undefined): string {
     );
 }
 
+/** F-239-T11: what `JobNeighbours.strays` reads of an ended job. */
+export interface Strays {
+  files: string[];
+  heldBy: { on: string; file: string } | null;
+}
+
 /** The bytes a text takes inside a card's JSON. */
 const bytes = (text: string) => Buffer.byteLength(JSON.stringify(text)) - 2;
 const CUT = '\n… (cut by NERV)';
@@ -182,6 +188,8 @@ export function prBody(p: {
   stat: string;
   actedBy: string;
   misfits: readonly string[];
+  /** F-239-T11: files the job changed that its step does not name. */
+  strays?: readonly string[];
   max: number;
 }): string {
   const report = safe(p.report.trim(), p.stepId);
@@ -198,6 +206,11 @@ export function prBody(p: {
       : []),
     ...(p.misfits.length ? [`${MISFIT}\n\n${p.misfits.map((m) => `- ${m}`).join('\n')}`] : []),
     ...(missing.length ? [missing.join('\n')] : []),
+    ...(p.strays?.length
+      ? [
+          `Files changed that the step does not name: ${p.strays.slice(0, 10).join(', ')}${p.strays.length > 10 ? `, and ${p.strays.length - 10} more` : ''}.`,
+        ]
+      : []),
     ...(p.stat ? [`**Files changed**\n\n\`\`\`\n${cut(p.stat, MAX_STAT_BYTES)}\n\`\`\``] : []),
   ].join('\n\n');
   const heading = "\n\n**The job's report**, in its own words\n\n";
@@ -270,11 +283,14 @@ export async function stepFit(
  * stopped run (B-383): the owner opens that one from the job view if they want it. True when `line` is taken care of.
  */
 export async function proposeJobPr(
-  job: Omit<Parameters<typeof prCard>[0], 'branch'>,
+  job: Omit<Parameters<typeof prCard>[0], 'branch' | 'strays'> & {
+    /** F-239-T11: reads the files the job changed without naming them (src/job-neighbours.ts). */
+    neighbours?: { strays: (repo: string, jobId: string, step: string | undefined) => Promise<Strays> };
+  },
   line: CodingJobLine,
   deps: Pick<CodingJobDeps, 'proposePr' | 'notify'> & { onPrs?: JobsOnPrs },
 ): Promise<boolean> {
-  const { repo, jobId, res, signal } = job;
+  const { repo, jobId, res, signal, neighbours, ...card } = job;
   if (!deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return false;
   try {
     const branch = await jobBranchCommits(repo, res.branch, signal);
@@ -282,7 +298,18 @@ export async function proposeJobPr(
     // F-191-T27: a job for an open PR adds to that PR; the PR's own commits are none of the job's.
     const onPr = await deps.onPrs?.card(repo, jobId, res.worktreePath, signal);
     if (onPr === undefined && deps.onPrs) return false;
-    await deps.proposePr({ jobId, args: onPr ?? (await prCard({ ...job, branch })), line }, signal);
+    const strays = await neighbours?.strays(repo.id, jobId, card.stepId).catch((e: unknown) => {
+      console.error(`The files of ${jobId} were not held against its step: ${gitFailure(e, signal).slice(0, 200)}`);
+      return undefined;
+    });
+    await deps.proposePr(
+      {
+        jobId,
+        args: onPr ?? (await prCard({ ...card, repo, jobId, res, signal, branch, ...(strays ? { strays } : {}) })),
+        line,
+      },
+      signal,
+    );
   } catch (e) {
     deps.notify(
       ...settledLine(line, 'failed', {
@@ -302,12 +329,20 @@ export async function prCard(p: {
   branch: { stat: string; count: number; head: string };
   actedBy: string;
   judged: boolean;
+  strays?: Strays;
   /** Ends git, which the job's repository waits for. */
   signal: AbortSignal;
 }) {
   const { repo, jobId, stepId, res, branch, actedBy } = p;
   const fit = stepId ? await stepFit(repo, res.branch, stepId, p.signal) : { misfits: [] };
-  const misfits = p.judged ? fit.misfits : [];
+  const { heldBy } = p.strays ?? {};
+  // A file another running job names: the PR stays a draft, which lands nothing, until that job is done.
+  const misfits = [
+    ...(p.judged ? fit.misfits : []),
+    ...(heldBy
+      ? [`waits for ${heldBy.on} to end, which names ${heldBy.file}, a file this job changed without naming`]
+      : []),
+  ];
   const args = {
     worktreePath: res.worktreePath,
     branch: res.branch,
@@ -320,7 +355,15 @@ export async function prCard(p: {
   };
   // The ledger refuses a larger card: the job's report takes what the rest leaves.
   const max = MAX_ARGS_BYTES - Buffer.byteLength(JSON.stringify(args));
-  args.body = prBody({ stepId, report: res.testResult.report ?? '', stat: branch.stat, actedBy, misfits, max });
+  args.body = prBody({
+    stepId,
+    report: res.testResult.report ?? '',
+    stat: branch.stat,
+    actedBy,
+    misfits,
+    strays: p.strays?.files ?? [],
+    max,
+  });
   return args;
 }
 

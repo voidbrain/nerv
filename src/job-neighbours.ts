@@ -11,7 +11,17 @@ import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingR
 import { repairWait } from './at-work.ts';
 import { lockHolders } from './eva-jobs.ts';
 import { placesForJobs } from './places.ts';
-import { ADD_ONLY_FILES, jobWait, jobWaitText, namesFiles, recordOf, relation, type JobWait } from './job-rules.ts';
+import {
+  ADD_ONLY_FILES,
+  jobWait,
+  jobWaitText,
+  namesFiles,
+  recordOf,
+  relation,
+  strayFiles,
+  strayHeldBy,
+  type JobWait,
+} from './job-rules.ts';
 import { stepFile } from './step-file.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 
@@ -180,6 +190,30 @@ export class JobNeighbours {
     const wait = this.wait(repo, { job, step: step ?? null }, false);
     if (!wait) return null;
     return 'limit' in wait && wait.limit === 1 ? undefined : `Not started: ${jobWaitText(wait, 'en')}.`;
+  }
+
+  /**
+   * F-239-T11: the files an ended job changed that its step does not name, and the running job that names one of them
+   * (its pull request waits for that job). Nothing when the step names no files or the files cannot be read.
+   */
+  async strays(
+    repo: string,
+    jobId: string,
+    step: string | undefined,
+  ): Promise<{ files: string[]; heldBy: { on: string; file: string } | null }> {
+    const none = { files: [], heldBy: null };
+    const allowed = this.deps.repo(repo);
+    if (!allowed || !step) return none;
+    const changed = await jobChangedFiles(allowed, jobId).catch(() => 'many' as const);
+    if (changed === 'many') return none;
+    const files = strayFiles(changed, (await this.taskOf(allowed, step)).resources, this.deps.addOnlyFiles());
+    if (!files.length) return none;
+    const others = await Promise.all(
+      repoJobs(this.deps.db, repo)
+        .filter((r) => r.job !== jobId && r.step)
+        .map(async (r) => ({ on: `${repo}:${r.step}`, resources: (await this.taskOf(allowed, r.step!)).resources })),
+    );
+    return { files, heldBy: strayHeldBy(files, others) };
   }
 
   private async read(repo: string, step: string, running: ReturnType<typeof repoJobs>): Promise<void> {
