@@ -2,7 +2,7 @@
   "version": 1,
   "id": "B-099-T03",
   "parent": "B-099",
-  "title": "Owner: paste three blocks in Terminal, with your password, 15 minutes: a user account for NERV's jobs",
+  "title": "Owner, on hold: three blocks in Terminal make a user account for NERV's jobs, 15 minutes",
   "goal": "The owner runs a copy-paste procedure once, with admin rights, and its expected result shows",
   "status": "planned",
   "acceptance": [

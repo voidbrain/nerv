@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-191-T31",
+  "parent": "F-191",
+  "title": "A pull request is not blamed for a check that is red on main too, and is tried again once main is mended",
+  "goal": "Green work lands by itself after main is repaired, with no keeper, session or owner looking for a fault that it does not have",
+  "status": "planned",
+  "acceptance": [
+    "Seen 2027-01-01: #3271, #3378, #3397, #3408 and #3415 stood for 3 to 5 hours after #3420 had mended main. Their trains failed on test/standing-decisions.test.ts, which was broken on main; NERV gave each up \"until its head changes\", sent three to the keeper and two to their author",
+    "Tests first: when a train of one fails, NERV reads the names of the failed tests and looks for the same names in the newest finished run of main at the train's base. All of them there: the reason is \"main is red: <test>\", the pull request is not given up, and nobody is sent to repair it",
+    "Such a pull request is asked for again by itself when a later commit of main passes those tests, once per such commit; until then its line in the River says that it waits for main",
+    "A failure that main does not have is handled as today. A run of main that cannot be read, or named no test, counts as not known: as today, and the message says that main was not compared",
+    "One trouble of main gives one repair, not one for each pull request (the keeper's finding of a red main, F-256-T13)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/lander.ts",
+    "src/landing-duty.ts",
+    "src/not-landed.ts",
+    "src/keeper-repair.ts",
+    "test/not-landed.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
