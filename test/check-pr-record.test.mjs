@@ -124,7 +124,7 @@ describe('F-105: a pull request names itself in the backlog', () => {
         pull: { base: { ref: 'main' }, head: { ref: 'fix/one' }, body: '' },
         stamp: { behaviour: { runner: 'run' }, forked: { 'tools/check-pr-record.mjs': {} } },
         changed: [],
-        said,
+        said: `${said}\nNo repair: an invented change`, // the question of 18.6.0 has its own test below
         reconciles: false,
         finishesB: false,
         known: '',
