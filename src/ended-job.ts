@@ -24,18 +24,18 @@ export const justEnded = (ended: string | null, now: Date): boolean =>
 /** The supervisor's own words for a job that did not report its step. */
 export const endedWords = {
   en: {
-    tried: 'job ended, step still open: waits for you to mark it done, skip it or start it again',
+    tried: 'job ended, step still open: a coding session finishes it; nothing for you to press',
     look: (steps: string) => `${steps} is implemented: needs a look at the running NERV`,
     unreported: (letter: string, step: string) =>
-      `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
+      `${letter}: the job on ${step} ended without reporting its step: it is still open; a coding session finishes it; nothing for you to press.`,
     fromPr: (letter: string, step: string, pr: number) =>
       `${letter}: the job on ${step} ended without reporting; marked done from its PR #${pr}.`,
   },
   it: {
-    tried: 'job finito, passo ancora aperto: aspetta che tu lo segni fatto, lo salti o lo riavvii',
+    tried: 'job finito, passo ancora aperto: lo finisce una sessione di lavoro; tu non devi premere nulla',
     look: (steps: string) => `${steps} è implementato: serve uno sguardo a NERV in esecuzione`,
     unreported: (letter: string, step: string) =>
-      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
+      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto; lo finisce una sessione di lavoro; tu non devi premere nulla.`,
     fromPr: (letter: string, step: string, pr: number) =>
       `${letter}: il job su ${step} è finito senza riportare; segnato fatto dalla sua PR #${pr}.`,
   },
@@ -76,7 +76,7 @@ export function packageMissing(
 
 /**
  * F-185-T52: what steps whose job ended wait for. An implemented step waits for a look at the running NERV (the
- * owner's); any other still waits for the owner to settle it.
+ * owner's); any other waits for a session that finishes it (B-666: never the owner).
  */
 export function unsettled(
   steps: readonly string[],
@@ -92,7 +92,7 @@ export function unsettled(
   }
   if (steps.length > looks.length) {
     waits.push(w.tried);
-    causes.push('run-stopped');
+    causes.push('unfinished');
   }
   return [waits, causes];
 }
@@ -130,7 +130,7 @@ function packageCard(db: DatabaseSync, jobId: string) {
     | undefined;
 }
 
-/** Null: the job only did not report its step, which the owner settles (`tried`, `unreported`). */
+/** Null: the job only did not report its step, which a session finishes (`tried`, `unreported`). */
 export function endedJob(
   db: DatabaseSync,
   job: QueueJob,

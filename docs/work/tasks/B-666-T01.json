@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-666-T01",
+  "parent": "B-666",
+  "title": "An ended job's open step is put on a session, an approved install gets its time, and a job says what it repairs",
+  "goal": "An ended job's open step is put on a session, an approved install gets its time, and a job says what it repairs",
+  "status": "implemented",
+  "acceptance": [
+    "node --test test/ended-job.test.ts test/async-executors.test.ts test/queue-supervisor.test.ts test/batch-brief.test.ts; then the River of the installed NERV at the next such job.",
+    "2027-01-01, 2027-01-01: built. A step whose job ended without finishing it says \"a coding session finishes it; nothing for you to press\", on the River, in the message and in Italian; the queue's head no longer turns to \"needs you\" for it. An approved package gets 25 minutes: npm runs at most twice, 10 minutes each. A job is told to answer the eight lines or to say what its change is. Left for a role after the update: the words at the next such job. [look: role keeper]"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/ended-job.ts",
+    "src/queue-idle.ts",
+    "src/executors.ts",
+    "src/job-commands.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Built 2027-01-01; no hours remain. Left: CI. Estimated 1 h. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

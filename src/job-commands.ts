@@ -25,7 +25,8 @@ export const JOB_RULES =
   "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them. If the step needs an npm " +
   'package the repository does not have, or a newer version of one it has, do not edit package.json or the lockfile: stop and end your final reply ' +
   'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
-  '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
+  '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again. Where docs/agents/repairs.md exists, ' +
+  'the note of a repair answers its eight lines; for any other change the commit message says "No repair: <what it is>".';
 
 /** B-523-T01: what a job is told when NERV cannot put AGENTS.md in its prompt (agy always, B-493-T08). */
 export const READ_AGENTS_FIRST =
