@@ -37,12 +37,20 @@ export const integrity = new Map<string, string>();
 /** Every path the loopback registry was asked for. */
 export const requests: string[] = [];
 
-export function addPackage(name: string, version: string, dependencies: Record<string, string> = {}) {
+export function addPackage(
+  name: string,
+  version: string,
+  dependencies: Record<string, string> = {},
+  optionalDependencies: Record<string, string> = {},
+) {
   const dir = join(fixtures, `${name}-${version}`);
   mkdirSync(dir, { recursive: true });
   const write = `node -e "require('fs').writeFileSync(${JSON.stringify(marker(name))},'ran')"`;
   const scripts = { preinstall: write, install: write, postinstall: write };
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, dependencies, scripts }));
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({ name, version, dependencies, optionalDependencies, scripts }),
+  );
   writeFileSync(join(dir, 'index.js'), 'module.exports = 1;\n');
   const file = execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', fixtures], {
     cwd: dir,
@@ -58,7 +66,7 @@ export function addPackage(name: string, version: string, dependencies: Record<s
   packuments.set(`/${name}`, {
     name,
     'dist-tags': { latest: version },
-    versions: { ...before?.versions, [version]: { name, version, dependencies, scripts, dist } },
+    versions: { ...before?.versions, [version]: { name, version, dependencies, optionalDependencies, scripts, dist } },
   });
 }
 
