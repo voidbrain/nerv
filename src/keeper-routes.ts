@@ -24,6 +24,8 @@ export interface Route {
   replaces?: true;
   /** NERV reads what is to be repaired and hands it over (src/keeper-evidence.ts); without it no job starts. */
   evidence?: true;
+  /** B-651-T03: Dependabot may open the pull request for it: it is looked at again until its job ends. */
+  bot?: true;
   /** It can touch a weakness: what others would read of it is looked at before the push (src/repair-push.ts). */
   delicate?: true;
   /** What others may read of it, when the finding itself is not for them. */
@@ -45,6 +47,7 @@ export const ROUTES: Record<FindingKind, Route> = {
   },
   'security-alerts': {
     evidence: true,
+    bot: true,
     delicate: true,
     title: 'Packages have a newer version that is needed.',
     brief:
