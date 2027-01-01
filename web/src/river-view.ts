@@ -2195,7 +2195,7 @@ export class RiverView {
                     (carried.reason ? `: ${carried.reason}` : ''),
                 ]
               : []),
-            ...stateWords(s, t, { draft, now: active.get(b.id) === s.id }),
+            ...stateWords(s, t, { draft, now: active.get(b.id) === s.id, language: this.language() }),
           ]);
           const finish = s.done || s.skipped || end === undefined ? '' : '~' + this.eta(end);
           // F-185-T07: the step's brief from the freeze, on the running batch's card.

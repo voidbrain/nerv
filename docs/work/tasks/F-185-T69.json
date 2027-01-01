@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "A queue leaves out a step that only a session can do",
   "goal": "No queue job is spent on a step that it cannot do",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A step whose task has \"worker\": \"session\" (project-harness:F-174-T12 adds the field) is never started by a queue, nor put in a batch or a draft of one. It stays open and in its order for whoever takes it in a session",
     "The River and the list of steps say \"done in a session\", in Italian \"si fa in una sessione\", where they would say when a queue starts it. A task without the field is taken as today",
@@ -35,7 +35,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

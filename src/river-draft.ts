@@ -67,14 +67,21 @@ export function bandCounts(b: RiverPlanBatch): { total: number; hoursLeft: numbe
 
 type StateWord = 'rvDraft' | 'rvBandDone' | 'rvBandSkipped' | 'rvCardNow' | 'rvBandTodo' | 'rvBandWaitsOnOwner';
 
+/** F-185-T69: what the card says of a step only a session does (kept here: web/src/i18n.ts may only get shorter). */
+const SESSION_WORD = { en: 'done in a session', it: 'si fa in una sessione' };
+
 /** What a step's card says of its state: a draft, done, skipped and why, running now or to do, and that it waits on you. */
 export function stateWords(
   s: RiverPlanStep,
   t: Record<StateWord, string>,
-  { draft, now }: { draft: boolean; now: boolean },
+  { draft, now, language = 'en' }: { draft: boolean; now: boolean; language?: 'en' | 'it' },
 ): string[] {
   if (draft) return [t.rvDraft];
   if (s.done) return [t.rvBandDone];
   if (s.skipped) return [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')];
-  return [now ? t.rvCardNow : t.rvBandTodo, ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : [])];
+  // F-185-T69: a step only a session does never waits for a queue to start it.
+  return [
+    now ? t.rvCardNow : s.session ? SESSION_WORD[language] : t.rvBandTodo,
+    ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+  ];
 }

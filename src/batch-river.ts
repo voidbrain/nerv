@@ -50,6 +50,8 @@ export interface RiverPlanStep {
   category: StepCategory | null;
   /** F-185-T25: its model tier; null when it has none. */
   tier?: StepTier | null;
+  /** F-185-T69: only a session does it; no queue starts it. */
+  session?: boolean;
 }
 
 export interface RiverPlanBatch {
@@ -679,6 +681,7 @@ export function riverPlan(
       }),
     category: n.category,
     tier: n.tier ?? null,
+    ...(n.worker === 'session' ? { session: true } : {}),
   });
   for (let round = 1; round <= rounds; round++) {
     // Nothing says when a queue above the number or a step held past its limit ends: what needs them waits too.
