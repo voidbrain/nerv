@@ -4,6 +4,7 @@ import { HOLDS_UP_WORDS } from './holds-up-words.ts';
 import { MODEL_ROUTE_WORDS } from './model-route-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { SUMMARY_WORDS } from './summary-words.ts';
+import { QUEUE_PROJECTS_WORDS } from './queue-projects-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
 import { measuredWords } from './measured-words.ts';
@@ -534,6 +535,7 @@ export const messages = {
     ...OWN_WINDOW_WORDS.it,
     ...CONNECTION_WORDS.it,
     ...HOLDS_UP_WORDS.it,
+    ...QUEUE_PROJECTS_WORDS.it,
     ...MODEL_ROUTE_WORDS.it,
     dbTitle: 'Database',
     dbOpen: 'Apri un database',
@@ -2680,6 +2682,7 @@ export const messages = {
     ...OWN_WINDOW_WORDS.en,
     ...CONNECTION_WORDS.en,
     ...HOLDS_UP_WORDS.en,
+    ...QUEUE_PROJECTS_WORDS.en,
     ...MODEL_ROUTE_WORDS.en,
     dbTitle: 'Database',
     dbOpen: 'Open a database',

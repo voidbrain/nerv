@@ -5,11 +5,9 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { changeQueueAgent, changeQueueLength, changeQueueModel } from './queue-run-change.ts';
 import {
   addRun,
-  changeQueueAgent,
-  changeQueueLength,
-  changeQueueModel,
   modelChoice,
   parseQueueRuns,
   queueName,

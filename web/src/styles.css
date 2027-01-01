@@ -301,6 +301,8 @@ bx-surface label{margin:0;font-size:inherit;color:inherit}
 
 /* F-216-T09: a filter's label (Bricks bx-filter-bar) keeps the bar's own gap, not the page's form labels' margin. */
 bx-filter-bar label{margin:0}
+/* F-185-T78: the same for the projects a queue takes: rows of one list. */
+nerv-queue-projects bx-checkbox label{margin:0}
 /* F-121-T13: the Print window's fields and its button stand on one line. */
 nerv-print-page bx-form-field :is(label,input){margin:0}
 
