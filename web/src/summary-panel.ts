@@ -61,17 +61,8 @@ import {
   type ActivityState,
   type SummaryRow,
   type LiveIndexHealthView,
-  type Review,
-  latestFindings,
-  type Finding,
 } from '../../src/workshop-health.ts';
-import {
-  adoptionEffect,
-  markOf,
-  type Measure,
-  type ReviewMark,
-  type ReviewMarksAnswer,
-} from '../../src/review-marks.ts';
+import { markOf, type ReviewMark, type ReviewMarksAnswer } from '../../src/review-marks.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
@@ -79,7 +70,6 @@ import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { noDateText } from './measured-words.ts';
 import { NewCountNote } from './new-count-note.ts';
-import { WorkshopStatus } from './workshop-status.ts';
 import {
   areaForecast,
   areasToShow,
@@ -95,15 +85,6 @@ import { areaReadErrors, unreadAreaRows, type LiveIndexAreasView } from '../../s
 import { sortAreas } from '../../src/area-sort.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
 import { coarseWhen, formatDate, type FormattedDate } from '../../src/dates.ts';
-import {
-  draftsOf,
-  evidenceKind,
-  overLimit,
-  SEND_LIMITS,
-  sendFindingDecisions,
-  toggleDraft,
-  type FindingDrafts,
-} from '../../src/finding-send.ts';
 import { Session } from './session.ts';
 import { ownerLegend, ownerMarks } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
@@ -114,6 +95,7 @@ import { rolesTitle } from './roles-words.ts';
 import { RulesMap } from './rules-map.ts';
 import { rulesTitle } from './rules-words.ts';
 import { setSectionOpen, SUMMARY_SECTIONS, summaryFolds, type SummarySection } from './side-sections.ts';
+import { SummaryFindings, SummaryProject, prLabel } from './summary-projects.ts';
 import { SummaryToCheck } from './summary-to-check.ts';
 
 /**
@@ -153,8 +135,11 @@ export const underDialog = (html: string): string =>
     NewCountNote,
     RolesMap,
     RulesMap,
+    SummaryProject,
     SummaryToCheck,
   ],
+  providers: [SummaryFindings],
+  styleUrl: './summary-cards.css',
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       <!-- One bar, kept in view while the tab scrolls, jumps to each section and opens it. -->
@@ -482,187 +467,18 @@ export const underDialog = (html: string): string =>
           }
         </bx-disclosure>
       }
-      <ng-template #projectPanel let-row let-columnId="columnId">
+      <ng-template #projectPanel let-row>
         @if (rowOf(row.id); as r) {
-        <article class="project" data-testid="li-summary-project" [attr.data-repo]="r.repo">
-          <h3 class="name">{{ r.emoji ? r.emoji + ' ' : '' }}{{ r.label }}</h3>
-          @if (r.readError) {
-            <p class="warn" data-testid="li-summary-read-error">{{ t().smCannotRead }}: {{ r.readError }}</p>
-          }
-          @if (panelRows().get(r.repo)?.length) {
-            <!-- Every procedure the project runs, in the columns' order; a click focuses its button (Safari does not),
-                 so the result dialog returns focus there. -->
-            <div class="procedures" (click)="focusButton($event)">
-              <bx-data-table
-                data-testid="li-summary-procedures"
-                [label]="t().smReviews + ' · ' + r.label"
-                [columns]="panelColumns()"
-                [rows]="panelRows().get(r.repo) ?? []"
-                (cellAction)="panelAction(r.repo, $event)"
-              />
-            </div>
-            @for (p of panelRows().get(r.repo) ?? []; track p.id) {
-              @if (launched().get(r.repo + ':' + p.id); as said) {
-                <p class="meta" role="status" data-testid="li-summary-launched">{{ said }}</p>
-              }
-            }
-            <!-- A review's result marks and findings under the table, each under its review's name. -->
-            @for (v of r.reviews; track v.kind) {
-              @if (findingsOf(v) || (v.result && v.last) || effectText(r.repo, v)) {
-                <section class="review" data-testid="li-summary-review" [attr.data-kind]="v.kind">
-                  <h4 class="kind">{{ kindName(v.kind) }}</h4>
-                  @if (findingsOf(v); as list) {
-                    <!-- What is left to decide of this run's findings; ✓ when every one is decided. -->
-                    <span class="mark" data-testid="li-summary-mark" [class.flag]="!!undecided(list)">{{
-                      undecided(list) ? t().smFindingsLeft.replace('{n}', '' + undecided(list)) : t().smAllDecided
-                    }}</span>
-                  } @else if (v.result && v.last) {
-                    <span class="mark" data-testid="li-summary-mark" [class.flag]="!markOf(r.repo, v)">{{
-                      markText(r.repo, v)
-                    }}</span>
-                  }
-                  @if (effectText(r.repo, v); as effect) {
-                    <span class="mark" data-testid="li-summary-effect">{{ effect }}</span>
-                  }
-                  @if (findingsOf(v); as list) {
-                    @if (list.length) {
-                      <ul class="findings" [attr.aria-label]="t().smFindings + ' · ' + kindName(v.kind)">
-                        @for (f of list; track f.id) {
-                          <li data-testid="li-summary-finding" [attr.data-finding]="f.id">
-                            <span class="finding-text">{{ f.text }}</span>
-                            @if (f.decision === 'accepted') {
-                              <span class="decided">
-                                {{ t().smAccepted }}
-                                @if (f.pr) {
-                                  <a [href]="f.pr" target="_blank" rel="noopener">{{ prLabel(f.pr) }}</a>
-                                }
-                              </span>
-                            } @else if (declinedReason(f); as said) {
-                              <span class="decided">{{ said }}</span>
-                            } @else if (f.key && sentNow().has(f.key)) {
-                              <span class="decided" role="status">{{ t().smSentWaiting }}</span>
-                            } @else if (f.key) {
-                              <span class="finding-actions" role="group" [attr.aria-label]="f.text">
-                                <button
-                                  type="button"
-                                  class="open"
-                                  data-testid="li-summary-finding-accept"
-                                  [attr.aria-pressed]="draftOf(f.key)?.decision === 'accepted'"
-                                  (click)="choose(r.repo, v, f, 'accepted')"
-                                >
-                                  {{ t().smAccept }}
-                                </button>
-                                <button
-                                  type="button"
-                                  class="open"
-                                  data-testid="li-summary-finding-decline"
-                                  [attr.aria-pressed]="draftOf(f.key)?.decision === 'declined'"
-                                  (click)="choose(r.repo, v, f, 'declined')"
-                                >
-                                  {{ t().smDecline }}
-                                </button>
-                                <button
-                                  type="button"
-                                  class="open"
-                                  [attr.aria-expanded]="inspecting() === f.key"
-                                  (click)="inspecting.set(inspecting() === f.key ? '' : f.key)"
-                                >
-                                  {{ t().smInspect }}
-                                </button>
-                              </span>
-                              @if (draftOf(f.key)?.decision === 'declined') {
-                                <bx-input
-                                  class="finding-reason"
-                                  data-testid="li-summary-finding-reason"
-                                  [ariaLabel]="t().smGapReason"
-                                  [placeholder]="t().smGapReason"
-                                  [value]="draftOf(f.key)?.reason ?? ''"
-                                  (valueChange)="setReason(f.key, $event)"
-                                />
-                              }
-                              @if (draftOf(f.key)?.decision === 'accepted') {
-                                <!-- How this finding's adoption is measured at the next run, on the card. -->
-                                <bx-select
-                                  class="finding-reason"
-                                  data-testid="li-summary-finding-measure"
-                                  [selectId]="'li-summary-measure-' + f.key"
-                                  [ariaLabel]="t().smMeasure + ' · ' + f.text"
-                                  [options]="measureOptions()"
-                                  [value]="draftOf(f.key)?.measure ?? ''"
-                                  (valueChange)="setMeasure(f.key, $any($event))"
-                                />
-                                @if (draftOf(f.key)?.measure === 'skill') {
-                                  <bx-input
-                                    class="finding-reason"
-                                    data-testid="li-summary-finding-measure-skill"
-                                    [ariaLabel]="t().smMeasureSkillName"
-                                    [placeholder]="t().smMeasureSkillName"
-                                    [value]="draftOf(f.key)?.skill ?? ''"
-                                    (valueChange)="setSkill(f.key, $event)"
-                                  />
-                                }
-                              }
-                              @if (inspecting() === f.key) {
-                                <!-- Inspect only reads the evidence: a link opens outside, a document in the dialog. -->
-                                <span class="evidence" data-testid="li-summary-evidence">
-                                  {{ t().smEvidence }}:
-                                  @switch (evidenceKind(f.evidence)) {
-                                    @case ('url') {
-                                      <a [href]="f.evidence" target="_blank" rel="noopener">{{ f.evidence }}</a>
-                                    }
-                                    @case ('doc') {
-                                      <span>{{ f.evidence }}</span>
-                                      <button type="button" class="open" (click)="openResult(r.repo, f.evidence!, null, $event)">
-                                        {{ t().smOpenEvidence }}
-                                      </button>
-                                    }
-                                    @case ('path') {
-                                      <span>{{ f.evidence }}</span>
-                                    }
-                                    @default {
-                                      <span>{{ t().smNoEvidence }}</span>
-                                    }
-                                  }
-                                </span>
-                              }
-                            }
-                          </li>
-                        }
-                      </ul>
-                    }
-                  }
-                </section>
-              }
-            }
-            <!-- One Send for the panel: the accepted findings as one PR behind one approval card, then the declines saved. -->
-            <bx-draft-bar
-              [compact]="true"
-              [hasDraft]="draftCount(r.repo) > 0"
-              [busy]="sending().has(r.repo)"
-              [state]="sendState().get(r.repo)?.state ?? 'idle'"
-              [commitLabel]="sendLabel(r.repo)"
-              [dropLabel]="t().smClearDecisions"
-              [savingText]="t().liNewRecordSending"
-              [waitingText]="t().liNewRecordWaiting"
-              [errorText]="sendState().get(r.repo)?.text ?? ''"
-              [commitDisabled]="overLimit(r.repo) || !!prWaits()"
-              [draftText]="prWaits()"
-              commitTestId="li-summary-send-decisions"
-              (commit)="sendDecisions(r.repo)"
-              (dropDraft)="clearDrafts(r.repo)"
-            />
-            @if (overLimit(r.repo)) {
-              <p class="meta" data-testid="li-summary-send-limit">{{ limitText() }}</p>
-            }
-            @if (sendState().get(r.repo)?.saved; as saved) {
-              <p class="meta" role="status" data-testid="li-summary-declines-saved">
-                {{ t().smDeclinesSaved.replace('{n}', '' + saved) }}
-              </p>
-            }
-          } @else {
-            <p class="meta">{{ t().smNoReviews }}</p>
-          }
-        </article>
+          <nerv-summary-project
+            [row]="r"
+            [columns]="panelColumns()"
+            [rows]="panelRows().get(r.repo) ?? []"
+            [marks]="marks()"
+            [measured]="measured()"
+            [kindName]="kindNameOf"
+            (action)="panelAction(r.repo, $event)"
+            (openResult)="openResult(r.repo, $event.file, null, $event.event)"
+          />
         }
       </ng-template>
       <!-- A solution-wide check's mark opens the same panel in place under its row. -->
@@ -908,20 +724,6 @@ export const underDialog = (html: string): string =>
     .summary > p {
       margin: 0;
     }
-    .project {
-      display: grid;
-      gap: 6px;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--panel2);
-      min-width: 0;
-    }
-    .name {
-      margin: 0;
-      font-size: 1rem;
-      color: var(--text);
-    }
     /* The section bar stays at the top of the tab while it scrolls, on the panel's own surface. */
     .sm-bar {
       position: sticky;
@@ -1033,87 +835,10 @@ export const underDialog = (html: string): string =>
       align-items: center;
       gap: 8px;
     }
-    .kind {
-      color: var(--text);
-      min-width: 7em;
-    }
-    /* The panel's table of procedures scrolls on its own at phone width. */
-    .procedures {
-      min-width: 0;
-    }
-    /* A review's result marks and findings under the table, its name as a small heading. */
-    .review {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--bx-space-1) var(--bx-space-2);
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    .review .kind {
-      flex-basis: 100%;
-      margin: 0;
-      font-size: 0.85rem;
-    }
-    /* A run's findings under its review, each with its decision or its buttons. */
-    .findings {
-      flex-basis: 100%;
-      list-style: none;
-      margin: 2px 0 4px;
-      padding: 0 0 0 12px;
-      display: grid;
-      gap: 4px;
-      min-width: 0;
-    }
-    .findings li {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 2px 8px;
-      min-width: 0;
-    }
-    .finding-text {
-      color: var(--text);
-      overflow-wrap: anywhere;
-      min-width: 0;
-    }
-    .finding-actions {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-    .finding-actions .open[aria-pressed='true'] {
-      color: var(--brand-fg);
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-    .decided,
-    .evidence {
-      overflow-wrap: anywhere;
-      min-width: 0;
-    }
-    .evidence {
-      flex-basis: 100%;
-    }
-    .finding-reason {
-      flex: 1 1 12em;
-      min-width: 0;
-    }
     /* What the review looks for, on its own line under the name. */
     .help {
       flex-basis: 100%;
       font-size: 0.8rem;
-    }
-    .open {
-      font: inherit;
-      font-size: 0.8rem;
-      color: var(--accent);
-      background: none;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0 6px;
-      min-height: 24px;
-      cursor: pointer;
     }
     /* A result reads in a large dialog over the page; the document scrolls inside it. */
     bx-dialog {
@@ -1540,12 +1265,15 @@ export class SummaryPanel {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   private readonly session = inject(Session);
+  /** F-203-T08: what the project panels keep (findings drafts, Send, Launch), so it outlives a panel. */
+  private readonly store = inject(SummaryFindings);
+  protected readonly prWaits = this.store.prWaits;
+  protected readonly declinedNow = this.store.declinedNow;
+  protected readonly prLabel = prLabel;
+  protected readonly kindNameOf = (kind: string): string => this.kindName(kind);
   /** F-166-T33: Show done, the Workshop's one saved setting. */
   protected readonly viewsStore = inject(WorkshopViewsStore);
   protected readonly views = this.viewsStore.views;
-  private readonly indexStatus = inject(WorkshopStatus);
-  /** F-196-T02: Accept on a proposal and Send for accepted findings open a PR, so they wait while the index is stale. */
-  protected readonly prWaits = computed(() => (this.indexStatus.stale() ? this.t().liStaleWaits : ''));
   /** F-166-T15: a date as NERV writes it, with how far it is when asked. */
   protected day(value: string, relative = false): FormattedDate {
     return formatDate(value, this.language.lang(), { relative });
@@ -1563,16 +1291,6 @@ export class SummaryPanel {
   /** What came with the marks: the accepted findings' measures, the counted review jobs, the large reviews of the day. */
   protected readonly measured = signal<Omit<ReviewMarksAnswer, 'marks'>>({});
   protected readonly markNote = signal('');
-  /** F-166-T12, F-166-T36: how an accepted finding is measured at the next run. */
-  protected readonly measureOptions = computed(() => {
-    const t = this.t();
-    return [
-      { value: '', label: t.smMeasureNone },
-      { value: 'findings', label: t.smMeasureFindings },
-      { value: 'skill', label: t.smMeasureSkill },
-      { value: 'tokens', label: t.smMeasureTokens },
-    ];
-  });
   protected readonly markState = signal('');
 
   /** F-166-T31: the sections the bar jumps to, in the tab's order; each fold is kept on this device. */
@@ -1620,48 +1338,6 @@ export class SummaryPanel {
     }
   }
 
-  protected markOf(repo: string, review: { last: string | null; result?: string }): ReviewMark | null {
-    return markOf(this.marks(), repo, review);
-  }
-
-  /** To check, or Evaluated with the owner's note; F-166-T36: a mark from before, Accepted or Declined, too. */
-  protected markText(repo: string, review: { last: string | null; result?: string }): string {
-    const m = this.markOf(repo, review);
-    if (!m) return this.t().smToCheck;
-    return m.note ? `${this.t().smEvaluated}: ${m.note}` : this.t().smEvaluated;
-  }
-
-  /**
-   * F-166-T12: the effect of the newest measure among this review's runs, compared with the run after it: "Adoption
-   * worked: 4 → 1 findings still open"; null when none names a measure. F-166-T36: an accepted finding's measure, or
-   * a result's from before.
-   */
-  protected effectText(repo: string, review: Review): string | null {
-    const runs = review.runs;
-    if (!runs) return null;
-    const t = this.t();
-    const m = [
-      ...this.marks().filter(
-        (x) => x.repo === repo && x.measure && runs.some((r) => r.date === x.last && r.result === x.file),
-      ),
-      ...(this.measured().measures ?? []).filter(
-        (x) => x.repo === repo && x.review === review.kind && runs.some((r) => r.date === x.last),
-      ),
-    ].sort((a, b) => b.last.localeCompare(a.last))[0];
-    const e = m ? adoptionEffect(runs, m, this.measured().tokens) : null;
-    if (!m || !e) return null;
-    const what =
-      m.measure === 'findings'
-        ? t.smMeasureFindings
-        : m.measure === 'tokens'
-          ? t.smMeasureTokens
-          : `${t.smMeasureSkill} ${m.skill}`;
-    if (e.state === 'waiting') return `${t.smEffect} (${what}): ${t.smEffectWaiting}`;
-    if (e.state === 'not measured') return `${t.smEffect} (${what}): ${t.smEffectNotMeasured}`;
-    const word = e.state === 'worked' ? t.smEffectWorked : e.state === 'worse' ? t.smEffectWorse : t.smEffectSame;
-    return `${t.smEffect} (${what}): ${word}, ${e.before} → ${e.after}`;
-  }
-
   /** Marks the open result's run as evaluated and closes the dialog; a refusal is said in the dialog. */
   protected async evaluate(): Promise<void> {
     const d = this.shown();
@@ -1684,115 +1360,8 @@ export class SummaryPanel {
     }
   }
 
-  /**
-   * F-166-T18: the choices made in the open panels and not sent yet (src/finding-send.ts); the declines and the
-   * accepted findings sent since the view was read; Send's state and the declines it saved, per project.
-   */
-  private readonly findingDrafts = signal<FindingDrafts>(new Map());
-  protected readonly declinedNow = signal<ReadonlyMap<string, string>>(new Map());
-  protected readonly sentNow = signal<ReadonlySet<string>>(new Set());
-  protected readonly inspecting = signal('');
-  protected readonly sending = signal<ReadonlySet<string>>(new Set());
-  protected readonly sendState = signal<
-    ReadonlyMap<string, { state: 'waiting' | 'error' | 'idle'; text: string; saved: number }>
-  >(new Map());
-  protected readonly evidenceKind = evidenceKind;
-
-  protected findingsOf(review: Review): Finding[] | null {
-    return latestFindings(review);
-  }
-  protected undecided(list: readonly Finding[]): number {
-    return list.filter((f) => !f.decision && !(f.key && this.declinedNow().has(f.key))).length;
-  }
-  /** "Declined: reason" for a finding declined before or just now; null otherwise. */
-  protected declinedReason(f: Finding): string | null {
-    const now = f.key ? this.declinedNow().get(f.key) : undefined;
-    if (f.decision !== 'declined' && now === undefined) return null;
-    const reason = f.decision === 'declined' ? f.reason : now;
-    return reason ? `${this.t().smDeclined}: ${reason}` : this.t().smDeclined;
-  }
-  protected draftOf(key: string) {
-    return this.findingDrafts().get(key);
-  }
-  /** F-166-T36: the draft keeps the run day of the finding, for its measure. */
-  protected choose(repo: string, review: Review, finding: Finding, decision: 'accepted' | 'declined'): void {
-    const last = review.runs?.at(-1)?.date;
-    this.findingDrafts.update((m) =>
-      toggleDraft(m, { repo, review: review.kind, finding, decision, reason: '', ...(last ? { last } : {}) }),
-    );
-  }
-  protected setMeasure(key: string, measure: Measure): void {
-    const d = this.findingDrafts().get(key);
-    if (d) this.findingDrafts.update((m) => new Map(m).set(key, { ...d, measure }));
-  }
-  protected setSkill(key: string, skill: string): void {
-    const d = this.findingDrafts().get(key);
-    if (d) this.findingDrafts.update((m) => new Map(m).set(key, { ...d, skill }));
-  }
-  protected setReason(key: string, reason: string): void {
-    const d = this.findingDrafts().get(key);
-    if (d) this.findingDrafts.update((m) => new Map(m).set(key, { ...d, reason }));
-  }
-  protected draftCount(repo: string): number {
-    return draftsOf(this.findingDrafts(), repo).length;
-  }
-  protected overLimit(repo: string): boolean {
-    return overLimit(draftsOf(this.findingDrafts(), repo));
-  }
-  protected limitText(): string {
-    return this.t()
-      .smSendLimit.replace('{a}', String(SEND_LIMITS.accepted))
-      .replace('{d}', String(SEND_LIMITS.declined));
-  }
-  protected sendLabel(repo: string): string {
-    const n = this.draftCount(repo);
-    return n === 1 ? this.t().smSendDecision : this.t().smSendDecisions.replace('{n}', String(n));
-  }
-  protected clearDrafts(repo: string): void {
-    this.findingDrafts.update((m) => new Map([...m].filter(([, d]) => d.repo !== repo)));
-  }
-
-  /** Send (src/finding-send.ts): what it sent or saved leaves the choices; a failure keeps them and says why. */
-  protected async sendDecisions(repo: string): Promise<void> {
-    if (this.prWaits()) return;
-    const t = this.t();
-    this.sending.update((s) => new Set(s).add(repo));
-    const out = await sendFindingDecisions(repo, draftsOf(this.findingDrafts(), repo), (path, init) =>
-      this.session.request(path, init),
-    );
-    const done = new Set([...out.sent, ...out.declined.map((d) => d.key)]);
-    this.findingDrafts.update((m) => new Map([...m].filter(([k]) => !done.has(k))));
-    this.declinedNow.update((m) => new Map([...m, ...out.declined.map((d) => [d.key, d.reason] as const)]));
-    this.sentNow.update((s) => new Set([...s, ...out.sent]));
-    const error = out.error === 'limit' ? this.limitText() : out.error;
-    this.sendState.update((m) =>
-      new Map(m).set(repo, {
-        state: error ? 'error' : out.sent.length ? 'waiting' : 'idle',
-        text: error ? `${t.liNewRecordFailed} ${error}` : '',
-        saved: out.declined.length,
-      }),
-    );
-    this.sending.update((s) => new Set([...s].filter((r) => r !== repo)));
-  }
-
-  /** F-166-T03: what a Launch said, by "repo:kind": proposed (the card waits for the owner) or why it was refused. */
-  protected readonly launched = signal<ReadonlyMap<string, string>>(new Map());
-
   protected canLaunch(repo: string, kind: string): boolean {
     return reviewJob(repo, kind) !== null;
-  }
-
-  protected async launch(repo: string, kind: string): Promise<void> {
-    const job = reviewJob(repo, kind);
-    if (!job) return;
-    const say = (text: string) => this.launched.update((m) => new Map(m).set(`${repo}:${kind}`, text));
-    say(this.t().smProposing);
-    try {
-      await this.session.request('actions', { method: 'POST', body: JSON.stringify(job) });
-      say(this.t().smLaunched);
-    } catch (e) {
-      say(`${this.t().liNewRecordFailed} ${e instanceof Error ? e.message : ''}`);
-    }
   }
 
   protected async openResult(repo: string, file: string, last: string | null, event: Event | null): Promise<void> {
@@ -1925,7 +1494,7 @@ export class SummaryPanel {
           const named = (label: string) =>
             `${label} · ${this.kindName(p.kind)} · ${repoMark(this.repos(), r.repo).name}`;
           const actions: TableActionItem[] = [
-            ...(this.canLaunch(r.repo, p.kind) && !this.launched().has(`${r.repo}:${p.kind}`)
+            ...(this.canLaunch(r.repo, p.kind) && !this.store.launched().has(`${r.repo}:${p.kind}`)
               ? [{ id: 'launch', label: t.smLaunch, name: named(t.smLaunch) }]
               : []),
             ...(review?.result?.endsWith('.md')
@@ -1950,12 +1519,8 @@ export class SummaryPanel {
     );
   });
 
-  protected focusButton(event: Event): void {
-    (event.target as HTMLElement | null)?.closest('button')?.focus({ preventScroll: true });
-  }
-
   protected panelAction(repo: string, e: TableCellActionEvent): void {
-    if (e.actionId === 'launch') void this.launch(repo, e.rowId);
+    if (e.actionId === 'launch') void this.store.launch(repo, e.rowId);
     const review = this.rowOf(repo)?.reviews.find((v) => v.kind === e.rowId);
     if (e.actionId === 'result' && review?.result) void this.openResult(repo, review.result, review.last, null);
     if (e.actionId === 'guide' && review?.guide) void this.openResult(repo, review.guide, null, null);
@@ -2187,10 +1752,6 @@ export class SummaryPanel {
   }
   private say(key: string, text: string): void {
     this.gapSaid.update((m) => new Map(m).set(key, text));
-  }
-  protected prLabel(url: string): string {
-    const n = /\/pull\/(\d+)$/.exec(url)?.[1];
-    return n ? `#${n}` : url;
   }
   /** Accept: the missing record as a PR in the owning project, behind the approval card (the New record flow). */
   protected async accept(g: { key: string; owner: string | null; missing: string; evidence: string }): Promise<void> {

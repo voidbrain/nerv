@@ -1,0 +1,26 @@
+/* F-203-T08: what the Summary panel and a project's panel under its row share: the card, its name, a small button. */
+.project {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel2);
+  min-width: 0;
+}
+.name {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text);
+}
+.open {
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 6px;
+  min-height: 24px;
+  cursor: pointer;
+}
