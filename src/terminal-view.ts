@@ -1,5 +1,7 @@
 /** F-174-T02: what `GET /api/terminals` tells the page, with no server code behind it so the web build can read it. */
 
+import type { FreshAdvice } from './session-fresh.ts';
+
 /** Why no terminal opens on this base: nothing guards the protected folders yet, or node-pty is not installed. */
 export type TerminalsOff = 'no-guard' | 'no-package';
 
@@ -64,6 +66,8 @@ export interface TerminalView {
   /** F-174-T25: `ssh` runs, and the other side has not answered yet. */
   connecting?: true;
   says?: AgentSays;
+  /** F-256-T49: whether its Claude conversation should start fresh, with the reasons in words; counts only, no text. */
+  fresh?: FreshAdvice;
   /** F-174-T38: why selected code cannot be pasted there: it is not running, or it asks its owner a question. */
   shut?: 'starting' | 'asks';
   /** F-174-T41: an agent window that can be connected with another one. */
@@ -133,6 +137,8 @@ export interface DropAnswer {
   asks?: true;
   /** A match has a name that cannot be written safely at a prompt; it is left out. */
   unsafe: boolean;
+  /** B-654: another folder with that name may be the one that was dropped, so the owner is asked. */
+  unsure?: true;
 }
 
 export interface TerminalList {

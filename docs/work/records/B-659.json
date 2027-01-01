@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-659",
+  "kind": "bug",
+  "title": "After a sign-in is revoked from elsewhere, a page once did not ask again within 20 seconds",
+  "priority": "P2",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}

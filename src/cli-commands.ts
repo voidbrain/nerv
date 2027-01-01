@@ -8,6 +8,7 @@ import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-swe
 import { countMoving, countMovingIn } from './still-drafts.ts';
 import { serveQueueMcp } from './mcp-queue-server.ts';
 import { BLUEPRINTS_SERVER } from './blueprints-bom.ts';
+import { chatToSend } from './chat-as.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
 import { assertRootMigrationReady } from './root-migration.ts';
 import { guardLocalService } from './node-lifecycle-execution.ts';
@@ -944,8 +945,7 @@ export async function tryRunCliCommand(
     }
   } else if (command === 'chat') {
     // A request to Misato through the running service. It plans, the gate reviews each action, and the reply comes back.
-    const message = args.join(' ');
-    if (!message) throw new Error('Usage: chat "what you want"');
+    const { message, to } = chatToSend(args, process.env);
     const config = readConfig(home);
     const token = readToken(home);
     const requestId = randomUUID();
@@ -971,7 +971,7 @@ export async function tryRunCliCommand(
       response = await fetch(`http://127.0.0.1:${config.port}/api/chat`, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ message, conversation: 'cli', requestId }),
+        body: JSON.stringify({ message, ...to, requestId }),
       }).catch(() => {
         throw new Error('NERV Agency is not running: start it with serve or service start.');
       });

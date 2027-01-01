@@ -22,7 +22,7 @@ import { loginShell, terminalEnv } from './terminal-env.ts';
 import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
 import type { Guard } from './terminal-guard.ts';
 import { KEEP_BYTES, KeptOutput } from './terminal-kept.ts';
-import { listed } from './terminal-listed.ts';
+import { type FreshFor, listedOpen } from './terminal-listed.ts';
 import { encodeNote, parseNote, readLayoutChange } from './terminal-layout.ts';
 import type { LayoutOf, LayoutStore, OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
@@ -228,6 +228,7 @@ export class Terminals {
     folders: () => TerminalFolder[];
     /** F-174-T92: the worktrees whose work is over, which stand last in the page's lists. */
     finished?: () => ReadonlySet<string>;
+    fresh?: FreshFor;
     record: {
       open(x: TerminalOpening): Promise<string>;
       close(x: TerminalEnd): Promise<void>;
@@ -340,12 +341,11 @@ export class Terminals {
   /** Waits for the terminals that just ended, so what they moved is in it. `here`: for a page on this Mac (F-174-T73). */
   async list(here = false): Promise<TerminalList> {
     await Promise.all(this.closing);
-    const folders = this.deps.folders();
     const done = this.deps.finished?.();
     return {
       off: this.off(),
-      terminals: [...this.entries.values()].filter((e) => e.open).map((e) => listed(e, here, this.now(), this.talk)),
-      folders: folders.map(({ id, label, readOnly, repo }) => ({
+      terminals: listedOpen(this.entries.values(), here, this.now(), this.talk, this.deps.fresh, done),
+      folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
         id,
         label,
         ...(readOnly && { readOnly }),
@@ -811,7 +811,7 @@ export class Terminals {
       .catch((e: unknown) => console.error(`Terminal command not kept: ${e instanceof Error ? e.message : String(e)}`));
   }
 
-  /** F-174-T04: where a file dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
+  /** F-174-T04: where a file or folder dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
   async dropped(id: string, input: Record<string, unknown>, here = false): Promise<DropAnswer> {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
@@ -824,12 +824,12 @@ export class Terminals {
       const found = quoted === undefined ? [] : [{ label: there, text: `${quoted} ` }];
       return { found, partial: false, unread: [], silent: [], unsafe: !found.length };
     }
-    const file = readDropped(input);
-    if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
+    const what = readDropped(input);
+    if (!what) throw new TerminalRefused(400, "Send a file's name, size and date, or a folder's name and names in it.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
     const folders = this.deps.folders();
     const own = folders.find((f) => f.id === 'home')?.path ?? entry.path;
-    return answerDropped(file, dropRoots(folders, entry), own, shell);
+    return answerDropped(what, dropRoots(folders, entry), own, shell);
   }
 
   /** F-174-T38: selected code at the prompt of an agent, by the owner's press; nothing here presses Enter. */

@@ -15,7 +15,7 @@
     "B-543-T02"
   ],
   "resources": [
-    "docs/work/records/**",
+    "docs/work/records/B-057.md",
     "generated:backlog-views"
   ],
   "capabilities": [

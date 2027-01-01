@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-657",
+  "kind": "bug",
+  "title": "An agent's signed chat message stands in the history as \"you\"",
+  "priority": "P2",
+  "opened": "2026-12-31",
+  "reviewed": "2026-12-31"
+}

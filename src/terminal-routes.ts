@@ -73,7 +73,7 @@ export async function handleTerminalRoute(
       await terminals.saveLayout(who.deviceId, await input());
       reply(200, { ok: true });
     } else if (one?.[2] === '/drop' && req.method === 'POST')
-      reply(200, await terminals.dropped(one[1]!, await input(), here));
+      reply(200, await terminals.dropped(one[1]!, await input(32 * 1024), here));
     else if (one?.[2] === '/confirm' && req.method === 'POST')
       reply(200, await terminals.confirm(one[1]!, await input(), page));
     else if (one?.[2] === '/talk' && req.method === 'POST') {
