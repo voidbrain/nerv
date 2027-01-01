@@ -14,7 +14,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | Status | Features | Bugs |
 |---|---:|---:|
 | **Open** | 130 | 146 |
-| **Require Human 🧑** | 15 | 4 |
+| **Require Human 🧑** | 15 | 3 |
 
 ### Require Human 🧑
 
@@ -23,7 +23,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | **Procedures 🧑‍🔧** | **Decisions 🤔** | **Procedures 🧑‍🔧** | **Decisions 🤔** |
 | [F-130](#f-130) | [F-130](#f-130) | [B-543](#b-543) | [B-651](#b-651) |
 | [F-181](#f-181) | [F-192](#f-192) | [B-456](#b-456) |  |
-| [F-011](#f-011) | [F-120](#f-120) | [B-099](#b-099) |  |
+| [F-011](#f-011) | [F-120](#f-120) |  |  |
 | [F-062](#f-062) | [F-234](#f-234) |  |  |
 | [F-159](#f-159) |  |  |  |
 | [F-265](#f-265) |  |  |  |
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1091.5 h agent + 27.75 h owner across 807 open steps of 122 features and 111 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1091.5 h agent + 27.5 h owner across 806 open steps of 122 features and 111 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3679,7 +3679,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 17 h agent + 0.5 h owner | — | — | 🤖 | — | 🤔 |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 17 h agent + 0.25 h owner | — | — | 🤖 | — | 🤔 |
 
 💻 **→** Next: B-651-T02 — Failing test first: a press whose answer comes late says what was decided (Implemented; verification pending).
 
@@ -3695,7 +3695,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="b-651-t02"></a>B-651-T02 — Failing test first: a press whose answer comes late says what was decided | 2 h | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #3327](https://github.com/voidbrain/nerv/pull/3327) built; a real phone and two real bases are still to be seen |
 | 🟢 Small | <a id="b-651-t03"></a>B-651-T03 — Failing test first: a keeper step on a package asks nothing while Dependabot has the pull request | — | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #3393](https://github.com/voidbrain/nerv/pull/3393) recorded |
-| 🟢 Small | <a id="b-651-t04"></a>B-651-T04 — A picture of each kind of approval card in five short lines, for the owner before it is built | 6 h | 0 h | 0 h | Implemented; verification pending | — | [B-651-T07](#b-651-t07), [B-651-T10](#b-651-t10) | coding-agents | 🤖 | [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3288](https://github.com/voidbrain/nerv/pull/3288) opened by NERV from coding/b-651-t04-8e398bcd |
+| 🟢 Small | <a id="b-651-t04"></a>B-651-T04 — A picture of each kind of approval card in five short lines, for the owner before it is built | 6 h | 0 h | 0 h | Implemented; verification pending | — | [B-651-T07](#b-651-t07) | coding-agents | 🤖 | [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3288](https://github.com/voidbrain/nerv/pull/3288) opened by NERV from coding/b-651-t04-8e398bcd |
 | 🟢 Small | <a id="b-651-t05"></a>B-651-T05 — NERV asks only when the owner has something to decide: each kind of card has its reason or goes | 4 h | 0 h | 0 h | Implemented; verification pending | — | [B-651-T17](#b-651-t17) | coding-agents | 🤖 | [PR #3395](https://github.com/voidbrain/nerv/pull/3395) recorded |
 | 🟡 Medium | <a id="b-651-t11"></a>B-651-T11 — A repair can raise a package that only another package brings in | — | 0 h | 2.5 h | Planned | — | — | coding-agents | 🤖 | — |
 | 🟡 Medium | <a id="b-651-t12"></a>B-651-T12 — A repair that NERV itself could not carry out does not use up the tries of what it was to repair | — | 0 h | 1.5 h | Planned | — | — | rules-enforced | 🤖 | — |
@@ -3703,19 +3703,19 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="b-651-t14"></a>B-651-T14 — A yes installs what the card was made from | — | 0 h | 3 h | Planned | — | — | rules-enforced | 🤖 | — |
 | 🟢 Small | <a id="b-651-t15"></a>B-651-T15 — A card on the main base keeps its buttons until the other base says how the decision ended | — | 0 h | 0 h | Implemented; verification pending | — | — | rules-enforced | 🤖 | [PR #3327](https://github.com/voidbrain/nerv/pull/3327) the review's note that this step takes up; [PR #3400](https://github.com/voidbrain/nerv/pull/3400) recorded |
 | 🟢 Small | <a id="b-651-t16"></a>B-651-T16 — Owner: may NERV remember a new fact without a card | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | — | coding-agents | [🤔](decisions/why-a-card-asks.md) | [PR #3395](https://github.com/voidbrain/nerv/pull/3395) the question is written there |
-| 🟢 Small | <a id="b-651-t10"></a>B-651-T10 — Owner: review docs/design/B-651/README.md | — | 0 h | 0 h agent + 0.25 h owner | Planned | [B-651-T04](#b-651-t04) | [B-651-T07](#b-651-t07) | coding-agents | ⏳ 🤔 | [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4 |
-| 🟡 Medium | <a id="b-651-t07"></a>B-651-T07 — Every approval card in Telegram and the inbox says its five lines, from one table | — | 0 h | 2.5 h | Planned | [B-651-T04](#b-651-t04), [B-651-T10](#b-651-t10) | [B-651-T08](#b-651-t08), [B-651-T09](#b-651-t09) | coding-agents | ⏳ 🤖 | — |
+| 🟡 Medium | <a id="b-651-t07"></a>B-651-T07 — Every approval card in Telegram and the inbox says its five lines, from one table | — | 0 h | 2.5 h | Planned | [B-651-T04](#b-651-t04) | [B-651-T08](#b-651-t08), [B-651-T09](#b-651-t09) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="b-651-t08"></a>B-651-T08 — A card's Change… button takes the owner's own words back to the job, which asks again | — | 0 h | 2 h | Planned | [B-651-T07](#b-651-t07) | — | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="b-651-t09"></a>B-651-T09 — The River and the phone show an approval card in the same five lines | — | 0 h | 1.5 h | Planned | [B-651-T07](#b-651-t07) | — | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="b-651-t17"></a>B-651-T17 — NERV remembers a new fact without a card and says so in the chat | — | 0 h | 2 h | Planned | [B-651-T05](#b-651-t05) | — | coding-agents | ⏳ 🤖 | [PR #3250](https://github.com/voidbrain/nerv/pull/3250) planned |
-| 🟣 Very large | **Total** | 17 h (4 of 17 steps) | 0 h (0 of 17 steps recorded) | 17 h agent + 0.5 h owner | 2 of 17 completed | | | | | |
+| 🟣 Very large | **Total** | 17 h (4 of 17 steps) | 0 h (0 of 17 steps recorded) | 17 h agent + 0.25 h owner | 3 of 17 completed | | | | | |
 
-<details><summary>Done steps (2)</summary>
+<details><summary>Done steps (3)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
 | — | <a id="b-651-t01"></a>B-651-T01 — Failing test first: a package card is sent only when the install can work | 5 h | 0 h | Completed | [PR #3216](https://github.com/voidbrain/nerv/pull/3216) opened by NERV from coding/b-651-t01-ba2fab16; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3287](https://github.com/voidbrain/nerv/pull/3287) opened by NERV from coding/b-651-t01-9d745ea3 |
 | — | <a id="b-651-t06"></a>B-651-T06 — A package card shows the package's own dependencies by name, and only those may change | — | 0 h | Completed | [PR #3354](https://github.com/voidbrain/nerv/pull/3354) built; [PR #3388](https://github.com/voidbrain/nerv/pull/3388) opened by NERV from coding/b-651-t06-08151f74 |
+| — | <a id="b-651-t10"></a>B-651-T10 — Owner: review docs/design/B-651/README.md | — | 0 h | Completed | [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3437](https://github.com/voidbrain/nerv/pull/3437) the answer of the owner |
 
 </details>
 
@@ -3726,7 +3726,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-651-T01: [PR #3216](https://github.com/voidbrain/nerv/pull/3216) opened by NERV from coding/b-651-t01-ba2fab16; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3287](https://github.com/voidbrain/nerv/pull/3287) opened by NERV from coding/b-651-t01-9d745ea3 · B-651-T02: [PR #3327](https://github.com/voidbrain/nerv/pull/3327) built; a real phone and two real bases are still to be seen · B-651-T03: [PR #3393](https://github.com/voidbrain/nerv/pull/3393) recorded · B-651-T04: [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3288](https://github.com/voidbrain/nerv/pull/3288) opened by NERV from coding/b-651-t04-8e398bcd · B-651-T05: [PR #3395](https://github.com/voidbrain/nerv/pull/3395) recorded · B-651-T06: [PR #3354](https://github.com/voidbrain/nerv/pull/3354) built; [PR #3388](https://github.com/voidbrain/nerv/pull/3388) opened by NERV from coding/b-651-t06-08151f74 · B-651-T10: [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4 · B-651-T15: [PR #3327](https://github.com/voidbrain/nerv/pull/3327) the review's note that this step takes up; [PR #3400](https://github.com/voidbrain/nerv/pull/3400) recorded · B-651-T16: [PR #3395](https://github.com/voidbrain/nerv/pull/3395) the question is written there · B-651-T17: [PR #3250](https://github.com/voidbrain/nerv/pull/3250) planned. — |
+| PR / evidence | Steps: B-651-T01: [PR #3216](https://github.com/voidbrain/nerv/pull/3216) opened by NERV from coding/b-651-t01-ba2fab16; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3287](https://github.com/voidbrain/nerv/pull/3287) opened by NERV from coding/b-651-t01-9d745ea3 · B-651-T02: [PR #3327](https://github.com/voidbrain/nerv/pull/3327) built; a real phone and two real bases are still to be seen · B-651-T03: [PR #3393](https://github.com/voidbrain/nerv/pull/3393) recorded · B-651-T04: [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3236](https://github.com/voidbrain/nerv/pull/3236) joined; [PR #3288](https://github.com/voidbrain/nerv/pull/3288) opened by NERV from coding/b-651-t04-8e398bcd · B-651-T05: [PR #3395](https://github.com/voidbrain/nerv/pull/3395) recorded · B-651-T06: [PR #3354](https://github.com/voidbrain/nerv/pull/3354) built; [PR #3388](https://github.com/voidbrain/nerv/pull/3388) opened by NERV from coding/b-651-t06-08151f74 · B-651-T10: [PR #3218](https://github.com/voidbrain/nerv/pull/3218) opened by NERV from coding/b-651-t04-d2e11ed4; [PR #3437](https://github.com/voidbrain/nerv/pull/3437) the answer of the owner · B-651-T15: [PR #3327](https://github.com/voidbrain/nerv/pull/3327) the review's note that this step takes up; [PR #3400](https://github.com/voidbrain/nerv/pull/3400) recorded · B-651-T16: [PR #3395](https://github.com/voidbrain/nerv/pull/3395) the question is written there · B-651-T17: [PR #3250](https://github.com/voidbrain/nerv/pull/3250) planned. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-30 |
@@ -8201,6 +8201,57 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-099"></a>[🐞 B-099](#top)
+
+**An EVA-03 job's child in its own session survives the job's timeout and cancellation**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h agent + 0.25 h owner | — | — | ⏳ | ⏳ 🧑‍🔧 | — |
+
+💻 **→** Next: B-099-T03 — Owner: paste three blocks in Terminal, with your password, 15 minutes: a user account for NERV's jobs (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-11-19 while writing F-049-T05: `runEva03Job` (`src/eva-runner.ts`) kills the job's process group only. A child started in its own session (`spawn(..., { detached: true })`, `setsid`) is outside that group and keeps running after the job timed out or was cancelled; a child in the group is killed. The T01 contract (`docs/decisions/eva-runner.md`, test 5) requires zero surviving processes. EVA execution is not enabled yet, so no live job is affected. |
+| **Reproduce** | An EVA-03 job that spawns `node -e "setInterval(()=>{},1000)"` detached, then hangs: after the timeout (or an abort) that child's pid is still alive. |
+| **Check** | Test committed failing first: after timeout and after cancellation no process the job started is alive, including one in its own session (B-099-T01). Owner decision 2026-11-19: track descendants while the job runs; a survivor is recorded as an uncertain effect, never as a clean end. Owner decision 2026-11-19 after review: tracking is best effort and every EVA-03 event says so; a boundary the job cannot leave (a dedicated job user) follows in B-099-T02. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="b-099-t03"></a>B-099-T03 — Owner: paste three blocks in Terminal, with your password, 15 minutes: a user account for NERV's jobs | — | 0 h | 0 h agent + 0.25 h owner | Planned | not before 2027-06-30 | [B-099-T04](#b-099-t04) | coding-agents | ⏳ 🧑‍🔧 | [PR #3115](https://github.com/voidbrain/nerv/pull/3115) the owner's answers of 2026-12-30; [PR #3136](https://github.com/voidbrain/nerv/pull/3136) what is left for the owner; [PR #3437](https://github.com/voidbrain/nerv/pull/3437) the page finds a free number |
+| 🟡 Medium | <a id="b-099-t04"></a>B-099-T04 — Live check on NERV-01: the escapes the review found leave nothing running | 1.5 h | 0 h | 1.5 h | Planned | [B-099-T03](#b-099-t03) | — | coding-agents | ⏳ 🤖 | — |
+| 🟡 Medium | **Total** | 6.5 h (3 of 4 steps) | 1.5 h (1 of 4 steps recorded) | 1.5 h agent + 0.25 h owner | 2 of 4 completed | | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-099-t01"></a>B-099-T01 — Kill every process an EVA-03 job started at timeout, cancellation and exit | 1 h | 1.5 h (stated) | Completed | [PR #549](https://github.com/voidbrain/nerv/pull/549) the fix; CI green |
+| — | <a id="b-099-t02"></a>B-099-T02 — EVA jobs can run as a dedicated job user; everything it runs ends with the job | 4 h | 0 h | Completed | [PR #570](https://github.com/voidbrain/nerv/pull/570) job user; CI pending |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-099.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-099-T01: [PR #549](https://github.com/voidbrain/nerv/pull/549) the fix; CI green · B-099-T02: [PR #570](https://github.com/voidbrain/nerv/pull/570) job user; CI pending · B-099-T03: [PR #3115](https://github.com/voidbrain/nerv/pull/3115) the owner's answers of 2026-12-30; [PR #3136](https://github.com/voidbrain/nerv/pull/3136) what is left for the owner; [PR #3437](https://github.com/voidbrain/nerv/pull/3437) the page finds a free number. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-19 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
 ### <a id="b-147"></a>[🐞 B-147](#top)
 
 **The dashboard's flow and arrows miss short EVA actions**
@@ -10772,57 +10823,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-14 |
-| Verification | Pending |
-| Reviewed | 2026-11-26 |
-
-</details>
-
----
-
-### <a id="b-099"></a>[🐞 B-099](#top)
-
-**An EVA-03 job's child in its own session survives the job's timeout and cancellation**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h agent + 0.25 h owner | — | — | ⏳ | 🧑‍🔧 | — |
-
-🧑 **→** Next: [🧑‍🔧](acceptance/owner-list-2026-12-30.md#sitting-terminal) B-099-T03 — Owner: paste three blocks in Terminal, with your password, 15 minutes: a user account for NERV's jobs (Planned).
-
-| | |
-|---|---|
-| **Issue** | Found 2026-11-19 while writing F-049-T05: `runEva03Job` (`src/eva-runner.ts`) kills the job's process group only. A child started in its own session (`spawn(..., { detached: true })`, `setsid`) is outside that group and keeps running after the job timed out or was cancelled; a child in the group is killed. The T01 contract (`docs/decisions/eva-runner.md`, test 5) requires zero surviving processes. EVA execution is not enabled yet, so no live job is affected. |
-| **Reproduce** | An EVA-03 job that spawns `node -e "setInterval(()=>{},1000)"` detached, then hangs: after the timeout (or an abort) that child's pid is still alive. |
-| **Check** | Test committed failing first: after timeout and after cancellation no process the job started is alive, including one in its own session (B-099-T01). Owner decision 2026-11-19: track descendants while the job runs; a survivor is recorded as an uncertain effect, never as a clean end. Owner decision 2026-11-19 after review: tracking is best effort and every EVA-03 event says so; a boundary the job cannot leave (a dedicated job user) follows in B-099-T02. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="b-099-t03"></a>B-099-T03 — Owner: paste three blocks in Terminal, with your password, 15 minutes: a user account for NERV's jobs | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | [B-099-T04](#b-099-t04) | coding-agents | [🧑‍🔧](acceptance/owner-list-2026-12-30.md#sitting-terminal) | [PR #3115](https://github.com/voidbrain/nerv/pull/3115) the owner's answers of 2026-12-30; [PR #3136](https://github.com/voidbrain/nerv/pull/3136) what is left for the owner |
-| 🟡 Medium | <a id="b-099-t04"></a>B-099-T04 — Live check on NERV-01: the escapes the review found leave nothing running | 1.5 h | 0 h | 1.5 h | Planned | [B-099-T03](#b-099-t03) | — | coding-agents | ⏳ 🤖 | — |
-| 🟡 Medium | **Total** | 6.5 h (3 of 4 steps) | 1.5 h (1 of 4 steps recorded) | 1.5 h agent + 0.25 h owner | 2 of 4 completed | | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-099-t01"></a>B-099-T01 — Kill every process an EVA-03 job started at timeout, cancellation and exit | 1 h | 1.5 h (stated) | Completed | [PR #549](https://github.com/voidbrain/nerv/pull/549) the fix; CI green |
-| — | <a id="b-099-t02"></a>B-099-T02 — EVA jobs can run as a dedicated job user; everything it runs ends with the job | 4 h | 0 h | Completed | [PR #570](https://github.com/voidbrain/nerv/pull/570) job user; CI pending |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-099.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-099-T01: [PR #549](https://github.com/voidbrain/nerv/pull/549) the fix; CI green · B-099-T02: [PR #570](https://github.com/voidbrain/nerv/pull/570) job user; CI pending · B-099-T03: [PR #3115](https://github.com/voidbrain/nerv/pull/3115) the owner's answers of 2026-12-30; [PR #3136](https://github.com/voidbrain/nerv/pull/3136) what is left for the owner. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-11-19 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
 
