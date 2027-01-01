@@ -10,7 +10,7 @@ import { execFile } from 'node:child_process';
 import { besideJobsGitEnv } from './coding-job.ts';
 
 /** What a job cannot do itself. */
-export type UndoableNeed = 'owner' | 'check' | 'package' | 'later' | 'model' | 'through';
+export type UndoableNeed = 'owner' | 'check' | 'package' | 'later' | 'model' | 'through' | 'size';
 
 /** The task file fields the rule reads. */
 export interface TaskText {
@@ -31,6 +31,7 @@ export const UNDOABLE_WORDS: Record<UndoableNeed, string> = {
   later: 'says in its own words that it is not to start yet, with no day and no step it waits on',
   model: 'needs a run with a real model a job cannot make',
   through: 'opens only through another record or step that is still open and not in its dependsOn',
+  size: 'is planned at more than 3 h: it is split into smaller steps first',
 };
 
 const OWNER_CATEGORIES = new Set(['owner-check', 'purchase', 'night-run']);
