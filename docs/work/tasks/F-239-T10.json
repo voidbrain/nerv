@@ -14,7 +14,8 @@
     "Nothing else in a record changes: no status, hours, words or dates",
     "This step claims no whole folder: the step files it edits stand under docs/work/, which is added to and holds no job back, so its resources name its record and the generated views only",
     "npm run check:work, check:overlap, check:queue and check:backlog pass for each part",
-    "2026-12-31, the second part (#3219): 28 more steps name their files; about 120 still claim a folder. The files were chosen from the steps' words and the names of files, without reading each step's code: whoever starts one of them corrects its list first"
+    "2026-12-31, the second part (#3219): 28 more steps name their files; about 120 still claim a folder. The files were chosen from the steps' words and the names of files, without reading each step's code: whoever starts one of them corrects its list first",
+    "2027-01-01, the next part (coding/f-239-t10-5818a8e1): 10 more steps name their files (F-174-T47, T53, T54, T55, T56, T58, T59, T60, T61, T63); 71 still claim a folder. The files were chosen from the steps' words and the names of existing files, without reading each step's code: whoever starts one of them corrects its list first"
   ],
   "dependsOn": [],
   "resources": [

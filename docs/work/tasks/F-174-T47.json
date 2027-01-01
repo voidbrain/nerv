@@ -24,9 +24,15 @@
     "F-174-T16"
   ],
   "resources": [
-    "src/**",
-    "test/**",
-    "web/src/**"
+    "src/files.ts",
+    "src/files-route.ts",
+    "src/git-calls.ts",
+    "src/git-routes.ts",
+    "src/server-routes-coding.ts",
+    "web/src/files-window.ts",
+    "web/src/recent-folders.ts",
+    "test/files.test.ts",
+    "test/open-folder.test.ts"
   ],
   "capabilities": [
     "typescript",
