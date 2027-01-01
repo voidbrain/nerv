@@ -61,6 +61,15 @@ export interface FreezeNotes {
   briefs?: Readonly<Record<string, string>>;
 }
 
+/** A freeze that another queue's batch, which cannot be read, stopped: `queue` is the cause. */
+export class UnreadQueue extends Error {
+  readonly queue: number;
+  constructor(queue: number, cause: unknown) {
+    super(`${queueName(queue)} cannot be read: ${cause instanceof Error ? cause.message : String(cause)}`);
+    this.queue = queue;
+  }
+}
+
 export const SWEEP_STATES = ['open', 'done', 'skipped'] as const;
 
 /**
@@ -754,7 +763,13 @@ export class QueueStore {
   private refuseTaken(queue: number, steps: readonly string[]): void {
     for (const other of this.queueNumbers()) {
       if (other === queue) continue;
-      const taken = this.current(other)!.steps.find((s) => s.state === 'open' && steps.includes(s.step));
+      let batch: QueueBatch;
+      try {
+        batch = this.current(other)!;
+      } catch (e) {
+        throw new UnreadQueue(other, e);
+      }
+      const taken = batch.steps.find((s) => s.state === 'open' && steps.includes(s.step));
       if (taken) throw new Error(`${taken.step} is already in ${queueName(other)}.`);
     }
   }
