@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { BxButton } from '@voidbrain/bricks/components';
+import { BxButton, BxCheckbox, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { formatDate } from '../../src/dates.ts';
 import {
@@ -22,26 +22,21 @@ import { PositionsDraft } from './positions-draft.ts';
  */
 @Component({
   selector: 'nerv-fastest-order',
-  imports: [BxButton, BxDataTable],
+  imports: [BxButton, BxCheckbox, BxDataTable, BxSelect],
   template: `
     <!-- Drawn in bx-gantt's bar (bx-gantt-actions): its controls beside the zoom, the result on its own line. -->
     <span class="ff-bar" role="group" data-testid="tl-sec-fastest" [attr.aria-label]="t().ffTitle">
-      <label
-        >{{ t().ffGoal }}
-        <select data-testid="ff-goal" [value]="goalKey()" (change)="goalKey.set($any($event.target).value)">
-          <option value="all">{{ t().ffAll }}</option>
-          @if (goal(); as g) {
-            <option [value]="'record:' + g.target">{{ t().ffWorkshopGoal }} {{ g.title }}</option>
-          }
-          @for (a of areas(); track a) {
-            <option [value]="'area:' + a">{{ t().ffArea }} {{ a }}</option>
-          }
-        </select></label
-      >
-      <label
-        ><input type="checkbox" data-testid="ff-move-areas" [checked]="moveAreas()" (change)="moveAreas.set(!moveAreas())" />
-        {{ t().ffMoveAreas }}</label
-      >
+      <label for="ff-goal-select">{{ t().ffGoal }}</label>
+      <bx-select
+        size="sm"
+        selectId="ff-goal-select"
+        data-testid="ff-goal"
+        [options]="goalOptions()"
+        [value]="goalKey()"
+        (valueChange)="goalKey.set($event)"
+      />
+      <bx-checkbox size="sm" inputId="ff-move-areas-box" data-testid="ff-move-areas" [(checked)]="moveAreas" />
+      <label for="ff-move-areas-box">{{ t().ffMoveAreas }}</label>
       <bx-button variant="secondary" size="sm" data-testid="ff-run" [disabled]="positions.busy()" (pressed)="propose()">
         {{ t().ffRun }}
       </bx-button>
@@ -85,15 +80,6 @@ import { PositionsDraft } from './positions-draft.ts';
     .ff-meta:empty {
       display: none;
     }
-    select,
-    input {
-      margin-left: 6px;
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 4px;
-    }
     bx-data-table {
       display: block;
       position: relative;
@@ -132,6 +118,16 @@ export class FastestOrderPanel {
       ),
     ].sort(),
   );
+
+  protected readonly goalOptions = computed((): SelectOption[] => {
+    const t = this.t();
+    const g = this.goal();
+    return [
+      { value: 'all', label: t.ffAll },
+      ...(g ? [{ value: `record:${g.target}`, label: `${t.ffWorkshopGoal} ${g.title}` }] : []),
+      ...this.areas().map((a) => ({ value: `area:${a}`, label: `${t.ffArea} ${a}` })),
+    ];
+  });
 
   protected readonly columns = computed((): TableColumn[] => {
     const t = this.t();

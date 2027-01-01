@@ -129,7 +129,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(await evaluate(shownSteps), ['F-001-T04']);
 
           // Raising the what-if queue count to 2 clears Q-02's over-number label while keeping Q-03's.
-          await evaluate(pick('[data-testid="tl-queues"]', '2'));
+          await evaluate(pick('[data-testid="tl-queues"] select', '2'));
           await until(`!${q('[data-testid="tl-over"]')}.textContent.includes('Q-02')`, 5000);
           assert.ok(!(await head('q2')).includes(w.over), 'Q-02 is inside the what-if count');
           assert.ok((await head('q3')).includes(`Q-03 · ${w.job}`), 'Q-03 stays above 2');

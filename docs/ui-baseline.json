@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1268,
+  "total": 1191,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -129,7 +129,7 @@
     },
     "web/src/display-controls.ts": {
       "button": 1,
-      "copy": 9,
+      "copy": 7,
       "look": 7,
       "option": 6,
       "select": 3
@@ -149,11 +149,7 @@
       "tokens": 28
     },
     "web/src/fastest-order-panel.ts": {
-      "copy": 4,
-      "input": 1,
-      "look": 3,
-      "option": 3,
-      "select": 1,
+      "copy": 1,
       "tokens": 1
     },
     "web/src/file-view.ts": {
@@ -275,6 +271,9 @@
       "copy": 3,
       "look": 10
     },
+    "web/src/night-queue-form.ts": {
+      "copy": 4
+    },
     "web/src/own-window-page.ts": {
       "copy": 3,
       "header": 2,
@@ -312,12 +311,8 @@
       "tokens": 1
     },
     "web/src/positions-arranger.ts": {
-      "button": 8,
       "copy": 4,
-      "input": 3,
-      "look": 9,
-      "option": 5,
-      "select": 3,
+      "look": 2,
       "tokens": 2
     },
     "web/src/pr-buttons.ts": {
@@ -375,9 +370,8 @@
       "look": 2
     },
     "web/src/runway-panel.ts": {
-      "button": 1,
       "copy": 7,
-      "look": 7,
+      "look": 3,
       "tokens": 1
     },
     "web/src/selection-send.ts": {
@@ -447,7 +441,7 @@
     "web/src/summary-panel.ts": {
       "article": 2,
       "button": 24,
-      "copy": 10,
+      "copy": 11,
       "look": 24,
       "nav": 1,
       "tokens": 3
@@ -467,18 +461,11 @@
     "web/src/terminals-panel.ts": {
       "copy": 3
     },
-    "web/src/timeline-rows-pick.ts": {
-      "copy": 1
-    },
     "web/src/timeline-view.ts": {
-      "button": 6,
-      "copy": 5,
+      "copy": 6,
       "fieldset": 2,
-      "input": 8,
       "legend": 2,
-      "look": 9,
-      "option": 9,
-      "select": 8,
+      "look": 2,
       "tokens": 3
     },
     "web/src/tools-panel.ts": {

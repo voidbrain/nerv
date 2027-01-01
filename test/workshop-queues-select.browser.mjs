@@ -53,7 +53,8 @@ test(
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const view = (v) => `document.querySelector('[data-testid="wg-view-${v}"] button').click()`;
     // what the select shows: its selected option's text, the words on screen
-    const shown = (tid) => `document.querySelector('[data-testid="${tid}"]')?.selectedOptions[0]?.textContent.trim()`;
+    const shown = (tid) =>
+      `document.querySelector('[data-testid="${tid}"] select')?.selectedOptions[0]?.textContent.trim()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const login = await (

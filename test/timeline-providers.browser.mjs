@@ -117,10 +117,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const lines = `[...document.querySelectorAll('[data-testid="tl-allowance"]')].map((e) => e.textContent.trim())`;
         await until(`${lines}.length === 2`, 10000);
         assert.deepEqual(await evaluate(lines), words.lines);
-        const agent = '[data-testid="tl-agent"][data-queue="1"]';
+        const agent = '[data-testid="tl-agent"][data-queue="1"] select';
         assert.equal(await evaluate(`${q(agent)}.value`), 'claude');
         assert.equal(
-          await evaluate(`${q(agent)}.closest('label').textContent.trim().startsWith(${JSON.stringify(words.queue)})`),
+          await evaluate(`${q(agent)}.closest('.fld').textContent.trim().startsWith(${JSON.stringify(words.queue)})`),
           true,
         );
 
@@ -138,9 +138,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!${q('[data-testid="tl-whatif"]')}`, 5000);
 
         // A plan upgrade: twice Claude's allowance this week and the next.
-        await evaluate(pick('[data-testid="tl-upgrade"]', 'claude'));
+        await evaluate(pick('[data-testid="tl-upgrade"] select', 'claude'));
         await until(`!!${q('[data-testid="tl-upgrade-factor"]')} && !!${q('[data-testid="tl-whatif"]')}`, 5000);
-        await evaluate(pick('[data-testid="tl-upgrade-weeks"]', '2'));
+        await evaluate(pick('[data-testid="tl-upgrade-weeks"] input', '2'));
         const upgraded = await evaluate(whatIf);
         assert.notEqual(upgraded, current, 'an upgrade moves the landing');
         assert.deepEqual(store.forecastSettings().get(), { queues: 1, hoursPerDay: 8 }, 'nothing saved');
@@ -149,7 +149,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(textContrast('[data-testid="tl-sec-providers"]')), [], 'text contrast');
         const ax = await evaluate(axeRun('[data-testid="tl-sec-providers"]', {}));
         assert.deepEqual(ax, { violations: [], undecided: [] }, 'axe');
-        await evaluate(pick('[data-testid="tl-upgrade"]', ''));
+        await evaluate(pick('[data-testid="tl-upgrade"] select', ''));
         await until(`!${q('[data-testid="tl-whatif"]')}`, 5000);
         assert.deepEqual(errors, [], 'no page errors');
       });

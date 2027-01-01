@@ -225,14 +225,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="tl-whatif"]')`), false);
         // What if two queues: the new last landing shows beside the current one until Save.
         await evaluate(
-          `(() => { const s = document.querySelector('[data-testid="tl-queues"]'); s.value = '2'; s.dispatchEvent(new Event('change')); })()`,
+          `(() => { const s = document.querySelector('[data-testid="tl-queues"] select'); s.value = '2'; s.dispatchEvent(new Event('change')); })()`,
         );
         await until(`!!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
         await evaluate(
           `(() => { const s = document.querySelector('[data-testid="tl-rows"] select'); s.value = 'queue'; s.dispatchEvent(new Event('change')); })()`,
         );
         await until(`${text}.includes(${JSON.stringify(language === 'it' ? 'Q-02' : 'Q-02')})`, 5000);
-        await evaluate(`document.querySelector('[data-testid="tl-save"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="tl-save"] button').click()`);
         await until(`!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
         // F-170-T10: saved in NERV's SQLite, not on this device.
         for (let i = 0; i < 50 && store.forecastSettings().get().queues !== 2; i++)
@@ -318,7 +318,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // night with that model, the queue state keeps it, and Back to day removes it.
         const pick = (testid, value) =>
           evaluate(
-            `(() => { const e = document.querySelector('[data-testid="${testid}"]'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change')); })()`,
+            `(() => { const e = document.querySelector('[data-testid="${testid}"] :is(select, input)'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`,
           );
         await pick('tl-night-runner', 'codex');
         await until(
@@ -327,7 +327,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         await pick('tl-night-model', 'gpt-6-luna');
         await pick('tl-night-from', '22:00');
-        await evaluate(`document.querySelector('[data-testid="tl-night-save"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="tl-night-save"] button').click()`);
         await until(`!!document.querySelector('[data-testid="tl-night-queue"]')`, 5000);
         assert.deepEqual(store.queues().night(8), {
           queue: 8,
@@ -351,7 +351,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           axeRun('nerv-timeline', { '.bx-gantt-tick': MEASURED, 'button[data-gantt-group]': MEASURED }),
         );
         assert.deepEqual(ax, { violations: [], undecided: [] }, 'axe');
-        await evaluate(`document.querySelector('[data-testid="tl-night-remove"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="tl-night-remove"] button').click()`);
         await until(`!document.querySelector('[data-testid="tl-night-queue"]')`, 5000);
         assert.equal(store.queues().night(8), null);
         assert.deepEqual(errors, [], 'no page errors');
