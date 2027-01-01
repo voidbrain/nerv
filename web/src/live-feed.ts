@@ -380,6 +380,12 @@ export class LiveFeed {
           headers: { Authorization: 'Bearer ' + token, ...SW_BYPASS },
           signal: controller.signal,
         });
+        if (response.status === 401) {
+          // B-659: a revoked credential is refused at the stream too: back to the sign-in box now, not at the next poll.
+          this.stop();
+          this.session.end();
+          return;
+        }
         if (!response.ok || !response.body) return;
         this.streamFailures = 0;
         this.mode.set('stream');
