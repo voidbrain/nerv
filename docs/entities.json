@@ -4723,6 +4723,11 @@
   ],
   "allow": [
     {
+      "name": "Brought",
+      "file": "src/package-brings.ts",
+      "reason": "B-651-T06: what comes along with a package, found by the install and kept by the job until the owner's yes"
+    },
+    {
       "name": "PictureTurnHost",
       "file": "src/picture-turn.ts",
       "reason": "F-256-T87: what the chat and the reading of its answered questions (src/clarification-history.ts, split from src/runtime-chat.ts) need of the runtime; no thing of its own"

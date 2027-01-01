@@ -90,10 +90,13 @@ describe('B-651-T01 a look before the card', { skip }, () => {
       const r = withNamed(spec(), name, locked());
       const w = worktree(r.repo, r.root);
       const looked = await dry(r, w);
+      assert.ok(looked.ok, JSON.stringify(looked));
+      const { brings, ...rest } = looked;
+      assert.deepEqual(rest, { ok: true, commit: '', integrity: integrity.get('tiny-date@1.2.3') });
+      // Under another name it is no tiny-util for tiny-date, which brings its own.
       assert.deepEqual(
-        looked,
-        { ok: true, commit: '', integrity: integrity.get('tiny-date@1.2.3') },
-        JSON.stringify(looked),
+        brings?.map((b) => b.path),
+        name === 'unit-g' ? ['node_modules/tiny-util'] : undefined,
       );
       assert.equal(git(r.repo, 'rev-list', '--count', `main..${w.branch}`), '0', 'a look writes nothing');
       const out = await install(r, w);
@@ -190,7 +193,8 @@ describe('B-651-T01 a look before the card', { skip }, () => {
     assert.match(JSON.stringify(await install(r, w)), /does not come from/);
   });
 
-  it('makes no card for a package that brings one nobody approved: a yes would cover the named one alone', async () => {
+  // B-651-T06: the card names what comes along, so one yes covers it.
+  it('finds what a package brings, for the card to name, and what nobody approved among it', async () => {
     const r = jobRepo();
     const w = worktree(r.repo, r.root);
     const look = (name: string, version: string) =>
@@ -203,10 +207,16 @@ describe('B-651-T01 a look before the card', { skip }, () => {
         signal: new AbortController().signal,
         dataDir: undefined,
       });
-    const refused = await look('newcomer', '1.0.0');
-    assert.ok(!refused.ok && !refused.owner, JSON.stringify(refused));
-    assert.match(refused.why, /stranger@1\.0\.0/);
-    assert.equal((await look('stranger', '1.0.0')).ok, true, 'all it brings is known: the card may go');
+    const brings = async (name: string) => {
+      const out = await look(name, '1.0.0');
+      assert.ok(out.ok, JSON.stringify(out));
+      return out.brings?.map((b) => [`${b.name}@${b.version}`, b.known]);
+    };
+    assert.deepEqual(await brings('newcomer'), [
+      ['stranger@1.0.0', false],
+      ['tiny-util@1.0.0', true],
+    ]);
+    assert.deepEqual(await brings('stranger'), [['tiny-util@1.0.0', true]]);
     assert.match(JSON.stringify(await look('stranger', '9.9.9')), /could not resolve/, 'a version that does not exist');
   });
 });
