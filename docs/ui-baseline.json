@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1268,
+  "total": 1229,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -64,7 +64,7 @@
     },
     "web/src/battery-cards.ts": {
       "article": 1,
-      "copy": 6,
+      "copy": 3,
       "form": 1,
       "img": 1,
       "input": 6,
@@ -129,10 +129,8 @@
     },
     "web/src/display-controls.ts": {
       "button": 1,
-      "copy": 9,
-      "look": 7,
-      "option": 6,
-      "select": 3
+      "copy": 1,
+      "look": 4
     },
     "web/src/eva-cages-panel.ts": {
       "look": 3
@@ -149,7 +147,7 @@
       "tokens": 28
     },
     "web/src/fastest-order-panel.ts": {
-      "copy": 4,
+      "copy": 2,
       "input": 1,
       "look": 3,
       "option": 3,
@@ -232,12 +230,6 @@
     },
     "web/src/jobs-list.ts": {
       "tokens": 2
-    },
-    "web/src/language-control.ts": {
-      "copy": 2,
-      "look": 3,
-      "option": 2,
-      "select": 1
     },
     "web/src/lilith-panel.ts": {
       "copy": 4,
@@ -327,11 +319,6 @@
       "copy": 1,
       "form": 1,
       "look": 2
-    },
-    "web/src/push-panel.ts": {
-      "button": 1,
-      "copy": 1,
-      "look": 4
     },
     "web/src/queue-form.ts": {
       "copy": 2,
