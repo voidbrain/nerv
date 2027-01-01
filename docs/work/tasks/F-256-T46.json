@@ -48,7 +48,7 @@
     "estimate": "2 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 8 h. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 2,
+    "agentHours": 1,
     "baselineAgentHours": 8,
     "estimateAgentHours": 2.5
   },

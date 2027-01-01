@@ -4,6 +4,7 @@ import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import { agentCanStart, pasteTexts, type WorkGraphNode } from './live-index.ts';
+import { markPlanChanges } from './plan-change.ts';
 import { toVerify } from './step-state.ts';
 import { failedRead } from './live-index-cache.ts';
 import { CLOSE_AFTER_BATCH, freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
@@ -419,7 +420,8 @@ export async function readLiveIndexGraph(
       read = 'all';
     }
     const { snapshot, unknown, graph } = view;
-    return { state: 'ready', screen, snapshot, unknown, graph, part: read };
+    const seen = options.home ? { ...graph, nodes: markPlanChanges(graph.nodes, options.home) } : graph;
+    return { state: 'ready', screen, snapshot, unknown, graph: seen, part: read };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
     return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : failedRead(reason);

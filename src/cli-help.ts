@@ -353,6 +353,17 @@ export const HELP_GROUPS: HelpGroup[] = [
         name: 'landing',
         about: 'What lands by itself in each project, why the rest waits, and what is stuck',
       },
+      {
+        name: 'plan',
+        args: 'add|change|move|show',
+        about: 'Add, change or move a step: seen at once, marked as not yet in Git',
+        usage: [
+          'plan add <id> <title> [--after <id>] [--base FILE]',
+          'plan change <id> <title> [--base FILE]',
+          'plan move <id> [--after <id>] [--base FILE]',
+          'plan show [--base FILE]',
+        ],
+      },
       { name: 'services', about: 'Public status of GitHub, Anthropic, OpenAI, Tailscale and npm' },
       {
         name: 'update-policy',
