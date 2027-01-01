@@ -4,11 +4,12 @@
   "parent": "F-178",
   "title": "NERV's Bricks pin goes from next-1f5d0c2 back to the npm release 0.43.0",
   "goal": "NERV takes Bricks from npm again within the three days a next build may stay pinned",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "When: as soon as Bricks 0.43.0 is on npm (🧑 the owner approves its publishing); check:bricks-pin fails three days after the pin of F-191-T30",
     "package.json has the release and package-lock.json takes it from registry.npmjs.org with its integrity; nothing else in the lock file moves",
-    "The release holds bricks 1f5d0c2 (git merge-base --is-ancestor); types, web build, the River's browser tests and CI pass"
+    "The release holds bricks 1f5d0c2 (git merge-base --is-ancestor); types, web build, the River's browser tests and CI pass",
+    "2027-01-01: Bricks 0.43.0 is on npm (the owner approved it; release run 53203961550) and holds 1f5d0c2. package.json has 0.43.0, the lock takes it from registry.npmjs.org, nothing else in the lock moved. Test: test/workshop-river-not-landed.browser.mjs and test/workshop-river-landing-board.browser.mjs pass with it. Left: CI"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "No actual: done inside a longer session, not measured apart.",
     "reviewed": "2027-01-01",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
