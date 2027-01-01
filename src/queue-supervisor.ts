@@ -2195,7 +2195,8 @@ export class QueueSupervisor {
       if (aside) {
         for (const s of open) {
           const on = nervHold([s.step], nodes, queuedSteps)?.on.join(', ');
-          if (on) this.store.progress(queue, s.step, { state: 'skipped', note: w.putAside(on) }, ctx.now, nodes);
+          if (on)
+            this.store.progress(queue, s.step, { state: 'skipped', note: w.putAside(on), aside: true }, ctx.now, nodes);
         }
         this.store.grants.end(queue, b.batch, w.done(b.batch));
         st.grant = 'ended';
@@ -2215,7 +2216,7 @@ export class QueueSupervisor {
         this.store.progress(
           queue,
           s.step,
-          { state: 'skipped', note: w.verificationSkip(unverified.get(s.step)!) },
+          { state: 'skipped', note: w.verificationSkip(unverified.get(s.step)!), aside: true },
           ctx.now,
           nodes,
         );

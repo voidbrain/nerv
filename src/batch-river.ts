@@ -167,7 +167,7 @@ export interface ServedLane {
   steps: readonly (KeptStep & { pr: number | null })[];
   closing?: { sweep: string; updated: string | null } | null;
   /** The steps skipped in the batch before and taken again in this one. */
-  carried?: readonly { step: string; from: number; reason?: string | null }[];
+  carried?: readonly { step: string; from: number; reason?: string | null; aside?: boolean }[];
 }
 
 /**
@@ -285,7 +285,7 @@ export function servedLanes<T extends ServedLane>(
           before: [
             ...new Set([
               ...(b.carried ?? [])
-                .filter((c) => c.from === b.batch - 1 && realSkip({ state: 'skipped', note: c.reason }))
+                .filter((c) => c.from === b.batch - 1 && realSkip({ state: 'skipped', note: c.reason, aside: c.aside }))
                 .map((c) => c.step),
               ...(past.find((p) => p.queue === b.queue && p.batch === b.batch - 1)?.steps ?? [])
                 .filter(realSkip)

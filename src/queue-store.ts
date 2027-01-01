@@ -22,6 +22,7 @@ import {
   type PrWait,
 } from './queues.ts';
 import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
+import { asideSteps, createAsides, markAside, skippedTwiceRows, type StepProgress } from './queue-asides.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { nextUp } from './planner.ts';
 import { plannedHours } from './work-hours.ts';
@@ -46,6 +47,8 @@ export interface QueueBatchStep {
   updated: string | null;
   /** F-185-T07: the brief the freeze gave this step ("after item 2"); absent when it gave none. */
   brief?: string;
+  /** F-185-T65: NERV put this skipped step aside for a wait (it was never tried); absent on any other step. */
+  aside?: boolean;
 }
 
 export interface QueueBatch {
@@ -113,7 +116,7 @@ export interface ServedQueueBatch extends QueueBatch {
   closing: QueueClosing | null;
   previous: QueueClosing | null;
   /** F-185-T16: the steps skipped in the batch before and carried into this one, with that skip's reason. */
-  carried: { step: string; from: number; reason: string | null }[];
+  carried: { step: string; from: number; reason: string | null; aside?: boolean }[];
   /** F-185-T17: the queue's batch budget and its basis, which the Timeline shows. */
   budget: BatchBudget;
 }
@@ -275,6 +278,7 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_busy_hold(id INTEGER PRIMARY KEY CHECK(id = 1), since INTEGER NOT NULL, ' +
         "seen INTEGER NOT NULL, said TEXT CHECK(said IN ('info','important')))",
     );
+    createAsides(db); // F-185-T65
     if (!db.prepare("SELECT 1 FROM pragma_table_info('queue_controls') WHERE name = 'removed'").get())
       db.exec('ALTER TABLE queue_controls ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
     this.grants = new QueueGrants(db, base);
@@ -679,6 +683,7 @@ export class QueueStore {
     const note = this.db
       .prepare('SELECT note FROM queue_batch_notes WHERE queue = ? AND batch = ?')
       .get(queue, b.batch) as { note: string } | undefined;
+    const asides = asideSteps(this.db, queue, b.batch);
     const briefs = new Map(
       (
         this.db
@@ -694,6 +699,7 @@ export class QueueStore {
       steps: steps.map((s) => ({
         ...s,
         note: hide(s.note),
+        ...(asides.has(s.step) ? { aside: true } : {}),
         ...(briefs.has(s.step) ? { brief: redactOutput(briefs.get(s.step)!) } : {}),
       })),
     };
@@ -1432,7 +1438,7 @@ export class QueueStore {
     return [...this.batches().keys()].map((n) => {
       const b = this.current(n)!;
       const before = b.batch > 1 ? this.current(n, b.batch - 1) : null;
-      const skipped = new Map(before?.steps.filter((s) => s.state === 'skipped').map((s) => [s.step, s.note]) ?? []);
+      const skipped = new Map(before?.steps.filter((s) => s.state === 'skipped').map((s) => [s.step, s]) ?? []);
       return {
         ...b,
         agent: this.agent(n, b.batch),
@@ -1440,7 +1446,12 @@ export class QueueStore {
         previous: before ? this.closing(n, before.batch) : null,
         carried: b.steps
           .filter((s) => skipped.has(s.step))
-          .map((s) => ({ step: s.step, from: before!.batch, reason: skipped.get(s.step) ?? null })),
+          .map((s) => ({
+            step: s.step,
+            from: before!.batch,
+            reason: skipped.get(s.step)!.note,
+            ...(skipped.get(s.step)!.aside ? { aside: true } : {}),
+          })),
         budget: this.budget(n),
       };
     });
@@ -1451,17 +1462,7 @@ export class QueueStore {
    * the later skip's reason, until a later batch of that queue takes the step again: they wait on the owner.
    */
   skippedTwice(): { queue: number; batch: number; step: string; reason: string | null }[] {
-    const real = (note: string | null) => realSkip({ state: 'skipped', note });
-    return (
-      this.db
-        .prepare(
-          'SELECT s.queue, s.batch, s.step, s.note AS reason, p.note AS before FROM queue_steps s JOIN queue_steps p ON ' +
-            "p.queue = s.queue AND p.batch = s.batch - 1 AND p.step = s.step WHERE s.state = 'skipped' AND p.state = " +
-            "'skipped' AND NOT EXISTS (SELECT 1 FROM queue_steps l WHERE l.queue = s.queue AND l.batch > s.batch AND " +
-            'l.step = s.step) ORDER BY s.queue, s.batch, s.position',
-        )
-        .all() as { queue: number; batch: number; step: string; reason: string | null; before: string | null }[]
-    ).flatMap(({ before, ...r }) => (real(before) && real(r.reason) ? [{ ...r, reason: hide(r.reason) }] : []));
+    return skippedTwiceRows(this.db).map((r) => ({ ...r, reason: hide(r.reason) }));
   }
 
   /**
@@ -1526,7 +1527,7 @@ export class QueueStore {
   progress(
     queue: number,
     step: string,
-    { state, pr = null, note = null }: { state: QueueStepState; pr?: number | null; note?: string | null },
+    { state, pr = null, note = null, aside = false }: StepProgress<QueueStepState>,
     now = new Date(),
     /** B-445-T01: the work graph, when the caller has it, to mark a skip from. */
     nodes?: readonly WorkGraphNode[],
@@ -1542,6 +1543,7 @@ export class QueueStore {
         'UPDATE queue_steps SET state = ?, pr = ?, note = ?, updated = ? WHERE queue = ? AND batch = ? AND step = ?',
       )
       .run(state, pr, note?.trim() || null, now.toISOString(), queue, b.batch, step);
+    markAside(this.db, queue, b.batch, step, aside && state === 'skipped'); // F-185-T65
     if (state === 'skipped') this.markSkip(step, nodes);
     return this.current(queue)!;
   }

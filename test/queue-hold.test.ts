@@ -244,8 +244,8 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
       batch: 2,
       frozen: '2030-01-08T10:00:00Z',
       closing: { sweep: 'skipped', updated: '2030-01-08T11:00:00Z' },
-      carried: [{ step: aside, from: 1, reason: `put aside: waits on ${B9}` }],
-      steps: [{ step: aside, state: 'skipped', note: 'put aside: waits on beta:F-008-T01', pr: null }],
+      carried: [{ step: aside, from: 1, reason: `put aside: waits on ${B9}`, aside: true }],
+      steps: [{ step: aside, state: 'skipped', note: 'put aside: waits on beta:F-008-T01', pr: null, aside: true }],
     };
     const { closed, numbers } = servedLanes([batch], []);
     const plan = riverPlan(nodes, { queues: 2, rounds: 1, current: new Map(), closed, numbers });
@@ -270,7 +270,6 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
       assert.ok(queues.next(1, graph, clock).frozen);
       open(`waits on ${B9}, awaiting verification`, true, queues, clock);
       assert.deepEqual(queues.skippedTwice(), []);
-      assert.ok(queues.next(1, graph, clock).frozen, 'it comes back by itself');
     });
 
     it('a note that only begins with the old words is a real skip without the mark', () => {

@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "A step that waits for its proof is put aside like any other wait",
   "goal": "A step that waits for its proof is put aside like any other wait",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A batch whose open steps all wait for a check by somebody else puts them aside with the same mark as every other wait: they come back by themselves when the proof is there, and they never count as skipped twice (today src/queue-supervisor.ts gives them a note of its own, which counts)",
     "What was put aside is known by a mark of its own, no longer by the first words of its note, which change with the owner's language",
@@ -31,7 +31,7 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
