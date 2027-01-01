@@ -33,7 +33,8 @@
     "It covers every open step of every project, not only the pins. A script finds the candidates each round, with no model: for each step closed or added since the last round, the nearest open steps of all projects (the comparison of tools/overlap.mjs, not a second one); each open step whose named files or merged pull requests say it may be built; and each pin of the coordinator's docs/solution-positions.json with nothing open. A pair already judged is not read again until one of the two changes",
     "Failing tests first, with invented steps, in test/overtaken.test.ts: an overtaken one, one that only sounds alike, one across two projects, a dead pin, and a pair already judged",
     "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T94",
-    "2026-12-31, from F-256-T51: what this script counts is the planner's figure, `overtakenInOrder` in src/role-purpose.ts, which says not read until then"
+    "2026-12-31, from F-256-T51: what this script counts is the planner's figure, `overtakenInOrder` in src/role-purpose.ts, which says not read until then",
+    "Owner, 2027-01-01: \"will have a role to find these stale situations?\" Seen that day: F-185-T69, written on 2026-12-31, did not follow the decision of 2026-12-30 that Misato does the daily work, and a comparison of steps with steps cannot see that. So a decision is a candidate too: a page of docs/decisions or a line of docs/decisions/standing-decisions.md that is new or changed since the last round is paired with the open steps nearest to it, and a new or reworded step with the decisions nearest to it, also when the decision is the older one. Two more failing tests, with invented texts: a new decision beside an older step, and a new step beside an older decision"
   ],
   "dependsOn": [
     "F-256-T17"

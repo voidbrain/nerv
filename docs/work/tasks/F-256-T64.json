@@ -8,7 +8,8 @@
   "acceptance": [
     "It reads only: no change of a repository, no message, no download. When the result asks for a change, that becomes a step with a link to the item, and goes to the usual queue",
     "It takes a free place among the jobs and never the last one of the queues",
-    "Failing tests first, committed first, in test/fly-runs.test.ts: one that tries to write is refused; the limit ends it; the last free place is kept"
+    "Failing tests first, committed first, in test/fly-runs.test.ts: one that tries to write is refused; the limit ends it; the last free place is kept",
+    "2027-01-01: opening a web page that the owner names is not settled by \"no download\". The step writes down first what such an item may open and what it may not, with the security reader, before it runs one; until then it opens none"
   ],
   "dependsOn": [
     "F-256-T52"
@@ -36,7 +37,12 @@
     "reviewed": "2026-12-30",
     "agentHours": 2
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3250,
+      "note": "plan only"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]
