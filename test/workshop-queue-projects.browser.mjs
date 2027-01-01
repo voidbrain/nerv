@@ -89,7 +89,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const runs = () => store.forecastSettings().get().runs ?? [];
-      const savedAs = async (/** @type {(r: any[]) => boolean} */ ok) => {
+      const savedAs = async (/** @type {(r: readonly any[]) => boolean} */ ok) => {
         for (const end = Date.now() + 5000; !ok(runs()) && Date.now() < end;)
           await new Promise((r) => setTimeout(r, 50));
         return runs();

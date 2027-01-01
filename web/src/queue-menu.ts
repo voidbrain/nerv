@@ -128,12 +128,12 @@ export interface MenuControls extends QueueControls {
         [heading]="t().rvProjectsHeading.replace('{queue}', queue())"
         (closed)="pickingProjects.set(false)"
       >
-        <form class="qm-form" (submit)="$event.preventDefault(); saveProjects()">
+        <div class="qm-form">
           <nerv-queue-projects [own]="number()" />
           <p class="qm-note">{{ t().rvProjectsNote }}</p>
           <p class="qm-error" data-testid="rv-projects-error" role="alert">{{ error() }}</p>
-          <bx-button type="submit" size="sm" data-testid="rv-projects-save">{{ t().rvModelSave }}</bx-button>
-        </form>
+          <bx-button size="sm" data-testid="rv-projects-save" (click)="saveProjects()">{{ t().rvModelSave }}</bx-button>
+        </div>
       </bx-dialog>
     }
   `,

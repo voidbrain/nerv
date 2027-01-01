@@ -24,14 +24,13 @@ export const onlyProjects = (projects: readonly string[], repos: readonly RepoNa
       @if (!read()) {
         <p class="note" role="status">{{ t().qpReading }}</p>
       } @else if (mode() === 'some') {
-        <fieldset data-testid="qp-projects">
-          <legend>{{ t().qpProjects }}</legend>
+        <div class="projects" role="group" data-testid="qp-projects" [attr.aria-label]="t().qpProjects">
           @for (p of takes(); track p.repo) {
             <bx-checkbox size="sm" [checked]="picked().has(p.repo)" (checkedChange)="pick(p.repo, $event)"
               >{{ name(p.repo) }} <span class="note">{{ t().qpNow.replace('{n}', '' + p.takes) }}</span></bx-checkbox
             >
           }
-        </fieldset>
+        </div>
       } @else {
         <p class="note" data-testid="qp-found">{{ found() }}</p>
       }
@@ -43,15 +42,10 @@ export const onlyProjects = (projects: readonly string[], repos: readonly RepoNa
     :host {
       display: contents;
     }
-    fieldset {
+    .projects {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
       gap: var(--bx-space-2);
-      min-inline-size: 0;
-      margin: 0;
-      padding: var(--bx-space-2);
-      border: var(--bx-line-width) solid var(--border);
-      border-radius: var(--bx-radius);
     }
     .note {
       margin: 0;
