@@ -52,3 +52,8 @@ Never refused in these 30 days but once, and nothing merges from a draft: a seco
 2. A job's new draft that changes `package.json`, with no package added, removed or raised, opens without a card.
 
 Until the answer stands here and in [standing decisions](standing-decisions.md), both ask. A package that is new or raised always asks.
+
+## Rejected options
+
+- **Everything that was never refused goes on alone.** Money, deleting, messages to people, new permissions and an unread merge always ask (the owner, 2026-12-30), however often the answer was yes.
+- **The reasons in the code.** Nothing would use them yet: B-651-T07 writes them on the cards from one table, and the test then reads that table.
