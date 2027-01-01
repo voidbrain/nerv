@@ -68,7 +68,7 @@ test('F-185-T11: nerv queue names the wait and the count, and resumes', () => {
   const asked: string[] = [];
   const count = (repo: string) => (asked.push(repo), { open: 12 });
   const wait = batchPrWait(b, count, 10);
-  assert.deepEqual(asked, ['alpha'], 'the repository of the first open step');
+  assert.deepEqual(asked, ['alpha', 'beta'], 'F-185-T42: it waits only when the other repository is full too');
   assert.match(
     queueBatchText(b, 1, wait),
     /Waiting: merging catches up\. alpha has 12 ready PRs \(limit 10\): the queue takes no new step and resumes at 10 or fewer\./,

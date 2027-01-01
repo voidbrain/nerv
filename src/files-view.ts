@@ -26,6 +26,10 @@ export interface FileInPlace {
   runs?: true;
   tools?: true;
 }
+/** B-655: what the base adds to a path it does not show, when Finder on this Mac can. */
+export interface FinderOffer {
+  finder?: true;
+}
 export interface FileListing {
   /** On another computer also a file's size, the day of the last change (2026-12-27), and links, which do not open. */
   entries: { name: string; kind: 'file' | 'folder' | 'link'; size?: number; day?: string }[];
