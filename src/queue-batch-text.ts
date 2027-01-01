@@ -1,4 +1,4 @@
-import { stillText } from './job-rules.ts';
+import { prWaitText, stillText } from './job-rules.ts';
 import type { PrWait } from './queues.ts';
 import { queueName } from './queue-runs.ts';
 import type { QueueAgent, QueueBatch, QueueClosing } from './queue-store.ts';
@@ -15,17 +15,19 @@ export function queueBatchText(
   const mark = { open: '[ ]', done: '[x]', skipped: '[skipped]' } as const;
   const waiting = !wait
     ? []
-    : wait.open === null
-      ? [
-          `Waiting: the open PRs of ${wait.repo} cannot be counted (${wait.why}): the queue takes no new step until they can.`,
-        ]
-      : wait.draftCap !== undefined
+    : wait.passed
+      ? [`Passed over: ${prWaitText(wait, 'en')}; steps of other repositories go first.`]
+      : wait.open === null
         ? [
-            `Waiting: ${wait.repo} has ${wait.drafts} draft PRs (cap ${wait.draftCap}): fix or close some; the queue takes no new step until fewer than ${wait.draftCap} are open${stillText(wait, 'en')}.`,
+            `Waiting: the open PRs of ${wait.repo} cannot be counted (${wait.why}): the queue takes no new step until they can.`,
           ]
-        : [
-            `Waiting: merging catches up. ${wait.repo} has ${wait.open} ready PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
-          ];
+        : wait.draftCap !== undefined
+          ? [
+              `Waiting: ${wait.repo} has ${wait.drafts} draft PRs (cap ${wait.draftCap}): fix or close some; the queue takes no new step until fewer than ${wait.draftCap} are open${stillText(wait, 'en')}.`,
+            ]
+          : [
+              `Waiting: merging catches up. ${wait.repo} has ${wait.open} ready PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
+            ];
   return [
     `${queueName(queue)}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
     // F-185-T07: the freeze's batch note and each step's brief.

@@ -61,6 +61,7 @@ import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { batchModels, coversModel, tierNote } from './step-tier.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { limitName, SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
+import { countsOf, RoomAsks } from './queue-room.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   JOBS_USED_UP,
@@ -122,7 +123,6 @@ export interface QueueSupervisorDeps {
   /** The owner's local model, for opencode-local. */
   localModel(): string | undefined;
   language(): 'en' | 'it';
-  /** The owner's note on a step (F-169-T02), as the agent is told it. */
   /** The owner's note, or how a repair stands on the card (F-185-T48). */
   note: Note;
   /** A card's decision and expiry; null when there is no such card. */
@@ -157,6 +157,8 @@ export interface QueueSupervisorDeps {
   /** B-516-T01: a repository's open PRs and claims as GitHub has them now; rejects when unread (absent: not asked). */
   taken?(repo: string): Promise<TakenSteps>;
   prLimit?: number;
+  /** F-185-T42: gives the queue's open batch steps of other repositories than these (absent: it waits). */
+  room?(queue: number, full: readonly string[]): Promise<QueueNext>;
   /** F-239-T02: how many coding jobs may run in one repository at once (absent: 1). */
   jobsPerRepo?(): number;
   /** F-256-T13: the limits of a day of the keepers' repairs (config.json). */
@@ -366,7 +368,7 @@ const WORDS = {
     skippedOnce: (step: string, note: string) =>
       `${step} was skipped${note ? ` (${note})` : ''} and nothing changed for it since: it can start again once its status, readiness, block or hours, a prerequisite or its PR changes, when you name it on the queue's run (once), or when you freeze it by hand.`,
     undoable: (step: string, need: UndoableNeed) =>
-      `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first', later: 'says in its own words that it is not to start yet, with no day and no step it waits on', model: 'needs a run with a real model a job cannot make', through: 'opens only through another record or step that is still open and not in its dependsOn' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
+      `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first', later: 'says in its own words that it is not to start yet, with no day and no step it waits on', model: 'needs a run with a real model a job cannot make', through: 'opens only through another record or step that is still open and not in its dependsOn', size: 'is planned at more than 3 h and is split into smaller steps first' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
     load: (load: string, cores: number) => `waits for this machine: its load is ${load} on ${cores} cores`,
@@ -502,7 +504,7 @@ const WORDS = {
     skippedOnce: (step: string, note: string) =>
       `${step} è stato saltato${note ? ` (${note})` : ''} e da allora non è cambiato nulla: può ripartire quando cambiano il suo stato, la prontezza, il blocco o le ore, un prerequisito o la sua PR, quando lo indichi nella corsa della coda (una volta), o quando lo congeli a mano.`,
     undoable: (step: string, need: UndoableNeed) =>
-      `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks', later: 'dice con le sue parole di non partire ancora, senza un giorno né un passo da cui dipende', model: 'richiede una corsa con un modello reale che un job non può fare', through: 'si apre solo attraverso un altro record o passo ancora aperto e non in dependsOn' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
+      `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks', later: 'dice con le sue parole di non partire ancora, senza un giorno né un passo da cui dipende', model: 'richiede una corsa con un modello reale che un job non può fare', through: 'si apre solo attraverso un altro record o passo ancora aperto e non in dependsOn', size: 'è previsto oltre 3 h e prima va diviso in passi più piccoli' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
     load: (load: string, cores: number) => `aspetta questa macchina: il carico è ${load} su ${cores} core`,
@@ -560,6 +562,7 @@ export class QueueSupervisor {
   private timer?: NodeJS.Timeout;
   /** B-440-T01: the last batch of each queue whose end has swept the repositories. */
   private readonly sweptBatch = new Map<number, number>();
+  private readonly rooms = new RoomAsks();
   /**
    * F-185-T37: a closed batch whose next freeze found nothing or failed: not asked again before `until`, unless the
    * startable steps (`graph`, null when unread) or the queue count changed since (review of #2027); Resume clears it.
@@ -1537,8 +1540,8 @@ export class QueueSupervisor {
       }
       const nodes = await graph();
       if (!nodes) return;
-      const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
-      const reasons = this.store.stuckNow(queue, nodes, now, named);
+      const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run;
+      const reasons = this.store.stuckNow(queue, nodes, now, run?.steps, run?.projects);
       if (!reasons) continue;
       const card = this.stuckCard(queue, reasons);
       this.store.markStuckSaid(queue, now);
@@ -2052,16 +2055,10 @@ export class QueueSupervisor {
       }
     }
     let running = this.beside.running(nodes);
-    const batches = new Map(this.store.batches(true));
-    batches.set(queue, candidates);
+    const batches = new Map(this.store.batches(true)).set(queue, candidates);
     // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
-    const openPrs = this.deps.openPrs
-      ? new Map(
-          [...new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))))]
-            .filter((r) => (running.get(r)?.length ?? 0) < (this.deps.jobsPerRepo?.() ?? 1))
-            .map((r) => [r, this.deps.openPrs!(r)]),
-        )
-      : undefined;
+    const free = (r: string) => (running.get(r)?.length ?? 0) < (this.deps.jobsPerRepo?.() ?? 1);
+    const openPrs = this.deps.openPrs && countsOf(candidates, this.deps.openPrs, free);
     let cards = this.jobCards(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
@@ -2122,6 +2119,8 @@ export class QueueSupervisor {
         next = pick(live);
       }
     }
+    const full = next.prWait ?? next.passed;
+    if (full) this.landOverLimit(queue, full, ctx.now);
     if (busyGithub && !next.step) {
       st.waiting = waiting;
       this.sayBusy(busyGithub, ctx.now);
@@ -2182,6 +2181,8 @@ export class QueueSupervisor {
       } else waitFor(st, this.words.failed(reply.reason), 'start-failed');
       return;
     }
+    if (next.prWait && (await this.rooms.found(queue, openPrs!, ctx.now, this.deps)))
+      return this.advance(queue, this.store.current(queue)!, g, ctx);
     // B-449-T01: the open steps that wait on a prerequisite awaiting verification, in no batch.
     const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
     const allUnverified = open.every((s) => unverified.has(s.step));
@@ -2225,7 +2226,6 @@ export class QueueSupervisor {
     if (next.prWait) {
       waits.push(prWaitText(next.prWait, this.deps.language()));
       causes.add('pr-limit');
-      this.landOverLimit(queue, next.prWait, ctx.now);
     }
     // B-516-T01: a candidate the queue did not start — an open PR from an earlier job, another agent's claim, or a step
     // no longer ready — names the reason on the River, so an idle queue shows why rather than just "idle".

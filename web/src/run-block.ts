@@ -8,6 +8,7 @@ import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { QueueHealthReading } from './queue-health.ts';
 import { QueueForm } from './queue-form.ts';
+import { onlyProjects } from './queue-projects.ts';
 
 /**
  * F-181-T17 (river v2, second pass): the Run block on top of the river's right column. Queues in parallel, the
@@ -223,6 +224,7 @@ export class RunBlock {
             spent === undefined ? cap.split(' · ')[0]! : cap.replace('{spent}', spent.toFixed(2)),
           ]),
       ...(this.work().has(a.queue) ? [this.work().get(a.queue)!] : []),
+      ...(r?.projects ? [onlyProjects(r.projects, this.store.repos(), t)] : []),
       // F-185-T26: the steps the owner named for it, run first.
       ...(r?.steps ? [t.rvRunFirst.replace('{steps}', r.steps.join(', '))] : []),
     ].join(' · ');
