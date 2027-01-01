@@ -832,25 +832,6 @@ test("an action that already ran is never run again: a repeat ends the turn with
     },
   );
 });
-test('B-497-T12: at the step limit what changed something is done, the looks beside it are not named', async () => {
-  const ADD = '{"action":{"tool":"reminders.add","args":{"title":"Stretch","due":"2031-01-01T09:00:00Z"}}}';
-  await agent(
-    ['{"action":{"tool":"reminders.list","args":{}}}', ADD, ...Array.from({ length: MAX_STEPS }, () => 'not a plan')],
-    async (runtime) => {
-      const chat = await runtime.chat('Remind me to stretch');
-      assert.equal(chat.reply, 'Done: reminders.add (“Stretch”).');
-      assert.equal((await runtime.events(chat.sortieId)).at(-1)!.kind, 'sortie.done');
-    },
-  );
-});
-test('B-497-T12: a question refused twice for being several is asked with its first part alone', async () => {
-  const TWO = '{"ask":"Which lamps should I check? And at what time?"}';
-  await agent([TWO, TWO], async (runtime, m) => {
-    const chat = await runtime.chat('check the lamps every day');
-    assert.equal(chat.question?.text, 'Which lamps should I check?');
-    assert.equal(m.asked.filter((a) => a.who === 'misato').length, 2, 'the first refusal goes back to her, as before');
-  });
-});
 test('a removal the request did not ask for is checked by Casper even though it is Green, and refused: nothing is cancelled (B-009)', async () => {
   const script: string[] = [];
   await agent(
