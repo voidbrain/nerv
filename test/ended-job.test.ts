@@ -94,7 +94,9 @@ function setup(
   const cards = new Map<string, StartBatchCard>();
   const steps = options.steps ?? [S1];
   const first = steps[0]!;
+  let clock: Date | undefined;
   const supervisor = new QueueSupervisor({
+    now: () => clock ?? new Date(),
     db: store.db,
     settings: () => ({ queues: 1 }),
     nodes: async () => steps.map((id) => node(id, options.status)),
@@ -135,7 +137,11 @@ function setup(
     queues,
     starts,
     notes,
-    tick: () => supervisor.tick(),
+    /** One pass; `now`: what the supervisor's clock says from here on. */
+    tick: (now?: Date) => {
+      if (now) clock = now;
+      return supervisor.tick();
+    },
     status: () => supervisor.status().find((s) => s.queue === 1)!,
     step: () => queues.current(1, 1)!.steps.find((s) => s.step === first)!,
     finish: () => finish(),
@@ -315,4 +321,42 @@ describe('B-640-T01 a job that ended with its step still open', () => {
       assert.match(notes[0]!, said);
       assert.doesNotMatch(notes[0]!, NOT_YOURS);
     });
+
+  // Review of #3417: nobody is started for such a step, so the queue lets it go and never stands on it.
+  const LATER = () => new Date(Date.now() + 11 * 60_000);
+  for (const [language, said] of [
+    ['en', /NERV leaves the step out.*it comes back when its record or its pull request changes/],
+    ['it', /NERV lascia fuori il passo.*torna quando cambia il suo record o la sua pull request/],
+  ] as const)
+    it(`lets a step go whose job reported nothing and opened no pull request, and goes on, in ${language}`, async () => {
+      const h = setup('I looked at it.', { steps: [S1, S2], language });
+      const job = await h.firstJob();
+      await h.tick(LATER());
+      const { state, note } = h.step();
+      assert.equal(state, 'skipped');
+      assert.match(note!, said);
+      assert.ok(note!.includes(`coding/${job}`), note!);
+      assert.doesNotMatch(note!, NOT_YOURS);
+      assert.deepEqual(h.starts, [S1, S2], 'the next step starts');
+      h.finish();
+    });
+
+  it('starts such a step again once it is opened again', async () => {
+    const h = setup('I looked at it.');
+    await h.firstJob();
+    await h.tick(LATER());
+    assert.equal(h.step().state, 'skipped');
+    h.queues.progress(1, S1, { state: 'open' }, LATER());
+    await h.tick(LATER());
+    assert.deepEqual(h.starts, [S1, S1]);
+    h.finish();
+  });
+
+  it('keeps an implemented step for its look, however late', async () => {
+    const h = setup('I looked at it.', { status: 'implemented' });
+    await h.firstJob();
+    await h.tick(LATER());
+    assert.equal(h.step().state, 'open');
+    assert.deepEqual(h.status().causes, ['look']);
+  });
 });
