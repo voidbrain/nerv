@@ -1,0 +1,54 @@
+# Why a card asks
+
+Status: **the list is complete, its last part waits for the owner's answer**, 2027-01-01 (B-651-T05). The owner, 2026-12-30: "not sure should be asking most of times". Every action that can stop for an approval card stands here with its reason. `test/card-reasons.test.ts` reads this page and refuses an action without one.
+
+## The reasons
+
+- **Messages to people**: somebody else reads it, and it cannot be taken back.
+- **New permissions**: it changes who or what may act, or brings code from outside.
+- **A merge**: it changes what every project runs. NERV's own lander merges without a card what a second model approved; these are the owner's own presses.
+- **Moves something real**: a printer, a page or a desktop acts at once.
+- **Memory**: what NERV keeps about the owner is only what the owner agreed to.
+- **The owner's own press**: the card says what a press or a request in chat will do before it happens. A queue that the owner saved does it without a card.
+- **Public at once**: it appears on GitHub before the owner saw it.
+- **Another base**: that base holds its own rules; this card is its only question.
+
+## The actions
+
+Cards pressed or refused by hand, or left until they ran out, from 2 December 2026 to 1 January 2027. What went on alone under a standing approval is not counted. No number: none in that time.
+
+| Action | Why it asks | Asked | No | Ran out | Last |
+|---|---|---|---|---|---|
+| `coding.push_pr` | Public at once | 159 | 1 | 8 | 2027-01-01 |
+| `coding.start_job` | The owner's own press | 86 | 0 | 0 | 2026-12-14 |
+| `queue.start_batch` | The owner's own press | 36 | 0 | 2 | 2026-12-17 |
+| `kaji.run` | Another base | 15 | 0 | 0 | 2026-12-28 |
+| `coding.install_package` | New permissions | 12 | 0 | 0 | 2026-12-30 |
+| `memory.remember` | Memory | 8 | 0 | 3 | 2026-12-28 |
+| `coding.stop_job` | The owner's own press | 2 | 0 | 0 | 2026-12-18 |
+| `pilots.create` | New permissions | 1 | 0 | 0 | 2026-12-02 |
+| `coding.followup_job` | The owner's own press | | | | |
+| `queue.set`, `queue.change`, `queue.go_on`, `lane.approve`, `policy.lower_sync`, `pilots.promote`, `pilots.split`, `pilots.merge`, `pilots.tools` | New permissions | | | | |
+| `memory.edit`, `memory.forget_episode`, `memory.restore_episode`, `docs.save`, `docs.edit` | Memory | | | | |
+| `gmail.send`, `gmail.draft` | Messages to people | | | | |
+| `coding.approve_pr`, `github.land_pr`, `github.train_add` | A merge | | | | |
+| `printer.start`, `printer.pause`, `printer.resume`, `bambu.handoff`, `browser.click`, `desktop.record`, `desktop.replay` | Moves something real | | | | |
+| `solution.reorder_pr`, `solution.positions_pr`, `solution.area_edit_pr`, `solution.notes_pr`, `solution.runner_pr`, `solution.new_record_pr`, `github.update_branch`, `github.rerun_failed` | Public at once | | | | |
+
+Two more asked in that time and are not in the table: an older card that allowed a queue to go on (27, all yes, the last on 2026-12-23; the saved queue replaced it), and a print request (3, all yes), which asks only when it comes from something read outside NERV.
+
+An action that asks nothing by itself also gets a card when the request holds text from outside (a mail, a page), when it repeats one that failed, or after too many refusals.
+
+## What the numbers say
+
+- The starts stopped asking by themselves: since the owner's saved queues start their own batches, none was asked for after 17 December.
+- Opening a job's pull request is what is left: 104 cards from 25 December. Since the owner's yes of 30 December a draft that changes only files the harness lists needs none. What still asks changes `.harness.json` or a package file.
+
+## Put to the owner, as one list
+
+Never refused in these 30 days but once, and nothing merges from a draft: a second model must approve it and all checks pass.
+
+1. A job's new draft that changes `.harness.json` opens without a card.
+2. A job's new draft that changes `package.json`, with no package added, removed or raised, opens without a card.
+
+Until the answer stands here and in [standing decisions](standing-decisions.md), both ask. A package that is new or raised always asks.
