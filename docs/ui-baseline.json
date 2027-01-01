@@ -444,13 +444,22 @@
       "copy": 1,
       "look": 1
     },
+    "web/src/summary-cards.css": {
+      "look": 5
+    },
     "web/src/summary-panel.ts": {
-      "article": 2,
-      "button": 24,
-      "copy": 10,
-      "look": 24,
+      "article": 1,
+      "button": 20,
+      "copy": 9,
+      "look": 17,
       "nav": 1,
       "tokens": 3
+    },
+    "web/src/summary-projects.ts": {
+      "article": 1,
+      "button": 4,
+      "copy": 1,
+      "look": 2
     },
     "web/src/terminal-closing.ts": {
       "copy": 1
