@@ -83,3 +83,13 @@ test('F-256-T44: only the last runs are listed, and a run that still runs is not
   assert.equal(runs.length, 5);
   assert.equal(runs[0]!.at, '2026-12-28T10:00:00.000Z');
 });
+
+test('F-256-T44: an Eva job that was cut off, also once the owner released it, never ran to its end', () => {
+  for (const state of ['uncertain', 'reconciled']) {
+    const db = base();
+    db.exec(`INSERT INTO eva_jobs VALUES('e1','${state}','2026-12-30T11:00:00.000Z',NULL)`);
+    const [run] = readRoleRuns(db, 'eva-jobs');
+    assert.equal(run!.result, 'stopped', state);
+    assert.doesNotMatch(run!.text, /ran to its end/, state);
+  }
+});

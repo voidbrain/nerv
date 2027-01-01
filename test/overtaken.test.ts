@@ -104,3 +104,8 @@ test('a pair already judged is not read again until one of the two changes', () 
   const again = findOvertaken({ steps: [OLD, reworded, ...OTHERS], changed: ['F-002-T01'], judged });
   assert.ok(again.some((c) => c.kind === 'near'));
 });
+
+test('a pin whose step is built and waits for its check is not a dead pin', () => {
+  const built = { ...OLD, status: 'implemented' };
+  assert.deepEqual(findOvertaken({ steps: [built, ...OTHERS], changed: [], pins: ['F-001-T01'] }), []);
+});

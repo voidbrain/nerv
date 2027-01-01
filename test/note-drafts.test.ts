@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { countOpenPrs } from '../src/open-prs.ts';
 import { prWaitText } from '../src/job-rules.ts';
-import { NOTE_PR_CAP, prWait } from '../src/queues.ts';
+import { DRAFT_PR_CAP, DRAFTS_IN_ALL, NOTE_PR_CAP, prWait, type OpenPrCount } from '../src/queues.ts';
 
 // F-185-T54: a draft that changes only records (docs/work) is a note: it never fills the limit of drafts, and has a
 // limit of its own. The files it changes decide, not the words of its step.
@@ -60,4 +60,14 @@ test('note drafts have a limit of their own', () => {
   assert.equal(wait?.drafts, NOTE_PR_CAP);
   assert.equal(wait?.draftCap, NOTE_PR_CAP);
   assert.equal(prWait('nerv', count(notes(many.slice(1)))), null);
+});
+
+test('note drafts count in the limit of all drafts: each kind under its own limit can still be too many together', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  const c = count([...notes(many(NOTE_PR_CAP - 1)), ...code(many(DRAFT_PR_CAP - 1).map((n) => 100 + n))]);
+  assert.equal(prWait('nerv', c), null, '28 of 30');
+  const still = [1, 2].map((n) => ({ pr: 200 + n, who: 'owner' as const }));
+  const wait = prWait('nerv', { ...c, still } as OpenPrCount);
+  assert.equal(wait?.drafts, DRAFTS_IN_ALL);
+  assert.equal(wait?.draftCap, DRAFTS_IN_ALL);
 });
