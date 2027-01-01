@@ -1953,7 +1953,7 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
     });
 
   /** Queue 1 on claude, stopped by its limit: the card that offers codex waits (F-221-T02). */
-  const offered = async () => {
+  const offered = async (until?: QueueRun['until']) => {
     const now = new Date().toISOString();
     const reset = new Date(Date.now() + 3 * 3_600_000).toISOString();
     const snap = (provider: string, usedPercent: number): AllowanceSnapshot => ({
@@ -1964,7 +1964,7 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
     const h = setup({ allowances: [snap('claude', 100), snap('codex', 20)] });
     // F-268-T07: past 90% the first job starts on the owner's Go on anyway.
     h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
-    saves(h, 1, [run('claude')]);
+    saves(h, 1, [run('claude', until ? { until } : {})]);
     h.queues.freeze(1, [A1, A2, A3]);
     const release = h.hold();
     await h.supervisor.tick();
@@ -1999,6 +1999,80 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
     await passes(h);
     assert.ok(runners(h).length > before.length, 'the queue goes on');
     assert.deepEqual([...new Set(runners(h).slice(before.length))], ['claude']);
+  });
+
+  // F-268-T14 (owner, 2026-12-24): a limit of N jobs is N in all, whichever agent did them.
+  describe("F-268-T14 a switched batch counts towards the queue's job limit", () => {
+    const limit = { steps: 2 } as const;
+    const steps = (h: ReturnType<typeof setup>) => [...new Set(h.queues.grants.jobs(1, 1).map((j) => j.step))];
+    /** Claude tried the first step, codex did it and the second: the limit is used up. */
+    const usedUp = async () => {
+      const { h, card } = await offered(limit);
+      h.store.decide(card, 'approve', 'telegram');
+      await passes(h);
+      return { h, card };
+    };
+
+    it('it stops at the limit, says why and asks nothing', async () => {
+      const { h } = await usedUp();
+      assert.deepEqual(steps(h), [A1, A2]);
+      assert.deepEqual(runners(h), ['claude', 'codex', 'codex']);
+      assert.deepEqual(ownCard(h), []);
+      const st = h.supervisor.status()[0]!;
+      assert.match(st.wait ?? '', /its jobs are used up/);
+      assert.deepEqual(st.causes, ['approval-limit']);
+    });
+
+    it('its last job goes on and hands in its work', async () => {
+      const { h, card } = await offered(limit);
+      h.store.decide(card, 'approve', 'telegram');
+      await h.supervisor.tick();
+      await h.settled();
+      const release = h.hold();
+      const before = h.agents.length;
+      await h.supervisor.tick();
+      await h.started(before + 1);
+      await h.supervisor.tick();
+      assert.equal(h.queues.grants.jobs(1, 1).at(-1)!.state, 'running');
+      release();
+      await h.settled();
+      const job = h.queues.grants.jobs(1, 1).at(-1)!;
+      assert.deepEqual([job.step, job.runner, job.state], [A2, 'codex', 'ended']);
+      const push = h.of('coding.push_pr').find((r) => r.args.branch === `coding/${job.jobId}`);
+      assert.equal(push?.decision, null, 'its PR asks, as before');
+    });
+
+    it('a start past the limit is refused, also on the approved card', async () => {
+      const { h, card } = await offered(limit);
+      h.store.decide(card, 'approve', 'telegram');
+      for (let i = 0; i < 2; i++) {
+        await h.supervisor.tick();
+        await h.settled();
+      }
+      assert.deepEqual(steps(h), [A1, A2]);
+      assert.throws(
+        () => h.store.queueStartStep({ queue: 1, batch: 1, step: A3, approval: card }),
+        /has started its 2 steps: nothing starts/,
+      );
+    });
+
+    it('a Save counts anew', async () => {
+      const { h } = await usedUp();
+      const before = runners(h).length;
+      saves(h, 1, [run('codex', { until: limit })]);
+      await passes(h);
+      assert.deepEqual(runners(h).slice(before), ['codex']);
+      assert.deepEqual(steps(h), [A1, A2, A3]);
+    });
+
+    it('a later queue on opencode-local is not stopped by it', async () => {
+      const { h } = await usedUp();
+      saves(h, 1, [run('opencode-local', { until: limit })]);
+      await passes(h);
+      h.store.decide(ownCard(h)[0]!.approvalId, 'approve', 'telegram');
+      await passes(h);
+      assert.equal(runners(h).at(-1), 'opencode-local');
+    });
   });
 
   it('a Save during the last job of a limited run approves the next ones, once', async () => {
