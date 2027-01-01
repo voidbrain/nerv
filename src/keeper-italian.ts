@@ -57,7 +57,8 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
     'The limit of {0} is at {1} of {2}. When it is reached, {3}.',
     'Il limite di {0} è a {1} su {2}. Quando è raggiunto, {3}.',
   ],
-  ['open pull requests that are ready', 'pull request aperte e pronte'],
+  ['ready pull requests that a landing can take', 'pull request pronte che si possono integrare'],
+  ['open pull requests in all', 'pull request aperte in tutto'],
   ['drafts that can still move', 'bozze che possono ancora andare avanti'],
   ['drafts in all', 'bozze in tutto'],
   [
