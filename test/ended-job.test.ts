@@ -233,7 +233,7 @@ describe('B-640-T01 a job that ended with its step still open', () => {
     await h.tick();
     assert.equal(h.packageCard(), undefined, 'the owner is asked nothing');
     assert.equal(h.step().state, 'skipped');
-    assert.match(h.step().note!, /Dependabot has it in #12/);
+    assert.match(h.step().note!, /Dependabot has it: tiny-date in #12/);
     prs = [];
     await s.tick('2030-03-10T01:20:00Z');
     assert.deepEqual([repairs.repairs()[0]!.state, repairs.repairs()[0]!.misses], ['open', 0]);
