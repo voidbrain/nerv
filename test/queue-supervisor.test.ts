@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { EvaJobs } from '../src/eva-jobs.ts';
-import type { WorkGraphNode } from '../src/live-index.ts';
+import { agentCanStart, type WorkGraphNode } from '../src/live-index.ts';
+import { freezeBatch, nextInQueue } from '../src/queues.ts';
 import { runnersWithRoom } from '../src/queue-health.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { agentAlive } from '../src/agent-process.ts';
@@ -169,6 +170,27 @@ function harness(
     status: (q: number) => supervisor.status().find((s) => s.queue === q)!,
   };
 }
+
+describe('F-185-T69 a step for a session is left out of a queue', () => {
+  const forSession = node(A1, { worker: 'session', agentReady: true });
+  const forQueue = node(A2, { agentReady: true });
+
+  it('a batch takes the step for a queue and never freezes the step for a session', () => {
+    assert.deepEqual(freezeBatch([forSession, forQueue], { taken: new Set() }), [A2]);
+  });
+
+  it('a frozen step for a session is never the next one; a step without the field starts as before', () => {
+    const next = nextInQueue(1, [forSession, forQueue], { batches: new Map([[1, [A1, A2]]]) });
+    assert.equal(next.step, A2);
+    assert.deepEqual(next.skipped, [{ step: A1, kind: 'not-ready' }]);
+    assert.equal(nextInQueue(1, [forQueue], { batches: new Map([[1, [A2]]]) }).step, A2);
+  });
+
+  it('the step is not ready whatever the index says of it', () => {
+    assert.equal(agentCanStart(forSession), false);
+    assert.equal(agentCanStart(forQueue), true);
+  });
+});
 
 describe('F-185-T04 QueueSupervisor: cards', () => {
   it('count 2 with two ready batches gives two cards, one per queue, each listing its steps, runner and prompt', async () => {
