@@ -342,14 +342,16 @@ describe('B-640-T01 a job that ended with its step still open', () => {
     });
 
   it('starts such a step again once it is opened again', async () => {
-    const h = setup('I looked at it.');
+    // Two steps: a batch whose only step is let go has ended.
+    const h = setup('I looked at it.', { steps: [S1, S2] });
     await h.firstJob();
     await h.tick(LATER());
     assert.equal(h.step().state, 'skipped');
     h.queues.progress(1, S1, { state: 'open' }, LATER());
-    await h.tick(LATER());
-    assert.deepEqual(h.starts, [S1, S1]);
     h.finish();
+    await h.jobs.settled(h.queues.grants.jobs(1, 1).find((j) => j.step === S2)!.jobId);
+    await h.tick(LATER());
+    assert.deepEqual(h.starts, [S1, S2, S1]);
   });
 
   it('keeps an implemented step for its look, however late', async () => {

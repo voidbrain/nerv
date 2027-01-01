@@ -11,7 +11,6 @@ import type { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, liveClaim, type WorkGraphNode } from './live-index.ts';
-import { toVerify } from './step-state.ts';
 import type { QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
 import { recordQueueState } from './work-lanes.ts';
 import {
@@ -82,7 +81,8 @@ import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
-import { justEnded, endedJob, endedWords, unsettled, type EndedWait } from './ended-job.ts';
+import { endedJob, endedWords, justEnded, lateEnd, livePr, toLeave, unsettled, type EndedWait } from './ended-job.ts';
+import { toVerify } from './step-state.ts';
 import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
@@ -1908,17 +1908,16 @@ export class QueueSupervisor {
         continue;
       }
       // F-164-T93: a job the queue's Stop stopped: its step went back to Ready and starts again in a fresh session.
-      if (reopened || (last?.state === 'failed' && last.stopped && last.cause === 'cancelled')) {
+      const late = last && lateEnd(last, s.updated, ctx.now);
+      if (reopened || late === 'again' || (last?.state === 'failed' && last.stopped && last.cause === 'cancelled')) {
         retry.add(s.step);
         tried.delete(s.step);
         continue;
       }
-      // A stop by the owner is never retried. A job whose own session goes on after its limit is waited for until the
-      // reset; then the step starts as any other, under all that holds a start, and goes on in that session (B-614).
+      // A stop by the owner is never retried. A job that goes on after its limit is waited for, then goes on (B-614).
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
       if (last?.state === 'ended' && (last.notified === null || justEnded(last.ended, ctx.now))) {
-        // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
-        // with one line saying so. Only the job's branch counts: a reopened step's older merged PR never does.
+        // B-441-T11: an open or merged PR of the job's own branch marks it done; a reopened step's older PR never does.
         const nodes = await ctx.graph();
         const node = nodes?.find((n) => n.id === s.step);
         let own: readonly number[] = [];
@@ -1929,12 +1928,8 @@ export class QueueSupervisor {
           continue;
         }
         const first = this.store.grants.markNotified(last.jobId, ctx.now);
-        // The index may not know a new PR yet; what it does know (closed since, merged since) counts.
-        const known = new Map(node?.prs?.map((p) => [p.number, p.state]));
-        const live = own.filter((n) => ['open', 'merged'].includes(known.get(n) ?? 'open'));
-        const pr = live.find((n) => known.get(n) === 'merged') ?? live[0];
+        const pr = livePr(own, node?.prs);
         if (pr) {
-          // The line is the step's note, which the batch text shows, and the message.
           const line = this.words.fromPr(queueName(queue), s.step, pr);
           this.store.progress(queue, s.step, { state: 'done', pr, note: line }, ctx.now, nodes ?? undefined);
           this.say(line, 'debug', () => {});
@@ -1944,6 +1939,12 @@ export class QueueSupervisor {
             'info',
             () => this.store.current(queue)?.steps.some((e) => e.step === s.step && e.state === 'open') ?? false,
           );
+      }
+      const graph = late ? await ctx.graph() : null;
+      if (graph && toLeave(s.step, graph)) {
+        this.store.progress(queue, s.step, { state: 'skipped', note: this.words.letGo(last!.jobId) }, ctx.now, graph);
+        left = true;
+        continue;
       }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
