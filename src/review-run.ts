@@ -87,6 +87,9 @@ export interface LaidOut {
   removed: string[];
 }
 
+/** Why a reading had no difference to read: a second reading then goes on whole. */
+export const NOTHING_CHANGED = 'it changes nothing';
+
 /**
  * The PR's files at its head in `folder/files` and its diff in `folder/change.diff`; no Git folder, link or hook goes
  * along. Git leaves a file out of a diff when it holds a NUL or an attribute says so: text is put back, and what is no
@@ -129,7 +132,7 @@ export async function layOut(
     });
   const owned = (task.only ?? []).map((p) => `:(literal)${p}`);
   let diff = await diffOf('-M', task.from, task.head, '--', ...owned);
-  if (!diff.trim()) throw new NoVerdict('it changes nothing', 0, [], true);
+  if (!diff.trim()) throw new NoVerdict(NOTHING_CHANGED, 0, [], true);
   /** A file at a commit; null when it is not there. */
   const blob = async (sha: string, path: string): Promise<Buffer | null> => {
     if (!(await git(['ls-tree', '--name-only', '-z', sha, '--', `:(literal)${path}`]))) return null;

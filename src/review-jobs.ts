@@ -35,7 +35,7 @@ import {
   type ReviewPr,
 } from './review-reads.ts';
 import { partsOf, readInParts, short } from './review-parts.ts';
-import { NoVerdict, type ReviewTask } from './review-run.ts';
+import { NOTHING_CHANGED, NoVerdict, type ReviewTask } from './review-run.ts';
 import {
   budgetNotice,
   largeNotice,
@@ -534,7 +534,17 @@ export class ReviewJobs {
       const moved = pr && since && (await filesBetween(this.deps.gh, row.repo, since.head, row.head).catch(() => null));
       const files = pr && !since ? [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort() : [];
       const parts = since ? null : partsOf(files);
-      const v = await readInParts(this.deps.read, this.share(), path, task, moved || files, parts, {
+      // A commit that changes nothing since the first reading has no difference to read: it is read whole, not failed.
+      const read: ReviewJobsDeps['read'] = async (p, t, opts) => {
+        try {
+          return await this.deps.read(p, t, opts);
+        } catch (e) {
+          if (!(t.since && e instanceof NoVerdict && e.message === NOTHING_CHANGED)) throw e;
+          const { since: _dropped, ...whole } = t;
+          return this.deps.read(p, { ...whole, from }, opts);
+        }
+      };
+      const v = await readInParts(read, this.share(), path, task, moved || files, parts, {
         signal,
         limitMs,
         total: { most: this.deps.totalTokens ?? REVIEW_TOTAL_TOKENS, used: reviews.usedSinceAsked(row.id) },
