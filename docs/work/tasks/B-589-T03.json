@@ -4,14 +4,15 @@
   "parent": "B-589",
   "title": "Decide and build: NERV starts again after a crash while an update is held",
   "goal": "A crash during or after an uncertain verify does not leave a healthy new version stopped",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Waits for the coordinator's word before any code (2026-12-23)",
     "Finding: assertServiceStartup in src/node-lifecycle-execution.ts lets the managed service start only while the held operation is running and its last step is start:started. Once verify has started, or the update ended uncertain, a crash or a restart of the Mac leaves NERV stopped until someone releases the operation by hand",
     "The step first writes down which starts would be allowed (same commit, definition, profile and schema as the verified candidate) and which stay refused, and why this cannot start a half-installed version; then a failing test, then the change, then a security review in a fresh context",
     "2026-12-31, The owner answered \"yes, only in those two cases\": the version just checked, or the old one when nothing was changed yet; the allowed and the refused starts stand in docs/decisions/node-lifecycle.md",
     "2027-01-01, Test: test/start-after-a-crash.test.ts, test/start-after-a-crash-notice.test.ts (both run in CI)",
-    "2027-01-01, planned again: the code and its tests are on main and ran in CI, but the security review in a fresh context that this step asks for is not recorded. Left: that review, by somebody who did not build it, and the look at the next real update on the owner's Mac"
+    "2027-01-01, planned again: the code and its tests are on main and ran in CI, but the security review in a fresh context that this step asks for is not recorded. Left: that review, by somebody who did not build it, and the look at the next real update on the owner's Mac",
+    "2027-01-01, security review in a fresh context done by a job that did not build it (note under B-589): no way found to start a half-installed version. The owner's look at the next real update on their Mac closes it."
   ],
   "dependsOn": [
     "B-589-T01"
@@ -50,10 +51,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Built on main (#3318). 2027-01-01: what is left is the security review in a fresh context and the look at the next real update. Not a measurement.",
+    "estimate": "0 h agent",
+    "basis": "Built on main (#3318); reviewed 2027-01-01. What is left is the owner's look at the next real update. Not a measurement.",
     "reviewed": "2027-01-01",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -68,6 +69,10 @@
     {
       "pr": 3349,
       "note": "its check on main, taken in by #3250"
+    },
+    {
+      "pr": 3412,
+      "note": "opened by NERV from coding/b-589-t03-d62dc53d"
     }
   ],
   "areas": [
