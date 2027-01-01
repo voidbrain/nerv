@@ -6,14 +6,21 @@ import type { BatchBudget, PrWait } from './queues.ts';
 export function prWaitText(
   w: PrWait,
   name: string,
-  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
+  words: Record<
+    'rvPrWait' | 'rvPrWaitUnknown' | 'rvPrWaitDrafts' | 'rvPrOver' | 'rvPrOverUnknown' | 'rvPrOverDrafts',
+    string
+  >,
   language: 'en' | 'it' = 'en',
 ): string {
-  if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
-  const [text, n, limit] =
-    w.draftCap !== undefined ? [words.rvPrWaitDrafts, w.drafts ?? 0, w.draftCap] : [words.rvPrWait, w.open, w.limit];
+  // F-185-T42: a full repository the queue passes over. Nothing here says that the queue waits: it may be at work.
+  const [ready, drafts, unknown] = w.passed
+    ? [words.rvPrOver, words.rvPrOverDrafts, words.rvPrOverUnknown]
+    : [words.rvPrWait, words.rvPrWaitDrafts, words.rvPrWaitUnknown];
+  if (w.open === null) return unknown.replace('{repo}', name).replace('{why}', w.why ?? '');
+  const [text, n, limit] = w.draftCap !== undefined ? [drafts, w.drafts ?? 0, w.draftCap] : [ready, w.open, w.limit];
   const said = text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));
-  return said + stillText(w, language);
+  const still = stillText(w, language);
+  return said.includes('{still}') ? said.replace('{still}', still) : said + still;
 }
 
 /** F-185-T17: the budget and its basis in the page's words, the queue by `name`. */

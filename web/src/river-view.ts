@@ -1911,7 +1911,7 @@ export class RiverView {
       // B-435-T02: a store batch with open work and no job on it says why it waits.
       const reason = waitReason(b, this.runs().has(b.id), {
         paused: this.store.controls().some((c) => c.queue === b.queue && c.control === 'paused'),
-        prWait: this.prWaits().has(b.queue),
+        prWait: this.prWaits().get(b.queue)?.passed === undefined && this.prWaits().has(b.queue),
       });
       // B-441-T06: the supervisor's own wait and what NERV does about it, in place of the River's guesses.
       const health = this.health().get(b.queue);
@@ -2238,7 +2238,7 @@ export class RiverView {
       this.queueState(b.queue, count) ??
       (paused ? this.t().rvQueuePaused : null) ??
       (health ? queueHealthWait(health) : null) ??
-      (wait ? this.prWaitWords(wait) : null);
+      (wait && !wait.passed ? this.prWaitWords(wait) : null);
     const time = start === null ? null : this.eta(start);
     return { startReason: startReason(this.label(before), { hold, time }, this.t()) };
   }

@@ -1,11 +1,14 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
-import { DEFAULT_JOBS_PER_REPO, type JobWait, type StillDraft } from './job-rules.ts';
+import { DEFAULT_JOBS_PER_REPO, type JobWait } from './job-rules.ts';
+import { OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './open-pr-limit.ts';
 import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 import { batchTier, type StepTier } from './step-tier.ts';
+
+export * from './open-pr-limit.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
 export const BATCH_SIZE = 10;
@@ -20,57 +23,6 @@ export interface QueueWait {
   step: string;
   on: string;
   queue: number | 'parked' | 'verification';
-}
-
-/** F-185-T11: a queue takes no new step while the step's repository has more than this many open PRs (a setting). */
-export const OPEN_PR_LIMIT = 10;
-
-/** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
-export const DRAFT_PR_CAP = 10;
-/** F-185-T48: the drafts of a repository in all, those that cannot move too: jobs that all end red do not go on for ever. */
-export const DRAFTS_IN_ALL = 30;
-
-/**
- * A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts that still move (none when absent),
- * `still` names the other drafts; or why it cannot be read.
- */
-export type OpenPrCount = { open: number; drafts?: number; still?: StillDraft[] } | { open: null; why: string };
-
-/**
- * F-185-T11: the queue waits for merging to catch up (`open` ready PRs above `limit`), for a count it cannot read, or
- * (F-185-T41) for the draft cap (`drafts` at `draftCap` or more).
- */
-export interface PrWait {
-  repo: string;
-  open: number | null;
-  limit: number;
-  why?: string;
-  drafts?: number;
-  draftCap?: number;
-  /** The drafts that cannot move: `drafts` leaves them out, or counts them too (`all`). */
-  still?: StillDraft[];
-  all?: true;
-}
-
-/** F-256-T78: under half of each limit of drafts; a count that is not known is not few. */
-export const fewDrafts = (count: OpenPrCount | undefined): boolean =>
-  count !== undefined &&
-  count.open !== null &&
-  (count.drafts ?? 0) < DRAFT_PR_CAP / 2 &&
-  (count.drafts ?? 0) + (count.still?.length ?? 0) < DRAFTS_IN_ALL / 2;
-
-/** The wait the count asks for, or null when the queue may take the step. */
-export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
-  if (count.open === null) return { repo, open: null, limit, why: count.why };
-  if (count.open > limit) return { repo, open: count.open, limit };
-  const drafts = count.drafts ?? 0;
-  const all = drafts + (count.still?.length ?? 0);
-  if (drafts < DRAFT_PR_CAP)
-    return all < DRAFTS_IN_ALL
-      ? null
-      : { repo, open: count.open, limit, drafts: all, draftCap: DRAFTS_IN_ALL, still: count.still, all: true };
-  const still = count.still ? { still: count.still } : {};
-  return { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP, ...still };
 }
 
 /**
@@ -98,8 +50,10 @@ export interface NextInQueue {
   waiting: QueueWait[];
   /** Every step of the batch is done: the next batch can be frozen. */
   done: boolean;
-  /** F-185-T11: the step's repository has too many open PRs, or their count cannot be read: the queue takes nothing. */
+  /** F-185-T11: each step it could take is in a repository with too many open PRs, or uncounted ones: the first of them. */
   prWait?: PrWait;
+  /** F-185-T42: the first full repository it passed over to reach `step`. */
+  passed?: PrWait;
   /** B-516-T01: the batch steps it did not start although it was their turn, each with why. */
   skipped: QueueSkip[];
 }
@@ -435,6 +389,8 @@ export function nextInQueue(
   const batch = batches.get(queue) ?? [];
   const waiting: QueueWait[] = [];
   const skipped: QueueSkip[] = [];
+  // F-185-T42: a full repository's step keeps its place, and the queue looks for one of another repository.
+  let full: PrWait | null = null;
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
@@ -481,10 +437,13 @@ export function nextInQueue(
       }
     }
     const prs = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
-    if (prs) return { step: null, waiting, done: false, prWait: prs, skipped };
-    return { step: id, waiting, done: false, skipped };
+    if (prs) {
+      full ??= prs;
+      continue;
+    }
+    return { step: id, waiting, done: false, ...(full ? { passed: full } : {}), skipped };
   }
-  return { step: null, waiting, done: open.length === 0, skipped };
+  return { step: null, waiting, done: open.length === 0, ...(full ? { prWait: full } : {}), skipped };
 }
 
 /** F-164-T63: why Generate queue N took a step, or skipped one in its way. */

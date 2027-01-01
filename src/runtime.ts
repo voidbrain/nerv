@@ -209,13 +209,13 @@ import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
   QueueStore,
-  batchPrWait,
   type PastQueueBatch,
   type QueueBatch,
   type QueueControlRow,
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
+import { prRoom } from './queue-room.ts';
 import { OutsideAgents } from './outside-agents.ts';
 import { prWatchOf } from './pr-wait.ts';
 import { mayMergeOf } from './review-gate.ts';
@@ -2251,31 +2251,30 @@ export class Runtime implements StoreApi {
     return this.queues().past();
   }
   private openPrCounts?: OpenPrCounts;
-  /**
-   * F-185-T12: the open PR wait before a batch's next step, from the last count (refreshed in the background, so the
-   * river's read never waits on gh); null while nothing waits or before the first count.
-   */
-  queuePrWait(b: QueueBatch): PrWait | null {
-    const limit = this.home ? readConfig(this.home).queueOpenPrLimit : undefined;
-    return batchPrWait(b, (repo) => this.openPrs(repo) ?? { open: 0 }, limit);
-  }
-  /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
-  queueNext(queue: number): Promise<QueueNext> {
+  private prRoom = prRoom(this.openPrs, () => this.settings().queueOpenPrLimit);
+  /** F-185-T12: the open PR wait before a batch's next step, from the last count: this read never waits on gh. */
+  queuePrWait = (b: QueueBatch): PrWait | null => this.prRoom.wait(b);
+  /** F-185-T14: the queue's next batch, once its batch is closed; `room`: F-185-T42, more steps for an open one. */
+  queueNext(queue: number, room?: readonly string[]): Promise<QueueNext> {
     const q = this.queues();
     // F-185-T26: the steps the owner named on the queue's + Queue run go first.
     const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
     // F-252-T01: a verify queue freezes only implemented steps whose work merged.
     return readQueueNext(
-      { home: this.home, toolsProcess: () => this.toolsProcess(), first: () => this.repairs().first() },
+      {
+        home: this.home,
+        toolsProcess: () => this.toolsProcess(),
+        first: () => this.repairs().first(),
+        full: this.prRoom.full,
+        room,
+      },
       q,
       queue,
       run?.steps ?? [],
       run?.verify === true,
-      () => {
-        const now = new Date();
-        const config = this.home ? readConfig(this.home) : undefined;
-        const runner = config?.queueRunner ?? DEFAULT_QUEUE_RUNNER;
-        const terms = queueTerms(this.forecastSettings().get(), queue, now, runner, config?.models?.local?.model);
+      (now = new Date()) => {
+        const { queueRunner = DEFAULT_QUEUE_RUNNER, models } = this.settings();
+        const terms = queueTerms(this.forecastSettings().get(), queue, now, queueRunner, models?.local?.model);
         return jobsLeft(terms, q.grants, queue, now);
       },
       () => new Lanes(this.laneDb()).held(),
@@ -2340,6 +2339,7 @@ export class Runtime implements StoreApi {
       ...sweepReads(this.startedAt, () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings())),
       ...verifyWiring(() => this.landingDb()),
       next: (queue) => this.queueNext(queue),
+      room: (queue, full) => this.queueNext(queue, full),
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       // B-441-T12: over the open-PR limit, the lander lands the green PRs. B-540: gh may take 30 s for each read.
