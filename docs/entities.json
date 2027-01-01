@@ -4786,6 +4786,16 @@
       "name": "OpenPrCounts",
       "file": "src/open-prs.ts",
       "reason": "F-185-T12, T48: the kept count of a project's open pull requests; the runtime holds it and src/still-drafts.ts makes it, one thing used in one way"
+    },
+    {
+      "name": "PrWait",
+      "file": "src/open-pr-limit.ts",
+      "reason": "F-185-T11, T42: why a queue takes no new step of a project; one rule makes it, the queue, its texts and the pages say it"
+    },
+    {
+      "name": "OpenPrCount",
+      "file": "src/open-pr-limit.ts",
+      "reason": "F-185-T11, T48: how many pull requests of a project are open, or why that is not known; what the one limit is asked with"
     }
   ]
 }

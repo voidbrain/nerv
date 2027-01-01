@@ -48,7 +48,7 @@ import { RpcFault } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
-import { filesUnread, ShippedReader } from './shipped-work.ts';
+import { ShippedReader, unreadNotes } from './shipped-work.ts';
 
 export { callModelWithUsage } from './model-call-usage.ts';
 
@@ -510,6 +510,9 @@ export async function readQueueNext(
     tasks?: (steps: readonly string[]) => Promise<ReadonlyMap<string, TaskText>>;
     /** F-256-T13: the repairs of the project keepers, taken before the steps of the live index. */
     first?: () => readonly WorkGraphNode[];
+    /** F-185-T42: those at their open-PR limit; `room`: the open batch stands in these, and gets steps of others. */
+    full?: (repos: readonly string[]) => ReadonlySet<string>;
+    room?: readonly string[] | undefined;
   },
   queues: QueueStore,
   queue: number,
@@ -522,7 +525,7 @@ export async function readQueueNext(
 ): Promise<QueueNext> {
   // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
   const open = queues.openBatchNext(queue);
-  if (open) return open;
+  if (open && !options.room) return open;
   const running = freezing.get(queues) ?? new Map<number, Promise<QueueNext>>();
   freezing.set(queues, running);
   let freeze = running.get(queue);
@@ -534,6 +537,8 @@ export async function readQueueNext(
           `The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`,
         );
       const nodes = [...(options.first?.() ?? []), ...view.graph.nodes];
+      const all = options.full?.([...new Set(nodes.map((n) => n.repo))]) ?? new Set<string>();
+      let full: ReadonlySet<string> = new Set([...all, ...(options.room ?? [])]);
       const take = async (verify: boolean, most = Infinity): Promise<QueueNext> => {
         // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
         const ready = nodes
@@ -562,7 +567,7 @@ export async function readQueueNext(
           nodes,
           new Date(),
           await releases.unreleased(nodes),
-          named,
+          options.room ? [] : named,
           verify ? verifiedWork(nodes, ready, sources) : shippedSteps(ready, sources),
           openPrs,
           // B-467-T07: a record or step a line opens "only through" is open while one of its steps is neither done nor merged.
@@ -579,37 +584,32 @@ export async function readQueueNext(
           verify,
           most === Infinity ? limit() : Math.min(limit() ?? most, most),
           lanes(),
+          { full, room: !!options.room },
         );
-        const cutFiles = new Set(
-          ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
-        );
-        const said = [
-          ...[...cutFiles].map(
-            (pr) =>
-              ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
-          ),
-          ...unread.map(
-            (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
-          ),
-          ...open.unread.map((u) =>
-            u.cut
-              ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
-              : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
-          ),
-        ];
+        const said = unreadNotes(ready, openPrs, unread, open);
         return said.length ? { ...r, note: r.note + said.join('') } : r;
       };
-      if (verify) return take(true);
-      // F-240-T03: after a batch of its own work a queue closes a few built steps, unless the owner named what goes first.
-      if (!named.length && queues.didOwnWork(queue)) {
-        const closing = await take(true, CLOSE_AFTER_BATCH);
-        if (closing.frozen) return closing;
+      // A queue that only verifies gets no step to build: it waits.
+      if (options.room)
+        return verify ? { frozen: false, batch: queues.current(queue), note: 'verifies only' } : take(false);
+      const chosen = await pick();
+      if (chosen.frozen || !full.size) return chosen;
+      // Every other repository has nothing: a full one's work is frozen after all, and waits there.
+      full = new Set();
+      return pick();
+      async function pick(): Promise<QueueNext> {
+        if (verify) return take(true);
+        // F-240-T03: after a batch of its own work a queue closes a few built steps, unless the owner named what goes first.
+        if (!named.length && queues.didOwnWork(queue)) {
+          const closing = await take(true, CLOSE_AFTER_BATCH);
+          if (closing.frozen) return closing;
+        }
+        const work = await take(false);
+        if (work.frozen) return work;
+        // Nothing of its own can start: it closes built steps instead of standing idle.
+        const closing = await take(true);
+        return closing.frozen ? closing : work;
       }
-      const work = await take(false);
-      if (work.frozen) return work;
-      // Nothing of its own can start: it closes built steps instead of standing idle.
-      const closing = await take(true);
-      return closing.frozen ? closing : work;
     })().finally(() => running.delete(queue));
     running.set(queue, freeze);
   }
