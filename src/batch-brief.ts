@@ -32,7 +32,7 @@ function brief(b: Batch, job: boolean): string {
     '',
     `Repositories: ${repos.join(', ')}.`,
     job
-      ? 'NERV made your worktree and your branch, coding/<job>: <job> is your worktree folder name after "job-". HEAD is detached; commit, and NERV moves the branch to your last commit. Make no other branch or worktree; name this branch in the record; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.'
+      ? 'NERV made your worktree and your branch, coding/<job>: <job> is your worktree folder name after "job-". HEAD is detached; commit, and NERV moves the branch to your last commit. Make no other; name this branch in the record; never edit, switch or pull the primary checkout, nor touch a live service or its install folder.'
       : `In each: git fetch, then one branch for the batch (queue/q${q}-b${b.batch}) from origin/main in your own git worktree; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.`,
     '',
     'Read first, in each repository: AGENTS.md, then docs/agents/session-start.md, docs/agents/pull-requests.md and the stack rules (docs/agents/<stack>.md) of what the step touches.',
@@ -43,7 +43,7 @@ function brief(b: Batch, job: boolean): string {
     '- A bug fix, and any step titled "Failing test first", makes two commits: first only the failing test (run it and see it fail), then the fix, in the same step; when main has it, skip the step with that reason. Never test and source in one commit, and never edit that test to pass; NERV sends back a "Failing test first" job whose commits do not.',
     '- UI work follows docs/STYLE-GUIDE.md, Bricks first; the PR carries a screenshot beside any approved mock.',
     job
-      ? '- When its acceptance is met: status "implemented", 0 agent hours, a note under its record, not the step (npm run new -- note <RECORD> --text "…"; without that command, a dated line in the record), and commit. A part lands with its first use, else check:conventions refuses it. Unfinished: it stays "planned" with its remaining hours. Then report the step with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message; if no part fits one job: no commit, and the line NERV-TOO-BIG WHY.'
+      ? '- When its acceptance is met: status "implemented", 0 agent hours, a note under its record, not the step (npm run new -- note <RECORD> --text "…"; without that command, a dated line in the record), and commit. A part lands with its first use, else check:conventions refuses it. Unfinished: it stays "planned" with its remaining hours. Then report the step with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message. No part fits one job: commit nothing, end with the line NERV-TOO-BIG WHY.'
       : `- Mark the step implemented in its record with the branch, commit and push, then write it back: nerv queue ${q} done STEP --pr N.`,
     // F-185-T39: the one sentence that lets NERV close the step by itself (src/sweep-pr.ts). F-185-T53: the exact mark
     // `looksIn` reads (src/queue-sweep.ts).
