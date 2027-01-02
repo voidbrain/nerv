@@ -1,0 +1,8 @@
+- Trouble: a queue's wait named a load without its time, so an old number read as the present one, and a start by hand left the said wait without its "runs again".
+- Who handles it: the project keeper of NERV; the owner's coordinator takes over when it does not move in a day.
+- Cause: the wait's words kept only load and cores, and the stall watch counted only coding jobs as a start, not an agent started by hand.
+- Repair: the wait says the load of its last look with its time and that it is over 2 minutes old; a hand start ends the stall.
+- If it fails: revert the merge after one wrong notice; the owner is told by the coordinator.
+- Proof: test/queue-wait-causes.test.ts and test/stall-moving-again.test.ts, by CI at the merge.
+- Looked for elsewhere: the other waits of src/queue-supervisor.ts that name a measured number, the disk wait; 1 found, which is read when it is said.
+- Kept away by: check of the two tests.
