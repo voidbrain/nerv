@@ -17,7 +17,7 @@ const WORDS = {
   en: {
     none: 'Choose at least one project.',
     alpha:
-      'It takes 1 step now, and the others of these projects as they become ready. Left out: waiting 1, over 3 h, to split first 1, for you 1.',
+      'It takes 1 step now, and the others of these projects as they become ready. Left out: waiting: 1, over 3 h (to split first): 1, for you: 1.',
     found: 'Nobody works on these now: Alpha, Beta.',
     only: /· only Alpha, Beta/,
     change: 'Change projects…',
@@ -26,7 +26,7 @@ const WORDS = {
   it: {
     none: 'Scegli almeno un progetto.',
     alpha:
-      'Prende 1 passo ora, e gli altri di questi progetti quando diventano pronti. Restano fuori: in attesa 1, oltre le 3 h, da dividere prima 1, per te 1.',
+      'Prende 1 passo ora, e gli altri di questi progetti quando diventano pronti. Restano fuori: in attesa: 1, oltre le 3 h (da dividere prima): 1, per te: 1.',
     found: 'Su questi non lavora nessuno ora: Alpha, Beta.',
     only: /· solo Alpha, Beta/,
     change: 'Cambia progetti…',

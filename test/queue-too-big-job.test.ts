@@ -22,7 +22,8 @@ describe('F-185-T79 a job without the queue tool', { skip: process.platform === 
       state: string;
       note: string | null;
     };
-    return { step, marks: marks.map((m) => ({ ...m })) };
+    const job = h.store.db.prepare('SELECT state FROM queue_jobs WHERE step = ?').get(A1) as { state: string };
+    return { step, job: job.state, marks: marks.map((m) => ({ ...m })) };
   };
 
   it('sets its step aside with the mark when its last message has the line', async () => {
@@ -41,5 +42,12 @@ describe('F-185-T79 a job without the queue tool', { skip: process.platform === 
       return says('NERV-TOO-BIG The rest.');
     });
     assert.deepEqual([built.step.state === 'skipped', built.marks], [false, []]);
+  });
+
+  it('ends its job also when the words after the line are no note NERV takes', async () => {
+    const r = await run(() => says('NERV-TOO-BIG outcome: owner | matter: money | question: Is src/store.ts right? Or not?'));
+    assert.notEqual(r.job, 'running');
+    assert.deepEqual([r.step.state, r.marks.length], ['skipped', 1]);
+    assert.match(r.step.note ?? '', /too big for one job/);
   });
 });
