@@ -24,7 +24,7 @@ function world(
   let clock = new Date('2030-01-08T10:00:00Z');
   let freeGB = 50;
   let freeBroken = false;
-  let over: { load: number; cores: number } | null = null;
+  let over: { load: number; cores: number; at: string } | null = null;
   const notes: string[] = [];
   const acts: unknown[] = [];
   const swept: string[] = [];
@@ -89,10 +89,13 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
   it('F-256-T19: starts nothing while the load of the machine is too high, and goes on by itself after', async () => {
     const w = world('it');
     w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
-    w.setOver({ load: 12.34, cores: 8 });
+    w.setOver({ load: 12.34, cores: 8, at: '2030-01-08T09:00:00Z' });
     await w.supervisor.tick();
     const [held] = w.supervisor.status();
-    assert.deepEqual([held?.wait, held?.causes], ['aspetta questa macchina: il carico è 12.3 su 8 core', ['load']]);
+    assert.deepEqual(
+      [held?.wait, held?.causes],
+      ['aspetta questa macchina: il carico era 12.3 su 8 core alle 09:00 (più vecchio di 2 minuti)', ['load']],
+    );
     assert.deepEqual(w.acts, []);
     w.setOver(null);
     await w.supervisor.tick();

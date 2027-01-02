@@ -66,6 +66,17 @@ describe('F-185-T52 who acts on each cause', () => {
     assert.equal(queueHealthTone(h!), 'owner');
     assert.match(h!.action!, /look at the running NERV/);
   });
+
+  it('with several causes at once, what the owner can end stands first, in the causes and in the words', () => {
+    const [h] = queueHealth(
+      [status(['pr-limit', 'in-pr', 'look'], 'w')],
+      new Map([[1, T0.toISOString()]]),
+      at(30),
+      'en',
+    );
+    assert.deepEqual(h!.causes, ['look', 'in-pr', 'pr-limit']);
+    assert.match(h!.action!, /^waits for your look at the running NERV; /);
+  });
 });
 
 describe('B-441-T01 queue health', () => {
