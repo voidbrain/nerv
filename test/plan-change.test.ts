@@ -137,3 +137,49 @@ test('a change Git holds is forgotten once the whole graph shows it, so a later 
   markPlanChanges(merged, home, true);
   assert.deepEqual(markPlanChanges(nodes, home, true), nodes);
 });
+
+test('a chain of pending moves settles whole once Git holds it', () => {
+  const at = (...order: number[]) => order.map((i) => base[i]!);
+  const first = (id: string) => ({ kind: 'move', id, after: null }) as const;
+  assert.deepEqual(settlePending(at(1, 0, 2), [first('nerv:F-001-T01'), first('nerv:F-001-T02')]), []);
+  const added: PlannedStep = { id: 'nerv:F-001-T04', title: 'Fourth' };
+  const moveThenAdd = [
+    { kind: 'move', id: 'nerv:F-001-T03', after: 'nerv:F-001-T01' },
+    { kind: 'add', id: added.id, title: added.title, after: 'nerv:F-001-T01' },
+  ] as const;
+  assert.deepEqual(settlePending([base[0]!, added, base[2]!, base[1]!], moveThenAdd), []);
+  // The anchor of the first move moves away afterwards.
+  const chain = [{ kind: 'move', id: 'nerv:F-001-T01', after: 'nerv:F-001-T02' }, first('nerv:F-001-T02')] as const;
+  assert.deepEqual(settlePending(at(1, 2, 0), chain), []);
+});
+
+test('a chain Git holds only in part still shows as intended', () => {
+  const at = (...order: number[]) => order.map((i) => base[i]!);
+  const moves = [
+    { kind: 'move', id: 'nerv:F-001-T01', after: null },
+    { kind: 'move', id: 'nerv:F-001-T02', after: null },
+  ] as const;
+  for (const git of [at(2, 1, 0), at(0, 2, 1), at(1, 2, 0), at(1, 0, 2)])
+    assert.deepEqual(ids(seenPlan(git, settlePending(git, moves))), ids(at(1, 0, 2)));
+});
+
+test('without a base an empty title or a wrong --after is refused, and show names what cannot apply', () => {
+  const home = mkdtempSync(join(tmpdir(), 'plan-change-'));
+  for (const args of [
+    ['add', 'nerv:F-001-T04'],
+    ['change', 'nerv:F-001-T01', '  '],
+    ['move', 'nerv:F-001-T01', '--after'],
+    ['move', 'nerv:F-001-T01', '--after', 'second'],
+    ['move', 'nerv:F-001-T01', '--after', 'nerv:F-001-T01'],
+  ])
+    assert.throws(() => planCommand(args, home), /plan is as it was/, args.join(' '));
+  assert.equal(planCommand(['show'], home), '');
+  planCommand(['move', 'nerv:F-001-T09'], home);
+  assert.match(planCommand(['show'], home), /^! move nerv:F-001-T09 not applied/);
+});
+
+test('a change is recorded only while no other process writes the file', () => {
+  const home = mkdtempSync(join(tmpdir(), 'plan-change-'));
+  writeFileSync(join(home, 'config.json.lock'), String(process.pid));
+  assert.throws(() => planCommand(['move', 'nerv:F-001-T03'], home), /another NERV process/);
+});
