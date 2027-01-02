@@ -298,11 +298,13 @@ export class QueueGrants {
     return cards.map((c) => c.approval);
   }
 
-  /** Review of #1888: the distinct steps started under a queue grant (a retry of a step counts once). */
+  /**
+   * Review of #1888: the distinct steps started under a queue grant (a retry counts once). F-268-T14: a step started on
+   * a switch's card counts too; its job's row says so, as the batch's own row is written anew at each round.
+   */
   stepsUsed(id: string): string[] {
-    return (
-      this.db.prepare('SELECT DISTINCT step FROM queue_jobs WHERE grant_id = ?').all(id) as { step: string }[]
-    ).map((r) => r.step);
+    const rows = this.db.prepare('SELECT DISTINCT step FROM queue_jobs WHERE grant_id = ? OR counts_for = ?');
+    return (rows.all(id, id) as { step: string }[]).map((r) => r.step);
   }
 
   /** Review of #1888: the grant may start this step: no step count, the step already started under it, or room left. */
@@ -522,13 +524,15 @@ export class QueueGrants {
       model: string;
       round: number;
       grant?: string | null;
+      /** F-268-T14: the queue grant whose job limit it counts towards, when it starts on a switch's card. */
+      countsFor?: string | null;
     },
     now = new Date(),
   ): string {
     const claim = `claim-${randomUUID()}`;
     this.db
       .prepare(
-        "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, round, reason, started, grant_id) VALUES(?, ?, ?, ?, ?, ?, 'running', ?, NULL, ?, ?)",
+        "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, round, reason, started, grant_id, counts_for) VALUES(?, ?, ?, ?, ?, ?, 'running', ?, NULL, ?, ?, ?)",
       )
       .run(
         job.queue,
@@ -540,6 +544,7 @@ export class QueueGrants {
         job.round,
         now.toISOString(),
         job.grant ?? null,
+        job.countsFor ?? null,
       );
     return claim;
   }
@@ -561,12 +566,12 @@ export class QueueGrants {
    * B-614: the limited job runs again under the grant that holds now: the same row, as its ID names the job's branch.
    * The unique index refuses it beside another running job of the queue.
    */
-  reopenLimited(jobId: string, round: number, grant: string | null): void {
+  reopenLimited(jobId: string, round: number, grant: string | null, countsFor: string | null = null): void {
     const changed = this.db
       .prepare(
-        "UPDATE queue_jobs SET state = 'running', reason = NULL, ended = NULL, cause = NULL, reset_at = NULL, round = ?, grant_id = ? WHERE job_id = ? AND state = 'failed' AND cause = 'session-resume'",
+        "UPDATE queue_jobs SET state = 'running', reason = NULL, ended = NULL, cause = NULL, reset_at = NULL, round = ?, grant_id = ?, counts_for = ? WHERE job_id = ? AND state = 'failed' AND cause = 'session-resume'",
       )
-      .run(round, grant, jobId).changes;
+      .run(round, grant, countsFor, jobId).changes;
     if (!changed) throw new Error(`Job ${jobId} does not wait for its usage limit.`);
   }
 
