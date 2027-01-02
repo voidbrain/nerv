@@ -76,6 +76,34 @@ export function relation(me: JobFacts, other: JobFacts): string | true | null {
 const meet = (a: string, b: string): boolean =>
   a === b || (a.endsWith('/**') && b.startsWith(a.slice(0, -2))) || (b.endsWith('/**') && a.startsWith(b.slice(0, -2)));
 
+/** F-239-T11: the files a job changed that its step's `resources` do not name; add-only files are left out. */
+export function strayFiles(
+  changed: readonly string[],
+  resources: readonly string[],
+  addOnlyFiles: readonly string[],
+): string[] {
+  return namesFiles(resources, addOnlyFiles) ? beyond(changed, resources, addOnlyFiles) : [];
+}
+
+/** The same whatever the step names: with no file named, all but the add-only ones. */
+export const beyond = (
+  changed: readonly string[],
+  resources: readonly string[],
+  addOnlyFiles: readonly string[],
+): string[] => changed.filter((f) => !addOnly(f, addOnlyFiles) && !resources.some((r) => meet(f, r)));
+
+/** F-239-T11: a stray file that another running job names, so the pull request waits for that job; null for none. */
+export function strayHeldBy(
+  strays: readonly string[],
+  others: readonly { on: string; resources: readonly string[] }[],
+): { on: string; file: string } | null {
+  for (const o of others) {
+    const file = strays.find((f) => o.resources.some((r) => meet(f, r)));
+    if (file) return { on: o.on, file };
+  }
+  return null;
+}
+
 /**
  * Why `me` does not start beside `running`, or null. With `me.files` every running job's files must be known too.
  * `later`: the steps' files are read at the start, so a shared record or area is not judged yet.
