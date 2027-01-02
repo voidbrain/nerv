@@ -311,7 +311,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${run}.querySelector('[data-testid="rv-run-plan"]').textContent.trim()`),
             w.plan,
           );
-          await evaluate(`${run}.querySelector('[data-testid="rv-ask"]').click()`);
+          await evaluate(`${run}.querySelector('[data-testid="rv-ask"] button').click()`);
           await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
           await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-665",
+  "kind": "bug",
+  "title": "A message that sends the owner to a terminal gives no button",
+  "priority": "P1",
+  "opened": "2027-01-01",
+  "reviewed": "2027-01-01"
+}

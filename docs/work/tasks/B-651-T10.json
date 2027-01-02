@@ -4,9 +4,11 @@
   "parent": "B-651",
   "title": "Owner: review docs/design/B-651/README.md",
   "goal": "Owner: review docs/design/B-651/README.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/design/B-651/README.md, written by B-651-T04 on branch coding/b-651-t04-d2e11ed4, and answers ok, changes or no in chat; the answer and its date go in B-651's Notes."
+    "The owner reads docs/design/B-651/README.md, written by B-651-T04 on branch coding/b-651-t04-d2e11ed4, and answers ok, changes or no in chat; the answer and its date go in B-651's Notes.",
+    "2027-01-01, answered by the owner in chat: \"approve the 3 proposals.\" The cards are built as drawn: (1) the lines and words are right for all 16 kinds, \"pull request\", \"job\" and \"commit\" included; (2) a text to approve comes whole first, as a message of its own, then the five lines; (3) when the card expires stands behind Details, and expiry still never approves",
+    "No test: a decision of the owner; B-651-T07, T08 and T09 build it and bring theirs"
   ],
   "dependsOn": [
     "B-651-T04"
@@ -27,10 +29,10 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-31",
+    "basis": "Added by NERV when the job ended. Not a measurement. No actual: one answer in chat, not timed.",
+    "reviewed": "2027-01-01",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -38,6 +40,10 @@
     {
       "pr": 3218,
       "note": "opened by NERV from coding/b-651-t04-d2e11ed4"
+    },
+    {
+      "pr": 3437,
+      "note": "the answer of the owner"
     }
   ],
   "ownerLink": "docs/design/B-651/README.md",

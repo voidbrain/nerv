@@ -75,8 +75,7 @@ import { join, resolve } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { appsApi } from './apps-api.ts';
 import { IdleWatch } from './apps-idle.ts';
-import { AppRunner } from './apps-launchd.ts';
-import { appsPlace } from './apps.ts';
+import { macApps } from './apps-register.ts';
 import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -143,7 +142,6 @@ import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
 import { ownerRecords } from './owner-records.ts';
-import { confirmAtMac } from './owner-confirm.ts';
 import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
@@ -861,7 +859,7 @@ try {
           (message) => void runtime.notice(message, { level: 'urgent' }).catch(() => {}),
         );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
-        const apps = new AppRunner(appsPlace(home));
+        const { apps, confirm, register } = macApps(home, config.language);
         try {
           // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
           // (no macOS sandbox) every terminal is refused with that reason.
@@ -901,8 +899,7 @@ try {
                 hasClaude: () => hasProgram('claude'),
               }),
             sshHosts: () => runtime.sshHosts().list(),
-            // F-174-T73: only macOS has the dialog; elsewhere no terminal opens without the guard.
-            ...(process.platform === 'darwin' && { confirm: confirmAtMac(config.language) }),
+            ...(confirm && { confirm }),
             // F-174-T72: on the owner's Mac a launchd job of its own, so the terminals go on without this service.
             startHost: startLaunchdHost({ home, sourceRoot: runningCheckout(), node: lastingNode(process.execPath) }),
             lasting: usesHostJob(home),
@@ -918,6 +915,7 @@ try {
               apps,
               process.platform,
               config.panel && nativeAuth ? () => nativeAuth.panelPages() : undefined,
+              register,
             ),
             webRoot,
             ...config,

@@ -5,6 +5,7 @@
  */
 import type { Reading } from './keeper.ts';
 import { inItalian } from './notice-italian.ts';
+import { OPEN_ABOVE_LIMIT } from './open-pr-limit.ts';
 import { DRAFT_PR_CAP, DRAFTS_IN_ALL, OPEN_PR_LIMIT, type OpenPrCount } from './queues.ts';
 
 type Counted = Exclude<OpenPrCount, { open: null }>;
@@ -21,7 +22,7 @@ export interface FixedLimit {
 export const pullRequestLimits = (ready = OPEN_PR_LIMIT): FixedLimit[] => [
   {
     id: 'ready-prs',
-    name: 'open pull requests that are ready',
+    name: 'ready pull requests that a landing can take',
     max: ready,
     whenReached: 'the queues take no new step in this project once one more is open',
     used: (prs) => prs.open,
@@ -39,6 +40,13 @@ export const pullRequestLimits = (ready = OPEN_PR_LIMIT): FixedLimit[] => [
     max: DRAFTS_IN_ALL,
     whenReached: 'the queues take no new step in this project until there are fewer',
     used: (prs) => (prs.drafts ?? 0) + (prs.still?.length ?? 0),
+  },
+  {
+    id: 'all-open',
+    name: 'open pull requests in all',
+    max: ready + OPEN_ABOVE_LIMIT,
+    whenReached: 'the queues take no new step in this project once one more is open',
+    used: (prs) => prs.open + (prs.stuck?.length ?? 0) + (prs.drafts ?? 0) + (prs.still?.length ?? 0),
   },
 ];
 

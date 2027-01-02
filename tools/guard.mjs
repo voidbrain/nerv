@@ -28,13 +28,14 @@
 // "guard.fixedFolders", such as a live install ("~/.app"), where no agent edits a file, switches the branch or pulls.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isHeavy, skipsLine } from './heavy.mjs';
+import { hidden, stays } from './out-of-sight.mjs';
 import { badDocuments, fixedFolder, holds, inside, real, stopFor } from './inside-only.mjs';
 import { badNotes } from './own-notes.mjs';
-import { approval, blindStash, handedOver, parts, startOf, words, wordsOf } from './shell-words.mjs';
+import { approval, blindStash, commandsOf, folder, located, spelled, startOf, words } from './shell-words.mjs';
 
 const RULES = {
   'default-branch':
@@ -289,16 +290,10 @@ function packageInstall(w) {
     (/^(pnpm|yarn)$/.test(tool) && verb === 'build');
   return installs || builds ? { prefix } : null;
 }
-/** The folder a word names from `from`; null when only the shell knows it (a variable, cd -). */
-function folder(from, word) {
-  const path = (word ?? '~').replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, homedir());
-  if (/[$`*]|^-$/.test(path)) return null;
-  return isAbsolute(path) ? path : from && resolve(from, path);
-}
 /** The installs and builds of a command line, each with the folders it may run in: `sure`, and `left` where it
  * runs when a cd, or a command its && chain needs, fails. */
 function installs(line, cwd, depth = 0) {
-  const all = parts(line),
+  const all = commandsOf(line),
     found = [],
     outer = [];
   let here = [cwd],
@@ -306,9 +301,8 @@ function installs(line, cwd, depth = 0) {
     lost = [], // left behind by a cd of the && chain that is still going: reached once the chain has ended
     stops = false,
     before = '';
-  for (const [i, { text, end, subs }] of all.entries()) {
-    const w = text ? wordsOf(text) : [],
-      at = startOf(w),
+  for (const [i, { text, w, end, subs, handed }] of all.entries()) {
+    const at = startOf(w),
       // the then branch runs only when its condition succeeded, as after &&
       joins = end === '&&' || /^then\b/.test(all.slice(i + 1).find((p) => p.text)?.text ?? '');
     if (w[at] === 'set' && w.slice(at + 1).some((x) => /^-\w*e|^errexit$/.test(x))) stops = true;
@@ -327,7 +321,7 @@ function installs(line, cwd, depth = 0) {
     if (depth < 2)
       for (const dir of here.filter(Boolean)) {
         for (const x of subs) found.push(...installs(x, dir, depth + 1));
-        for (const x of handedOver(w))
+        for (const x of handed)
           found.push(...installs(x, dir, depth + 1).map((f) => ({ ...f, w: [...approval(w), ...f.w] })));
       }
     if (end === '||') {
@@ -397,28 +391,16 @@ function gitChanges(w, cwd, isFixed, goes) {
   return changes ? { w, dir } : null;
 }
 /** The commits and changes of branch of a command line, each with the folder a cd before it leads to. */
-function commits(line, cwd, isFixed, depth = 0) {
-  const found = [],
-    outer = [];
-  let here = cwd;
-  for (const { text, end, subs } of parts(line)) {
-    const w = text ? wordsOf(text) : [],
-      at = startOf(w);
-    if (w[at] === 'cd' || w[at] === 'pushd')
-      here = folder(
-        here,
-        w.slice(at + 1).find((x) => !/^-\w|^--$/.test(x)),
-      );
-    const change = gitChanges(w, here, isFixed, end === '$(' && !/[<>]&?$/.test(text));
-    if (change) found.push(change);
-    if (depth < 2)
-      for (const x of [...subs, ...handedOver(w)])
-        found.push(...commits(x, here, isFixed, depth + 1).map((c) => ({ ...c, w: [...approval(w), ...c.w] })));
-    if (end === '(' || end === '$(') outer.push(here);
-    else if (end === ')' && outer.length) here = outer.pop();
-  }
-  return found;
-}
+const commits = (line, cwd, isFixed) =>
+  located(line, cwd)
+    .map(({ w, dir, end, text }) => gitChanges(w, dir, isFixed, end === '$(' && !/[<>]&?$/.test(text)))
+    .filter(Boolean);
+
+/** What to do with a heavy run: wait for its turn, or, with a watcher or a server in it, something else. */
+const turnOf = (run, waits) =>
+  waits
+    ? 'would hold the one place until it is ended after its minutes: build once, or let the person start the watcher in their own terminal'
+    : `would not wait its turn: node tools/heavy.mjs -- ${/^\w+=/.test(run) ? 'env ' : ''}${run}`;
 
 /** The refusals for one Claude Code tool call (PreToolUse input: { tool_name, tool_input, cwd }); checkBrief is
  * new.mjs's, needed for an Agent call. */
@@ -437,12 +419,13 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null, 
   }
   if (call.tool_name === 'Bash' && typeof input.command === 'string') {
     const branch = defaultBranch(root),
-      cwd = call.cwd ?? root;
+      cwd = call.cwd ?? root,
+      line = spelled(input.command); // with the variables it sets itself written out
     // an approval written before the command, as git and its pre-push hook would see it
     const approves = (w) => (rule) =>
       allowed(rule, env) ||
       approval(w).some((x) => allowed(rule, { HARNESS_GUARD_ALLOW: x.slice('HARNESS_GUARD_ALLOW='.length) }));
-    for (const { w, sure, left } of installs(input.command, cwd)) {
+    for (const { w, sure, left } of installs(line, cwd)) {
       if (approves(w)('primary-install')) continue;
       const first = (dirs) => dirs.map(sharedCheckout).find(Boolean);
       const at = first(sure),
@@ -459,7 +442,7 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null, 
           ),
         );
     }
-    for (const { w, dir, stash } of commits(input.command, cwd, (path) => fixedFolder(root, path, notes))) {
+    for (const { w, dir, stash } of commits(line, cwd, (path) => fixedFolder(root, path, notes))) {
       const fixed = fixedFolder(root, dir, notes);
       if (fixed && !approves(w)('fixed-folder'))
         found.push(refusal('fixed-folder', `\`${w.join(' ')}\` would change ${fixed}`));
@@ -470,12 +453,23 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null, 
       const at = approves(w)('primary-edit') ? '' : harnessCheckout(dir);
       if (at) found.push(refusal('primary-edit', `\`${w.join(' ')}\` would change ${at}, the primary checkout`));
     }
-    const all = words(input.command);
+    const all = words(line);
     const skips = skipsLine(all);
     if (skips && !approves(skips)('heavy-run'))
       found.push(
         refusal('heavy-run', `\`${skips.join(' ')}\` would skip the line of heavy runs: leave the variable out`),
       );
+    // F-174-T04: what stands in a script, a package's script or the text of a program
+    const failed = [];
+    for (const { w, heavy, links, waits } of hidden(line, cwd, linksInstall, failed)) {
+      if (links && !approves(w)('linked-install'))
+        found.push(refusal('linked-install', `\`${w.join(' ')}\` links an install`));
+      if (!heavy || approves(w)('heavy-run') || env.GITHUB_ACTIONS) continue;
+      const run = w.join(' ').replace(/^(?:source|\.) /, 'bash ');
+      found.push(refusal('heavy-run', `\`${w.join(' ')}\` starts \`${heavy.join(' ')}\`, which ${turnOf(run, waits)}`));
+    }
+    for (const [w, why] of failed)
+      notes.push(`harness guard could not read what \`${w.join(' ')}\` starts: ${why}. The other refusals stand.`);
     for (const w of all) {
       const ok = approves(w);
       const gh = ghRule(w);
@@ -483,8 +477,7 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null, 
       if (linksInstall(w) && !ok('linked-install')) found.push(refusal('linked-install', `\`${w.join(' ')}\``));
       if (isHeavy(w) && !ok('heavy-run') && !env.GITHUB_ACTIONS) {
         const run = w.slice(w.findIndex((x) => !/^(do|then|else|if|elif|while|until|!|\{)$/.test(x))).join(' ');
-        const line = `node tools/heavy.mjs -- ${/^\w+=/.test(run) ? 'env ' : ''}${run}`;
-        found.push(refusal('heavy-run', `\`${run}\` would not wait its turn: ${line}`));
+        found.push(refusal('heavy-run', `\`${run}\` ${turnOf(run, stays(w))}`));
       }
       const at = w.findIndex((x, i) => x === 'push' && w.slice(0, i).some((g) => /(^|\/)git$/.test(g)));
       if (at < 0) continue;
@@ -514,8 +507,9 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null, 
       if (target.includes(branch) && !ok('default-branch')) found.push(refusal('default-branch', `\`${w.join(' ')}\``));
     }
   }
-  if (/^(Edit|MultiEdit|Write)$/.test(call.tool_name) && typeof input.file_path === 'string') {
-    const file = resolve(call.cwd ?? root, input.file_path);
+  const edited = call.tool_name === 'NotebookEdit' ? input.notebook_path : input.file_path;
+  if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(call.tool_name) && typeof edited === 'string') {
+    const file = resolve(call.cwd ?? root, edited);
     const fixed = fixedFolder(root, file, notes);
     if (fixed && !allowed('fixed-folder', env))
       found.push(refusal('fixed-folder', `this edit of ${file} would change ${fixed}`));
