@@ -111,15 +111,15 @@ for (const [language, hereWord] of /** @type {const} */ ([
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!document.querySelector('button.area[data-area="alpha:core"]')`, 30000);
+          await until(`!!document.querySelector('bx-button.area[data-area="alpha:core"]')`, 30000);
 
           const coreText = () =>
             evaluate(
-              `document.querySelector('button.area[data-area="alpha:core"]').textContent.replace(/\\s+/g, ' ').trim()`,
+              `document.querySelector('bx-button.area[data-area="alpha:core"]').textContent.replace(/\\s+/g, ' ').trim()`,
             );
           const otherText = () =>
             evaluate(
-              `document.querySelector('button.area[data-area="alpha:other"]').textContent.replace(/\\s+/g, ' ').trim()`,
+              `document.querySelector('bx-button.area[data-area="alpha:other"]').textContent.replace(/\\s+/g, ' ').trim()`,
             );
 
           // Unfiltered Steps view does not show a redundant "here" count.
@@ -142,7 +142,7 @@ for (const [language, hereWord] of /** @type {const} */ ([
           input.value = 'lamp';
           input.dispatchEvent(new Event('input', { bubbles: true }));
         })()`);
-          await until(`!document.querySelector('button.area[data-area="alpha:other"]')`, 10000);
+          await until(`!document.querySelector('bx-button.area[data-area="alpha:other"]')`, 10000);
           assert.match(await coreText(), new RegExp(`1 ${hereWord}`));
           assert.deepEqual(errors, [], 'no page errors');
         });

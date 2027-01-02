@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { BxDisclosure, BxStepCard, type StepCardItem } from '@voidbrain/bricks/components';
+import { BxButton, BxDisclosure, BxStepCard, type StepCardItem } from '@voidbrain/bricks/components';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { stepHours } from '../../src/work-hours.ts';
 import {
@@ -24,7 +24,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
  */
 @Component({
   selector: 'nerv-areas-panel',
-  imports: [BxDisclosure, BxStepCard, NgTemplateOutlet],
+  imports: [BxButton, BxDisclosure, BxStepCard, NgTemplateOutlet],
   template: `
     <section class="areas" data-testid="wg-areas" [attr.aria-label]="t().wgAreas">
       <div data-testid="wg-sec-now">
@@ -70,18 +70,21 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
         @let split = splitAreas(r.areas);
         <ng-template #areaItem let-a>
           <li>
-            <button
-              type="button"
-              class="area"
+            <bx-button
+              class="nerv-act area"
+              block
+              size="sm"
+              variant="secondary"
               [attr.data-area]="a.ref"
-              [attr.aria-pressed]="isPicked(a)"
+              [on]="isPicked(a)"
               [class.unknown]="!a.known"
-              (click)="pick.emit({ refs: a.refs, add: $event.shiftKey })"
+              (pressed)="pick.emit({ refs: a.refs, add: $event.shiftKey })"
               (mouseenter)="hover.emit(a.refs)"
               (mouseleave)="hover.emit([])"
-              (focus)="hover.emit(a.refs)"
-              (blur)="hover.emit([])"
+              (focusin)="hover.emit(a.refs)"
+              (focusout)="hover.emit([])"
             >
+              <span class="area-body">
               <span class="title">
                 @if (colours().get(a.id); as c) {
                   <span class="swatch" data-testid="wg-area-swatch" aria-hidden="true" [style.background]="'var(' + c + ')'"></span>
@@ -92,7 +95,8 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
               <span class="progress">
                 {{ t().wgAreaDone }} {{ a.done }}@if (a.implemented) { · {{ t().wgCountVerify.replace('{n}', '' + a.implemented) }}} · {{ t().wgAreaOpen }} {{ a.open }}@if (here(); as h) { · {{ hereOf(a, h) }} {{ t().wgAreaHere }}} · {{ a.hoursLeft }} h
               </span>
-            </button>
+              </span>
+            </bx-button>
           </li>
         </ng-template>
         <ol class="list">
@@ -234,27 +238,12 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
     .done-list .empty {
       color: var(--muted);
     }
-    .area {
+    .area-body {
       display: grid;
       gap: 2px;
       inline-size: 100%;
-      min-block-size: 44px;
-      padding: 6px 8px;
+      min-block-size: 32px;
       text-align: start;
-      font: inherit;
-      color: var(--text);
-      background: var(--panel2);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .area:hover,
-    .area:focus-visible {
-      border-color: var(--accent);
-    }
-    .area[aria-pressed='true'] {
-      border-color: var(--accent);
-      background: color-mix(in srgb, var(--accent) 14%, var(--panel2));
     }
     .area.unknown .title {
       font-style: italic;

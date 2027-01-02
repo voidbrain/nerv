@@ -177,12 +177,17 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
       // Scope chips narrow the search: records only; the last chip of a group stays on. F-169-T11 (deliberate):
       // Ideas is a kind chip too. F-169-T14 (deliberate): the field chips moved into the popover, as toggles.
       for (const k of ['kind-steps', 'kind-areas', 'kind-ideas'])
-        await evaluate(`document.querySelector('[data-testid="li-search-${k}"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="li-search-${k}"] button').click()`);
       assert.equal(
-        await evaluate(`document.querySelector('[data-testid="li-search-kind-records"]').getAttribute('aria-pressed')`),
+        await evaluate(
+          `document.querySelector('[data-testid="li-search-kind-records"] button').getAttribute('aria-pressed')`,
+        ),
         'true',
       );
-      assert.equal(await evaluate(`document.querySelector('[data-testid="li-search-kind-records"]').disabled`), true);
+      assert.equal(
+        await evaluate(`document.querySelector('[data-testid="li-search-kind-records"] button').disabled`),
+        true,
+      );
       const field = (label) =>
         `[...document.querySelectorAll('[data-testid="li-search"] [role="group"][aria-label="Search in"] button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
       await evaluate(type('paint'));
