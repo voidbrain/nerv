@@ -196,6 +196,7 @@ const LANDING: readonly Pair[] = [
   ['it is a draft', 'è una bozza'],
   ['it is a draft: {0}', 'è una bozza: {0}'],
   ['the record of its step does not fit', 'la scheda del suo passo non corrisponde'],
+  ['it waits for another job that names its files', 'aspetta un altro job che nomina i suoi file'],
   ['it is approved, and NERV makes it ready next', 'è approvata, e NERV la segna pronta tra poco'],
   ['it goes to {0}, not to {1}', 'va in {0}, non in {1}'],
   ['an unknown branch', 'un ramo sconosciuto'],

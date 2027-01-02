@@ -19,7 +19,7 @@ import type { Ask } from './model.ts';
 import type { NoticeLevel } from './notice-level.ts';
 import { repairsOff } from './repair-day.ts';
 import type { RepairRead } from './repair-evidence.ts';
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 import { LOOKED_FOR, SolutionLook, solutionReaders, type SolutionReaders } from './solution-look.ts';
 
 const CLONES = join(homedir(), '.coordinator-index', 'clones');
@@ -292,7 +292,7 @@ export function keeperRoundOf(
     askModel(ask: Ask): ReturnType<Reader>;
     notice(message: string, way: { level: NoticeLevel }): Promise<void>;
   },
-  { clones = CLONES, gh = ghLater }: { clones?: string; gh?: GhRun } = {},
+  { clones = CLONES, gh = ghLaterAs('keeper') }: { clones?: string; gh?: GhRun } = {},
 ): KeeperRound {
   return new KeeperRound(db, {
     async graph() {

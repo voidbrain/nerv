@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { decisionsIn } from './step-decisions.ts';
 import { gitCommandEnv } from './coding-job.ts';
 import type { QueueBatch } from './queue-store.ts';
+import { countGh } from './github-spend.ts';
 
 /** Categories a merge never verifies: the owner, a device, a purchase or a night run checks them. */
 export const SWEEP_KEEP_CATEGORIES = ['owner-check', 'hardware', 'purchase', 'night-run'] as const;
@@ -236,14 +237,10 @@ export function ownerOnly(item: SweepItem): boolean {
 const execFileAsync = promisify(execFile);
 
 /** B-482 review of #2169: gh read asynchronously, so a sweep never blocks the service's event loop. */
-const gh = async (args: string[]): Promise<string> =>
-  (
-    await execFileAsync('gh', args, {
-      encoding: 'utf8',
-      env: gitCommandEnv(),
-      timeout: 20_000,
-    })
-  ).stdout;
+const gh = async (args: string[]): Promise<string> => {
+  countGh('sweep', args);
+  return (await execFileAsync('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 })).stdout;
+};
 
 /** Why a gh call failed, in one line. */
 function why(e: unknown): string {

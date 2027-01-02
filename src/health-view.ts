@@ -5,7 +5,7 @@
  */
 import { formatDate, type DateLanguage } from './dates.ts';
 import { ghRow } from './gh-version-view.ts';
-import { githubRow } from './github-limit-view.ts';
+import { limitRows } from './github-limit-view.ts';
 import { redactSecrets } from './redact-secrets.ts';
 
 export { redactSecrets };
@@ -471,7 +471,7 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
     { key: 'pending', label: w.pending, tone: 'ok', text: str(obj(d['pending'])['count'] ?? 0) },
     pushRow(d['push'], language),
     ...credentialsRow(d, language),
-    ...githubRow(d['github'], language),
+    ...limitRows(d, language),
     ...ghRow(d['gh'], language),
   );
   const u = updateState(update ?? d['update'], language);

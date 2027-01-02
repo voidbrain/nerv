@@ -4,16 +4,38 @@
  */
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Switches } from './config-switches.ts';
 import { promisify } from 'node:util';
-import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingRepo } from './coding-job.ts';
+import {
+  branchStep,
+  jobBranchCommits,
+  jobChangedFiles,
+  repositoryGitEnvAsync,
+  type AllowedCodingRepo,
+} from './coding-job.ts';
+import { SUBMODULES_TOO } from './coding-job-git-env.ts';
+import { codingJobWorktree } from './coding-job-view.ts';
+import type { Strays } from './job-pr.ts';
 import { repairWait } from './at-work.ts';
 import { lockHolders } from './eva-jobs.ts';
 import { placesForJobs } from './places.ts';
-import { ADD_ONLY_FILES, jobWait, jobWaitText, namesFiles, recordOf, relation, type JobWait } from './job-rules.ts';
+import {
+  ADD_ONLY_FILES,
+  beyond,
+  jobWait,
+  jobWaitText,
+  namesFiles,
+  recordOf,
+  relation,
+  strayFiles,
+  strayHeldBy,
+  type JobWait,
+} from './job-rules.ts';
 import { stepFile } from './step-file.ts';
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 
 /** What `neighboursOf` is made from: the jobs' own dependencies (src/coding-job-runner.ts). */
 export interface NeighbourDeps {
@@ -182,6 +204,65 @@ export class JobNeighbours {
     return 'limit' in wait && wait.limit === 1 ? undefined : `Not started: ${jobWaitText(wait, 'en')}.`;
   }
 
+  /**
+   * F-239-T11: the files an ended job adds to its pull request that its step does not name, and the running jobs that
+   * name one of them, or work on it when they name none: the pull request waits for those. What cannot be read counts
+   * as a shared file: an unread job holds it, and unread files of this job are held by every job that runs beside it.
+   */
+  async strays(repo: string, jobId: string, step: string | undefined, prBranch?: string): Promise<Strays> {
+    const allowed = this.deps.repo(repo);
+    const others = repoJobs(this.deps.db, repo).filter((r) => r.job !== jobId);
+    const holder = (r: (typeof others)[number], file: string | null) => ({
+      ...{ job: r.job, on: r.step ? `${repo}:${r.step}` : repo, file },
+    });
+    const names = (of: string | null | undefined) =>
+      of ? this.taskOf(allowed!, of, true).then((t) => t.resources) : Promise.resolve([]);
+    const unread = (what: string) => (e: unknown) => {
+      console.error(`${what} was not read: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`);
+      return null;
+    };
+    const [changed, mine] = allowed
+      ? await Promise.all([
+          this.addedBy(allowed, jobId, prBranch).catch(unread(`What ${jobId} changed`)),
+          names(step).catch(unread(`What ${repo}:${step} names`)),
+        ])
+      : [null, null];
+    if (!allowed || !changed || !mine) return { files: null, heldBy: others.map((r) => holder(r, null)) };
+    const addOnly = this.deps.addOnlyFiles();
+    const more = beyond(changed, mine, addOnly);
+    if (!more.length) return { files: [], heldBy: [] };
+    const heldBy = await Promise.all(
+      others.map(async (r) => {
+        const named = await names(r.step).catch(unread(`What ${repo}:${r.step} names`));
+        const resources = named && (namesFiles(named, addOnly) ? named : await this.worksOn(allowed, r.job));
+        if (!resources) return holder(r, null);
+        const held = strayHeldBy(more, [{ on: r.job, resources }]);
+        return held && holder(r, held.file);
+      }),
+    );
+    return { files: strayFiles(changed, mine, addOnly), heldBy: heldBy.filter((h) => h !== null) };
+  }
+
+  /** The files of a job's branch that differ from the default one; for an open pull request, only those it adds to it. */
+  private async addedBy(repo: AllowedCodingRepo, jobId: string, prBranch: string | undefined): Promise<string[]> {
+    const { base, head } = await jobBranchCommits(repo, `coding/${jobId}`);
+    const differ = async (...of: string[]) => {
+      const how = [...SUBMODULES_TOO, '--name-only', '--no-renames', '--no-ext-diff', '--no-textconv', '-z'];
+      return (await this.git(repo, 'diff', ...how, ...of, '--')).split('\0').filter(Boolean);
+    };
+    const all = await differ(`${base}...${head}`);
+    if (prBranch === undefined) return all;
+    const since = new Set(await differ(`refs/remotes/origin/${prBranch}`, head));
+    return all.filter((f) => since.has(f));
+  }
+
+  /** What a running job that names no files changed so far; null when it cannot be read. */
+  private async worksOn(repo: AllowedCodingRepo, job: string): Promise<readonly string[] | null> {
+    if (!existsSync(codingJobWorktree(resolve(repo.localPath), job))) return null;
+    const changed = await jobChangedFiles(repo, job).catch(() => 'many' as const);
+    return changed === 'many' ? null : changed;
+  }
+
   private async read(repo: string, step: string, running: ReturnType<typeof repoJobs>): Promise<void> {
     const allowed = this.deps.repo(repo);
     if (!allowed) return;
@@ -235,9 +316,14 @@ export class JobNeighbours {
   private async taskOf(
     repo: AllowedCodingRepo,
     step: string,
+    /** It throws when the step's file cannot be read, instead of taking it as one that says nothing. */
+    strict = false,
   ): Promise<{ areas: string[]; resources: string[]; named: boolean }> {
     const file = `${await this.ref(repo)}:docs/work/tasks/${step}.json`;
-    const text = await this.git(repo, 'show', file).catch(() => '{}');
+    const text = await this.git(repo, 'show', file).catch((e: unknown) => {
+      if (strict) throw e;
+      return '{}';
+    });
     const task = JSON.parse(text) as { areas?: unknown; resources?: unknown };
     const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
     const resources = strings(task.resources);
@@ -268,12 +354,15 @@ export class JobNeighbours {
       );
       const query = `query { repository(owner: "voidbrain", name: "${repo}") { ${fields.join(' ')} } }`;
       // A number that is no PR is an error beside the others' answers, which gh prints and then ends with 1.
-      const text = await (this.deps.gh ?? ghLater)(['api', 'graphql', '-f', `query=${query}`]).catch(
-        (e: { stdout?: string }) => {
-          if (e.stdout?.includes('"data"')) return e.stdout;
-          throw e;
-        },
-      );
+      const text = await (this.deps.gh ?? ghLaterAs('job neighbours'))([
+        'api',
+        'graphql',
+        '-f',
+        `query=${query}`,
+      ]).catch((e: { stdout?: string }) => {
+        if (e.stdout?.includes('"data"')) return e.stdout;
+        throw e;
+      });
       const answer = JSON.parse(text) as {
         data?: {
           repository?: Record<

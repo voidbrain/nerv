@@ -5,16 +5,20 @@
 import { githubLimit, refusedForLimit } from './github-limit.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
+import { countGh } from './github-spend.ts';
+import { ghLaterAs } from './released-prerequisites.ts';
 import type { StillDraft } from './job-rules.ts';
 import type { OpenPrCount } from './queues.ts';
 
-export const ghList = (args: string[], timeout = 20_000): string =>
-  execFileSync('gh', args, {
+export const ghList = (args: string[], timeout = 20_000): string => {
+  countGh('open PR count', args);
+  return execFileSync('gh', args, {
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
     env: gitCommandEnv(),
     timeout,
   });
+};
 
 const listArgs = (repo: string) => [
   'pr',
@@ -64,7 +68,7 @@ let badJsonLogged = false;
 export function branchPrs(
   repo: string,
   branch: string,
-  run: (args: string[]) => Promise<string> = ghLater,
+  run: (args: string[]) => Promise<string> = ghLaterAs('PR branches', 20_000),
 ): Promise<number[]> {
   const args = [
     'pr',
@@ -100,15 +104,9 @@ export function branchPrs(
   });
 }
 
-const ghLater = (args: string[]): Promise<string> =>
-  new Promise((done, fail) =>
-    execFile('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 }, (e, out) =>
-      e ? fail(e) : done(out),
-    ),
-  );
-
 /** F-185-T12: the same count without blocking the service while gh runs. */
 export function countOpenPrsLater(repo: string, still: Still = new Map()): Promise<OpenPrCount> {
+  countGh('open PR count', listArgs(repo));
   return new Promise((done) =>
     execFile('gh', listArgs(repo), { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 }, (e, out, stderr) => {
       if (e && refusedForLimit({ stderr })) githubLimit.refuse();
