@@ -4,27 +4,42 @@
   "parent": "F-185",
   "title": "A queue leaves out a step that only a session can do",
   "goal": "No queue job is spent on a step that it cannot do",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A step whose task has \"worker\": \"session\" (project-harness:F-174-T12 adds the field) is never started by a queue, nor put in a batch or a draft of one. It stays open and in its order for whoever takes it in a session",
     "The River and the list of steps say who does such a step, where they would say when a queue starts it: \"waits for a session\", in Italian \"aspetta una sessione\", until F-192-T12 is built, and from then on \"Misato does it\", in Italian \"la fa Misato\". A task without the field is taken as today",
     "Seen in the night of 2026-12-31: four queue jobs were spent on steps that say only in their text that a session does them (project-harness F-173-T53, T85, T88 and T89)",
-    "NERV reads the steps from the live index (src/live-index.ts), so the field has to reach it there. While the index does not send it nothing changes, and the step says so. Whether a step may start is asked in one place, agentCanStart (src/live-index.ts), which the choice of a batch and of the next step (src/queues.ts) and the River (src/batch-river.ts) use: the answer belongs there, not in each of them",
-    "Failing test first, committed first: test/queue-supervisor.test.ts, a batch of a step for a session and one for a queue starts only the second and never freezes the first; a step without the field starts as before",
+    "NERV reads the steps from the live index (src/live-index.ts), so the field has to reach it there. While the index does not send it nothing changes, and the step says so. Whether a step may start is asked in one place, agentCanStart (src/live-index.ts), which the choice of a batch and of the next step (src/queues.ts) and the River (src/batch-river.ts) use: the answer belongs there. What looks at steps that are not ready yet (the later batches of the River, a generated queue) asks forSession (src/step-category.ts), which agentCanStart asks too",
+    "Failing test first, committed first: test/queue-session-step.test.ts (test/queue-supervisor.test.ts may only get shorter), driven through the supervisor: of a batch with a step for a session and one for a queue only the second starts, the first is put aside and holds no batch; no batch or draft is made with the first; a step without the field starts as before",
     "Owner, 2027-01-01, on the first wording, which only kept the queues away: \"in future, will misato see them and handle in session instead of code job?\" and \"in a word, stale\". It did not follow the decision of 2026-12-30 (docs/decisions/misato-daily-work.md). Misato takes these steps: F-192-T12"
   ],
   "dependsOn": [],
   "resources": [
     "src/live-index.ts",
+    "src/step-category.ts",
     "src/queues.ts",
+    "src/queue-idle.ts",
     "src/batch-river.ts",
+    "src/river-draft.ts",
     "src/queue-supervisor.ts",
-    "test/queue-supervisor.test.ts"
+    "web/src/i18n.ts",
+    "web/src/river-view.ts",
+    "web/src/work-graph.ts",
+    "test/queue-session-step.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3466,
+      "train": 3476,
+      "commit": "3269c9802cc0f8cbb30856cf68d12d7c1ce3384f"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -35,12 +50,27 @@
     "size": "medium",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 1
+    "reviewed": "2027-01-02",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3404,
+      "note": "opened by NERV from coding/f-185-t69-3c91ad6a"
+    },
+    {
+      "pr": 3466,
+      "note": "joined with the repair of B-666, since both change what a queue does with a step for a session"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "evidence": [
+    {
+      "date": "2027-01-02",
+      "text": "test/queue-session-step.test.ts: 6 of its 9 tests failed before the change and all pass with it. They cover the live index, the River's plan in every round, a generated queue, the River's pool, the words in both languages and a batch frozen before its step was for a session, through the real supervisor and store. The words on the page were not looked at in a browser. The live index does not send the field yet (project-harness:F-174-T12), so nothing changes on a page until it does."
+    }
   ]
 }

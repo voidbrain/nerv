@@ -72,6 +72,8 @@ for (const language of /** @type {const} */ (['en', 'it']))
       // Cancel takes the question back: a yes at the Mac after it counts for nothing.
       await tap(page, `document.querySelector('[data-testid="apps-register"] button')`);
       await until(`/4821/.test(${text('[data-testid="apps-code"]')})`, 10000);
+      // The page has its code before NERV has the question that waits for the yes.
+      await gone(() => !!asking);
       await tap(page, `document.querySelector('[data-testid="apps-register-no"] button')`);
       await gone(() => !asking.still());
       yes();
@@ -79,10 +81,12 @@ for (const language of /** @type {const} */ (['en', 'it']))
       await tap(page, button('swapped', 'register'));
       await until(`${text('bx-dialog dl')}.includes('2.0.0')`, 10000);
       sent.length = 0;
+      asking = undefined;
       await tap(page, `document.querySelector('[data-testid="apps-register"] button')`);
       await until(`/4821/.test(${text('[data-testid="apps-code"]')})`, 10000);
       const waits = it ? 'Conferma sul Mac' : 'Confirm at the Mac';
       await until(`${button('swapped', 'register')}.textContent.includes('${waits}')`, 10000);
+      await gone(() => !!asking);
       yes();
       const done = it ? 'registrata di nuovo' : 'registered again';
       await until(`${text('[data-testid="apps-notice"]')}.includes('${done}')`, 10000);

@@ -27,7 +27,8 @@ test(
     const port = (reserve.address() as { port: number }).port;
     await new Promise<void>((d) => reserve.close(() => d()));
     const cli = (...a: string[]) => spawnSync(process.execPath, ['src/cli.ts', ...a], { env, encoding: 'utf8' });
-    const query = () => spawnSync('schtasks', ['/Query', '/TN', 'NERV Agency'], { encoding: 'utf8' }).status === 0;
+    const query = (task = 'NERV Agency') =>
+      spawnSync('schtasks', ['/Query', '/TN', task], { encoding: 'utf8' }).status === 0;
     const up = async () => {
       try {
         await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1000) });
@@ -63,7 +64,13 @@ test(
       // The task started at install: wait for the service, then stop it as service stop does.
       let started = false;
       for (let i = 0; i < 60 && !(started = await up()); i++) await new Promise((r) => setTimeout(r, 500));
+      // F-256-T30: the look from outside NERV has its own task, which comes and goes with the service.
+      assert.ok(query('NERV silent look'), installed.stdout);
       if (started) {
+        spawnSync('schtasks', ['/Run', '/TN', 'NERV silent look']);
+        const look = join(home, 'silent-look.json');
+        for (let i = 0; i < 60 && !existsSync(look); i++) await new Promise((r) => setTimeout(r, 500));
+        assert.match(readFileSync(look, 'utf8'), /"silent":false/, 'NERV answers the look');
         assert.equal(cli('service', 'stop').status, 0);
         assert.equal(await up(), false, 'service stop ends NERV itself, not only the launcher');
       } else
@@ -73,6 +80,7 @@ test(
       const removed = cli('service', 'uninstall');
       assert.equal(removed.status, 0, removed.stderr);
       assert.equal(query(), false, 'the task is gone');
+      assert.equal(query('NERV silent look'), false, 'and that of the look from outside');
       assert.ok(
         !existsSync(join(home, 'nerv-service.vbs')) && !existsSync(join(home, 'nerv-task.xml')),
         'its files are gone',
@@ -84,7 +92,7 @@ test(
     // B-048: an early failure leaves NERV running, so stop it before removing the task, and never let a cleanup
     // error replace the failure that caused it: report both, with what still holds the data folder.
     if (query()) cli('service', 'stop');
-    spawnSync('schtasks', ['/Delete', '/TN', 'NERV Agency', '/F']);
+    for (const task of ['NERV Agency', 'NERV silent look']) spawnSync('schtasks', ['/Delete', '/TN', task, '/F']);
     try {
       rmSync(home, { recursive: true, force: true });
     } catch (cleanup) {

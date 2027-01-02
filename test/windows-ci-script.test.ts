@@ -11,12 +11,12 @@ test('B-198: test:windows-ci is npm test with --test-concurrency=2 and nothing e
   assert.ok(scripts['test:windows-ci'], 'the Windows CI script exists');
   assert.equal(scripts['test:windows-ci'], scripts.test!.replace('node --test ', 'node --test --test-concurrency=2 '));
   // B-444-T01/T02, requirement changed on purpose: CI runs this script in shards through tools/test-shard.mjs.
-  // B-444-T16, changed on purpose: four shards, since three ran into the time limit.
+  // B-444-T16 and T19, changed on purpose: five shards, since three and then four ran into the time limit.
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
-  assert.match(ci, /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 4\n/);
+  assert.match(ci, /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 5\n/);
   assert.match(
     ci,
-    /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3, 4\]' \|\| '\[1\]'\) \}\}/,
+    /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3, 4, 5\]' \|\| '\[1\]'\) \}\}/,
   );
 });
 
@@ -85,7 +85,12 @@ test('B-486-T01: test-shard gives an --alone file its own shard and deals every 
 // again in a child, so it may share a shard with them.
 test('B-568: test-shard gives every Windows shard about the same time', () => {
   const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['test:windows-ci'] as string;
-  const shards = [1, 2, 3].map((shard) => (shardArgs(script, shard, 3) as string[]).filter((a) => !a.startsWith('-')));
+  // B-444-T19: as many as CI runs, not a number of this test's own.
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const total = Number(/run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} (\d+)\n/.exec(ci)![1]);
+  const shards = Array.from({ length: total }, (_, i) =>
+    (shardArgs(script, i + 1, total) as string[]).filter((a) => !a.startsWith('-')),
+  );
   const seconds = shards.map((files) => files.reduce((sum, file) => sum + secondsOf(file), 0));
   assert.ok(Math.max(...seconds) - Math.min(...seconds) < 60, seconds.map(Math.round).join(', '));
 });
