@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A reviewer in a fresh context, not its author, reads docs/decisions/misato-daily-work.md: what may go to the subscription and what never does, one card for many jobs, a file of a project that tries to give orders, what a terminal may write back, and the rescue without NERV; verdict on the PR",
-    "Each finding is answered in the page before the building steps start"
+    "Each finding is answered in the page before the building steps start",
+    "2027-01-02: read by Claude Opus 5.6 in a fresh context, the same model as the author but not its session; verdict: safe to build only with conditions, each an acceptance line of F-192-T12 to T16. The first try (2027-01-01) was one coding job that wrote findings, answers and verdict, and did not count"
   ],
   "dependsOn": [],
   "resources": [

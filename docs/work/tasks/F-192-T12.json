@@ -13,10 +13,17 @@
     "A question only he can answer is asked once with F-173-T02 and holds only what depends on it. Without an answer nothing is assumed",
     "One message at the end, in the chat and on the phone: what came out, the proof of each job, what failed, what is left. At 90% of the subscription the order waits and says until when",
     "Italian and English, 390 px, axe",
-    "Owner, 2027-01-01: a step that only a session can do (F-185-T69: \"worker\": \"session\", such as one that reads or changes several projects) is taken by Misato, not by a coding job of one project. Misato finds these steps in the order of the pinned list without being told, does them as one order with the card and limits above, and says which one is in hand. Failing test first, with two invented projects: a queue leaves the step, Misato takes it once, and a restart does not start it twice"
+    "Owner, 2027-01-01: a step that only a session can do (F-185-T69: \"worker\": \"session\", such as one that reads or changes several projects) is taken by Misato, not by a coding job of one project. Misato finds these steps in the order of the pinned list without being told, does them as one order with the card and limits above, and says which one is in hand. Failing test first, with two invented projects: a queue leaves the step, Misato takes it once, and a restart does not start it twice",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: the card fixes each job with its project, step, agent and limits, the total and an end (the owner's answer in F-192-T10). A job that starts a job, a step changed after the yes and a job past the total or the end need a new card. Stop ends the order at once and starts nothing more",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: only the owner's yes counts, by a way at least as strict as for a lane (docs/decisions/lane-approval.md): refused from `nerv approve`, the admin token, a model, a signed agent, a terminal and another base",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: an order comes only from the owner; a message signed by an agent, another base and a text from outside start none. One that Misato finds in the pinned list herself sends nothing to the subscription before the yes",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: what comes into the order from jobs, pull requests and reviews counts as text from outside. Text of a private project goes into no job, step or pull request of another project; two invented projects",
+    "Security review, 2027-01-02 (F-192-T11): how Misato does a step that changes several projects is question 3 of F-192-T10. This step gives the Claude program no tool (docs/decisions/claude-subscription-route.md); without an answer such a step waits"
   ],
   "dependsOn": [
+    "F-192-T10",
     "F-192-T11",
+    "F-192-T13",
     "F-256-T14",
     "F-193-T05",
     "F-173-T02",
@@ -46,16 +53,20 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "6 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 6
+    "estimate": "7 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed, with the conditions of the security review. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 7
   },
   "category": "code",
   "prs": [
     {
       "pr": 3115,
       "note": "planned"
+    },
+    {
+      "pr": 3436,
+      "note": "conditions of the security review"
     }
   ],
   "areas": [

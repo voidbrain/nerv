@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner, 2026-12-30: \"next step in adoption (skipping herdr) is to move misato to claude subscription, close this terminal and speak only with misato for all this daily work?\"",
     "Owner, 2026-12-30: \"can misato chat handle all the situation you have in terminal? (will be able to switch to terminal claude subscription passing context?) misato - terminal - claude subcscription - nerv context - claude context. how to handle?\"",
-    "The one page is docs/decisions/misato-daily-work.md. Yes, or what to change; the table in it names five earlier decisions and what is proposed for each. The answer, its words and its date are written there, and after a yes in docs/decisions/claude-subscription-route.md and docs/decisions/coordinator-session.md"
+    "The one page is docs/decisions/misato-daily-work.md. Yes, or what to change; the table in it names five earlier decisions and what is proposed for each. The answer, its words and its date are written there, and after a yes in docs/decisions/claude-subscription-route.md and docs/decisions/coordinator-session.md",
+    "2027-01-02, after the security review (F-192-T11): the yes includes the page's conditions, and the page asks three things only the owner decides: what may go to the subscription, how long one card counts, and who does a step that changes several projects"
   ],
   "dependsOn": [
     "F-192-T11"
@@ -53,6 +54,10 @@
     {
       "pr": 3136,
       "note": "what is left for the owner"
+    },
+    {
+      "pr": 3436,
+      "note": "conditions of the security review"
     }
   ],
   "areas": [

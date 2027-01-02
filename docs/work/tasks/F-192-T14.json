@@ -10,7 +10,9 @@
     "After the clean-up: F-256-T14 is all green first",
     "A button and a sentence in her chat. The note is made from NERV's data: what was asked, what is decided with links, what runs, what waits for the owner; at most one screen, never the talk. It is shown before the terminal opens",
     "What must stay on this Mac is left out, and the note says how many things are and where they are read; failing test first with an invented secret, a private message and text of another base",
-    "The note of a paused session (F-272-T03) and the first line of a job's terminal (F-174-T89) are reused, not written a second time. The order is marked \"in a terminal\", so Misato and it never work on the same piece"
+    "The note of a paused session (F-272-T03) and the first line of a job's terminal (F-174-T89) are reused, not written a second time. The order is marked \"in a terminal\", so Misato and it never work on the same piece",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: the terminal opens inside the guard (docs/decisions/web-terminals.md, section 2), never as one without it. The note is marked as data with the source of each line, holds no command, and is never typed into the shell; a title that gives orders stays a title",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: a thing goes into the note only when NERV knows that it may leave this Mac; not known means it is left out and counted"
   ],
   "dependsOn": [
     "F-192-T12"
@@ -51,6 +53,10 @@
     {
       "pr": 3115,
       "note": "planned"
+    },
+    {
+      "pr": 3436,
+      "note": "conditions of the security review"
     }
   ],
   "areas": [
