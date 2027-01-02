@@ -37,7 +37,12 @@
     "actualSource": "stated"
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3477,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
