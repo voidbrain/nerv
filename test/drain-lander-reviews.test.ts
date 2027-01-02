@@ -2,7 +2,7 @@
 // update cut short is not said to be stuck. Invented data; the lander is a program that only waits.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -118,6 +118,70 @@ test('F-256-T18: while an update waits no lander starts; its pull request goes o
     for (let i = 0; i < 200 && ['waiting', 'running'].includes(lander.rows()[0]!.state); i++)
       await new Promise((later) => setTimeout(later, 25));
     assert.equal(lander.rows()[0]!.state, 'merged');
+  } finally {
+    lander.stop();
+    process.env.PATH = path;
+    w.done();
+  }
+});
+
+test('B-661-T02: an update that waits gets its turn between two trains of the lander; the rest land after it', async () => {
+  const w = base();
+  const path = process.env.PATH;
+  mkdirSync(join(w.dir, 'bin'));
+  for (const name of ['gh', 'gh.cmd']) {
+    writeFileSync(join(w.dir, 'bin', name), '');
+    chmodSync(join(w.dir, 'bin', name), 0o755);
+  }
+  process.env.PATH = join(w.dir, 'bin') + delimiter + path;
+  const tool = join(w.dir, 'tool.mjs');
+  const log = join(w.dir, 'runs.log');
+  // The tool lands the PRs it is given after a short while, and writes down which ones it was given.
+  writeFileSync(
+    tool,
+    `import { appendFileSync } from 'node:fs';
+appendFileSync(${JSON.stringify(log)}, process.argv.slice(2).filter((a) => /^\\d+$/.test(a)).join(',') + '\\n');
+setTimeout(() => process.exit(0), 300);`,
+  );
+  const runs = () =>
+    existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map((l) => l.split(',').length)
+      : [];
+  let refused = 0;
+  const lander = new Lander({
+    db: w.db,
+    checkout: () => w.dir,
+    notify: () => undefined,
+    readPr: () => ({ state: 'MERGED', headRefOid: HEAD, statusCheckRollup: [] }),
+    tool,
+    updateWaits: () => {
+      const waits = activeDrain(w.db) !== undefined;
+      if (waits) refused++;
+      return waits;
+    },
+    retryMs: 20,
+  });
+  const pause = (ms: number) => new Promise((later) => setTimeout(later, ms));
+  try {
+    for (let pr = 1; pr <= 11; pr++) lander.request({ repo: 'alpha', pr, head: HEAD }, 'one', 'auto');
+    for (let i = 0; i < 200 && !runs().length; i++) await pause(10);
+    // an update begins to wait while the first train is in hand
+    requestDrain(w.db, 'update');
+    // the lander is asked to start again and refused, more than once, while the update waits
+    for (let i = 0; i < 400 && refused < 3; i++) await pause(10);
+    assert.ok(refused >= 3, 'the lander asked to start again');
+    assert.deepEqual(runs(), [5], 'the train in hand is finished and no other starts');
+    assert.equal(lander.rows().filter((r) => r.state === 'waiting').length, 6, 'the rest wait for the update');
+    clearDrain(w.db);
+    for (let i = 0; i < 400 && lander.rows().some((r) => ['waiting', 'running'].includes(r.state)); i++)
+      await pause(25);
+    assert.ok(
+      lander.rows().every((r) => r.state === 'merged'),
+      'and land after it',
+    );
   } finally {
     lander.stop();
     process.env.PATH = path;

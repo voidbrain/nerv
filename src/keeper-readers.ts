@@ -5,6 +5,7 @@
  */
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
+import { homedir } from 'node:os';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finishedFolders } from './finished-folders.ts';
@@ -43,6 +44,7 @@ import type { LiveIndexGapsView } from './workshop-gaps.ts';
 import type { LiveIndexGraphView } from './live-index.ts';
 import { lateLookReading } from './late-looks.ts';
 import { sideBranchReading } from './side-branches.ts';
+import { strayReading } from './stray-documents.ts';
 import { whyFailed } from './why-failed.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
@@ -280,10 +282,12 @@ export interface KeeperSources {
   clones?: string;
   gh?: GhRun;
   now?: () => Date;
+  /** The owner's home folder, where stray documents are looked for. */
+  home?: string;
 }
 
 export function keeperReaders(sources: KeeperSources): KeeperReaders {
-  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date() } = sources;
+  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date(), home = homedir() } = sources;
   const failed = (why: string) => ({ state: 'failed' as const, reason: why });
   let health: LiveIndexHealthView = failed('It was not asked yet.');
   let gaps: LiveIndexGapsView = health;
@@ -370,6 +374,14 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
         // After 'idle-prs', which asks GitHub for the open pull requests.
         'branches-left': await sideBranchReading(sources.folders(), project, asked, now()),
         ...(night ? { 'job-friction': await friction() } : {}),
+        ...(night && looksAt(project).some((d) => d.id === 'stray-documents')
+          ? {
+              'stray-documents': await strayReading(
+                home,
+                sources.folders().map((f) => f.repo),
+              ),
+            }
+          : {}),
       };
     },
   };

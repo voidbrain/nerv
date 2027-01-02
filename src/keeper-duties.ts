@@ -99,6 +99,15 @@ export const DUTIES: readonly Duty[] = [
     role: 'researcher',
   },
   {
+    ...look(
+      'stray-documents',
+      'no document or picture about our projects stands outside NERV and the repositories',
+      'nessun documento o immagine sui nostri progetti sta fuori da NERV e dai repository',
+    ),
+    look: 'nightly',
+    only: ['nerv'],
+  },
+  {
     id: 'solution-look',
     role: 'project-keeper',
     what: {

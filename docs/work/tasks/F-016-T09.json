@@ -23,10 +23,7 @@
     "B-172-T03"
   ],
   "resources": [
-    "src/**",
-    "shared/**",
-    "test/**",
-    "docs/**",
+    "docs/work/records/F-016.md",
     "generated:backlog-views",
     "contract:coordinator-authority"
   ],

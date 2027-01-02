@@ -1,5 +1,5 @@
 import type { Lang } from './lang.ts';
-import type { AppRow, AppsAnswer, AppState, PanelLink, UpdateFailure } from './app-row.ts';
+import type { AppChange, AppRow, AppsAnswer, AppState, PanelLink, UpdateFailure } from './app-row.ts';
 import { formatDate } from './dates.ts';
 
 /**
@@ -53,7 +53,35 @@ const en = {
   updateBy: 'reinstall it in a terminal',
   noIdle: 'Stays on until you stop it',
   notInstalled: 'Not on this Mac yet',
-  changedNote: 'Register it again in a terminal',
+  changedNote: 'Register it again, at the Mac',
+  register: 'Register again…',
+  registering: 'Confirm at the Mac…',
+  registerHeading: 'Register {name} again?',
+  registerText: 'It changed since you registered it. From your yes on, NERV may start it as it is now:',
+  registerSame: 'Its launchd file and app.json are as you registered them, but for the version.',
+  registerOther: 'More than the version changed. Say yes only if you changed it, or had it changed.',
+  registerName: 'Name',
+  registerLong: 'How long',
+  registerAlways: 'always on: macOS starts it at every login',
+  registerDemand: 'started from NERV, stopped when not used',
+  registerData: 'Data',
+  registerElsewhere: 'in a folder of its own choice, never set aside before an update',
+  registerAgent: 'launchd file',
+  registerUpdate: 'Update',
+  registerUpdates: 'at your tap, runs {runs} and new code from the main branch of {from}',
+  registerNoUpdate: 'not from NERV',
+  registerVersion: 'Version',
+  registerFolder: 'Folder',
+  registerRuns: 'Runs',
+  registerAddress: 'Address',
+  registerNames: 'Variables',
+  registerNone: 'none',
+  registerUnread: 'Not checked',
+  registerCode:
+    "Confirm in the window of macOS, with Touch ID or the Mac's password. It must show the code {code}: if it shows another, cancel.",
+  registerYes: 'Register at the Mac',
+  registered: '{name} is registered again.',
+  registerFailed: '{name} was not registered: {why}',
   portUsed: 'Port {port} is used by {who}',
   anotherProgram: 'another program',
   noAnswer: 'It runs but does not answer',
@@ -141,7 +169,35 @@ const it: Words = {
   updateBy: 'reinstallala dal terminale',
   noIdle: 'Resta accesa finché non la fermi',
   notInstalled: 'Non ancora su questo Mac',
-  changedNote: 'Registrala di nuovo in un terminale',
+  changedNote: 'Registrala di nuovo, dal Mac',
+  register: 'Registra di nuovo…',
+  registering: 'Conferma sul Mac…',
+  registerHeading: 'Registrare di nuovo {name}?',
+  registerText: 'È cambiata da quando l’hai registrata. Dal tuo sì in poi NERV la può avviare com’è ora:',
+  registerSame: 'Il file di launchd e app.json sono come li avevi registrati, a parte la versione.',
+  registerOther: 'Non è cambiata solo la versione. Di’ sì solo se l’hai cambiata tu, o l’hai fatta cambiare.',
+  registerName: 'Nome',
+  registerLong: 'Per quanto',
+  registerAlways: 'sempre attiva: macOS la avvia a ogni accesso',
+  registerDemand: 'avviata da NERV, fermata quando non si usa',
+  registerData: 'Dati',
+  registerElsewhere: 'in una cartella scelta da lei, mai messa da parte prima di un aggiornamento',
+  registerAgent: 'File di launchd',
+  registerUpdate: 'Aggiornamento',
+  registerUpdates: 'al tuo tocco, esegue {runs} e codice nuovo dal ramo main di {from}',
+  registerNoUpdate: 'non da NERV',
+  registerVersion: 'Versione',
+  registerFolder: 'Cartella',
+  registerRuns: 'Avvia',
+  registerAddress: 'Indirizzo',
+  registerNames: 'Variabili',
+  registerNone: 'nessuna',
+  registerUnread: 'Non controllato',
+  registerCode:
+    'Conferma nella finestra di macOS, con Touch ID o la password del Mac. Deve mostrare il codice {code}: se è un altro, annulla.',
+  registerYes: 'Registra dal Mac',
+  registered: '{name} è registrata di nuovo.',
+  registerFailed: '{name} non è stata registrata: {why}',
   portUsed: 'La porta {port} è usata da {who}',
   anotherProgram: 'un altro programma',
   noAnswer: 'È in funzione ma non risponde',
@@ -220,6 +276,7 @@ export interface AppCard {
   stop: boolean;
   update: boolean;
   back: boolean;
+  register: boolean;
 }
 
 /** Why the last update or way back did not end well, with the path to look at. */
@@ -280,6 +337,8 @@ export function appCard(row: AppRow, lang: Lang, onMac: boolean): AppCard {
     stop: row.buttons.includes('stop'),
     update: row.buttons.includes('update'),
     back: row.buttons.includes('back'),
+    // The yes is given at the Mac itself (B-665-T01).
+    register: row.buttons.includes('register') && onMac,
   };
 }
 
@@ -324,6 +383,24 @@ export function backQuestion(row: AppRow, lang: Lang): AppQuestion {
   const { version = '', since = '', folder = '' } = row.back ?? {};
   const text = fill(folder ? w.backText : w.backNoData, { version, folder, since: when(since, lang) });
   return { heading: fill(w.backHeading, { name: row.name }), text, yes: w.putBack };
+}
+/** What a changed app would run, line by line, before the owner registers it again. */
+export function changeLines(change: AppChange, lang: Lang): { label: string; value: string }[] {
+  const w = appsWords(lang);
+  const { update } = change;
+  return [
+    { label: w.registerName, value: `${change.name}: ${change.what[lang]}` },
+    { label: w.registerVersion, value: `${change.before} → ${change.version} (${change.commit})` },
+    { label: w.registerFolder, value: change.folder },
+    { label: w.registerRuns, value: change.runs },
+    { label: w.registerAddress, value: change.address },
+    { label: w.registerLong, value: change.always ? w.registerAlways : w.registerDemand },
+    { label: w.registerData, value: change.data ?? w.registerElsewhere },
+    { label: w.registerAgent, value: change.agent },
+    { label: w.registerUpdate, value: update ? fill(w.registerUpdates, update) : w.registerNoUpdate },
+    { label: w.registerNames, value: change.variables.join(', ') || w.registerNone },
+    ...(change.unread ?? []).map((value) => ({ label: w.registerUnread, value })),
+  ];
 }
 /** One sentence once an update or a way back has ended; '' while it still runs. */
 export function updateResult(row: AppRow, lang: Lang): string {
@@ -378,5 +455,6 @@ export function panelCard({ id, name, host, address }: PanelLink, lang: Lang): A
     stop: false,
     update: false,
     back: false,
+    register: false,
   };
 }

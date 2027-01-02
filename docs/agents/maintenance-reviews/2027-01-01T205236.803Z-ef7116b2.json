@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "reviewed": "2027-01-01T20:52:36.803Z",
+  "inputs": {
+    "AGENTS.md": "cb5b65b124eaa9b4190a547dd51a38c88d1126bb0aee60ef539d5f5d8d363a70",
+    "docs/agents/change-impact.md": "44aec54a6d40439aa4e3a854812ddd4877be02586cda0bd776e370b4ba94a8ef",
+    "docs/agents/coverage-guide.md": "237a44eb97c1bb9af883c6686579052dba4b6a705d8d925887feb12af46f6d52",
+    "docs/agents/parallel-work-landing.md": "558e0bcb900da6f49cf47212c20fa3ea8f8044a890f4af49cf66347a8b74442a",
+    "docs/agents/parallel-work-tasks.md": "5af46dec61a51904691cb18c537a74f72386376c62c4ace74a1b093748f2531a",
+    "docs/agents/parallel-work.md": "d90a8dfb021f55aa345c67fd8ca803d02b8171162c3acc09c8bc6c7db2fae6e1",
+    "docs/agents/rule-review.md": "7ae19da1e6dc436bb7649a19028b75c64493ca908597238f962461b723ae5c02",
+    "docs/backlog/closure.md": "0dcc2040cad77ac07cdf23f14fe27018a55035ed8075fc1df4d52b33cb6f3ca0",
+    "docs/backlog/documentation.md": "d26c651dfe1565f18d636c32fa9409467e8ca41aa566465b9532da00c11f5d75",
+    "docs/backlog/estimates.md": "f95ee2aa462d7909caa555713f31e409c3b98064329b91e9ef3c8fc7c75900d6",
+    "docs/backlog/feature-plans.md": "74d71490405812b3c80c34a67e05ca9a42ffa6b85341f8a72a623da412d43a87",
+    "docs/backlog/human-action.md": "aa97f653db7624c5033ee6299b6256e450e03242b9e208ca267a3920ce10434b",
+    "tools/work-items.mjs": "d9515616d1a9d6442f6c31f2637c772a46291d32e90a5f56b2bce300ad1e11d0"
+  },
+  "measurements": {
+    "samples": 30,
+    "latestAt": "2026-12-29T13:28:39.937Z",
+    "operations": {
+      "adoption": {
+        "samples": 0,
+        "durationMs": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "conflicts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "unnecessaryPrompts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "repeatedContextLoads": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        }
+      },
+      "reconciliation": {
+        "samples": 30,
+        "durationMs": {
+          "observed": 30,
+          "missing": 0,
+          "median": 275179
+        },
+        "conflicts": {
+          "observed": 15,
+          "missing": 15,
+          "median": 0
+        },
+        "unnecessaryPrompts": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0
+        },
+        "repeatedContextLoads": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0.5
+        }
+      }
+    }
+  },
+  "outcomes": [
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": ".harness.json",
+      "evidence": "Harness 18.11.0 (project-harness F-173, F-174): the guard reads what a line starts, CI looks for what the tests left, check:facts and check:fast-parts run here and in CI, and the unit tests run once a week on another day"
+    },
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "docs/backlog/closure.md",
+      "evidence": "A bug record closes with its proof, and who closes the last open step decides on the record; a question to the owner never stands only in a dated line (docs/backlog/human-action.md)"
+    },
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": "src/job-commands.ts",
+      "evidence": "A coding job says in its commit what its pull request repairs, or that it repairs nothing; the pull requests that NERV opens for the plan say it too"
+    }
+  ]
+}
