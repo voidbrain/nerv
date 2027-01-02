@@ -117,6 +117,7 @@ import {
   refLabel,
   repoMark,
   slackOf,
+  hoursBefore,
   startsAfter,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
@@ -1577,12 +1578,12 @@ function readRiverLines(): boolean {
               }
               @if (startsLong(sel)) {
                 <dt>{{ t().wgStartsLabel }}</dt>
-                <dd data-testid="wg-starts">@if (startAt(sel); as d) {<time [attr.datetime]="d.iso" [title]="d.full"
+                <dd data-testid="wg-starts">@if (startAt(sel); as d) {<time [attr.datetime]="d.iso || null" [title]="d.full"
                       ><span class="bx-sr-only">{{ d.full }}</span
                       ><span aria-hidden="true">{{ d.short }}</span></time
                     >}@if (prerequisites(sel); as p) {
                     · {{ p }}
-                  }@if (startAt(sel)) {
+                  }@if (startAt(sel)?.iso) {
                     <span data-testid="wg-starts-plan"> · {{ startsPlan() }}</span>
                   }</dd>
               }
@@ -5045,8 +5046,8 @@ export class WorkGraphView {
   }
   /** F-170-T23: "after 6 h of prerequisites" beside the forecast start on the card; empty without one or with none. */
   protected prereqShort(n: WorkGraphNode): string {
-    const s = startsAfter(n);
-    if (!this.startAt(n) || !s || s.now || s.hours <= 0) return '';
+    const s = hoursBefore(n);
+    if (!this.startAt(n) || !s) return '';
     return this.t().wgAfterPrereq.replace('{h}', (s.atLeast ? '≥' : '') + s.hours);
   }
 
@@ -5101,6 +5102,7 @@ export class WorkGraphView {
       return { ...startWhen(now, now, lang, { running: true }), iso: new Date(now).toISOString() };
     const at = starts.get(n.id);
     const s = startsAfter(n);
+    if (s && n.worker === 'session') return { short: this.t().rvForSession, full: this.t().rvForSession, iso: '' };
     if (!s || at === undefined) return null;
     // F-170-T29 (owner 2026-12-10): a Ready step sure to start reads "starts now"; F-164-T59, "ready in that case": one
     // that may wait for long reads "ready", its forecast start kept in the tooltip and the screen-reader line.
@@ -5115,10 +5117,9 @@ export class WorkGraphView {
   }
   /** F-170-T23: "Starts after 6 h of unfinished work", the chain of prerequisites in a sentence; empty when none. */
   protected prerequisites(n: WorkGraphNode): string {
-    const s = startsAfter(n);
+    const s = hoursBefore(n);
     const t = this.t();
-    if (!s || s.now || s.hours <= 0) return '';
-    return (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
+    return !s ? '' : (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
   }
   /** F-164-T37: the card's tooltip ends with the forecast start, date and time. */
   protected startTip(n: WorkGraphNode): string {

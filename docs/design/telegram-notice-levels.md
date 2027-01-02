@@ -168,8 +168,9 @@ F-249-T02 (47 to 50) and B-536-T02 (52) gave these the level of the closest noti
 | 62 | A review: its findings, one kept from the page, late or failed three times, the day's tokens passed while reviews still run (once in 24 hours), the use of the subscription unreadable for 30 minutes (F-192-T04, F-192-T21) | "The review of alpha#12 is late…" | `review-jobs.ts`, `review-start.ts` | **important** when somebody must act; info for a review that only says so | as 43: nothing lands without a review |
 | 63 | An update of an app or a service: one that waits for the owner's word (F-256-T18) | "… Update it, or allow its updates, in Health." | `updater-start.ts` | info | as 20, one for all |
 | 64 | An update that did not work or did not start, or was put back (F-256-T18); the result of NERV's own | "The update of … to abc1234 did not work…" | `updater-start.ts` | **important** | something is broken |
+| 65 | NERV is silent, seen from outside it (F-256-T30): at once, then once a day; a message of the machine itself, not Telegram, because NERV may be down | "NERV did no round for an hour…" | `silent-look.ts` | **important** | nothing else can say that NERV is down; the owner said yes to it at night |
 
-Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58, 62 (when somebody must act), 64. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
+Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58, 62 (when somebody must act), 64, 65. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
 38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53, 56, 61, 62 (a review that only says so), 63. Debug: 21, 22, 32, 33, 41, 42, 46.
 
 ## The two changes

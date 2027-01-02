@@ -66,7 +66,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const swatch = (ref) =>
-      `document.querySelector('[data-testid="wg-areas"] button[data-area="${ref}"] [data-testid="wg-area-swatch"]')?.style.background`;
+      `document.querySelector('[data-testid="wg-areas"] bx-button[data-area="${ref}"] [data-testid="wg-area-swatch"]')?.style.background`;
     const edge = (id) => `document.querySelector('.wg-node[data-node-id="${id}"]').style.getPropertyValue('--wg-area')`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {

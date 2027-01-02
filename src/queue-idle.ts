@@ -39,6 +39,8 @@ export type QueueCause =
   | 'in-pr'
   | 'claimed'
   | 'not-ready'
+  // F-185-T69: only a session does the step.
+  | 'session'
   | 'owner'
   | 'release'
   | 'card'
@@ -63,6 +65,8 @@ export type QueueCause =
   // The job of a step ended in a way that only the owner settles, and no fault of NERV: a limit whose end is unknown, a
   // step out of time, a fix without its test.
   | 'run-stopped'
+  /** B-666: a job ended and its step is still open: the queue lets it go. */
+  | 'unfinished'
   // F-185-T52: the step is implemented and only waits for a look at the running NERV, which is the owner's.
   | 'look'
   // A run that broke: the agent is missing, its settings are refused, it crashed.
@@ -176,6 +180,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   'in-pr': 'own',
   claimed: 'own',
   'not-ready': 'own',
+  session: 'own',
   owner: 'own',
   release: 'own',
   card: 'own',
@@ -191,6 +196,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   'usage-unread': 'normal',
   'signed-out': 'own',
   'run-stopped': 'own',
+  unfinished: 'own',
   look: 'own',
   'run-failed': 'broken',
   'start-failed': 'broken',
@@ -233,6 +239,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'in-pr': 'starts again once that PR merges or its fix lands',
     claimed: 'starts the next step; this one is held by another agent',
     'not-ready': "starts once the step's record is ready for the queue again",
+    session: 'the queue lets it go; it keeps its place in the order',
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
@@ -248,6 +255,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'usage-unread': 'goes on by itself after that reading',
     'signed-out': 'starts nothing until then',
     'run-stopped': 'starts nothing until then',
+    unfinished: 'the queue lets the step go and takes the next one',
     look: 'waits for your look at the running NERV',
     'run-failed': 'starts nothing until then',
     'start-failed': 'checks again every minute',
@@ -282,6 +290,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'in-pr': 'riparte quando quella PR è unita o arriva la sua correzione',
     claimed: 'avvia il passo successivo; questo è in mano a un altro agente',
     'not-ready': 'avvia quando il record del passo è di nuovo pronto per la coda',
+    session: "la coda lo lascia; tiene il suo posto nell'ordine",
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
@@ -297,6 +306,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'usage-unread': 'riparte da sola dopo quella lettura',
     'signed-out': 'non avvia niente fino ad allora',
     'run-stopped': 'non avvia niente fino ad allora',
+    unfinished: 'la coda lascia il passo e prende il successivo',
     look: 'aspetta il tuo sguardo a NERV in esecuzione',
     'run-failed': 'non avvia niente fino ad allora',
     'start-failed': 'ricontrolla ogni minuto',
@@ -313,8 +323,17 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
   },
 };
 
+/** F-185-T69: what a queue says of a step of its batch that only a session does; who does it, the River says. */
+export const notForQueue = (language: DateLanguage): string =>
+  language === 'it' ? 'non è per una coda' : 'not for a queue';
+
 const actionOf = (causes: readonly QueueCause[], language: DateLanguage): string | null =>
   causes.flatMap((c) => ACTIONS[language][c] ?? []).join('; ') || null;
+
+/** F-185-T52: with several causes at once, what the owner can end stands first, then an agent, NERV, nobody; a stable order. */
+const ACTOR_ORDER: readonly CauseActor[] = ['owner', 'agent', 'nerv', 'nobody'];
+const endableFirst = (causes: readonly QueueCause[]): QueueCause[] =>
+  [...causes].sort((a, b) => ACTOR_ORDER.indexOf(causeActor(a)) - ACTOR_ORDER.indexOf(causeActor(b)));
 
 /**
  * Whether the queue should be working: on, within the count, a batch to run, no job, and no normal wait (KINDS) behind it.
@@ -395,14 +414,14 @@ function healthOf(
         state: 'waiting',
         batch: s.batch,
         wait: s.wait ?? null,
-        causes: [...s.causes],
+        causes: endableFirst(s.causes),
         since: null,
-        action: actionOf(s.causes, language),
+        action: actionOf(endableFirst(s.causes), language),
         ...(s.window ? { window: s.window } : {}),
         ...(s.approval ? { approval: s.approval } : {}),
         ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
       };
-    const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
+    const causes: QueueCause[] = s.causes.length ? endableFirst(s.causes) : ['other'];
     return {
       queue: s.queue,
       state: now.getTime() - Date.parse(from) >= QUEUE_IDLE_AFTER_MS ? 'idle' : 'waiting',
@@ -448,7 +467,7 @@ const OWNER_CAUSES: readonly QueueCause[] = [
   'run-stopped',
   'signed-out',
 ];
-const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready'];
+const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready', 'unfinished', 'session'];
 const NOBODY_CAUSES: readonly QueueCause[] = ['paused', 'above', 'no-work'];
 
 /** Who acts on a cause: a decision, step, card, Save, reconcile or look is the owner's; everything else NERV ends. */
@@ -492,6 +511,14 @@ export function queueHealthHead(
       : [words.rvHealthWaitingSince, words.rvHealthWaitingDay];
   const other = day(h.since);
   return other === null ? time.replace('{time}', when(h.since)) : date.replace('{day}', other);
+}
+
+/** F-185-T66: a wait for the Mac says the load of its last look and when it was; a look over two minutes old says so. */
+export function loadWait(language: 'en' | 'it', o: { load: number; cores: number }, at: string, old: boolean): string {
+  const [l, c] = [o.load.toFixed(1), o.cores];
+  return language === 'it'
+    ? `aspetta questa macchina: il carico era ${l} su ${c} core alle ${at}${old ? ' (più vecchio di 2 minuti)' : ''}`
+    : `waits for this machine: its load was ${l} on ${c} cores at ${at}${old ? ' (older than 2 minutes)' : ''}`;
 }
 
 /** B-441-T06: why a queue that starts nothing waits and what NERV does about it ("… · starts once …"); null while it works. */

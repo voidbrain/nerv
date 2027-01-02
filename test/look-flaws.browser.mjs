@@ -141,9 +141,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(
               `document.querySelector('[data-testid="wg-arrange"] details:not([open]) > summary')?.click()`,
             );
-            await until(`document.querySelector('[data-testid="wg-arrange-area"]')?.options.length === 2`, 15000);
+            await until(
+              `document.querySelector('[data-testid="wg-arrange-area"] select')?.options.length === 2`,
+              15000,
+            );
             await evaluate(
-              `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"]'); s.value = 'alpha:core'; s.dispatchEvent(new Event('change')); })()`,
+              `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"] select'); s.value = 'alpha:core'; s.dispatchEvent(new Event('change')); })()`,
             );
             await until(
               `document.querySelectorAll('[data-testid="wg-arrange-lane"] li[data-item-id^="alpha:"]').length > 1`,
@@ -174,6 +177,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await evaluate(`document.querySelector('[data-testid="wg-arrange-area"]').scrollIntoView()`);
               await picture(page, `arrange-${at.replace(' ', '-')}-${width}-${language}`);
             }
+            const small = await evaluate(
+              `[...document.querySelectorAll('[data-testid="wg-arrange"] .edit-list button')].map((b) => Math.round(b.getBoundingClientRect().height)).filter((h) => h < 44)`,
+            );
+            assert.deepEqual(small, [], `${at}: every Edit button is a 44 px target`);
             assert.ok(colours.seen.length > 1, `${at}: the area list and the project list`);
             for (const seen of colours.seen) assert.deepEqual(seen, colours.wanted, at);
             await evaluate(AXE_SOURCE);

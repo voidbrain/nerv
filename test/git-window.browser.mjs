@@ -220,13 +220,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await says('git-counts', words.counts(0, 1));
         await clean();
         await picture('git-refused');
+        // The new terminal's emulator loads on its own and then takes the typing. Its start is held until the owner is
+        // in the name field, which every run then is, not only a slow one.
+        await evaluate(`{ const Real = window.WebSocket; window.held = [];
+          window.WebSocket = class extends Real { set onmessage(f) { super.onmessage = (e) => {
+            if (window.held && String(e.data).includes('"live"')) window.held.push(() => f(e)); else f(e); }; } }; }`);
         await press('git-terminal');
         await until(`${titles}.length === 2`, 15000);
+        await until(`document.querySelectorAll('[data-testid="tm-screen"] textarea').length === 1`, 15000);
         assert.deepEqual(opened, [p.lane]);
 
         await press('git-new-branch');
         await until(`!!${at('git-name')}`, 5000);
         await evaluate(`${at('git-name')}.querySelector('input').focus()`);
+        await until('window.held.length === 1', 15000);
+        await evaluate(`{ const go = window.held; window.held = null; go.forEach((f) => f()); }`);
+        // The emulator takes the output before `live` and then the focus: two frames later it has.
+        await evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
         await page('Input.insertText', { text: 'fix/one' });
         await key('Enter', 13, '\r');
         await says('git-said', words.branch);

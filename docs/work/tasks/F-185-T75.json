@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-185-T75",
+  "parent": "F-185",
+  "title": "The step NERV writes for the owner never takes a number over 99",
+  "goal": "The step NERV writes for the owner never takes a number over 99",
+  "status": "planned",
+  "acceptance": [
+    "Seen 2026-12-31: F-256 had used its 99 numbers, and the owner's step of F-256-T24 was written as F-256-T100 (ownerCheckFor in src/design-doc-check.ts). The tools accept two digits only, so every check of the records and the CI of that pull request failed (#3278)",
+    "With no number left, NERV writes no such file: the job's report says so, with the documents that wait for the owner",
+    "Failing test first, in test/design-doc-check.test.ts: a record with 99 steps"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/design-doc-check.ts",
+    "test/design-doc-check.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

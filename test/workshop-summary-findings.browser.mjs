@@ -244,7 +244,7 @@ for (const [language, words] of /** @type {const} */ ([
           null,
           'Inspect only reads',
         );
-        await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]').click()`);
+        await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-doc-close"] button').click()`);
         await until(`!document.querySelector('dialog[open]')`, 10000);
         assert.equal(acted.length, 0, 'nothing proposed by reading');
 

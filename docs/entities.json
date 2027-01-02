@@ -4855,6 +4855,11 @@
   ],
   "allow": [
     {
+      "name": "SilentRun",
+      "file": "src/silence.ts",
+      "reason": "F-256-T30: the last look from outside NERV, left by src/silent-look.ts in a file and read by the roles table (src/role-times.ts); no thing of its own"
+    },
+    {
       "name": "Brought",
       "file": "src/package-brings.ts",
       "reason": "B-651-T06: what comes along with a package, found by the install and kept by the job until the owner's yes"

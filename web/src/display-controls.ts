@@ -1,4 +1,5 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../src/dashboard-theme.ts';
 import { Language } from './language.ts';
 import { LanguageControl } from './language-control.ts';
@@ -16,34 +17,23 @@ const ACCENT_KEY = {
 /** F-130-T33: the language, theme, mode and colour pickers of a page's header, for Home and the Dashboard's shell. */
 @Component({
   selector: 'nerv-display-controls',
-  imports: [LanguageControl],
+  imports: [BxSelect, LanguageControl],
   template: `
     @if (language()) {
       <nerv-language-control />
     }
     <label
       >{{ t().themeLabel }}
-      <select #themeSel [value]="theme.choice().theme" (change)="setTheme(themeSel.value)">
-        <option value="simple">{{ t().themeSimple }}</option>
-        <option value="eva">{{ t().themeEva }}</option>
-      </select></label
-    >
+      <bx-select size="sm" [options]="themes()" [value]="theme.choice().theme" (valueChange)="setTheme($event)" />
+    </label>
     <label
       >{{ t().modeLabel }}
-      <select #modeSel [value]="theme.choice().mode" (change)="setMode(modeSel.value)">
-        <option value="auto">{{ t().modeAuto }}</option>
-        <option value="dark">{{ t().modeDark }}</option>
-        <option value="light">{{ t().modeLight }}</option>
-      </select></label
-    >
+      <bx-select size="sm" [options]="modes()" [value]="theme.choice().mode" (valueChange)="setMode($event)" />
+    </label>
     <label
       >{{ t().colourLabel }}
-      <select #accentSel [value]="theme.choice().accent" (change)="setAccent(accentSel.value)">
-        @for (a of accents; track a) {
-          <option [value]="a" [selected]="a === theme.choice().accent">{{ t()[accentKey[a]] }}</option>
-        }
-      </select></label
-    >
+      <bx-select size="sm" [options]="colours()" [value]="theme.choice().accent" (valueChange)="setAccent($event)" />
+    </label>
     @if (theme.choice().theme === 'eva') {
       <button
         type="button"
@@ -69,17 +59,6 @@ const ACCENT_KEY = {
       align-items: center;
       color: var(--text);
     }
-    select {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 4px;
-    }
-    select:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
     button {
       min-height: 24px;
       padding: 2px 8px;
@@ -103,8 +82,18 @@ export class DisplayControls {
   readonly language = input(true);
   protected readonly theme = inject(ThemeService);
   protected readonly t = inject(Language).t;
-  protected readonly accents = Object.keys(ACCENTS) as Accent[];
-  protected readonly accentKey = ACCENT_KEY;
+  protected readonly themes = computed<SelectOption[]>(() => [
+    { value: 'simple', label: this.t().themeSimple },
+    { value: 'eva', label: this.t().themeEva },
+  ]);
+  protected readonly modes = computed<SelectOption[]>(() => [
+    { value: 'auto', label: this.t().modeAuto },
+    { value: 'dark', label: this.t().modeDark },
+    { value: 'light', label: this.t().modeLight },
+  ]);
+  protected readonly colours = computed<SelectOption[]>(() =>
+    (Object.keys(ACCENTS) as Accent[]).map((a) => ({ value: a, label: this.t()[ACCENT_KEY[a]] })),
+  );
 
   protected setTheme(value: string) {
     this.theme.set({ theme: value as Theme });

@@ -11,7 +11,6 @@ import type { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, liveClaim, type WorkGraphNode } from './live-index.ts';
-import { toVerify } from './step-state.ts';
 import type { QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
 import { recordQueueState } from './work-lanes.ts';
 import {
@@ -27,7 +26,7 @@ import { RpcFault } from './rpc.ts';
 import { nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
 import { stuckCard } from './queue-stuck-card.ts';
 import { UnreadHolds, unreadWhy } from './queue-unread.ts';
-import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
+import { loadWait, notForQueue, queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   PUT_ASIDE,
   queueName,
@@ -69,7 +68,7 @@ import { JOBS_USED_UP, QueueStore, VERIFY_BRIEF, type QueueBatch, type QueueNext
 import { LOOKED, settleSwept } from './own-look.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { Switches } from './config-switches.ts';
-import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
+import { LET_GO } from './repair-day.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
 import { waitFor, waitForNothing, type QueueStatus } from './queue-status.ts';
@@ -77,8 +76,10 @@ import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
-import { justEnded, endedJob, endedWords, unsettled, type EndedWait } from './ended-job.ts';
-import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
+import { endedJob, endedWords, lateEnd, unsettled, type EndedWait } from './ended-job.ts';
+import { LatePrs, settleEnded } from './queue-ended.ts';
+import { toVerify } from './step-state.ts';
+import { busyText, jobWaitText, numberLine, prWaitText } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
@@ -182,7 +183,7 @@ export interface QueueSupervisorDeps {
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
   freeGB?(): number;
   /** F-256-T19: the load of this machine while it is too high (src/machine-keeper.ts): no new job starts; null: it is not. */
-  overload?(now: Date): { load: number; cores: number } | null;
+  overload?(now: Date): { load: number; cores: number; at: string } | null;
   /** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, open or not (absent: none known). */
   branchPrs?(repo: string, branch: string): Promise<readonly number[]>;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
@@ -366,7 +367,6 @@ const WORDS = {
       `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first', later: 'says in its own words that it is not to start yet, with no day and no step it waits on', model: 'needs a run with a real model a job cannot make', through: 'opens only through another record or step that is still open and not in its dependsOn', size: 'is planned at more than 3 h and is split into smaller steps first' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
-    load: (load: string, cores: number) => `waits for this machine: its load is ${load} on ${cores} cores`,
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `The disk is nearly full: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB. The queues start no new job until space is back; the worktree sweep runs now.`,
@@ -502,7 +502,6 @@ const WORDS = {
       `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks', later: 'dice con le sue parole di non partire ancora, senza un giorno né un passo da cui dipende', model: 'richiede una corsa con un modello reale che un job non può fare', through: 'si apre solo attraverso un altro record o passo ancora aperto e non in dependsOn', size: 'è previsto oltre 3 h e prima va diviso in passi più piccoli' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
-    load: (load: string, cores: number) => `aspetta questa macchina: il carico è ${load} su ${cores} core`,
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `Il disco è quasi pieno: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB. Le code non avviano nuovi job finché lo spazio non torna; la pulizia dei worktree parte ora.`,
@@ -566,6 +565,7 @@ export class QueueSupervisor {
     number,
     { batch: number; until: number; ms: number; graph: string | null; count: number; why: string; unread?: number }
   >();
+  private readonly latePrs = new LatePrs();
   private readonly unread = new UnreadHolds();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
@@ -742,6 +742,7 @@ export class QueueSupervisor {
     await this.sayStuck(now, settings, graph);
     this.sayUnread(now, count);
     this.busyRead = undefined;
+    await this.latePrs.pass(this.deps.db, this.deps.branchPrs, this.words, now, this.say.bind(this));
     this.nightlySweep(now);
     await this.closeOldCards(now);
     const lowGB = this.disk.check(now);
@@ -842,7 +843,8 @@ export class QueueSupervisor {
         }
         // F-256-T19: nor does a machine whose load has been over its cores for ten minutes.
         if (over && !running) {
-          waitFor(st, this.words.load(over.load.toFixed(1), over.cores), 'load');
+          const old = now.getTime() - Date.parse(over.at) > 120_000;
+          waitFor(st, loadWait(this.deps.language(), over, this.at(over.at, now), old), 'load');
           continue;
         }
         const old = running ? null : await this.settleOld(queue, b, graph, now);
@@ -1908,42 +1910,19 @@ export class QueueSupervisor {
         continue;
       }
       // F-164-T93: a job the queue's Stop stopped: its step went back to Ready and starts again in a fresh session.
-      if (reopened || (last?.state === 'failed' && last.stopped && last.cause === 'cancelled')) {
+      const late = last && lateEnd(last, s.updated, ctx.now);
+      if (reopened || late === 'again' || (last?.state === 'failed' && last.stopped && last.cause === 'cancelled')) {
         retry.add(s.step);
         tried.delete(s.step);
         continue;
       }
-      // A stop by the owner is never retried. A job whose own session goes on after its limit is waited for until the
-      // reset; then the step starts as any other, under all that holds a start, and goes on in that session (B-614).
-      // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
-      if (last?.state === 'ended' && (last.notified === null || justEnded(last.ended, ctx.now))) {
-        // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
-        // with one line saying so. Only the job's branch counts: a reopened step's older merged PR never does.
-        const nodes = await ctx.graph();
-        const node = nodes?.find((n) => n.id === s.step);
-        let own: readonly number[] = [];
-        try {
-          if (node) own = (await this.deps.branchPrs?.(node.repo, `coding/${last.jobId}`)) ?? [];
-        } catch {
-          // B-441-T17: gh did not answer: the job stays unmarked and the next pass checks again.
-          continue;
-        }
-        const first = this.store.grants.markNotified(last.jobId, ctx.now);
-        // The index may not know a new PR yet; what it does know (closed since, merged since) counts.
-        const known = new Map(node?.prs?.map((p) => [p.number, p.state]));
-        const live = own.filter((n) => ['open', 'merged'].includes(known.get(n) ?? 'open'));
-        const pr = live.find((n) => known.get(n) === 'merged') ?? live[0];
-        if (pr) {
-          // The line is the step's note, which the batch text shows, and the message.
-          const line = this.words.fromPr(queueName(queue), s.step, pr);
-          this.store.progress(queue, s.step, { state: 'done', pr, note: line }, ctx.now, nodes ?? undefined);
-          this.say(line, 'debug', () => {});
-        } else if (first)
-          this.sayOfJob(
-            this.words.unreported(queueName(queue), s.step),
-            'info',
-            () => this.store.current(queue)?.steps.some((e) => e.step === s.step && e.state === 'open') ?? false,
-          );
+      // A stop by the owner is never retried. A job that goes on after its limit is waited for, then goes on (B-614).
+      // B-437-T01, B-666: a job that ended with its step still open reported nothing.
+      if (last?.state === 'ended') {
+        const told = { say: this.say.bind(this), sayOfJob: this.sayOfJob.bind(this), branchPrs: this.deps.branchPrs };
+        const of = { store: this.store, words: this.words, queue, step: s.step, last, over: late === 'over' };
+        if (await settleEnded({ ...of, ...told, now: ctx.now, graph: ctx.graph })) left = true;
+        continue;
       }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
@@ -2128,13 +2107,11 @@ export class QueueSupervisor {
       return waitFor(st, busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()), 'github-busy');
     }
     // F-256-T13: a repair over the limit of the day would hold the batch until tomorrow: the queue lets it go.
-    const letGo: Partial<Record<JobWait['cause'], string>> = {
-      'repair-day': NEXT_DAY,
-      'repair-off': REPAIRS_OFF,
-      'repair-held': REPAIR_HELD,
-    };
+    // F-185-T69: a step that only a session does is let go too: nothing the queue waits for would start it.
+    const language = this.deps.language();
+    const letGo = { ...LET_GO, session: `${PUT_ASIDE[language]}${notForQueue(language)}` };
     for (const s of next.skipped) {
-      const note = s.wait && letGo[s.wait.cause];
+      const note = letGo[(s.wait?.cause ?? s.kind) as keyof typeof letGo];
       if (note) this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
     }
     st.waiting = next.waiting;
@@ -2257,9 +2234,9 @@ export class QueueSupervisor {
         waits.push(w.jobCardWait(s.step, s.card!.job));
         causes.add('card');
         st.approval ??= s.card!.approval;
-      } else if (!sayBlocked(s.step)) {
-        waits.push(w.notReadyWait(s.step));
-        causes.add('not-ready');
+      } else if (s.kind === 'session' || !sayBlocked(s.step)) {
+        waits.push(s.kind === 'session' ? `${s.step}: ${notForQueue(language)}` : w.notReadyWait(s.step));
+        causes.add(s.kind);
       }
     }
     for (const a of asks.values()) {

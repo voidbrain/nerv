@@ -51,7 +51,8 @@ export class DashboardFeed {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Accel-Buffering', 'no');
     res.setTimeout(0);
-    res.write(': connected\n\n');
+    // B-669: nothing is written here. The first bytes say that the state to compare with is read, and the page reads
+    // its own pages then: a change between the two is in one of them or in the next refresh.
     const queues = JSON.stringify(this.queues());
     this.clients.set(res, { authorized, sent: 0, updater: 'null', queues, ...(since === undefined ? {} : { since }) });
     res.once('close', () => {
@@ -80,7 +81,8 @@ export class DashboardFeed {
     const told = { updater: JSON.stringify(this.updater()), queues: JSON.stringify(this.queues()) };
     for (const [res, c] of this.clients)
       for (const what of ['updater', 'queues'] as const)
-        if (c[what] !== told[what]) {
+        // A new client hears it after its first refresh, which is its first byte (B-669).
+        if (c.revision !== undefined && c[what] !== told[what]) {
           c[what] = told[what];
           res.write(`event: ${what}\ndata: {}\n\n`);
         }

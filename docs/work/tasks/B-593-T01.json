@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-593-T01",
+  "parent": "B-593",
+  "title": "Failing test first: \"ingredienti per …\" starts the cooking session, in Italian and English",
+  "goal": "Failing test first: \"ingredienti per …\" starts the cooking session, in Italian and English",
+  "status": "planned",
+  "acceptance": [
+    "test/cooking-session.test.ts, committed failing first, with an invented recipe (oat cake, torta di avena): \"dimmi gli ingredienti per la torta di avena\" and \"ingredients for the oat cake\" start the session and list the saved ingredients",
+    "\"primo step\", \"vai col primo step\" and \"first step\" then give step 1; \"imposta un timer di dieci minuti\" and \"set a timer for ten minutes\" set it; \"avanti\" and \"next\" give step 2",
+    "A question about ingredients that names no saved recipe still goes to the model",
+    "The four messages of F-083-T09 are sent again on a throwaway NERV and answered from the recipe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/cooking-session.ts",
+    "src/cooking-pack.ts",
+    "test/cooking-session.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3485,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

@@ -90,3 +90,52 @@ test('B-659: a session whose 12 hours are over goes on with the next one, and no
     feed.stop();
   }
 });
+
+test('F-130-T59: once the pasted token has signed the browser in, the stream is opened anew with its session', async () => {
+  const admin = 'a'.repeat(32);
+  const made = 's'.repeat(64);
+  const json = (body: unknown) => new Response(JSON.stringify(body));
+  const streams: { token: string; signal: AbortSignal }[] = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const path = String(input);
+    if (path === '/api/session/remember') return json({ page: 'b'.repeat(72), token: made });
+    const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '') ?? '';
+    if (path.startsWith('/api/dashboard/stream')) {
+      streams.push({ token, signal: init!.signal! });
+      return new Response(
+        new ReadableStream({ start: (c) => init!.signal!.addEventListener('abort', () => c.error(new Error('left'))) }),
+      );
+    }
+    return path.includes('history') ? json({ delivered: 0, pending: 0, brief: null }) : json([]);
+  };
+  const app = memoryStorage();
+  const session = new Session({
+    fetch: fetcher,
+    appStorage: () => app,
+    tabStorage: () => memoryStorage(),
+    installed: false,
+    userAgent: 'Mozilla/5.0 (Macintosh)',
+  });
+  const feed = new LiveFeed(session, fetcher, { set: () => 0, clear: () => {} }, '2026-11-25T00:00:00.000Z');
+  await session.signIn(admin);
+  // The page starts its feed as soon as somebody is signed in, and again at every later sign-in (page-feed.ts).
+  feed.start();
+  try {
+    await until(() => feed.mode() === 'stream');
+    await session.remember();
+    feed.start();
+    await until(() => streams.length === 2 && feed.mode() === 'stream');
+    assert.deepEqual(
+      streams.map((s) => [s.token, s.signal.aborted]),
+      [
+        [admin, true],
+        [made, false],
+      ],
+      "NERV ends a stream when its sign-in is revoked; the admin token's stream it never ends",
+    );
+    feed.start();
+    assert.equal(streams.length, 2, 'the same sign-in keeps its stream');
+  } finally {
+    feed.stop();
+  }
+});

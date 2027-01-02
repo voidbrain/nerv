@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-669",
+  "kind": "bug",
+  "title": "A page that is busy being opened can miss what happens next",
+  "priority": "P1",
+  "opened": "2027-01-02",
+  "reviewed": "2027-01-02"
+}

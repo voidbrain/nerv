@@ -141,7 +141,7 @@ test(
         assert.deepEqual(await evaluate(lane), ['now:divider']);
         // Picking an area in arrange mode filters the Workshop to it and lists its open steps below the line.
         await evaluate(
-          `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"]'); s.value = 'alpha:core'; s.dispatchEvent(new Event('change')); })()`,
+          `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"] select'); s.value = 'alpha:core'; s.dispatchEvent(new Event('change')); })()`,
         );
         await until(
           `document.querySelectorAll('[data-testid="wg-arrange-lane"] li[data-item-id]').length === 3`,

@@ -1,5 +1,6 @@
 import { Component, computed, DestroyRef, inject, input, model, output, signal } from '@angular/core';
 import {
+  BxButton,
   BxDialog,
   BxInput,
   BxSearchPopover,
@@ -63,7 +64,7 @@ export interface SearchFound {
  */
 @Component({
   selector: 'nerv-live-index-search',
-  imports: [BxInput, BxSearchPopover, BxSelect],
+  imports: [BxButton, BxInput, BxSearchPopover, BxSelect],
   template: `
     <div class="search" role="search" data-testid="li-search">
       <bx-search-popover
@@ -88,16 +89,17 @@ export interface SearchFound {
       />
       <div class="chips" role="group" [attr.aria-label]="t().liSearchScope">
         @for (k of kinds; track k) {
-          <button
-            type="button"
-            class="chip"
+          <bx-button
+            class="nerv-act chip"
+            size="sm"
+            variant="secondary"
             [attr.data-testid]="'li-search-kind-' + k"
-            [attr.aria-pressed]="kindOn().includes(k)"
+            [on]="kindOn().includes(k)"
             [disabled]="kindOn().length === 1 && kindOn().includes(k)"
-            (click)="toggle(kindOn, k)"
+            (pressed)="toggle(kindOn, k)"
           >
             {{ kindLabel(k) }}
-          </button>
+          </bx-button>
         }
       </div>
       <!-- The page's filters follow the chips on the same line. -->
@@ -128,9 +130,9 @@ export interface SearchFound {
       @if (offer()) {
         <div class="new-record">
           @if (!drafting()) {
-            <button type="button" class="chip" data-testid="li-new-record" (click)="startDraft()">
+            <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-new-record" (pressed)="startDraft()">
               {{ t().liNewRecord }}
-            </button>
+            </bx-button>
           } @else {
             <div class="new-form">
               <label for="li-new-record-repo">{{ t().liNewRecordProject }}</label>
@@ -142,15 +144,16 @@ export interface SearchFound {
               />
               <label for="li-new-record-title">{{ t().liNewRecordTitle }}</label>
               <bx-input inputId="li-new-record-title" [value]="draftTitle()" (valueChange)="draftTitle.set($event)" />
-              <button
-                type="button"
-                class="chip"
+              <bx-button
+                class="nerv-act send"
+                size="sm"
+                variant="secondary"
                 data-testid="li-new-record-send"
                 [disabled]="!draftRepo() || !!prWaits()"
-                (click)="sendDraft()"
+                (pressed)="sendDraft()"
               >
                 {{ t().liNewRecordSend }}
-              </button>
+              </bx-button>
             </div>
           }
           <p class="note" role="status" aria-live="polite" data-testid="li-new-record-state">{{ prWaits() || draftState() }}</p>
@@ -217,18 +220,6 @@ export interface SearchFound {
       gap: 4px;
       font-size: 0.75rem;
     }
-    .chip {
-      padding: 1px 8px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: var(--bg);
-      color: var(--muted);
-    }
-    .chip[aria-pressed='true'] {
-      border-color: var(--accent);
-      color: var(--text);
-      background: var(--panel2);
-    }
     .new-record,
     .new-form {
       display: grid;
@@ -242,7 +233,7 @@ export interface SearchFound {
       max-width: 480px;
       width: 100%;
     }
-    .new-form .chip {
+    .new-form .send {
       justify-self: start;
     }
     .note {
@@ -454,7 +445,7 @@ export class LiveIndexSearch {
  */
 @Component({
   selector: 'nerv-live-index-search-outside',
-  imports: [BxDialog, BxStepCard],
+  imports: [BxButton, BxDialog, BxStepCard],
   template: `
     @if (hits().length) {
       <section class="outside" data-testid="li-search-outside" aria-labelledby="li-search-outside-h">
@@ -501,9 +492,9 @@ export class LiveIndexSearch {
                 @if (h.records?.length) {
                   <span class="facts">{{ t().liSearchNames }}: {{ h.records.join(', ') }}</span>
                 }
-                <button type="button" class="open-idea" data-testid="li-search-open-idea" (click)="openIdea(h, $event)">
+                <bx-button class="nerv-act open-idea" size="sm" variant="secondary" data-testid="li-search-open-idea" (pressed)="openIdea(h, $event)">
                   {{ t().liSearchOpenIdea }}
-                </button>
+                </bx-button>
               }
               <span class="facts">
                 @if (h.kind === 'step') {
@@ -535,9 +526,9 @@ export class LiveIndexSearch {
           }
         </section>
       }
-      <button bx-dialog-actions type="button" class="open-idea" data-testid="li-search-idea-close" (click)="idea.set(null)">
+      <bx-button bx-dialog-actions class="nerv-act" size="sm" variant="secondary" data-testid="li-search-idea-close" (pressed)="idea.set(null)">
         {{ t().smCloseResult }}
-      </button>
+      </bx-button>
     </bx-dialog>
   `,
   styles: `
@@ -559,15 +550,6 @@ export class LiveIndexSearch {
     }
     .open-idea {
       justify-self: start;
-      font: inherit;
-      font-size: 0.8rem;
-      color: var(--accent);
-      background: none;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0 6px;
-      min-height: 24px;
-      cursor: pointer;
     }
     /* An idea reads in a large dialog over the page, as a Summary result does; it scrolls inside. */
     bx-dialog {

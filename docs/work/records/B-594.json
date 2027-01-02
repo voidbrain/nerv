@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-594",
+  "kind": "bug",
+  "title": "Workshop card parts stick out past the card's edge on the phone and in the Kanban",
+  "priority": "P3",
+  "opened": "2026-12-23",
+  "reviewed": "2027-01-02"
+}
