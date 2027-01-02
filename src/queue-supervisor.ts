@@ -532,6 +532,7 @@ const STUCK_CAUSE: Record<RunFailure['cause'], QueueCause> = {
   'fix-missing': 'run-stopped',
   'sandbox-check': 'run-stopped',
   'check-unfinished': 'run-stopped',
+  'check-not-made': 'run-stopped',
   'install-failed': 'run-stopped',
   'use-limit': 'run-stopped',
   'day-credit': 'credit',

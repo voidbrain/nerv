@@ -22,6 +22,7 @@ export type RunFailureCause =
   | 'sandbox-check'
   /** B-493-T07: that check could not be done, or the job's packages not installed: also only as the job's end says. */
   | 'check-unfinished'
+  | 'check-not-made'
   | 'install-failed'
   | 'use-limit'
   | 'day-credit'
@@ -194,6 +195,17 @@ function texts(
           fix: `La pagina del lavoro dice che cosa ha risposto. Controlla che ${runner} funzioni nel Terminale, poi premi Metti in pausa e poi Riprendi sulla coda nel River.`,
         },
       };
+    case 'check-not-made':
+      return {
+        en: {
+          reason: `NERV could not finish its check of ${runner} before the job: NERV itself could not write, start or read what the check needs.`,
+          fix: 'The job’s page says what. Settle that, then press Pause, then Resume, on the queue in the River.',
+        },
+        it: {
+          reason: `NERV non ha potuto finire il controllo di ${runner} prima del lavoro: NERV stesso non ha potuto scrivere, avviare o leggere ciò che serve al controllo.`,
+          fix: 'La pagina del lavoro dice che cosa. Risolvi, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
+        },
+      };
     case 'install-failed':
       return {
         en: {
@@ -295,6 +307,7 @@ export function afterRunFailure(
     case 'not-resumed':
       return { do: 'stuck', stepBack: true, notify: true, logTail: null };
     case 'check-unfinished':
+    case 'check-not-made':
       return attempt < 2
         ? { do: 'retry', freshSession: true }
         : { do: 'stuck', stepBack: true, notify: true, logTail: null };

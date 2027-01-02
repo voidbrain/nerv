@@ -606,17 +606,17 @@ export function createAgentRunner(
       }
     };
     /** B-493-T10: why NERV reads nothing the job could still write; the job's Git folder then stays closed. */
-    const leftRunning = async (): Promise<string | undefined> => {
-      return note === undefined ? undefined : leftOfJob(note, options.findLeft);
-    };
+    const leftRunning = async (): Promise<string | undefined> =>
+      note === undefined ? undefined : leftOfJob(note, options.findLeft);
     let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
     if (check) {
       try {
         checked = await agySelfCheck(check);
       } catch (e) {
-        const more = [await leftRunning(), (await giveBack(false))?.message].filter(Boolean);
-        if (more.length && e instanceof CodingAgentError) throw withMessage(e, [e.message, ...more].join('; '));
-        throw e;
+        const left = await leftRunning();
+        const all = [(e as Error).message, left, (await giveBack(false))?.message].filter(Boolean).join('; ');
+        // What still runs would run beside a second try, whose worktree is another: none starts.
+        throw withMessage(e, all, left ? 'sandbox-check' : undefined);
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
     }
@@ -882,7 +882,9 @@ export function createAgentRunner(
         };
         const incomplete = limited && (before!.reported || (checked?.tokens ?? 0) > 0);
         const message = incomplete ? `${why}; reported usage may be incomplete` : why;
-        reject(new CodingAgentError(message, spend, limited ? undefined : out.testSummary, incomplete));
+        // The message may hold agy's words: NERV's own refusal is not read from it.
+        const [answer, known] = limited ? ([undefined, 'timeout'] as const) : ([out.testSummary, 'crash'] as const);
+        reject(new CodingAgentError(message, spend, answer, incomplete, known));
       };
       // Whatever goes wrong in it, the job settles.
       child.on('close', (code) => void closed(code).catch(reject));
@@ -905,12 +907,8 @@ export function createAgentRunner(
           const { tokensUnknown: _known, ...rest } = base;
           spend = { ...rest, tokens: total };
         } else spend = { ...base, tokens: total };
-        throw new CodingAgentError(
-          e instanceof Error ? e.message : String(e),
-          spend,
-          run?.answer,
-          run?.incomplete ?? false,
-        );
+        const message = e instanceof Error ? e.message : String(e);
+        throw new CodingAgentError(message, spend, run?.answer, run?.incomplete, run?.knownCause);
       },
     );
   };

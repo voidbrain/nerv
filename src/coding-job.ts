@@ -6,7 +6,7 @@ import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
 import { prCreateRefused } from './pr-limit.ts';
 import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
 import type { JobPreparation } from './agy-packages.ts';
-import { CodingAgentError, withMessage, type NotStarted } from './coding-agent-error.ts';
+import { CodingAgentError, withMessage, type KnownCause } from './coding-agent-error.ts';
 import { killChild } from './kill-child.ts';
 import { keepJobTools } from './job-tools.ts';
 import { committedFile, stepTask, withStepProcedures } from './step-procedures.ts';
@@ -174,8 +174,8 @@ export interface CodingJobResult {
   dayCredit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
-  /** B-493-T07: why NERV let no agent start, as its error says; never read from words. */
-  notStarted?: NotStarted;
+  /** B-493-T07: why it failed, where NERV itself knows it; never read from words. */
+  knownCause?: KnownCause;
   /** F-216-T10: what NERV did with the work a failed run left; the end of `testResult.summary`, as a text of its own. */
   leftover?: string;
 }
@@ -1989,7 +1989,7 @@ export async function runCodingJobInWorktree(
       ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
-      ...(err instanceof CodingAgentError && err.notStarted ? { notStarted: err.notStarted } : {}),
+      ...(err instanceof CodingAgentError && err.knownCause ? { knownCause: err.knownCause } : {}),
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);

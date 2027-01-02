@@ -1,4 +1,4 @@
-import type { NotStarted } from './coding-agent-error.ts';
+import type { KnownCause } from './coding-agent-error.ts';
 import { redactOutput } from './coding-job-output.ts';
 
 /** Any text that comes from agy, for a message: no secret, no control or format character, and short. */
@@ -12,18 +12,22 @@ export const some = (names: string[]) =>
 
 /** The check could not be done: agy gave no answer NERV can read, or updated itself. Nothing was seen to be wrong. */
 export class NoRefusal extends Error {}
+/** NERV itself could not write, start or read what the check needs. */
+export class NotMade extends NoRefusal {}
 /** agy's own answer to `agy usage`: it is signed out. */
 export class SignedOut extends Error {}
 
 /**
- * Why a check that failed let no job start. A system's error, or an answer that is not JSON, is no judgement either.
+ * Why a check that failed let no job start. A system's error is NERV's own, and an answer that is not JSON is none.
  */
-export const notStarted = (e: unknown): NotStarted =>
+export const causeOf = (e: unknown): KnownCause =>
   e instanceof SignedOut
     ? 'signed-out'
-    : e instanceof NoRefusal || e instanceof SyntaxError || (e instanceof Error && 'code' in e)
-      ? 'check-unfinished'
-      : 'sandbox-check';
+    : e instanceof NotMade || (e instanceof Error && 'code' in e)
+      ? 'check-not-made'
+      : e instanceof NoRefusal || e instanceof SyntaxError
+        ? 'check-unfinished'
+        : 'sandbox-check';
 
 /**
  * agy adds the owner's saved rules to the session's, and an allow rule may let what it names leave the sandbox or

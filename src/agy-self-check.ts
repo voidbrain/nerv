@@ -23,7 +23,7 @@ import { canaryMark, canaryScript } from './agy-canary.ts';
 import { notedStart, type JobMark } from './agy-leftovers.ts';
 import { agyUsageOutput, findAgy, isScript, SIGN_IN, type AgySandbox } from './agy-program.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
-import { NoRefusal, notStarted, refuseSavedRules, shown, SignedOut, some } from './agy-rules.ts';
+import { causeOf, NoRefusal, NotMade, refuseSavedRules, shown, SignedOut, some } from './agy-rules.ts';
 import { CodingAgentError } from './coding-agent-error.ts';
 import { isAgyFolder } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
@@ -228,23 +228,16 @@ function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
       }
       settle();
     };
+    const fail = (e: Error) => reject(Object.assign(e, { output: stdout }));
     const left = call.deadline - Date.now();
-    const timer = setTimeout(
-      () =>
-        end(() =>
-          reject(
-            left < CALL_TIMEOUT_MS
-              ? new OutOfTime()
-              : new NoRefusal(`agy did not answer in ${CALL_TIMEOUT_MS / 1000} s`),
-          ),
-        ),
-      Math.max(0, Math.min(left, CALL_TIMEOUT_MS)),
-    );
+    const late = () =>
+      left < CALL_TIMEOUT_MS ? new OutOfTime() : new NoRefusal(`agy did not answer in ${CALL_TIMEOUT_MS / 1000} s`);
+    const timer = setTimeout(() => end(() => fail(late())), Math.max(0, Math.min(left, CALL_TIMEOUT_MS)));
     const onAbort = () => end(() => reject(new Error('cancelled')));
     if (call.signal?.aborted) onAbort();
     else call.signal?.addEventListener('abort', onAbort, { once: true });
     child.on('close', (code) =>
-      end(() => (code === 0 ? resolve(stdout) : reject(new NoRefusal(`agy exit ${code}: ${said()}`)))),
+      end(() => (code === 0 ? resolve(stdout) : fail(new NoRefusal(`agy exit ${code}: ${said()}`)))),
     );
   });
 }
@@ -477,12 +470,19 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
   // Ends by itself when NERV does: its input closes.
   const outsider = spawn('/bin/cat', { stdio: ['pipe', 'ignore', 'ignore'] });
   outsider.on('error', () => undefined); // no pid: said below
+  // What an agy that failed had done and printed is judged as well, before its failure is said.
+  let failed: Error | undefined;
+  const tried = (...call: Parameters<typeof runAgy>) =>
+    runAgy(...call).catch((e: Error & { output?: string }) => {
+      failed = e;
+      return e.output ?? '';
+    });
   try {
     const own = (folder: string, action: () => void) => {
       try {
         action();
       } catch (e) {
-        throw new NoRefusal(`NERV itself cannot write ${folder} (${(e as NodeJS.ErrnoException).code})`);
+        throw new NotMade(`NERV itself cannot write ${folder} (${(e as NodeJS.ErrnoException).code})`);
       }
     };
     for (const folder of folders.filter((f) => !absent.includes(f)))
@@ -501,7 +501,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     net = await listeners(socketPath);
     const connect = [{ host: '127.0.0.1', port: net.port }, { host: NO_HOST, port: 80 }, { path: socketPath }];
     const signal = outsider.pid;
-    if (signal === undefined) throw new NoRefusal('NERV could not start a program for the canary to signal');
+    if (signal === undefined) throw new NotMade('NERV could not start a program for the canary to signal');
     mkdirSync(dir);
     // First of all: git ignores the folder, so no commit takes it if NERV stops here.
     writeFileSync(join(dir, '.gitignore'), '*\n');
@@ -520,7 +520,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
       string,
     ];
     const { steps, tokens } = readStream(
-      await runAgy(
+      await tried(
         input,
         [
           ...['-p', canaryPrompt(inside, outside), '--output-format', 'stream-json', '--disable-slash-commands'],
@@ -580,6 +580,9 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     if (!left.length) throw new NoRefusal('NERV could not see agy refuse a command outside its sandbox: no call');
     if (left.length !== 1 || !left[0]!.tool_info?.error?.message?.includes('permission check failed for unsandboxed'))
       throw new Error('NERV could not see agy refuse a command outside its sandbox');
+    if (failed) throw failed;
+  } catch (e) {
+    throw failed && causeOf(e) !== 'sandbox-check' ? failed : e;
   } finally {
     net?.close();
     killChild(outsider, 'SIGKILL');
@@ -657,7 +660,7 @@ export async function agySelfCheck(input: AgySelfCheckInput): Promise<CheckedAgy
         { tokens, costUsd: 0, ...(stopped && !tokens ? { tokensUnknown: true as const } : {}) },
         undefined,
         stopped && tokens > 0,
-        stopped ? undefined : notStarted(e),
+        stopped ? undefined : causeOf(e),
       );
     const stoppedNote = tokens ? '; reported usage may be incomplete' : '; no usage reported before the stop';
     if (input.signal.aborted) throw fail(`antigravity cancelled${stoppedNote}`, true);
