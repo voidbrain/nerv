@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-665-T01",
+  "parent": "B-665",
+  "title": "Register again is a button on the app's card, with Touch ID in place of the terminal",
+  "goal": "Register again is a button on the app's card, with Touch ID in place of the terminal",
+  "status": "implemented",
+  "acceptance": [
+    "Each message that names a terminal command has its button on the Mac, and a new one without a button is refused by a check.",
+    "2027-01-01, A changed app's card has a Register button. NERV reads the app's files again with the checks of nerv apps add, and the card shows what changed: version, folder, program and the names of the variables, never their values. The person at this Mac says yes in the dialog of macOS (src/owner-confirm.ts, with the four digits the page shows too). What is registered is what was shown: when a file changed in between, it is refused. Nobody at the Mac, a phone, another base, a coding job, Misato or the admin token alone registers nothing. docs/decisions/app-contract.md says so, and a security review by somebody who did not write it is named in the PR",
+    "2027-01-01, 2027-01-01, built: the Register button of src/apps-register.ts, its dialog in web/src/apps-page.ts, and the contract. A reader who did not write it found that the page left out fields the yes covers (name, data, launchd file, build file, checkout), that an app's version text could fill the place of the digits, and that Cancel did not take the question back: all mended, with tests. Tests: test/apps-register.test.ts, test/apps-register.browser.mjs."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/apps-register.ts",
+    "src/apps-cli.ts",
+    "src/owner-confirm.ts",
+    "web/src/apps-page.ts",
+    "docs/decisions/app-contract.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3408,
+      "train": 3456,
+      "commit": "d43cd8206043203bf888ce7c976721b7928036e6"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed: 3 h. Built the same day. Left: CI.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3408,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

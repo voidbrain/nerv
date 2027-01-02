@@ -46,6 +46,8 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     refuse: (_call: string): boolean => false,
     /** The commit a head was branched from, when it is not the first one. */
     bases: {} as Record<string, string>,
+    /** The commits GitHub cannot compare with the base: gone, without common history, or not known yet. */
+    gone: [] as string[],
   };
   const find = (n: string | undefined) => prs.find((p) => String(p.number) === n)!;
   const gh = async (args: string[]): Promise<string> => {
@@ -117,6 +119,8 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     if (compared && args.includes('.files[].filename'))
       return prs.map((p) => p.files.join('\n')).find(Boolean) + '\n';
     if (compared && args.some((a) => a.includes('.previous_filename'))) return prs.map(listed).find(Boolean) + '\n';
+    if (compared && state.gone.includes(compared[2]!))
+      throw Object.assign(new Error('Command failed: gh'), { stderr: 'gh: Not Found (HTTP 404)' });
     if (compared) return prs.map((p) => p.diffs?.[compared[2]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
     const pr = find(/\/pulls\/(\d+)/.exec(path)?.[1]);
     return path.includes('/files') ? listed(pr) : `${pr.head}\n`;

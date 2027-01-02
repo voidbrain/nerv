@@ -5,6 +5,7 @@
  */
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
+import { homedir } from 'node:os';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finishedFolders } from './finished-folders.ts';
@@ -33,13 +34,17 @@ import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
 import type { Activity, LiveIndexHealthView } from './workshop-health.ts';
 import { planRollout } from './harness-rollout.ts';
-import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
+import { landerReading, openPrs, PR_FIELDS, prCount, prReading } from './keeper-prs.ts';
+import { limitReading, pullRequestLimits } from './fixed-limits.ts';
+import type { OpenPrCount } from './queues.ts';
+import { stillDrafts } from './still-drafts.ts';
 import { LandingRounds } from './landing-rounds.ts';
 import { mainRuns, startAgain } from './main-runs.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
 import type { LiveIndexGraphView } from './live-index.ts';
 import { lateLookReading } from './late-looks.ts';
 import { sideBranchReading } from './side-branches.ts';
+import { strayReading } from './stray-documents.ts';
 import { whyFailed } from './why-failed.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
@@ -272,13 +277,17 @@ export interface KeeperSources {
   known: () => string[];
   /** F-192-T06: NERV's own database, where the lander's rounds are. */
   db?: () => DatabaseSync;
+  /** F-256-T73: the owner's own limit of ready pull requests (`queueOpenPrLimit`), when one is set. */
+  prLimit?: () => number | undefined;
   clones?: string;
   gh?: GhRun;
   now?: () => Date;
+  /** The owner's home folder, where stray documents are looked for. */
+  home?: string;
 }
 
 export function keeperReaders(sources: KeeperSources): KeeperReaders {
-  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date() } = sources;
+  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date(), home = homedir() } = sources;
   const failed = (why: string) => ({ state: 'failed' as const, reason: why });
   let health: LiveIndexHealthView = failed('It was not asked yet.');
   let gaps: LiveIndexGapsView = health;
@@ -309,6 +318,7 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
       const said = p ? healthReadings(p, now()) : indexUnread(silent);
       const ci = p?.activities?.find((a) => a.kind === 'ci');
       let asked: Set<string> | undefined;
+      let count: OpenPrCount = { open: null, why: 'GitHub was not asked.' };
       return {
         ...said,
         ...(said['main-ci'] && sources.db
@@ -340,13 +350,20 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
         ]).then(
           (out) => {
             const list: unknown = JSON.parse(out);
+            count = prCount(list, sources.db ? stillDrafts(sources.db(), project, now()) : new Map());
             const idle = idlePrReading(list, now());
             if ('found' in idle) asked = new Set([...openPrs(list, project).values()].map((pr) => pr.ref));
             if (!sources.db || 'unread' in idle) return idle;
             return prReading(idle, openPrs(list, project), sources.db(), project, now());
           },
-          (e: unknown): Reading => ({ unread: `GitHub did not answer: ${whyFailed(e)}` }),
+          (e: unknown): Reading => {
+            const unread = `GitHub did not answer: ${whyFailed(e)}`;
+            count = { open: null, why: unread };
+            return { unread };
+          },
         ),
+        // After 'idle-prs', whose list it counts.
+        'limits-near': limitReading(pullRequestLimits(sources.prLimit?.()), count),
         landing: sources.db
           ? landerReading(new LandingRounds(sources.db()).view(now()), project, now())
           : { unread: 'The rounds of the lander cannot be read here.' },
@@ -357,6 +374,14 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
         // After 'idle-prs', which asks GitHub for the open pull requests.
         'branches-left': await sideBranchReading(sources.folders(), project, asked, now()),
         ...(night ? { 'job-friction': await friction() } : {}),
+        ...(night && looksAt(project).some((d) => d.id === 'stray-documents')
+          ? {
+              'stray-documents': await strayReading(
+                home,
+                sources.folders().map((f) => f.repo),
+              ),
+            }
+          : {}),
       };
     },
   };

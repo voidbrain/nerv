@@ -179,6 +179,10 @@ jobs:
         env:
           NERV_VERIFY_GROUPS: ${{ needs.plan.outputs.groups }}
           NERV_VERIFY_PATHS: ${{ needs.plan.outputs.paths }}
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
   checks:
     needs: plan
     runs-on: ubuntu-latest
@@ -210,6 +214,8 @@ jobs:
         run: npm run check:queue
       - name: Steps added or reworded are not near-copies of open steps (F-129)
         run: npm run check:overlap
+      - name: A fact stands in one page of the instructions, not two (F-173-T78)
+        run: npm run check:facts
       # Known vulnerabilities in production dependencies: warn by default, `audit.dependencies` in .harness.json (F-106).
       - run: npm run deps:audit
 
@@ -282,6 +288,10 @@ jobs:
       - run: npm run check:threats
       - name: Every test file is in a list that runs it
         run: npm run check:test-lists
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Bricks next-build pin at most 3 days old (F-178-T18)
         run: npm run check:bricks-pin
       - run: npm run check:integrations
@@ -289,6 +299,8 @@ jobs:
       - run: npm run check:private
       - run: npm run check:unused
       - run: npm run check:source-sizes
+      - name: check:fast runs every light check of this workflow (F-173)
+        run: npm run check:fast-parts
       - name: Rule load budgets
         run: npm run check:rule-load
       - run: npm run check:maintenance
@@ -368,6 +380,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-ah
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ah
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -421,6 +437,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-ad
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ad
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -479,6 +499,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-ae
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ae
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -537,6 +561,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-ag
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ag
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -595,6 +623,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-w
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-w
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

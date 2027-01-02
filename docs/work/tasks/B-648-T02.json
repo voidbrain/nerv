@@ -4,7 +4,7 @@
   "parent": "B-648",
   "title": "No merge cancels the weekly CodeQL scan",
   "goal": "The weekly scan ends by itself",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/codeql-weekly.test.mjs: the weekly run shares its group with no push, pull request or other weekly run",
     "2026-12-30, implemented. Left: CI"
@@ -35,7 +35,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. Closed 2026-12-31. No actual: verify-and-close of merged work, no time measured.",
     "reviewed": "2026-12-30",
     "agentHours": 0
   },
@@ -51,6 +51,10 @@
     {
       "pr": 3099,
       "note": "built, joined"
+    },
+    {
+      "pr": 3250,
+      "note": "opened by NERV from coding/b-648-t02-3b36c28e"
     }
   ]
 }

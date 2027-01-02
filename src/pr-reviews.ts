@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS pr_reviews(
   state TEXT NOT NULL CHECK(state IN ('waiting','running','approved','changes','failed','gone')),
   tries INTEGER NOT NULL DEFAULT 0, asked TEXT NOT NULL, started TEXT, ended TEXT, note TEXT,
   tokens INTEGER NOT NULL DEFAULT 0, findings TEXT, posted TEXT, shown TEXT, told TEXT, partly INTEGER NOT NULL DEFAULT 0,
+  large INTEGER NOT NULL DEFAULT 0,
   UNIQUE(repo, pr, head, base))`;
 /** Every run of a reader with its tokens: its whole share while it runs, and what it used once that is known. */
 const RUNS = `
@@ -86,6 +87,8 @@ export const REVIEW_TRIES = 3;
  */
 export const REVIEW_DAY_TOKENS = 25_000_000;
 export const REVIEW_RUN_TOKENS = 5_000_000;
+/** The most one review may use in all, over its parts and tries, until the owner asks for it again (owner 2026-12-31). */
+export const REVIEW_TOTAL_TOKENS = 15_000_000;
 /** A review that used more than this is named, with its change, on its page and in the owner's notice (F-192-T20). */
 export const REVIEW_LARGE_TOKENS = 3_000_000;
 /** A change of more files than this is read in parts, each with its own share. */
@@ -133,6 +136,8 @@ export class PrReviews {
     const columns = db.prepare('PRAGMA table_info(pr_reviews)').all();
     if (!columns.some((c) => c.name === 'partly'))
       db.exec('ALTER TABLE pr_reviews ADD COLUMN partly INTEGER NOT NULL DEFAULT 0');
+    if (!columns.some((c) => c.name === 'large'))
+      db.exec('ALTER TABLE pr_reviews ADD COLUMN large INTEGER NOT NULL DEFAULT 0');
   }
 
   private read(where: string, ...values: (string | number)[]): ReviewRow[] {
@@ -160,6 +165,14 @@ export class PrReviews {
 
   newest(limit = 50): ReviewRow[] {
     return this.read('ORDER BY COALESCE(ended, started, asked) DESC, id DESC LIMIT ?', limit);
+  }
+
+  /** The reviews of the last 24 hours that used more than `REVIEW_LARGE_TOKENS` each, the newest first. */
+  large(now: Date): ReviewRow[] {
+    const since = now.getTime() - 24 * 60 * 60_000;
+    return this.newest(500).filter(
+      (r) => r.tokens > REVIEW_LARGE_TOKENS && Date.parse(r.ended ?? r.started ?? r.asked) >= since,
+    );
   }
 
   /**
@@ -371,6 +384,11 @@ export class PrReviews {
     );
   }
 
+  /** A review of many tokens is told, once; true when it was not yet. */
+  tellsLarge(id: number): boolean {
+    return Number(this.db.prepare('UPDATE pr_reviews SET large=1 WHERE id=? AND large=0').run(id).changes) > 0;
+  }
+
   /**
    * A review that failed is tried again. Never one that has a verdict: asking until a reader says yes would be a way
    * past the review.
@@ -382,6 +400,16 @@ export class PrReviews {
       )
       .run(now.toISOString(), repo, pr);
     return Number(changes);
+  }
+
+  /** The tokens of a review's ended runs since it was asked for, by the look or by the owner again. */
+  usedSinceAsked(id: number): number {
+    const row = this.db
+      .prepare(
+        'SELECT COALESCE(SUM(r.tokens), 0) AS used FROM pr_review_runs r JOIN pr_reviews p ON p.id=r.review WHERE p.id=? AND r.ended IS NOT NULL AND r.began>=p.asked',
+      )
+      .get(id) as { used: number };
+    return row.used;
   }
 
   /**
