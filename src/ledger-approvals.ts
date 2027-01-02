@@ -7,9 +7,6 @@ import type { Tool } from './policy.ts';
 import type { Approval, Card, Decision } from './ledger.ts';
 import { argsHash } from './ledger.ts';
 
-/** F-256-T76: why an approval waiting in line ended without running (read by approvalEnd). */
-export const DROPPED_FROM_LINE = 'It did not start: it was dropped from the line.';
-
 const iso = (now: Date, plus = 0) => new Date(now.getTime() + plus).toISOString();
 
 export interface LedgerApprovalHost {
@@ -385,11 +382,7 @@ export class LedgerApprovals {
   /** It will not start: its unused grant is revoked, so no later start of NERV runs it. */
   dropFromLine(actionId: string, now = new Date()): void {
     this.inLine.delete(actionId);
-    if (!this.revokeUnrun(actionId, now)) return;
-    // F-256-T76: the approval ends as withdrawn with its reason, never in silence (approvalEnd reads this event).
-    const x = this.host.db.prepare('SELECT sortie_id FROM actions WHERE id=?').get(actionId) as
-      { sortie_id: string } | undefined;
-    if (x) this.host.event(x.sortie_id, actionId, 'grant.denied', { reason: DROPPED_FROM_LINE }, now);
+    this.revokeUnrun(actionId, now);
   }
   /** Spear of Longinus: revoke grants, stand down approvals, close the sortie. Effects already executed are reported, never assumed undone. */
   spear(

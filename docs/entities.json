@@ -2181,6 +2181,15 @@
       ]
     },
     {
+      "id": "approval-end",
+      "what": "how an approval ended: done, failed with the reason, or withdrawn with the reason",
+      "truth": "Written once, in src/approval-end.ts, read from the ledger",
+      "module": "src/approval-end.ts",
+      "repeats": [],
+      "file": "src/approval-end.ts",
+      "names": ["ApprovalEnd"]
+    },
+    {
       "id": "peer-approval",
       "what": "the owner approves a kaji.run card on the main base once, and that approval goes with the action over the Kaji line (inside the authenticated worker session, so the sender is the session's base)",
       "truth": "Written once, in src/peer-approval.ts",
