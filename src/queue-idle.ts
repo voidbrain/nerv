@@ -63,6 +63,8 @@ export type QueueCause =
   // The job of a step ended in a way that only the owner settles, and no fault of NERV: a limit whose end is unknown, a
   // step out of time, a fix without its test.
   | 'run-stopped'
+  /** B-666: a job ended and its step is still open: the queue lets it go. */
+  | 'unfinished'
   // F-185-T52: the step is implemented and only waits for a look at the running NERV, which is the owner's.
   | 'look'
   // A run that broke: the agent is missing, its settings are refused, it crashed.
@@ -191,6 +193,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   'usage-unread': 'normal',
   'signed-out': 'own',
   'run-stopped': 'own',
+  unfinished: 'own',
   look: 'own',
   'run-failed': 'broken',
   'start-failed': 'broken',
@@ -248,6 +251,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'usage-unread': 'goes on by itself after that reading',
     'signed-out': 'starts nothing until then',
     'run-stopped': 'starts nothing until then',
+    unfinished: 'the queue lets the step go and takes the next one',
     look: 'waits for your look at the running NERV',
     'run-failed': 'starts nothing until then',
     'start-failed': 'checks again every minute',
@@ -297,6 +301,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'usage-unread': 'riparte da sola dopo quella lettura',
     'signed-out': 'non avvia niente fino ad allora',
     'run-stopped': 'non avvia niente fino ad allora',
+    unfinished: 'la coda lascia il passo e prende il successivo',
     look: 'aspetta il tuo sguardo a NERV in esecuzione',
     'run-failed': 'non avvia niente fino ad allora',
     'start-failed': 'ricontrolla ogni minuto',
@@ -448,7 +453,7 @@ const OWNER_CAUSES: readonly QueueCause[] = [
   'run-stopped',
   'signed-out',
 ];
-const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready'];
+const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready', 'unfinished'];
 const NOBODY_CAUSES: readonly QueueCause[] = ['paused', 'above', 'no-work'];
 
 /** Who acts on a cause: a decision, step, card, Save, reconcile or look is the owner's; everything else NERV ends. */
