@@ -362,7 +362,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       {
         name: 'plan',
         args: 'add|change|move|show',
-        about: 'Add, change or move a step: seen at once, marked as not yet in Git',
+        about: 'Record a step change before its PR merges; the Workshop shows a move or new title',
         usage: [
           'plan add <id> <title> [--after <id>] [--base FILE]',
           'plan change <id> <title> [--base FILE]',

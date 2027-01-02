@@ -220,7 +220,7 @@ export function planCommand(args: readonly string[], home: string): string {
       if (!result.ok) refuse(result.reason);
     }
     writePendingChanges(home, [...pending, change]);
-    return `Recorded ${sub} ${id}: shown as not yet in Git until the pull request merges.`;
+    return `Recorded ${sub} ${id}: kept as not yet in Git until the pull request merges.`;
   });
 }
 
