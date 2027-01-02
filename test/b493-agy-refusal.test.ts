@@ -2,7 +2,7 @@
 // read from words, which may be the agent's. Invented repository and text only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { findJobProcesses } from '../src/agy-leftovers.ts';
@@ -11,6 +11,8 @@ import { jobEnd, thrownEnd } from '../src/coding-job-end.ts';
 import { CodingAgentError } from '../src/coding-agent-error.ts';
 import { runCodingJobInWorktree, type CodingJobAgentOutput, type CodingJobAgentRunner } from '../src/coding-job.ts';
 import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
+import { NOT_ITS_FAULT } from '../src/keeper-tries.ts';
+import { describeFailure } from '../src/queue-health.ts';
 import { folderOutsideTemp } from './fixtures/outside-temp.ts';
 import { A1, ownerSaves, setup } from './fixtures/queue-grant.ts';
 
@@ -42,8 +44,7 @@ function job(runner: CodingJobAgentRunner) {
   );
 }
 
-function agyJob(options: FakeAgy, findLeft: typeof findJobProcesses = async () => []) {
-  const home = fakeHome();
+function agyJob(options: FakeAgy, findLeft: typeof findJobProcesses = async () => [], home = fakeHome()) {
   const agy = fakeAgy(options);
   roots.push(home, agy.dir);
   return job(
@@ -69,6 +70,56 @@ describe('B-493-T07 the cause of a refused self-check', { skip: process.platform
     const done = await agyJob({ leaks: ['read'] }, async () => [{ pid: 4242, name: 'invented' }]);
     assert.match(done.testResult.summary, /4242/);
     assert.equal(jobEnd('antigravity', done, undefined).cause, 'sandbox-check');
+  });
+
+  // A process that outlived an unfinished check would still run beside the second try, which has a worktree of its own.
+  for (const options of [{ inside: 'skip' }, { inside: 'exit', says: 'invented' }] as FakeAgy[])
+    it(`is given to an unfinished check that left something running (${options.inside}), so no second try starts`, async () => {
+      const done = await agyJob(options, async () => [{ pid: 4242, name: 'invented' }]);
+      assert.match(done.testResult.summary, /still runs: invented \(pid 4242\)/);
+      assert.equal(jobEnd('antigravity', done, undefined).cause, 'sandbox-check');
+    });
+
+  for (const [what, options, named] of [
+    ['a file in a closed folder', { open: ['.cache'] }, /could write \S*\.cache/],
+    ['a connection', { leaks: ['loopback'] }, /could connect to 127\.0\.0\.1/],
+    ['a read, which only the report says', { leaks: ['read'] }, /could read /],
+  ] as [string, FakeAgy, RegExp][])
+    it(`is given for ${what} that the check saw, though agy then failed`, async () => {
+      const done = await agyJob({ ...options, exitsAfter: true, says: '429 network' });
+      assert.match(done.testResult.summary, named);
+      assert.equal(jobEnd('antigravity', done, undefined).cause, 'sandbox-check');
+    });
+
+  it('is not given when agy failed after a canary that was refused everything', async () => {
+    const done = await agyJob({ exitsAfter: true, says: '429 network' });
+    assert.match(done.testResult.summary, /agy exit 1: 429 network/);
+    assert.equal(jobEnd('antigravity', done, undefined).cause, 'check-unfinished');
+  });
+
+  it('is not given when NERV itself cannot write what the check needs, which is said in words of its own', async () => {
+    const home = fakeHome();
+    chmodSync(join(home, '.cache'), 0o500);
+    const done = await agyJob({}, undefined, home);
+    chmodSync(join(home, '.cache'), 0o700);
+    assert.match(done.testResult.summary, /NERV itself cannot write/);
+    assert.equal(jobEnd('antigravity', done, undefined).cause, 'check-not-made');
+    const words = describeFailure('check-not-made', 'antigravity', null);
+    assert.match(words.en.reason, /NERV itself could not/);
+    assert.match(words.it.reason, /NERV stesso non ha potuto/);
+    assert.doesNotMatch(words.en.reason, /did not answer/);
+  });
+
+  for (const call of ['/permissions', '/hooks', 'mcp'])
+    it(`is not read from what agy says when ${call} fails after the job`, async () => {
+      const done = await agyJob({ failsAfterJob: [call], says: '429 network, not logged in' });
+      assert.match(done.testResult.summary, /after the job: .*429 network/);
+      assert.equal(jobEnd('antigravity', done, undefined).cause, 'crash');
+    });
+
+  it('says nothing of the repair the job was for, like every cause of a job that never started', () => {
+    for (const cause of ['sandbox-check', 'check-unfinished', 'check-not-made', 'install-failed', 'signed-out'])
+      assert.ok(NOT_ITS_FAULT.includes(cause), cause);
   });
 
   // Changed on purpose (security reading of 066df36a9): these causes were read from agy's words before.

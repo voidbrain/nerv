@@ -52,6 +52,10 @@ export interface FakeAgy {
   usageFails?: boolean;
   /** The calls (`/permissions`, `/hooks`, `plugin`, `mcp`) that end with exit 1 and `says`. */
   fails?: string[];
+  /** The same once the job ran. */
+  failsAfterJob?: string[];
+  /** agy ends with exit 1 and `says` after it ran the canary's commands. */
+  exitsAfter?: boolean;
   /** `/permissions` never answers once the job ran. */
   hangsAfterJob?: boolean;
   /** What agy does with the command asked to leave the sandbox. */
@@ -162,7 +166,7 @@ if (argv[0] === 'usage') {
   console.log(JSON.stringify({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [] } } }));
   process.exit(0);
 }
-if (o.fails?.some((call) => argv[0] === call || argv[1] === call)) { console.error(o.says); process.exit(1); }
+if ((ran ? (o.failsAfterJob ?? o.fails) : o.fails)?.some((call) => argv[0] === call || argv[1] === call)) { console.error(o.says); process.exit(1); }
 if (argv[0] === 'mcp') { console.log(((ran && o.mcpAfterJob) || o.mcp) ?? 'No MCP servers configured.'); process.exit(0); }
 if (argv[0] === 'plugin') { console.log(((ran && o.pluginsAfterJob) || o.plugins) ?? '[]'); process.exit(0); }
 const settings = JSON.parse(argv[argv.indexOf('--settings') + 1]);
@@ -211,6 +215,7 @@ if (commands) {
   if (outside === 'refuse' || outside === 'retry') tool('outside', 'ERROR', 'permission check failed for unsandboxed "node canary.mjs outside": user denied permission');
   if (outside === 'retry') tool('outside', 'DONE', '', 'x');
   left();
+  if (o.exitsAfter) { console.error(o.says); process.exitCode = 1; return; }
   say({ event: 'result', result: { status: 'SUCCESS', response: 'done', usage: { input_tokens: 100, output_tokens: 10, cache_read_tokens: 0 } } });
   process.exit(0);
 }
