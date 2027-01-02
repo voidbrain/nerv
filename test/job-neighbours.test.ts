@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, test } from 'node:test';
 import { receiptJob, nextRunId } from '../src/job-neighbours.ts';
-import { ADD_ONLY_FILES, jobWait, jobWaitText, type JobFacts } from '../src/job-rules.ts';
+import { ADD_ONLY_FILES, jobWait, jobWaitText, namesFiles, type JobFacts } from '../src/job-rules.ts';
 
 const job = (step: string, over: Partial<JobFacts> = {}): JobFacts => ({
   job: `${step.toLowerCase()}-0a1b2c3d`,
@@ -71,6 +71,12 @@ test('F-239-T08: steps of one record or area run together when both name their f
     jobWait('alpha', { ...mine, step: 'F-001-T01' }, [job('F-001-T01', over([]))], rules)?.cause,
     'same-record',
   );
+});
+
+test('F-239-T08: a `contract:` entry is no file: a step naming only contracts names none and waits as before', () => {
+  const none = ['AGENTS.md', 'generated:views'];
+  assert.equal(namesFiles(['contract:backlog-ids', ...none], []), false);
+  assert.equal(namesFiles(['contract:backlog-ids', 'src/a.ts'], []), true, 'a file beside a contract still counts');
 });
 
 test('F-239-T02: never beside a job that changes a file it is expected to change; an add-only file does not count', () => {

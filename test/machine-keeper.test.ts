@@ -200,7 +200,12 @@ test('F-256-T19: the load holds the queues only while it is too high, and only o
     await s.round('12:00');
     assert.equal(s.keeper.overload(at('12:00')), null);
     await s.round('12:05');
-    assert.deepEqual(s.keeper.overload(at('12:06')), { since: at('12:00').toISOString(), load: 12, cores: 8 });
+    assert.deepEqual(s.keeper.overload(at('12:06')), {
+      since: at('12:00').toISOString(),
+      load: 12,
+      cores: 8,
+      at: at('12:05').toISOString(),
+    });
     assert.equal(s.keeper.overload(at('12:30')), null);
     s.now.load = 2;
     await s.round('12:10');
