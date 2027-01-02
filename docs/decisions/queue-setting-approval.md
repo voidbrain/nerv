@@ -101,7 +101,8 @@ no new card after it (a switch offer included); a running job finishes and hands
 also holds to its step limit, counted from its Save. The steps of a switched batch count towards the queue's step limit
 (the owner on 2026-12-24: a limit of 5 means 5 in all, whichever agent did them; built in F-268-T14): a step tried on
 both agents counts once, the last job goes on and hands in its work, no start goes past the limit also on an approved
-card, and the queue then waits for a Save, which counts anew. The card says that the end and the limit hold, in one
+card, and the queue then waits for a Save, which counts anew. The count is on each job, so a restart or a new card for
+the batch changes nothing of it; jobs from before that was built count as their card said, not at all. The card says that the end and the limit hold, in one
 sentence, in English and Italian. Stop or a changed Save still ends the batch at once.
 
 ## At 90% of a subscription's window

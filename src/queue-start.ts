@@ -313,7 +313,7 @@ export function startQueueStep(
     // B-516-T07: or read the cards just before a job wrote its Open PR card and let the repository go: the card is here now.
     if (waitingJobCards(deps.db, new Date()).has(step)) return null;
     if (limited) {
-      deps.grants.reopenLimited(limited.jobId, grant.round, grant.cover);
+      deps.grants.reopenLimited(limited.jobId, grant.round, grant.cover, counted?.id);
       return { claim: limited.jobId, card, entry, agent, sortieId: row.sortieId, limited };
     }
     for (const j of deps.grants.jobs(queue, batch)) if (j.step === step) deps.limited?.drop(j.jobId);
@@ -325,6 +325,7 @@ export function startQueueStep(
       model: entry.model,
       round: grant.round,
       grant: grant.cover,
+      countsFor: counted?.id,
     });
     return { claim, card, entry, agent, sortieId: row.sortieId };
   });
