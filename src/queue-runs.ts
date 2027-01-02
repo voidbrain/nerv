@@ -13,12 +13,16 @@ export const RELEASED_NOTE = 'released by a Stop';
 export const freeSkip = (s: { state: string; note?: string | null }, stopped: boolean): boolean =>
   s.state === 'skipped' && (stopped || s.note === RELEASED_NOTE);
 
-/** F-185-T50: how the note of a step NERV put aside for a wait begins, in the owner's language of that moment. */
+/**
+ * F-185-T50: how the note of a step NERV put aside for a wait begins, in the owner's language of that moment. Only
+ * words to read: F-185-T65, the step's `aside` mark says it was put aside (the words once did, and the store moved
+ * such notes to the mark).
+ */
 export const PUT_ASIDE = { en: 'put aside: ', it: 'messo da parte: ' } as const;
 
 /** A skip that counts towards two in a row: what a Stop released, or NERV put aside for a wait, was never tried. */
-export const realSkip = (s: { state: string; note?: string | null }): boolean =>
-  s.state === 'skipped' && !freeSkip(s, false) && !Object.values(PUT_ASIDE).some((w) => s.note?.startsWith(w));
+export const realSkip = (s: { state: string; note?: string | null; aside?: boolean }): boolean =>
+  s.state === 'skipped' && !freeSkip(s, false) && !s.aside;
 
 /** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
 export const RUNNERS = ['claude', 'claude-sdk', 'antigravity', 'codex', 'opencode-local'] as const;

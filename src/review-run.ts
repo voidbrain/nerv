@@ -68,7 +68,7 @@ export interface ReviewTask {
   model: string;
   /** A second reading: `from` is the head of the one before, and its findings are to be checked as repaired or not. */
   since?: { head: string; findings: readonly ReviewFinding[] };
-  /** What a review of an earlier commit found that was not read whole: each is to be checked. */
+  /** What a review of an earlier commit asked for, and no difference shows: each is to be checked. */
   known?: readonly ReviewFinding[];
   /** One part of a large change: the files this reading owns. */
   only?: readonly string[];
@@ -87,6 +87,9 @@ export interface LaidOut {
   /** Files with no text that are no longer there: named, and nothing of them is left to open. */
   removed: string[];
 }
+
+/** Why a reading had no difference to read: a second reading then goes on whole. */
+export const NOTHING_CHANGED = 'it changes nothing';
 
 /**
  * The PR's files at its head in `folder/files` and its diff in `folder/change.diff`; no Git folder, link or hook goes
@@ -130,7 +133,7 @@ export async function layOut(
     });
   const owned = (task.only ?? []).map((p) => `:(literal)${p}`);
   let diff = await diffOf('-M', task.from, task.head, '--', ...owned);
-  if (!diff.trim()) throw new NoVerdict('it changes nothing', 0, [], true);
+  if (!diff.trim()) throw new NoVerdict(NOTHING_CHANGED, 0, [], true);
   /** A file at a commit; null when it is not there. */
   const blob = async (sha: string, path: string): Promise<Buffer | null> => {
     if (!(await git(['ls-tree', '--name-only', '-z', sha, '--', `:(literal)${path}`]))) return null;
@@ -293,7 +296,7 @@ function scope(t: ReviewTask): string {
     ? ` This commit was read before, at ${t.since.head}; change.diff is only what changed since. These were its findings: ${JSON.stringify(t.since.findings.map((f) => `${f.where}: ${f.what}`))}. Say for each whether it is repaired, and report what is still wrong or new.`
     : '';
   const known = t.known?.length
-    ? ` An earlier commit was read only in part, with these findings: ${JSON.stringify(t.known.map((f) => `${f.where}: ${f.what}`))}. Check each that your part holds, and report what is still wrong.`
+    ? ` An earlier commit was read, with these findings that must be mended: ${JSON.stringify(t.known.map((f) => `${f.where}: ${f.what}`))}. Check each that your part holds, and report what is still wrong.`
     : '';
   const only = t.only
     ? ` The change is read in parts: change.diff holds only your part of it, ${t.only.length} files. The rest is read by others; the whole project is under files/ for what your part calls.`

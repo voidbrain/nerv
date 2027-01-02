@@ -4,24 +4,36 @@
   "parent": "F-256",
   "title": "No approval ends in silence",
   "goal": "The owner reads how each approval ended, and why",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "An approval ends in done, failed with the reason, or withdrawn; never in silence",
     "Failing test first, committed first: test/approval-ends.test.ts, each approval of a list ends in one of the three",
-    "2026-12-31, made exact after a queue job skipped it, from what the code does. The approvals: every row of the table approvals (src/ledger.ts), those given by a standing approval of the owner or for the closing sweep too; these two have their own way back and are only read here, never taken back twice. An approved one ends in done or failed with the reason once it ran, else in withdrawn. A card that nobody answered in its time was never an approval: it ends as withdrawn because its time passed. A no of the owner is his own end. Where it is used: src/unrun-approval.ts is extended with the one reading of how an approval ended, and every place that ends one goes through it: expire, withdraw, revokeUnrun, dropFromLine and spear in src/ledger-approvals.ts. Today what closeUnrunApprovals and claimResume take back reaches the owner with a text, and the brief names the expired ones; dropFromLine only changes the grant and writes no event",
+    "2026-12-31, corrected 2027-01-02 to what the code does. The approvals: every row of the table approvals (src/ledger.ts), those given by a standing approval of the owner or for the closing sweep too; they are only read here, never taken back twice. An approved one ends in done or failed with the reason once it ran, and says so when its outcome is not known; one that did not run ends in withdrawn: taken back, stopped with its request, or not started before its time passed. A card that nobody answered in its time was never an approval: it ends as withdrawn because its time passed. A no of the owner is his own end. There is one reading, approvalEnd in src/approval-end.ts, from what the ledger holds. The places that end an approval (expire, withdraw, revokeUnrun, dropFromLine, spear) do not call it and write nothing new",
+    "The owner reads the end in the list of requests, in the request itself and in the answer to why, in English and Italian for the last (src/ledger-queries.ts, src/why.ts)",
     "2026-12-31: what NERV stops, removes or changes without an order is a step of its own, F-256-T25"
   ],
   "dependsOn": [],
   "resources": [
+    "src/approval-end.ts",
+    "src/ledger-queries.ts",
+    "src/why.ts",
     "src/unrun-approval.ts",
     "src/ledger-approvals.ts",
-    "src/action-failure.ts",
     "test/approval-ends.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3340,
+      "train": 3467,
+      "commit": "37bbeec1a1725592f194af4d6dd5ffae1019283b"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -33,11 +45,22 @@
     "size": "medium",
     "estimate": "1.5 h agent",
     "basis": "Split 2026-12-31 from 2.5 h: the other hour is F-256-T25. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 1.5
+    "reviewed": "2027-01-02",
+    "agentHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3340,
+      "note": "opened by NERV from coding/f-256-t76-f8363f14"
+    }
+  ],
   "areas": [
     "rules-enforced"
+  ],
+  "evidence": [
+    {
+      "date": "2027-01-02",
+      "text": "test/approval-ends.test.ts, through the real store: each way an approval ends, one still waiting, the owner's no, one whose time to run passed, one taken back after a stop, an outcome that is not known, and the words in the list, the request and the answer to why. Not looked at on the page or in a chat."
+    }
   ]
 }
