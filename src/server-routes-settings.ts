@@ -21,7 +21,8 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
   } else if (req.method === 'GET' && path === '/api/eva/instances') {
     reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });
   } else if (req.method === 'GET' && path === '/api/host-usage') {
-    reply(200, await readHostUsage());
+    const [here, bases] = await Promise.all([readHostUsage(), store.baseUsage ? store.baseUsage() : []]);
+    reply(200, { ...here, bases });
   } else if (req.method === 'GET' && path === '/api/health/metrics') {
     reply(
       200,

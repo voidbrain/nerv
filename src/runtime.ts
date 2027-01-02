@@ -244,7 +244,8 @@ import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import { featureHeard, type PeerVerdict, type RunItem, type VerdictAsk } from './kaji-link.ts';
-import type { BaseHealth, HeardHealth, HeardUsage, RegistryPort } from './kaji-link.ts';
+import type { BaseHealth, HeardHealth, PeerUsage, RegistryPort } from './kaji-link.ts';
+import { baseUsageRows } from './host-usage.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
@@ -2436,20 +2437,18 @@ export class Runtime implements StoreApi {
   /** F-191-T17: whether this base is the active main (coordinator lease); set by startStallWatch. */
   private stallAuthority?: (() => boolean) & { close(): void };
   private keeperTimer?: NodeJS.Timeout; // F-256-T12, F-256-T16: keepers and researcher, on the base that watches for stalls
-  startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000, usage?: () => Record<string, HeardUsage>) {
+  startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000, usage?: PeerUsage) {
     const all = keeperTasks(this.laneDb(), this, folders, this.codingRepoIds);
     this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && ticks(all), everyMs);
+    this.usageOf = usage;
     if (!this.home || !usage) return;
-    const sources = machineSources(
-      this.home,
-      readConfig(this.home).base.id,
-      () => this.bases(),
-      usage,
-      this.testFreeGB,
-    );
+    const src = machineSources(this.home, readConfig(this.home).base.id, () => this.bases(), usage, this.testFreeGB);
     const timeZone = () => this.scheduleSettings().timeZone;
-    this.machine ??= startMachineKeeper(this.laneDb(), sources, timeZone, () => this.watchesHere(), everyMs);
+    this.machine ??= startMachineKeeper(this.laneDb(), src, timeZone, () => this.watchesHere(), everyMs);
   }
+  /** F-215-T03: the bases' last usage samples; `baseUsage` asks for them, which keeps the bases polled while a panel is open. */
+  private usageOf?: PeerUsage;
+  baseUsage = async () => baseUsageRows(await this.bases(), this.usageOf?.(true) ?? {});
   private machine?: ReturnType<typeof startMachineKeeper>;
   /** F-256-T19: what the keeper of the machine last read of each base; null: it does not run here. */
   machines = () => this.machine?.keeper.view() ?? null;

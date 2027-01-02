@@ -879,7 +879,7 @@ try {
             install: installFolder(homedir()),
           });
           const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
-          runtime.startKeepers(gitPlaces, undefined, () => kaji?.peerUsage() ?? {});
+          runtime.startKeepers(gitPlaces, undefined, (ask) => kaji?.peerUsage(ask) ?? {});
           terminals = new Terminals({
             folders,
             finished: finishedNow(gitPlaces),
