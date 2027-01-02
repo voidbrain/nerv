@@ -67,7 +67,7 @@ function brief(b: Batch, job: boolean): string {
       ? 'NERV pushes, opens the PR and adds its number: never push, open, merge or land one.'
       : 'PRs: one per repository for the batch, against main, marked ready, its number named in every record it touches; never merge: PRs land through the landing queue.',
     `Owner decisions: never decide for the owner; a question the records do not answer stays open: skip the step and name the question in the ${job ? 'skip note' : 'report'}. Never force-push, never print secrets, never rewrite published history.`,
-    'Processes: stop every process you started, by PID, never by pattern; a browser test server has a port of your own. Before you end, leave the worktree clean and delete its node_modules, dist and .angular/cache.',
+    'Processes: stop every process you started, by PID, never by pattern; a browser test server runs on a port of your own and stops after the run. Before you end, leave the worktree clean and delete its node_modules, dist and .angular/cache.',
     '',
     job
       ? 'Closing: NERV closes the batch; no closing sweep, no batch report.'
