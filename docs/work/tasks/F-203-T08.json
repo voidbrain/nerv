@@ -4,7 +4,7 @@
   "parent": "F-203",
   "title": "Split web/src/summary-panel.ts: the projects with their reviews and findings",
   "goal": "The largest section stands apart",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The projects' component, by the rules of F-203-T02: the same tests, unchanged, pass before and after; under 600 lines where a seam allows",
     "Test: test/workshop-summary-findings.browser.mjs, test/workshop-summary-launch.browser.mjs and test/workshop-summary-result.browser.mjs, unchanged"
@@ -31,9 +31,14 @@
     "estimate": "1.75 h agent",
     "basis": "Split 2026-12-30 from F-203-T02 (5 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.75
+    "agentHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3441,
+      "note": "opened by NERV from coding/f-203-t08-49ff69a6"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
