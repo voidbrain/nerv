@@ -813,7 +813,7 @@
       "like": "1f035bd6",
       "role": "harness"
     },
-    "253057b1": {
+    "6bd84de5": {
       "by": "check",
       "check": "tools/check-conventions.mjs",
       "proof": "harness",
