@@ -2165,6 +2165,9 @@ export class QueueSupervisor {
     const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
     const allUnverified = open.every((s) => unverified.has(s.step));
     const w = this.words;
+    // F-185-T52: a step is named by its title, its number beside it, never by its number alone.
+    const titles = new Map(nodes.map((n) => [n.id, n.title]));
+    const named = (id: string): string => (titles.get(id) ? `“${titles.get(id)}” (${id})` : id);
     // F-185-T50 (replaces B-441-T04's hold): every open step waits on other work (another repository, a check, the
     // owner): each is put aside with its reason, the batch ends, and the marked skip brings it back. Verification: below.
     const queuedSteps = new Set([...batches.values()].flat());
@@ -2184,7 +2187,7 @@ export class QueueSupervisor {
     for (const q of next.waiting) {
       const label =
         q.queue === 'parked' ? w.parked : q.queue === 'verification' ? w.verification : w.queue(queueName(q.queue));
-      waits.push(w.waitsOn(q.step, q.on, label));
+      waits.push(w.waitsOn(named(q.step), named(q.on), label));
       causes.add(q.queue === 'verification' ? 'verification' : 'prerequisite');
     }
     // B-449-T01: every open step waits on a prerequisite awaiting verification: nothing in the batch can run until it is
@@ -2212,7 +2215,7 @@ export class QueueSupervisor {
     const sayBlocked = (step: string): boolean => {
       const block = stepBlock(byId.get(step), (id) => byId.get(id)?.state === 'done');
       if (!block) return false;
-      waits.push(w.blocked(step, block.by));
+      waits.push(w.blocked(named(step), block.by));
       causes.add(block.by?.kind === 'owner' ? 'owner' : block.by?.kind === 'step' ? 'prerequisite' : 'not-ready');
       return true;
     };
@@ -2222,20 +2225,20 @@ export class QueueSupervisor {
         if (!waits.includes(text)) waits.push(text);
         causes.add(s.wait!.cause);
       } else if (s.kind === 'pr') {
-        waits.push(w.inPrWait(s.step, s.pr!));
+        waits.push(w.inPrWait(named(s.step), s.pr!));
         causes.add('in-pr');
       } else if (s.kind === 'claim') {
-        waits.push(w.claimedWait(s.step, s.by));
+        waits.push(w.claimedWait(named(s.step), s.by));
         causes.add('claimed');
       } else if (s.kind === 'card' && s.card!.opening) {
-        waits.push(w.jobOpeningWait(s.step, s.card!.job));
+        waits.push(w.jobOpeningWait(named(s.step), s.card!.job));
         causes.add('in-pr');
       } else if (s.kind === 'card') {
-        waits.push(w.jobCardWait(s.step, s.card!.job));
+        waits.push(w.jobCardWait(named(s.step), s.card!.job));
         causes.add('card');
         st.approval ??= s.card!.approval;
       } else if (s.kind === 'session' || !sayBlocked(s.step)) {
-        waits.push(s.kind === 'session' ? `${s.step}: ${notForQueue(language)}` : w.notReadyWait(s.step));
+        waits.push(s.kind === 'session' ? `${named(s.step)}: ${notForQueue(language)}` : w.notReadyWait(named(s.step)));
         causes.add(s.kind);
       }
     }
@@ -2255,7 +2258,7 @@ export class QueueSupervisor {
       const finished = (n: WorkGraphNode | undefined) => !!n && (n.state === 'done' || toVerify(n));
       const rest = left.length < open.length ? left.filter((s) => !finished(byId.get(s.step))) : left;
       if (rest.length) {
-        waits.push(w.cannotStart(rest.map((s) => s.step).join(', ')));
+        waits.push(w.cannotStart(rest.map((s) => named(s.step)).join(', ')));
         causes.add('not-ready');
       }
     }
