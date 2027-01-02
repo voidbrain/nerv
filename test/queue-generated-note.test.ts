@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { messages } from '../web/src/i18n.ts';
-import { generatedQueueNote, type GeneratedQueue } from '../src/queues.ts';
+import { generatedQueueNote, type GeneratedQueue } from '../src/generated-queue.ts';
 
 const queue = (steps: number, target: number | null): GeneratedQueue => ({
   queue: 3,

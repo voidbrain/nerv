@@ -157,6 +157,21 @@ html [data-bx-theme][data-bx-mode] {
     border-color: var(--accent);
   }
 }
+/* F-245-T13: a picked area is a card, not a lit switch: a tint with an accent edge, so its muted lines stay readable. */
+nerv-areas-panel bx-button.area button.bx-button[data-size] {
+  padding: 6px 8px;
+  font-weight: 400;
+  &[data-on] {
+    color: var(--text);
+    background: color-mix(in srgb, var(--accent) 14%, var(--panel2));
+    border-color: var(--accent);
+  }
+}
+/* B-635-T04: Arrange's lists and fields have the ground and the edge of its panel (F-245-T11). */
+nerv-positions-arranger :is(.bx-select, .bx-input)[data-size] {
+  background: var(--panel2);
+  border-color: var(--border);
+}
 /* "Later" is only its words; the sign-in's button has the brand's ground. Their sizes are in their components. */
 nerv-update-prompt .later {
   --bx-button-bg: transparent;
@@ -303,6 +318,16 @@ bx-surface label{margin:0;font-size:inherit;color:inherit}
 bx-filter-bar label{margin:0}
 /* F-185-T78: the same for the projects a queue takes: rows of one list. */
 nerv-queue-projects bx-checkbox label{margin:0}
+/* F-245-T11: the page's label and input margins do not apply inside these Bricks parts. */
+:is(nerv-timeline,nerv-fastest-order) bx-checkbox label{margin:0}
+:is(nerv-timeline,nerv-positions-arranger) bx-input input{margin-top:0}
+nerv-timeline :is(.fld,.field)>label{margin:0}
+nerv-summary-panel bx-segmented label{margin:0}
+/* F-245-T11, T12: a field is at 16 px on a phone (the style guide), Bricks' small one too. */
+@media(max-width:850px),(pointer:coarse){:is(nerv-display-controls,nerv-language-control,nerv-timeline,nerv-fastest-order,nerv-positions-arranger) :is(.bx-select,.bx-input)[data-size][data-size]{font-size:var(--control-font)}}
+/* An unticked box is a box, not a faint disc that reads as a radio button. */
+:is(nerv-timeline,nerv-fastest-order) bx-checkbox .bx-checkbox-box[type]:not(:checked){border-color:var(--muted)}
+:is(nerv-timeline,nerv-fastest-order) bx-checkbox .bx-checkbox-box[type]{border-radius:4px}
 /* F-121-T13: the Print window's fields and its button stand on one line. */
 nerv-print-page bx-form-field :is(label,input){margin:0}
 

@@ -193,6 +193,8 @@ export class TerminalWindow {
   readonly fresh = model('');
   /** Whether it took the focus as a new one. */
   private focused = false;
+  /** What had the focus when this window was made, such as the box the terminal's folder was picked in. */
+  private readonly from = document.activeElement;
   readonly busy = input(false);
   /** F-174-T25: this terminal ended because `ssh` refused the host's key. */
   readonly hostKey = input<HostKeyTrouble>();
@@ -424,9 +426,11 @@ export class TerminalWindow {
           if (this.socket !== socket) return;
           this.live.set(true);
           // A new one takes the focus once: drawn anew, for a wider page say, it would take it from where the owner is
-          // by then. Connected again it gets it back, unless the owner is in a field elsewhere.
+          // by then. Connected again it gets it back. Never from a field the owner has gone to meanwhile (B-669): what
+          // is typed there, and its Enter, would reach the shell.
           const fresh = this.fresh() === this.terminal();
-          if (fresh || (this.focused && !typingElsewhere())) this.screen()?.focus();
+          const free = !typingElsewhere() || (fresh && document.activeElement === this.from);
+          if ((fresh || this.focused) && free) this.screen()?.focus();
           if (!fresh) return;
           this.focused = true;
           this.fresh.set('');

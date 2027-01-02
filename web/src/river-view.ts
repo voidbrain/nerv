@@ -80,7 +80,7 @@ import {
   type RiverFound,
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
-import { bandCounts, draftBands, draftNote, stateWords } from '../../src/river-draft.ts';
+import { bandCounts, draftBands, draftNote, draftsOffered, stateWords } from '../../src/river-draft.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { clockWhen, dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { noDateText } from './measured-words.ts';
@@ -405,7 +405,7 @@ interface ServedBatch extends ServedLane {
               </span>
             </bx-alert>
           }
-          <nerv-queue-save-lines [lines]="waitForSave()" [saving]="saving()" [drafts]="drafts().length > 0" (show)="showDraft()" (save)="saveQueues($event)" />
+          <nerv-queue-save-lines [lines]="waitForSave()" [saving]="saving()" [drafts]="whatIfPlan() ? [] : drafts()" (show)="showDraft($event)" (save)="saveQueues($event)" />
           @if (store.queuesRefused(); as refused) {
             <bx-alert tone="danger" announce="assertive" data-testid="rv-queues-refused">
               {{ refused.changed ? t().rvQueuesChanged : t().rvQueuesRefused.replace('{why}', refused.words) }}
@@ -636,8 +636,8 @@ interface ServedBatch extends ServedLane {
       --rv-gap-room: calc(var(--bx-river-gap-needs) + 10px);
       --rv-gap-least: var(--rv-gap-room);
     }
-    /* What a batch waits on, and through which batch, has two lines on its card; waitsNote counts what they do not hold. */
-    .rv-river.rv-lines-on ::ng-deep :is([data-zone='queued'], [data-zone='future']) .bx-bb-note-text {
+    /* What a batch waits on, and through which batch, has two lines on its card; a draft's note is not cut. */
+    .rv-river.rv-lines-on ::ng-deep :is([data-zone='queued'], [data-zone='future']) .bx-bb-note-text:not([data-batch-id$='-draft'] *) {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
@@ -1642,8 +1642,10 @@ export class RiverView {
   private readonly plan = computed(() => this.planFor(this.lanes(), this.forecast()));
   /** The forecast's items by step, for the cards' and notes' times. */
   private readonly forecastById = computed(() => new Map(this.forecast().items.map((i) => [i.id, i])));
-  /** F-185-T61: what a Save would start in the queues whose jobs are used up, beside the plan. */
-  protected readonly drafts = computed(() => draftBands(...this.planInput(this.lanes(), this.forecast()), this.plan()));
+  /** F-185-T61: what a Save would start, beside the plan, for the queues with a Save line; showDraft opens it. */
+  protected readonly drafts = computed(() =>
+    draftsOffered(draftBands(...this.planInput(this.lanes(), this.forecast()), this.plan()), this.waitForSave()),
+  );
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
     return riverPlan(...this.planInput(queues, fc));
   }
@@ -2170,7 +2172,6 @@ export class RiverView {
         // on an agent step that waits on one. Open, each step is a full card (B-338): the done ones folded first into
         // "✓ N done" (F-181-T41, also with Show done off, owner 2026-12-19), then every open one in the same list (owner
         // 2026-12-26, "remove the +n more"); B-435-T02: a skipped step is counted skipped.
-        // F-185-T61: a draft's band has only the steps that start after Save.
         steps: (b.steps.length ? b.steps : (b.draft ?? [])).map((s) => {
           const draft = !b.steps.length;
           const area = workGraphAreaStyle(s.area, this.areas());
@@ -2641,10 +2642,9 @@ export class RiverView {
       card?.scrollIntoView({ block: open ? 'start' : 'nearest' });
     });
   }
-  /** F-185-T61: the Save line leads to the steps it would start, opened. */
-  protected showDraft(): void {
-    this.keepOpenCards([...new Set([...this.openCards(), ...this.drafts().map((b) => this.label(b))])]);
-    this.scrollTo(this.drafts()[0]!.id, true);
+  protected showDraft(own: readonly RiverPlanBatch[]): void {
+    this.keepOpenCards([...new Set([...this.openCards(), ...own.map((b) => this.label(b))])]);
+    this.scrollTo(own[0]!.id, true);
   }
   /** F-181-T10: the picked batch as a group for the one group panel. */
   private readonly positions = inject(PositionsDraft).positions;
@@ -2737,9 +2737,7 @@ export class RiverView {
                 ? t.rvPoolWeek.replace('{day}', dayLabel(g.day!, lang))
                 : g.bucket === 'month'
                   ? monthLabel(g.day!, lang)
-                  : g.bucket === 'all'
-                    ? t.rvPoolAll
-                    : t.rvPoolLater;
+                  : { all: t.rvPoolAll, later: t.rvPoolLater, session: t.rvForSession }[g.bucket];
     const byId = this.byId();
     const held = this.heldFor(count);
     // B-505-T03, B-505-T04: why a step or a milestone has no day: its queue holds it or runs it, or it waits on that queue.

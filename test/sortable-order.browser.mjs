@@ -339,7 +339,7 @@ test(
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the unranked stack open');
-        await evaluate(click('[data-testid="li-order-unranked"] li[data-ref="alpha:F-009"] .rank'));
+        await evaluate(click('[data-testid="li-order-unranked"] li[data-ref="alpha:F-009"] .rank button'));
         await until(`JSON.stringify(${rows()}).includes('alpha:F-009')`, 5000);
         await until(`!document.querySelector('[data-testid="li-order-unranked"]')`, 5000);
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
@@ -366,7 +366,7 @@ test(
         );
         await until(`!!document.querySelector('[data-testid="li-order-unranked"] li .rank')`, 5000);
         assert.match(await evaluate(text('[data-testid="li-order-unranked"] li .rank')), /^Aggiungi in fondo/);
-        await evaluate(click('[data-testid="li-order-unranked"] li .rank'));
+        await evaluate(click('[data-testid="li-order-unranked"] li .rank button'));
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.match(await evaluate(text('[data-testid="li-order-draft"]')), /^Bozza salvata, non ancora confermata/);
         assert.equal(await evaluate(text('[data-testid="li-order-drop"] button')), 'Scarta la bozza');

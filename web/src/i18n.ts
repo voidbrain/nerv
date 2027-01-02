@@ -3,6 +3,7 @@ import { FILE_WINDOW_WORDS } from './file-window-words.ts';
 import { HOLDS_UP_WORDS } from './holds-up-words.ts';
 import { MODEL_ROUTE_WORDS } from './model-route-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
+import { RIVER_DRAFT_WORDS } from './river-draft-words.ts';
 import { SUMMARY_WORDS } from './summary-words.ts';
 import { QUEUE_PROJECTS_WORDS } from './queue-projects-words.ts';
 import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
@@ -1418,12 +1419,13 @@ export const messages = {
     rvBandDone: 'fatto',
     rvBandRunning: 'in corso',
     rvBandTodo: 'da fare',
+    // F-185-T69: a step no queue starts; F-192-T12 changes it to who does it.
+    rvForSession: 'aspetta una sessione',
     rvBandOwner: 'tuo',
     rvBandWaitsOnOwner: 'aspetta te',
     rvBandYou: 'tu',
     rvBandSkipped: 'saltato',
-    rvDraft: 'bozza: parte dopo Salva',
-    rvDraftShow: 'Mostra la bozza',
+    ...RIVER_DRAFT_WORDS.it,
     rvBandSkippedCount: 'saltati',
     rvBandOf: 'di',
     rvBandFrom: 'portato da',
@@ -3561,12 +3563,12 @@ export const messages = {
     rvBandDone: 'done',
     rvBandRunning: 'running',
     rvBandTodo: 'to do',
+    rvForSession: 'waits for a session',
     rvBandOwner: 'yours',
     rvBandWaitsOnOwner: 'waits on you',
     rvBandYou: 'you',
     rvBandSkipped: 'skipped',
-    rvDraft: 'draft: starts after Save',
-    rvDraftShow: 'Show the draft',
+    ...RIVER_DRAFT_WORDS.en,
     rvBandSkippedCount: 'skipped',
     rvBandOf: 'of',
     rvBandFrom: 'carried from',

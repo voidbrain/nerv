@@ -157,7 +157,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${choose}`, 10000);
           await evaluate(`${choose}.click()`);
           await until(`!!${finding}`, 10000);
-          await evaluate(`${findingAccept}.click()`);
+          await evaluate(`${findingAccept}.querySelector('button').click()`);
           await until(`!!${send}`, 5000);
           const sendDisabled = `(${send}.querySelector('button') ?? ${send}).disabled`;
           assert.equal(await evaluate(sendDisabled), false);
@@ -171,7 +171,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok((await evaluate(gapActions)).includes(words.decline), 'Decline stays on');
           assert.equal(await evaluate(`${q('li-gap-waits')}?.textContent.trim()`), words.waits);
           // The findings: the choice stays, Send waits and says why.
-          assert.equal(await evaluate(`${findingAccept}.getAttribute('aria-pressed')`), 'true');
+          assert.equal(await evaluate(`${findingAccept}.querySelector('button').getAttribute('aria-pressed')`), 'true');
           assert.equal(await evaluate(sendDisabled), true, 'Send waits');
           assert.ok((await evaluate(`${card}.textContent`)).includes(words.waits), 'Send says why');
           await evaluate(`(${send}.querySelector('button') ?? ${send}).click()`);

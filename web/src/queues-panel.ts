@@ -4,7 +4,12 @@ import { landingPrs, queueOverNumber } from '../../src/batch-river.ts';
 import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { refLabel, titleLabel, type RepoName } from '../../src/workshop-cards.ts';
-import { generateQueue, generatedQueueNote, type GeneratedNote, type GeneratedQueue } from '../../src/queues.ts';
+import {
+  generateQueue,
+  generatedQueueNote,
+  type GeneratedNote,
+  type GeneratedQueue,
+} from '../../src/generated-queue.ts';
 import { queueRows, type QueueRow } from '../../src/workshop-filters.ts';
 import { workingMarker } from '../../src/working-marker.ts';
 import { ForecastStore } from './forecast-store.ts';

@@ -64,6 +64,7 @@ import {
   type BoundClick,
   type BrowserAdapterDriver,
 } from './browser-control.ts';
+import { INSTALL_LIMIT_MS } from './package-install.ts';
 import { liveBrowserDriver } from './browser-cdp-driver.ts';
 import { mintPeerApproval, type PeerApproval } from './peer-approval.ts';
 export interface AgencyBaseSnapshot {
@@ -1162,8 +1163,8 @@ const GITHUB_MS = GITHUB_LIMITS.waitMs + GITHUB_LIMITS.runMs + 10_000;
 /** Both and a margin, so that src/pr-worker.ts always answers first. */
 export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
 /**
- * Executors that answer later (a promise) and how long the store waits for each before it records action.failed
- * (B-132). The browser driver makes a few DevTools calls of at most 5 s each; a desktop replay lasts up to 120 s.
+ * B-132: how long the store waits for an answer that comes later, before it records action.failed. The browser driver
+ * makes a few DevTools calls of at most 5 s each; a desktop replay lasts up to 120 s.
  */
 const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'browser.click': 30_000,
@@ -1177,8 +1178,7 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'gmail.send': 60_000,
   // F-087-T08: the status read, the upload over the LAN and up to 30 s waiting for the printer to report the start.
   'printer.start': 180_000,
-  // F-087-T11: 10 s each to connect, log in and subscribe, 15 s for the report.
-  'printer.status': 50_000,
+  'printer.status': 50_000, // F-087-T11: 10 s each to connect, log in and subscribe, 15 s for the report
   // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
   'printer.pause': 80_000,
   'printer.resume': 80_000,
@@ -1195,6 +1195,7 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'github.land_pr': GITHUB_MS,
   'github.train_add': GITHUB_MS,
   'coding.approve_pr': GITHUB_MS,
+  'coding.install_package': INSTALL_LIMIT_MS,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
