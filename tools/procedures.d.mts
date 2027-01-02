@@ -4,4 +4,9 @@ export function instructionId(text: string): string;
 export function procedureAnswers(
   root: string,
   pages: readonly string[],
-): { list: { id: string; file: string; line: number; text: string; entry?: RuleAnswer }[] };
+  /** `has`: whether the project has a tool, for a reader that holds its pages in another folder. */
+  options?: { has?: (tool: string) => boolean },
+): {
+  /** `away`: the harness's answer names a tool the project does not have, so nothing checks it here. */
+  list: { id: string; file: string; line: number; text: string; entry?: RuleAnswer; away?: true }[];
+};

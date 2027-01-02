@@ -77,9 +77,11 @@ const environment = (pid) => {
     return ''; // gone, or another user's
   }
 };
-function lsof() {
+/** What lsof says of the folder of every process. */
+export function lsof() {
   try {
     return execFileSync('lsof', ['-d', 'cwd', '-FpRcn'], {
+      cwd: '/', // or it would name itself
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'ignore'],

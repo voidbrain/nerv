@@ -4,7 +4,7 @@
   "id": "B-517-T01",
   "title": "Strip a leading UTF-8 BOM before parsing slicer JSON files",
   "goal": "Strip a leading UTF-8 BOM before parsing slicer JSON files",
-  "status": "implemented",
+  "status": "closed",
   "category": "code",
   "capabilities": [
     "typescript",
@@ -38,15 +38,16 @@
     "2026-12-21, implemented by #2322 (merged): readJsonFile strips one leading UTF-8 BOM at every slicer JSON read; failing-first tests (reverting only src/slicer.ts fails exactly the new B-517 tests). Review: design-reviewer (fresh context) on #2322, verdict CHANGES only because CI was red from the pruned Bricks pin (B-518); code judged sound and unchanged after main was merged in, then all checks passed. Open: the owner's reprint of Smoke's GPS buzzer fin and back bumper on NERV-02 once it runs the fix.",
     "2026-12-22 (sweep #2391), kept implemented: missing: the owner's reprint of the two Smoke parts on NERV-02 once it runs #2322.",
     "2026-12-26, read on main: the step stays open. Left: Print Smoke's GPS buzzer fin and back bumper again from NERV-02 once it runs the fix.",
-    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: did the fin and the back bumper of Smoke print well when sliced on NERV-02 after 2026-12-26, or shall NERV print them once more?"
+    "2026-12-30, read on main by a reader who did not build it, kept implemented. Missing: only the owner's answer: did the fin and the back bumper of Smoke print well when sliced on NERV-02 after 2026-12-26, or shall NERV print them once more?",
+    "2026-12-30, closed: proven by test/slicer.test.ts (a preset with the mark reads like one without) and live. Read only in the Ledger of NERV-01, by a reader who did not build it: the slicing base sliced four requests between 2026-12-26 and 2026-12-28 with its own profiles, the fin and the bumper among them, and the printer started. Review: #2322, fresh context. How a part looks once printed is seen in F-121-T03"
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "One loader + two sibling read sites, a BOM-strip helper and fixture tests. Estimated 2026-12-21 at agent speed, not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "One loader + two sibling read sites, a BOM-strip helper and fixture tests. Estimated 2026-12-21 at agent speed, not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "prs": [
@@ -69,6 +70,10 @@
     {
       "pr": 3097,
       "note": "read, stays open"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "ownerLink": "docs/work/records/B-517.md#notes"

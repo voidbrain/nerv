@@ -27,6 +27,7 @@ const WORDS = {
     paste: 'Paste its path in the terminal',
     terminal: 'Terminal',
     binary: 'This file is no text.',
+    noPicture: 'This file is not a picture that NERV can show.',
     unread:
       'NERV could not read Downloads. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
     gone: 'late.ts is not there any more.',
@@ -42,6 +43,7 @@ const WORDS = {
     paste: 'Incolla il suo percorso nel terminale',
     terminal: 'Terminale',
     binary: 'Questo file non è un testo.',
+    noPicture: 'Questo file non è un’immagine che NERV sa mostrare.',
     unread:
       'NERV non ha potuto leggere Downloads. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
     gone: 'late.ts non c’è più.',
@@ -63,6 +65,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     put('code/relay/src/list.ts');
     put('code/relay/src/late.ts');
     put('code/relay/README.md', '# Relay\n\nReminders by due day.\n');
+    put('code/relay/logo.bin', Buffer.from([0x89, 0x50, 0, 1]));
     put('code/relay/logo.png', Buffer.from([0x89, 0x50, 0, 1]));
     put('code/relay/.env', 'KEY=invented');
     put('code/relay/.github/ci.yml');
@@ -167,7 +170,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ]);
         await press('relay');
         await until(`!!${named('README.md')}`, 10000);
-        assert.deepEqual((await shown()).slice(3, 8), ['.github', 'empty', 'src', 'logo.png', 'README.md'], 'no .env');
+        assert.deepEqual(
+          (await shown()).slice(3, 9),
+          ['.github', 'empty', 'src', 'logo.bin', 'logo.png', 'README.md'],
+          'no .env',
+        );
         await press('src');
         await until(`!!${named('due.ts')}`, 10000);
         const at = await evaluate(`(() => {
@@ -177,6 +184,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         for (const type of ['mousePressed', 'mouseReleased'])
           await page('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
         const text = `(document.querySelector('[data-testid="fv-code"] .view-lines')?.textContent ?? '')`;
+        // Markdown opens as a page (B-647).
+        const paged = `(document.querySelector('[data-testid="fp-page"] h1')?.textContent ?? '')`;
         await until(`${text}.includes('step1')`, 20000);
         const colours = `new Set([...document.querySelectorAll('.view-line span span')].map((x) => getComputedStyle(x).color)).size`;
         await until(`${colours} >= 4`, 20000);
@@ -189,9 +198,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const widths = `[...document.querySelectorAll('.bx-wl-window')].map((x) => Math.round((100 * x.offsetWidth) / x.parentElement.offsetWidth))`;
         assert.deepEqual(await evaluate(widths), [33, 67], 'the tree takes a third');
         await picture('files');
-        await press('logo.png');
+        await press('logo.bin');
         await until(
           `document.querySelector('[data-testid="fv-note"]')?.textContent.trim() === ${JSON.stringify(words.binary)}`,
+          10000,
+        );
+        // A file named as a picture that is none says so in words of its own.
+        await press('logo.png');
+        await until(
+          `document.querySelector('nerv-file-page')?.textContent.trim() === ${JSON.stringify(words.noPicture)}`,
           10000,
         );
         assert.equal(await evaluate(`${titles}.length`), 2, 'one file window');
@@ -216,11 +231,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${named('x.txt')}`, 10000);
         }
         await press('README.md');
-        await until(`${text}.includes('Relay')`, 20000);
+        await until(`${paged} === 'Relay'`, 20000);
         await evaluate(`document.querySelectorAll('[data-testid="tm-close"] button')[1].click()`);
         await until(`${titles}.length === 1`, 10000);
         await press('README.md');
-        await until(`${text}.includes('Relay')`, 20000);
+        await until(`${paged} === 'Relay'`, 20000);
 
         // F-174-T15: the primary checkout's file has no Edit; a worktree's file is edited and saved to disk.
         assert.equal(
@@ -244,7 +259,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!document.querySelector('[data-testid="fv-editor"]')`, 10000);
         assert.equal(readFileSync(join(fix, 'README.md'), 'utf8'), 'edited invented\n');
         await evaluate(`${readmes}[1].click()`);
-        await until(`${text}.includes('Relay')`, 20000);
+        await until(`${paged} === 'Relay'`, 20000);
 
         await evaluate(`document.querySelector('[data-testid="tm-open"] button').click()`);
         await until(`(document.querySelector('.xterm-rows')?.textContent ?? '').includes('ready>')`, 30000);
@@ -270,7 +285,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await new Promise((done) => setTimeout(done, 1300));
         await page('Page.reload');
         await until(`${titles}.length === 3`, 30000);
-        await until(`${text}.includes('Relay')`, 20000);
+        await until(`${paged} === 'Relay'`, 20000);
         await until(`${rows}.length > 7`, 10000); // F-174-T31: the folder opened last is open again.
 
         await evaluate(AXE_SOURCE); // The page was loaded again.
@@ -366,6 +381,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           deviceScaleFactor: 1,
           mobile: false,
         });
+        // B-656: a viewer's own tab is there before the windows stand in tabs.
+        await until(
+          `!!document.querySelector('nerv-files-window') && !document.querySelector('.bx-wl-over-page')`,
+          10000,
+        );
         await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
         await evaluate(`document.querySelector('nerv-terminals-panel [role="tab"]').click()`);
         await until(`${rows}.length > 7`, 10000); // F-174-T31: the folder opened last is open again.

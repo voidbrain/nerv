@@ -5,6 +5,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3243,
+      "train": 3248,
+      "commit": "d62191241a0887d1aa838a79b60f5d8526e840bc"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -17,7 +26,7 @@
   "id": "B-444-T17",
   "title": "The quick check reads its lists without the tools that start test suites",
   "goal": "The quick check stays a small run beside a big one, also with harness 18.1.0",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-30, found by the review of harness 18.1.0: its dispatcher follows a check's imports, and two parts of `check:fast` (`check:test-lists`, `check:gauntlet-ledger`) import `tools/macos-node-tests.mjs` and `tools/evaluate.mjs`, which can start a suite. The quick check would then wait in the line for big runs",
     "What is only read stands in files of its own: `tools/evaluate-inputs.mjs` (`readSuite`, `sourceInputs`) and `tools/macos-node-list.mjs` (`MACOS_NODE_TESTS`, `darwinOnlyTests`, `verdict`); the two parts import only those, directly or through others; behaviour stays the same",
@@ -32,7 +41,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-30 at agent speed. Not a measurement.",
+    "basis": "Built 2026-12-30 at agent speed. Not a measurement. Closed 2026-12-31. No actual: verified on main by reading, not a timed run.",
     "reviewed": "2026-12-30",
     "agentHours": 0
   },
@@ -41,6 +50,10 @@
     {
       "pr": 3103,
       "note": "built"
+    },
+    {
+      "pr": 3243,
+      "note": "opened by NERV from coding/b-444-t17-d8135890"
     }
   ]
 }

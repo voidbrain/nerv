@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-234-T05",
   "parent": "F-234",
-  "title": "Owner: review docs/design/F-234-T01.md",
+  "title": "Owner: two answers, 5 minutes: which servers may show pages of their own in NERV, and may such a page read?",
   "goal": "Owner: review docs/design/F-234-T01.md",
   "status": "planned",
   "acceptance": [
-    "The owner reads docs/design/F-234-T01.md, written by F-234-T01 on branch coding/f-234-t01-f3a5f0e9, and answers ok, changes or no in chat; the answer and its date go in F-234's Notes."
+    "The owner reads docs/design/F-234-T01.md, written by F-234-T01 on branch coding/f-234-t01-f3a5f0e9, and answers ok, changes or no in chat; the answer and its date go in F-234's Notes.",
+    "2026-12-30, only the two questions of section 7 are the owner's; the rest was reviewed in a fresh context. What is built meanwhile takes the safe side: off for every server"
   ],
   "dependsOn": [
     "F-234-T01"
@@ -28,12 +29,20 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-28",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0,
+    "ownerHours": 0.25,
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
-  "ownerLink": "docs/design/F-234-T01.md"
+  "prs": [
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
+    }
+  ],
+  "ownerLink": "docs/design/F-234-T01.md#7-owner-questions-in-plain-words",
+  "areas": [
+    "assistant-skills"
+  ]
 }

@@ -110,6 +110,8 @@ export class LiveFeed {
   /** The parts asked for while a read ran: read once more after it. */
   private again = new Set<DashboardPart>();
   private stream: AbortController | null = null;
+  /** The sign-in the stream was opened with. */
+  private streamToken = '';
   private pollTimer: unknown = null;
   private retryTimer: unknown = null;
   private readFailures = 0;
@@ -152,9 +154,19 @@ export class LiveFeed {
     if (this.session.token()) await this.loadTrace([realId]);
   }
 
-  /** Starts reading: one read now, then the stream with the fallback poll. Calling it again does nothing. */
+  /**
+   * Starts reading: one read now, then the stream with the fallback poll. Calling it again does nothing, unless the
+   * sign-in is another by now: NERV ends a stream when its sign-in ends, so a stream of the admin token, pasted before
+   * the browser had a session of its own, would outlive a Revoke (F-130-T59).
+   */
   start(): void {
-    if (this.running) return;
+    if (this.running) {
+      if (this.stream && this.streamToken !== this.session.token()) {
+        this.halt();
+        void this.watch(true);
+      }
+      return;
+    }
     this.running = true;
     if (this.paused) return;
     void this.watch(true);
@@ -357,15 +369,16 @@ export class LiveFeed {
     this.pollTimer = this.timers.set(() => void this.refresh(), backoff(base, this.readFailures));
   }
 
-  /** B-300-T01: `withRead` also reads every page, at the moment of this connect: the stream's first refresh (it always
-   * sends one, the client has no revision yet) then reads nothing more, unless that read failed. B-641: not before the
-   * stream has its place, or a change in between is missed. */
+  /** B-300-T01: `withRead` also reads every page once NERV has answered this connect (B-669), or failed to: the
+   * stream's first refresh (it always sends one, the client has no revision yet) then reads nothing more, unless that
+   * read failed. B-641: not before the stream has its place, or a change in between is missed. */
   private async watch(withRead = false): Promise<void> {
     if (!this.active() || this.stream) return;
     const token = this.session.token();
     if (!token) return;
     const controller = new AbortController();
     this.stream = controller;
+    this.streamToken = token;
     let first = withRead;
     const readFirst = () => {
       if (first && !controller.signal.aborted) void this.refresh();
@@ -374,12 +387,20 @@ export class LiveFeed {
     try {
       // B-641: with every place taken by other NERV pages, this one polls.
       await this.place(async () => {
-        readFirst();
         // B-300-T02: with the history page's `since`, each refresh names the parts whose page changed.
         const response = await this.fetcher('/api/dashboard/stream?since=' + encodeURIComponent(this.since), {
           headers: { Authorization: 'Bearer ' + token, ...SW_BYPASS },
           signal: controller.signal,
         });
+        // B-669: NERV answers once it has the state it compares with, so this read misses nothing: what changes before
+        // it is read here, what changes after it is said by the stream.
+        readFirst();
+        if (response.status === 401) {
+          // B-659: a revoked sign-in is refused at the stream too: a read now, not at the next poll. The read asks for
+          // the browser's next session first, and ends this one only when there is none.
+          void this.refresh();
+          return;
+        }
         if (!response.ok || !response.body) return;
         this.streamFailures = 0;
         this.mode.set('stream');

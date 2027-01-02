@@ -121,6 +121,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
           }
 
+        // The pager is a navigation landmark, and its name is said once.
+        assert.deepEqual(await evaluate(`[...${usage}.querySelectorAll('[aria-label]')].map((e) => e.localName)`), [
+          'nav',
+        ]);
+
         await evaluate(`${button(usage, w.older)}.click()`);
         await until(`${usage}.querySelectorAll('[data-usage]').length === 2`, 10000);
         await evaluate(`${button(usage, w.newer)}.click()`);

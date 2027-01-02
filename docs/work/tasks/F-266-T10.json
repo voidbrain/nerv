@@ -18,7 +18,11 @@
     "web/src/push-subscription.ts",
     "web/src/device-pairing.ts",
     "web/src/i18n.ts",
-    "test/**"
+    "test/action-feedback.test.ts",
+    "test/home-page.browser.mjs",
+    "test/home-pair-code.browser.mjs",
+    "test/push-opened-app.browser.mjs",
+    "test/device-pairing-client.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

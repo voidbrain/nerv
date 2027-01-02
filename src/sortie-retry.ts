@@ -13,11 +13,11 @@ export function checkSendAgain(
 
 /**
  * Throws why the failed action itself cannot be sent again. A queue's action carries the owner's source, and only its
- * approval says that the queue's grant decided it. A queue's setting never goes through a card.
+ * approval says that the queue's grant decided it. `ownerOnly`: why only the owner's own setting makes this action.
  */
-export function checkActionAgain(approvedBy: string | null, ownerSetting: boolean): void {
+export function checkActionAgain(approvedBy: string | null, ownerOnly: string | null): void {
   if (approvedBy?.startsWith('grant:')) throw new Error(OWN_WORK);
-  if (ownerSetting) throw new Error('Only the owner sets a queue, on the page or the phone.');
+  if (ownerOnly) throw new Error(ownerOnly);
 }
 
 /** F-257-T02: `again` for the sortie's story when `failedAction` finds what to send; it throws why not. */

@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-130-T46",
   "parent": "F-130",
-  "title": "Owner: try the new app on the phone while the old one is still there",
+  "title": "Owner: try the one NERV app on the iPhone while the old one is still there",
   "goal": "The phone works with the new app before the old page goes",
   "status": "planned",
   "acceptance": [
@@ -14,11 +14,14 @@
     "5. In the new app's chat write: ricordami tra 2 minuti: prova. Close the app and wait",
     "6. The notification comes; tap it: the new app opens. While both apps are on the phone it may come twice, once from each. After 15 minutes nothing has come on Telegram",
     "7. Only when step 6 worked: delete the old NERV icon",
-    "The owner says ok or what went wrong in chat; the words and the day are recorded here"
+    "The owner says ok or what went wrong in chat; the words and the day are recorded here",
+    "2026-12-30, the owner in chat, to point 1 of the phone sitting: \"The new NERV app. no we added another app for mosaico, that can incorportate the iphone pwa app so we have only one.\" So lines 1 to 7 above do not hold any more: the web app is not installed on his iPhone. The app made for the Mosaico takes NERV's pages in (docs/decisions/one-iphone-app.md); this try comes after it is there (F-130-T58), and its steps are written then. Alerts with the app closed come on Telegram",
+    "2026-12-30: the first line of the new try is putting the one app on the iPhone, together with the owner (F-130-T58 only makes it ready)"
   ],
   "dependsOn": [
     "F-130-T44",
-    "F-130-T45"
+    "F-130-T45",
+    "F-130-T58"
   ],
   "resources": [
     "docs/work/records/F-130.md"
@@ -27,6 +30,15 @@
     "evidence-review"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -47,6 +59,10 @@
     {
       "pr": 2540,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [

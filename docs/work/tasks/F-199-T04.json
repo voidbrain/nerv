@@ -8,9 +8,14 @@
   "acceptance": [
     "Owner 2026-12-09 in chat, asked whether Claude Code's local session logs may be a token source: \"ok\"",
     "NERV reads the token usage of each Claude Code session on this Mac (input, output, cache, model, day, and the project from the session's folder), counts only: no message text is read into NERV, stored or sent anywhere; the counts go to the work-usage store beside NERV's own jobs (F-166-T27), marked as their source",
-    "Back-fills the whole history once, then reads new sessions; a test committed failing first on an invented log; the Summary's token figures (F-199-T02) say which source each number comes from",
+    "Back-fills the whole history once, then reads new sessions; a test committed failing first on an invented log; the Summary's token figures (F-199-T02, F-199-T05) say which source each number comes from",
     "Relates to F-166-T22 (tokens per session for review jobs): the same store answers it for sessions this import reads",
-    "Comes first of F-199: older logs are thinner: on 2026-12-29 the session and helper logs went back to 2026-10-22 with gaps, the harness usage store to November 2026 and Claude's own daily totals to 2026-10-23; all of them are read, and what cannot be compared says so"
+    "Comes first of F-199: older logs are thinner: on 2026-12-29 the session and helper logs went back to 2026-10-22 with gaps, the harness usage store to November 2026 and Claude's own daily totals to 2026-10-23; all of them are read, and what cannot be compared says so",
+    "Promised to the owner on 2026-12-30: anything that shows a trend is saved, and anything that shows only the present moment is read fresh with its time beside it",
+    "Owner 2027-01-01, told that a session has one total and that talk and work in it are not told apart: \"fix the gap\". Each session's tokens are kept in three parts: talk, work, and not clear",
+    "Talk is what the model used after a message of the owner, as long as it only answered or read. Work starts with the first tool call that changes something (a file, a commit, a push, a message, an agent) and lasts until the owner's next message that starts a turn. What an automatic notice started is work. A command that is not on a list of reading commands, and is not known to change something, is not clear: it is shown as that and never added to talk",
+    "The three parts add up to the session's total, and only the kind of message, the names of tools and the first word of a command are looked at: none of them is stored, and no text is",
+    "Failing test first, on invented logs: an answer without tools, a question answered by reading, one that turns into work, a turn that a notice started, a message of the owner that arrives while work is running (it stays work), an unknown command"
   ],
   "dependsOn": [
     "F-199-T01"
@@ -30,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated again 2026-12-29: the owner widened it that day (all agents, totals and medians, per project, marks; older stores). Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 2.5,
+    "estimate": "3 h agent",
+    "basis": "Estimated again 2026-12-29: the owner widened it that day (all agents, totals and medians, per project, marks; older stores). Not a measurement. 2027-01-01: 2.5 h became 3 h, talk and work are told apart. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 3,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
@@ -50,6 +55,10 @@
     {
       "pr": 3027,
       "note": "the owner's words of 2026-12-29"
+    },
+    {
+      "pr": 3250,
+      "note": "plan only"
     }
   ],
   "areas": [

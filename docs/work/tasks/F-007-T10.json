@@ -21,12 +21,7 @@
     "F-007-T05"
   ],
   "resources": [
-    "src/**",
-    "web/**",
-    "native/**",
-    "test/**",
-    "evals/**",
-    "docs/**",
+    "docs/work/records/F-007.md",
     "generated:backlog-views"
   ],
   "validation": [

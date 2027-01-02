@@ -2,6 +2,15 @@
   "version": 1,
   "parent": "F-193",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3361,
+      "train": 3371,
+      "commit": "3e5851ba3077e37b1c4ef0b9a69c2c3d5254256e"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -15,35 +24,42 @@
     "rules-enforced"
   ],
   "id": "F-193-T18",
-  "title": "The Eva cages show the coding pilots at work",
-  "goal": "The Eva cages show the coding pilots at work",
+  "title": "Drawing: the Eva cages with the coding pilots at work",
+  "goal": "The owner sees the cages before they are built",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-29: \"eva machine should show them working ?\"",
-    "A cage for each running coding job: pilot, step, project, model, time and tokens so far; waiting, stopped and finished differ in words and form, not only in colour",
-    "It reads the same source as the lanes (F-276-T02); a poll that changes nothing moves nothing (B-144)",
-    "Pictures for the owner before it is built; every theme, 390 px, axe, a browser test that fails first"
+    "Pictures for the owner before it is built, in docs/design/F-193-T18, wide and at 390 px, Eva and Simple, from an HTML page kept beside them",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-193-T22",
+    "2026-12-31, the page docs/design/F-193-T18/cages.html and its README are written (#3283). Left: the four pictures, wide and at 390 px, Eva and Simple, which need a browser; then the owner's look, F-193-T24"
   ],
-  "dependsOn": [
-    "F-193-T15"
-  ],
+  "dependsOn": [],
   "resources": [
-    "src/**",
-    "web/**",
-    "test/**"
+    "docs/design/F-193-T18/cages.html",
+    "docs/design/F-193-T18/README.md"
   ],
-  "category": "code",
+  "category": "docs",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 4
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 1.25
   },
   "prs": [
     {
       "pr": 3028,
       "note": "step planned"
+    },
+    {
+      "pr": 3283,
+      "note": "opened by NERV from coding/f-193-t18-ea4db789"
+    },
+    {
+      "pr": 3361,
+      "note": "taken out of #3308"
     }
   ]
 }

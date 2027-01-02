@@ -1,15 +1,15 @@
-import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import { repoMark, titleLabel, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { LiveIndexRunwayView, StepBlock } from '../../src/workshop-runway.ts';
-import { BxDisclosure } from '@voidbrain/bricks/components';
+import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 
 type Texts = ReturnType<Language['t']>;
 
-/** A block in words: what it is, then its id ("owner step alpha:F-001-T09"). */
-export function blockText(t: Texts, b: StepBlock): string {
+/** A block in words: what it is, then what the page calls it (its id unless given). */
+export function blockText(t: Texts, b: StepBlock, name = b.id): string {
   const word = {
     owner: t.wgBlockOwner,
     unknown: t.wgBlockUnknown,
@@ -17,7 +17,7 @@ export function blockText(t: Texts, b: StepBlock): string {
     cycle: t.wgBlockCycle,
     'record-blocked': t.wgBlockRecord,
   }[b.kind];
-  return `${word} ${b.id}`;
+  return `${word} ${name}`;
 }
 
 /**
@@ -29,7 +29,7 @@ export function blockText(t: Texts, b: StepBlock): string {
  */
 @Component({
   selector: 'nerv-runway-panel',
-  imports: [BxDisclosure],
+  imports: [BxButton, BxDisclosure],
   template: `
     <section class="runway" data-testid="wg-runway" [attr.aria-label]="t().wgRunway">
       <div data-testid="wg-sec-runway">
@@ -62,9 +62,9 @@ export function blockText(t: Texts, b: StepBlock): string {
                   @for (b of w.blocks; track b.kind + b.id) {
                     <li>
                       @if (steps().has(b.id)) {
-                        <button type="button" class="block" data-testid="wg-runway-block" (click)="open.emit(b.id)">
+                        <bx-button size="sm" variant="secondary" data-testid="wg-runway-block" (pressed)="open.emit(b.id)">
                           {{ blockText(b) }}
-                        </button>
+                        </bx-button>
                       } @else {
                         {{ blockText(b) }}
                       }
@@ -157,23 +157,6 @@ export function blockText(t: Texts, b: StepBlock): string {
       color: var(--muted);
       font-size: 0.85rem;
     }
-    .block {
-      font: inherit;
-      font-size: 0.85rem;
-      text-align: start;
-      color: var(--text);
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 6px;
-      min-block-size: 24px;
-      cursor: pointer;
-      overflow-wrap: anywhere;
-    }
-    .block:hover,
-    .block:focus-visible {
-      border-color: var(--accent);
-    }
     .warn {
       color: var(--warn);
       font-size: 0.85rem;
@@ -203,7 +186,7 @@ export class RunwayPanel {
   }
 
   protected readonly t = inject(Language).t;
-  protected readonly steps = computed(() => new Set(this.nodes().map((n) => n.id)));
+  protected readonly steps = computed(() => new Map(this.nodes().map((n) => [n.id, n])));
   protected readonly problems = computed(() => {
     const v = this.view();
     return [
@@ -223,7 +206,8 @@ export class RunwayPanel {
     const v = this.view();
     return v?.state === 'failed' ? v.reason : '';
   }
+  /** B-650: a step by its project and title; a record or a step the graph does not hold by its reference. */
   protected blockText(b: StepBlock): string {
-    return blockText(this.t(), b);
+    return blockText(this.t(), b, titleLabel(this.repos(), b.id, this.steps().get(b.id)?.title));
   }
 }

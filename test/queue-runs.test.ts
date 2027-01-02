@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { messages } from '../web/src/i18n.ts';
 import { batchBrief } from '../src/batch-brief.ts';
 import { parseForecastSettings } from '../src/forecast-settings-store.ts';
+import { changeQueueAgent, changeQueueLength, changeQueueModel } from '../src/queue-run-change.ts';
 import {
   addRun,
   modelChoice,
@@ -25,9 +26,6 @@ import {
   runRowSummary,
   runLine,
   runAbout,
-  changeQueueAgent,
-  changeQueueLength,
-  changeQueueModel,
   forecastQueues,
   queueControls,
   queueCap,

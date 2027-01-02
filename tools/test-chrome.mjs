@@ -28,20 +28,34 @@ const names = (path) => {
 };
 
 /**
- * The newest headless shell Playwright keeps on this Mac.
+ * The newest browser of a kind that Playwright keeps on this Mac.
  * @param {string} home
+ * @param {string} kind
+ * @param {string} program
  */
-function headlessShell(home) {
-  const kept = join(home, 'Library/Caches/ms-playwright');
-  const number = (/** @type {string} */ name) => Number(/^chromium_headless_shell-(\d+)$/.exec(name)?.[1] ?? 0);
-  return names(kept)
+function kept(home, kind, program) {
+  const all = join(home, 'Library/Caches/ms-playwright');
+  const number = (/** @type {string} */ name) =>
+    name.startsWith(`${kind}-`) ? Number(name.slice(kind.length + 1)) || 0 : 0;
+  return names(all)
     .filter(number)
     .sort((a, b) => number(b) - number(a))
-    .flatMap((version) =>
-      names(join(kept, version)).map((folder) => join(kept, version, folder, 'chrome-headless-shell')),
-    )
+    .flatMap((version) => names(join(all, version)).map((folder) => join(all, version, folder, program)))
     .find((path) => existsSync(path));
 }
+/** @param {string} home */
+const headlessShell = (home) => kept(home, 'chromium_headless_shell', 'chrome-headless-shell');
+
+/**
+ * B-647-T06: a whole Chrome, for what the headless shell leaves out: on a Mac the one for tests that Playwright keeps,
+ * never the owner's. Undefined with none.
+ * @param {{ platform?: string, home?: string, installed?: string[] }} [from]
+ * @returns {string | undefined}
+ */
+export const wholeChrome = ({ platform = process.platform, home = homedir(), installed = INSTALLED } = {}) =>
+  platform === 'darwin'
+    ? kept(home, 'chromium', 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
+    : installed.find((path) => existsSync(path));
 
 /**
  * CHROME_BIN, then on a Mac the headless shell, then the installed browser; undefined with none.

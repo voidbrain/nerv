@@ -4,14 +4,15 @@
   "parent": "F-160",
   "title": "In-lane drag sends the reorder by the one write path, refusals shown",
   "goal": "A drag on the graph ends as the same reviewed PR as the list, or a refusal with its reason",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The graph's reorderRequest goes through the same call and approval card as the solution-order list (F-150-T01), which opens a reviewed PR for the owner to merge; no other write path exists in NERV, and nothing is merged by NERV",
     "A refusal from the component or from the path (\"X depends on Y\", stale base) is shown on the card and the graph reloads; the drag between dependent items is refused before any call is made",
     "Tests across the join (graph to reorder call to fake coordinator): accepted move, move across a dependency, stale base",
     "2026-12-07: built on F-184-T07 (one draft store, docs/entities.json, owner \"approve all\"); not a parallel copy",
     "Its pending change is a kind of the one draft table (src/draft-store.ts, F-184-T07) and uses the one Commit bar, never a table or bar of its own",
-    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, needs a decision: the Workshop graph (web/src/work-graph.ts) has no reorderRequest drag; its cards already move with Move earlier/later and the menu through the positions kind of the one draft table and the Commit bar (F-164-T41), and 🧱 bricks:F-017-T05 is still planned. Owner question: is this step met by F-164-T41's moves (close it), or should a pointer drag on graph cards still be built, writing docs/solution-order.json through the order kind?"
+    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, needs a decision: the Workshop graph (web/src/work-graph.ts) has no reorderRequest drag; its cards already move with Move earlier/later and the menu through the positions kind of the one draft table and the Commit bar (F-164-T41), and 🧱 bricks:F-017-T05 is still planned. Owner question: is this step met by F-164-T41's moves (close it), or should a pointer drag on graph cards still be built, writing docs/solution-order.json through the order kind?",
+    "2026-12-30, closed: overtaken by F-164-T44. The question of 2026-12-16 was answered by the owner before it was asked: he wants the drag (2026-12-04, in F-164-T44), and it writes the same draft of positions as the move buttons, not the old order file. The refusal, the stale base and the test across the join are in that step now"
   ],
   "dependsOn": [
     "F-160-T02",
@@ -43,10 +44,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "The card's reorder call exists (F-150-T01); this wires the graph's reorderRequest to it and shows the refusal. Estimated 2026-11-27. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "The card's reorder call exists (F-150-T01); this wires the graph's reorderRequest to it and shows the refusal. Estimated 2026-11-27. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -67,6 +68,10 @@
     {
       "pr": 3113,
       "note": "derived closing 2026-12-30"
+    },
+    {
+      "pr": 3127,
+      "note": "closed"
     }
   ],
   "areas": [

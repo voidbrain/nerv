@@ -475,12 +475,13 @@
     },
     {
       "id": "channel-state",
-      "what": "First-hand Telegram telemetry only. A common word that other files use for other things, so not held here: ChannelState",
+      "what": "First-hand Telegram telemetry only",
       "truth": "Written once, in src/channel-state.ts",
       "module": "src/channel-state.ts",
       "repeats": [],
       "file": "src/channel-state.ts",
       "names": [
+        "ChannelState",
         "HeardChannel"
       ]
     },
@@ -492,9 +493,21 @@
       "repeats": [],
       "file": "src/chat-options.ts",
       "names": [
+        "ChatNoteKind",
         "ChatOptions",
         "ChatStop",
         "LoopOptions"
+      ]
+    },
+    {
+      "id": "chat-pictures",
+      "what": "the pictures given to Misato, kept on this computer for some days",
+      "truth": "Written once, in src/chat-pictures.ts",
+      "module": "src/chat-pictures.ts",
+      "repeats": [],
+      "file": "src/chat-pictures.ts",
+      "names": [
+        "ChatPictures"
       ]
     },
     {
@@ -1117,6 +1130,17 @@
       ]
     },
     {
+      "id": "file-page",
+      "what": "an HTML file from this Mac as a page: the one-time address and the policy that shuts it in (B-647-T06)",
+      "truth": "Written once, in src/file-page.ts",
+      "module": "src/file-page.ts",
+      "repeats": [],
+      "file": "src/file-page.ts",
+      "names": [
+        "FilePages"
+      ]
+    },
+    {
       "id": "files-view",
       "what": "what the base tells the Coding page about folders and files (src/files.ts)",
       "truth": "Written once, in src/files-view.ts",
@@ -1125,7 +1149,9 @@
       "file": "src/files-view.ts",
       "names": [
         "FileInPlace",
+        "FileLinked",
         "FileListing",
+        "FilePicture",
         "FilePlace",
         "FileRead",
         "FileSave",
@@ -1142,6 +1168,17 @@
       "names": [
         "FileRoots",
         "FilesRefused"
+      ]
+    },
+    {
+      "id": "link-follow",
+      "what": "what an address in a terminal or a page opens, and why another does not (B-647-T06)",
+      "truth": "Written once, in web/src/link-follow.ts",
+      "module": "web/src/link-follow.ts",
+      "repeats": [],
+      "file": "web/src/link-follow.ts",
+      "names": [
+        "LinkFollow"
       ]
     },
     {
@@ -1191,12 +1228,13 @@
     },
     {
       "id": "forecast",
-      "what": "the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B, owner 2026-12-07). A common word that other files use for other things, so not held here: Forecast",
+      "what": "the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B, owner 2026-12-07)",
       "truth": "Written once, in src/forecast.ts",
       "module": "src/forecast.ts",
       "repeats": [],
       "file": "src/forecast.ts",
       "names": [
+        "Forecast",
         "ForecastSettings",
         "Speed"
       ]
@@ -1544,6 +1582,28 @@
         "BaseEntry",
         "Registry",
         "SignedRecord"
+      ]
+    },
+    {
+      "id": "kept-asks",
+      "what": "the question before the words of a request leave this computer",
+      "truth": "Written once, in src/kept-asks.ts",
+      "module": "src/kept-asks.ts",
+      "repeats": [],
+      "file": "src/kept-asks.ts",
+      "names": [
+        "AsksKept"
+      ]
+    },
+    {
+      "id": "picture-words",
+      "what": "what is said when a picture cannot be read, and why",
+      "truth": "Written once, in src/picture-words.ts",
+      "module": "src/picture-words.ts",
+      "repeats": [],
+      "file": "src/picture-words.ts",
+      "names": [
+        "PictureRefusal"
       ]
     },
     {
@@ -2042,6 +2102,17 @@
       ]
     },
     {
+      "id": "outside-projects",
+      "what": "What the owner keeps outside every project: a repository with its reason, a setting with who looks at it and how often",
+      "truth": "config.json, read by src/config.ts",
+      "module": "src/outside-projects.ts",
+      "repeats": [],
+      "file": "src/outside-projects.ts",
+      "names": [
+        "OutsideProjects"
+      ]
+    },
+    {
       "id": "package-install",
       "what": "installs an approved package for a coding job, outside the job's sandbox and never in its worktree",
       "truth": "Written once, in src/package-install.ts",
@@ -2110,6 +2181,15 @@
       "names": [
         "PantryStore"
       ]
+    },
+    {
+      "id": "approval-end",
+      "what": "how an approval ended: done, failed with the reason, or withdrawn with the reason",
+      "truth": "Written once, in src/approval-end.ts, read from the ledger",
+      "module": "src/approval-end.ts",
+      "repeats": [],
+      "file": "src/approval-end.ts",
+      "names": ["ApprovalEnd"]
     },
     {
       "id": "peer-approval",
@@ -2722,17 +2802,6 @@
       ]
     },
     {
-      "id": "runtime-chat",
-      "what": "the request ended before anything ran",
-      "truth": "Written once, in src/runtime-chat.ts",
-      "module": "src/runtime-chat.ts",
-      "repeats": [],
-      "file": "src/runtime-chat.ts",
-      "names": [
-        "ChatNoteKind"
-      ]
-    },
-    {
       "id": "runtime-instrumentality",
       "what": "how long before the brief the local model is warmed (the brief ticks every minute)",
       "truth": "Written once, in src/runtime-instrumentality.ts",
@@ -3090,6 +3159,18 @@
       ]
     },
     {
+      "id": "terminal-unguarded",
+      "what": "the yes of the person at this Mac to what their own page asks: a terminal without the guard, or a changed app",
+      "truth": "Written once, in src/terminal-unguarded.ts",
+      "module": "src/terminal-unguarded.ts",
+      "repeats": [],
+      "file": "src/terminal-unguarded.ts",
+      "names": [
+        "AskingPage",
+        "OwnerAtMac"
+      ]
+    },
+    {
       "id": "terminal-channel",
       "what": "authenticated framed Unix socket channel (docs/decisions/terminal-host-job.md)",
       "truth": "Written once, in src/terminal-channel.ts",
@@ -3209,6 +3290,13 @@
         "TalkView",
         "TerminalList",
         "TerminalView"
+      ]
+    },
+    {
+      "id": "session-fresh",
+      "file": "src/session-fresh.ts",
+      "names": [
+        "FreshAdvice"
       ]
     },
     {
@@ -3633,6 +3721,17 @@
       ]
     },
     {
+      "id": "web-chat-picture",
+      "what": "a picture for Misato beside the message box: paste, drop or button",
+      "truth": "Written once, in web/src/chat-picture.ts",
+      "module": "web/src/chat-picture.ts",
+      "repeats": [],
+      "file": "web/src/chat-picture.ts",
+      "names": [
+        "ChatPicture"
+      ]
+    },
+    {
       "id": "web/changed-file",
       "what": "a changed file in a row of its list, of a coding job or of two versions",
       "truth": "Written once, in web/src/changed-file.ts",
@@ -3911,6 +4010,17 @@
       ]
     },
     {
+      "id": "web-picture-draft",
+      "what": "the picture chosen and not sent yet, the same in every chat of the tab",
+      "truth": "Written once, in web/src/picture-draft.ts",
+      "module": "web/src/picture-draft.ts",
+      "repeats": [],
+      "file": "web/src/picture-draft.ts",
+      "names": [
+        "PictureDraft"
+      ]
+    },
+    {
       "id": "web/positions-draft",
       "what": "As the order draft (workshop-v2.md, \"Where state lives\")",
       "truth": "Written once, in web/src/positions-draft.ts",
@@ -3966,6 +4076,17 @@
       ]
     },
     {
+      "id": "queue-stuck",
+      "what": "Why a queue finds nothing to take, a reason per step",
+      "truth": "Written once, in src/queue-stuck.ts",
+      "module": "src/queue-stuck.ts",
+      "repeats": [],
+      "file": "src/queue-stuck.ts",
+      "names": [
+        "StuckReason"
+      ]
+    },
+    {
       "id": "web/queue-length",
       "what": "A local day and time as epoch milliseconds",
       "truth": "Written once, in web/src/queue-length.ts",
@@ -3974,6 +4095,17 @@
       "file": "web/src/queue-length.ts",
       "names": [
         "QueueLength"
+      ]
+    },
+    {
+      "id": "web/queue-projects",
+      "what": "What a queue takes: the order of every project, the projects chosen, or all that nobody works on",
+      "truth": "Written once, in web/src/queue-projects.ts",
+      "module": "web/src/queue-projects.ts",
+      "repeats": [],
+      "file": "web/src/queue-projects.ts",
+      "names": [
+        "QueueProjects"
       ]
     },
     {
@@ -4041,6 +4173,17 @@
       "file": "web/src/selection-send.ts",
       "names": [
         "SelectionSend"
+      ]
+    },
+    {
+      "id": "open-browser",
+      "what": "which page and which browser `nerv open` opens",
+      "truth": "Written once, in src/open-browser.ts",
+      "module": "src/open-browser.ts",
+      "repeats": [],
+      "file": "src/open-browser.ts",
+      "names": [
+        "OpenPage"
       ]
     },
     {
@@ -4259,7 +4402,7 @@
     },
     {
       "id": "role-times",
-      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15)",
+      "what": "What GET /api/live-index/roles answers: the last run of each role and look, with its result (F-256-T15), and whether each purpose is reached (F-256-T51, src/role-purpose.ts)",
       "truth": "NERV's own database, read by src/role-times.ts",
       "module": "src/role-times.ts",
       "repeats": [],
@@ -4625,6 +4768,26 @@
   ],
   "allow": [
     {
+      "name": "SilentRun",
+      "file": "src/silence.ts",
+      "reason": "F-256-T30: the last look from outside NERV, left by src/silent-look.ts in a file and read by the roles table (src/role-times.ts); no thing of its own"
+    },
+    {
+      "name": "Brought",
+      "file": "src/package-brings.ts",
+      "reason": "B-651-T06: what comes along with a package, found by the install and kept by the job until the owner's yes"
+    },
+    {
+      "name": "PictureTurnHost",
+      "file": "src/picture-turn.ts",
+      "reason": "F-256-T87: what the chat and the reading of its answered questions (src/clarification-history.ts, split from src/runtime-chat.ts) need of the runtime; no thing of its own"
+    },
+    {
+      "name": "WeekRun",
+      "file": "src/week-run.ts",
+      "reason": "F-258-T10: what one weekly run of the estimator leaves, kept and read back by the two files of that role"
+    },
+    {
       "name": "NewCountNote",
       "file": "web/src/new-count-note.ts",
       "reason": "F-258-T10: one line that the Summary and the Timeline show, no thing of its own; what it says comes from newCount in src/work-hours.ts"
@@ -4658,6 +4821,31 @@
       "name": "PixelMark",
       "file": "web/src/pixel-mark.ts",
       "reason": "A common word that other files use for other things; here: A crew member's or EVA unit's picture under Eva"
+    },
+    {
+      "name": "NoVerdict",
+      "file": "src/review-run.ts",
+      "reason": "F-192-T20: what one reading is asked and why it ends without a verdict; the reading in parts and the jobs that start it use the same words, and it is no kept thing of its own"
+    },
+    {
+      "name": "ReviewTask",
+      "file": "src/review-run.ts",
+      "reason": "F-192-T20: what one reading is asked and why it ends without a verdict; the reading in parts and the jobs that start it use the same words, and it is no kept thing of its own"
+    },
+    {
+      "name": "OpenPrCounts",
+      "file": "src/open-prs.ts",
+      "reason": "F-185-T12, T48: the kept count of a project's open pull requests; the runtime holds it and src/still-drafts.ts makes it, one thing used in one way"
+    },
+    {
+      "name": "PrWait",
+      "file": "src/open-pr-limit.ts",
+      "reason": "F-185-T11, T42: why a queue takes no new step of a project; one rule makes it, the queue, its texts and the pages say it"
+    },
+    {
+      "name": "OpenPrCount",
+      "file": "src/open-pr-limit.ts",
+      "reason": "F-185-T11, T48: how many pull requests of a project are open, or why that is not known; what the one limit is asked with"
     }
   ]
 }

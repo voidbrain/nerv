@@ -19,18 +19,24 @@
   "goal": "An idea without a project is proposed as such, and is not forgotten",
   "status": "planned",
   "acceptance": [
-    "Split from F-256-T17: the Coordinator's list of ideas has no mark for one without a project, and its prose cannot be read safely (some the owner said to only keep). F-256-T22 writes \"No project yet\" there",
+    "Split from F-256-T17: the Coordinator's list of ideas has no mark for one without a project, and its prose cannot be read safely (some the owner said to only keep). F-256-T93 writes \"No project yet\" there",
     "Each row with that mark is named under Needs a look, with its day; one he said to keep as an idea is not",
     "It opens no project and no repository",
     "Failing tests first, with an invented list"
   ],
   "dependsOn": [
     "F-256-T17",
-    "F-256-T22"
+    "F-256-T93"
   ],
   "resources": [
-    "src/**",
-    "test/**"
+    "src/open-ideas.ts",
+    "src/planner.ts",
+    "src/planner-round.ts",
+    "src/keeper-roles.ts",
+    "web/src/planner-words.ts",
+    "web/src/planner-panel.ts",
+    "test/planner.test.ts",
+    "test/planner-panel.browser.mjs"
   ],
   "category": "code",
   "effort": {

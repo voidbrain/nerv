@@ -120,13 +120,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               axeRun('nerv-file-window', {
                 'bx-code-view': 'its colours in test/dashboard-theme.test.ts',
                 '.bar, .note': 'measured with textContrast below: the frame of the window in use lies over them',
+                'bx-document-view': 'measured with textContrast below, for the same reason',
               }),
             ),
             { violations: [], undecided: [] },
             name,
           );
           // It measures the notes themselves, and everything inside a bar.
-          assert.deepEqual(await evaluate(textContrast('nerv-file-window .note, nerv-file-window .bar')), [], name);
+          assert.deepEqual(
+            await evaluate(
+              textContrast('nerv-file-window .note, nerv-file-window .bar, nerv-file-window bx-document-view'),
+            ),
+            [],
+            name,
+          );
         };
         await press('tm-files');
         await pick('relay · job-a1');

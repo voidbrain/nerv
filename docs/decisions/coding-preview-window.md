@@ -1,6 +1,6 @@
 # A preview window on the Coding page (F-174-T36)
 
-Status: **drawing approved**, 2026-12-23; the security review of this page is still to come, and nothing is built before it.
+Status: **accepted**, 2026-12-30 ("35 ok", question 2 below); drawing approved 2026-12-23; the security review of this page is still to come, and nothing is built before it.
 The owner said "ok" in chat to "Is the Preview window right as drawn, with those two buttons to be added?". That covers the
 window as drawn and adding the two buttons: the picture of the page (section 10) and
 [Open in Mac terminal](coding-mac-terminal.md). The drawing with the buttons goes to him before they are built. It does not
@@ -102,7 +102,7 @@ outside the frame. Sign-in, approvals and questions never show in a window like 
 | Thing | What stops it |
 |---|---|
 | NERV's API | `connect-src 'self'`. Without it: NERV's token travels in a header the page does not have, NERV gives other origins no right to read, and refuses form posts to its sign-in |
-| NERV's sign-in and storage | Another origin. NERV uses no cookie, which matters: browsers send cookies to every port of a host |
+| NERV's sign-in and storage | Another origin. Browsers send cookies to every port of a host, so a previewed app can receive the cookie of the [browser sign-in](browser-sign-in.md) (2026-12-30): it is half of the credential and opens nothing without the half in NERV's own storage, which another port cannot read |
 | The owner's apps and other local ports | The door's policy for the page, `frame-src` for the frame, and the door's own list, **but for WebRTC**, below |
 | The internet, to load or send | The same policy, **but for WebRTC**, below |
 | Files, camera, clipboard, notifications | The frame's rights |
@@ -206,7 +206,7 @@ F-234-T01 (MCP App pages in chat) meets the same questions: one frame part and o
 
 The owner, 2026-12-23: "we talked about browser in nerv, useful for printscreen i think."
 
-**In plain words.** A button on the Preview window, "Take a picture". Chrome asks each time whether NERV may capture this
+**In plain words.** A button on the Preview window, "Take a screenshot" ("Fai uno screenshot"; "Take a picture" until 2026-12-30). Nothing is uploaded from the disk. Chrome asks each time whether NERV may capture this
 tab; you say yes. You see the picture first. Then you give it to the agent, or throw it away. NERV sends nothing before
 that.
 
@@ -276,6 +276,6 @@ picture says "push now" leads to no action.
 2. WebRTC stays open for a hostile page (section 4). It can send the project's text out to the internet, **and it can connect
    to other programs on this Mac**, such as your own apps that ask for no sign-in. Accept that, with the words on the window,
    or wait for a second Chrome? Recommended: accept. You open a preview by your own press, for your own projects, and
-   NERV's API still asks for a token the page does not have.
+   NERV's API still asks for a token the page does not have. **Answered** 2026-12-30: "35 ok".
 3. A page that loads fonts, maps or data from the internet shows with holes in the first version. Is that good enough to be
    useful? The other choice is a list of allowed addresses per project, which you would keep. Recommended: start without.

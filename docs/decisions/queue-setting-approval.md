@@ -2,7 +2,7 @@
 
 Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
 Built in F-268-T03, F-268-T04, F-268-T05 (the use limits), F-268-T07 (the 90% rule) and F-268-T08 (its buttons on the
-River).
+River) and F-268-T14 (the steps of a switched batch count towards the job limit).
 
 ## The owner's words
 
@@ -21,7 +21,10 @@ River).
 3. The limits stop the work: the time per job, a use limit per job for every runner that can have one, the daily and
    per-job API credit (`apiCredit.dayUsd`, `apiCredit.jobUsd`), a subscription's own limits, the open-PR limit and free
    disk space. A queue needs no dollar cap of its own; one that is set still holds (F-213-T06).
-4. Still asking, by day, and only that step waits: a push that touches `.github/` or guard files (B-447-T01) and an
+4. Still asking, by day, and only that step waits: a push that touches `.github/` or guard files (B-447-T01; since
+   2026-12-30 a new draft with files that the harness only lists goes out, B-651-T05, `src/draft-push.ts`, but not with
+   package files and lockfiles, settings that load code or plugins,
+   Git's own settings and hooks, and what an agent or an editor starts) and an
    opencode-local job (B-447-T06). Nothing merges without CI and review. Cards of other actions do not change.
 
 ## What it replaces
@@ -68,8 +71,13 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
   old page can send old values.
 - A step's own runner, which an agent writes in the task file, does not choose the runner: the queue's does.
 - Queues saved before the change, a restored copy and a new main base wait for one Save. The page says what to press.
-- One use limit per claude job, subscription included: `apiCredit.jobUsd` (when none is set, 3 dollars for a subscription
-  job and 1 for an API-credit job; F-268-T02 has the measured use, B-582 what happens at the limit).
+- Two use limits per claude job, for two kinds of money. On the subscription: `claudeJobUsd`, 6 dollars when none is set,
+  at list price: nobody pays them while paid extra use is switched off in the Claude account; when it is on, a job that
+  passes the plan's own limit can cost real money, up to this limit. A job that used more than 3 is told and goes on. A
+  queue saved before takes the limit of today, without a new Save. On paid API credit:
+  `apiCredit.jobUsd`, 1 dollar when none is set. The owner on 2026-12-31, "worth alert without blocking?" and "yes, build
+  both limits": with one limit of 3 dollars for both, 17 subscription jobs were stopped in two weeks, most of them with
+  their work written (F-268-T16; F-268-T02 has the measured use, B-582 what happens at the limit).
 - The other agents take no limit in their command. Their time is their use limit: 30 minutes, then the job is stopped,
   its work is kept on its branch and the queue takes the next step. Codex: whether it reports tokens before its end is
   not checked yet (F-268-T09), so its use at the stop is not measured. OpenCode reports none. Antigravity reports each
@@ -81,7 +89,7 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 
 ## The two cards that remain
 
-Both came from an owner answer from before 2026-12-23; he is asked again whether they stay.
+Both came from an owner answer from before 2026-12-23; he was asked again, and both stay (2026-12-30 in chat, "groups 1 and 2 ok", F-268-T12).
 
 | Card | Why it asks | Without it |
 |---|---|---|
@@ -90,8 +98,12 @@ Both came from an owner answer from before 2026-12-23; he is asked again whether
 
 As built (F-268-T11): a batch approved by one of these cards starts no step after the queue's end time, and NERV asks for
 no new card after it (a switch offer included); a running job finishes and hands in its work. A queue on opencode-local
-also holds to its step limit, counted from its Save. A switched batch's steps are not counted against a step limit: the
-card says so in one sentence, in English and Italian. Stop or a changed Save still ends the batch at once.
+also holds to its step limit, counted from its Save. The steps of a switched batch count towards the queue's step limit
+(the owner on 2026-12-24: a limit of 5 means 5 in all, whichever agent did them; built in F-268-T14): a step tried on
+both agents counts once, the last job goes on and hands in its work, no start goes past the limit also on an approved
+card, and the queue then waits for a Save, which counts anew. The count is on each job, so a restart or a new card for
+the batch changes nothing of it; jobs from before that was built count as their card said, not at all. The card says that the end and the limit hold, in one
+sentence, in English and Italian. Stop or a changed Save still ends the batch at once.
 
 ## At 90% of a subscription's window
 

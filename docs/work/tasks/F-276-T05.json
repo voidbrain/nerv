@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "id": "F-276-T05",
+  "parent": "F-276",
+  "title": "A clickable picture: agents planned on a timeline, a lane each, by drag or by a sentence",
+  "goal": "The owner sees and tries the way to plan agents before any of it is built",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"a timeline with many lanes, i can drag and drop agents in (o tell add 3 claude agents, 2 api claude) and drage / tell it from a to b (now to tomorrow morning, starting from 5am, etc) (should handle agent usage and refill), or continue other 5 steps then pause / stop / close\"",
+    "A lane is one agent and its account. A block on it says from when to when, or how many steps, and what comes after: pause, stop or close. The past of F-276-T03 stands left of now and the plan right of it, on one axis",
+    "Under the lanes, each account's limit: what is left, when it renews, and where the plan would run out. A block that does not fit is shown as waiting until the renewal, never as working. The forecast says what it is measured from, and says so when it cannot know",
+    "An agent paid by use shows its price limit on the block; without one it cannot be saved",
+    "The same plan by a sentence: it is drawn as blocks not yet saved, and nothing starts before Save. One Save approves what is drawn; the picture says in words what that covers",
+    "Owner, 2026-12-30: \"without telling what they do, would ner handle them?\" Yes, and that is the default: a lane with no task takes the next free step in the closing order that its agent may and can do, finishes it and takes the next. The block shows what it is on and what it would take next. The owner may narrow a lane to a project, an area or named steps. A lane with nothing it can do says why and gives its limit back",
+    "What it does not repeat: the choice of the next step is the one the queues use today, one code for both; the picture says how a lane and a queue belong together, and what goes away (the length of a queue in its menu, the night lane of the calendar)",
+    "Made with parts from 🧱 Bricks; what is missing there is named. At 390 px it is a list with the same facts and actions; every drag has a way by keyboard and by touch",
+    "Owner, 2026-12-30, on the roles: \"will i see they while working? where, in river? (and their results / conclusions if any)\". The picture has lanes for the runs of the roles too (keepers, reviewer, lander, researcher and the others of the roles table): what it does now, since when, and its last result. A bar opens its conclusion and proof, as F-256-T96 shows them. The River says \"working now\", with the role's name, on a queue or a landing it acts on, and nowhere else",
+    "The picture asks one question in words: may one Save approve what is drawn, a later start included (F-185-T46)?",
+    "Shown to the owner as one page; the owner's answer is written in the record",
+    "2026-12-31, drawn on the job branch coding/f-276-t05-0a61b616: docs/design/F-276/plan.html, with what it decides, the missing Bricks parts and how to try it in README.md there. Tried by a script without a browser: the sentences, the forecast, the price limit, Save, Discard and the changes of a block. Left: somebody with a browser runs docs/design/F-276/check.mjs (mouse, touch, keyboard, axe, both widths) and commits the two pictures it writes; the owner looks at the page and answers its question, and the answer is written here"
+  ],
+  "dependsOn": [
+    "F-276-T02"
+  ],
+  "resources": [
+    "docs/design/F-276/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    },
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3275,
+      "train": 3281,
+      "commit": "88f9f02f65080fadc25fe2e6c6819f0387d4f062"
+    }
+  ],
+  "validation": [
+    "Opened in a browser at 1440 and 390 px, light and dark: every control of the picture answers, by mouse, by touch and by keyboard; no error in the console",
+    "axe on the page finds nothing",
+    "Invented data only; the pictures of both widths are beside it",
+    "npm run check:fast; CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed, before the picture is approved; half an hour is for the roles. Not a measurement. Drawn 2026-12-31, the time was not measured; half an hour is left for the run in a browser and its repairs.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.5
+  },
+  "category": "docs",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "recorded"
+    },
+    {
+      "pr": 3228,
+      "note": "opened by NERV from coding/f-276-t05-0a61b616"
+    },
+    {
+      "pr": 3275,
+      "note": "joined, mended after the reading"
+    }
+  ]
+}

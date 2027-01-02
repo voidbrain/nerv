@@ -300,16 +300,16 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     assert.equal(h.cards.length, 0);
   });
 
-  it('a card over the 8 KB argument cap is not made, and says why', async () => {
-    const h = harness({
-      queues: 1,
-      note: (ref) => `The owner's note on this step (2030-01-01): ${ref} ${'x'.repeat(1990)}`,
-    });
+  // F-185-T48 (changed on purpose): four long notes stood the whole batch still, with no card at all.
+  it('notes over the 8 KB argument cap together go on two cards, one after the other', async () => {
+    const h = harness({ queues: 1, note: (ref) => `Note ${ref} ${'x'.repeat(1990)}` });
     h.queues.freeze(1, [A1, A2, B1, B2]);
     await h.supervisor.tick();
-    assert.equal(h.cards.length, 0);
-    assert.equal(h.queues.grants.get(1, 1), null, 'no grant is claimed');
-    assert.match(h.status(1).wait!, /over 8 KB: shorten the owner's notes/);
+    h.approve(0);
+    for (const step of [A1, A2]) h.queues.progress(1, step, { state: 'done', pr: 9 });
+    await h.supervisor.tick();
+    assert.equal(h.cards.map((c) => c.args.steps.map((s) => s.step)).join(' '), `${A1},${A2} ${B1},${B2}`);
+    assert.match(h.cards[1]!.request, /did not fit on the last card/);
   });
 
   it('with no saved queue count no queue runs', async () => {
@@ -363,7 +363,7 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
-    assert.match(h.status(1).wait!, /job ended, step still open: waits for you/);
+    assert.match(h.status(1).wait!, /job ended, step still open: NERV waits 10 minutes for its pull request/);
   });
 
   it('B-437-T01: a job that ended without reporting its step is flagged to the owner once, across ticks and a restart', async () => {
@@ -1345,10 +1345,8 @@ describe('B-449-T04 mixed waits, the refreeze loop and the seen marks', () => {
     node(C1),
   ];
 
-  // Decision: the hold wins. One step waits on another repository's planned work, which can still finish, so the batch
-  // is paused by NERV (read again each pass) rather than ended with that step skipped; B-449-T01 ends a batch only
-  // when every open step awaits verification.
-  it('a planned cross-repository wait and an awaiting-verification wait hold the batch whole, nothing skipped', async () => {
+  // F-185-T50 (requirement changed, owner 2026-12-30; replaces B-441-T04's hold): the steps are put aside, the batch ends.
+  it('a planned cross-repository wait and an awaiting-verification wait are put aside, and the batch ends', async () => {
     const h = harness({ queues: 1, nodes: mixed() });
     h.queues.freeze(1, [A1, A2]);
     await h.supervisor.tick();
@@ -1356,12 +1354,14 @@ describe('B-449-T04 mixed waits, the refreeze loop and the seen marks', () => {
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
     const st = h.status(1);
-    assert.equal(st.held, st.wait);
-    assert.match(st.held!, /^paused by NERV: waits on /);
-    assert.equal(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.ok(st.state !== 'paused', 'a queue that waits is not shown as paused');
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'ended');
     assert.deepEqual(
-      h.queues.current(1)!.steps.map((s) => s.state),
-      ['open', 'open'],
+      h.queues.current(1)!.steps.map((s) => [s.step, s.state, s.note]),
+      [
+        [A1, 'skipped', 'put aside: waits on beta:F-002-T01 to be verified (merged in #5)'],
+        [A2, 'skipped', 'put aside: waits on gamma:F-003-T01'],
+      ],
     );
   });
 
@@ -1751,15 +1751,15 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
       assert.equal(h.supervisor.health()[0]!.goesOn, undefined);
     });
 
-  it('a reading with no five-hour window stops nothing, and NERV says so once', async () => {
-    const week = { bucket: 'seven_day', usedPercent: 95, windowMinutes: 10080, resetsAt: '2030-01-12T09:00:00.000Z' };
-    const h = await started([{ ...at(95), buckets: [week] }]);
+  it('F-272-T11: a week at 90% holds the queue, named in its wait, and Go on anyway lifts it', async () => {
+    const end = '2030-01-12T09:00:00.000Z';
+    const week = { bucket: 'seven_day', usedPercent: 93, windowMinutes: 10080, resetsAt: end };
+    const h = await started([{ ...at(10), buckets: [...at(10).buckets, week] }]);
+    assert.deepEqual([h.starts.length, h.status(1).causes], [0, ['window']]);
+    assert.match(h.status(1).wait ?? '', /93% of Claude’s weekly limit is used/);
+    h.queues.grants.setGoOn(1, 'claude', end, 'ap-invented');
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
-    // F-272-T05 adds the second one: this week is at 95%, and from 80% the owner is told, also once.
-    assert.equal(h.notes.length, 2, h.notes.join('\n'));
-    assert.equal(h.notes.filter((n) => /cannot read how much of Claude’s 5-hour limit is used/.test(n)).length, 1);
-    assert.equal(h.notes.filter((n) => /^Claude has used 95% of its weekly window/.test(n)).length, 1);
   });
 
   it('a usage that cannot be read stops nothing, and NERV says so once, also after a restart', async () => {
@@ -2012,7 +2012,7 @@ describe('F-268-T11: a batch with its own card stops at the queue’s end', () =
     assert.deepEqual([h.starts.length, h.cards.length], [1, 1]);
   });
 
-  it('an approved switch goes on past the step limit, as its card says', async () => {
+  it('the card of a switch says that the step limit counts its steps', async () => {
     const h = harness({ queues: 1, runs: [ends('claude', { steps: 1 })] });
     h.queues.freeze(1, [A1, A2]);
     await h.supervisor.tick();
@@ -2020,10 +2020,7 @@ describe('F-268-T11: a batch with its own card stops at the queue’s end', () =
     await h.supervisor.tick();
     h.endJob('job-1', 'failed', 'invented limit', quota);
     await h.supervisor.tick();
-    assert.match(
-      h.cards[1]!.request,
-      /The queue’s end time holds for this batch; its step limit does not count these steps\./,
-    );
+    assert.match(h.cards[1]!.request, /The queue’s end time and its step limit hold for this batch\./);
     h.approve(1);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 2, 'the owner approved this switch');

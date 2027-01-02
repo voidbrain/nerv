@@ -471,7 +471,6 @@
         "shared/",
         "web/",
         "test/adoption-effect.browser.mjs",
-        "test/sorties-panel.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
         "test/workshop-river.browser.mjs",
@@ -931,7 +930,6 @@
         "test/fixtures/job-changes.mjs",
         "test/workshop-summary-result.browser.mjs",
         "test/apps-page.browser.mjs",
-        "test/older-messages.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -1142,7 +1140,7 @@
         "test/workshop-holds-up.browser.mjs",
         "test/file-upload.browser.mjs",
         "test/print-page.browser.mjs",
-        "test/own-window.browser.mjs",
+        "test/browser-sign-in.browser.mjs",
         "test/panels-phone.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
@@ -1174,6 +1172,62 @@
         "test/git-history.browser.mjs",
         "test/fixtures/browser.mjs",
         "test/one-header.browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-ag",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-ag",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/terminal-links.browser.mjs",
+        "test/file-page-network.browser.mjs",
+        "test/own-window.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-ah",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-ah",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/older-messages.browser.mjs",
+        "test/sorties-panel.browser.mjs",
+        "test/fit-window.browser.mjs",
+        "test/fixtures/browser.mjs"
       ]
     },
     {

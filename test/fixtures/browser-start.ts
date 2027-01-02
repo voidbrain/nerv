@@ -9,13 +9,15 @@ import { pipeHolders } from './held-pipes.ts';
 interface Started {
   child: ChildProcessByStdio<null, null, Readable>;
   profile: string;
+  /** The profile folder is the test's: it stays for the next start. */
+  kept: boolean;
   closed: Promise<true>;
 }
 
 /**
  * Starts Chrome with a new profile folder and waits for its door. B-631-T03: one that does not open it in time (a busy
  * runner) is ended, with its folder, and one more is started; nothing else is tried again. `before`: arguments ahead of
- * Chrome's own, for a stand-in. The first wait is short: a browser group in CI has 150 s for all its files.
+ * Chrome's own, for a stand-in. The first wait is short: a browser group in CI has 200 s for all its files.
  */
 export async function startBrowser(
   program: string,
@@ -23,11 +25,12 @@ export async function startBrowser(
     before = [],
     waitsMs = [20_000, 45_000],
     url = 'about:blank',
-  }: { before?: string[]; waitsMs?: [number, number]; url?: string } = {},
+    profile,
+  }: { before?: string[]; waitsMs?: [number, number]; url?: string; profile?: string } = {},
 ): Promise<Started & { endpoint: string }> {
   endLeft();
   for (const [attempt, waitMs] of waitsMs.entries()) {
-    const started = launch(program, before, url);
+    const started = launch(program, before, url, profile);
     try {
       const { endpoint, said } = await door(started, waitMs);
       if (endpoint) return { ...started, endpoint };
@@ -75,8 +78,8 @@ function isAlive(pid: number): boolean {
   }
 }
 
-function launch(program: string, before: string[], url: string): Started {
-  const profile = mkdtempSync(join(tmpdir(), 'nerv-eval-browser-'));
+function launch(program: string, before: string[], url: string, own?: string): Started {
+  const profile = own ?? mkdtempSync(join(tmpdir(), 'nerv-eval-browser-'));
   const child = spawn(
     program,
     [
@@ -97,7 +100,7 @@ function launch(program: string, before: string[], url: string): Started {
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
-  return { child, profile, closed: new Promise((done) => child.once('close', () => done(true))) };
+  return { child, profile, kept: own !== undefined, closed: new Promise((done) => child.once('close', () => done(true))) };
 }
 
 /** The address Chrome prints, or none when the time is over; with the end of what it said. It fails when Chrome ends. */
@@ -130,7 +133,7 @@ function door({ child, closed }: Started, waitMs: number): Promise<{ endpoint?: 
 }
 
 /** Ends this Chrome, and only this one, and removes its profile folder. */
-export async function stopBrowser({ child, profile, closed }: Started): Promise<void> {
+export async function stopBrowser({ child, profile, kept, closed }: Started): Promise<void> {
   if (child.pid && child.exitCode === null && child.signalCode === null)
     await new Promise<void>((done) => {
       const timer = setTimeout(() => child.kill('SIGKILL'), 2000);
@@ -157,5 +160,5 @@ export async function stopBrowser({ child, profile, closed }: Started): Promise<
     process.stderr.write(`B-606: ${file}: a process outlived Chrome and holds its stderr${holders.join('')}\n`);
   }
   child.stderr.destroy();
-  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  if (!kept) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

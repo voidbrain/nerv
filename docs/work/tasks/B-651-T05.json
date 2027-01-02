@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "B-651-T05",
+  "parent": "B-651",
+  "title": "NERV asks only when the owner has something to decide: each kind of card has its reason or goes",
+  "goal": "Fewer cards, and each one worth reading",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-30: \"not sure should be asking most of times\". From 29 December 15:00 to 30 December 16:15: 241 requests, 209 went on alone, 14 cards for opening a job's pull request and 9 for a package were pressed by hand, all with yes",
+    "The 14: a change of guard or harness files is not covered by the standing approval, so NERV asks before it opens a draft. Nothing merges from a draft: a second model must approve the newest commit and all checks pass (owner, 2026-12-30). Whether these drafts open without a card is the owner's answer; it is written here and in docs/decisions/standing-decisions.md before any code",
+    "Every kind of card is listed with how often it asked in 30 days and how often the answer was no. One that was never refused and whose effect can be undone is put to the owner once, as one list, to go on alone",
+    "What always asks stays: money, deleting, messages to people, new permissions, a merge that no other model has read",
+    "A test refuses a new kind of card without its reason for asking. An independent security reading of the whole change before it merges",
+    "2026-12-30, the first part is built (src/draft-push.ts, test/draft-push.test.ts). Owner: \"yes open draft without asking\". A queue job's push with files the harness only lists opens its pull request as a draft with no card. Still asking: .github/, .harness.json, .claude/settings.json, agy's folders, a listed file that would land unread, a repository or branch GitHub does not say is fit for a draft, and every push that is not a new draft. The rest of this step is open",
+    "2026-12-30, after the first security reading: files that make a program fetch or run something still ask, in any folder, and so does a branch that has a pull request already; a run with no recorded model counts as built by the usual one (test/draft-push.test.ts, test/review-jobs.test.ts)",
+    "2026-12-30, after two security readings of the first part (approved at 435717cc5): the rule that a new package needs the owner holds for every push of a job, whichever file names it, and so do the settings of an agent; a job with no run on record counts as built by the default model. Tests with invented projects",
+    "2027-01-01, every kind of card is listed with its reason and how often it asked and was refused in 30 days: docs/decisions/why-a-card-asks.md. test/card-reasons.test.ts refuses an action that asks without a reason there. NERV's review of #3395 found that the two drafts first meant for the owner's list (.harness.json; package.json with no package changed) would let a job weaken or run what judges it: both keep asking",
+    "2027-01-01, the second review: one action fits the list for the owner, memory.remember. It stands on the page under \"Put to the owner\" and is asked in B-651-T16; until the answer it asks as before"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "test/telegram.test.ts",
+    "src/draft-push.ts",
+    "test/draft-push.test.ts",
+    "src/review-reads.ts",
+    "test/review-jobs.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3395,
+      "train": 3405,
+      "commit": "217067d1470aef9c8dd61440d5041f1484c70623"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "2027-01-01. Left: CI",
+    "reviewed": "2027-01-01",
+    "agentHours": 0,
+    "baselineAgentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3395,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

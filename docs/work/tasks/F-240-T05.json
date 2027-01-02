@@ -2,28 +2,31 @@
   "version": 1,
   "id": "F-240-T05",
   "parent": "F-240",
-  "title": "Wire the verify trigger into the service and write the verify job's body",
-  "goal": "The running service starts the verify job after each landed train, and the job ends each step in one of the three outcomes.",
+  "title": "The verify job's two missing checks: flake history and live wiring",
+  "goal": "The running service starts the verify job after each landed train, and the job can tell whether a step may close",
   "status": "planned",
   "acceptance": [
     "The runtime gives the supervisor `landings` (the lander's rows, which live in the nervous process) and `startVerify`.",
-    "The verify job reads the steps' evidence with src/queue-sweep.ts (readSweepEvidence, sweepProposal), checks flake history and live wiring, and ends each step closed with evidence, owner step with copy-paste instructions, or open with a dated reason (docs/decisions/verify-job.md).",
-    "A test across the lander rows, supervisor and job shows one landed train leaving its steps closed, handed to the owner or kept with a reason.",
+    "The verify job reads the steps' evidence with src/queue-sweep.ts (readSweepEvidence, sweepProposal), checks flake history and live wiring",
     "Owner 2026-12-21 in chat: \"F-240-T05 ok\" (the 6 h scope growth from F-240-T02 confirmed, may be queued)",
     "2026-12-28, part done (branch coding/f-240-t05-1f08fa3c, job f-240-t05): src/verify-job.ts (runVerify, verifyWiring) and the runtime now give the supervisor `landings` and `startVerify`; the first pass after the wiring takes past rows as handled; test/verify-job.test.ts covers the three outcomes, a retry after a failed start, the per-repository filter and the join. Left: the flake-history and live-wiring checks have no source yet (the job names that and closes nothing), and the job reports to the service log: it writes no dated line, owner step or closure into the records yet.",
     "From #2260's review: the first pass after wiring must not treat every past merged lander row as new (one verify job per repository would take every historical done step, against the design's ~30 a night): start from the rows after the wiring, with a test; also test a retry after a failed start and the per-repository filter",
     "2026-12-28, review of #2925: it starts nothing but reads through gh, and writes only which lander rows it has handled and a report in the service log. Repaired, tests first: a train still on its way at the first pass gets its job once it lands, and rows that could not be read are not taken for none, which would have made all history new. Left, beside the two checks and the writing: a train is looked at once, right after it lands, when CI on main has hardly begun, so its steps read \"CI on main is still running\" and are not looked at again; the job must wait for that run or come back",
     "2026-12-28, part done (branch coding/f-240-t05-41a6b668, job f-240-t05-41a6b668): runVerify now waits for CI on main (up to 40 looks, 60 s apart) and judges a step again while its reason is \"CI on main is still running\"; test first, in test/verify-job.test.ts. Left: the flake-history and live-wiring checks have no source yet, and the job writes no dated line, owner step or closure into the records yet.",
-    "2026-12-28, review of #2937, repaired with tests first: the supervisor's pass waited for the whole job, so waiting for CI would have held every queue. The job runs beside the pass now (VerifyJobs in src/verify-job.ts), one at a time per repository; its lander rows are marked when it ends, so a restart in the middle runs it again. It looks up to 12 times, 5 min apart, instead of every minute, to spare GitHub's limit. The step stays open: the flake-history and live-wiring checks have no source, and nothing is written into the records"
+    "2026-12-28, review of #2937, repaired with tests first: the supervisor's pass waited for the whole job, so waiting for CI would have held every queue. The job runs beside the pass now (VerifyJobs in src/verify-job.ts), one at a time per repository; its lander rows are marked when it ends, so a restart in the middle runs it again. It looks up to 12 times, 5 min apart, instead of every minute, to spare GitHub's limit. The step stays open: the flake-history and live-wiring checks have no source, and nothing is written into the records",
+    "Left here: a source for the two checks in verifyWiring (src/verify-job.ts, `flake` and `wiring`, which today only say that they are not connected): the flakes from test records and reruns, the wiring from the exports nothing calls. Writing the outcome into the records is F-240-T06",
+    "Failing tests first, in test/verify-checks.test.ts: a step with a rerun or an open flake record, one whose new export nobody calls, and one that is clean",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-240-T06",
+    "2026-12-30, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the two checks of src/verify-checks.ts; a check on CI that was run again already has its use in the verify job, on the branch coding/f-240-t05-ec648c01 (#3199, closed). Start by merging that branch, then connect it: what is built lands with its first use"
   ],
   "dependsOn": [
     "F-240-T02"
   ],
   "resources": [
-    "AGENTS.md",
+    "src/verify-job.ts",
+    "src/verify-checks.ts",
     "docs/decisions/verify-job.md",
-    "src/queue-supervisor.ts",
-    "test/queue-verify-trigger.test.ts"
+    "test/verify-checks.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -36,11 +39,13 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "large",
-    "estimate": "6 h agent",
-    "basis": "Estimated 2026-12-21 at agent speed from the F-240-T02 job. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 6
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2,
+    "baselineAgentHours": 6,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [

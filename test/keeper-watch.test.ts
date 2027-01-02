@@ -170,7 +170,7 @@ test(
       assert.deepEqual([own(), asked], [[], 0]);
       main = true;
       for (let i = 0; i < 50 && !asked; i++) await wait();
-      assert.deepEqual([own(), asked], [['Project keepers'], 1]);
+      assert.deepEqual([own(), asked], [['Project keepers', 'Estimator'], 1]);
     } finally {
       await r.close();
       rmSync(home, { recursive: true, force: true });

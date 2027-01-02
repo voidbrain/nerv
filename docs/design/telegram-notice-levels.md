@@ -92,6 +92,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 |---|---|---|---|---|---|
 | 18 | Update failed, is uncertain, or its result cannot be read | "⚠️ Update abc1234 failed: …" | `update-scheduler.ts:320`, `updater-result.ts:87` | **important** | NERV may be down or on an old copy |
 | 18b | An update left NERV stopped; the updater sends it to Telegram itself, as NERV is off (B-555-T02) | "⚠️ NERV is stopped on BASE-01: its update did not finish…" | `updater-notice.ts` | **important** | nothing else can say it |
+| 18c | An updater that was killed left NERV stopped or perhaps stopped, or NERV may not start while an update is held; sent as 18b is, tried again each minute until it went out (B-589-T03, B-555-T05) | "⚠️ NERV is stopped on BASE-01…" | `updater-killed.ts`, through `updater-notice.ts` | **important** | nothing else can say it |
 | 19 | Update applied, refused with a next try, or skipped | "✅ Update abc1234 applied…" | `update-scheduler.ts:320`, `updater-result.ts:87` | info | an outcome |
 | 20 | Update available, applied at 03:00 by default unless "wait"; notify only; cancelled | "🔄 Update abc1234 available…" | `update-scheduler.ts:368`, `update-scheduler.ts:351`, `update-scheduler.ts:289` | **important** | the owner can still say "wait" before it is applied |
 | 21 | Applying now; update started | "🔄 Applying update abc1234 now…" | `update-scheduler.ts:300`, `update-scheduler.ts:320` | debug | 18 or 19 follows |
@@ -100,6 +101,8 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 22c | After an update something does not work: it went back, waits to go back, or could not (F-256-T18) | "Coordinator is back at acb7dad18: …" | `updater-role.ts` | **important** | something may be down |
 | 22d | The day's message of the project keepers: what was repaired, answered or stopped, and each question once (F-256-T13) | "Alpha: CI on main was red, repaired in #12" | `keeper-round.ts` | info; **important** when it asks | a question waits for the owner |
 | 22e | What the researcher found, once a round (F-256-T16) | "Alpha: two ideas from outside…" | `research-runner.ts` | none | inbox only: nothing goes to the phone |
+| 22f | What the estimator's weekly run did, or why it kept new hours back (F-258-T10) | "New hours for the open steps, 4 Jan…" | `estimator.ts` | none | inbox only: nothing goes to the phone |
+| 22g | A number NERV shows differs from its source, or could not be checked, once a day while it lasts (F-256-T68) | "The number "running jobs" shows 3, its source says 2." | `nightly-store.ts` | none | inbox only: nothing goes to the phone |
 
 ### Queues
 
@@ -162,11 +165,12 @@ F-249-T02 (47 to 50) and B-536-T02 (52) gave these the level of the closest noti
 | 59 | A finished job's Open PR card could not be proposed | "Its Open PR card could not be proposed…" | `job-pr.ts` | as 38 | a kind of 38 |
 | 60 | The nightly copy or clean-up failed, or works again | the texts of 15 and 17 | `nightly-store.ts` | as 15 and 17 | the sender of 15 and 17 since the nightly work moved there |
 | 61 | A pull request that comes on the owner's list, or all of one day in one notice (F-192-T06) | "alpha#12 does not land and is on your list: …" | `landing-service.ts` | info | an outcome, as 44 |
-| 62 | A review: its findings, one kept from the page, late or failed three times, the day's tokens used up (F-192-T04) | "The review of alpha#12 is late…" | `review-jobs.ts`, `review-start.ts` | **important** when somebody must act; info for a review that only says so | as 43: nothing lands without a review |
+| 62 | A review: its findings, one kept from the page, late or failed three times, the day's tokens passed while reviews still run (once in 24 hours), the use of the subscription unreadable for 30 minutes (F-192-T04, F-192-T21) | "The review of alpha#12 is late…" | `review-jobs.ts`, `review-start.ts` | **important** when somebody must act; info for a review that only says so | as 43: nothing lands without a review |
 | 63 | An update of an app or a service: one that waits for the owner's word (F-256-T18) | "… Update it, or allow its updates, in Health." | `updater-start.ts` | info | as 20, one for all |
 | 64 | An update that did not work or did not start, or was put back (F-256-T18); the result of NERV's own | "The update of … to abc1234 did not work…" | `updater-start.ts` | **important** | something is broken |
+| 65 | NERV is silent, seen from outside it (F-256-T30): at once, then once a day; a message of the machine itself, not Telegram, because NERV may be down | "NERV did no round for an hour…" | `silent-look.ts` | **important** | nothing else can say that NERV is down; the owner said yes to it at night |
 
-Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58, 62 (when somebody must act), 64. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
+Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58, 62 (when somebody must act), 64, 65. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
 38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53, 56, 61, 62 (a review that only says so), 63. Debug: 21, 22, 32, 33, 41, 42, 46.
 
 ## The two changes

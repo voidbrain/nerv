@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "F-260-T04",
+  "parent": "F-260",
+  "title": "One reading of GitHub: works, slow or down, what runs and waits, and whose turn it is",
+  "goal": "NERV knows why nothing lands, from one place",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"trains and lander, why i dont see the github situation? shouldnt be shown?\" That day GitHub had delays from about 13:13, 56 checks waited, all queues and the lander stood, and the River said it only in the words of single queues",
+    "The reading is src/service-status.ts, which today only a command shows; the incident by its name, not only \"minor\"",
+    "It says whose turn it is: GitHub's, ours (our own pull requests fill the line, with the projects that do), or nobody's",
+    "Not read says \"not read\", with the time of the last reading; no old state is shown as today's (F-256-T53)",
+    "The count of checks that wait is src/github-busy.ts already; the reading joins it and adds those that run and the oldest wait",
+    "Failing tests first, committed first, in test/github-state.test.ts and test/service-status.test.ts: slow, down, not read, our own load",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-260-T05, F-260-T06, F-260-T07, F-260-T08, F-260-T09",
+    "2026-12-30, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: GitHub's state as one reading, src/github-state.ts; its first use is the line of the service's status, on the branch coding/f-260-t04-fda604b6 (#3202, closed). Start by merging that branch, then connect it: what is built lands with its first use"
+  ],
+  "resources": [
+    "src/service-status.ts",
+    "src/github-state.ts",
+    "src/github-busy.ts",
+    "src/server-routes-status.ts",
+    "test/service-status.test.ts",
+    "test/github-state.test.ts"
+  ],
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2,
+    "baselineAgentHours": 6,
+    "estimateAgentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-256-T53",
+      "kind": "distinct",
+      "why": "T53 is the source and time of every number; this one shows GitHub"
+    },
+    {
+      "step": "F-165-T02",
+      "kind": "overlaps",
+      "why": "That step shows all outside services on /full and in the doctor; this one shows GitHub beside the landers. One reading for both, src/service-status.ts"
+    }
+  ]
+}

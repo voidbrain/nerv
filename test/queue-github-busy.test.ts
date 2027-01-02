@@ -383,7 +383,7 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     for (let i = 0; i < 12; i++) await h.tick(5);
     assert.deepEqual(h.levels, ['info'], '1 h 55 min: one for both queues');
     assert.match(h.notes[0]!, /since .*09:00.*63 checks.*oldest.*08:20/);
-    // F-249-T02: as NERV's own hold of a queue (QUEUE_HOLD_STUCK_MS), work standing still for 2 hours is important.
+    // F-249-T02: work standing still for 2 hours (QUEUE_HOLD_STUCK_MS) is important.
     for (let i = 0; i < 100; i++) await h.tick(5);
     assert.deepEqual(h.levels, ['info', 'important'], 'one for both queues, never again in this hold');
     assert.match(h.notes[1]!, /since .*09:00.*GitHub is busy.*63 checks.*start again by themselves/);

@@ -152,7 +152,7 @@ import { UpdatePrompt } from './update-prompt';
       :host {
         flex: 1;
         /* Down to the field to write in; with less room than this the page scrolls. */
-        min-height: 560px;
+        min-height: 576px;
         position: relative;
         overflow: hidden;
       }

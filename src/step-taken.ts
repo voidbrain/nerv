@@ -121,6 +121,48 @@ export async function unsureStart(
     : `${step} is already ${status} on main and NERV's index is behind: it does not start again`;
 }
 
+/** F-185-T48: a step the work graph has no work for is asked of main at most this often. */
+const MAIN_ASK_MS = 10 * 60_000;
+/**
+ * F-185-T48: how main has a step the work graph has no work for, when it is finished there; null when it is not, is not
+ * found or cannot be read. F-185-T49: an answer asked just now (`asked`) is kept with its time, and stands until it is old.
+ */
+export async function finishedOnMain(
+  read: ((repo: string) => Promise<TakenSteps>) | undefined,
+  step: string,
+  asked: Map<string, { at: number; status: string | null }>,
+  now: Date,
+): Promise<string | null> {
+  if (!read) return null;
+  const last = asked.get(step);
+  if (last && now.getTime() - last.at < MAIN_ASK_MS) return last.status;
+  asked.set(step, { at: now.getTime(), status: null });
+  try {
+    const status = await (await read(step.slice(0, step.indexOf(':')))).onMain?.(step);
+    const finished = status && FINISHED.has(status) ? status : null;
+    asked.set(step, { at: now.getTime(), status: finished });
+    return finished;
+  } catch {
+    return null;
+  }
+}
+
+/** F-185-T49: GitHub is asked about a finished step that is held beside other work at most this often. */
+const HELD_READ_MS = 30_000;
+/** F-185-T49: the open PRs and claims of `repo`, read again only when the last read (`kept`) is older than a short pause. */
+export async function readHeld(
+  read: (repo: string) => Promise<TakenSteps>,
+  repo: string,
+  kept: Map<string, { at: number; taken: TakenSteps }>,
+  now: Date,
+): Promise<TakenSteps> {
+  const last = kept.get(repo);
+  if (last && now.getTime() - last.at < HELD_READ_MS) return last.taken;
+  const taken = await read(repo);
+  kept.set(repo, { at: now.getTime(), taken });
+  return taken;
+}
+
 /** B-516-T03: a finished job's Open PR card that waits for the owner: its approval id and the job. */
 export interface WaitingJobCard {
   approval: string;

@@ -47,3 +47,10 @@ function telling(branch: string, text: (key: string) => string): { place: string
   }
   return null;
 }
+
+/** F-185-T48: what the job of repair `step` is told now, when a card with `told` covers it; else undefined. */
+export function repairText(db: DatabaseSync, step: string, told: string): string | undefined {
+  const repairs = new KeeperRepairs(db, new KeeperStore(db));
+  const language = (['en', 'it'] as const).find((l) => repairs.onCard(step, l)?.told === told);
+  return language && repairs.note(step, language);
+}

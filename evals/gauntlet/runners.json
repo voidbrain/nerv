@@ -458,6 +458,32 @@
       ],
       "allowModels": false
     },
+    "browser-workshop-ag": {
+      "command": "node",
+      "args": [
+        "tools/gauntlet-adapter.mjs",
+        "--group=browser-workshop-ag",
+        "--out={report}"
+      ],
+      "cwd": "../..",
+      "layers": [
+        "system"
+      ],
+      "allowModels": false
+    },
+    "browser-workshop-ah": {
+      "command": "node",
+      "args": [
+        "tools/gauntlet-adapter.mjs",
+        "--group=browser-workshop-ah",
+        "--out={report}"
+      ],
+      "cwd": "../..",
+      "layers": [
+        "system"
+      ],
+      "allowModels": false
+    },
     "browser-workshop-q": {
       "command": "node",
       "args": [

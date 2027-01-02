@@ -87,7 +87,7 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(await evaluate(open), false);
         assert.match(await evaluate(`${toggle}.textContent`), new RegExp(`${words.done}.*2`));
 
-        // Open: newest first, icon, ID, title and day; implemented reads "to verify"; nine days ago is not listed.
+        // Open: newest first, icon, title and day (B-650: no ID); implemented reads "to verify"; nine days ago is not listed.
         await evaluate(`${toggle}.click()`);
         await until(`${open} && ${rows}.length === 2`, 5000);
         const texts = await evaluate(`${rows}.map((r) => r.textContent.replace(/\\s+/g, ' ').trim())`);
@@ -104,9 +104,9 @@ for (const [language, words] of /** @type {const} */ ([
         );
 
         // Hover lights the shown card; a click opens the task panel.
-        await evaluate(`${rows}[0].querySelector('button').dispatchEvent(new MouseEvent('mouseenter'))`);
+        await evaluate(`${rows}[0].querySelector('bx-step-card').dispatchEvent(new MouseEvent('mouseenter'))`);
         await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T02"]')`, 5000);
-        await evaluate(`${rows}[0].querySelector('button').dispatchEvent(new MouseEvent('mouseleave'))`);
+        await evaluate(`${rows}[0].querySelector('bx-step-card').dispatchEvent(new MouseEvent('mouseleave'))`);
         await evaluate(`${rows}[0].querySelector('button').click()`);
         await until(
           `document.querySelector('[data-testid="wg-detail"]')?.textContent.includes('alpha:F-001-T02')`,

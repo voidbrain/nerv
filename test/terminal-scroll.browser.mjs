@@ -183,21 +183,22 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
       const r = document.querySelector('[data-testid="tm-screen"] ${part}').getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
-  const drag = async (/** @type {number} */ by) => {
-    // After the wheel it still moves for a moment: it is taken once 15 drawn frames left it where it was. Time alone
-    // does not say so, since a busy machine may draw nothing for a while.
-    await evaluate(`new Promise((done) => {
+  // The bar moves on for a moment: it is still once so many drawn frames left it where it was. Time alone does not say so,
+  // since a busy machine may draw nothing for a while.
+  const still = (/** @type {number} */ frames) =>
+    evaluate(`new Promise((done) => {
       const y = () => document.querySelector('[data-testid="tm-screen"] .scrollbar.vertical > .slider').getBoundingClientRect().y;
       let last = y(), same = 0;
       const frame = () => {
         const now = y();
         same = now === last ? same + 1 : 0;
         last = now;
-        if (same < 15) requestAnimationFrame(frame);
+        if (same < ${frames}) requestAnimationFrame(frame);
         else done();
       };
       requestAnimationFrame(frame);
     })`);
+  const drag = async (/** @type {number} */ by) => {
     // The bar fades away soon after the wheel and cannot be taken then: as a hand does, go over it first.
     await page('Input.dispatchMouseEvent', { type: 'mouseMoved', ...(await at('.scrollbar.vertical > .slider')) });
     await until(
@@ -210,8 +211,8 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
     await mouse('mousePressed', thumb.y);
     // In steps, a drawn frame between them, and inside the page: Chrome drops a jump, and what lies at the edge or past it.
     const end = Math.min(Math.max(thumb.y + by, 8), (await evaluate('innerHeight')) - 8);
-    for (let step = 1; step <= 12; step++) {
-      await mouse('mouseMoved', thumb.y + ((end - thumb.y) * step) / 12);
+    for (let step = 1; step <= 6; step++) {
+      await mouse('mouseMoved', thumb.y + ((end - thumb.y) * step) / 6);
       await evaluate('new Promise((done) => requestAnimationFrame(() => done()))');
     }
     await mouse('mouseReleased', end);
@@ -224,13 +225,8 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
   const dragUntil = async (/** @type {number} */ by, /** @type {string} */ there) => {
     for (let k = 0; k < 8; k++) {
       await drag(by);
-      if (
-        await until(there, 2000).then(
-          () => true,
-          () => false,
-        )
-      )
-        return;
+      await still(5);
+      if (await evaluate(there)) return;
     }
   };
   const atEnd = `document.querySelector('.xterm-rows').textContent.includes('line ${LINES} ')`;
@@ -244,6 +240,7 @@ async function scrolls(/** @type {any} */ { page, evaluate, until }, /** @type {
     deltaY: -300,
   });
   await until(`${FIRST} !== ${JSON.stringify(last)}`, 5000);
+  await still(15); // the wheel's movement ends slowly
   await dragUntil(-4000, `${FIRST} === 'ready> line 1 of the talk'`);
   assert.equal(await evaluate(FIRST), 'ready> line 1 of the talk', `the bar goes to the first line, ${where}`);
   assert.deepEqual(await evaluate(SCROLLERS), one, `one bar after scrolling, ${where}`);

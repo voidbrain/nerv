@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-256-T89",
+  "parent": "F-256",
+  "title": "The decisions that stand only in steps are read once, and each gets its place",
+  "goal": "None that is still valid is forgotten",
+  "status": "planned",
+  "acceptance": [
+    "The steps that hold such a sentence today are read once, and each decision still valid gets its place; closed steps and archives too. Counted before and after",
+    "Found on 2026-12-30 in no page and no step, by a search through the owner's messages; each is asked for or placed: 13 December, the checkouts of the harness and the Coordinator may be brought forward without asking; 15 December, release tags for every project; 22 December, the virtual Windows machine is not touched by us; 22 December, a finished screen is shown with a picture; 23 December, OpenClaw is no longer used and goes",
+    "The count before and after is that of F-256-T86; test/standing-decisions.test.ts passes on the new lines",
+    "2026-12-31: 69 closed steps are named in docs/decisions-in-steps.json; each one placed leaves that list, and check:work fails while a line there is no longer needed"
+  ],
+  "dependsOn": [
+    "F-256-T86"
+  ],
+  "resources": [
+    "docs/decisions/standing-decisions.md",
+    "docs/decisions/README.md",
+    "docs/work/tasks/**",
+    "docs/decisions-in-steps.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "docs",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

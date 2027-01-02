@@ -675,6 +675,12 @@ test('F-216-T18: RuntimeRoutes.explainModel counts cloud cost from provider usag
   assert.equal(unpriced.cost, null);
 });
 
+/** B-444-T20: the answer once it stands. A press is answered after a second, with "working" when the machine is slow. */
+async function ended(runtime: Runtime, ask: object): Promise<{ state: string }> {
+  const said = (await runtime.explainCodingJob(jobId, ask)) as { state: string };
+  return said.state === 'working' ? ended(runtime, { ...ask, do: 'watch' }) : said;
+}
+
 test('F-216-T18 join: Runtime + brain + UsageStore enforce default deny, all-but-code deny, and monthly limit before any network request', async () => {
   const { DatabaseSync } = await import('node:sqlite');
   const home = mkdtempSync(join(root, 'cloud-join-'));
@@ -710,7 +716,7 @@ test('F-216-T18 join: Runtime + brain + UsageStore enforce default deny, all-but
   try {
     await runtime.ready();
     // Every kind except code is allowed -> refused before any model call.
-    const denied = await runtime.explainCodingJob(jobId, { head, file: 0, language: 'en', route: 'cloud' });
+    const denied = await ended(runtime, { head, file: 0, language: 'en', route: 'cloud' });
     assert.deepEqual(denied, { state: 'failed', reason: 'denied', cloud: true });
     assert.equal((await runtime.modelUsage()).items.length, 0);
 
@@ -742,7 +748,7 @@ test('F-216-T18 join: Runtime + brain + UsageStore enforce default deny, all-but
       categories: { code: 'allow' },
     });
     await runtime.reloadModels();
-    const limited = await runtime.explainCodingJob(jobId, { head, file: 0, language: 'en', route: 'cloud' });
+    const limited = await ended(runtime, { head, file: 0, language: 'en', route: 'cloud' });
     assert.deepEqual(limited, { state: 'failed', reason: 'limit', cloud: true });
     const latest = (await runtime.modelUsage()).items[0]!;
     assert.equal(latest.state, 'not-called', 'monthly limit stopped the call before any request left');
@@ -922,12 +928,9 @@ test('F-216-T18 review: stopped cloud presses count at an estimate toward the mo
     // Three cloud explain presses, each stopped after the request reached the cloud server.
     for (let i = 1; i <= 3; i++) {
       const gotHit = new Promise<void>((done) => arrived.push(done));
-      const started = (await runtime.explainCodingJob(jobId, {
-        head,
-        file: 0,
-        language: 'en',
-        route: 'cloud',
-      })) as { state: string };
+      const started = (await runtime.explainCodingJob(jobId, { head, file: 0, language: 'en', route: 'cloud' })) as {
+        state: string;
+      };
       assert.equal(started.state, 'working');
       if (hits < i) await gotHit;
       const stopped = await runtime.explainCodingJob(jobId, {
@@ -941,12 +944,7 @@ test('F-216-T18 review: stopped cloud presses count at an estimate toward the mo
     }
     assert.equal(hits, 3);
     // Fourth press must be refused by the monthly limit before reaching the cloud server.
-    const limited = await runtime.explainCodingJob(jobId, {
-      head,
-      file: 0,
-      language: 'en',
-      route: 'cloud',
-    });
+    const limited = await ended(runtime, { head, file: 0, language: 'en', route: 'cloud' });
     assert.deepEqual(limited, { state: 'failed', reason: 'limit', cloud: true });
     assert.equal(hits, 3, 'no fourth request reached the provider');
 

@@ -9,7 +9,8 @@
     "Owner 2026-12-04 in chat: \"future coding page: can have code styles, suggestions, etc? can work on folders? can have tree view?\"; chose the full editor (\"2 but we can start with 1\": tree + viewer first); \"tree view -> i mean git graph view\" (a VS Code-style commit graph), \"but if you understand the folder tree, that is fine too\"",
     "Decides how completion, errors and go-to-definition reach the browser (a language server per project on the base, bridged over the signed-in socket), memory and CPU on the base, which languages after TypeScript, and the security of running project code; splits stage 2 into steps of 1 to 2 days with estimates; the owner approves before they start",
     "2026-12-27 implemented on the job branch coding/job-f-174-t09-dd52d6e5: docs/decisions/coding-language-servers.md (proposed) covers the bridge, memory and CPU limits, languages after TypeScript, the security of project code and five steps of at most 2 days; left: the owner answers its four questions and approves before any step starts",
-    "2026-12-27, corrected in its review: the note said a project's plugin never loads without --allowLocalPluginLoads. Tried with TypeScript 6.0.3 and an invented project: it does load when tsserver comes from the project's own node_modules. The recommendation is now NERV's copy only, and question 4 asks it that way round"
+    "2026-12-27, corrected in its review: the note said a project's plugin never loads without --allowLocalPluginLoads. Tried with TypeScript 6.0.3 and an invented project: it does load when tsserver comes from the project's own node_modules. The recommendation is now NERV's copy only, and question 4 asks it that way round",
+    "2026-12-29 verified on main: docs/decisions/coding-language-servers.md exists (bridge section 2, memory and CPU section 3, languages section 4, security section 5, five steps section 6, four owner questions). Left for the owner: answer the four questions and approve before any step starts; the step stays implemented for that"
   ],
   "dependsOn": [
     "F-174-T07"
@@ -62,6 +63,10 @@
     {
       "pr": 2885,
       "note": "corrected"
+    },
+    {
+      "pr": 3058,
+      "note": "opened by NERV from coding/f-174-t09-cc9872c5"
     }
   ]
 }

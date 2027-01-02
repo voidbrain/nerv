@@ -2,7 +2,7 @@
  * F-256-T16: the steps and the pages of every project's main, from the live index's clones: the keepers look in them
  * for a yes with nothing behind it, and the researcher for what is known already. Reads only. Plain TypeScript.
  */
-import { inClone, mainOf } from './keeper-clones.ts';
+import { mainOf, textsOf } from './keeper-clones.ts';
 import type { Reading } from './keeper.ts';
 import { APPROVAL_PAGES, planStep, unbuiltApprovals, type PlanPage, type PlanStep } from './unbuilt-approvals.ts';
 
@@ -33,23 +33,9 @@ export async function planOf(clones: string, project: string): Promise<Plan | nu
 }
 
 async function readPlan(clones: string, project: string, main: string): Promise<Plan> {
-  // One read of Git gives every line of every file, each after the file's name.
-  const said = await inClone(clones, project, 'grep', '-z', '-n', '-I', '-e', '', main, '--', TASKS, ...APPROVAL_PAGES)
-    // It ends with 1 when the project has none of these folders.
-    .catch((e: { code?: unknown }) => (e.code === 1 ? '' : Promise.reject(e as Error)));
-  const files = new Map<string, string[]>();
-  for (const line of said.split('\n')) {
-    const [name, , ...rest] = line.split('\0');
-    if (!name || !rest.length) continue;
-    const path = name.slice(main.length + 1);
-    const lines = files.get(path);
-    if (lines) lines.push(rest.join('\0'));
-    else files.set(path, [rest.join('\0')]);
-  }
   const steps: PlanStep[] = [];
   const pages: PlanPage[] = [];
-  for (const [path, lines] of files) {
-    const text = lines.join('\n');
+  for (const [path, text] of await textsOf(clones, project, main, TASKS, ...APPROVAL_PAGES)) {
     if (path.startsWith(TASKS)) {
       const step = path.endsWith('.json') ? planStep(project, JSON.parse(text)) : null;
       if (step) steps.push(step);

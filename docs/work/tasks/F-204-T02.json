@@ -4,9 +4,10 @@
   "parent": "F-204",
   "title": "Owner-approved fast-forward and restart of the Coordinator from NERV",
   "goal": "Owner-approved fast-forward and restart of the Coordinator from NERV",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "F-204-T02: service lifecycle, so a fresh-context design review comes first. An approval card offers the fast-forward when F-204-T01 reports code commits not live; on approval NERV fast-forwards ~/Projects/NERV/coordinator only when it is clean and on main (--ff-only), runs npm ci when the package files changed, restarts io.voidbrain.coordinator-index and checks that the index answers; one approval is one fast-forward; a failure leaves the checkout and service as they were and says why; a failing test first."
+    "F-204-T02: service lifecycle, so a fresh-context design review comes first. An approval card offers the fast-forward when F-204-T01 reports code commits not live; on approval NERV fast-forwards ~/Projects/NERV/coordinator only when it is clean and on main (--ff-only), runs npm ci when the package files changed, restarts io.voidbrain.coordinator-index and checks that the index answers; one approval is one fast-forward; a failure leaves the checkout and service as they were and says why; a failing test first.",
+    "2026-12-30, closed: overtaken by F-256-T18, the updater, built the same day. It asks once when Coordinator is behind; the owner presses Update or allows it for good. It pulls forward only, on a clean folder on main, restarts the service, looks whether all still works and goes back when not (src/updater-units.ts, coordinatorUnit; test/updater-role.test.ts, \"Coordinator is pulled forward to the commit that passed, and back\"). One difference stays as built: when the packages changed it says that they must be installed by hand, and installs nothing"
   ],
   "dependsOn": [
     "F-204-T01"
@@ -26,19 +27,31 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-30: overtaken by F-256-T18.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 3
   },
   "category": "code",
   "prs": [
     {
       "pr": 1448,
       "note": "recorded"
+    },
+    {
+      "pr": 3125,
+      "note": "closed as overtaken"
     }
   ],
   "areas": [
     "updates-and-reliability"
+  ],
+  "relates": [
+    {
+      "step": "F-256-T18",
+      "kind": "overlaps",
+      "why": "the updater does the pull forward and the restart for every service; nothing is left here"
+    }
   ]
 }

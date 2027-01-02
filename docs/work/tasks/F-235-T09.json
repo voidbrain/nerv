@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-235-T09",
+  "parent": "F-235",
+  "title": "To verify, the move buttons of a card and the controls that stay at the top hold on the Bricks Kanban",
+  "goal": "Nothing the owner uses in the Kanban is lost",
+  "status": "planned",
+  "acceptance": [
+    "The Kanban has showToVerify; the per-card move earlier/later buttons and the \"both rows of controls stay together at the top while the view scrolls\" behaviour hold",
+    "Test: test/workshop-verify-column.browser.mjs, test/workshop-move.browser.mjs and test/workshop-toolbar.browser.mjs pass"
+  ],
+  "dependsOn": [
+    "F-235-T03"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-verify-column.browser.mjs",
+    "test/workshop-move.browser.mjs",
+    "test/workshop-toolbar.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-235-T03 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

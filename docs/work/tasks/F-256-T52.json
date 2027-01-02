@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T52",
+  "title": "An order in words becomes an item in the queues, without a record or a pull request",
+  "goal": "Work that is no step yet has a place at once",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30, on three agents that read the whole history: \"they had to be in queues? a on-the-fly queue for non bl items?\" Today a queue takes only a step of a backlog, so such work runs beside NERV: not seen in the River, not counted, its result kept nowhere",
+    "An order in words, from the chat, the terminal or an agent, becomes an item in NERV's database with its text, who asked, its projects and a limit of tokens; no record and no pull request are needed",
+    "The existing queues, jobs and limits are used; no second scheduler and no second store of results",
+    "Failing tests first, committed first, in test/fly-items.test.ts: an order becomes an item, from the chat, the terminal and an agent",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T64, F-256-T65, F-256-T63, F-256-T66",
+    "2026-12-30, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the store of items on the fly, src/fly-items.ts; its first use is the route that takes an order, on the branch coding/f-256-t52-2060fb6a (#3201, closed). Start by merging that branch, then connect it: what is built lands with its first use"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/fly-items.ts",
+    "src/queues.ts",
+    "src/server-routes-queues.ts",
+    "test/fly-items.test.ts"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 8 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5,
+    "baselineAgentHours": 8,
+    "estimateAgentHours": 2.5
+  },
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-256-T51",
+      "kind": "distinct",
+      "why": "T51 finds the holes; this one closes the one of work beside the queues"
+    }
+  ]
+}

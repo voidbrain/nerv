@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "F-185-T62",
+  "parent": "F-185",
+  "title": "A job repairs its step's record before its pull request opens, and NERV looks at that remark again at each new commit",
+  "goal": "A job repairs its step's record before its pull request opens, and NERV looks at that remark again at each new commit",
+  "status": "planned",
+  "acceptance": [
+    "Seen 2026-12-30: five of ten open drafts were finished work held by a missing note or hours not set to 0 in their step's record. NERV wrote the remark into the pull request's text once and never looked again, so the draft limit stopped all queues",
+    "Before its pull request opens, a job whose record does not fit (stepFit in src/job-pr.ts) gets the list and one short turn to repair it, in the same worktree and within its limits; only what is left then becomes a remark",
+    "The remark is worked out from the newest commit when the draft is looked at, not read from its text: once the record fits, the draft goes on by itself to its checks and its reading, and the text loses the remark. Every reader of the text goes the same way, misfits in src/keeper-evidence.ts too",
+    "A step built in part, with hours left, its status planned and a note that says what is left, fits: it is said as one part of its step and goes on like any other",
+    "A record that cannot be read holds the draft, and the page says so in the words src/landing-prs.ts has for it; a draft held longer than a day is a finding of the project keeper, with who repairs it",
+    "Tests failing first, in their own commit, with invented steps: the missing note, the hours, the part, and a repair pushed later",
+    "2026-12-31, a first part, seen the same night: eight of fifteen changes built parts nothing used, and most had a note under the step's number. The brief of a job (src/batch-brief.ts) now asks for 0 hours on a finished step, names the record for the note, and says that a part lands with its first use; check:fast runs check:conventions, so the job sees that refusal itself. The points above are left",
+    "From the reading of 2026-12-31, to do first: a job that leaves its step planned is told to report \"done\", and a step reported done is held out of every queue for a week. The brief says what an unfinished job reports, and the queue takes such a step again, from its branch. The line about \"implemented\" begins with \"Except for a verify and close step\"",
+    "From the second reading of 2026-12-31: the shorter brief no longer asks an unfinished job for a dated line on what is left, so the next one must guess. It is there again, and the brief still leaves room for four long notes on two cards (test/queue-supervisor.test.ts)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/job-pr.ts",
+    "src/pr-roles.ts",
+    "src/landing-prs.ts",
+    "src/review-jobs.ts",
+    "src/coding-job-runner.ts",
+    "test/job-pr.test.ts",
+    "test/job-record.test.ts",
+    "test/review-starts.test.ts",
+    "src/keeper-evidence.ts",
+    "src/keeper-readers.ts",
+    "test/keeper-evidence.test.ts",
+    "test/pr-next-role.test.ts",
+    "test/review-jobs.test.ts",
+    "test/landing-duty.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 3210,
+      "note": "joined"
+    }
+  ]
+}

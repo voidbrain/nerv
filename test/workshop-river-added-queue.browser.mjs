@@ -130,11 +130,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
 const LIMIT = {
   en: {
+    draft: 'draft: starts after Save',
     head: 'jobs used up',
     stops: 'stops after this job',
     used: 'its jobs are used up: a Save in the River gives it new ones',
   },
   it: {
+    draft: 'bozza: parte dopo Salva',
     head: 'job finiti',
     stops: 'si ferma dopo questo job',
     used: 'i suoi job sono finiti: un Salva nel River gliene dà di nuovi',
@@ -174,12 +176,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`(${band('q3-b1')}?.textContent ?? '').includes(${JSON.stringify(w.stops)})`, 10000);
           assert.deepEqual(await states(), ['todo']);
           assert.equal(await evaluate(`!!${band('q3-b2')}`), false, 'nothing is planned after it');
-          // The other four stay the queue's: nowhere are they listed as free.
+          // The other four stay the queue's: listed as a draft of what a Save starts (F-185-T61), and nowhere as free.
+          const four = ['T22', 'T23', 'T24', 'T25'];
           const listed = () =>
             evaluate(
-              `['T22','T23','T24','T25'].filter((x) => document.querySelector('[data-testid="wg-river"]').textContent.includes(x))`,
+              `${JSON.stringify(four)}.filter((x) => [...document.querySelectorAll('[data-testid="wg-river"] *')].some((e) => !e.closest('[data-batch-id="q3-draft"]') && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.includes(x))))`,
             );
+          const drafted = () =>
+            evaluate(
+              `[${band('q3-draft')}.textContent.includes(${JSON.stringify(w.draft)}), ...[...${band('q3-draft')}.querySelectorAll('li button')].map((x) => x.title.match(/T\\d\\d/)?.[0])]`,
+            );
+          const drafts = [true, ...four];
           assert.deepEqual(await listed(), []);
+          assert.deepEqual(await drafted(), drafts);
 
           // The one job ran and its step is done.
           const store = /** @type {import('../src/store.ts').Store} */ (kept);
@@ -200,6 +209,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.doesNotMatch(text, new RegExp(`${save}|${next}|${noJob}`));
           assert.equal(await evaluate(`!!${band('q3-b2')}`), false);
           assert.deepEqual(await listed(), []);
+          assert.deepEqual(await drafted(), drafts);
 
           // The next batch, frozen before the queue got more jobs: none of it will run, and the queue's head says why.
           store.queues().progress(3, id(22), { state: 'done', pr: 8 });

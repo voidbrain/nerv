@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-256-T79",
+  "parent": "F-256",
+  "title": "The other repairs that nobody saw working get their look",
+  "goal": "\"Repaired\" is what was seen, for the rest of the list too",
+  "status": "planned",
+  "acceptance": [
+    "The rest of the list of F-256-T56, about 30 steps, by the same rules: the evidence stands in the step, one that does not work is opened again, one that no longer matters is closed with its reason",
+    "Live check, not for a queue's job: an agent session makes the looks, as in F-256-T56"
+  ],
+  "dependsOn": [
+    "F-256-T56"
+  ],
+  "resources": [
+    "docs/work/tasks/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "evaluation",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T56 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

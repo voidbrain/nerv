@@ -33,7 +33,9 @@
     "Not as first written: the rhythm is 30 days for each project and not \"with each architecture review\", and the outside is GitHub only, where every find has a licence and a date",
     "Owner 2026-12-30: ideas that fit no project count too. The rounds built here are for one project each; the round with no project in mind, and where its finds go, is F-256-T22",
     "2026-12-30, after a fresh reader: every failure keeps its reason, the projects and the message included; a page that was refused is not an empty page: with all of them refused the model is not asked and the round failed, with some the note says how many and the day is not done. The owner's pause of the schedule holds; the switch undoes only its own pause. Switching off or pausing ends a round at work within seconds, with no note and no message",
-    "2026-12-30, after a second reader: when the settings cannot be read in a round, it ends with that reason, tells nothing and is not run again. A stopped round keeps what it used of the model, or that it is not known. A refused read is named by what GitHub answered. One that never ran is not known, not done"
+    "2026-12-30, after a second reader: when the settings cannot be read in a round, it ends with that reason, tells nothing and is not run again. A stopped round keeps what it used of the model, or that it is not known. A refused read is named by what GitHub answered. One that never ran is not known, not done",
+    "2026-12-30, checked on main: src/research-round.ts, src/research-topics.ts, src/unbuilt-approvals.ts and src/research-state.ts exist, and 38 of 40 tests in test/research-round.test.ts, test/researcher.test.ts and test/unbuilt-approvals.test.ts pass; the two others only need git init, which the job sandbox refuses (CI runs them). Left: a look at the Roles section on the installed NERV and the first round once the owner switches watch.research.on on (live service and owner).",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it, not closed: the switch is on and the first round is due on 2026-12-31 at 04:10 UTC; none has run yet. Still to be seen: that round, with its note."
   ],
   "dependsOn": [
     "F-256-T12"
@@ -46,10 +48,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-30: left is the look at the section and the first round on the installed NERV. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 0.5
+    "estimate": "0 h agent",
+    "basis": "Built; what is left on 2026-12-31 is a look at the installed NERV by somebody else, no hours of a builder. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "prs": [
     {
@@ -63,6 +65,10 @@
     {
       "pr": 3114,
       "note": "joined, switched off"
+    },
+    {
+      "pr": 3142,
+      "note": "opened by NERV from coding/f-256-t16-3b8d33e1"
     }
   ]
 }

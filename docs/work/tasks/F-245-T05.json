@@ -4,6 +4,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3123,
+      "train": 3133,
+      "commit": "8b8b2e727355502df45efd5e35d916f1d8a40dc2"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -12,31 +21,50 @@
   ],
   "id": "F-245-T05",
   "parent": "F-245",
-  "title": "Empty docs/ui-baseline.json: every hand-built part, look and copy replaced by Bricks",
-  "goal": "NERV builds no interface by hand.",
+  "title": "The common stylesheet takes its looks from Bricks, and the count of hand-built parts goes down",
+  "goal": "NERV builds no interface by hand: the file with the most first",
   "status": "planned",
   "acceptance": [
     "Owner, 2026-12-29: \"dont duplicate things, use bricks, dont repeat\".",
     "File by file, those with the most first: each part from Bricks; what Bricks lacks is added there first. Each pull request lowers the counts (node tools/check-conventions.mjs --baseline) and shows before and after in a picture where a page looks different.",
-    "docs/ui-baseline.json counts nothing, or what stays is named with the owner's yes. The interim list of F-178 goes with it.",
-    "2026-12-29: 1322 counted when the check came; the one header (F-245-T08) took 31 away."
+    "2026-12-29: 1322 counted when the check came; the one header (F-245-T08) took 31 away.",
+    "2026-12-30, taken over from F-178-T09 (owner, 2026-12-10: \"why we wasted tokens and time reconciling with bricks!?! ARE THERE OTHER BY HANDS!?!?!\"): the buttons, inputs, selects and tables of the browser itself reach zero too, or a reason is listed for each file. Left there: the toggles, rows and fields, which need their own Bricks part first",
+    "About ten files at a time, each with its browser tests passing; no visual regression in any theme, mode and accent, the old dashboard included. A Bricks button counts in the stylesheets as `.nerv-act :where(button)`, or the contrast under the pointer is lost again in EVA (test/eva-old-look.browser.mjs)",
+    "2026-12-30: docs/ui-baseline.json counts 1,276 in 107 files. Here web/src/styles.css (169); web/src/work-graph.ts (187) waits for Bricks' graph and is F-245-T19",
+    "Test: npm run check:conventions, with the lower docs/ui-baseline.json, and test/eva-old-look.browser.mjs",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-245-T10, F-245-T11, F-245-T12, F-245-T13, F-245-T14, F-245-T15, F-245-T16, F-245-T17, F-245-T18, F-245-T19, F-245-T20"
   ],
   "dependsOn": [
     "F-245-T04"
   ],
   "resources": [
-    "web/src/**",
+    "web/src/styles.css",
     "docs/ui-baseline.json"
   ],
   "effort": {
-    "size": "large",
-    "estimate": "24 h agent",
-    "basis": "A first guess on 2026-12-29 from 307 parts and 470 looks in 79 files; to be split by file and corrected after the first five. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 24
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 24 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5,
+    "baselineAgentHours": 24,
+    "estimateAgentHours": 2.5
   },
   "category": "code",
   "areas": [
     "one-version"
+  ],
+  "relates": [
+    {
+      "step": "F-178-T09",
+      "kind": "supersedes",
+      "why": "the same count to zero, for every hand-built part and not only the controls"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 3123,
+      "note": "reworded"
+    }
   ]
 }

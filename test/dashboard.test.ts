@@ -132,8 +132,8 @@ test('the shipped dashboard loads no remote script or font and has no inline scr
   assert.doesNotMatch(html, /https?:\/\/(?!127\.0\.0\.1)[^"' ]+\.(js|css)|fonts\.googleapis|cdn\./);
   assert.deepEqual(
     [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]),
-    // dates.js: NERV's one date formatter, built from src/dates.ts (F-166-T19)
-    ['dates.js', 'dashboard.js', 'live.js'],
+    // dates.js, sign-in.js: built from src/dates.ts (F-166-T19) and src/browser-half.ts (F-130-T59)
+    ['dates.js', 'sign-in.js', 'dashboard.js', 'live.js'],
   );
   assert.doesNotMatch(readFileSync('web/public/dashboard/dashboard.js', 'utf8'), /\bd3\./);
 });

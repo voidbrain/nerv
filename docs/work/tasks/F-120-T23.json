@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-120-T23",
+  "parent": "F-120",
+  "title": "Owner: one answer, 2 minutes: may 33 invented test questions run one night on this Mac's own model?",
+  "goal": "One yes for three sets of questions that wait for a run",
+  "status": "planned",
+  "acceptance": [
+    "The owner answers yes or no. The questions are invented; the model is the local one, so nothing is spent and nothing leaves the Mac. Recommended: yes, as he said for OpenBando's on 2026-12-30 (question 15). A run on a real model needs the owner's yes (docs/agents/impact-map.md, gauntlet-runs)",
+    "The sets: 28 on time, estimates and research (F-120-T12), 3 on the day's chronicle (F-151-T06), 2 on which agent does a step (F-185-T27)",
+    "After a yes the three steps run in one night, while the owner does not use the model"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral invented bases, pilots, sorties and days only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "Owner check, recorded in F-151 Verification"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 3136,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "ownerLink": "docs/work/tasks/F-120-T23.json"
+}

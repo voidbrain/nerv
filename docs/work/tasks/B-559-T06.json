@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-559-T06",
+  "parent": "B-559",
+  "title": "NERV takes the installed packages out of a job's folder when the job has ended",
+  "goal": "NERV takes the installed packages out of a job's folder when the job has ended",
+  "status": "planned",
+  "acceptance": [
+    "Measured on 2026-12-31: each finished job of NERV leaves about 0.8 GB (node_modules), because its sandbox lets it delete nothing; the free disk fell from 45 to 31 GB in one night, and at 20 GB every queue stops. The job brief asks a job to clean up, which it cannot do",
+    "NERV frees installs already: src/queue-sweeps.ts starts tools/worktree-sweep.mjs of each project when all steps of a batch are done, once a night, and when the disk is low. Why that was not enough on 2026-12-31, from the code and from a run of the tool that changes nothing, at about 07:30: eleven job folders still held an install, about 9 GB. Five had commits that no remote branch has, and the tool leaves such a folder whole, though its install is not work. Four were touched less than 30 minutes before, which is always so for the last job when its batch ends; that batch does not start the tool again, so they wait for the next one. Two were in use, which is right. A batch of up to six jobs also keeps all its installs until its last step is done. Whether a tool run also failed that night is not known: the service log has such failures without a time",
+    "This step extends that tool and what starts it; it is no second remover. The rules of what is never touched stay in one place, tools/worktree-sweep.mjs, which comes from the harness: what has to change in it goes there first",
+    "When a job has ended and is not kept for another try, NERV has the tool remove, for that one folder and at once, node_modules, dist and .angular/cache from it, also when its commits are on no remote branch yet: only names that git ignores there, never a link, never a folder a process stands in, never another folder. The work and the branch stay",
+    "A job that starts again installs again. The brief no longer asks a job for it. Failing test first with an invented repository: test/job-worktree-sweep.test.ts; an independent reader approves the removal before it merges"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-sweeps.ts",
+    "src/disk-guard.ts",
+    "tools/worktree-sweep.mjs",
+    "src/coding-job-runner.ts",
+    "src/batch-brief.ts",
+    "test/job-worktree-sweep.test.ts",
+    "test/batch-brief.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

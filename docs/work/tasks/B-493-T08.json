@@ -23,6 +23,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3123,
+      "train": 3133,
+      "commit": "8b8b2e727355502df45efd5e35d916f1d8a40dc2"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -53,9 +62,20 @@
     {
       "pr": 3132,
       "note": "the check asks what a job reaches beside files"
+      },
+      {
+      "pr": 3123,
+      "note": "reworded"
     }
   ],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-493-T01",
+      "kind": "supersedes",
+      "why": "its last condition is the evidence this step records"
+    }
   ]
 }

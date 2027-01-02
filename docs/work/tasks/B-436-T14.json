@@ -9,7 +9,8 @@
     "Found 2026-12-28 with B-436-T13, by reading only: propose…FromOrigin and showPositionsFromOrigin (src/solution-order-job.ts, called in src/runtime.ts) fetch origin synchronously on the web service's thread, with a limit of 60 s; no measurement yet",
     "Failing test first: while a stand-in remote waits, another request to the service is answered",
     "The same limits and git environment, off the event loop; two reads at the same time do not disturb each other's temporary files",
-    "2026-12-30, implemented: src/off-loop.ts. Test: test/off-loop.test.ts. After the update: open the Workshop's Order tab while a terminal is in use and see that typing does not stop."
+    "2026-12-30, implemented: src/off-loop.ts. Test: test/off-loop.test.ts. After the update: open the Workshop's Order tab while a terminal is in use and see that typing does not stop.",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built in src/off-loop.ts with test/off-loop.test.ts; waits for somebody to watch typing in a terminal while the Workshop's Order tab is open after the update."
   ],
   "dependsOn": [
     "B-436-T13"
@@ -36,7 +37,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
     "reviewed": "2026-12-28",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

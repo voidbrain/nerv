@@ -16,8 +16,8 @@ Source: [preview-390.html](preview-390.html), drawn by hand with invented data.
 
 ## The two buttons
 
-Drawn 2026-12-23 for F-174-T57; the owner has not seen it yet, and neither button is built before his yes. "Take a picture" on the Preview window ([how, and where it is kept](../../decisions/coding-preview-window.md#10-a-picture-of-the-page)) and "Open in Mac terminal" on a terminal window ([why and who may press it](../../decisions/coding-mac-terminal.md)).
+Drawn 2026-12-23 for F-174-T57; the owner approved both on 2026-12-30 ("buttons ok btw"). He asked whether the first uploads something, so it is now called "Take a screenshot" / "Fai uno screenshot": it is one of the previewed page, and nothing is uploaded from the disk. "Take a screenshot" on the Preview window ([how, and where it is kept](../../decisions/coding-preview-window.md#10-a-picture-of-the-page)) and "Open in Mac terminal" on a terminal window ([why and who may press it](../../decisions/coding-mac-terminal.md)).
 
-![A terminal with Open in Mac terminal, the preview with Take a picture, and what follows each press, 1440 px](buttons-1440.png)
+![A terminal with Open in Mac terminal, the preview with Take a screenshot, and what follows each press, 1440 px](buttons-1440.png)
 
 Source: [buttons.html](buttons.html), drawn by hand with invented data, not yet with 🧱 Bricks parts.

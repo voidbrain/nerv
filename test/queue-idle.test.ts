@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import {
+  causeActor,
   queueHealth,
   queueHealthHead,
   queueHealthTone,
@@ -30,12 +31,40 @@ const status = (causes: QueueCause[], wait: string, over: Partial<QueueIdleStatu
 });
 
 describe('B-505-T02 queue health: a wait with no known end', () => {
-  it('names a Stuck hold and a drain as endless, and no other wait', () => {
+  it('names a drain as endless, and no other wait', () => {
     const run = (over: Partial<QueueIdleStatus>, causes: QueueCause[] = []) =>
       queueHealth([status(causes, 'w', over)], new Map([[1, T0.toISOString()]]), at(30), 'en')[0]!.noEnd;
-    assert.equal(run({ held: 'paused by NERV: waits on x', heldStuck: true }, ['owner']), 'stuck');
     assert.equal(run({ drains: true }), 'drain');
     assert.equal(run({}, ['pr-limit']), null);
+  });
+});
+
+describe('F-185-T52 who acts on each cause', () => {
+  it('names the owner, NERV, an agent or nobody for every cause', () => {
+    const owner: QueueCause[] = [
+      'owner',
+      'card',
+      'needs-save',
+      'approval-limit',
+      'update-uncertain',
+      'git-settings',
+      'run-over',
+      'declined',
+      'look',
+      'run-stopped',
+      'signed-out',
+    ];
+    for (const c of owner) assert.equal(causeActor(c), 'owner', c);
+    for (const c of ['in-pr', 'claimed', 'outside-agent'] as const) assert.equal(causeActor(c), 'agent', c);
+    for (const c of ['pr-limit', 'github-busy', 'repo-held', 'prerequisite', 'run-failed'] as const)
+      assert.equal(causeActor(c), 'nerv', c);
+    for (const c of ['paused', 'above', 'no-work'] as const) assert.equal(causeActor(c), 'nobody', c);
+  });
+
+  it('a look at the running NERV is the owner’s turn, and says so on the head', () => {
+    const [h] = queueHealth([status(['look'], 'w')], new Map([[1, T0.toISOString()]]), at(30), 'en');
+    assert.equal(queueHealthTone(h!), 'owner');
+    assert.match(h!.action!, /look at the running NERV/);
   });
 });
 
@@ -121,8 +150,6 @@ describe('B-441-T01 queue health', () => {
       assert.equal(h!.since, null);
       assert.equal(h!.wait, control);
     }
-    const held = [status([], 'paused by NERV', { held: 'paused by NERV' })];
-    assert.equal(queueHealth(held, new Map(), at(30), 'it')[0]!.state, 'waiting');
     const limit = [status(['pr-limit'], 'Bricks has 21 open PRs (limit 20)')];
     assert.equal(queueHealth(limit, new Map(), at(30), 'it')[0]!.state, 'waiting');
   });

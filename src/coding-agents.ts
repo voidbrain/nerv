@@ -361,10 +361,10 @@ export interface AgentRunnerOptions {
   agySandbox?: AgySandbox;
   /** B-493-T10: looks for what an agy job left running; tests limit it to their own processes. */
   findLeft?: typeof findJobProcesses;
-  /** B-591: `STOP_GRACE_MS`, shorter in tests. */
+  /** B-591: `STOP_GRACE_MS`, and the `ps` that a stop reads the process table with; other ones in tests. */
   stopGraceMs?: number;
-  /** Replaced in tests: the `ps` that a stop reads the process table with. */
   psPath?: string;
+  dataDir?: string; // B-651-T01: NERV's data folder, closed to an opencode job.
 }
 
 /**
@@ -649,7 +649,7 @@ export function createAgentRunner(
       try {
         start =
           kind === 'opencode'
-            ? opencodeStart(tie.folder, lent !== undefined, bin, command.args, platform, agentEnv.PATH)
+            ? opencodeStart(tie.folder, lent !== undefined, bin, command.args, platform, agentEnv.PATH, options.dataDir)
             : [bin, command.args];
       } catch (e) {
         void giveBack(false).then((back) => reject(back ?? e));

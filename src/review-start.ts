@@ -15,6 +15,7 @@ import type { Store } from './store.ts';
 import { subscriptionHeld } from './subscription-route.ts';
 import { gitCommandEnv } from './tool-path.ts';
 import { workUsageStore } from './usage-allowance.ts';
+import { windowUse } from './window-hold.ts';
 import { later, rounds } from './watch-rounds.ts';
 
 /** `gh pr comment` with the text on its standard input: no word of it is an argument. */
@@ -56,6 +57,7 @@ export function startReviews(store: Store): () => void {
         : subscriptionHeld(allowanceReadings(home), now.getTime())
           ? "the Claude subscription's limit is nearly used up"
           : null,
+    unreadable: (now) => windowUse('claude', allowanceReadings(home), now.getTime()).state === 'unread',
     off: () => {
       if (readConfig(home).autoReview === false) return 'reviews are switched off (config autoReview)';
       try {

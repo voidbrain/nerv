@@ -70,7 +70,7 @@ const READS_KEPT_ARGS = {
   'src/pr-limit.ts': 2,
   'src/queue-close.ts': 1,
   'src/queue-start.ts': 1,
-  'src/queue-supervisor.ts': 1,
+  'src/queue-card.ts': 1, // moved word for word from queue-supervisor.ts (F-185-T48)
   'src/review-gate.ts': 1,
   'src/step-taken.ts': 1,
   'src/store-sorties.ts': 6,

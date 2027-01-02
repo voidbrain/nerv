@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-185-T59",
+  "parent": "F-185",
+  "title": "A queue that stands for an hour with nothing to end it turns the dispatcher red",
+  "goal": "The role that must keep the queues moving is not green while one stands",
+  "status": "planned",
+  "acceptance": [
+    "A queue with work that stands for an hour with no cause that ends by itself is red on the dispatcher (F-256-T51)",
+    "Failing test first, committed first, in test/role-purpose.test.ts: a queue with work that stood 61 minutes with such a cause is red; one whose cause ends by itself is not"
+  ],
+  "dependsOn": [
+    "F-185-T57",
+    "F-256-T51"
+  ],
+  "resources": [
+    "src/role-purpose.ts",
+    "test/role-purpose.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Split 2026-12-30 from F-185-T51 (5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.75
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

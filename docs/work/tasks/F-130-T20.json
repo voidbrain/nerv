@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Swap the workspace sortable list for bricks bx-sortable-list",
   "goal": "nerv-panel, nerv-combobox and nerv-sortable-list render through bx-card, bx-combobox and bx-sortable-list from @voidbrain/bricks, and the local copies are removed (the work graph moved to F-130-T21 on 2026-12-03)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each swap maps the workspace tokens onto the bricks component tokens so Simple and Eva look as before, or the owner accepts the visible change",
     "web/src/ui.ts (Panel), combobox.ts, sortable-list.ts and sortable-list-layout.ts and their tests are removed with no dead code",
@@ -16,7 +16,8 @@
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner accepts the Order tab and Arrange lists in Simple and Eva.",
     "2026-12-26, read on main: the step stays open. Left: Look at the Order tab and Arrange lists in Simple and Eva and accept how they look.",
     "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: the Arrange lists and the Order tab take the theme's colours in Simple and Eva; how they looked before was not built again to compare. Left, the owner: do you accept how these lists look? Pictures: docs/evaluations/2026-12-27-look-checks/README.md",
-    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: do you accept how the lists of Arrange and the Order tab look in these pictures? Yes or no."
+    "2026-12-30, read on main 2cc6feba9 by a reader who did not build it, kept implemented: everything else is proven. Left, for the owner: do you accept how the lists of Arrange and the Order tab look in these pictures? Yes or no.",
+    "2026-12-30, closed: overtaken. Both places that use this list, the Order tab and the Arrange switch, are taken away by F-164-T45, so their look needs no yes. Built and tested; the pictures are in docs/evaluations/2026-12-27-look-checks/README.md"
   ],
   "dependsOn": [
     "F-130-T18",
@@ -48,13 +49,13 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-02 from F-130-T18: the bricks components differ in tokens and DOM from the local copies, so each needs a token map and a visual check. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 from F-130-T18: the bricks components differ in tokens and DOM from the local copies, so each needs a token map and a visual check. Not a measurement. No actual: closed on records, no job was timed.",
     "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "code",
@@ -81,6 +82,10 @@
     {
       "pr": 3096,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "closed"
     }
   ],
   "areas": [

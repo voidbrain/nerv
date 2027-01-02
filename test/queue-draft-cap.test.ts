@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { DRAFT_PR_CAP, nextInQueue, prWait, prWaitText } from '../src/queues.ts';
+import { prWaitText } from '../src/queue-page-words.ts';
+import { DRAFT_PR_CAP, nextInQueue, prWait } from '../src/queues.ts';
 import { QueueStore, batchPrWait, queueBatchText } from '../src/queue-store.ts';
 import { countOpenPrs } from '../src/open-prs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
@@ -78,6 +79,11 @@ test('F-185-T41: each wait says which cap holds, in the queue text and the page 
     rvPrWait: 'ready {repo} {n} {limit}',
     rvPrWaitUnknown: 'unknown {repo} {why}',
     rvPrWaitDrafts: 'drafts {repo} {n} {limit}',
+    rvPrOver: '',
+    rvPrOverAll: '',
+    rvPrWaitAll: '',
+    rvPrOverUnknown: '',
+    rvPrOverDrafts: '',
   };
   assert.equal(
     prWaitText({ repo: 'a', open: 5, limit: 20, drafts: 10, draftCap: 10 }, 'Alpha', words),

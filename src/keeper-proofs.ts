@@ -60,7 +60,7 @@ export class HourlyLook {
     const { id, name, minute } = this.own;
     const job = { kind: 'check', check: KEEPER_CHECK } as const;
     this.schedules.keepOwn(id, { name, job, when: { hourly: { minute } }, timeZone: this.timeZone() }, now);
-    const due = this.pending();
+    const { due } = this.schedules.begin(id);
     if (!due.length) return;
     let state: 'done' | 'failed' = 'done';
     try {

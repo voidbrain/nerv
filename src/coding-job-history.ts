@@ -620,7 +620,7 @@ export class CodingJobHistory {
 }
 
 /** What a receipt's state says of a run; an uncertain one, also once reconciled, was cut off. */
-function fromReceipt(state: string): {
+export function fromReceipt(state: string): {
   state: CodingJobSummary['state'];
   result: CodingRunResult;
   interrupted: 0 | 1;

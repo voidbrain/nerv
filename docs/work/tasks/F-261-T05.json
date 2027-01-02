@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-261-T05",
+  "parent": "F-261",
+  "title": "The state of the checks says the word once",
+  "goal": "A landing's checks read as one plain line, in English and Italian",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-30: the row named \"Checks\" holds the words \"checks running\", so it reads \"Checks checks running\", in Italian \"Controlli controlli in corso\"",
+    "The word is said once in that row, for each state of the checks, in English and Italian",
+    "Where the state stands alone, without that name before it (a train's cars, the Agenda), it still says that it is about checks",
+    "Failing test first, en and it: the row's whole text, name and state together, for each state"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/river-trains.ts",
+    "web/src/agenda-card.ts",
+    "web/src/i18n.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3118,
+      "note": "step planned"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

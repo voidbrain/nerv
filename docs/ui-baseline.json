@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1285,
+  "total": 1083,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -35,9 +35,8 @@
       "copy": 2
     },
     "web/src/areas-panel.ts": {
-      "button": 3,
       "copy": 8,
-      "look": 16,
+      "look": 3,
       "tokens": 1
     },
     "web/src/assign-menu.ts": {
@@ -64,7 +63,7 @@
     },
     "web/src/battery-cards.ts": {
       "article": 1,
-      "copy": 6,
+      "copy": 2,
       "form": 1,
       "img": 1,
       "input": 6,
@@ -129,32 +128,23 @@
     },
     "web/src/display-controls.ts": {
       "button": 1,
-      "copy": 9,
-      "look": 7,
-      "option": 6,
-      "select": 3
+      "copy": 2,
+      "look": 4
     },
     "web/src/eva-cages-panel.ts": {
       "look": 3
     },
     "web/src/eva-comms.css": {
       "look": 4,
-      "rule for a plain element": 4,
       "tokens": 3
     },
     "web/src/eva-dashboard.css": {
       "copy": 2,
       "look": 45,
-      "rule for a plain element": 7,
       "tokens": 28
     },
     "web/src/fastest-order-panel.ts": {
-      "button": 3,
-      "copy": 5,
-      "input": 1,
-      "look": 7,
-      "option": 3,
-      "select": 1,
+      "copy": 1,
       "tokens": 1
     },
     "web/src/file-view.ts": {
@@ -235,10 +225,7 @@
       "tokens": 2
     },
     "web/src/language-control.ts": {
-      "copy": 2,
-      "look": 3,
-      "option": 2,
-      "select": 1
+      "copy": 1
     },
     "web/src/lilith-panel.ts": {
       "copy": 4,
@@ -247,15 +234,13 @@
       "tokens": 1
     },
     "web/src/live-index-card.ts": {
-      "button": 7,
       "copy": 3,
       "look": 14,
       "tokens": 2
     },
     "web/src/live-index-search.ts": {
-      "button": 5,
       "copy": 2,
-      "look": 11,
+      "look": 4,
       "tokens": 2
     },
     "web/src/mock-compare.ts": {
@@ -275,6 +260,9 @@
       "article": 1,
       "copy": 3,
       "look": 10
+    },
+    "web/src/night-queue-form.ts": {
+      "copy": 5
     },
     "web/src/own-window-page.ts": {
       "copy": 3,
@@ -313,12 +301,8 @@
       "tokens": 1
     },
     "web/src/positions-arranger.ts": {
-      "button": 8,
       "copy": 4,
-      "input": 3,
-      "look": 9,
-      "option": 5,
-      "select": 3,
+      "look": 2,
       "tokens": 2
     },
     "web/src/pr-buttons.ts": {
@@ -328,11 +312,6 @@
       "copy": 1,
       "form": 1,
       "look": 2
-    },
-    "web/src/push-panel.ts": {
-      "button": 1,
-      "copy": 1,
-      "look": 4
     },
     "web/src/queue-form.ts": {
       "copy": 2,
@@ -368,7 +347,6 @@
       "tokens": 7
     },
     "web/src/run-block.ts": {
-      "button": 1,
       "copy": 1,
       "look": 2
     },
@@ -376,9 +354,8 @@
       "look": 2
     },
     "web/src/runway-panel.ts": {
-      "button": 1,
       "copy": 7,
-      "look": 7,
+      "look": 3,
       "tokens": 1
     },
     "web/src/selection-send.ts": {
@@ -394,7 +371,7 @@
     },
     "web/src/settings-panel.ts": {
       "button": 8,
-      "copy": 4,
+      "copy": 3,
       "form": 1,
       "input": 7,
       "look": 8,
@@ -437,8 +414,8 @@
     },
     "web/src/styles.css": {
       "copy": 1,
-      "look": 25,
-      "rule for a plain element": 25,
+      "look": 31,
+      "rule for a plain element": 23,
       "tokens": 118
     },
     "web/src/subscription-route.ts": {
@@ -447,9 +424,9 @@
     },
     "web/src/summary-panel.ts": {
       "article": 2,
-      "button": 24,
-      "copy": 10,
-      "look": 24,
+      "button": 2,
+      "copy": 9,
+      "look": 9,
       "nav": 1,
       "tokens": 3
     },
@@ -468,18 +445,11 @@
     "web/src/terminals-panel.ts": {
       "copy": 3
     },
-    "web/src/timeline-rows-pick.ts": {
-      "copy": 1
-    },
     "web/src/timeline-view.ts": {
-      "button": 6,
-      "copy": 5,
+      "copy": 6,
       "fieldset": 2,
-      "input": 8,
       "legend": 2,
-      "look": 9,
-      "option": 9,
-      "select": 8,
+      "look": 2,
       "tokens": 3
     },
     "web/src/tools-panel.ts": {
@@ -500,7 +470,7 @@
     "web/src/work-graph.ts": {
       "button": 32,
       "canvas": 1,
-      "copy": 10,
+      "copy": 9,
       "input": 2,
       "line": 1,
       "look": 107,

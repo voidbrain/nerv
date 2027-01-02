@@ -88,12 +88,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(steps, new RegExp(`alpha:F-001-T02 .*${w.notYet}`));
         assert.match(await evaluate(text('[data-testid="tl-pva-repo"]')), /alpha 2 1 1/);
         assert.match(await evaluate(text('[data-testid="tl-pva-goal"]')), new RegExp(w.outside));
-        assert.equal(await evaluate(`${q('[data-testid="tl-baseline"]')}.options.length`), 1);
+        assert.equal(await evaluate(`${q('[data-testid="tl-baseline"] select')}.options.length`), 1);
 
         // Save baseline keeps today's forecast: the newest one is chosen, its open steps not landed yet.
-        await evaluate(`${q('[data-testid="tl-save-baseline"]')}.click()`);
+        await evaluate(`${q('[data-testid="tl-save-baseline"] button')}.click()`);
         await until(`${text('[data-testid="tl-baseline-note"]')}.includes(${JSON.stringify(w.saved)})`, 10000);
-        await until(`${q('[data-testid="tl-baseline"]')}.options.length === 2`, 10000);
+        await until(`${q('[data-testid="tl-baseline"] select')}.options.length === 2`, 10000);
         assert.deepEqual(
           store
             .baselines()

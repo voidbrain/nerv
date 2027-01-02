@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-256-T66",
+  "parent": "F-256",
+  "title": "Look at the installed NERV: a comparison ordered in chat",
+  "goal": "What the tests say is seen in the running NERV",
+  "status": "planned",
+  "acceptance": [
+    "Live check, not for a queue's job, which cannot see the running NERV: the session that updates the installed NERV makes it after the update that holds F-256-T65; it needs the owner's chat only for the order",
+    "On the installed NERV: a comparison ordered in chat runs, is seen in the River, and its result is found"
+  ],
+  "dependsOn": [
+    "F-256-T65"
+  ],
+  "resources": [
+    "docs/work/tasks/F-256-T66.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "evaluation",
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Split 2026-12-30 from F-256-T52 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

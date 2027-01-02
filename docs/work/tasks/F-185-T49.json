@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-185-T49",
+  "parent": "F-185",
+  "title": "Queue cards: what the second reading of #3143 left to do",
+  "goal": "A held step says who holds it, and no repair starts without its evidence",
+  "status": "implemented",
+  "acceptance": [
+    "A closed step that somebody still holds (a claim, an open pull request) keeps saying so at every pass: finishedOnMain() in src/step-taken.ts keeps the answer together with its time, not only the time. Today the queue says \"Mark each done or skipped\" for ten minutes in between, and the keeper can take it for a stopped queue. Test: test/queue-long-batch.test.ts, committed failing first",
+    "A repair whose evidence is over 5,000 characters while a queue holds it is not started with an empty \"What was found\": onCard and repairText refuse it by name when the whole text is missing. Test: test/keeper-repair.test.ts, committed failing first",
+    "Only the changed repair that starts is marked as asked again, not every changed one: today the third one can stand until a skip or a restart. Test: test/queue-long-batch.test.ts, committed failing first",
+    "The new card says that the text changed when that is the reason, not \"These steps did not fit on the last card\". Test: test/queue-long-batch.test.ts, committed failing first",
+    "While a finished step is held beside other work, GitHub is not asked at every pass: a short pause between two reads. Test: test/queue-long-batch.test.ts, committed failing first",
+    "From the independent reading of #3143 (F-185-T48) on 2026-12-30; none of it marks a step wrongly. Starts once #3143 is in main",
+    "2026-12-30, built on branch coding/f-185-t49-c0824c4d (tests committed failing first: all five). The pause between two reads is 30 s (readHeld in src/step-taken.ts); a pass reads GitHub twice, once for main's word and once for who holds the step, so the test expects two reads over three passes, not one (corrected in the fix commit). A repair over the limit while held is named on the card and refused at its start by KeeperRepairs.note. The look at the installed NERV (validation) is still to be made by the owner."
+  ],
+  "resources": [
+    "src/step-taken.ts",
+    "src/queue-supervisor.ts",
+    "src/keeper-repair.ts",
+    "src/queue-card.ts",
+    "test/queue-long-batch.test.ts",
+    "test/keeper-repair.test.ts"
+  ],
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "On the installed NERV: a batch of repairs starts, and its card shows one line for each"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-30; the look at the installed NERV remains, the owner's. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": [
+    {
+      "pr": 3144,
+      "note": "recorded"
+    },
+    {
+      "pr": 3174,
+      "note": "opened by NERV from coding/f-185-t49-c0824c4d"
+    },
+    {
+      "pr": 3230,
+      "note": "opened by NERV from coding/f-185-t49-c748da0f"
+    }
+  ]
+}

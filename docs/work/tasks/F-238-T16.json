@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-238-T16",
+  "parent": "F-238",
+  "title": "Stack all also opens the batches planned later",
+  "goal": "The River never shows some batches open and others closed without a reason on the page",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-31: \"stack all should open later batches too\". Stack all opened only the cards of that moment, so a batch planned later stood closed among open ones with no word why",
+    "While Stack all is pressed every batch, lander and train is open, one drawn later too, kept on the device; pressed again, or a card folded by hand, it is off, and the other cards stay as they are",
+    "test/workshop-river-stack-all.browser.mjs, English and Italian. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/river-view.ts",
+    "web/src/river-kept.ts",
+    "test/workshop-river-stack-all.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3310,
+      "train": 3371,
+      "commit": "ef2296609e981e2ab388ff11044e6260a1326eb8"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-31. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3310,
+      "note": "Stack all also opens later batches"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

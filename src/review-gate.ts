@@ -2,21 +2,21 @@
  * F-241-T06, B-472-T01: the one rule that says whether a pull request may land. Every agent posts as the same GitHub
  * user, so a comment proves nothing: an approval counts only when NERV ran the review itself and recorded it
  * (src/pr-reviews.ts), or when the owner approved this very commit on NERV's card. A comment can only hold a PR back.
- * NERV's lander and tools/merge-when-green.mjs (`landing.mergeCheck`) both ask here, just before they merge. What cannot
- * be read may not land. Plain TypeScript.
+ * NERV's lander asks here before it starts and while it runs, and tools/merge-when-green.mjs just before each merge
+ * (`landing.mergeCheck` in .harness.json, F-191-T26). What cannot be read may not land. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage } from 'node:http';
 import { readConfig } from './config.ts';
 import { ghAsync } from './flaky-rerun.ts';
 import { waitsForOwner } from './owner-answer.ts';
-import { OWN_REVIEW } from './landing-prs.ts';
 import type { MayLand } from './may-land.ts';
 import { isOwnMachine } from './pr-wait.ts';
 import { reviewStand, type PrReviews, type ReviewRow } from './pr-reviews.ts';
-import { ghViewer, latestVerdict, outsideLander, readOpenPrList } from './queue-land.ts';
+import { ghViewer, outsideLander, readOpenPrList, verdicts } from './queue-land.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { onlyBaseMergedAfter, readReviewPr, ReviewReads } from './review-reads.ts';
+import { VerdictLook } from './verdict-look.ts';
 
 const at = (iso: string | null) => `${iso?.slice(0, 16).replace('T', ' ')} UTC`;
 
@@ -71,39 +71,38 @@ export class ReviewGate {
 
   /**
    * Whether the newest commit of a PR may land. A GitHub that does not answer throws: the caller then keeps it out.
-   * `alone`: a lander that starts by itself asks. It takes only what the owner's own user opened, and nothing of the
-   * harness, unless the owner approved that commit.
+   * `alone`: a lander that starts by itself asks. It takes only what the owner's own user opened, unless the owner
+   * approved that commit.
    */
   async mayLand(repo: string, n: number, alone = false): Promise<MayLand> {
-    if (alone && OWN_REVIEW.includes(repo)) return { verdict: 'NONE', head: null, why: `${repo} has its own review` };
     if (!this.deps.repos().includes(repo)) throw new Error(`${repo} is not one of codingRepos`);
     const pr = await readReviewPr(this.deps.gh, repo, n);
     const { head } = pr;
     const no = (why: string, verdict: MayLand['verdict'] = 'NONE'): MayLand => ({ verdict, head, why });
     if (pr.state !== 'OPEN') return no('it is no longer open');
     if (pr.fork) return no('it comes from another copy of the project: NERV reviews and lands only our own branches');
-    const said = latestVerdict(pr.comments, await this.deps.viewer());
-    const back = said?.verdict === 'CHANGES' ? said : null;
+    const refused = verdicts(pr.comments, await this.deps.viewer()).filter((v) => v.verdict === 'CHANGES');
     if (pr.reviewDecision === 'CHANGES_REQUESTED') return no('changes requested', 'CHANGES');
-    // Asked of this commit, of one after which only the base was merged in, or of none it names.
-    if (back && (!back.head || back.head === head || onlyBaseMergedAfter(pr, back.head)))
-      return no('changes requested', 'CHANGES');
     const kind = await this.reads.classOf(pr);
-    // Changes asked after the approval end it, whatever commit they name.
-    const later = (when: number) => back !== null && !(Date.parse(back.at ?? '') <= when);
+    // Changes asked after the approval end it, whatever commit they name. GitHub's times are whole seconds.
+    const later = (when: number) => refused.some((v) => !(Date.parse(v.at ?? '') + 1000 <= when));
     if (this.deps.ownerApproved(repo, n).some((o) => o.head === head && !later(o.at)))
       return { verdict: 'APPROVE', head, why: null };
+    const rows = this.deps
+      .reviews()
+      .of(repo, n)
+      .filter((r) => r.state !== 'gone');
+    const holds = kind === 'none' ? null : await this.reads.approval(pr, kind, rows);
+    // B-472: only a newer review of NERV or the owner's card ends changes asked of this commit, of one after which only
+    // the base was merged in, or of none it names; never a comment, nor a review asked for before them.
+    const ofThis = refused.some((v) => !v.head || v.head === head || onlyBaseMergedAfter(pr, v.head));
+    if (ofThis && (!holds || later(Date.parse(holds.asked)))) return no('changes requested', 'CHANGES');
     if (alone && `${pr.author}/` !== OWNER) return no(`not ours: ${pr.author || 'somebody else'} opened it`);
     // No model's approval, and no change of records alone, stands in for the owner's own answer: only his card on this
     // very commit, above.
     const owner = await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr));
     if (owner) return no(owner);
     if (kind === 'none') return { verdict: 'APPROVE', head, why: null };
-    const rows = this.deps
-      .reviews()
-      .of(repo, n)
-      .filter((r) => r.state !== 'gone');
-    const holds = await this.reads.approval(pr, kind, rows);
     if (holds)
       return later(Date.parse(holds.ended ?? ''))
         ? no('changes requested', 'CHANGES')
@@ -117,10 +116,20 @@ export class ReviewGate {
     );
   }
 
-  /** `refusal` of each, one after the other. */
-  async refusals(repo: string, prs: readonly Named[]): Promise<{ pr: number; why: string | null }[]> {
-    const said: { pr: number; why: string | null }[] = [];
-    for (const { pr, head } of prs) said.push({ pr, why: await this.refusal(repo, pr, head) });
+  /** B-653: what one run of a lander watches meanwhile, read whole only when something changed. */
+  watch(): (repo: string, pr: number) => Promise<MayLand> {
+    const look = new VerdictLook({
+      gh: this.deps.gh,
+      mayLand: (repo, pr) => this.mayLand(repo, pr),
+      reviews: (repo, pr) => this.deps.reviews().of(repo, pr),
+    });
+    return (repo, pr) => look.read(repo, pr);
+  }
+
+  /** Each with the commit that was judged, one after the other: a yes is for the commit that was asked. */
+  async refusals(repo: string, prs: readonly Named[]): Promise<Judged[]> {
+    const said: Judged[] = [];
+    for (const { pr, head } of prs) said.push({ pr, ...(await this.judge(repo, pr, head)) });
     return said;
   }
 
@@ -134,14 +143,19 @@ export class ReviewGate {
 
   /** The same for a lander that names the commit it would merge: null when it may, else the reason. */
   async refusal(repo: string, n: number, head: string): Promise<string | null> {
+    return (await this.judge(repo, n, head)).why;
+  }
+
+  private async judge(repo: string, n: number, head: string): Promise<Omit<Judged, 'pr'>> {
     let said: MayLand;
     try {
       said = await this.mayLand(repo, n);
     } catch {
-      return 'its review could not be read';
+      return { head, why: 'its review could not be read' };
     }
-    if (said.verdict !== 'APPROVE') return said.why ?? 'it has no approval';
-    return said.head === head ? null : `it has a new commit (${said.head?.slice(0, 8)})`;
+    const now = said.head ?? head;
+    if (said.verdict !== 'APPROVE') return { head: now, why: said.why ?? 'it has no approval' };
+    return { head: now, why: now === head ? null : `it has a new commit (${now.slice(0, 8)})` };
   }
 }
 
@@ -165,6 +179,8 @@ export const MERGE_CHECK_PATH = '/api/landing/may-merge';
 const OWNER = 'voidbrain/';
 
 type Named = { pr: number; head: string };
+/** `why`: null when the commit `head` may land. */
+type Judged = Named & { why: string | null };
 type Asked = { repo: string; prs: Named[] };
 function valid(b: Record<string, unknown>): b is Asked {
   const pr = (p: unknown) => {
@@ -185,7 +201,7 @@ function valid(b: Record<string, unknown>): b is Asked {
 }
 
 export interface MergeCheckApi {
-  mayMerge?(repo: string, prs: Named[]): Promise<{ pr: number; why: string | null }[]>;
+  mayMerge?(repo: string, prs: Named[]): Promise<Judged[]>;
 }
 
 /** What the serving process asks the process that holds the reviews. GitHub is read for each PR, so it may take long. */
@@ -193,11 +209,11 @@ export function mayMergeOf(service: {
   nervous: { call(method: 'landing.mayMerge', params: Asked, timeoutMs: number): Promise<unknown> };
 }) {
   return async (repo: string, prs: Named[]) =>
-    (await service.nervous.call('landing.mayMerge', { repo, prs }, 120_000)) as { pr: number; why: string | null }[];
+    (await service.nervous.call('landing.mayMerge', { repo, prs }, 120_000)) as Judged[];
 }
 
 /**
- * The answer to a lander: for each PR it named, `ok` or the reason. It holds no token, so only this machine itself may
+ * The answer to a lander: for each PR it named, the commit it judged, and `ok` or the reason. It holds no token, so only this machine itself may
  * ask, and all it learns is whether a PR may land.
  */
 export async function answerMergeCheck(
@@ -211,7 +227,7 @@ export async function answerMergeCheck(
     if (!valid(asked) || !store.mayMerge)
       return { status: 400, value: { error: 'Send { repo: "voidbrain/name", prs: [{ pr: number, head: commit }] }.' } };
     const answers = await store.mayMerge(asked.repo.slice(OWNER.length).toLowerCase(), asked.prs);
-    return { status: 200, value: { prs: answers.map(({ pr, why }) => ({ pr, ok: why === null, why })) } };
+    return { status: 200, value: { prs: answers.map(({ pr, head, why }) => ({ pr, head, ok: why === null, why })) } };
   } catch {
     return { status: 503, value: { error: 'NERV could not say what may merge.' } };
   }

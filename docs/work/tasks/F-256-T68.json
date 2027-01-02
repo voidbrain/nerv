@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-256-T68",
+  "parent": "F-256",
+  "title": "Once a day NERV compares the numbers it shows with their source",
+  "goal": "A wrong number is found by NERV and not by the owner",
+  "status": "implemented",
+  "acceptance": [
+    "Once a day NERV compares the numbers it shows with their source, read again in another way; a difference is a finding with both values",
+    "Failing test first, in test/number-check.test.ts: a shown number that differs from its source is a finding with both values; a source that does not answer is said, never equal",
+    "2026-12-31, a part is built and not landed, because no number is given to it, so it would compare nothing: the comparison and its daily round, src/number-check.ts and src/nightly-store.ts, on the branch coding/f-256-t68-c35b2b76 (#3241). Start by merging that branch, then give it its first number. The number of the Your turn tab against the index's own waiting_on_me was read on 2026-12-31 and does not serve as it is: waiting_on_me also lists steps whose notBefore is months away, which the tab rightly leaves out, so it would report a difference every day. To mend while connecting: a shown number that throws ends the comparison of those after it; its words are English only; it runs at each start of the service, so a restart says a finding again",
+    "2026-12-31, on coding/f-256-t68-ac8f901d, which replaces #3241: the first number is connected, the running jobs of the jobs list against the receipts of the jobs, and the three faults are mended. A difference goes to the inbox with both values, once a day while it lasts. Left for a person: only this one number is compared; whether that is enough to close the step, or which numbers come next"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/number-check.ts",
+    "src/nightly-store.ts",
+    "test/number-check.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3351,
+      "train": 3405,
+      "commit": "b8d56245e834d7c1249951388b304fd81b440c12"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "0 h left",
+    "basis": "Split 2026-12-30 from F-256-T53 (10 h) so that one queue job can finish it. 2026-12-31: the comparison is built and its first number connected. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0,
+    "baselineAgentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 3241,
+      "note": "opened by NERV from coding/f-256-t68-c35b2b76; not landed, its branch is kept"
+    },
+    {
+      "pr": 3351,
+      "note": "opened by NERV from coding/f-256-t68-ac8f901d"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

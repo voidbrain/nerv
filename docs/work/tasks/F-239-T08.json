@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "id": "F-239-T08",
+  "parent": "F-239",
+  "title": "Two steps of one record or area run at the same time when both name their files and share none",
+  "goal": "Two steps of one record or area run at the same time when both name their files and share none",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"yes, if they share no file.\" He was asked whether two steps of the same area may run together when they share no file; the steps of one record count the same, since they always share their area",
+    "A step names its files in `resources` of its task file. When both steps do, only a shared file makes one wait, with that file in the sentence; `folder/**` stands for every file in it. What the running job has really changed so far counts too",
+    "A step that names no file, or a running job with more changed files than NERV compares, waits as before: `same-record` or `same-area`. Files that are only added to block none. Two runs of one step never run together",
+    "The limits stay: three jobs in one project and five in all. A queue whose step waits takes its next step",
+    "Tests failing first, in their own commit: test/job-neighbours.test.ts (the rule) and test/jobs-per-repo.test.ts (real queues over a real Git repository)",
+    "Seen on the running NERV: two steps of one record work at the same time, or the queue names the file that both change",
+    "2026-12-30: built, tests first; what is left is the look at the running NERV once #3178 is installed there",
+    "2026-12-30, after an independent reading, failing tests first: a step that names only its record, AGENTS.md, generated views or files that are only added to names no file, and files that were not read hold the start; they are never taken as none",
+    "To look at when it is seen running: a `contract:` entry counts as a named file, so two steps of one record with different contracts and no file may run together; decide with a test whether they should",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it: two steps of one record ran at the same time in two queues, B-651-T01 in queue 2 beside B-651-T02 and then B-651-T04 in queue 3, from 00:23 to 00:39 UTC; five more such pairs since 2026-12-30 23:02 UTC. Not closed. Left: only the line above on `contract:` entries, decided with a test; today no test names one.",
+    "2026-12-31, read once more by a queue's job (#3215): the rule, its tests and the limits are on main. The look at the running NERV, which it still missed, was made the same day (the line above); the step stays planned for the test on `contract:` entries alone"
+  ],
+  "dependsOn": [
+    "F-239-T02"
+  ],
+  "resources": [
+    "src/job-rules.ts",
+    "src/job-neighbours.ts",
+    "src/queue-beside.ts",
+    "test/job-neighbours.test.ts",
+    "test/jobs-per-repo.test.ts",
+    "docs/decisions/lane-approval.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3178,
+      "train": 3189,
+      "commit": "04a9a4771db2019f6edb1258765bbad4cb4b0a19"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h left: the test that decides on contract entries",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.25,
+    "baselineAgentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 3178,
+      "note": "built"
+    },
+    {
+      "pr": 3215,
+      "note": "opened by NERV from coding/f-239-t08-702784eb"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
+    }
+  ]
+}

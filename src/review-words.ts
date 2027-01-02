@@ -5,7 +5,7 @@
  */
 import type { LanguageCode } from './config.ts';
 import { inItalian } from './notice-italian.ts';
-import { REVIEW_TRIES, reviewStand, type ReviewFinding, type ReviewRow } from './pr-reviews.ts';
+import { REVIEW_LARGE_TOKENS, REVIEW_TRIES, reviewStand, type ReviewFinding, type ReviewRow } from './pr-reviews.ts';
 
 type Tool = { buildComment(v: { verdict: string; head: string; kind: string; findings: string }): string };
 // A computed specifier: the tool is plain JavaScript beside the sources (and copied into the install folder).
@@ -69,11 +69,35 @@ export function manyNotice(what: 'late' | 'failed', rows: readonly ReviewRow[], 
   return `${rows.length} reviews ${what === 'late' ? 'have not begun yet' : 'failed'}: ${which}${why ? ` (the first: ${why})` : ''}. Until they are there, these changes do not land.`;
 }
 
-export function budgetNotice(tokens: number, budget: number, language: LanguageCode): string {
+const millions = (n: number) => (n / 1e6).toFixed(1);
+
+/** The day's tokens passed the plan; `big`: the reviews of that day that used more than 3 million each, named with their change. */
+export function budgetNotice(
+  tokens: number,
+  budget: number,
+  language: LanguageCode,
+  big: readonly ReviewRow[] = [],
+): string {
   const m = (n: number) => `${Math.round(n / 1e6)}`;
+  const named = big.map((r) => `${name(r)} (${millions(r.tokens)})`).join(', ');
   return language === 'it'
-    ? `Le revisioni delle ultime 24 ore hanno usato ${m(tokens)} dei ${m(budget)} milioni di token di un giorno: non bastano per un'altra. Le altre partono da sole quando saranno passate 24 ore dalle prime.`
-    : `The reviews of the last 24 hours used ${m(tokens)} of the ${m(budget)} million tokens of a day: too few are left for another. The others start by themselves once 24 hours have passed since the first ones.`;
+    ? `Le revisioni delle ultime 24 ore hanno usato ${m(tokens)} milioni di token, più dei ${m(budget)} previsti per un giorno.${named ? ` Oltre 3 milioni ciascuna: ${named}.` : ''} Continuano: NERV te lo dice una volta ogni 24 ore.`
+    : `The reviews of the last 24 hours used ${m(tokens)} million tokens, more than the ${m(budget)} million planned for a day.${named ? ` Over 3 million each: ${named}.` : ''} They go on: NERV tells you once in 24 hours.`;
+}
+
+/** F-192-T20: one review used more than 3 million tokens; told once, and it goes on. */
+export function largeNotice(row: ReviewRow, language: LanguageCode): string {
+  const [n, m] = [millions(row.tokens), REVIEW_LARGE_TOKENS / 1e6];
+  return language === 'it'
+    ? `La revisione di ${name(row)} ha usato ${n} milioni di token, più dei ${m} che dovrebbero bastare. Non si è fermata per questo.`
+    : `The review of ${name(row)} used ${n} million tokens, more than the ${m} million one should need. This did not stop it.`;
+}
+
+/** F-192-T21: the use of the subscription cannot be read, and reviews go on slower. */
+export function unreadNotice(language: LanguageCode): string {
+  return language === 'it'
+    ? "NERV non riesce a leggere l'uso dell'abbonamento Claude da più di 30 minuti: le revisioni vanno avanti più piano, una alla volta."
+    : 'NERV cannot read the use of the Claude subscription for over 30 minutes: reviews go on slower, one at a time.';
 }
 
 /** One review as `nerv review list` prints it. */
@@ -94,7 +118,13 @@ export function reviewLine(row: ReviewRow, now: Date): string {
     `${name(row)} ${row.head.slice(0, 8)}`,
     row.class,
     `${said}${tries}`,
-    ...(row.model ? [`${row.model}, ${row.tokens} tokens`] : []),
+    ...(row.model
+      ? [
+          row.tokens > REVIEW_LARGE_TOKENS
+            ? `${row.model}, ${millions(row.tokens)} million tokens, a large review`
+            : `${row.model}, ${row.tokens} tokens`,
+        ]
+      : []),
     ...(row.note ? [row.note] : []),
   ].join(' · ');
 }

@@ -1,5 +1,15 @@
-import { openedFor, spearedReply, type ChatOptions, type ChatStop, type LoopOptions } from './chat-options.ts';
-import { keptRoute, notLocalWhy, otherBaseWhy } from './chosen-route.ts';
+import { agentOf } from './agent-name.ts';
+import {
+  NotStarted,
+  notStartedText,
+  openedFor,
+  spearedReply,
+  type ChatNoteKind,
+  type ChatOptions,
+  type ChatStop,
+  type LoopOptions,
+} from './chat-options.ts';
+import { notLocalWhy, otherBaseWhy, PICTURE_MOVED } from './chosen-route.ts';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import {
   helpText,
@@ -12,9 +22,10 @@ import {
 } from './chat-command.ts';
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
 import { withContext, wordsIfLong } from './comms-view.ts';
+import { earlierTurns } from './conversation-reads.ts';
 import { ownerLanguage, readConfig, setNoticeLevel } from './config.ts';
 import { cutText } from './chat-secrets.ts';
-import { hides, type SortieEvent } from './events.ts';
+import { clarificationHistory } from './clarification-history.ts';
 import { ItemChat } from './item-chat.ts';
 import { CHAT_PAGE_FEATURE, type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { aloneLine, requestLanguage, type Step, type Turn } from './misato.ts';
@@ -28,40 +39,19 @@ import {
   printerControlWords,
   printerName,
   whichPrinterCommand,
+  type PrinterControl,
 } from './printer-control.ts';
 import { isPrinterStatusAsk } from './printer-status.ts';
+import { keptBy, withPictures, pictureTurn, type PictureTurnHost } from './picture-turn.ts';
 import type { PausedPrinter } from './store-sorties.ts';
-import type { PrinterControl } from './printer-control.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
 import { RpcFault } from './rpc.ts';
 import type { ChatReply, LogVerbosity } from './runtime-api.ts';
-import { askedWhy, explainRecord } from './why.ts';
+import { askedWhy, explainRecord, namedIn } from './why.ts';
 import type { StepTokens } from './run-trace.ts';
 
-export type ChatNoteKind =
-  | 'misato.request'
-  | 'misato.context.error'
-  | 'misato.step'
-  | 'misato.waiting'
-  | 'misato.consult'
-  | 'pilot.unmatched'
-  | 'skill.applied'
-  | 'skill.refused'
-  | 'kaji.forwarded'
-  | 'kaji.answered'
-  | 'misato.print-route';
-
-/** B-436-T10: the request ended before anything ran; the message is for the owner. */
-class NotStarted extends Error {}
-const notStartedText = (language: 'en' | 'it') =>
-  language === 'it'
-    ? 'NERV era troppo occupato e non ha iniziato questa richiesta. Non è stato fatto niente: inviala di nuovo.'
-    : 'NERV was too busy and did not start this request. Nothing was done: send it again.';
-
-export interface RuntimeChatHost {
-  readonly nervous: ProcessClient;
-  readonly home?: string;
+export interface RuntimeChatHost extends PictureTurnHost {
   readonly kaji: RegistryPort;
   readonly requestQueue: RequestQueue;
   readonly operatorDirectoryState: OperatorDirectory;
@@ -124,6 +114,17 @@ export class RuntimeChat {
   }
 
   chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
+    // F-256-T87: what an agent signed is a request like any other, and none of the owner's own words.
+    if (agentOf(conversation))
+      return this.queued(message, conversation, options, () =>
+        this.chatOnce(message, conversation, options?.about, options?.stop),
+      );
+    // F-142-T03: words that come with a picture are a question about it, never a command.
+    const picture = options?.picture;
+    if (picture)
+      return this.queued(message, conversation, options, () =>
+        pictureTurn(this.host, picture, message, conversation, options.stop),
+      );
     if (readCommand(message)) return this.chatOnce(message, conversation);
     // F-087-T16: only here, where the owner's own message comes in, and before any queue or model.
     const key = conversation ?? 'cli';
@@ -155,15 +156,26 @@ export class RuntimeChat {
       }
       return reply;
     }
+    return this.queued(message, conversation, options, () =>
+      this.chatOnce(message, conversation, options?.about, options?.stop),
+    );
+  }
+
+  private queued(
+    message: string,
+    conversation: string | undefined,
+    options: ChatOptions | undefined,
+    run: () => Promise<ChatReply>,
+  ): Promise<ChatReply> {
     const signal = options?.stop?.signal ?? options?.signal;
     return this.host.requestQueue.enqueue({
       ...(options?.requestId ? { id: options.requestId } : {}),
-      conversation: key,
+      conversation: conversation ?? 'cli',
       title: cutText(message, 500),
       ...(signal ? { signal } : {}),
       ...(options?.onQueued ? { onQueued: options.onQueued } : {}),
       ...(options?.onPositionChange ? { onPositionChange: options.onPositionChange } : {}),
-      run: () => this.chatOnce(message, conversation, options?.about, options?.stop),
+      run,
     });
   }
 
@@ -238,19 +250,15 @@ export class RuntimeChat {
     }
   }
 
-  private open(message: string): Promise<string> {
-    const call = this.host.nervous.call('sorties.open', { title: cutText(message, 500), source: 'misato' });
+  private open(message: string, from: string[] = [], conversation?: string): Promise<string> {
+    const agent = agentOf(conversation);
+    const ask = { title: cutText(message, 500), source: 'misato', from, ...(agent ? { agent } : {}) };
+    const call = this.host.nervous.call('sorties.open', ask);
     return this.first(message, call as Promise<string>, 'opens');
   }
 
-  /** `about` goes to Misato's planner with the words; every fixed phrase, the ledger's text and an answer are the words alone. */
-  private async answerOnce(
-    message: string,
-    conversation?: string,
-    about?: string,
-    stop?: ChatStop,
-  ): Promise<ChatReply> {
-    const spear = (params: { id: string; reason: string }) => this.host.nervous.call('sorties.spear', params);
+  /** What NERV itself answers to the owner's own words: his commands, a pack's phrases and an item he means. */
+  private async fixedReply(message: string, conversation?: string): Promise<ChatReply | undefined> {
     // The owner's "aspetta"/"wait" for an announced update is answered here; with nothing scheduled it is ordinary chat.
     const postponed = this.host.updatePostpone?.(message);
     if (postponed?.postponed && postponed.reply)
@@ -260,6 +268,7 @@ export class RuntimeChat {
       const it = requestLanguage(message, [], ownerLanguage(this.host.home)) === 'it';
       const lang: 'en' | 'it' = it ? 'it' : 'en';
       let reply: string;
+      let read: string[] = [];
       if (command.name === 'status') {
         let bases: StatusBase[] = await this.host.bases();
         if (!bases.length) {
@@ -320,6 +329,7 @@ export class RuntimeChat {
           const found = (await this.host.nervous.call('sorties.explain', { ref })) as Parameters<
             typeof explainRecord
           >[0];
+          read = namedIn(found);
           reply = explainRecord(
             found,
             ref,
@@ -366,6 +376,7 @@ export class RuntimeChat {
             sortieId: '',
             reply,
             confirmSpear: { sortieId: target.id, ref, goal: target.title },
+            about: [target.id],
             steps: [],
             waiting: [],
           };
@@ -376,10 +387,7 @@ export class RuntimeChat {
           const key = conversation ?? 'cli';
           this.logLevels.set(key, level);
           await this.host.nervous
-            .call('sorties.open', {
-              source: 'owner',
-              title: `Log verbosity set to ${level} (${key})`,
-            })
+            .call('sorties.open', { source: 'owner', title: `Log verbosity set to ${level} (${key})` })
             .then((id) =>
               this.host.nervous.call('sorties.finish', {
                 sortieId: id,
@@ -408,7 +416,7 @@ export class RuntimeChat {
           (command.name === 'unknown' ? (it ? 'Comando non supportato.\n' : 'Unknown command.\n') : '') +
           helpText(lang);
       }
-      return { command: true, sortieId: '', reply, steps: [], waiting: [] };
+      return { command: true, sortieId: '', reply, ...(read.length ? { about: read } : {}), steps: [], waiting: [] };
     }
     // F-083-T06 / F-083-T07: a cooking session answers from the saved recipe and manages session timers; with no session or no such recipe, it is chat.
     const packsConfig = this.host.home ? readConfig(this.host.home).packs : undefined;
@@ -434,6 +442,19 @@ export class RuntimeChat {
     // F-143-T03, F-143-T05: finds the item the owner means, and its web images when asked, with no model.
     const itemReply = await this.items.answer(message, conversation ?? 'cli');
     if (itemReply) return itemReply;
+    return undefined;
+  }
+
+  /** `about` goes to Misato's planner with the words; every fixed phrase, the ledger's text and an answer are the words alone. */
+  private async answerOnce(
+    message: string,
+    conversation?: string,
+    about?: string,
+    stop?: ChatStop,
+  ): Promise<ChatReply> {
+    const spear = (params: { id: string; reason: string }) => this.host.nervous.call('sorties.spear', params);
+    const fixedReply = agentOf(conversation) ? undefined : await this.fixedReply(message, conversation);
+    if (fixedReply) return fixedReply;
     const key = conversation ?? 'cli';
     const addressed =
       /^(?:tell|ask)\s+([A-Za-z0-9][A-Za-z0-9._-]{0,31})(?:\s+on\s+(another\s+base|[A-Za-z0-9][A-Za-z0-9._-]{0,39}))?\b/i.exec(
@@ -466,7 +487,7 @@ export class RuntimeChat {
     if (question && !question.forwarded) {
       // F-011-T20: the request keeps its route, so an answer sent as Local does not go to one that a cloud model plans.
       const kept = stop?.route === 'local' ? (await this.clarificationHistory(question.sortieId)).route : undefined;
-      if (kept && kept !== 'local') {
+      if (kept && kept !== 'local' && kept !== PICTURE_MOVED) {
         const error = notLocalWhy(requestLanguage(message, [question.text], ownerLanguage(this.host.home)));
         return { sortieId: question.sortieId, reply: error, error, steps: [], waiting: [] };
       }
@@ -515,26 +536,16 @@ export class RuntimeChat {
       return { command: true, sortieId: '', reply, steps: [], waiting: [] };
     }
     // Earlier exchanges of the same conversation (read before this request is recorded), so "yes" has its question.
-    // B-175-T09: surface and record a failed misato.context read so it cannot pass for an empty conversation.
-    let context: Turn[] = [];
-    let contextError: string | undefined;
-    let secretGone = false;
-    if (conversation) {
-      try {
-        const turns = (await this.host.nervous.call('misato.context', { conversation })) as (Turn & {
-          about?: string;
-          secretGone?: true;
-        })[];
-        secretGone = turns.some((t) => t.secretGone);
-        context = turns.map(({ about, secretGone: _, ...t }) => ({
-          ...t,
-          request: withContext(t.request, about ?? ''),
-        }));
-      } catch (err) {
-        contextError = cutText(err instanceof Error ? err.message : String(err), 500) || 'misato.context failed';
-        console.error(`misato.context failed for conversation ${conversation}: ${contextError}`);
-      }
-    }
+    const earlier = await earlierTurns(this.host.nervous, conversation);
+    const { error: contextError, secretGone } = earlier;
+    const { context, kept: pictures } = await withPictures(this.host, earlier.context, stop, conversation);
+    // B-004: "why S-1A2B …?" is answered from the ledger, never by the model (which has no tool to read it and guessed).
+    const ref = askedWhy(message);
+    const found = ref
+      ? ((await this.host.nervous.call('sorties.explain', { ref })) as Parameters<typeof explainRecord>[0])
+      : undefined;
+    // The record repeats what those requests keep here.
+    const recorded = found ? await keptBy(this.host.nervous, namedIn(found)) : undefined;
     let contextErrorNoted = false;
     const noteContextError = async (id: string) => {
       if (!contextError || !conversation || contextErrorNoted) return;
@@ -542,11 +553,18 @@ export class RuntimeChat {
       await this.note(id, 'misato.context.error', { conversation, error: contextError }).catch(() => {});
     };
     // F-051: a request going to the main base is a sortie here too: opened when it leaves, closed with the answer.
-    const kept = { ...(about ? { about } : {}), ...(stop?.route ? { route: stop.route } : {}) };
+    const kept = {
+      ...(about ? { about } : {}),
+      ...(stop?.route ? { route: stop.route } : {}),
+      ...pictures,
+      ...recorded,
+      ...(pictures && recorded ? { of: [...pictures.of, ...recorded.of] } : {}),
+    };
     const asked = { text: message, ...(conversation ? { conversation } : {}), ...kept };
     let forwarded: string | undefined;
     let forwardedAt = 0;
-    const dispatch = this.host.getDispatch();
+    // F-256-T87: the main base would read an agent's words as this base's owner's: they are answered here.
+    const dispatch = agentOf(conversation) ? undefined : this.host.getDispatch();
     // The page goes to the main base as its own field, with the page's own conversation. A base that does not take them
     // yet reads one text: the page goes in it, but never into a phrase that base answers word for word.
     const mainBase = dispatch ? await this.first(message, Promise.resolve(this.host.kaji.main?.())) : undefined;
@@ -564,7 +582,7 @@ export class RuntimeChat {
           asField || !conversation?.startsWith('dashboard:') ? conversation : undefined,
           async (base) => {
             forwardedAt = performance.now();
-            forwarded = question?.sortieId ?? (await this.open(message));
+            forwarded = question?.sortieId ?? (await this.open(message, kept.of, conversation));
             stop?.opened(forwarded);
             if (!question) await this.note(forwarded, 'misato.request', asked);
             await noteContextError(forwarded);
@@ -622,15 +640,12 @@ export class RuntimeChat {
       };
     // Not forwarded, or the main base dropped out: answered here, in the sortie already opened if there is one.
     const alone = await (forwarded ? this.alone() : this.first(message, this.alone()));
-    const sortieId = forwarded ?? (await this.open(message));
+    const sortieId = forwarded ?? (await this.open(message, kept.of, conversation));
     const stopped = await openedFor(stop, sortieId, spear);
     if (stopped) return stopped;
     if (!forwarded) await this.first(message, this.note(sortieId, 'misato.request', asked), sortieId);
     await noteContextError(sortieId);
-    // B-004: "why S-1A2B …?" is answered from the ledger, never by the model (which has no tool to read it and guessed).
-    const ref = askedWhy(message);
-    if (ref) {
-      const found = (await this.host.nervous.call('sorties.explain', { ref })) as Parameters<typeof explainRecord>[0];
+    if (ref && found) {
       const language = requestLanguage(
         message,
         context.map((t) => t.request),
@@ -648,6 +663,7 @@ export class RuntimeChat {
       ...(secretGone ? { secretGone } : {}),
       ...alone,
       ...(stop ? { stop } : {}),
+      ...(pictures ? { route: 'local' } : {}),
     });
   }
 
@@ -662,49 +678,8 @@ export class RuntimeChat {
     return { alone: name ? `${main} (${name})` : main };
   }
 
-  /**
-   * Restore through bounded event pages, keeping the original request and the latest clarification context: with its
-   * secrets, which only the nervous process's memory has, or `secretGone` when they are lost (B-598-T02).
-   */
-  async clarificationHistory(sortieId: string) {
-    const events: SortieEvent[] = [];
-    let after = 0;
-    for (;;) {
-      const page = (await this.host.nervous.call('misato.said', { sortieId, after })) as SortieEvent[];
-      if (!page.length) break;
-      events.push(...page);
-      after = page.at(-1)!.sequence;
-    }
-    const request = events.find((e) => e.kind === 'misato.request');
-    const original = request?.kind === 'misato.request' ? request.payload.text : '';
-    const about = request?.kind === 'misato.request' ? (request.payload.about ?? '') : '';
-    const context: Turn[] = [];
-    for (const e of events) {
-      if (e.kind === 'misato.asked')
-        context.push({ request: context.length ? context.at(-1)!.request : original, reply: e.payload.text });
-      if (e.kind === 'misato.answered') context.push({ request: e.payload.text });
-    }
-    // The current answer is the request, not an earlier exchange. Always retain the original intent.
-    context.pop();
-    const earlier = context.slice(-2);
-    if (earlier[0]?.request !== original) earlier.unshift({ request: original });
-    const advice = events.find((e) => e.kind === 'misato.consult');
-    const answer = events.filter((e) => e.kind === 'misato.answered').at(-1);
-    return {
-      answer: answer?.kind === 'misato.answered' ? answer.payload.text : undefined,
-      secretGone: events.some((e) => e.kind.startsWith('misato.') && e.kind !== 'misato.reply' && hides(e.payload)),
-      steps: events.flatMap((e) => (e.kind === 'misato.step' ? [e.payload.step] : [])),
-      context: earlier.map((t) => ({
-        request: (t.request === original ? withContext(original, about) : t.request).slice(0, 1000),
-        ...(t.reply ? { reply: t.reply.slice(0, 1000) } : {}),
-      })),
-      advice: advice?.kind === 'misato.consult' ? advice.payload.advice : undefined,
-      conversation: request?.kind === 'misato.request' ? request.payload.conversation : undefined,
-      original,
-      route: keptRoute(events),
-      /** All the owner wrote here before the current answer, whole and without the page: `context` holds less. */
-      said: [original, ...events.flatMap((e) => (e.kind === 'misato.answered' ? [e.payload.text] : [])).slice(0, -1)],
-    };
+  clarificationHistory(sortieId: string) {
+    return clarificationHistory(this.host, sortieId);
   }
 
   note(sortieId: string, kind: ChatNoteKind, payload: object) {

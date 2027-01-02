@@ -61,12 +61,29 @@ test(
       const script = (/run: \|\n((?: {10}.*\n)+)/.exec(job(name))?.[1] ?? '').replace(/^ {10}/gm, '');
       return spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, ...env } }).status;
     };
-    const reused = { PLAN: 'success', CHECKS: 'success', SHARDS: 'skipped', NODE_WORK: 'false' };
+    // The switches on GitHub are read on a pull request only; there they are never passed over (harness 18.3.0).
+    const push = { SWITCHES: 'skipped', PULL_REQUEST: 'false' };
+    const reused = { PLAN: 'success', CHECKS: 'success', SHARDS: 'skipped', NODE_WORK: 'false', ...push };
     assert.equal(gate('validate', reused), 0);
     assert.notEqual(gate('validate', { ...reused, CHECKS: 'failure' }), 0);
-    const parts = { PLAN: 'success', PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped', PART_4: 'skipped' };
+    assert.equal(gate('validate', { ...reused, SWITCHES: 'success', PULL_REQUEST: 'true' }), 0);
+    for (const [SWITCHES, PULL_REQUEST] of [
+      ['skipped', 'true'],
+      ['skipped', ''],
+      ['failure', 'false'],
+      ['failure', 'true'],
+      ['cancelled', 'true'],
+      ['', 'false'],
+    ])
+      assert.notEqual(gate('validate', { ...reused, SWITCHES, PULL_REQUEST }), 0, `${SWITCHES} ${PULL_REQUEST}`);
+    // The parts are read from the job itself, so a new one is never left out of this test.
+    const names = [...job('browser-extended').matchAll(/^ {10}(PART_\d+): /gm)].map((m) => m[1] ?? '');
+    assert.ok(names.length >= 5);
+    /** @type {Record<string, string>} */
+    const parts = { PLAN: 'success', ...Object.fromEntries(names.map((n) => [n, 'skipped'])) };
     assert.equal(gate('browser-extended', { ...parts, FRONTEND: 'false' }), 0);
-    assert.notEqual(gate('browser-extended', { ...parts, PART_4: 'failure', FRONTEND: 'false' }), 0);
+    for (const n of names)
+      assert.notEqual(gate('browser-extended', { ...parts, [n]: 'failure', FRONTEND: 'false' }), 0, n);
     assert.notEqual(gate('browser-extended', { ...parts, FRONTEND: '' }), 0, 'a plan without an answer never passes');
     assert.equal(gate('windows', { PLAN: 'success', SHARDS: 'success', DOCS_ONLY: 'false', UNIT: 'false' }), 0);
     assert.match(job('full-suite'), /if: always\(\) && needs\.plan\.outputs\.full == 'true'\n/);

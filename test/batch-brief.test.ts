@@ -1,5 +1,6 @@
 // F-185-T09: each batch starts with an instructions step, one brief from one template, before its first step.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { batchBrief, jobBrief } from '../src/batch-brief.ts';
@@ -70,10 +71,9 @@ describe('F-185-T09 the batch brief', () => {
       /pull-requests\.md/,
       /docs\/agents\/<stack>\.md/,
       /docs\/work\/tasks\/<ID>\.json/,
-      /"Failing test first", makes two commits in this order: first a commit holding only the failing test/,
-      /Never one commit with test and source together/,
+      /"Failing test first", makes two commits: first only the failing test \(run it and see it fail\), then the fix, in the same step/,
+      /Never test and source in one commit/,
       /NERV sends back a "Failing test first" job whose commits do not/,
-      /The fix is part of the same step, never a later one/,
       /STYLE-GUIDE\.md/,
       /Bricks first/,
       /npm run check:fast/,
@@ -106,6 +106,14 @@ describe('F-185-T09 the batch brief', () => {
     verify.steps[0]!.brief = 'verify and close';
     assert.match(jobBrief(verify), /name that item in the step and in your note/);
     assert.match(batchBrief(verify), /name that item in the step and the report/);
+    // F-256-T57: check:rules refuses a step that says it is done and stays implemented, so the job closes what it verified.
+    assert.match(jobBrief(verify), /When every item is met on main, close the step: status "closed", 0 hours/);
+    assert.match(jobBrief(verify), /"No actual: <reason>"/);
+    assert.match(jobBrief(verify), /npm run work:close -- <record>/);
+    assert.match(jobBrief(verify), /what is left and who does it/);
+    // Without a note the PR of a job stays a draft that nobody reads.
+    assert.match(text, /npm run new -- note <RECORD> --text/);
+    assert.doesNotMatch(batchBrief(verify), /close the step: status/);
     assert.match(text, /coding\/<job>/);
     assert.match(text, /NERV pushes, opens the PR and adds its number/);
     for (const no of [/queue\/q2-b1/, /--pr/, /nerv queue 2/, /one per repository for the batch/, /closing sweep \(/])
@@ -116,7 +124,7 @@ describe('F-185-T09 the batch brief', () => {
       /AGENTS\.md/,
       /docs\/work\/tasks\/<ID>\.json/,
       /when it asks the owner a question with no recorded answer/,
-      /makes two commits in this order/,
+      /makes two commits: first only the failing test/,
       /STYLE-GUIDE\.md/,
       /npm run check:fast/,
       /git ls-tree -r --name-only/,
@@ -143,5 +151,32 @@ describe('F-185-T09 the batch brief', () => {
     q.sweep(1, 'done', '#8', at);
     q.report(1, REPORT, at);
     assert.match(batchBrief(q.current(1)!), /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
+  });
+});
+
+describe('what a job is told about its record (F-185-T62)', () => {
+  const text = jobBrief({ queue: 1, batch: 7, steps: [{ step: 'nerv:F-001-T01', status: 'open' }] } as never);
+  it('asks for 0 hours on a finished step, and for the note under the record, never the step', () => {
+    assert.match(text, /status "implemented", 0 agent hours/);
+    assert.doesNotMatch(text, /with the hours that remain/);
+    assert.match(text, /new -- note <RECORD>/);
+    assert.match(text, /a note under its record, not the step/);
+  });
+  // The night to 2026-12-31: five jobs put a good step aside because a reader has to approve it.
+  it('does not let a job put a step aside for a reader who comes later, or for a detail left open', () => {
+    assert.match(text, /No reason: a reader's approval \(it comes later\)/);
+    assert.match(text, /an open detail \(take the smallest, say so\)/);
+  });
+  it('asks that a part is used before it counts as built, and says what an unfinished step gets', () => {
+    assert.match(text, /A part lands with its first use/);
+    assert.match(text, /it stays "planned" with its remaining hours/);
+  });
+  it('the quick check a job runs also refuses a part nothing uses', () => {
+    const scripts = (
+      JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+        scripts: Record<string, string>;
+      }
+    ).scripts;
+    assert.match(scripts['check:fast']!, /npm run check:conventions( |$)/);
   });
 });

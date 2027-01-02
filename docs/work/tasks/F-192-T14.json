@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "F-192-T14",
+  "parent": "F-192",
+  "title": "Go on in a terminal: Claude starts from a short note that NERV writes",
+  "goal": "The owner changes from chat to terminal without telling it all again",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"can misato chat handle all the situation you have in terminal? (will be able to switch to terminal claude subscription passing context?) misato - terminal - claude subcscription - nerv context - claude context. how to handle?\"",
+    "After the clean-up: F-256-T14 is all green first",
+    "A button and a sentence in her chat. The note is made from NERV's data: what was asked, what is decided with links, what runs, what waits for the owner; at most one screen, never the talk. It is shown before the terminal opens",
+    "What must stay on this Mac is left out, and the note says how many things are and where they are read; failing test first with an invented secret, a private message and text of another base",
+    "The note of a paused session (F-272-T03) and the first line of a job's terminal (F-174-T89) are reused, not written a second time. The order is marked \"in a terminal\", so Misato and it never work on the same piece",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: the terminal opens inside the guard (docs/decisions/web-terminals.md, section 2), never as one without it. The note is marked as data with the source of each line, holds no command, and is never typed into the shell; a title that gives orders stays a title",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: a thing goes into the note only when NERV knows that it may leave this Mac; not known means it is left out and counted",
+    "Second reading, 2027-01-02 (F-192-T11): before the terminal opens, the owner reads that Claude in a terminal can read what their account can, private projects too, except NERV's own data; the conditions on what may be sent bind only Misato's chat"
+  ],
+  "dependsOn": [
+    "F-192-T12"
+  ],
+  "resources": [
+    "docs/decisions/misato-daily-work.md",
+    "src/session-pause.ts",
+    "src/terminal-first-line.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed, with the conditions of both security readings. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 3.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    },
+    {
+      "pr": 3436,
+      "note": "conditions of the security review"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

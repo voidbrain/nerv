@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-203-T08",
+  "parent": "F-203",
+  "title": "Split web/src/summary-panel.ts: the projects with their reviews and findings",
+  "goal": "The largest section stands apart",
+  "status": "planned",
+  "acceptance": [
+    "The projects' component, by the rules of F-203-T02: the same tests, unchanged, pass before and after; under 600 lines where a seam allows",
+    "Test: test/workshop-summary-findings.browser.mjs, test/workshop-summary-launch.browser.mjs and test/workshop-summary-result.browser.mjs, unchanged"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/summary-panel.ts",
+    "web/src/summary-projects.ts",
+    "docs/source-sizes.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.75 h agent",
+    "basis": "Split 2026-12-30 from F-203-T02 (5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.75
+  },
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

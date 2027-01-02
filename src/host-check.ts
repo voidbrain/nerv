@@ -26,6 +26,10 @@ export function servesHost(host: string | undefined, names: readonly string[]): 
   return names.some((n) => bare(n) === name);
 }
 
+/** Whether the page that asks is of the very address it asks, port included. */
+export const ownOrigin = (host: string | undefined, origin: string | undefined): boolean =>
+  !!host && (origin === `http://${host}` || origin === `https://${host}`);
+
 /** The host name of an http(s) address, or undefined. */
 const hostOf = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return undefined;

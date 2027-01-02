@@ -28,9 +28,7 @@
     "F-256-T18"
   ],
   "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
+    "docs/work/records/F-256.md"
   ],
   "category": "code",
   "effort": {

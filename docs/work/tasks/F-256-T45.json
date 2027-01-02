@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3123,
+      "train": 3133,
+      "commit": "8b8b2e727355502df45efd5e35d916f1d8a40dc2"
+    },
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3439,
+      "train": 3464,
+      "commit": "0e38badbd2b6b4926071908d87e5999082f3ac7e"
+    },
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3465,
+      "train": 3467,
+      "commit": "3706885bbde9d451225fc3ea64d2183e9c13d574"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T45",
+  "title": "A script finds the open steps that another may have overtaken, and remembers the pairs already judged",
+  "goal": "No old plan is overlooked when a newer one arrives",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"the 79 items pinned are all the 'clean the shit' steps? did they superseed some of the already planned? do we check this? who?\", and the same day: \"must check if closed / superated / superseed, not only the pinned ones.\" Nobody did: check:overlap reads only a step that is new or reworded, and nothing looks again when a step closes",
+    "Proposed, and decided when this step is built: the planner does it (src/planner.ts, src/planner-round.ts, src/keeper-roles.ts), not a new role. It already reads every plan each hour and says what comes next, and a plan that is overtaken is a wrong next step",
+    "It covers every open step of every project, not only the pins. A script finds the candidates each round, with no model: for each step closed or added since the last round, the nearest open steps of all projects (the comparison of tools/overlap.mjs, not a second one); each open step whose named files or merged pull requests say it may be built; and each pin of the coordinator's docs/solution-positions.json with nothing open. A pair already judged is not read again until one of the two changes",
+    "Failing tests first, with invented steps, in test/overtaken.test.ts: an overtaken one, one that only sounds alike, one across two projects, a dead pin, and a pair already judged",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T94",
+    "2026-12-31, from F-256-T51: what this script counts is the planner's figure, `overtakenInOrder` in src/role-purpose.ts, which says not read until then",
+    "2026-12-31, built: src/overtaken.ts finds the candidates and the planner's round counts them in its plan; the planner's figure is that count when it found some, and not read when it found none. Left: a round compares titles only and what changed since the round before it in the same run of NERV, so what it knew is gone at a restart, and a candidate is counted for one round. The pairs judged, the state of the last round, the files on main and the merged pull requests are to be kept and passed in; then none found is a figure too",
+    "2026-12-31, left, from a second reading of #3286: the planner's figure counts a pin whose step is implemented and only waits for its check as overtaken (`dead-pin` in src/overtaken.ts, which takes implemented as closed; the pins come unfiltered from src/planner-round.ts), while the Now lane leaves such a step out (`nowLane` in src/workshop-areas.ts). Count the kinds apart, and a pin that waits for its check not at all, before a page shows the figure",
+    "2027-01-01, mended, after NERV's review of #3308: a pin whose step is built and waits for its check is no dead pin. Kept by test/overtaken.test.ts. Counting the kinds apart is still to do before a page shows the figure.",
+    "Owner, 2027-01-01: \"will have a role to find these stale situations?\" Seen that day: F-185-T69, written on 2026-12-31, did not follow the decision of 2026-12-30 that Misato does the daily work, and a comparison of steps with steps cannot see that. So a decision is a candidate too: a page of docs/decisions or a line of docs/decisions/standing-decisions.md that is new or changed since the last round is paired with the open steps nearest to it, and a new or reworded step with the decisions nearest to it, also when the decision is the older one. Two more failing tests, with invented texts: a new decision beside an older step, and a new step beside an older decision"
+  ],
+  "dependsOn": [
+    "F-256-T17"
+  ],
+  "resources": [
+    "src/overtaken.ts",
+    "src/planner-round.ts",
+    "tools/overlap.mjs",
+    "test/overtaken.test.ts"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 3.5 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.75,
+    "baselineAgentHours": 3.5,
+    "estimateAgentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 3123,
+      "note": "step planned"
+    },
+    {
+      "pr": 3286,
+      "note": "opened by NERV from coding/f-256-t45-5dd9b44e"
+    },
+    {
+      "pr": 3439,
+      "note": "opened by NERV from coding/f-256-t45-6c1360f2"
+    },
+    {
+      "pr": 3465,
+      "note": "recorded"
+    }
+  ]
+}

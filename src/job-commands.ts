@@ -15,7 +15,7 @@ export const JOB_RULES =
   'procedure files the prompt names for your step, not a general list. For a source file over 400 lines run npm run code:map -- <path> and Read only the line ' +
   'ranges you need (offset and limit); Grep with files-only output first, then narrow. Search with the Grep and Glob ' +
   'tools only: grep, git grep, rg, find and node -e are refused. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
-  'git add and git commit -m "…" when the checks pass. A line about AUTO_MERGE.lock after a commit is harmless: the commit landed; check with git log -1. git commit --only <file> and git commit <file> are refused (the sandbox stops their next-index lock file): git add only those files, git restore --staged any other, then git commit -m "…" with no file. Never push and never open a pull request: NERV pushes the ' +
+  'git add and git commit -m "…" when the checks pass. A line about AUTO_MERGE.lock after a commit is harmless: the commit landed; check with git log -1. git commit --only <file> and git commit <file> are refused (the sandbox stops their next-index lock file): git add only those files, git restore --staged any other, then git commit -m "…" with no file. Where the repository has docs/agents/repairs.md, the message of your last commit gives the eight lines of docs/agents/repairs.md when the change repairs something (a finished step of a B- record always does), else "No repair: <what it is>": the pull request is refused without them. Never push and never open a pull request: NERV pushes the ' +
   'branch and opens the PR after the owner approves. The worktree starts without node_modules: run npm ci --offline ' +
   '--ignore-scripts before the first npm test or npm run. Run npm run format before your first npm run ' +
   'check:fast. Bash runs one simple command at a time, no &&, ;, |, ' +
@@ -25,7 +25,8 @@ export const JOB_RULES =
   "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them. If the step needs an npm " +
   'package the repository does not have, or a newer version of one it has, do not edit package.json or the lockfile: stop and end your final reply ' +
   'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
-  '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
+  '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again. Where docs/agents/repairs.md exists, ' +
+  'the note of a repair answers its eight lines; for any other change the commit message says "No repair: <what it is>".';
 
 /** B-523-T01: what a job is told when NERV cannot put AGENTS.md in its prompt (agy always, B-493-T08). */
 export const READ_AGENTS_FIRST =

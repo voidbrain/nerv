@@ -1,6 +1,7 @@
 import { queueName } from '../../src/queue-runs.ts';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  BxButton,
   BxCard,
   BxCombobox,
   BxDisclosure,
@@ -112,6 +113,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
   host: { '[class.page]': 'page()' },
   imports: [
     NgTemplateOutlet,
+    BxButton,
     BxCombobox,
     RouterLink,
     BxCard,
@@ -166,7 +168,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
           @if (ready()) {
             {{ age() === null ? t().liNoSnapshot : t().liAge + ': ' + age() + ' ' + t().liMinutes }} ·
           }
-          <button type="button" (click)="refresh()">{{ t().refresh }}</button>
+          <bx-button class="nerv-act" size="sm" variant="secondary" (pressed)="refresh()">{{ t().refresh }}</bx-button>
           <span role="status">{{ again() ? t().wsRefreshAgain : '' }}</span>
         </span>
       }
@@ -177,9 +179,9 @@ const QUIET_COMMIT_MS = 15 * 60_000;
         <p class="warn stale" role="status" data-testid="li-stale">
           {{ staleLine() }}
           @if (canRegrant(s.reason)) {
-            <button type="button" class="wg-btn" data-testid="li-stale-grant-again" [disabled]="regranting()" (click)="grantAgain()">
+            <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-stale-grant-again" [disabled]="regranting()" (pressed)="grantAgain()">
               {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
-            </button>
+            </bx-button>
           }
         </p>
       }
@@ -214,19 +216,13 @@ const QUIET_COMMIT_MS = 15 * 60_000;
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ graphReason() }}</p>
-              <button type="button" class="wg-btn" data-testid="li-graph-retry" (click)="retryGraph()">
+              <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-graph-retry" (pressed)="retryGraph()">
                 {{ t().smTryAgain }}
-              </button>
+              </bx-button>
               @if (canRegrant(graphReason())) {
-                <button
-                  type="button"
-                  class="wg-btn"
-                  data-testid="li-grant-again"
-                  [disabled]="regranting()"
-                  (click)="grantAgain()"
-                >
+                <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-grant-again" [disabled]="regranting()" (pressed)="grantAgain()">
                   {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
-                </button>
+                </bx-button>
               }
             }
             @case ('not-set-up') {
@@ -283,23 +279,25 @@ const QUIET_COMMIT_MS = 15 * 60_000;
             <!-- The mock: the River has the panel's width; Steps in the head brings the side column back. -->
             @if (!riverShown()) {
             <div class="wg-side">
-              <button
-                type="button"
-                class="side-toggle"
+              <bx-button
+                class="nerv-act side-toggle"
+                size="sm"
+                variant="secondary"
                 data-testid="wg-side-toggle"
-                [attr.aria-expanded]="!sideFolded()"
-                [attr.aria-label]="sideFolded() ? t().liSideShow : t().liSideHide"
+                [expanded]="!sideFolded()"
+                [ariaLabel]="sideFolded() ? t().liSideShow : t().liSideHide"
                 [title]="sideFolded() ? t().liSideShow : t().liSideHide"
-                (click)="toggleSide()"
+                (pressed)="toggleSide()"
               >
                 <span aria-hidden="true">{{ sideFolded() ? '»' : '«' }}</span>
-              </button>
+              </bx-button>
               @if (!sideFolded()) {
               <nerv-areas-panel
                 [view]="shownAreasView()"
                 [here]="areaHereCounts()"
                 [repos]="gr.graph.repos"
                 [now]="now()"
+                [areas]="areaList()"
                 [selected]="pickedAreas()"
                 [colours]="areaColours()"
                 [done]="doneSteps()"
@@ -311,6 +309,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
               />
               <nerv-queues-panel
                 [nodes]="gr.graph.nodes"
+                [repos]="gr.graph.repos"
                 [queues]="stepQueue()"
                 [pick]="filterQueue()"
                 (pickChange)="filterQueue.set($event)"
@@ -410,9 +409,9 @@ const QUIET_COMMIT_MS = 15 * 60_000;
                   @for (r of unranked(); track r.ref) {
                     <li [attr.data-ref]="r.ref">
                       <span class="title">{{ refName(graphRepos(), r.ref) }} <span class="repo">· {{ r.steps }} · {{ r.hours }} h</span></span>
-                      <button type="button" class="rank" (click)="rank(r.ref)">
-                        {{ t().liOrderRankEnd }}<span class="sr-only"> · {{ r.ref }}</span>
-                      </button>
+                      <bx-button class="nerv-act rank" size="sm" variant="secondary" (pressed)="rank(r.ref)">
+                        {{ t().liOrderRankEnd }}<span class="sr-only"> · {{ refName(graphRepos(), r.ref) }}</span>
+                      </bx-button>
                     </li>
                   }
                 </ul>
@@ -469,15 +468,9 @@ const QUIET_COMMIT_MS = 15 * 60_000;
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ viewReason() }}</p>
               @if (canRegrant(viewReason())) {
-                <button
-                  type="button"
-                  class="wg-btn"
-                  data-testid="li-grant-again"
-                  [disabled]="regranting()"
-                  (click)="grantAgain()"
-                >
+                <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-grant-again" [disabled]="regranting()" (pressed)="grantAgain()">
                   {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
-                </button>
+                </bx-button>
               }
             }
             @case ('not-set-up') {
@@ -571,8 +564,6 @@ const QUIET_COMMIT_MS = 15 * 60_000;
     }
     .side-toggle {
       justify-self: start;
-      padding: 4px 10px;
-      cursor: pointer;
     }
     /* On a wide screen the side column stays in view as the page scrolls, and scrolls inside itself. */
     .wg-side {
@@ -1015,13 +1006,13 @@ export class LiveIndexCard implements OnInit {
     const v = this.graphView();
     return v?.state === 'ready' ? areaTokens(v.graph.nodes) : new Map<string, string>();
   });
-  /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first, with their project's mark. */
+  /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first. */
   protected readonly doneSteps = computed(() => {
     const v = this.graphView();
     if (v?.state !== 'ready') return [];
     const d = new Date();
     const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    return doneLane(v.graph.nodes, today).map((n) => ({ ...n, mark: repoMark(v.graph.repos, n.repo).mark }));
+    return doneLane(v.graph.nodes, today);
   });
   protected readonly now = computed(() => {
     const v = this.graphView();
@@ -1598,8 +1589,7 @@ export class LiveIndexCard implements OnInit {
           /* not read: no step shows a queue */
         });
       this.graphView.set(shown);
-      if (shown.state === 'ready' && !filters)
-        this.forecastStore.measure(shown.graph.nodes, open ? 'reading' : undefined);
+      if (shown.state === 'ready' && !filters) this.forecastStore.measure(shown.graph, open ? 'reading' : undefined);
       this.graphFilters = filters;
       this.graphProblem.set('');
       if (open) void this.readDone(filters, read, open);
@@ -1633,7 +1623,7 @@ export class LiveIndexCard implements OnInit {
       if (read !== this.graphRead || d.state !== 'ready') return;
       const graph = mergeWorkGraphParts([open.graph, d.graph]);
       this.graphView.set({ ...open, graph, part: 'all' });
-      if (!filters) this.forecastStore.measure(graph.nodes);
+      if (!filters) this.forecastStore.measure(graph);
       if (!this.filterTarget()) this.goals.set(graph.nodes.map((n) => ({ id: n.id, title: n.title })));
       ok = true;
     } catch {
@@ -1642,7 +1632,7 @@ export class LiveIndexCard implements OnInit {
       if (read === this.graphRead) {
         this.doneLoading.set(false);
         this.doneFailed.set(!ok);
-        if (!ok && !filters) this.forecastStore.measure(open.graph.nodes, 'failed');
+        if (!ok && !filters) this.forecastStore.measure(open.graph, 'failed');
       }
     }
   }

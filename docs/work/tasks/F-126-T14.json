@@ -9,7 +9,8 @@
     "Follow-up of F-126-T10, which grades the nerv-fixes cases by rubric on the returned code (no sandbox runner exists for a NERV-owned coding pack)",
     "The nerv-fixes cases run in a coding sandbox: the model's function replaces the broken one and the case's failing test must pass; a runner registered in evals/gauntlet/runners.json, tests with a fake model, nothing touches a real repository",
     "Tool use: each kind runs through native tool calls (read, edit, run tests) in a sandbox once gauntlet-protocol:B-009 makes the tool-use pack passable; until then the F-126-T11 night records tool use as not measured",
-    "Search before starting: the sandbox runner may belong in gauntlet-protocol (a Gauntlet record), not in NERV"
+    "Search before starting: the sandbox runner may belong in gauntlet-protocol (a Gauntlet record), not in NERV",
+    "2026-12-30 (F-256-T50): another piece of work used this ID on the branch eval/f-126-qwen38-nothink: the night of 2026-12-15 on qwen3.8 27B. Its results are now in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md; its rows of evals/gauntlet/ledger.json and its profile stay out, since the ledger moved on and the coding pack was not measured"
   ],
   "dependsOn": [
     "F-126-T10"

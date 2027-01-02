@@ -48,12 +48,14 @@ export function newerVersion(a: string, b: string): boolean {
   return p.pre.length > q.pre.length;
 }
 
-/** A file at the tip of a job's branch. */
-export async function branchFile(repoPath: string, branch: string, file: string): Promise<string> {
+/** A file at the tip of a job's branch, byte for byte. */
+export async function branchBytes(repoPath: string, branch: string, file: string): Promise<Buffer> {
   const args = [...GIT_GUARD, '-C', repoPath, 'cat-file', 'blob', `refs/heads/${branch}:${file}`];
   const env = besideJobsGitEnv(repoPath, process.env);
-  return (await run('git', args, { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 })).stdout;
+  return (await run('git', args, { encoding: 'buffer', env, maxBuffer: 64 * 1024 * 1024 })).stdout;
 }
+export const branchFile = async (...at: Parameters<typeof branchBytes>): Promise<string> =>
+  (await branchBytes(...at)).toString('utf8');
 
 /** package.json and package-lock.json at one commit; empty where the commit has none. */
 export type PackageFiles = Record<'package.json' | 'package-lock.json', string>;

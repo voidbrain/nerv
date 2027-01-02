@@ -15,32 +15,34 @@
     "rules-enforced"
   ],
   "id": "F-256-T22",
-  "title": "The researcher also looks with no project in mind: a find that fits none goes to the solution's ideas, as \"No project yet\"",
-  "goal": "A good idea without a project has a place and reaches the owner, and is not forced into the nearest project",
+  "title": "The researcher makes a round with no project in mind, and a find may fit none",
+  "goal": "A good idea without a project is not forced into the nearest one",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-30, on the researcher: \"would also find ideas without a task, like jf sebastian.. that is not per proj, correct?\" F-256-T16 built rounds for one project each; a find that fits none has nowhere to go",
     "One researcher for the whole solution. Beside the rounds per project there is one with no project in mind: what is new that fits the solution or the owner's interests as our records already state them (areas, ideas, decisions), and that no project covers. Its searches are written beforehand and public, as those of the projects (src/research-topics.ts)",
-    "A find names one project, several, or none. \"None\" goes to the solution's ideas, which the Coordinator holds already (docs/ideas/README.md there, one row an idea): no new kind of document. The live index shows it as \"No project yet\"",
-    "A find with no project never opens a repository or a step by itself: it is an idea for the owner through Misato, with why and the hours. On his yes it becomes a project or a record, and the keepers' check for a yes with no step behind it watches that it does",
+    "A find names one project, several, or none.",
     "Duplicates are looked for in all projects and in those ideas; the limits (tokens for a run, five finds) hold for the round as a whole",
-    "Failing test first: an invented find that fits no project lands in the solution's ideas, not in the nearest project and not nowhere"
+    "Failing test first, in test/research-round.test.ts: an invented find that fits no project keeps \"none\", and one that a project has already is dropped",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T93"
   ],
   "dependsOn": [
-    "F-256-T21"
+    "F-256-T16"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**"
+    "src/research-round.ts",
+    "src/research-topics.ts",
+    "test/research-round.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-30: the round and its outcome about 2 h, the row in the Coordinator and the live index about 2 h. Not a measurement.",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 4
+    "agentHours": 2,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2
   },
   "prs": [
     {

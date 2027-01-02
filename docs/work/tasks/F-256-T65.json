@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-256-T65",
+  "parent": "F-256",
+  "title": "The River shows what runs on the fly, and its result is kept and found",
+  "goal": "The owner sees such work, can stop it and finds what it said",
+  "status": "planned",
+  "acceptance": [
+    "It is shown in the River as its own line, \"On the fly\", with how long it runs and what it used, and can be stopped there.",
+    "The result is kept in NERV with its date, is found by search, and private ones stay out of Git; the one who asked is told once",
+    "Failing tests first, committed first: test/fly-results.test.ts, the result is found; test/river-on-the-fly.browser.mjs: Browser test in Italian and English at 1440 and 390 px, axe"
+  ],
+  "dependsOn": [
+    "F-256-T64"
+  ],
+  "resources": [
+    "src/fly-results.ts",
+    "web/src/river-on-the-fly.ts",
+    "web/src/river-view.ts",
+    "test/fly-results.test.ts",
+    "test/river-on-the-fly.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T52 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

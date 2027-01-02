@@ -4,12 +4,12 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { Switches } from './config-switches.ts';
-import { REPAIR_STEP, repairWait } from './at-work.ts';
+import { dependabotTook, REPAIR_STEP, repairWait } from './at-work.ts';
 import { repoJobs, type receiptJob } from './job-neighbours.ts';
 import { jobWait, type JobWait } from './job-rules.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { placesForJobs } from './places.ts';
-import { repairsOff } from './repair-day.ts';
+import { REPAIR_HELD, repairsOff } from './repair-day.ts';
 
 /** A coding job beside which a step would start. */
 export interface RunningBeside extends ReturnType<typeof receiptJob> {
@@ -19,6 +19,8 @@ export interface RunningBeside extends ReturnType<typeof receiptJob> {
 const jobsOf = (running: readonly RunningBeside[]) => running.map((r) => r.id).join();
 /** How long a file that a step shares with a running job holds it without asking again. */
 const HELD_FILES_MS = 5 * 60_000;
+/** What a start is told once the files of both steps are read: the queue takes its next step. */
+const HELD: ReadonlySet<string> = new Set(['file-overlap', 'same-record', 'same-area']);
 
 export class BesideJobs {
   private readonly deps: {
@@ -55,16 +57,29 @@ export class BesideJobs {
    */
   private readonly told = new Map<string, { wait: JobWait; jobs: string; pass: Date }>();
 
-  /** A running repair that the owner no longer wants: the repairs are off, or he paused its queue. */
+  /** A running repair that the owner no longer wants (the repairs are off, or its queue is paused), or that Dependabot has by now. */
   unwanted(step: string, paused: boolean): boolean {
-    return REPAIR_STEP.test(step) && (paused || repairsOff(this.deps.db, this.deps.limits?.() ?? {}));
+    const { db, limits } = this.deps;
+    return REPAIR_STEP.test(step) && (paused || repairsOff(db, limits?.() ?? {}) || dependabotTook(db, step) !== null);
+  }
+
+  /** B-651-T03: why the queue lets the repair `step` go, once Dependabot has it: the card for its package goes too. */
+  async taken(
+    step: string,
+    ended: object | null,
+    cancelCard?: (id: string) => Promise<unknown>,
+  ): Promise<string | null> {
+    const took = dependabotTook(this.deps.db, step);
+    if (took && ended && 'approval' in ended && typeof ended.approval === 'string')
+      await cancelCard?.(ended.approval).catch(() => console.error(`The package card of ${step} was not declined.`));
+    return took && `${REPAIR_HELD} ${took}`;
   }
 
   /** Keeps what a start of `step` was told in this pass; whether the queue's next step may start instead. */
   tell(step: string, repo: string, wait: JobWait, running: readonly RunningBeside[], pass: Date): boolean {
     const all = 'unread' in wait || 'many' in wait || wait.cause === 'git-settings';
     this.told.set(all ? repo : step, { wait, jobs: jobsOf(running), pass });
-    return all || wait.cause === 'file-overlap';
+    return all || HELD.has(wait.cause);
   }
 
   /** Why a step does not start beside the jobs of its repository. */
@@ -77,13 +92,14 @@ export class BesideJobs {
       limit: this.deps.jobsPerRepo(),
       addOnlyFiles: [],
       all: placesForJobs(this.deps.db),
+      later: true,
     });
     if (wait || !running.length) return wait;
     for (const key of [n.id, n.repo]) {
       const told = this.told.get(key);
       if (!told) continue;
       const age = now.getTime() - told.pass.getTime();
-      const keeps = told.pass === now || (told.wait.cause === 'file-overlap' && age >= 0 && age < HELD_FILES_MS);
+      const keeps = told.pass === now || (HELD.has(told.wait.cause) && age >= 0 && age < HELD_FILES_MS);
       if (keeps && told.jobs === jobsOf(running)) return told.wait;
       this.told.delete(key);
     }

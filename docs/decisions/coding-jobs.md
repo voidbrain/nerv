@@ -21,7 +21,7 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 |---|---|---|
 | Claude Code | `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --strict-mcp-config --disallowedTools EnterWorktree --tools <the step's tools> --max-budget-usd <limit> [--model M]` (B-375, B-385, B-614, F-258-T05) | each message as it comes, for the job's actions (F-216-T02), then the last one, the result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write -c sandbox_workspace_write.network_access=false [-m M] <prompt>` (the network setting: F-265-T10) | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
-| OpenCode | `opencode run --model ollama/<model> <prompt>` (started under the system's sandbox, which denies writes to the repository's `.git`: B-491-T02; OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
+| OpenCode | `opencode run --model ollama/<model> <prompt>` (started under the system's sandbox, which denies writes to the repository's `.git`, B-491-T02, and to NERV's data folder, B-651-T01; OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
 | Antigravity (F-232-T01; not started by any job before B-493-T07) | `agy -p <job rules + prompt> --output-format stream-json --disable-slash-commands --no-server --sandbox --mode accept-edits --settings <file tools in the workspace, the deny list, no allowed command> [--model M]`, after a sandbox self-check (B-493-T06, below); the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
 | claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, Bash by the job command list in the sandbox (B-375, below), any other call denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); no settings file, neither the owner's nor the repository's (B-385); model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
 
@@ -511,7 +511,7 @@ registry version or range (no URL, path, git, `npm:` alias or GitHub shorthand),
 as it landed on origin's default branch is its own registry tarball (the URL npm gives that name and version, so an
 approved name cannot lock another package's code) with a sha512 integrity and passes the gate itself
 (found by the design review: otherwise npm, outside the sandbox, would fetch any URL the job locked, a channel out of
-a no-network job). Then the branch's package.json and lockfile go into a fresh temporary folder (no `.npmrc` or
+a no-network job). Then the branch's package.json and lockfile go into a fresh private folder in NERV's data folder, where no job writes (B-651-T01; no `.npmrc` or
 `node_modules`); npm runs there with `--ignore-scripts` (and `npm_config_ignore_scripts`), empty user and global
 config (no owner token) and the registry named: `install <name>@<version> --package-lock-only --save-exact`. After
 it: package.json differs only by the named dependency at the exact version; every entry already locked, and the root
@@ -529,7 +529,7 @@ times per job.
 - Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.
 - Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables, and `NERV_JOB_RUN`, the run's random mark); NERV's own secrets and
   variables are not passed.
-- Limits per job: wall clock (default 30 min), the Claude dollar limit (`apiCredit.jobUsd`, 3 USD when none is set; B-582), and the per-model concurrency
+- Limits per job: wall clock (default 30 min), the Claude dollar limit (`claudeJobUsd`, 6 USD when none is set, on the subscription; `apiCredit.jobUsd` on paid API credit; B-582), and the per-model concurrency
   budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job
   keeps its work as a WIP commit on its branch (B-383); asking for changes continues on that branch.
 - A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop:
@@ -619,7 +619,11 @@ runs on the next start if its grant still holds, else its grant is revoked and t
 queue at once; Resume needs nothing more. A grant holds across a restart and an update, and ends only at the end time or
 step count the owner set, or at his next Save. A step runs on its queue's runner and model, whatever its task file says.
 A push that touches `.github/` or guard files, an opencode-local job and any push that does not match keep the owner's
-card. Nothing merges: the lander does, after CI and review.
+card; a new draft with files that the harness only lists needs none (owner, 2026-12-30, `src/draft-push.ts`), unless the push
+also changes a file that makes a program fetch or run something, in any folder: package files and lockfiles
+(`package.json`, `.npmrc`), settings that load code or plugins (`eslint.config.mjs`, `.prettierrc`), Git's own settings
+and hooks (`.gitattributes`, `.gitmodules`), and what an agent or an editor starts (`.claude/`, `.vscode/`,
+`tools/mcp-catalog.json`). Nothing merges: the lander does, after CI and review.
 
 ## Stage 2: the job view
 
@@ -712,6 +716,11 @@ on another machine) says itself what it does. NERV never looks for one.
 - **A wrapper** runs its agent through `node tools/outside-agent.mjs --name NAME --what WORDS [--step REPO:ID] -- COMMAND`:
   start, a beat every 10 minutes and the end follow by themselves, with the command's own exit code. A NERV that is missing,
   slow or refuses costs one line and never the work; after a beat that failed the end is still said.
+- **Its brief comes from the plan** (F-256-T85, `src/step-brief.ts`): `nerv agent brief --step REPO:ID` with a `--name` or
+  `--what` when wanted gives the step, its record, the decisions that name the record, and what was found before (the
+  step's history, the record's notes, audits and evaluations), from the project's main in the live index's clone. The same
+  call shows the agent on that step, as `start` does. Without a step of the plan, or on a closed one, there is no brief and no
+  agent shown.
 - `nerv agent list` says the last 24 hours.
 
 ## Out of scope
@@ -744,3 +753,5 @@ unkernel cannot reach; a phone scratch shell is not something the owner has aske
 it runs a command with `--no-net` and a mounted folder in a Linux of its own, whose loopback is its own, which is the
 isolation B-378 asks for (docs/design/B-378-T01.md, option B); npm and the test suites would run slowly on its
 interpreter. No code in NERV before the owner's OK.
+
+**Decided 2026-12-30: no.** The owner heard what it is and closed it. Nothing is adopted.

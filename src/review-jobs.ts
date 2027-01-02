@@ -10,20 +10,42 @@ import type { NoticeLevel } from './notice-level.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import {
   REVIEW_DAY_TOKENS,
+  REVIEW_LARGE_TOKENS,
   REVIEW_LIMIT_MS,
+  REVIEW_RANK,
   REVIEW_RUN_TOKENS,
+  REVIEW_TOTAL_TOKENS,
   reviewStand,
   type PrReviews,
+  type ReviewFinding,
   type ReviewRow,
   type ReviewVerdict,
 } from './pr-reviews.ts';
-import { OWN_REVIEW } from './landing-prs.ts';
 import { REVIEWS_AT_ONCE } from './at-work.ts';
 import { waitsForOwner } from './owner-answer.ts';
+import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
 import type { GhRun } from './released-prerequisites.ts';
-import { buildersOf, mergeBase, openReviewPrs, readerFor, ReviewReads, type ReviewPr } from './review-reads.ts';
-import { NoVerdict, type ReviewTask } from './review-run.ts';
-import { budgetNotice, failedNotice, keptNotice, lateNotice, manyNotice, verdictComment } from './review-words.ts';
+import {
+  buildersOf,
+  filesBetween,
+  mergeBase,
+  openReviewPrs,
+  readerFor,
+  ReviewReads,
+  type ReviewPr,
+} from './review-reads.ts';
+import { partsOf, readInParts, short } from './review-parts.ts';
+import { NOTHING_CHANGED, NoVerdict, type ReviewTask } from './review-run.ts';
+import {
+  budgetNotice,
+  largeNotice,
+  failedNotice,
+  keptNotice,
+  lateNotice,
+  manyNotice,
+  unreadNotice,
+  verdictComment,
+} from './review-words.ts';
 import { rounds } from './watch-rounds.ts';
 
 export const REVIEW_EVERY_MS = 5 * 60_000;
@@ -31,15 +53,14 @@ export const REVIEW_EVERY_MS = 5 * 60_000;
 const NO_CHECKS_MS = 15 * 60_000;
 
 const PAUSE_MS = 2 * 60_000;
-const OVER_BUDGET = "the tokens of the last 24 hours' reviews are used up";
+/** A subscription whose use cannot be read: no start for this long, then one reader at a time, this far apart. */
+const UNREAD_WAIT_MS = 30 * 60_000;
+const UNREAD_SLOW_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 /** How soon a reader at work ends once the owner switched the reviews off. */
 const OFF_EVERY_MS = 10_000;
 
 const OWNER = 'voidbrain';
-const JOB_BRANCH = /^coding\/([A-Za-z0-9._-]{1,80})$/;
-/** What src/job-pr.ts writes on a draft whose step's record does not fit: that one a person makes ready. */
-const MISFIT = "**The step's record does not fit this result**";
 
 export interface ReviewJobsDeps {
   reviews: PrReviews;
@@ -52,10 +73,12 @@ export interface ReviewJobsDeps {
   read(
     repoPath: string,
     task: ReviewTask,
-    o: { signal: AbortSignal; limitMs: number; tokens: number },
+    o: { signal: AbortSignal; limitMs: number; tokens: number; onUse?: (tokens: number) => void },
   ): Promise<ReviewVerdict & { usage: readonly AgentUsage[] }>;
   /** Why no reader may start now: the subscription's window is used up, say. Null: one may. */
   held(now: Date): string | null;
+  /** Whether the use of the subscription cannot be read now. Asked only when `held` has no reason. */
+  unreadable?(now: Date): boolean;
   /** Why NERV reviews nothing at all: the owner switched it off, or another base works. It ends the readers at work too. */
   off?(): string | null;
   offEveryMs?: number;
@@ -74,6 +97,8 @@ export interface ReviewJobsDeps {
   dayTokens?: number;
   /** The most one run may use. */
   runTokens?: number;
+  /** The most one review may use in all. */
+  totalTokens?: number;
 }
 
 /** Why a PR is not asked about yet; null when a reader may have it. */
@@ -82,7 +107,7 @@ export function notYet(pr: ReviewPr, now: Date): string | null {
   // What a bot opened never lands by itself: the owner decides on it, and his approval is the one it needs.
   if (pr.author !== OWNER) return 'not ours';
   if (pr.branch.startsWith('train/')) return 'a train: each of its pull requests has its own review';
-  if (pr.draft && (!JOB_BRANCH.test(pr.branch) || pr.body.includes(MISFIT))) return 'a draft its author still works on';
+  if (pr.draft && !JOB_BRANCH.test(pr.branch)) return 'a draft its author still works on';
   if (pr.conflict) return 'it conflicts with its base';
   if (pr.checks === 'failed') return 'a check is red';
   if (pr.checks === 'pending') return 'its checks still run';
@@ -104,6 +129,10 @@ export class ReviewJobs {
   private fills = 0;
   /** After a run with no verdict none starts for a while, longer each time: what broke it may break the next one too. */
   private pause = { until: 0, runs: 0 };
+  /** The tokens each reader at work used so far, by reader. */
+  private readonly soFar = new Map<string, number>();
+  /** Since when the use of the subscription cannot be read, whether the owner was told, and the last start in that state. */
+  private unread: { since: number; told: boolean; last: number } | null = null;
 
   constructor(deps: ReviewJobsDeps) {
     this.deps = deps;
@@ -128,10 +157,6 @@ export class ReviewJobs {
       const unread: string[] = [];
       const prs: string[] = [];
       for (const { id } of this.deps.repos()) {
-        if (OWN_REVIEW.includes(id)) {
-          this.giveUp(id, () => false);
-          continue;
-        }
         try {
           prs.push(...(await this.look(id)));
         } catch (e) {
@@ -238,7 +263,17 @@ export class ReviewJobs {
   private async ask(pr: ReviewPr): Promise<void> {
     const { reviews } = this.deps;
     const kind = await this.reads.classOf(pr);
-    if (this.stopped || kind === 'none') return;
+    if (this.stopped) return;
+    if (kind === 'none') {
+      // Nobody reads records alone: the draft of a job that changed no more is ready as it is.
+      const ready = pr.draft && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT);
+      if (!ready || (await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr)))) return;
+      // A job opens its draft as one: somebody who made it a draft again holds it.
+      const events = `repos/voidbrain/${pr.repo}/issues/${pr.pr}/events?per_page=100`;
+      const drafted = '.[] | select(.event == "convert_to_draft") | .id';
+      if (!(await this.deps.gh(['api', '--paginate', events, '--jq', drafted])).trim()) await this.mark(pr, false);
+      return;
+    }
     const rows = reviews.of(pr.repo, pr.pr);
     if (await this.reads.approval(pr, kind, rows)) return; // only its base was merged in since
     if (this.stopped) return;
@@ -252,9 +287,15 @@ export class ReviewJobs {
     // stays as it is: a lander may hold it.
     const before = rows.some((r) => r.state === 'approved');
     if (row.state === 'waiting' && before && job && !pr.draft && kind !== 'quick') {
-      await this.deps.gh(['pr', 'ready', String(pr.pr), '--undo', '--repo', `voidbrain/${pr.repo}`]);
-      pr.draft = true;
+      await this.mark(pr, true);
     }
+  }
+
+  private async mark(pr: ReviewPr, draft: boolean): Promise<void> {
+    if (this.stopped) return;
+    const undo = draft ? ['--undo'] : [];
+    await this.deps.gh(['pr', 'ready', String(pr.pr), ...undo, '--repo', `voidbrain/${pr.repo}`]);
+    pr.draft = draft;
   }
 
   /** Each verdict is written on its PR, once; those GitHub did not take are returned, and written at the next look. */
@@ -275,7 +316,7 @@ export class ReviewJobs {
   }
 
   private async showOne(row: ReviewRow): Promise<void> {
-    const { reviews, gh } = this.deps;
+    const { reviews } = this.deps;
     if (!row.posted) {
       await this.deps.comment(row.repo, row.pr, await verdictComment(row));
       if (this.stopped) return;
@@ -287,17 +328,16 @@ export class ReviewJobs {
     const approved = row.state === 'approved';
     const newest = pr && (pr.head === row.head || (approved && (await this.reads.approval(pr, row.class, [row]))));
     // An approval of a model never stands in for the owner's answer: the PR stays a draft, and each look asks again.
-    const owner = newest && approved ? await waitsForOwner(gh, pr, await this.reads.filesOf(pr)) : null;
+    const owner = newest && approved ? await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr)) : null;
     if (this.stopped) return;
     reviews.notes(row.id, owner);
     const wanted = owner !== null || (!approved && row.class !== 'quick');
     // Ready on an approval of its newest commit, a draft again when changes are asked. A PR that is not a job's is its
-    // author's to mark.
-    if (newest && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT) && pr.draft !== wanted) {
-      await gh(['pr', 'ready', String(row.pr), ...(wanted ? ['--undo'] : []), '--repo', `voidbrain/${row.repo}`]);
-      pr.draft = wanted;
-    }
-    if (!this.stopped && !owner) reviews.mark(row.id, 'shown', this.now());
+    // author's to mark. One whose step's record does not fit stays a draft until it does, or a repair takes its place.
+    const misfit = newest && JOB_BRANCH.test(pr.branch) && pr.body.includes(MISFIT);
+    if (newest && JOB_BRANCH.test(pr.branch) && !misfit && pr.draft !== wanted) await this.mark(pr, wanted);
+    // Until its text is corrected each look asks again.
+    if (!this.stopped && !owner && !(misfit && approved)) reviews.mark(row.id, 'shown', this.now());
   }
 
   /** The owner hears once of each review that is late or failed, and of many at once in one message. */
@@ -335,6 +375,7 @@ export class ReviewJobs {
   /** The riskiest changes first, then the one that waits the longest. */
   private async startWaiting(): Promise<void> {
     if (this.stopped) return;
+    this.tellDay();
     const { reviews } = this.deps;
     const order = { security: 0, design: 1, quick: 2 };
     const waiting = reviews
@@ -369,17 +410,44 @@ export class ReviewJobs {
 
   private held(): string | null {
     const now = this.now();
+    if (now.getTime() < this.pause.until) return 'the last review broke off; NERV waits a little';
+    return this.deps.held(now) ?? this.unreadable(now);
+  }
+
+  /** F-192-T21: with no reading of the subscription nothing starts for 30 minutes; then one at a time, slowly. */
+  private unreadable(now: Date): string | null {
+    let unreadable: boolean;
+    try {
+      unreadable = this.deps.unreadable?.(now) ?? false;
+    } catch {
+      unreadable = true; // what cannot be answered is a no
+    }
+    if (!unreadable) {
+      this.unread = null;
+      return null;
+    }
+    const at = now.getTime();
+    const state = (this.unread ??= { since: at, told: false, last: 0 });
+    if (at - state.since < UNREAD_WAIT_MS) return "the Claude subscription's use cannot be read; NERV waits a little";
+    if (!state.told) {
+      state.told = true;
+      this.deps.notify(unreadNotice(this.deps.language()), 'important');
+    }
+    return this.active.size || at - state.last < UNREAD_SLOW_MS
+      ? "the Claude subscription's use cannot be read; NERV goes on slowly"
+      : null;
+  }
+
+  /** F-192-T19: more tokens in 24 hours than planned for a day stop no review; the owner is told, once in 24 hours. */
+  private tellDay(): void {
+    const { reviews } = this.deps;
+    const now = this.now();
     const budget = this.deps.dayTokens ?? REVIEW_DAY_TOKENS;
-    const used = this.deps.reviews.tokensSince(new Date(now.getTime() - DAY_MS));
-    // The next one may use its whole share, and what runs may too.
-    if (used + this.share() <= budget)
-      return now.getTime() < this.pause.until ? 'the last review broke off; NERV waits a little' : this.deps.held(now);
-    // While others run, their real use may leave room yet.
-    if (this.active.size) return OVER_BUDGET;
-    if (now.getTime() - this.deps.reviews.toldBudget() < DAY_MS) return OVER_BUDGET;
-    this.deps.notify(budgetNotice(used, budget, this.deps.language()), 'important');
-    this.deps.reviews.tellsBudget(now);
-    return OVER_BUDGET;
+    // What ended counts as used, what runs as what it used so far.
+    const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS), this.soFar);
+    if (used <= budget || now.getTime() - reviews.toldBudget() < DAY_MS) return;
+    this.deps.notify(budgetNotice(used, budget, this.deps.language(), reviews.large(now)), 'important');
+    reviews.tellsBudget(now);
   }
 
   private share = () => this.deps.runTokens ?? REVIEW_RUN_TOKENS;
@@ -388,6 +456,7 @@ export class ReviewJobs {
     const { reviews } = this.deps;
     const reader = randomUUID();
     if (!reviews.begins(row.id, { reader, ...on }, this.now(), this.share())) return;
+    if (this.unread) this.unread.last = this.now().getTime();
     const stop = new AbortController();
     const done = this.run(row, reader, on.model, path, stop.signal)
       .catch((e: unknown) => {
@@ -405,6 +474,33 @@ export class ReviewJobs {
     this.offTimer ??= rounds('Reviews', () => this.endOff(), this.deps.offEveryMs ?? OFF_EVERY_MS).unref();
   }
 
+  /**
+   * F-192-T20: the reading of this PR before that was read whole, when its base did not move under it: the new reading
+   * starts from its head. `known`: what a later one that was not read whole found.
+   */
+  private async earlier(row: ReviewRow, from: string): Promise<Pick<ReviewTask, 'since' | 'known'>> {
+    const said = this.deps.reviews
+      .of(row.repo, row.pr)
+      .filter((r) => r.id < row.id && r.base === row.base && (r.state === 'approved' || r.state === 'changes'));
+    const before = said.filter((r) => !r.partly).at(-1);
+    const found = said
+      .filter((r) => r.partly && r.id > (before?.id ?? 0))
+      .flatMap((r) => r.findings.filter((f) => f.blocking));
+    const since = await this.wholeBefore(row, from, before);
+    return { ...(since ? { since } : {}), ...(found.length ? { known: found } : {}) };
+  }
+
+  private async wholeBefore(row: ReviewRow, from: string, before?: ReviewRow): Promise<ReviewTask['since']> {
+    // What a lighter class read is read again once the change is of a stricter one.
+    if (!before || REVIEW_RANK[before.class] < REVIEW_RANK[row.class]) return undefined;
+    try {
+      if ((await mergeBase(this.deps.gh, row.repo, row.base, before.head)) !== from) return undefined;
+    } catch {
+      return undefined; // what cannot be known is read whole
+    }
+    return { head: before.head, findings: before.findings };
+  }
+
   private async run(row: ReviewRow, reader: string, model: string, path: string, signal: AbortSignal): Promise<void> {
     const { reviews } = this.deps;
     const limitMs = this.deps.limitMs ?? REVIEW_LIMIT_MS;
@@ -412,25 +508,63 @@ export class ReviewJobs {
     let said = false;
     /** Why NERV reviews nothing any more, once it says so. */
     let off: string | null = null;
-    // A reader that ignores its limit too is given up here, so none holds a place for ever.
-    let timer: NodeJS.Timeout | undefined;
-    const limit = new Promise<never>((_, fail) => {
-      timer = setTimeout(() => fail(new NoVerdict('the reader did not end at its limit', null)), limitMs + 60_000);
-      timer.unref();
-    });
+    let found: readonly ReviewFinding[] = [];
     try {
       const from = await mergeBase(this.deps.gh, row.repo, row.base, row.head);
       if (signal.aborted) throw new NoVerdict('NERV stopped it', 0);
-      const title = this.prs.get(`${row.repo}#${row.pr}`)?.title ?? '';
-      const task: ReviewTask = { repo: row.repo, pr: row.pr, title, class: row.class, head: row.head, from, model };
-      const v = await Promise.race([this.deps.read(path, task, { signal, limitMs, tokens: this.share() }), limit]);
+      const pr = this.prs.get(`${row.repo}#${row.pr}`);
+      const base: ReviewTask = {
+        repo: row.repo,
+        pr: row.pr,
+        title: pr?.title ?? '',
+        class: row.class,
+        head: row.head,
+        from,
+        model,
+      };
+      const { since, known } = await this.earlier(row, from);
+      const read = async (again: ReviewTask['since'], asked = known) => {
+        const task = {
+          ...base,
+          ...(asked ? { known: asked } : {}),
+          ...(again ? { from: again.head, since: again } : {}),
+        };
+        // A second reading is only the difference; a first one of a large change is read in parts, unless its list of
+        // files is not whole: then one reader gets the whole diff, or gives no verdict.
+        // The files of a second reading are those changed since the first: when it passes its share they are split in halves.
+        const moved =
+          pr && again && (await filesBetween(this.deps.gh, row.repo, again.head, row.head).catch(() => null));
+        const files = pr && !again ? [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort() : [];
+        const parts = again ? null : partsOf(files);
+        return readInParts(this.deps.read, this.share(), path, task, moved || files, parts, {
+          signal,
+          limitMs,
+          total: { most: this.deps.totalTokens ?? REVIEW_TOTAL_TOKENS, used: reviews.usedSinceAsked(row.id) },
+          onUse: (tokens) => void this.soFar.set(reader, tokens),
+          before: reviews.of(row.repo, row.pr).find((r) => r.id === row.id)?.findings ?? [],
+          onFound: (now) => this.stopped || reviews.finds(row.id, reader, now),
+          onRead: () => this.stopped || reviews.reads(row.id, reader, this.now()),
+        });
+      };
+      // A commit that changes nothing since the first reading has no difference to read: the change is planned and read
+      // whole, in parts when it is large, and the reader is told what the first one asked for.
+      const v = await read(since)
+        .catch((e: unknown) => {
+          if (since && e instanceof NoVerdict && e.message === NOTHING_CHANGED)
+            return read(undefined, [...(known ?? []), ...since.findings.filter((f) => f.blocking)]);
+          throw e;
+        })
+        .catch((e: unknown) => {
+          if (e instanceof NoVerdict) found = e.found;
+          throw e;
+        });
       if (this.stopped) return;
       usage = v.usage;
       // Switched off, nothing is recorded or written, though it answered.
       off = this.off();
       if (off) throw new NoVerdict(off, v.tokens || null, usage);
       said = reviews.says(row.id, reader, v, this.now());
-      this.pause = { until: 0, runs: 0 };
+      if (!v.broken) this.pause = { until: 0, runs: 0 };
     } catch (e) {
       if (this.stopped) return; // the database may be closed; `recover` counts the try at the next start
       if (e instanceof NoVerdict) usage = e.usage;
@@ -442,20 +576,17 @@ export class ReviewJobs {
       // Another error than `NoVerdict` came before the reader began.
       const [tokens, last] = e instanceof NoVerdict ? [e.tokens, e.last] : [0, false];
       if (off) reviews.halted(row.id, reader, off, tokens, this.now());
-      else reviews.broke(row.id, reader, short(e), tokens, this.now(), last);
+      else reviews.broke(row.id, reader, short(e), tokens, this.now(), last, found);
     } finally {
-      clearTimeout(timer);
+      this.soFar.delete(reader);
     }
     const now = reviews.of(row.repo, row.pr).find((r) => r.id === row.id)!;
     await this.deps.spent?.(now, usage, said ? 'done' : 'failed');
     if (this.stopped) return;
+    // One that failed says so by itself.
+    if (now.state !== 'failed' && now.tokens > REVIEW_LARGE_TOKENS && reviews.tellsLarge(now.id))
+      this.deps.notify(largeNotice(now, this.deps.language()), 'important');
     if (said) await this.showOne(now);
     else if (now.state === 'failed') this.tell();
   }
-}
-
-/** The first line of what went wrong; gh's own words may hold a path, so only its kind is kept. */
-function short(e: unknown): string {
-  const words = e instanceof Error ? e.message : String(e);
-  return /^Command failed/.test(words) ? 'a command did not answer' : words.split('\n')[0]!.slice(0, 200);
 }

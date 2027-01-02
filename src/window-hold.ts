@@ -29,9 +29,13 @@ export interface WindowHold {
   read: string;
   /** B-439-T10: it is the account's only window, of 30 days, and not the five hours. */
   month?: true;
+  /** F-272-T11: it is the week's 90%. */
+  week?: true;
 }
 export type WindowUse =
-  { state: 'unread'; month?: undefined } | { state: 'free'; month?: true } | ({ state: 'held' } & WindowHold);
+  | { state: 'unread'; month?: undefined }
+  | { state: 'free'; month?: true; week?: true }
+  | ({ state: 'held' } & WindowHold);
 
 type Windowed = { windowMinutes: number | null };
 /** 28 to 31 days. */
@@ -49,15 +53,24 @@ export function holdingWindow<T extends Windowed & { bucket: string }>(windows: 
 }
 
 /** B-439-T10: the limit that holds, in words: "Claude’s 5-hour limit", "limite di 30 giorni di Codex". */
-export const limitLength = (use: { month?: true | undefined } | undefined, language: 'en' | 'it'): string =>
-  language === 'it' ? (use?.month ? '30 giorni' : '5 ore') : use?.month ? '30-day' : '5-hour';
-export const limitName = (
-  provider: Subscription,
-  use: { month?: true | undefined } | undefined,
-  language: 'en' | 'it',
-): string =>
+type LimitKind = { month?: true | undefined; week?: true | undefined };
+export const limitLength = (use: LimitKind | undefined, language: 'en' | 'it'): string =>
+  use?.week
+    ? language === 'it'
+      ? 'settimanale'
+      : 'weekly'
+    : language === 'it'
+      ? use?.month
+        ? '30 giorni'
+        : '5 ore'
+      : use?.month
+        ? '30-day'
+        : '5-hour';
+export const limitName = (provider: Subscription, use: LimitKind | undefined, language: 'en' | 'it'): string =>
   language === 'it'
-    ? `limite di ${limitLength(use, language)} di ${SUBSCRIPTION_NAME[provider]}`
+    ? use?.week
+      ? `limite settimanale di ${SUBSCRIPTION_NAME[provider]}`
+      : `limite di ${limitLength(use, language)} di ${SUBSCRIPTION_NAME[provider]}`
     : `${SUBSCRIPTION_NAME[provider]}’s ${limitLength(use, language)} limit`;
 
 /** A provider's window (`pick`) as last read; null: no reading, or one too old, from the future or without it. */
@@ -86,8 +99,40 @@ function lastWindow(
   };
 }
 
-/** The provider's window that holds its queues (`holdingWindow`) at `now` (ms). One that renewed after its last reading is free. */
+const WEEK_MINUTES = 10_080;
+/** F-272-T11: the week; Codex's own limit (`default:`) before another one in the same reading. */
+const weekWindow = (windows: AllowanceSnapshot['buckets']) => {
+  const own = windows.filter((w) => w.bucket.startsWith('default:'));
+  return (own.length ? own : windows).find((w) => w.windowMinutes === WEEK_MINUTES);
+};
+
+/** F-192-T21: the reading names the week and no other window, one without its share included: the week is all there is. */
+const weekAlone = (provider: string, snapshots: readonly AllowanceSnapshot[]): boolean => {
+  const last = snapshots.find((s) => s.provider === provider);
+  return !!last?.buckets.length && !last.unknown?.length && last.buckets.every((w) => w.windowMinutes === WEEK_MINUTES);
+};
+
+/**
+ * The provider's windows that hold its queues at `now` (ms): the five hours or the month (`holdingWindow`), and from
+ * F-272-T11 the week, at the same 90%. A window that renewed after its last reading is free. With both full the hold is
+ * the week's: it ends later, so one Go on anyway lifts both. An account whose reading names the week alone is read by it.
+ */
 export function windowUse(provider: Subscription, snapshots: readonly AllowanceSnapshot[], now: number): WindowUse {
+  const week = lastWindow(provider, weekWindow, snapshots, now);
+  if (week && !week.renewed && week.percent >= WINDOW_HOLD_PERCENT) {
+    const { renewed: _, month: __, ...hold } = week;
+    return { state: 'held', ...hold, week: true };
+  }
+  if (week && weekAlone(provider, snapshots)) return { state: 'free', week: true };
+  return shortWindowUse(provider, snapshots, now);
+}
+
+/** The five hours or the month alone: what holds the owner's own questions at 90% (`subscriptionHeld`), as the week does not. */
+export function shortWindowUse(
+  provider: Subscription,
+  snapshots: readonly AllowanceSnapshot[],
+  now: number,
+): WindowUse {
   const last = lastWindow(provider, holdingWindow, snapshots, now);
   if (!last) return { state: 'unread' };
   const { renewed, month, ...hold } = last;
@@ -149,9 +194,9 @@ export interface WeekNotice {
 }
 const WEEK_WORDS = {
   en: (name: string, percent: number, day: string) =>
-    `${name} has used ${percent}% of its weekly window. It renews on ${day}. At ${WINDOW_HOLD_PERCENT}% a coding session finishes its step, saves and asks you how to go on; the queues keep running.`,
+    `${name} has used ${percent}% of its weekly window. It renews on ${day}. At ${WINDOW_HOLD_PERCENT}% no queue starts a new job on it until it renews; a running job finishes. You can tell a queue to go on anyway.`,
   it: (name: string, percent: number, day: string) =>
-    `${name} ha usato il ${percent}% della finestra settimanale. Si rinnova ${day}. Al ${WINDOW_HOLD_PERCENT}% una sessione di programmazione finisce lo step, salva e ti chiede come proseguire; le code continuano.`,
+    `${name} ha usato il ${percent}% della finestra settimanale. Si rinnova ${day}. Al ${WINDOW_HOLD_PERCENT}% nessuna coda avvia un nuovo job finché non si rinnova; quello in corso finisce. Puoi dire a una coda di andare avanti comunque.`,
 };
 
 /** F-272-T05: the subscriptions whose week is at 80% or more at `now` (ms); a reading that is unknown, old or without a reset says nothing. */
@@ -262,8 +307,9 @@ export function parseGoOn(value: unknown): GoOn {
 export interface GoesOn {
   provider: Subscription;
   until: string;
-  /** B-439-T10: as in `WindowHold`. */
+  /** B-439-T10, F-272-T11: as in `WindowHold`. */
   month?: true;
+  week?: true;
 }
 
 /** The inbox's line on a press: until `at`, or taken back (null). */

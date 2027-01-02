@@ -17,32 +17,38 @@
   "id": "F-256-T37",
   "title": "The check of the roles' timers sees every kind, and a look that hangs is said",
   "goal": "A role that hangs or throws is noticed by code",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by a fresh reader of the joined roles, 2026-12-30: test/role-timers.test.ts does not see a setTimeout that calls a local function, nor setImmediate; rounds() of src/watch-rounds.ts skips without a word while the look before it is still busy",
     "The check refuses both in the files of the roles",
     "A look that takes longer than its limit is written in the log once, with its name, until it ends",
-    "Failing tests first: a planted source for each kind, and a look that never ends"
+    "Failing tests first: a planted source for each kind, and a look that never ends",
+    "2026-12-31, built on coding/f-256-t37-d48ff5eb, test first (it was not on main: PR #3114 only planned it): test/role-timers.test.ts refuses every timer in a role's file that is not a plain wait; the six it found in src/lander.ts, src/review-parts.ts, src/review-run.ts and src/update-availability.ts go through src/watch-rounds.ts, which writes \"<name> has not ended after 30 minutes.\" once for a look that hangs (the longest look, an app's update, may take over 20). Nothing is left to check."
   ],
   "dependsOn": [
     "F-256-T15"
   ],
   "resources": [
     "src/watch-rounds.ts",
-    "test/**"
+    "src/lander.ts",
+    "test/role-timers.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-30. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1
+    "estimate": "0 h left",
+    "basis": "Estimated 2026-12-30 at 1 h agent. Not a measurement. Built 2026-12-31. No actual: the job's time was not measured.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "prs": [
     {
       "pr": 3114,
       "note": "step planned"
+    },
+    {
+      "pr": 3282,
+      "note": "opened by NERV from coding/f-256-t37-d48ff5eb"
     }
   ]
 }

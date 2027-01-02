@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "F-256-T43",
+  "parent": "F-256",
+  "title": "Each rule and procedure page has the id of its role, and one without is refused",
+  "goal": "Every rule has somebody who answers for it",
+  "status": "implemented",
+  "acceptance": [
+    "The link is data in one place: docs/rules-enforced.json gives each rule and procedure the id of a role in src/keeper-roles.ts. Part is there already: `who` in words for those a person judges, which becomes the id; those with a check have none. A page takes the role of its instructions, and its own only where they differ",
+    "check:rules refuses a new rule or procedure without a role and an id that the table does not know, seen failing first; what is there today is given a role in the same change, so the check starts with nothing excused. The rule file and its check are the harness's: the change goes there first, then every project takes it",
+    "There already: `who` is held against the names a role judges (src/duty-problems.ts, `judges` in src/keeper-roles.ts). Left: the rules with a check, and the procedure pages. A job here writes the ids and NERV's own test, test/rules-roles.test.mjs; tools/check-rules.mjs is a copy and is changed in project-harness by a queue of that project",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T95"
+  ],
+  "dependsOn": [
+    "F-256-T15"
+  ],
+  "resources": [
+    "docs/rules-enforced.json",
+    "src/rules-map.ts",
+    "test/rules-roles.test.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3279,
+      "note": "opened by NERV from coding/f-256-t43-9a307aab"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

@@ -11,10 +11,13 @@
     "First ask whether a 🧱 Bricks part draws it (BxGantt counts in days; BxTimeline): if none fits, its own demand and step in Bricks come first; NERV builds no chart of its own",
     "At 390 px the lanes are a list with the same facts; a table for screen readers; keyboard only; no motion with prefers-reduced-motion",
     "Closed lanes of agents that ended leave after the chosen hours; more than 12 lanes scroll inside the panel, not the page",
-    "Browser tests committed failing first, in en and it, at 1440 and 390 px, light and dark, Eva and Simple, axe"
+    "Browser tests committed failing first, in en and it, at 1440 and 390 px, light and dark, Eva and Simple, axe",
+    "2026-12-30, the owner on the roles: \"will i see they while working? where, in river?\" After the picture of F-276-T05: the roles' runs are lanes of the same view, a role that works now says what and since when, and a bar opens the view of F-256-T96. The River writes \"working now\" and the role's name on the queue or the landing it acts on; it goes when the run ends, also after a crash. Failing browser tests first",
+    "2026-12-30: the drawing the owner looks at is docs/design/F-276/lanes.html"
   ],
   "dependsOn": [
-    "F-276-T02"
+    "F-276-T02",
+    "F-256-T96"
   ],
   "resources": [
     "web/src/agents-panel.ts",
@@ -28,6 +31,15 @@
     "regression-design"
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm run build",
@@ -39,10 +51,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "6 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed: the panel and the job views exist; new are the lanes and perhaps a Bricks part, which is not counted here. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 6
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed: the panel and the job views exist; new are the lanes and perhaps a Bricks part, which is not counted here. Not a measurement. 2026-12-30: 2 h more for the lanes of the roles and the words in the River.",
+    "reviewed": "2026-12-30",
+    "agentHours": 8
   },
   "category": "code",
   "areas": [
@@ -52,6 +64,10 @@
     {
       "pr": 2911,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ]
 }

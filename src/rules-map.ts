@@ -12,10 +12,12 @@ import { promisify } from 'node:util';
 import { enforced, type RuleAnswer } from '../tools/check-rules.mjs';
 import { procedureAnswers } from '../tools/procedures.mjs';
 import { gitCommandEnv } from './coding-job.ts';
+import type { KeeperProject } from './keeper.ts';
 import {
   BEHIND,
   type Behind,
   type BehindCounts,
+  type ProcedureCounts,
   type ProjectRules,
   type RuleLine,
   type RulesMapView,
@@ -76,7 +78,11 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
     throw new Error(`${path} on main is missing or is not JSON.`);
   };
   const shared = await json(SHARED);
-  await json(OWN); // missing or broken: said, not counted as no answers
+  // Missing or broken: said, not counted as no answers. `notRunning`: the harness answers with a check that does not run
+  // in this project yet, by the step that will run it; that is open, never checked.
+  const waits = ((await json(OWN))['notRunning'] ?? {}) as Record<string, string>;
+  const here = (id: string, a: RuleAnswer | undefined) =>
+    behindOf(Object.hasOwn(waits, id) ? { by: 'open', step: waits[id] } : a);
   const paths = (await git('ls-tree', '-r', '-z', '--name-only', commit)).split('\0');
   const stamp = paths.includes('.harness.json') ? await json('.harness.json') : {};
   const cfg = stamp['rules'] as { agents?: string; procedures?: string[] } | undefined;
@@ -93,7 +99,7 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
   // The pages the harness's tool reads, in a folder of their own: a bare clone has no files.
   const root = await mkdtemp(join(tmpdir(), 'nerv-rules-'));
   let list: ReturnType<typeof enforced>['list'];
-  let procedures: BehindCounts | null = null;
+  let procedures: ProcedureCounts | null = null;
   try {
     const wanted = paths.filter(
       (p) => pages.includes(p) || p === agents || p.startsWith('docs/agents/areas') || p === OWN || p === SHARED,
@@ -113,7 +119,12 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
         if (tool && paths.includes(tool) && (await show(tool)).includes(p)) continue;
         lasting.push(p);
       }
-      procedures = count(procedureAnswers(root, lasting).list.map((l) => behindOf(l.entry)));
+      // The folder here has the pages alone: whether a check's tool is in the project, its commit says.
+      const { list: said } = procedureAnswers(root, lasting, { has: (tool) => paths.includes(tool) });
+      // An answer whose tool is not there is no check; a step that `notRunning` names says more than that.
+      const away = said.filter((l) => l.away && !Object.hasOwn(waits, l.id));
+      procedures = count(said.filter((l) => !away.includes(l)).map((l) => here(l.id, l.entry)));
+      if (away.length) procedures.away = away.length;
     }
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -122,7 +133,7 @@ async function readProject(git: (...args: string[]) => Promise<string>, clone: s
   // A rule written in two pages is one rule, as the tool counts it.
   const rules = [...new Map([...list].reverse().map((r) => [r.id, r])).values()]
     .reverse()
-    .map(({ id, file, rule, entry }): RuleLine => ({ id, file, rule, ...behindOf(entry) }));
+    .map(({ id, file, rule, entry }): RuleLine => ({ id, file, rule, ...here(id, entry) }));
   return {
     commit,
     counts: count(rules),
@@ -168,15 +179,36 @@ export async function readRulesMap(from: {
   health: LiveIndexHealthView;
   known: readonly string[];
   clones: string | undefined;
+  /** The keepers' looks (F-256-T12); null: there are none, so no line is green; omitted: the findings are not asked for. */
+  keepers?: readonly KeeperProject[] | null;
 }): Promise<RulesMapView> {
-  const { health, known, clones } = from;
+  const { health, known, clones, keepers } = from;
   if (health.state !== 'ready') return health;
   const projects: ProjectRules[] = [];
+  const keeper = (repo: string): Pick<ProjectRules, 'keeper'> => {
+    if (keepers === undefined) return {};
+    const look = keepers?.find((k) => k.project === repo);
+    if (!look) return { keeper: null };
+    const findings = look.findings.map(({ what, since }) => ({ what, since }));
+    return { keeper: { findings, unread: look.unread.map((u) => u.kind) } };
+  };
   // One after another: each starts a few short git calls.
   for (const p of health.projects)
-    projects.push({ repo: p.repo, readAt: p.readAt ?? null, ci: ciOf(p), ...(await readClone(clones, p.repo)) });
+    projects.push({
+      repo: p.repo,
+      readAt: p.readAt ?? null,
+      ci: ciOf(p),
+      ...keeper(p.repo),
+      ...(await readClone(clones, p.repo)),
+    });
   for (const repo of known)
     if (!projects.some((p) => p.repo === repo))
-      projects.push({ repo, readAt: null, ci: null, unread: 'The live index does not know this project.' });
+      projects.push({
+        repo,
+        readAt: null,
+        ci: null,
+        ...keeper(repo),
+        unread: 'The live index does not know this project.',
+      });
   return { state: 'ready', projects };
 }

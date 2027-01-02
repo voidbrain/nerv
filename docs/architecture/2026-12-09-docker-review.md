@@ -44,4 +44,6 @@ Inspected: `src/service.ts`, `src/node-lifecycle-*.ts`, `src/install-move.ts`, `
 
 ## Owner decision
 
+**Answered** 2026-12-30 in chat, "groups 1 and 2 ok": alternative 1, the native services stay (F-177-T02).
+
 Retain the native services (alternative 1), or try a container on the Linux base (alternative 2)? Recommendation: 1. No implementation steps are recorded until the owner answers; a yes to 2 becomes NERV steps here and, for the live index, a record in the coordinator's own backlog.

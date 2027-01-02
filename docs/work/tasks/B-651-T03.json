@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-651-T03",
+  "parent": "B-651",
+  "title": "Failing test first: a keeper step on a package asks nothing while Dependabot has the pull request",
+  "goal": "One repair for one alert",
+  "status": "implemented",
+  "acceptance": [
+    "Seen on 2026-12-30: the keepers of six projects made a step for minimatch, each asked for its own approval of 11.0.25, while Dependabot had a green pull request to 11.0.31 in five of them",
+    "A keeper that finds an alert whose package has an open Dependabot pull request makes no step: it names that pull request, and one question to the owner lists them all",
+    "The version asked for is the newest one that repairs the alert and is old enough for the waiting rule",
+    "A step made before the pull request came is closed with that reason, and its jobs end",
+    "2026-12-31, implemented on branch coding/b-651-t03-4c736bcd, 0 h remain (src/package-version.ts, test/keeper-dependabot.test.ts). A pull request counts when it reaches the version that repairs the alert. A queued step is let go, its job stops and its package card is taken back. Assumptions: the version asked for stays in the same major line and is a week old (.github/dependabot.yml); with none that old it is the first that repairs the alert. Left to check: the test of the package card (test/ended-job.test.ts) needs git init, which the job's sandbox refuses, so CI must run it; check:fast was not run in the job",
+    "2027-01-01, 2027-01-01, continued from the stopped job's branch with main merged in. The test of the package card ran for the first time and passed once its expected wording named the package; letting the step go stands in src/queue-beside.ts. Tests: test/keeper-dependabot.test.ts, test/ended-job.test.ts, test/repair-stops.test.ts. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/keeper-evidence.ts",
+    "test/keeper-repair.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3393,
+      "train": 3402,
+      "commit": "d4a1a60c97849306018b91e8bb108bcf859034fc"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Left: CI",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3393,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

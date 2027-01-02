@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-192-T11",
+  "parent": "F-192",
+  "title": "Misato for the daily work: security review of the design",
+  "goal": "Misato for the daily work: security review of the design",
+  "status": "verified",
+  "acceptance": [
+    "A reviewer in a fresh context, not its author, reads docs/decisions/misato-daily-work.md: what may go to the subscription and what never does, one card for many jobs, a file of a project that tries to give orders, what a terminal may write back, and the rescue without NERV; verdict on the PR",
+    "Each finding is answered in the page before the building steps start",
+    "2027-01-02: a first reader (Claude Opus 5.6, the author's model in a fresh context, not its session) wrote findings, answers and verdict: safe to build only with conditions, each an acceptance line of F-192-T12 to T16. Planned until the verdict of a reader who wrote neither page nor answers stands on #3436 with nothing blocking; then this step is verified in a change of its own. The try of 2027-01-01, one coding job that wrote and judged all itself, did not count",
+    "2027-01-02, verified: the verdict of a reader who wrote neither page nor answers stands on #3436, with nothing blocking, and #3436 is merged"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/decisions/misato-daily-work.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 0
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    },
+    {
+      "pr": 3436,
+      "note": "opened by NERV from coding/f-192-t11-a4a92f61"
+    },
+    {
+      "pr": 3480,
+      "note": "verified"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

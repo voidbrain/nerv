@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-651-T09",
+  "parent": "B-651",
+  "title": "The River and the phone show an approval card in the same five lines",
+  "goal": "The River and the phone show an approval card in the same five lines",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"it does not say in which queue, it is a wall of text, dont see what asking and want to change\". That card had 5,247 characters: the whole text of a pull request, the queue only inside it",
+    "The River's card and the page on the phone read the same table; no text is written twice. Parts from Bricks. Failing tests first, in both themes, at 390 px and 1440 px"
+  ],
+  "dependsOn": [
+    "B-651-T07"
+  ],
+  "resources": [
+    "src/card-lines.ts",
+    "web/src/approvals.ts",
+    "test/approval-card.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -21,6 +21,7 @@ export { signedHeaders, verifySigned, Nonces } from './kaji-auth.ts';
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import { type BaseEntry, type SignedRecord } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
+import { NEVER_SENT } from './late-decision.ts';
 import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import { MainWatcher, type MainWatchOptions } from './main-watcher.ts';
 import { sanitizeHostUsage, type HostUsage } from './host-usage.ts';
@@ -1333,11 +1334,7 @@ export class KajiLink {
       const text = e instanceof Error ? e.message : 'error';
       // Never sent: the connection itself failed. Anything later (a reset, a timeout) may have reached Misato already.
       const code = (e as { cause?: { code?: string } }).cause?.code;
-      if (
-        code &&
-        ['ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'EADDRNOTAVAIL', 'UND_ERR_CONNECT_TIMEOUT'].includes(code)
-      )
-        return undefined;
+      if (code && NEVER_SENT.includes(code)) return undefined;
       // B-021: a 400/401/403/409 is checked before /kaji/chat runs anything there: a definite refusal, not an unknown outcome.
       if (/refused \((400|401|403|409)\)/.test(text))
         return {
@@ -1606,7 +1603,7 @@ export class KajiLink {
   /** Passes the owner's tap on a relayed card back to the base that owns the card; its outcome text comes back. */
   async decide(baseId: string, approvalId: string, decision: 'approve' | 'reject'): Promise<string> {
     const peer = (await this.bases()).find((b) => b.baseId === baseId && b.status === 'enrolled');
-    if (!peer) throw new Error(`${baseId} is not an enrolled base.`);
+    if (!peer) throw Object.assign(new Error('it is not an enrolled base.'), { code: 'EREFUSED', status: 404 });
     const answer = (await this.call(peer, 'POST', '/kaji/decide', { approvalId, decision }).catch((e: unknown) => {
       const refused = e as { status?: unknown };
       throw typeof refused.status === 'number' ? this.refusal(refused) : e;

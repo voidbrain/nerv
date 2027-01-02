@@ -63,7 +63,10 @@ else if (a[0] === 'api' && a[1] === 'graphql' && a.some((x) => x.includes('pullR
   out({ data: { repository: { issues: none, discussions: none, pullRequests: { nodes: [{ number: 100 + trains() }] } } } });
 } else if (a[0] === 'api' && a[1] === 'graphql')
   out({ data: { repository: { pullRequest: { isMergeQueueEnabled: false, isInMergeQueue: false } } } });
-else if (a[0] === 'api' && /\\/commits\\/\\w+$/.test(a[1])) {
+else if (a[0] === 'api' && a[1].includes('/contents/.harness.json')) {
+  process.stderr.write('gh: Not Found (HTTP 404)'); // Harness 18.2.0 asks for main's settings: none here
+  process.exit(1);
+} else if (a[0] === 'api' && /\\/commits\\/\\w+$/.test(a[1])) {
   const sha = a[1].split('/').pop();
   out({ sha, parents: [{ sha: 'f'.repeat(40) }], committer: { login: 'web-flow' } });
 } else if (a[0] === 'api') {
@@ -292,10 +295,10 @@ describe('F-191-T14 NERV lands a real train', () => {
       },
     );
 
-  // F-191-T24: the tool leaves its train on GitHub when it is stopped, and lands nothing beside it (exit 9), as after a
-  // restart of NERV. Nothing of the train merges; its other member waits until the branch is deleted (F-191-T26).
+  // F-191-T24, F-191-T26: NERV stops the tool, which closes the train it opened. Nothing of the train merges; its other
+  // member lands by itself.
   it(
-    'a CHANGES verdict while a train waits for its checks: the train never merges',
+    'a CHANGES verdict while a train waits for its checks: the train never merges, and the other PR lands',
     { skip, timeout: 120_000 },
     async () => {
       const st = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8'));
@@ -333,18 +336,19 @@ describe('F-191-T14 NERV lands a real train', () => {
         await new Promise((r) => setTimeout(r, 100));
       lander.stop();
       assert.match(log(), /create \d+ train\/25-26/);
-      assert.doesNotMatch(log(), /merge/);
+      // Requirement changed on purpose with Harness 18.2.0: before, the train stayed on GitHub, so the next run of the PR
+      // nobody objected to ended with exit 9 until the owner deleted a branch.
+      const train = /create (\d+) train/.exec(log())![1];
+      assert.match(log(), new RegExp(`^close ${train}$`, 'm'));
+      assert.deepEqual(log().match(/^merge \d+$/gm), ['merge 26']);
       assert.deepEqual(
         lander.rows().map((r) => [r.pr, r.state, r.exit_code]),
         [
           [25, 'not-ready', null],
-          [26, 'failed', 9],
+          [26, 'merged', 0],
         ],
       );
-      assert.ok(
-        notices.some((n) => /Delete that branch, then land #26 again/.test(n)),
-        notices.join('\n'),
-      );
+      assert.ok(!notices.some((n) => /Delete that branch/.test(n)), notices.join('\n'));
     },
   );
 });

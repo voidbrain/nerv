@@ -172,7 +172,8 @@ test('F-130-T03 join: the policy, schedule, devices and pairing APIs give the fo
       assert.ok(pairing.qr, 'the server sends QR rows the view can draw');
       assert.equal(pairing.hint, null);
     }
-    assert.deepEqual(await call('devices'), { devices: [] });
+    // F-130-T59: the signed-in browsers are listed beside the paired devices.
+    assert.deepEqual(await call('devices'), { devices: [], browsers: [] });
   } finally {
     await new Promise<void>((done) => server.close(() => done()));
     store.close();

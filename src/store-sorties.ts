@@ -1,5 +1,6 @@
 import { markKept } from './kept-requests.ts';
 import { keptOf } from './ledger-approvals.ts';
+import { keepWith, keptHere } from './kept-here.ts';
 import { leftPrint, printEnded, type DecideOptions } from './approved-print.ts';
 import { firstOf, oneLine } from './outside-text.ts';
 import { checkActionAgain, checkSendAgain, sendableAgain } from './sortie-retry.ts';
@@ -61,7 +62,7 @@ import {
   type RunOutcome,
   type Store,
 } from './store.ts';
-import { mayApproveQueue, mayAskQueue, QUEUE_CHANGE } from './queue-approval.ts';
+import { approveRefusal, askRefusal, mayApproveQueue, mayAskQueue, QUEUE_CHANGE } from './queue-approval.ts';
 import { asAsked } from './queue-ask.ts';
 import type { Watch } from './watch.ts';
 import type { WorkerJobs, WorkerLease } from './worker-jobs.ts';
@@ -192,7 +193,7 @@ function asProposed(tool: string, args: Record<string, unknown>): Record<string,
  * extracted from Store (F-095-T04).
  */
 /** F-226: the tools whose approval starts a coding job, held pending while NERV drains. */
-const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
+export const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
 
 /** B-542-T03: the caller is told that the action may have run, never why: the reason can hold private text. */
 const mayHaveRun = (tool: string) =>
@@ -294,13 +295,12 @@ export class StoreSorties {
           (b) => b.baseId.toLowerCase() === target.toLowerCase() || b.name.toLowerCase() === target.toLowerCase(),
         )
       : bases;
-    return {
-      health,
-      bases: filtered,
-      ...(target && !filtered.length ? { notFound: target } : {}),
-    };
+    return { health, bases: filtered, ...(target && !filtered.length ? { notFound: target } : {}) };
   }
 
+  keptHere(ids: string[], to?: 'telegram') {
+    return keptHere(this.host.db, ids, to);
+  }
   pendingApprovalIds(ids: string[]) {
     return this.host.ledger.pendingApprovalIds(ids);
   }
@@ -558,11 +558,7 @@ export class StoreSorties {
       )
       .get(id) as { id: string; tool: string; args: string; decision: string | null; expires: string };
     const names = actsAs({ tool: settingCard.tool, args: JSON.parse(settingCard.args) } as Proposal);
-    if (decision !== 'reject' && !mayApproveQueue(names, source))
-      throw this.refused(
-        'A queue is approved only on the page or the phone; here it can only be rejected.',
-        'Una coda si approva solo sulla pagina o sul telefono; qui si può solo rifiutare.',
-      );
+    if (decision !== 'reject' && !mayApproveQueue(names, source)) throw this.refused(...approveRefusal(names));
     if (
       decision === 'approve' &&
       !settingCard.decision &&
@@ -694,7 +690,7 @@ export class StoreSorties {
     )
       throw new RpcFault(REFUSED_BEFORE_GATE, 'NERV has no tool by that name: nothing was proposed.');
     if (!mayAskQueue(actsAs(proposal), !worker && proposal.tool !== 'kaji.run'))
-      throw new RpcFault(REFUSED_BEFORE_GATE, 'Only the owner sets a queue, on the page or the phone.');
+      throw new RpcFault(REFUSED_BEFORE_GATE, askRefusal(actsAs(proposal)));
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
     // A resume from the main base runs only on the approval of the card made there: never on a card of its own here.
     const onlyCovered = ownerWordsOnly(proposal);
@@ -896,10 +892,7 @@ export class StoreSorties {
             sortieId,
             {
               ...proposal,
-              args: {
-                text: cleanText,
-                ...(suggested && suggested !== cleanText ? { suggestedText: suggested } : {}),
-              },
+              args: { text: cleanText, ...(suggested && suggested !== cleanText ? { suggestedText: suggested } : {}) },
             },
             new Date(),
             approvalUntil,
@@ -1259,7 +1252,9 @@ export class StoreSorties {
           }
         }),
       });
-      raw = markKept(tool, raw, (id) => keptOf(this.host.db, id));
+      const read: string[] = [];
+      raw = markKept(tool, raw, (id) => keptOf(this.host.db, id, read));
+      keepWith(this.host.ledger, sortieId, read);
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
     }
@@ -1383,7 +1378,7 @@ export class StoreSorties {
       )
       .get(sortieId) as { kind: string; id: string; tool: string; args: string; source: string | null } | undefined;
     if (last?.kind !== 'action.failed') throw new Error('This sortie did not end on a failed action.');
-    checkActionAgain(last.source, !mayAskQueue(last.tool, true));
+    checkActionAgain(last.source, mayAskQueue(last.tool, true) ? null : askRefusal(last.tool));
     if (this.host.ledger.hidesSecret(last.id))
       throw new Error('This action held a secret, which NERV does not keep: ask for it again.');
     // The coordinator makes these calls itself: nothing would run after the new card's approval.
@@ -1422,6 +1417,7 @@ export class StoreSorties {
       const { title, trust, tool, attempt, repeat } = this.failedAction(sortieId)!;
       const id = this.host.ledger.openSortie(OWNER_SOURCE, title, trust);
       this.host.ledger.retried(id, { of: sortieId, attempt, repeat });
+      keepWith(this.host.ledger, id, [sortieId]);
       const known = repeat
         ? `NERV does not know whether ${tool} took effect the first time: check before you approve.`
         : `${tool} only reads, so the first try changed nothing.`;

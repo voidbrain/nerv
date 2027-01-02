@@ -1,4 +1,5 @@
 import { knownActionFailure } from './action-failure.ts';
+import { withdrawnText, type ApprovalEnd } from './approval-end.ts';
 import { dateTimeFormat } from './dates.ts';
 import { formatSortieTimings, type SortieTiming } from './timing.ts';
 /**
@@ -18,6 +19,8 @@ export interface WhyInput {
         decision: string | null;
         ran: 'done' | 'failed' | null;
         error?: string | undefined;
+        /** F-256-T76: how its approval ended; null while it has no end, or with the owner's own no. */
+        end?: ApprovalEnd | null;
       }
     | undefined;
 }
@@ -35,6 +38,10 @@ export function explainSortie(w: WhyInput): string {
     return w.replied ? 'Answered without taking any action.' : 'Closed without taking any action.';
   }
   const more = w.actions > 1 ? ` (${w.actions} actions)` : '';
+  if (l.decision === 'approve' && l.end?.end === 'withdrawn' && l.end.cause) {
+    const text = withdrawnText(l.end, 'en');
+    return stop(clip(`You approved ${l.tool}, but ${text[0]!.toLowerCase()}${text.slice(1)}`));
+  }
   if (l.ran === 'failed') {
     // B-424: a known failure in plain words; its raw text stays in the sortie's events.
     const known = l.error ? knownActionFailure(l.error) : null;
@@ -142,6 +149,8 @@ export interface WhyRecord {
     source: string | null;
     ran: 'done' | 'failed' | null;
     error?: string | undefined;
+    /** F-256-T76: how its approval ended, when it had one. */
+    end?: ApprovalEnd | null;
   }[];
 }
 const WORDS = {
@@ -163,6 +172,7 @@ const WORDS = {
     waiting: 'It is waiting for your decision.',
     ran: 'It ran.',
     failed: 'It failed',
+    unknown: 'It is not known how it ended',
     via: 'via',
     on: 'on',
     advice: 'Consultant',
@@ -197,6 +207,7 @@ const WORDS = {
     waiting: 'Aspetta la tua decisione.',
     ran: 'È stata eseguita.',
     failed: 'È fallita',
+    unknown: 'Non si sa come è finita',
     via: 'da',
     on: 'il',
     advice: 'Consulente',
@@ -231,12 +242,21 @@ const when = (iso: string, timeZone: string, lang: 'it' | 'en') => {
     return iso.slice(0, 16).replace('T', ' ');
   }
 };
+/** The sorties whose words an answer to "why S-1A2B" has. */
+export const namedIn = (found: Parameters<typeof explainRecord>[0]): string[] =>
+  found.found === 'one' ? [found.record.id] : found.found === 'many' ? (found.ids ?? []) : [];
+
 /** The answer, in the request's language: the sortie, then each action with its Pattern, every seat's vote and reason
  (shadow seats marked as not counted), the outcome, the owner's decision with when and where, and what ran. */
 export function explainRecord(
   found:
     | { found: 'none' }
-    | { found: 'many'; count?: number; candidates?: { shortId: string; title: string; status: string }[] }
+    | {
+        found: 'many';
+        count?: number;
+        ids?: string[];
+        candidates?: { shortId: string; title: string; status: string }[];
+      }
     | { found: 'one'; record: WhyRecord },
   ref: string,
   lang: 'it' | 'en',
@@ -276,7 +296,9 @@ export function explainRecord(
       );
     else if (a.outcome === 'approval' && !a.ran) lines.push(w.waiting);
     if (a.ran === 'done') lines.push(w.ran);
-    else if (a.ran === 'failed') lines.push(stop(clip(`${w.failed}: ${a.error ?? '—'}`)));
+    else if (a.decision === 'approve' && a.end?.end === 'withdrawn')
+      lines.push(stop(clip(withdrawnText(a.end, lang), 500)));
+    else if (a.ran === 'failed') lines.push(stop(clip(`${a.end?.unknown ? w.unknown : w.failed}: ${a.error ?? '—'}`)));
   }
   for (const t of r.remote ?? []) lines.push('', `Kaji: ${clip(t, 300)}`);
   if (r.timings?.length) lines.push('', `${w.timings}: ${formatSortieTimings(r.timings, lang)}.`);

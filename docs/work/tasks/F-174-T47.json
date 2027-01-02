@@ -12,7 +12,8 @@
     "Where the steps assume a registered repository is listed in docs/decisions/coding-context-and-windows.md section 4. A folder the owner opened counts there like one, for terminals, agent buttons, tree, editor, Git and compare (F-174-T32 and T33, not on main yet)",
     "Coding jobs, queues, landing and PR state still need a registered repository; the page says so instead of failing. Opening a project never registers it",
     "Only a Git folder under home that the owner picks; links are resolved first. Refused: NERV's data folder, ~/.nerv-app, the folders jobs may not read. NERV's registered primary checkouts stay read-only. A folder without Git opens read-only",
-    "A failing test first for a hostile folder: NERV's own Git calls there run no hook, file watcher, pager or external diff named in its settings"
+    "A failing test first for a hostile folder: NERV's own Git calls there run no hook, file watcher, pager or external diff named in its settings",
+    "2026-12-30, from F-174-T66: a folder picked once stays in the tree of the Files window as a place of its own until it is taken out (docs/decisions/coding-remote-hosts.md, section 1, approved by the owner)"
   ],
   "dependsOn": [
     "F-174-T02",
@@ -23,9 +24,15 @@
     "F-174-T16"
   ],
   "resources": [
-    "src/**",
-    "test/**",
-    "web/src/**"
+    "src/files.ts",
+    "src/files-route.ts",
+    "src/git-calls.ts",
+    "src/git-routes.ts",
+    "src/server-routes-coding.ts",
+    "web/src/files-window.ts",
+    "web/src/recent-folders.ts",
+    "test/files.test.ts",
+    "test/open-folder.test.ts"
   ],
   "capabilities": [
     "typescript",
@@ -42,7 +49,7 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-30",
     "agentHours": 3
   },
   "category": "code",
@@ -54,6 +61,10 @@
     {
       "pr": 2631,
       "note": "recorded"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
   "areas": [

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "Three verifying jobs on the installed NERV"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T57",
+  "title": "A job that verifies a step closes it, and its pull request ends by itself",
+  "goal": "No finished note waits as a draft and holds the queues",
+  "status": "implemented",
+  "acceptance": [
+    "Seen on 2026-12-30: six of the ten drafts of the harness, and most of those of NERV, were one-line notes of jobs that had verified a finished step. Each wrote \"Nothing is left to check.\" and left the step implemented; the shared rules refuse that since 18.3.0, and without a note in the record the draft is never made ready. Ten such drafts stopped two queues",
+    "The brief of a verifying job says: when every item is met on main, close the step, with 0 hours and why no real time is known, and close the record with its last step; otherwise say what is left and who does it",
+    "The brief of every job names the command for its note, so that NERV finds it",
+    "Test: test/batch-brief.test.ts",
+    "Left, seen on the installed NERV after its update: the next three verifying jobs end with a merged pull request and no hand of a person. A builder that writes \"Nothing is left to check.\" is still closed by NERV after the merge (src/sweep-pr.ts)",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built; no builder work waits on it, only a check by somebody else."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/batch-brief.ts",
+    "test/batch-brief.test.ts"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "The look after the update is left. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 3161,
+      "note": "built"
+    },
+    {
+      "pr": 3234,
+      "note": "opened by NERV from coding/f-256-t57-a8aa097f"
+    }
+  ]
+}

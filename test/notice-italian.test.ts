@@ -53,7 +53,7 @@ test('the notices of the reviews and of the lander are in the owner’s language
   const row = { repo: 'alpha', pr: 1, tries: 3, note: 'the reader was not done in 25 minutes' } as ReviewRow;
   for (const words of [lateNotice(row, 'it'), failedNotice(row, 'it'), manyNotice('late', [row], 'it')])
     assert.match(words, /il lettore non ha finito in 25 minuti/);
-  assert.match(budgetNotice(21e6, 25e6, 'it'), /ultime 24 ore hanno usato 21 dei 25 milioni/);
+  assert.match(budgetNotice(26e6, 25e6, 'it'), /ultime 24 ore hanno usato 26 milioni di token, più dei 25/);
   // One try is said as one.
   const once = { ...row, tries: 1 };
   assert.match(failedNotice(once, 'en'), /^The review of alpha#1 failed: the reader was not done/);
@@ -113,7 +113,15 @@ test('no reason of those parts is without its Italian', () => {
 test('no finding, question or reason of the project keepers is without its Italian', () => {
   const missing: string[] = [];
   let read = 0;
-  const sources = ['keeper', 'keeper-prs', 'keeper-readers', 'keeper-service', 'keeper-outcomes', 'landing-rounds'];
+  const sources = [
+    'keeper',
+    'keeper-prs',
+    'keeper-readers',
+    'keeper-service',
+    'keeper-outcomes',
+    'landing-rounds',
+    'late-looks',
+  ];
   const places: [RegExp, string[]][] = [
     [/\bwhat: (['"`])(.+?)\1,?$/gm, [...sources, 'step-actuals']],
     [/\bconst what = (['"`])(.+?)\1;$/gm, sources],

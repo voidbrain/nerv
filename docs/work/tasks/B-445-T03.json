@@ -4,9 +4,10 @@
   "parent": "B-445",
   "title": "Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep)",
   "goal": "Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A sweep that closes or archives records also runs node --test test/threat-map.test.mjs before its PR, because #1920 archived B-376 while the threat map still cited it and main was red for about 5 hours (fixed by #1926). docs/agents/parallel-work-queues.md is a harness file (.harness.json, copied from core), so it changes in the template first, then reconciles here; this project's tools/ or a project line may carry it meanwhile."
+    "A sweep that closes or archives records also runs node --test test/threat-map.test.mjs before its PR, because #1920 archived B-376 while the threat map still cited it and main was red for about 5 hours (fixed by #1926). docs/agents/parallel-work-queues.md is a harness file (.harness.json, copied from core), so it changes in the template first, then reconciles here; this project's tools/ or a project line may carry it meanwhile.",
+    "2027-01-01, a check does it in place of a line that a sweep has to remember: check:threats (tools/check-threat-map.mjs) refuses a threat map that cites a record which is gone, in CI on every pull request, before it lands. No change of the harness page. Test: test/threat-map.test.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,15 +26,19 @@
   "effort": {
     "size": "small",
     "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. 2027-01-01: done by the check that runs already. Left: CI",
     "reviewed": "2026-12-18",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
     {
       "pr": 1927,
       "note": "record"
+    },
+    {
+      "pr": 3250,
+      "note": "answered by the check; #2859 closed"
     }
   ],
   "areas": [

@@ -1219,8 +1219,7 @@ describe('B-462-T01: a relayed Telegram tap, across the peer handler and the app
         bases: async () => [],
         decide: async (id, decision, source) => t.store.decide(id, decision, source),
         chat: async () => ({ reply: 'ok' }),
-        sortie: async () => null,
-        events: async () => [],
+        ...{ sortie: async () => null, events: async () => [], kept: async () => [] },
       });
       assert.match(await handlers.onDecide(approvalId, 'approve', 'NERV-01'), /Approved/);
       assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'active');
