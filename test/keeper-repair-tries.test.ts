@@ -22,14 +22,12 @@ test('B-651-T12: a job that NERV could not carry out is no try: the finding is o
   await s.tick(NIGHT);
   packageJob(s, 1, STEP, '2030-03-10T02:00:00Z');
   await s.tick('2030-03-10T03:00:00Z');
-  s.look('alpha', 'main-ci', [one('CI on main is red.')], '2030-03-10T04:00:00Z');
+  const later = (iso: string) => s.round.repairs.nodes(['alpha'], 2, at(iso)).map((n) => n.id);
+  assert.deepEqual(later('2030-03-10T04:30:00Z'), ['alpha:K-001-T02']);
   packageJob(s, 2, 'alpha:K-001-T02', '2030-03-10T05:00:00Z');
   await s.tick('2030-03-10T06:00:00Z');
   assert.notEqual(s.outcome()[0]!.outcome, 'stopped');
-  assert.deepEqual(
-    s.offered().map((n) => n.id),
-    ['alpha:K-001-T03'],
-  );
+  assert.deepEqual(later('2030-03-10T07:30:00Z'), ['alpha:K-001-T03']);
   assert.deepEqual(s.told, []);
 });
 
