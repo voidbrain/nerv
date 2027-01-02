@@ -508,6 +508,72 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     );
   });
 
+  it('a commit that changes nothing since a reading is read whole, and does not fail', async () => {
+    const w = world(jobs(1), {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    w.prs[0]!.head = sha('b');
+    await w.look();
+    const last = w.tasks.at(-1)!;
+    assert.equal(last.since, undefined);
+    assert.equal(last.from, sha('0'));
+    assert.equal(w.tasks.length, 3);
+  });
+
+  it('a large change read in parts is read in parts again when its next commit changes nothing', async () => {
+    const w = world([job(1, { files: many })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+        // One reader of the whole change passes its share, as the first reading would have.
+        if (!task.only && !task.joins) throw new NoVerdict('it needs more than its share', 600, [], true, true);
+        const findings =
+          w.state.answer === 'CHANGES'
+            ? [{ where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false }]
+            : [];
+        return { verdict: w.state.answer as 'APPROVE' | 'CHANGES', findings, tokens: 1000, usage: [] };
+      },
+    });
+    w.state.answer = 'CHANGES';
+    await w.look();
+    assert.equal(w.row(1)!.state, 'changes');
+    const first = w.tasks.length;
+    w.prs[0]!.head = sha('b');
+    w.state.empty = [sha('b')];
+    w.state.answer = 'APPROVE';
+    await w.look();
+    const again = w.tasks.slice(first).filter((t) => !t.since);
+    assert.deepEqual([...again.flatMap((t) => t.only ?? [])].sort(), [...many].sort());
+    assert.equal(again.at(-1)!.joins, true);
+    assert.equal(w.row(1)!.state, 'approved');
+  });
+
+  it('a commit that changes nothing after a no is read with what the no asked for', async () => {
+    const wrong = { where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false };
+    for (const files of [undefined, many]) {
+      const w = world([files ? job(1, { files }) : job(1)], {
+        read: async (_p, task) => {
+          w.tasks.push(task);
+          if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+          const stands = w.tasks.length === 1 || task.known?.some((f) => f.what === wrong.what);
+          return { verdict: stands ? 'CHANGES' : 'APPROVE', findings: stands ? [wrong] : [], tokens: 1000, usage: [] };
+        },
+      });
+      await w.look();
+      const first = w.tasks.length;
+      w.prs[0]!.head = sha('b');
+      w.state.empty = [sha('b')];
+      await w.look();
+      assert.ok(w.tasks.slice(first).some((t) => !t.since && t.known?.length));
+      assert.equal(w.row(1)!.state, 'changes');
+    }
+  });
+
   it('the files between two commits count as GitHub lists them, a moved one once', async () => {
     const list = (count: number) =>
       filesBetween(

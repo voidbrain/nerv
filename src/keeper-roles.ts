@@ -153,8 +153,39 @@ export const ROLES: readonly ProjectRole[] = [
       },
       within: LOOKS,
     },
-    // Still missing: NERV itself down stops the stall watch too.
+    // Still missing until the look from outside has run once: NERV itself down stops the stall watch too.
     step: 'F-256-T30',
+  },
+  {
+    id: 'silent-look',
+    name: { en: 'Look from outside', it: 'Sguardo da fuori' },
+    reach: 'solution',
+    when: {
+      rhythm: 'hourly',
+      say: {
+        en: 'Every hour, from a timer of the Mac or of Windows, not from NERV',
+        it: 'Ogni ora, da un timer del Mac o di Windows, non da NERV',
+      },
+    },
+    held: { told: 'stall', test: 'test/silent-look.test.ts' },
+    outside: {
+      en: 'It reads the base of NERV and asks NERV if it answers, so no project is outside it',
+      it: 'Legge la base di NERV e chiede a NERV se risponde, quindi nessun progetto resta fuori',
+    },
+    does: {
+      en: 'Says when NERV did no round for an hour, with a message on that machine, so a stopped NERV never looks like a quiet day',
+      it: 'Dice quando NERV non ha fatto nessun giro per un’ora, con un messaggio su quella macchina, così un NERV fermo non sembra un giorno tranquillo',
+    },
+    never: { en: 'Starts or repairs anything', it: 'Avvia o ripara qualcosa' },
+    by: ['code'],
+    seen: {
+      evidence: { record: 'silent-look' },
+      how: {
+        en: 'Each run keeps its time beside the base, and the stall watch tells the owner when the runs stop',
+        it: 'Ogni esecuzione conserva l’ora accanto alla base, e il controllo dei blocchi avvisa il proprietario se si fermano',
+      },
+      within: LOOKS,
+    },
   },
   {
     id: 'dispatcher',
@@ -211,7 +242,7 @@ export const ROLES: readonly ProjectRole[] = [
       },
       within: LOOKS,
     },
-    // Still missing: NERV itself down is seen from outside it.
+    // Still missing until the look from outside has run once: NERV itself down is seen from outside it.
     step: 'F-256-T30',
   },
   {

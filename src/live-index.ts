@@ -8,6 +8,7 @@
  */
 import { realHours, type RealHours } from './real-hours.ts';
 import { claimOf, type StepClaim } from './step-claim.ts';
+import { forSession, OWNER_CATEGORIES, STEP_CATEGORIES } from './step-category.ts';
 import { readTier, type StepTier } from './step-tier.ts';
 import { readRepoNames, type RepoName } from './workshop-cards.ts';
 import { readStepBlock, type StepBlock } from './workshop-runway.ts';
@@ -59,19 +60,8 @@ export function liveIndexAgeMinutes(snapshot: string | null, now: number): numbe
 
 export type WorkGraphNodeState = 'done' | 'available' | 'locked' | 'blocked';
 
-/** F-164-T03: the step categories of project-harness 12.1.0 (F-127). */
-export const STEP_CATEGORIES = [
-  'code',
-  'docs',
-  'research',
-  'evaluation',
-  'owner-check',
-  'night-run',
-  'purchase',
-  'hardware',
-] as const;
 export type StepCategory = (typeof STEP_CATEGORIES)[number];
-export const OWNER_CATEGORIES: ReadonlySet<string> = new Set(['owner-check', 'purchase', 'hardware']);
+export { OWNER_CATEGORIES, STEP_CATEGORIES };
 export type { StepClaim };
 
 /** The owner's step: an owner kind, an owner category (owner-check, purchase, hardware), owner lane, or owner-only hours. */
@@ -90,8 +80,14 @@ export function isOwnersStep(n: {
   );
 }
 
-/** F-164-T03: an agent can start it now: as the coordinator says, else available and not the owner's. */
-export function agentCanStart(n: Pick<WorkGraphNode, 'agentReady' | 'state' | 'ownerKind' | 'category'>): boolean {
+/**
+ * F-164-T03: an agent can start it now: as the coordinator says, else available and not the owner's. F-185-T69: never
+ * a step only a session does (`worker` "session", project-harness:F-174-T12), whatever the index says of it.
+ */
+export function agentCanStart(
+  n: Pick<WorkGraphNode, 'agentReady' | 'state' | 'ownerKind' | 'category'> & Pick<Partial<WorkGraphNode>, 'worker'>,
+): boolean {
+  if (forSession(n)) return false;
   return n.agentReady ?? (n.state === 'available' && !isOwnersStep(n));
 }
 
@@ -176,6 +172,8 @@ export interface WorkGraphNode extends RealHours {
   category: StepCategory | null;
   /** F-185-T25: the model tier written with the step; null when it has none, absent from an older index. */
   tier?: StepTier | null;
+  /** F-185-T69 (project-harness:F-174-T12): "session" when only a session does the step, never a queue; absent from an older index. */
+  worker?: 'session' | null;
   /** F-164-T03: an agent can start it now, as the coordinator says; null from an older index (see agentCanStart). */
   agentReady: boolean | null;
   /** F-164-T03: the active claim on the step, from the project's claims branch; null when none. */
@@ -343,6 +341,7 @@ export function readWorkGraphAnswer(value: unknown): {
           runner: typeof n.runner === 'string' ? text(n.runner, 40) : null,
           category: (STEP_CATEGORIES as readonly unknown[]).includes(n.category) ? (n.category as StepCategory) : null,
           tier: readTier(n.tier),
+          worker: n.worker === 'session' ? 'session' : null,
           agentReady: typeof n.agentReady === 'boolean' ? n.agentReady : null,
           claim: claimOf(n.claim),
           areas: strList(n.areas, 40),

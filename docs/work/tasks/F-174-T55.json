@@ -14,9 +14,11 @@
     "F-174-T02"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**",
+    "src/preview-ports.ts",
+    "src/terminal-listed.ts",
+    "src/terminal-end.ts",
+    "web/src/preview-window.ts",
+    "test/preview-terminal.test.ts",
     "docs/decisions/coding-preview-window.md"
   ],
   "capabilities": [

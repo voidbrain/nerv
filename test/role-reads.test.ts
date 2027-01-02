@@ -405,6 +405,7 @@ const READS: Record<string, Rounds | string> = {
   'dispatcher': keepers,
   'project-keeper': keepers,
   'scheduler': 'it starts the looks and reads nothing itself; without what they leave it is not proven',
+  'silent-look': 'it reads one clock, the last round, and keeps its own run',
   'coding-pilots': 'a run is judged by the commit NERV found on its branch',
   'eva-machines': 'NERV writes the receipt itself',
   'misato': 'a message is judged by the owner opening it',

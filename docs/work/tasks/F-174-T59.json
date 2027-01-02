@@ -17,9 +17,12 @@
     "F-174-T38"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**",
+    "src/preview-shots.ts",
+    "src/terminal-paste.ts",
+    "src/coding-job-output.ts",
+    "web/src/preview-window.ts",
+    "web/src/preview-words.ts",
+    "test/preview-shots.test.ts",
     "docs/decisions/coding-preview-window.md"
   ],
   "capabilities": [

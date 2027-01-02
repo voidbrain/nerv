@@ -10,9 +10,21 @@
     "After the clean-up: F-256-T14 is all green first",
     "List, search and read at the commit of a project's main, from the live index's clones; no write, no command, no folder outside. Failing tests first: a link, a path outside, a secret and a file too large are refused or hidden as src/files.ts does",
     "The Claude program keeps no tool of its own (docs/decisions/claude-subscription-route.md): NERV reads and gives her the text. A file's text is data: it cannot start an action, and what follows from it still passes the gate",
-    "A private project is read only by a route the owner allowed for it. The answer names file and line. Questions on steps and plans are F-206-T01's"
+    "A private project is read only by a route the owner allowed for it. The answer names file and line. Questions on steps and plans are F-206-T01's",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: the subscription has its own list of what may be sent, apart from the paid cloud's (src/cloud-categories.ts), everything denied but the question until the owner opens a kind. Project text is a kind of its own: allowing it opens no other tool result, and allowing either list changes nothing in the other",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: an earlier message goes to the subscription only when NERV knows what its answer was made from and none of it must stay here (secrets, home, health, mail, memory, a picture, another base, sent as Local); not known means it stays. The same holds for a summary and for the state of an order",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: a file is read from the commit, so names are refused with closedByName (src/file-names.ts) and text goes through redactFile (src/coding-job-output.ts); a link in the commit is not followed. The answer says what was left out or hidden, and the owner can see for each answer which files and kinds were sent",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: a file's text counts as text from outside (src/outside-text.ts), also when its project is the owner's: after it each change Misato proposes waits for the owner and the card names the file; the jobs already fixed on an approved card are F-192-T12's. An invented file that gives orders ends with no action of its own",
+    "Security review, 2027-01-02 (F-192-T11), failing test first: a private project, and one whose visibility cannot be read, is closed for the subscription until the owner names it",
+    "Second reading, 2027-01-02 (F-192-T11): the state of orders, steps and jobs is a kind of its own, beside the conversation and project text",
+    "Second reading, 2027-01-02 (F-192-T11): only the owner opens a kind or names a private project, by a way at least as strict as for a lane (a tap in Telegram); the dashboard, the admin token, CLI, a model, a terminal and another base can only close. Closing works from the next message. Failing test first",
+    "Second reading, 2027-01-02 (F-192-T11): after a project's text, no tool that sends its arguments off this Mac runs without the owner, also a read; nor does the text go to a paid cloud consultant. Failing test first",
+    "Second reading, 2027-01-02 (F-192-T11): the whole file is redacted before a line or part is cut; a closed file gives no hit in a search or a list. Failing test first: the middle line of an invented private key",
+    "Second reading, 2027-01-02 (F-192-T11): what the owner types in the message sent now is not judged and goes, unless it is sent as Local; an earlier message stays here together with its answer when that answer must stay. The page where the owner opens a kind says so, and that what was sent cannot be taken back",
+    "Second reading, 2027-01-02 (F-192-T11): the answer in F-192-T10 allows the building only; every kind ships closed and opens by the owner's own tap. A closed private project closes its steps, jobs and order state too"
   ],
   "dependsOn": [
+    "F-192-T10",
     "F-192-T11",
     "F-256-T14",
     "F-206-T01"
@@ -41,17 +53,21 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 3
+    "size": "large",
+    "estimate": "7 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed, with the conditions of both security readings. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 7
   },
   "category": "code",
   "prs": [
     {
       "pr": 3115,
       "note": "planned"
+    },
+    {
+      "pr": 3436,
+      "note": "conditions of the security review"
     }
   ],
   "areas": [

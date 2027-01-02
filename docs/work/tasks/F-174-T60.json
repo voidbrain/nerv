@@ -15,9 +15,11 @@
     "F-142-T05"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**",
+    "src/chat-pictures.ts",
+    "src/picture-route.ts",
+    "web/src/chat-picture.ts",
+    "web/src/preview-window.ts",
+    "test/preview-chat.test.ts",
     "docs/decisions/coding-preview-window.md"
   ],
   "capabilities": [

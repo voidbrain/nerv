@@ -14,7 +14,7 @@
     "Its place is remembered per page. Dragging it never moves a step or a queue under it, and keys typed in it never reach the page's shortcuts",
     "On a phone it stays on the Coding page. English and Italian, axe, both themes"
   ],
-  "dependsOn": [],
+  "dependsOn": ["F-256-T14"],
   "resources": [
     "web/src/app.ts",
     "web/src/terminals-panel.ts",

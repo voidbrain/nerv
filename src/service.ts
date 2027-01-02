@@ -345,7 +345,7 @@ export interface StopCheckOptions {
 }
 
 /** Whether a NERV of `home` still answers `/api/status` with `home`'s admin token. */
-async function nervAnswers(home: string, timeoutMs = STOP_PROBE_TIMEOUT_MS): Promise<boolean> {
+export async function nervAnswers(home: string, timeoutMs = STOP_PROBE_TIMEOUT_MS): Promise<boolean> {
   if (!existsSync(join(home, 'config.json')) && !existsSync(join(home, 'token'))) return false;
   let port: number;
   let token: string;

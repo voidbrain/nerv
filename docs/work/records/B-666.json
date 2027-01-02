@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-666",
+  "kind": "bug",
+  "title": "A queue says it waits for the owner when a session must finish the step",
+  "priority": "P1",
+  "opened": "2027-01-01",
+  "reviewed": "2027-01-01"
+}
