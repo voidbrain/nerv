@@ -1,0 +1,1 @@
+Owner shared PentAGI (https://github.com/vxcontrol/pentagi, MIT, Go, release v2.3.0 of 2026-12-08; autonomous penetration testing with a team of agents, on Docker Compose and PostgreSQL with pgvector, Neo4j optional). Not adopted, for the same reasons as the Decepticon note of 2026-12-16 in this record; nothing new to keep.
