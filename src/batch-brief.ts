@@ -32,7 +32,7 @@ function brief(b: Batch, job: boolean): string {
     '',
     `Repositories: ${repos.join(', ')}.`,
     job
-      ? 'NERV made your worktree and your branch, coding/<job>: <job> is your worktree folder name after "job-". HEAD is detached; commit, and NERV moves the branch to your last commit. Make no other branch or worktree, and name this branch in the record; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.'
+      ? 'NERV made your worktree and your branch, coding/<job>: <job> is your worktree folder name after "job-". HEAD is detached; commit, and NERV moves the branch to your last commit. Make no other branch or worktree; name this branch in the record; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.'
       : `In each: git fetch, then one branch for the batch (queue/q${q}-b${b.batch}) from origin/main in your own git worktree; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.`,
     '',
     'Read first, in each repository: AGENTS.md, then docs/agents/session-start.md, docs/agents/pull-requests.md and the stack rules (docs/agents/<stack>.md) of what the step touches.',
@@ -40,7 +40,7 @@ function brief(b: Batch, job: boolean): string {
     'Each step:',
     '- Read its task file (docs/work/tasks/<ID>.json) and its record first.',
     `- Skip it with the reason (${job ? 'queue_progress: skipped, with the note' : `nerv queue ${q} skip STEP --note TEXT; with --too-big when no part of it fits one job`}) when it asks the owner a question with no recorded answer, needs a real model run, the live service or another machine, a release publish, a scheduled job, a purchase or hardware, or a Bricks part that does not exist yet (record the need in the step's notes; no local workaround). No reason: a reader's approval (it comes later); an open detail (take the smallest, say so).`,
-    '- A bug fix, and any step titled "Failing test first", makes two commits: first only the failing test (see it fail), then the fix, in the same step; when main already has it, skip the step with that reason. Never test and source in one commit, and never edit that test to pass; NERV sends back a "Failing test first" job whose commits do not.',
+    '- A bug fix, and any step titled "Failing test first", makes two commits: first only the failing test (run it and see it fail), then the fix, in the same step; when main has it, skip the step with that reason. Never test and source in one commit, and never edit that test to pass; NERV sends back a "Failing test first" job whose commits do not.',
     '- UI work follows docs/STYLE-GUIDE.md, Bricks first; the PR carries a screenshot beside any approved mock.',
     job
       ? '- When its acceptance is met: status "implemented", 0 agent hours, a note under its record, not the step (npm run new -- note <RECORD> --text "…"; without that command, a dated line in the record), and commit. A part lands with its first use, else check:conventions refuses it. Unfinished: it stays "planned" with its remaining hours. Then report the step with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message; if no part fits one job: no commit, and the line NERV-TOO-BIG WHY.'
