@@ -113,6 +113,15 @@ describe('F-256-T30 the look from outside NERV', () => {
     assert.equal(await look([false]), 1);
   });
 
+  it('with the hourly round switched off, one that answers is not silent', async () => {
+    round(iso(600));
+    const db = new DatabaseSync(file());
+    db.exec("UPDATE schedules SET state = 'paused'");
+    db.close();
+    await look([true], ago(60));
+    assert.equal(await look([true]), 0);
+  });
+
   it('only reads the base: it makes none, changes none, and keeps its own run in a file beside it', async () => {
     assert.equal(await look([false]), 1);
     assert.equal(existsSync(file()), false, 'it made no base');

@@ -12,7 +12,7 @@ import { estimateCommits, estimateState } from './estimate-state.ts';
 import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
 import { researchState } from './research-state.ts';
-import { SILENT_MS, SILENT_WHY } from './silent-look.ts';
+import { SILENT_MS, SILENT_WHY, type SilentRun } from './silence.ts';
 import type { RolePurpose } from './role-purpose.ts';
 import { readRoleRuns, type RoleRun } from './role-runs.ts';
 import { DUTIES, KEEPERS_SCHEDULE, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
@@ -77,6 +77,8 @@ export interface RunFacts {
   projects: readonly string[];
   /** Whether a project's history has this commit: a reading of one it does not have was made up. */
   commit(project: string, sha: string): boolean;
+  /** F-256-T30: the last look from outside NERV. */
+  outside?: SilentRun;
 }
 interface ReadingRow {
   project: string;
@@ -103,7 +105,7 @@ export const readCommits = (db: DatabaseSync): { project: string; main: string }
 const hasMain = (db: DatabaseSync) =>
   db.prepare("SELECT 1 FROM pragma_table_info('keeper_readings') WHERE name = 'main'").get() !== undefined;
 
-export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits }: RunFacts): RoleTimes {
+export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits, outside }: RunFacts): RoleTimes {
   // The tables of a base that never did the work do not exist.
   const has = (table: string) => hasTable(db, table);
   const iso = (ms: number) => new Date(ms).toISOString();
@@ -387,22 +389,18 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits 
     'new-hours': () => ({ ...NONE, ...estimateState(db, now, commit) }),
     // F-256-T30: the look from outside NERV keeps its own run; it is late when it stopped, or when it saw NERV silent.
     'silent-look': (within = LOOKS_FROM_OUTSIDE_HOURS) => {
-      const row = has('silent_looks')
-        ? (db.prepare('SELECT at, silent, last FROM silent_looks WHERE id = 1').get() as
-            { at: string; silent: number; last: string | null } | undefined)
-        : undefined;
-      if (!row) return NONE;
-      if (old(row.at, within * HOUR))
-        return { ...NONE, at: row.at, result: 'late', since: iso(Date.parse(row.at) + within * HOUR) };
-      if (row.silent)
+      if (!outside) return NONE;
+      if (old(outside.at, within * HOUR))
+        return { ...NONE, at: outside.at, result: 'late', since: iso(Date.parse(outside.at) + within * HOUR) };
+      if (outside.silent)
         return {
           ...NONE,
-          at: row.at,
+          at: outside.at,
           result: 'late',
-          since: row.last ? iso(Date.parse(row.last) + SILENT_MS) : row.at,
+          since: outside.last ? iso(Date.parse(outside.last) + SILENT_MS) : outside.at,
           why: SILENT_WHY,
         };
-      return { ...NONE, at: row.at, result: 'done', since: row.at };
+      return { ...NONE, at: outside.at, result: 'done', since: outside.at };
     },
     // The owner opened it.
     messages: () => {

@@ -339,8 +339,9 @@ export const HELP_GROUPS: HelpGroup[] = [
       { name: 'reload', about: 'Make the running service re-read its configuration' },
       {
         name: 'silent-look',
+        args: '[on | off | test]',
         about:
-          'For a timer outside NERV: says when NERV did no round for an hour (exit 1, and a message of the Mac) and keeps its own run; starts nothing',
+          'One look from outside NERV: a message on this machine when NERV did no round for an hour (exit 1); on and off set and remove its hourly timer (macOS, Windows), test shows the message; starts nothing',
       },
       {
         name: 'update',
