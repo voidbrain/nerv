@@ -20,6 +20,9 @@ export type RunFailureCause =
   | 'fix-missing'
   /** B-493-T07: NERV's check of agy's sandbox refused the job, as the job's end says; never read from a failure's words. */
   | 'sandbox-check'
+  /** B-493-T07: that check could not be done, or the job's packages not installed: also only as the job's end says. */
+  | 'check-unfinished'
+  | 'install-failed'
   | 'use-limit'
   | 'day-credit'
   /** B-614: a job stopped at its usage limit could not go on after the reset. */
@@ -180,6 +183,28 @@ function texts(
           fix: 'La pagina del lavoro dice perché. Se nomina una regola salvata “consenti sempre”, togli la regola in agy con /permissions. Poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
+    case 'check-unfinished':
+      return {
+        en: {
+          reason: `NERV could not finish its check of ${runner} before the job: it did not answer, or it updated itself.`,
+          fix: `The job’s page says what it answered. Check that ${runner} works in Terminal, then press Pause, then Resume, on the queue in the River.`,
+        },
+        it: {
+          reason: `NERV non ha potuto finire il controllo di ${runner} prima del lavoro: non ha risposto, o si è aggiornato.`,
+          fix: `La pagina del lavoro dice che cosa ha risposto. Controlla che ${runner} funzioni nel Terminale, poi premi Metti in pausa e poi Riprendi sulla coda nel River.`,
+        },
+      };
+    case 'install-failed':
+      return {
+        en: {
+          reason: `NERV could not install the job's packages, so ${runner} did not start.`,
+          fix: 'The job’s page says why. Settle that, or give the queue another agent, then press Pause, then Resume, on the queue in the River.',
+        },
+        it: {
+          reason: `NERV non ha potuto installare i pacchetti del lavoro, quindi ${runner} non è partito.`,
+          fix: 'La pagina del lavoro dice perché. Risolvi, o dai alla coda un altro agente, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
+        },
+      };
     case 'use-limit':
       return {
         en: {
@@ -266,8 +291,13 @@ export function afterRunFailure(
     case 'signed-out':
     case 'bad-config':
     case 'sandbox-check':
+    case 'install-failed':
     case 'not-resumed':
       return { do: 'stuck', stepBack: true, notify: true, logTail: null };
+    case 'check-unfinished':
+      return attempt < 2
+        ? { do: 'retry', freshSession: true }
+        : { do: 'stuck', stepBack: true, notify: true, logTail: null };
     case 'quota':
     case 'rate-limit':
       return failure.resetAt !== null && Date.parse(failure.resetAt) > now

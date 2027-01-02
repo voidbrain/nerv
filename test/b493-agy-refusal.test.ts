@@ -79,6 +79,9 @@ describe('B-493-T07 the cause of a refused self-check', { skip: process.platform
     assert.equal(await cause({ inside: 'exit', says: 'not logged in' }), 'check-unfinished');
     assert.equal(await cause({ inside: 'skip' }), 'check-unfinished');
     assert.equal(await cause({ usageFails: true }), 'check-unfinished');
+    assert.equal(await cause({ outside: 'skip' }), 'check-unfinished');
+    assert.equal(await cause({ outside: 'run' }), 'sandbox-check');
+    assert.equal(await cause({ output: 'invented' }), 'check-unfinished');
   });
 
   for (const call of ['/permissions', '/hooks', 'plugin', 'mcp'])
@@ -161,7 +164,7 @@ describe('B-493-T07 a queue after a refused self-check', { skip: process.platfor
   for (const language of ['en', 'it'] as const)
     it(`stops at the refusal itself, in words of NERV only (${language})`, async () => {
       const refused = () => {
-        throw new CodingAgentError(COPY, { tokens: 0, costUsd: 0 }, undefined, false, true);
+        throw new CodingAgentError(COPY, { tokens: 0, costUsd: 0 }, undefined, false, 'sandbox-check');
       };
       const { jobs, queue } = await ended('antigravity', refused, language);
       assert.deepEqual(

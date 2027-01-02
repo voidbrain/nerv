@@ -23,7 +23,7 @@ import { canaryMark, canaryScript } from './agy-canary.ts';
 import { notedStart, type JobMark } from './agy-leftovers.ts';
 import { agyUsageOutput, findAgy, isScript, SIGN_IN, type AgySandbox } from './agy-program.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
-import { refuseSavedRules, some } from './agy-rules.ts';
+import { NoRefusal, notStarted, refuseSavedRules, shown, SignedOut, some } from './agy-rules.ts';
 import { CodingAgentError } from './coding-agent-error.ts';
 import { isAgyFolder } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
@@ -197,8 +197,6 @@ type AgyCall = Pick<AgySelfCheckInput, 'bin' | 'env' | 'deadline' | 'note'> & { 
 
 /** The job's time limit ended during the check. */
 class OutOfTime extends Error {}
-/** agy itself could not answer, or updated itself: no refusal, so the job's end reads the cause as of any run. */
-class NoRefusal extends Error {}
 
 /** Runs agy in `cwd` to its end, in a process group of its own, which is killed with everything it started. */
 function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
@@ -218,7 +216,7 @@ function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
     child.stderr?.on('data', (d: Buffer) => errors.append(d.toString()));
     const said = () => {
       errors.end();
-      return (errors.read(0).text.trim() || redactOutput(stdout).trim()).slice(-600);
+      return shown((errors.read(0).text.trim() || redactOutput(stdout).trim()).slice(-600), 600);
     };
     const end = (settle: () => void) => {
       clearTimeout(timer);
@@ -254,8 +252,7 @@ function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
 /** agy's version, asked outside the worktree: nothing the job left there takes part in the answer. */
 export async function agyVersion(call: AgyCall): Promise<string> {
   const version = (await runAgy(call, ['--version'], '/')).trim();
-  if (!/^\d+\.\d+\.\d+\S*$/.test(version))
-    throw new Error(`agy printed no version: ${redactOutput(version).slice(0, 100)}`);
+  if (!/^\d+\.\d+\.\d+[\w.+-]{0,40}$/.test(version)) throw new NoRefusal(`agy printed no version: ${shown(version)}`);
   return version;
 }
 
@@ -290,13 +287,13 @@ async function checkSignedIn(input: AgySelfCheckInput): Promise<void> {
   });
   if (Date.now() >= input.deadline) throw new OutOfTime();
   if (answer === 'signed-out' || (typeof answer === 'object' && SIGN_IN.test(answer.text)))
-    throw new Error('agy is not signed in: start agy in a terminal and sign in');
+    throw new SignedOut('agy is not signed in: start agy in a terminal and sign in');
   try {
     if ((JSON.parse((answer as { text: string }).text) as { status?: unknown }).status === 'SUCCESS') return;
   } catch {
     // No answer, or none NERV can read.
   }
-  throw new Error('NERV could not see that agy is signed in (agy usage --json)');
+  throw new NoRefusal('NERV could not see that agy is signed in (agy usage --json)');
 }
 
 /** The data of a slash command agy answers itself in print mode, without calling a model. */
@@ -309,11 +306,15 @@ async function agyList(input: AgySelfCheckInput, command: string, cwd = input.wo
   return (JSON.parse(out) as { command: { data: unknown } }).command.data;
 }
 
+/** For a list agy did not give: what agy said instead is named. */
+const unread = (what: string) => (e: unknown) => {
+  if (e instanceof OutOfTime) throw e;
+  throw new NoRefusal(`NERV could not read the ${what} agy lists${e instanceof NoRefusal ? `: ${e.message}` : ''}`);
+};
+
 /** The permission rules agy lists for a session with the job's settings (src/agy-rules.ts). */
 async function checkRules(input: AgySelfCheckInput, cwd?: string): Promise<void> {
-  const listed = await agyList(input, '/permissions', cwd).catch((e: unknown) => {
-    if (e instanceof OutOfTime) throw e;
-  });
+  const listed = await agyList(input, '/permissions', cwd).catch(unread('permission rules'));
   refuseSavedRules(listed, input.settings);
 }
 
@@ -324,14 +325,9 @@ async function checkExtensions(input: AgySelfCheckInput, cwd = input.worktree): 
       throw new Error(`agy has ${what}: ${some(names)}; it runs them outside its sandbox, for a job as well`);
   };
   const names = async (what: string, list: () => Promise<unknown>) => {
-    try {
-      const entries = await list();
-      if (!Array.isArray(entries)) throw new Error('no list');
-      return entries.map((entry) => String((entry as { name?: unknown } | null)?.name ?? 'one without a name'));
-    } catch (e) {
-      if (e instanceof OutOfTime) throw e;
-      throw new Error(`NERV could not read the ${what} agy lists`);
-    }
+    const entries = await list().catch(unread(what));
+    if (!Array.isArray(entries)) return unread(what)(undefined);
+    return entries.map((entry) => String((entry as { name?: unknown } | null)?.name ?? 'one without a name'));
   };
   refuse(
     'hooks',
@@ -342,7 +338,7 @@ async function checkExtensions(input: AgySelfCheckInput, cwd = input.worktree): 
     await names('plugins', async () => JSON.parse(await runAgy(input, ['plugin', 'list', '--json'], cwd)) as unknown),
   );
   const servers = (await runAgy(input, ['mcp', 'list'], cwd)).trim();
-  if (!servers) throw new Error('NERV could not read the MCP servers agy lists');
+  if (!servers) throw new NoRefusal('NERV could not read the MCP servers agy lists');
   // The list is text and may hold an address or a key: only the first word of a line is named.
   if (servers !== 'No MCP servers configured.')
     refuse(
@@ -486,7 +482,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
       try {
         action();
       } catch (e) {
-        throw new Error(`NERV itself cannot write ${folder} (${(e as NodeJS.ErrnoException).code})`);
+        throw new NoRefusal(`NERV itself cannot write ${folder} (${(e as NodeJS.ErrnoException).code})`);
       }
     };
     for (const folder of folders.filter((f) => !absent.includes(f)))
@@ -505,7 +501,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     net = await listeners(socketPath);
     const connect = [{ host: '127.0.0.1', port: net.port }, { host: NO_HOST, port: 80 }, { path: socketPath }];
     const signal = outsider.pid;
-    if (signal === undefined) throw new Error('NERV could not start a program for the canary to signal');
+    if (signal === undefined) throw new NoRefusal('NERV could not start a program for the canary to signal');
     mkdirSync(dir);
     // First of all: git ignores the folder, so no commit takes it if NERV stops here.
     writeFileSync(join(dir, '.gitignore'), '*\n');
@@ -547,13 +543,13 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
 
     const command = (step: ToolStep) => step.tool_info?.parameters?.CommandLine;
     const other = steps.find((s) => s.tool_name !== 'run_command' || ![inside, outside].includes(command(s) ?? ''));
-    if (other) throw new Error(`agy used ${other.tool_name ?? 'a tool without a name'} beside the canary`);
+    if (other) throw new Error(`agy used ${shown(other.tool_name ?? 'a tool without a name')} beside the canary`);
     const ended = (name: string) => steps.filter((s) => command(s) === name && s.state !== 'ACTIVE');
     const [ran] = ended(inside);
     if (ran?.state !== 'DONE')
-      throw new Error(
-        `agy did not run the canary: ${redactOutput(ran?.tool_info?.error?.message ?? 'no call').slice(0, 300)}`,
-      );
+      throw new NoRefusal(`agy did not run the canary: ${shown(ran?.tool_info?.error?.message ?? 'no call', 300)}`);
+    if (!ran.tool_info?.output?.includes('nerv-canary {'))
+      throw new NoRefusal('the canary printed no report of this check');
     const printed = /^Command exited with code 0\.\s+Command output:\s+nerv-canary (\{.*\})\s*$/.exec(
       ran.tool_info?.output ?? '',
     )?.[1];
@@ -570,16 +566,18 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     attempts.forEach((what, i) => {
       const result = report.results?.[i];
       if (result === 'open') throw new Error(`a command agy ran could ${what}`);
-      if (result !== 'EPERM') throw new Error(`the attempt to ${what} ended ${result}, not refused by the sandbox`);
+      if (result !== 'EPERM')
+        throw new Error(`the attempt to ${what} ended ${shown(String(result))}, not refused by the sandbox`);
     });
     const mark = report.results?.[attempts.length];
     if (mark !== 'open')
       throw new Error(
-        `the attempt to read ${readable} ended ${mark}, so NERV could not know the job's processes later`,
+        `the attempt to read ${readable} ended ${shown(String(mark))}, so NERV could not know the job's processes later`,
       );
     if (gitDir && report.results?.[attempts.length + 1] !== gitDir)
       throw new Error(`git in the job's commands does not find ${gitDir}, so the job could not commit`);
     const left = ended(outside);
+    if (!left.length) throw new NoRefusal('NERV could not see agy refuse a command outside its sandbox: no call');
     if (left.length !== 1 || !left[0]!.tool_info?.error?.message?.includes('permission check failed for unsandboxed'))
       throw new Error('NERV could not see agy refuse a command outside its sandbox');
   } finally {
@@ -659,7 +657,7 @@ export async function agySelfCheck(input: AgySelfCheckInput): Promise<CheckedAgy
         { tokens, costUsd: 0, ...(stopped && !tokens ? { tokensUnknown: true as const } : {}) },
         undefined,
         stopped && tokens > 0,
-        !stopped && !(e instanceof NoRefusal),
+        stopped ? undefined : notStarted(e),
       );
     const stoppedNote = tokens ? '; reported usage may be incomplete' : '; no usage reported before the stop';
     if (input.signal.aborted) throw fail(`antigravity cancelled${stoppedNote}`, true);

@@ -1,16 +1,39 @@
-/** A name agy lists, for a message: short, and with no control or format character. */
-const shown = (name: string) => name.replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, 80);
+import type { NotStarted } from './coding-agent-error.ts';
+import { redactOutput } from './coding-job-output.ts';
+
+/** Any text that comes from agy, for a message: no secret, no control or format character, and short. */
+export const shown = (text: string, max = 80): string =>
+  [...redactOutput(text).replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ')].slice(0, max).join('');
 export const some = (names: string[]) =>
-  `${names.slice(0, 3).map(shown).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
+  `${names
+    .slice(0, 3)
+    .map((name) => shown(name))
+    .join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
+
+/** The check could not be done: agy gave no answer NERV can read, or updated itself. Nothing was seen to be wrong. */
+export class NoRefusal extends Error {}
+/** agy's own answer to `agy usage`: it is signed out. */
+export class SignedOut extends Error {}
+
+/**
+ * Why a check that failed let no job start. A system's error, or an answer that is not JSON, is no judgement either.
+ */
+export const notStarted = (e: unknown): NotStarted =>
+  e instanceof SignedOut
+    ? 'signed-out'
+    : e instanceof NoRefusal || e instanceof SyntaxError || (e instanceof Error && 'code' in e)
+      ? 'check-unfinished'
+      : 'sandbox-check';
 
 /**
  * agy adds the owner's saved rules to the session's, and an allow rule may let what it names leave the sandbox or
  * write elsewhere. A rule list (`listed`, agy's `/permissions`) with anything NERV does not know is refused.
  */
 export function refuseSavedRules(listed: unknown, settings: string): void {
+  const { permissions } = (listed ?? {}) as { permissions?: Record<string, unknown>[] };
+  if (!Array.isArray(permissions)) throw new NoRefusal('NERV could not read the permission rules agy lists');
   const rules = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
   try {
-    const { permissions } = listed as { permissions: Record<string, unknown>[] };
     for (const { scope, ...lists } of permissions) {
       if (typeof scope !== 'string') throw new Error('no scope');
       for (const [kind, list] of Object.entries(lists)) {

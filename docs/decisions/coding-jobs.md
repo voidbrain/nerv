@@ -504,8 +504,11 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
 - **In a queue** a refused self-check has a cause of its own, `sandbox-check` (`src/queue-health.ts`): the queue is Stuck
   at once with one message, the step goes back to Ready and nothing is retried. Only the self-check sets it: its error
   carries the mark to the job's result and to the job's end. It is never read from a failure's text, which may hold the
-  agent's words, and the message is a fixed sentence of NERV's. An agy that could not answer or updated itself is no
-  refusal: it is tried once more, or waits at its limit, as after any failed run.
+  agent's words, and the message is a fixed sentence of NERV's. Only what the check
+  saw and judged wrong is a refusal. In the same way the check sets three other causes, and the job runs in none of them:
+  `check-unfinished` (agy gave no answer NERV can read, or updated itself: tried once more, or held while agy's usage
+  reading shows its limit used up, then Stuck), `signed-out` (agy's own answer to `agy usage`) and `install-failed`
+  (NERV could not install the packages: Stuck at once). The job's page shows agy's text cut and cleaned.
 
 ## A job that needs a package (F-228)
 

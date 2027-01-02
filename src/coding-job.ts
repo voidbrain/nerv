@@ -6,7 +6,7 @@ import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
 import { prCreateRefused } from './pr-limit.ts';
 import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
 import type { JobPreparation } from './agy-packages.ts';
-import { CodingAgentError, withMessage } from './coding-agent-error.ts';
+import { CodingAgentError, withMessage, type NotStarted } from './coding-agent-error.ts';
 import { killChild } from './kill-child.ts';
 import { keepJobTools } from './job-tools.ts';
 import { committedFile, stepTask, withStepProcedures } from './step-procedures.ts';
@@ -174,8 +174,8 @@ export interface CodingJobResult {
   dayCredit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
-  /** B-493-T07: NERV's check of agy's sandbox refused the job, as its error says; never read from words. */
-  sandboxRefused?: true;
+  /** B-493-T07: why NERV let no agent start, as its error says; never read from words. */
+  notStarted?: NotStarted;
   /** F-216-T10: what NERV did with the work a failed run left; the end of `testResult.summary`, as a text of its own. */
   leftover?: string;
 }
@@ -1871,7 +1871,7 @@ export async function runCodingJobInWorktree(
       prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, task);
     } catch (e) {
       const note = closedJobRun(worktreePath); // no agent ran: nothing to adopt
-      throw note ? new Error(`${e instanceof Error ? e.message : String(e)} ${note}`) : e;
+      throw note ? withMessage(e, `${e instanceof Error ? e.message : String(e)} ${note}`) : e;
     }
     startAgentsMd.set(resolve(worktreePath), agentsMd);
     const toolsDone = keepJobTools(worktreePath, task);
@@ -1989,7 +1989,7 @@ export async function runCodingJobInWorktree(
       ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
-      ...(err instanceof CodingAgentError && err.sandboxRefused ? { sandboxRefused: true as const } : {}),
+      ...(err instanceof CodingAgentError && err.notStarted ? { notStarted: err.notStarted } : {}),
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);

@@ -3,6 +3,8 @@ import { lstatSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { shown } from './agy-rules.ts';
+import { CodingAgentError } from './coding-agent-error.ts';
 import { gitCommandEnv } from './tool-path.ts';
 import { committedFile } from './step-procedures.ts';
 
@@ -72,6 +74,7 @@ export async function installAgyPackages(job: JobPreparation, env = process.env)
     }
   } catch (e) {
     const why = (e as { stderr?: string }).stderr?.trim() || (e instanceof Error ? e.message : String(e));
-    throw new Error(`setup: the job's packages could not be installed: ${why.slice(0, 300)}`);
+    const message = `setup: the job's packages could not be installed: ${shown(why, 300)}`;
+    throw new CodingAgentError(message, { tokens: 0, costUsd: 0 }, undefined, false, 'install-failed');
   }
 }
