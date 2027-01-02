@@ -23,7 +23,8 @@
     "A look that is not in that program (another base, or a timer of the Mac) says when NERV did no round for an hour; it reads one time and starts nothing",
     "Its own last run is seen in the roles table, so the two watch each other",
     "Failing tests first, with an invented silent NERV",
-    "2026-12-31, a part is built and not landed, because no timer starts it: src/silent-look.ts and `nerv silent-look`, on the branch coding/f-256-t30-f3c700a4 (#3270). Start by merging that branch, then connect it: a timer of the Mac beside NERV's service that starts it (src/service.ts), and a message of the Mac itself when NERV is silent, since an exit code tells nobody. To mend while connecting: it makes an empty database where there is none; its reasons have no Italian; the scheduler and the project keeper keep this step in the roles table until the look has run once"
+    "2026-12-31, a part is built and not landed, because no timer starts it: src/silent-look.ts and `nerv silent-look`, on the branch coding/f-256-t30-f3c700a4 (#3270). Start by merging that branch, then connect it: a timer of the Mac beside NERV's service that starts it (src/service.ts), and a message of the Mac itself when NERV is silent, since an exit code tells nobody. To mend while connecting: it makes an empty database where there is none; its reasons have no Italian; the scheduler and the project keeper keep this step in the roles table until the look has run once",
+    "2027-01-02, #3433: the look, its hourly timer on macOS and Windows and the message of the machine are in code. Left, for the owner, on each machine with NERV once it has this version: `nerv silent-look on`, then `nerv silent-look test` shows the message; within two hours the roles table says when the look from outside ran last. Then the scheduler, the project keeper and the trouble \"NERV itself is down\" no longer name this step"
   ],
   "dependsOn": [
     "F-256-T15"
@@ -35,16 +36,21 @@
     "src/keeper-roles.ts",
     "src/role-times.ts",
     "src/duty-types.ts",
-    "test/silent-look.test.ts"
+    "test/silent-look.test.ts",
+    "src/silence.ts",
+    "src/silent-run.ts",
+    "src/silent-timer.ts"
   ],
   "category": "code",
   "effort": {
     "size": "small",
-    "estimate": "2 h left",
-    "basis": "Estimated 2026-12-30. 2026-12-31: the look is built on a branch; the timer, the message and the three repairs are left. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 2,
-    "baselineAgentHours": 2
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-30. 2027-01-02: the code is done; the owner turns the timer on and sees one run. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 0,
+    "baselineAgentHours": 2,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "prs": [
     {
@@ -54,6 +60,11 @@
     {
       "pr": 3270,
       "note": "opened by NERV from coding/f-256-t30-f3c700a4; not landed, its branch is kept"
+    },
+    {
+      "pr": 3433,
+      "note": "opened by NERV from coding/f-256-t30-62cc8ed6"
     }
-  ]
+  ],
+  "ownerLink": "docs/INSTALL.md#updating-migration-and-troubleshooting"
 }
