@@ -51,8 +51,8 @@ export interface RiverPlanStep {
   category: StepCategory | null;
   /** F-185-T25: its model tier; null when it has none. */
   tier?: StepTier | null;
-  /** F-185-T69: only a session does it; no queue starts it. */
-  session?: boolean;
+  /** F-185-T61: on a drafted step, the other queue that has it in a later batch of the plan. */ orQueue?: number;
+  /** F-185-T69: only a session does it; no queue starts it. */ session?: boolean;
 }
 
 export interface RiverPlanBatch {

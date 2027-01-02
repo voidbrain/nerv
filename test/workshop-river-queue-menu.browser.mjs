@@ -155,9 +155,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await until(`!(${opened})`, 5000);
         };
-        const at = await evaluate(
-          `(() => { ${more(2)}.scrollIntoView({ block: 'center' }); const r = ${more(2)}.closest('.bx-rv-head').querySelector('.bx-rv-head-name').getBoundingClientRect(); return { x: Math.round(r.left + 4), y: Math.round(r.top + r.height / 2) }; })()`,
-        );
+        // The River still moves while its first reads arrive: the point is taken once the head stood still for 500 ms.
+        const at = await evaluate(`(async () => {
+          const look = () => {
+            ${more(2)}.scrollIntoView({ block: 'center' });
+            const r = ${more(2)}.closest('.bx-rv-head').querySelector('.bx-rv-head-name').getBoundingClientRect();
+            return { x: Math.round(r.left + 4), y: Math.round(r.top + r.height / 2) };
+          };
+          let at = look(), since = performance.now();
+          for (const end = since + 10000; performance.now() - since < 500 && performance.now() < end; ) {
+            await new Promise((done) => setTimeout(done, 50));
+            const now = look();
+            if (now.x !== at.x || now.y !== at.y) since = performance.now();
+            at = now;
+          }
+          return at;
+        })()`);
         for (const type of ['mousePressed', 'mouseReleased'])
           await b.page('Input.dispatchMouseEvent', { type, ...at, button: 'right', clickCount: 1 });
         await until(opened, 5000);

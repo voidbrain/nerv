@@ -106,6 +106,37 @@ describe('moving again is told when a job started (F-185-T51)', () => {
     ]);
   });
 
+  it('F-185-T66: a start by hand (nerv queue N start) ends the wait as a start by itself does', async () => {
+    const store = new Store(':memory:');
+    try {
+      const queues = store.queues();
+      queues.freeze(1, ['alpha:S01'], at(0));
+      const ledger = new StallLedger(store.db);
+      let scan: StallScan = { stalls: [{ key: 'idle:queue:1', kind: 'idle', what: ['1', 'waits'] }], unread: [] };
+      const run = (min: number) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async (m) => void store.addBrief(m, at(min)),
+          jobs: () => [],
+          language: 'en',
+          timeZone: 'UTC',
+          now: at(min),
+        });
+      await run(0);
+      await run(60);
+      queues.start(1, 'alpha:S01', 'claude', at(65));
+      scan = none;
+      await run(70);
+      assert.deepEqual(
+        briefs(store).filter((m) => m.startsWith('Moving again')),
+        ['Moving again:\n• Q-01 runs again (none since today 09:00).'],
+      );
+    } finally {
+      store.close();
+    }
+  });
+
   it('a job that went on after its usage limit is the queue’s own; one with no title is not named by its number', async () => {
     const jobs = [job('j1-l0a1b', 66, 'The first’s step', 'j1'), job('j2', 66)];
     assert.deepEqual(
