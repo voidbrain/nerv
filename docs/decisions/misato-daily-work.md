@@ -49,7 +49,7 @@ You asked: "next step in adoption (skipping herdr) is to move misato to claude s
 
 **Order of work:** F-192-T12 and T13 now wait for your answer. T12 also waits for T13, because an order sends its state to Claude and T13 builds what decides what may be sent. T14 to T16 come after them.
 
-**Who read it:** a first reader (Claude Opus 5.6, the author's model in a fresh context, not its session) wrote the findings and the answers. An independent reader, who wrote neither, read it twice, at 3774ec17 and a225ae07: sound with changes; all changes asked for are in.
+**Who read it:** a first reader (Claude Opus 5.6, the author's model in a fresh context, not its session) wrote the findings and the answers. An independent reader, who wrote neither (the same model, in a context of its own), read it twice, at 3774ec17 and a225ae07: sound with changes; all changes asked for are in.
 
 ## Your answer
 
