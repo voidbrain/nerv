@@ -1,5 +1,6 @@
 import { promptArgs } from './printer-control.ts';
 import type { DatabaseSync } from 'node:sqlite';
+import { endOfAction } from './approval-end.ts';
 import type { Ballot, Verdict } from './policy.ts';
 import { explainSortie, type WhyRecord } from './why.ts';
 import { computeRoleTimingStats, type ModelRound, type RoleTimingStats, type SortieTiming } from './timing.ts';
@@ -201,6 +202,7 @@ export class LedgerQueries {
               decision: one('SELECT decision FROM approvals WHERE action_id=?', last.id)?.decision ?? null,
               ran: ran?.kind === 'action.done' ? 'done' : ran?.kind === 'action.failed' ? 'failed' : null,
               error,
+              end: endOfAction(this.host.db, last.id),
             }
           : undefined,
     });
@@ -271,15 +273,17 @@ export class LedgerQueries {
       const status: ActionDetail['status'] =
         x.ran === 'action.done'
           ? 'done'
-          : x.ran === 'action.failed'
-            ? 'failed'
-            : ballot.outcome === 'reject'
-              ? 'rejected'
-              : ballot.outcome === 'approval' && x.decision === null
-                ? 'waiting'
-                : ballot.outcome === 'approval' && x.decision !== 'approve'
-                  ? 'stood-down'
-                  : 'proposed';
+          : x.decision === 'approve' && endOfAction(this.host.db, x.id)?.end === 'withdrawn'
+            ? 'stood-down'
+            : x.ran === 'action.failed'
+              ? 'failed'
+              : ballot.outcome === 'reject'
+                ? 'rejected'
+                : ballot.outcome === 'approval' && x.decision === null
+                  ? 'waiting'
+                  : ballot.outcome === 'approval' && x.decision !== 'approve'
+                    ? 'stood-down'
+                    : 'proposed';
       return {
         id: x.id,
         tool: x.tool,
@@ -569,6 +573,7 @@ export class LedgerQueries {
             : done?.kind === 'action.failed'
               ? ('failed' as const)
               : null,
+        end: endOfAction(this.host.db, d.id),
         ...(done?.kind === 'action.failed' ? { error: (JSON.parse(done.payload) as { error?: string }).error } : {}),
       };
     });

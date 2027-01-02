@@ -25,6 +25,8 @@ import {
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
 import { nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
+import { stuckCard } from './queue-stuck-card.ts';
+import { UnreadHolds, unreadWhy } from './queue-unread.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   PUT_ASIDE,
@@ -63,14 +65,7 @@ import { transaction } from './sqlite-transaction.ts';
 import { limitName, SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
 import { countsOf, RoomAsks } from './queue-room.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
-import {
-  JOBS_USED_UP,
-  QueueStore,
-  VERIFY_BRIEF,
-  type QueueBatch,
-  type QueueNext,
-  type StuckReason,
-} from './queue-store.ts';
+import { JOBS_USED_UP, QueueStore, VERIFY_BRIEF, type QueueBatch, type QueueNext, UnreadQueue } from './queue-store.ts';
 import { LOOKED, settleSwept } from './own-look.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { Switches } from './config-switches.ts';
@@ -569,8 +564,9 @@ export class QueueSupervisor {
    */
   private readonly freezeWait = new Map<
     number,
-    { batch: number; until: number; ms: number; graph: string | null; count: number; why: string }
+    { batch: number; until: number; ms: number; graph: string | null; count: number; why: string; unread?: number }
   >();
+  private readonly unread = new UnreadHolds();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
   /** F-260-T01: this pass's read, whether the queues hold for GitHub, and whether the log already said it is unread. */
@@ -744,6 +740,7 @@ export class QueueSupervisor {
     this.takeBackUnsaid();
     this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
+    this.sayUnread(now, count);
     this.busyRead = undefined;
     this.nightlySweep(now);
     await this.closeOldCards(now);
@@ -869,6 +866,9 @@ export class QueueSupervisor {
           st,
           health,
         });
+        const unread = this.freezeWait.get(queue)?.unread; // F-185-T70: the unreadable queue is the reason
+        if (unread !== undefined && st.wait === this.words.done(b.batch))
+          waitFor(st, unreadWhy(this.deps.language(), unread), 'no-work');
         const note = tierNote(this.store.grants.get(queue, b.batch)?.steps ?? [], this.deps.language());
         if (note) st.tierNote = note;
         // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
@@ -1071,6 +1071,17 @@ export class QueueSupervisor {
     if (text && text !== report) this.store.reportNext(queue, b.batch, text);
   }
 
+  /** F-185-T70: the messages of a queue another's unreadable batch holds; once it reads again, its next freeze is now. */
+  private sayUnread(now: Date, count: number): void {
+    const o = {
+      reads: (cause: number) => this.store.readsAsOther(cause),
+      idle: (q: number) => !!this.store.control(q) || !!this.store.night(q) || q > count,
+      quiet: !this.deps.notify || !!this.deps.quiet?.(now),
+    };
+    for (const [queue, cause] of this.unread.pass(now, o, this.deps.language(), this.say.bind(this)))
+      if (this.freezeWait.get(queue)?.unread === cause) this.freezeWait.delete(queue);
+  }
+
   /** Freezes the batch after `last` (0: the queue's first) and says what it did; null when it is not the time to ask. */
   private async freezeNext(
     queue: number,
@@ -1091,9 +1102,17 @@ export class QueueSupervisor {
     const wait = this.freezeWait.get(queue);
     const changed = !!wait && ((startable !== null && startable !== wait.graph) || count > wait.count);
     if (wait?.batch === last && now.getTime() < wait.until && !changed) return null;
-    const backOff = (why: string) => {
+    const backOff = (why: string, unread?: number) => {
       const ms = wait?.batch === last && !changed ? Math.min(wait.ms * 2, FREEZE_RETRY_MAX_MS) : FREEZE_RETRY_MS;
-      this.freezeWait.set(queue, { batch: last, until: now.getTime() + ms, ms, graph: startable, count, why });
+      this.freezeWait.set(queue, {
+        batch: last,
+        until: now.getTime() + ms,
+        ms,
+        graph: startable,
+        count,
+        why,
+        ...(unread === undefined ? {} : { unread }),
+      });
       return ms;
     };
     try {
@@ -1105,8 +1124,13 @@ export class QueueSupervisor {
       } else backOff(r.note);
       return nextBatchText(r.note, steps);
     } catch (e) {
-      const why = `could not start the next batch: ${e instanceof Error ? e.message : String(e)}`;
-      const ms = backOff(why);
+      const unread = e instanceof UnreadQueue ? e.queue : undefined;
+      if (unread !== undefined) this.unread.start(queue, unread, now);
+      const why =
+        unread === undefined
+          ? `could not start the next batch: ${e instanceof Error ? e.message : String(e)}`
+          : unreadWhy(this.deps.language(), unread);
+      const ms = backOff(why, unread);
       console.error(`${queueName(queue)} closed batch ${last} but ${why}; tried again in ${ms / 60_000} min.`);
       return nextBatchText(why, []);
     }
@@ -1457,8 +1481,8 @@ export class QueueSupervisor {
     if ((terms.runner === 'opencode-local' || g?.switchTo) && !st.job) {
       if (terms.until !== null && terms.until <= ctx.now.toISOString())
         return waitFor(st, this.words.runEnded, 'run-over');
-      // The switch's card says that the step limit does not count its steps.
-      if (terms.runner === 'opencode-local' && this.jobsLeft(queue, ctx.now) === 0) {
+      // F-268-T14: a switched batch counts towards the queue's job limit, as its card says.
+      if (this.jobsLeft(queue, ctx.now) === 0) {
         st.agent = terms.runner;
         return waitFor(st, this.words.jobsUsed, 'approval-limit');
       }
@@ -1525,7 +1549,8 @@ export class QueueSupervisor {
    * B-435-T04: a queue whose freeze found nothing to run gets one information card (an inbox notice, no approval)
    * saying why, once per stuck spell (the store keeps the same causes as one); held while NERV is quiet. Review of
    * #1884: when it is said, a queue paused, stopped, a night queue or above the count drops it unsaid, and its reasons
-   * are read again, so a card held overnight says only what still holds, or nothing when the queue could move.
+   * are read again, so a card held overnight says only what still holds, or nothing when the queue could move. A card
+   * that cannot be made is named and tried again at the next pass; the queues after it are still said (F-185-T70).
    */
   private async sayStuck(
     now: Date,
@@ -1534,48 +1559,23 @@ export class QueueSupervisor {
   ): Promise<void> {
     if (!this.deps.notify || this.deps.quiet?.(now)) return;
     for (const { queue } of this.store.unsaidStuck()) {
-      if (this.store.control(queue) || this.store.night(queue) || queue > (settings.queues ?? 0)) {
-        this.store.dropStuck(queue);
-        continue;
+      try {
+        if (this.store.control(queue) || this.store.night(queue) || queue > (settings.queues ?? 0)) {
+          this.store.dropStuck(queue);
+          continue;
+        }
+        const nodes = await graph();
+        if (!nodes) return;
+        const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run;
+        const reasons = this.store.stuckNow(queue, nodes, now, run?.steps, run?.projects);
+        if (!reasons) continue;
+        const card = stuckCard(this.words, queue, reasons);
+        this.store.markStuckSaid(queue, now);
+        this.say(card, 'important', () => this.store.unsayStuck(queue, now));
+      } catch (e) {
+        console.error(`${queueName(queue)}'s stuck card was not made: ${whyFailed(e)}; the next pass tries again.`);
       }
-      const nodes = await graph();
-      if (!nodes) return;
-      const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run;
-      const reasons = this.store.stuckNow(queue, nodes, now, run?.steps, run?.projects);
-      if (!reasons) continue;
-      const card = this.stuckCard(queue, reasons);
-      this.store.markStuckSaid(queue, now);
-      this.say(card, 'important', () => this.store.unsayStuck(queue, now));
     }
-  }
-
-  /** B-435-T04: the stuck card's words: the queue, then each reason with what would unstick it, grouped by cause. */
-  private stuckCard(queue: number, reasons: readonly StuckReason[]): string {
-    const w = this.words;
-    const list = (steps: string[]) =>
-      steps.length > 1 ? `${steps.slice(0, -1).join(', ')} ${w.and} ${steps.at(-1)}` : steps[0]!;
-    const groups = new Map<string, string[]>();
-    const lines: (() => string)[] = [];
-    const group = (key: string, step: string, line: (steps: string[]) => string) => {
-      const g = groups.get(key);
-      if (g) return void g.push(step);
-      const steps = [step];
-      groups.set(key, steps);
-      lines.push(() => line(steps));
-    };
-    for (const r of reasons)
-      if (r.kind === 'prerequisite')
-        group(`on:${r.on}`, r.step, (s) => w.waitsOnPrerequisite(list(s), r.on, s.length > 1));
-      else if (r.kind === 'queue')
-        group(`queue:${r.queue}`, r.step, (s) => w.heldByQueue(list(s), queueName(r.queue), s.length > 1));
-      else if (r.kind === 'pr') lines.push(() => w.inPr(r.step, r.pr));
-      else if (r.kind === 'night') lines.push(() => w.night(r.step));
-      else if (r.kind === 'release') lines.push(() => w.release(r.step, r.on));
-      else if (r.kind === 'skipped')
-        lines.push(() => (r.once ? w.skippedOnce(r.step, r.note) : w.skippedTwice(r.step, r.note)));
-      else if (r.kind === 'undoable') lines.push(() => w.undoable(r.step, r.need));
-      else lines.push(() => w.noneReady);
-    return [w.stuckHead(queueName(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
   }
 
   /**
@@ -1830,7 +1830,7 @@ export class QueueSupervisor {
     if (made) return waits(made);
     try {
       const res = await this.deps.act({
-        request: `${ctx.rest ? `${ctx.rest.changed ? changedCardNote(this.deps.language()) : this.words.restCard} ` : ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language(), !ctx.switchTo)}` : ''}`,
+        request: `${ctx.rest ? `${ctx.rest.changed ? changedCardNote(this.deps.language()) : this.words.restCard} ` : ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language())}` : ''}`,
         tool: 'queue.start_batch',
         args: { ...card },
       });
