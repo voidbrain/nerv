@@ -352,7 +352,6 @@ export function batchBudget(hoursDone: readonly number[]): BatchBudget {
 
 /** F-185-T23: a step's agent hours for the batch cap, as planned (F-258-T10); one hour when it has no estimate. */
 export const stepAgentHours = (n: WorkGraphNode) => agentHoursOf(n) ?? 1;
-/** The same, null when it has no estimate. */
 export const agentHoursOf = (n: WorkGraphNode) =>
   n.hoursRecount ? n.hoursRecount.before : (n.remainingHours ?? n.agentHours);
 
