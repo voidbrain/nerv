@@ -1629,7 +1629,7 @@
   function keepSession(token, ms) { try { store("session").setItem(SESSION_KEY, JSON.stringify({ token, expires:Date.now() + ms })); } catch { /* storage blocked: memory only */ } }
   function keptSession() { try { const kept = JSON.parse(store("session").getItem(SESSION_KEY)); return kept && kept.expires > Date.now() && typeof kept.token === "string" ? kept.token : ""; } catch { return ""; } }
   function keptDevice() { try { return INSTALLED ? store("device").getItem(DEVICE_KEY) || "" : ""; } catch { return ""; } }
-  function forgetSession() { try { store("session").removeItem(SESSION_KEY); } catch { /* nothing kept */ } if (paired) try { store("device").removeItem(DEVICE_KEY); } catch { /* nothing kept */ } }
+  function forgetSession() { try { store("session").removeItem(SESSION_KEY); } catch { /* storage blocked: nothing was kept */ } if (paired) try { store("device").removeItem(DEVICE_KEY); } catch { /* storage blocked: nothing was kept */ } }
   const ended = () => paired ? DEVICE_ENDED : SESSION_ENDED; try { new BroadcastChannel("nerv-coding-windows").addEventListener("message", e => { if (e.data?.kind === "sign-out" && token && !paired) { token = ""; forgetSession(); void signIn("You signed out in another tab."); } }); } catch { /* no channel here: the next request is refused */ }
   const PAIRING_CODE = /^[A-Za-z0-9]{4}[\s-]?[A-Za-z0-9]{4}$/;
   const OLD_SIGN_IN = "An outdated sign-in of this browser came back, so it was signed out. If the browser or the computer had not just crashed, somebody else may have had a copy."; const half = () => window.nervSignIn.browserHalf(() => store("device")), keepHalf = page => window.nervSignIn.keepBrowserHalf(() => store("device"), page); let renewing = null;

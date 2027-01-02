@@ -5,12 +5,11 @@ import type { OwnerQuestion } from './owner-confirm.ts';
 import { TerminalRefused } from './terminal-refused.ts';
 
 /** Refuses a page that is not on this Mac. */
-export function onlyHere(here: unknown): asserts here {
-  if (!here)
-    throw new TerminalRefused(
-      403,
-      'A terminal without the guard opens only on the Mac itself, in a page signed in there.',
-    );
+export function onlyHere(
+  here: unknown,
+  why = 'A terminal without the guard opens only on the Mac itself, in a page signed in there.',
+): asserts here {
+  if (!here) throw new TerminalRefused(403, why);
 }
 
 /** Whether an opening asks for no guard; refused when it asks for anything beside a plain terminal here. */
@@ -106,8 +105,9 @@ export class OwnerAtMac {
       this.asking = false;
       if (!yes) this.pausedUntil = this.now() + PAUSE_MS;
     }
-    if (!yes) throw new TerminalRefused(409, 'It was not confirmed at the Mac, so nothing opened.');
-    if (!page.still()) throw new TerminalRefused(403, 'The page that asked is gone or signed out, so nothing opened.');
+    if (!yes) throw new TerminalRefused(409, 'It was not confirmed at the Mac, so nothing was done.');
+    if (!page.still())
+      throw new TerminalRefused(403, 'The page that asked is gone or signed out, so nothing was done.');
   }
 }
 

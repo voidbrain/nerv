@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-665-T02",
+  "parent": "B-665",
+  "title": "A message with a terminal command opens a NERV terminal with the command typed, not run",
+  "goal": "A message with a terminal command opens a NERV terminal with the command typed, not run",
+  "status": "planned",
+  "acceptance": [
+    "The commands stand in one list of the service, each with an id; a page sends the id, never the text. On the Mac the button opens a terminal, without the guard and with its Touch ID question where the command needs NERV's own data, with the command typed at the prompt; the owner's Enter runs it. Where no terminal can open (the phone, no prompt within 10 seconds) the command is shown with Copy. A command that only reads, such as nerv doctor, runs directly from its button and the page shows its answer"
+  ],
+  "dependsOn": [
+    "B-665-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

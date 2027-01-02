@@ -54,7 +54,8 @@ export function instructionsOf(page) {
 export const instructionId = (text) => createHash('sha1').update(text).digest('hex').slice(0, 8);
 
 /** The answers of every instruction on these pages, and what is wrong with them. `list` has each with its entry; `away`:
- * the harness's answer names a tool that is not in this project, so nothing checks it here. `has` says whether a tool is
+ * the harness's answer names a tool that is not in this project, so nothing checks it here; `blind`: the tool is here and
+ * looks at nothing yet, and `idle` says why, so the instruction is open. `has` says whether a tool is
  * there, for a reader that has the project's pages and not its tools (a map of the rules in another folder). */
 export function procedureAnswers(
   root,
@@ -84,12 +85,19 @@ export function procedureAnswers(
       const entry = own[id] ?? shared[id];
       // F-173-T98: a shared answer whose tool this project does not have says nothing about this project
       const away = !own[id] && entry?.by === 'check' && !has(entry.check);
-      list.push({ id, file, line, text, entry, ...(away && { away }) });
+      // F-174-T06: an own check of the project, with a tool of its own, is another matter
+      const why =
+        entry?.by === 'check' && !away && (!own[id] || own[id].check === shared[id]?.check) ? idle.get(id) : '';
+      list.push({ id, file, line, text, entry, ...(away && { away }), ...(why && { blind: why }) });
       const say = (what) => problems.push(`${file}:${line}: ${what} [${id}] ${text.slice(0, 110)}`);
       if (!entry) {
         say('nothing stands behind this instruction (docs/rules-enforced.json, "procedures"):');
         continue;
       }
+      if (why)
+        say(
+          `its check looks at nothing here (${why}): switch it on, or answer { "by": "open", "step": "<the open step that does>", "why": "…" } in docs/rules-enforced.json, "procedures":`,
+        );
       const said = own[id] && shared[id]?.by;
       if (said === 'check' && entry.by === 'open') {
         // F-173-T97: the truth about a shared check that does not run here yet; it switches nothing off
@@ -149,7 +157,9 @@ export function procedureAnswers(
     problems.push(`tools/rules-enforced.json: "openProcedures" rose to ${template.openProcedures}: it only goes down`);
   const here = list.filter((l) => !l.away);
   const away = list.length - here.length;
-  const count = (by, rest = false) => here.filter((l) => l.entry?.by === by && !!l.entry.rest === rest).length;
+  const byOf = (l) => (l.blind ? 'open' : l.entry?.by);
+  const count = (by, rest = false) =>
+    here.filter((l) => byOf(l) === by && (!!l.entry.rest && !l.blind) === rest).length;
   return {
     problems,
     list,

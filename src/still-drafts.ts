@@ -1,7 +1,7 @@
 /**
  * F-185-T48: the open pull requests that cannot become ready by themselves, each with who has to act: a red check, a
  * conflict and changes that a review asks for wait for a repair, an answer and a security finding for the owner. The
- * limit of drafts leaves them out. Read from what the lander's last round and the reviews wrote, never from GitHub.
+ * limits of drafts and of ready ones (F-185-T76) leave them out. Read from what the lander's last round and the reviews wrote, never from GitHub.
  * Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -34,7 +34,7 @@ export function stillDrafts(db: DatabaseSync, repo: string, now = new Date()): M
   return still;
 }
 
-/** The open PRs of a repository, the drafts that cannot move named and not counted. */
+/** The open PRs of a repository, those that cannot move named and not counted. */
 export const countMoving = (db: DatabaseSync, repo: string, timeoutMs?: number): OpenPrCount =>
   countOpenPrs(repo, (a) => ghList(a, timeoutMs), stillDrafts(db, repo));
 
