@@ -1,7 +1,7 @@
 // F-280-T01: who spends GitHub's hourly limit. Two readers and a lander write into one place; invented answers with
 // headers; the counted sum is held against what GitHub says was spent, for both of its counts. No gh runs.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it } from 'node:test';
@@ -90,3 +90,71 @@ it(
     }
   },
 );
+
+async function inFile(run: (file: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'spend-'));
+  try {
+    await run(join(dir, 'spend.jsonl'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+it('takes the headers of a refused question from what gh still printed', () =>
+  inFile(async (file) => {
+    const reset = Math.floor(Date.now() / 1000) + 600;
+    const refused = async () => {
+      throw Object.assign(new Error('gh: API rate limit exceeded'), { stdout: answer(0, 5000, reset) });
+    };
+    await assert.rejects(new GithubSpend(file).counted(refused)(['api', 'graphql', '-i']), /rate limit/);
+    assert.deepEqual([new GithubSpend(file).report().left, new GithubSpend(file).report().resetAt], [0, reset * 1000]);
+  }));
+
+it('cuts the file where it is written, keeping every line of the last hour, and a report writes nothing', () =>
+  inFile(async (file) => {
+    const now = 10 * HOUR;
+    const line = (at: number) =>
+      `${JSON.stringify({ at, who: 'old', kind: 'pr list', project: 'alpha', points: 1 })}\n`;
+    const text = line(now - 2 * HOUR).repeat(20_000) + line(now - 1_000);
+    writeFileSync(file, text);
+    new GithubSpend(file, () => now).report();
+    assert.equal(readFileSync(file, 'utf8'), text);
+    await new GithubSpend(file, () => now, 'new').counted(async () => '{}')(['pr', 'view', '1']);
+    assert.deepEqual(
+      readFileSync(file, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => (JSON.parse(l) as { who: string }).who),
+      ['old', 'new'],
+    );
+  }));
+
+it("holds GitHub's count against the questions of the same span: from its start to its last answer", () =>
+  inFile(async (file) => {
+    let now = 10 * HOUR;
+    const reset = (now + 50 * 60_000) / 1000; // this count started ten minutes ago
+    const ask = (answered: string) =>
+      new GithubSpend(file, () => now, 'reader').counted(async () => answered)(['pr', 'view', '1']);
+    now -= 30 * 60_000; // before the count started
+    await ask('{}');
+    now += 30 * 60_000;
+    await ask(answer(4995, 5, reset));
+    now += 60_000; // after GitHub's last answer
+    await ask('{}');
+    assert.deepEqual(new GithubSpend(file, () => now).report().counts, [
+      { resetAt: reset * 1000, spent: 5, counted: 1, rest: 4 },
+    ]);
+  }));
+
+it('prices the other gh commands that ask by GraphQL', () =>
+  inFile(async (file) => {
+    const gh = new GithubSpend(file, Date.now, 'x').counted(async () => '[]');
+    for (const args of [
+      ['release', 'list'],
+      ['label', 'list'],
+      ['project', 'list'],
+      ['run', 'list'],
+    ])
+      await gh(args);
+    assert.deepEqual(new GithubSpend(file).report().spenders, [{ who: 'x', points: 3 }]);
+  }));
