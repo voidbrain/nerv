@@ -123,7 +123,7 @@ for (const [language, words] of /** @type {const} */ ([
         );
 
         // Open the idea: the file read from its project, in a dialog.
-        await evaluate(`${hit}.querySelector('[data-testid="li-search-open-idea"]').click()`);
+        await evaluate(`${hit}.querySelector('[data-testid="li-search-open-idea"] button').click()`);
         await until(
           `/rides on sunlight/.test(document.querySelector('[data-testid="li-search-idea"]')?.textContent ?? '')`,
           10000,
@@ -135,12 +135,12 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('bx-dialog')), NO_FINDINGS, 'axe on the idea');
-        await evaluate(`document.querySelector('[data-testid="li-search-idea-close"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="li-search-idea-close"] button').click()`);
 
         // The chip takes ideas out of the search.
-        await evaluate(`document.querySelector('[data-testid="li-search-kind-ideas"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="li-search-kind-ideas"] button').click()`);
         await until(
-          `document.querySelector('[data-testid="li-search-kind-ideas"]').getAttribute('aria-pressed') === 'false'`,
+          `document.querySelector('[data-testid="li-search-kind-ideas"] button').getAttribute('aria-pressed') === 'false'`,
           5000,
         );
         for (let i = 0; i < 50 && !(asked.at(-1) && !(/** @type {string[]} */ (asked.at(-1)).includes('ideas'))); i++)

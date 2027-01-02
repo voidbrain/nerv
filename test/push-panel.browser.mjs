@@ -95,10 +95,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await page('Page.navigate', { url: origin + '/full#code=' + code });
             if (state.click) {
               await until(`!!${panel}.querySelector('[data-testid="pu-toggle"]')`, 30000);
-              await evaluate(`${panel}.querySelector('[data-testid="pu-toggle"]').click()`);
+              // as a person presses it: the button itself, not the element around it
+              await evaluate(`${panel}.querySelector('[data-testid="pu-toggle"] button').click()`);
             }
             await until(`${note} === ${JSON.stringify(state.words[language])}`, 30000);
             assert.equal(await evaluate(`!!${panel}.querySelector('[data-testid="pu-toggle"]')`), state.toggle);
+            // notifications that stayed off leave the switch not pressed
+            if (state.click)
+              assert.equal(
+                await evaluate(
+                  `${panel}.querySelector('[data-testid="pu-toggle"] button').getAttribute('aria-pressed')`,
+                ),
+                'false',
+              );
             await evaluate(AXE_SOURCE);
             assert.deepEqual(await evaluate(axeRun('nerv-push-panel')), { violations: [], undecided: [] }, 'axe');
             assert.deepEqual(errors, [], 'no page errors');

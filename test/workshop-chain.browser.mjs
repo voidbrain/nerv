@@ -130,11 +130,11 @@ for (const [language, words] of /** @type {const} */ ([
           assert.doesNotMatch(text, / \/ /, 'no bare numbers between slashes');
 
           // A count opens the list of what it counts; an item opens the task panel.
-          await evaluate(`document.querySelector('[data-testid="wg-chain-count"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="wg-chain-count"] button').click()`);
           await until(`document.querySelectorAll('[data-testid="wg-chain-item"]').length === 2`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE_SUMMARY), NO_FINDINGS, 'axe with the list open');
-          await evaluate(`document.querySelector('[data-testid="wg-chain-item"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="wg-chain-item"] button').click()`);
           await until(
             `document.querySelector('#wg-panel-title')?.textContent.trim() === 'Invented step alpha:F-001-T02'`,
             10000,
