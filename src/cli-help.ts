@@ -338,6 +338,12 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       { name: 'reload', about: 'Make the running service re-read its configuration' },
       {
+        name: 'silent-look',
+        args: '[on | off | test]',
+        about:
+          'One look from outside NERV: a message on this machine when NERV did no round for an hour (exit 1); on and off set and remove its hourly timer (macOS, Windows), test shows the message; starts nothing',
+      },
+      {
         name: 'update',
         args: '[--check | --release-stop FENCE | --confirm-running FENCE]',
         about: 'Update the install folder to origin/main; --check only reports',
