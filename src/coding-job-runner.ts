@@ -1145,13 +1145,13 @@ export class CodingJobs {
 
   /** F-228-T05: the owner approved the card: the install and the restart run now, for exactly that package. */
   async approvePackage(
-    card: Pick<PackageCard, 'runId' | 'name' | 'version' | 'replaces' | 'brings' | 'bringsKnown'> & { dev?: boolean },
+    card: Pick<PackageCard, 'runId' | 'name' | 'version'> & Partial<PackageCard>,
     sortieId: string,
   ): Promise<{ jobId: string; package: string; restartId: string }> {
     const waiting = this.waitingPackages.get(card.runId);
-    const { brings, bringsKnown } = broughtOnCard(waiting?.brings);
-    const kept = waiting && [waiting.pkg.name, waiting.pkg.version, waiting.replaces, brings, bringsKnown];
-    const said = [card.name, card.version, card.replaces, card.brings, card.bringsKnown];
+    const { brings, bringsKnown, goesAway } = broughtOnCard(waiting?.brings);
+    const kept = waiting && [waiting.pkg.name, waiting.pkg.version, waiting.replaces, brings, bringsKnown, goesAway];
+    const said = [card.name, card.version, card.replaces, card.brings, card.bringsKnown, card.goesAway];
     if (!waiting || !isDeepStrictEqual(kept, said))
       throw new Error(`Nothing is waiting for ${card.name}@${card.version} from job ${card.runId}: ask the job again.`);
     this.waitingPackages.delete(card.runId);

@@ -4,9 +4,9 @@
   "parent": "B-651",
   "title": "A card can name a package that goes away",
   "goal": "A card can name a package that goes away",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "An upgrade whose new version drops a dependency gets a card that names what goes away, instead of a refusal; also one after which a shared package serves only the tests"
+    "An upgrade whose new version drops a dependency gets a card that names what goes away, instead of a refusal; also one after which a shared package serves only the tests (test/package-brings-goes.test.ts)"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +27,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

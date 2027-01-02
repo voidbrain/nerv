@@ -136,6 +136,7 @@ const NAMES: Record<string, [en: string, it: string]> = {
   // B-651-T06: the lists of a package card.
   brings: ['Also brings or changes', 'Porta o cambia anche'],
   bringsKnown: ['Also brings, known already', 'Porta anche, già noti'],
+  goesAway: ['Goes away', 'Va via'],
 };
 const plain = (words: Record<string, [string, string]>, key: string, language: DateLanguage) =>
   Object.hasOwn(words, key) ? words[key]![language === 'it' ? 1 : 0] : key;

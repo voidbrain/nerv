@@ -31,6 +31,8 @@ export interface PackageCard {
   /** B-651-T06: what comes along or moves with it, as the card names them (src/package-brings.ts). */
   brings?: string[];
   bringsKnown?: string[];
+  /** B-651-T13: what goes away with the new version, or stays for the tests only. */
+  goesAway?: string[];
 }
 
 export const PACKAGE_REQUEST_MARK = 'NERV-PACKAGE-REQUEST';
