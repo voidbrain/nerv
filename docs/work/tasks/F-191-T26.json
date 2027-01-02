@@ -13,7 +13,8 @@
     "2026-12-30, the order, each only after the one before: (1) NERV's answer repeats the commit it judged (F-192-T17); (2) that is on main and installed in the live service; (3) NERV takes Harness 18.2.0 or later; (4) landing.mergeCheck is set on main. Set earlier, the lander counts every yes as a no and nothing lands, not even the repair of it; the way out is then the owner merging by hand on GitHub",
     "2026-12-30, from the independent reading of #3121: an owner's hold written on a pull request while the lander runs counts too; the question just before each merge closes it",
     "2026-12-30, done of point (3) of the order: NERV takes Harness 18.4.0. A stopped lander closes the train it opened, and the pull request nobody objected to then lands by itself; before, its next run ended with exit 9 (test/lander-train.test.ts, with the real tool). The tool can ask landing.mergeCheck just before each merge, and again while a pull request waits in GitHub's merge queue. The setting is not on: nothing is asked yet, and the lander says so once.",
-    "2026-12-30, still to do, in this order: NERV's answer, which repeats the commit it judged, runs in the installed service; every lander of an older release is stopped and started again on this one; then landing.mergeCheck is set to NERV's address in a change of its own, and one merge train with a no in it is watched."
+    "2026-12-30, still to do, in this order: NERV's answer, which repeats the commit it judged, runs in the installed service; every lander of an older release is stopped and started again on this one; then landing.mergeCheck is set to NERV's address in a change of its own, and one merge train with a no in it is watched.",
+    "2027-01-01, the running NERV was asked for two approved pull requests, a refused one and a commit it had not read: yes, yes, no and no, each with the reason. landing.mergeCheck is set to its address; test/merge-check-join.test.ts asks across the join, with the tool's own question and NERV's own answer. The way back, when nothing lands: the owner merges the repair by hand on GitHub. Left: after the merge, one train with a refused one in it is watched"
   ],
   "dependsOn": [
     "F-191-T24"
@@ -34,9 +35,9 @@
   "effort": {
     "size": "medium",
     "estimate": "1 h agent",
-    "basis": "Revised 2026-12-30: the release is taken; the setting, the restart of the landers and one watched train are left. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1
+    "basis": "Left: after the merge, watch one train with a refused pull request in it, then close the step",
+    "reviewed": "2027-01-01",
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [
@@ -51,6 +52,10 @@
     {
       "pr": 3193,
       "note": "harness 18.4.0"
+    },
+    {
+      "pr": 3392,
+      "note": "recorded"
     }
   ],
   "areas": [

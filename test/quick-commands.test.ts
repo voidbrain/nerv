@@ -260,12 +260,11 @@ test(
         { id: 'slow', label: 'Slow', server: 'notes', tool: 'slow_read', args: {} },
         { id: 'fail', label: 'Fail', server: 'notes', tool: 'fail_read', args: {} },
       ]);
-      const t0 = performance.now();
       const slow = await b.r.runQuickCommand('slow', 1000);
-      // Under the 20 s a command has by itself, so a limit that is not passed on fails here.
-      assert.ok(performance.now() - t0 < 12_000, 'bounded by the timeout, not the server');
       assert.equal(slow.ran, true);
-      assert.match(slow.error ?? '', /timed out/);
+      // The answer itself names the limit that ended the wait: not the server's two minutes, and not the 20 s a command
+      // has by itself. No clock of the test's own: a slow PC takes long for all that comes before the call.
+      assert.match(slow.error ?? '', /tools\.call timed out after 1000 ms/);
       assert.equal((await b.r.sortie(slow.sortieId!))?.status, 'failed');
       const fail = await b.r.runQuickCommand('fail');
       assert.equal(fail.error, 'The shelf sensor is offline.');
