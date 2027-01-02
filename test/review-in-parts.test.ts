@@ -508,7 +508,7 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     );
   });
 
-  it('a commit that changes nothing since a no is read whole, and does not fail', async () => {
+  it('a commit that changes nothing since a reading is read whole, and does not fail', async () => {
     const w = world(jobs(1), {
       read: async (_p, task) => {
         w.tasks.push(task);

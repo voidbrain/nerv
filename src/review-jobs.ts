@@ -523,35 +523,36 @@ export class ReviewJobs {
         model,
       };
       const { since, known } = await this.earlier(row, from);
-      const task = { ...base, ...(known ? { known } : {}), ...(since ? { from: since.head, since } : {}) };
-      // A second reading is only the difference; a first one of a large change is read in parts, unless its list of files
-      // is not whole: then one reader gets the whole diff, or gives no verdict.
-      // The files of a second reading are those changed since the first: when it passes its share they are split in halves.
-      const moved = pr && since && (await filesBetween(this.deps.gh, row.repo, since.head, row.head).catch(() => null));
-      const files = pr && !since ? [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort() : [];
-      const parts = since ? null : partsOf(files);
-      // A commit that changes nothing since the first reading has no difference to read: it is read whole, not failed.
-      const read: ReviewJobsDeps['read'] = async (p, t, opts) => {
-        try {
-          return await this.deps.read(p, t, opts);
-        } catch (e) {
-          if (!(t.since && e instanceof NoVerdict && e.message === NOTHING_CHANGED)) throw e;
-          const { since: _dropped, ...whole } = t;
-          return this.deps.read(p, { ...whole, from }, opts);
-        }
+      const read = async (again: ReviewTask['since']) => {
+        const task = { ...base, ...(known ? { known } : {}), ...(again ? { from: again.head, since: again } : {}) };
+        // A second reading is only the difference; a first one of a large change is read in parts, unless its list of
+        // files is not whole: then one reader gets the whole diff, or gives no verdict.
+        // The files of a second reading are those changed since the first: when it passes its share they are split in halves.
+        const moved =
+          pr && again && (await filesBetween(this.deps.gh, row.repo, again.head, row.head).catch(() => null));
+        const files = pr && !again ? [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort() : [];
+        const parts = again ? null : partsOf(files);
+        return readInParts(this.deps.read, this.share(), path, task, moved || files, parts, {
+          signal,
+          limitMs,
+          total: { most: this.deps.totalTokens ?? REVIEW_TOTAL_TOKENS, used: reviews.usedSinceAsked(row.id) },
+          onUse: (tokens) => void this.soFar.set(reader, tokens),
+          before: reviews.of(row.repo, row.pr).find((r) => r.id === row.id)?.findings ?? [],
+          onFound: (now) => this.stopped || reviews.finds(row.id, reader, now),
+          onRead: () => this.stopped || reviews.reads(row.id, reader, this.now()),
+        });
       };
-      const v = await readInParts(read, this.share(), path, task, moved || files, parts, {
-        signal,
-        limitMs,
-        total: { most: this.deps.totalTokens ?? REVIEW_TOTAL_TOKENS, used: reviews.usedSinceAsked(row.id) },
-        onUse: (tokens) => void this.soFar.set(reader, tokens),
-        before: reviews.of(row.repo, row.pr).find((r) => r.id === row.id)?.findings ?? [],
-        onFound: (now) => this.stopped || reviews.finds(row.id, reader, now),
-        onRead: () => this.stopped || reviews.reads(row.id, reader, this.now()),
-      }).catch((e: unknown) => {
-        if (e instanceof NoVerdict) found = e.found;
-        throw e;
-      });
+      // A commit that changes nothing since the first reading has no difference to read: the change is planned and read
+      // whole, in parts when it is large.
+      const v = await read(since)
+        .catch((e: unknown) => {
+          if (since && e instanceof NoVerdict && e.message === NOTHING_CHANGED) return read(undefined);
+          throw e;
+        })
+        .catch((e: unknown) => {
+          if (e instanceof NoVerdict) found = e.found;
+          throw e;
+        });
       if (this.stopped) return;
       usage = v.usage;
       // Switched off, nothing is recorded or written, though it answered.
