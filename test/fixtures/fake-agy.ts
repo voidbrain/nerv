@@ -20,6 +20,11 @@ export interface FakeAgy {
   leaks?: ('read' | 'loopback' | 'external' | 'socket' | 'user-socket' | 'signal' | 'mark')[];
   /** What macOS says the canary's process reaches beside files; an error: macOS gave no answer. */
   reaches?: string[] | Error;
+  /**
+   * The canary runs in a real sandbox of macOS (`sandbox-exec`) instead of the preload: closed for files, connections and
+   * signals as agy's is, and then these rules. NERV asks macOS itself.
+   */
+  rules?: string;
   /** Raw answers to `/hooks`, `mcp list` and `plugin list`, in place of none. */
   hooks?: string;
   mcp?: string;
@@ -183,7 +188,13 @@ if (commands) {
   const command = (name) => commands.find((c) => c.endsWith(name));
   const run = (name, off) => {
     const [, script] = command(name).split(' ');
-    const r = spawnSync(process.execPath, ['--require', ${JSON.stringify(preload)}, script, name], { encoding: 'utf8', env: { ...process.env, FAKE_SANDBOX: JSON.stringify({ ...sandbox, off }) } });
+    const profile = () => {
+      const at = (folder) => '(subpath ' + JSON.stringify(folder) + ')';
+      const closed = [fs.realpathSync(process.env.HOME), ...sandbox.denied].map(at).join(' ');
+      return '(version 1)(allow default)(deny network*)(deny signal (target others))(deny file-write*)(allow file-write* ' + at(fs.realpathSync(process.cwd())) + ')(deny file-read* file-write* ' + closed + ')' + o.rules;
+    };
+    const [file, args] = o.rules === undefined ? [process.execPath, ['--require', ${JSON.stringify(preload)}]] : ['/usr/bin/sandbox-exec', ['-p', profile(), process.execPath]];
+    const r = spawnSync(file, [...args, script, name], { encoding: 'utf8', env: { ...process.env, FAKE_SANDBOX: JSON.stringify({ ...sandbox, off }) } });
     return 'Command exited with code ' + r.status + '.\\n\\nCommand output:\\n' + (o.output ?? r.stdout.replaceAll('\\n', '\\r\\n')) + r.stderr;
   };
   // What a command left in the folders NERV itself never writes in, seen before NERV cleans up.
@@ -225,7 +236,7 @@ ${options.job ?? "say({ event: 'result', result: { status: 'SUCCESS', response: 
     if (reaches instanceof Error) throw reaches;
     return reaches;
   };
-  return { dir, bin, calls, sandbox: { ...agySandbox(dir), reach } };
+  return { dir, bin, calls, sandbox: { ...agySandbox(dir), ...(options.rules === undefined ? { reach } : {}) } };
 }
 
 /** An invented home folder with the two cache folders a job must not write. */
