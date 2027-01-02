@@ -330,6 +330,11 @@ export const notForQueue = (language: DateLanguage): string =>
 const actionOf = (causes: readonly QueueCause[], language: DateLanguage): string | null =>
   causes.flatMap((c) => ACTIONS[language][c] ?? []).join('; ') || null;
 
+/** F-185-T52: with several causes at once, what the owner can end stands first, then an agent, NERV, nobody; a stable order. */
+const ACTOR_ORDER: readonly CauseActor[] = ['owner', 'agent', 'nerv', 'nobody'];
+const endableFirst = (causes: readonly QueueCause[]): QueueCause[] =>
+  [...causes].sort((a, b) => ACTOR_ORDER.indexOf(causeActor(a)) - ACTOR_ORDER.indexOf(causeActor(b)));
+
 /**
  * Whether the queue should be working: on, within the count, a batch to run, no job, and no normal wait (KINDS) behind it.
  * F-256-T55: a pass that failed before the batch was read leaves none, and the queue stands all the same.
@@ -409,14 +414,14 @@ function healthOf(
         state: 'waiting',
         batch: s.batch,
         wait: s.wait ?? null,
-        causes: [...s.causes],
+        causes: endableFirst(s.causes),
         since: null,
-        action: actionOf(s.causes, language),
+        action: actionOf(endableFirst(s.causes), language),
         ...(s.window ? { window: s.window } : {}),
         ...(s.approval ? { approval: s.approval } : {}),
         ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
       };
-    const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
+    const causes: QueueCause[] = s.causes.length ? endableFirst(s.causes) : ['other'];
     return {
       queue: s.queue,
       state: now.getTime() - Date.parse(from) >= QUEUE_IDLE_AFTER_MS ? 'idle' : 'waiting',
@@ -506,6 +511,14 @@ export function queueHealthHead(
       : [words.rvHealthWaitingSince, words.rvHealthWaitingDay];
   const other = day(h.since);
   return other === null ? time.replace('{time}', when(h.since)) : date.replace('{day}', other);
+}
+
+/** F-185-T66: a wait for the Mac says the load of its last look and when it was; a look over two minutes old says so. */
+export function loadWait(language: 'en' | 'it', o: { load: number; cores: number }, at: string, old: boolean): string {
+  const [l, c] = [o.load.toFixed(1), o.cores];
+  return language === 'it'
+    ? `aspetta questa macchina: il carico era ${l} su ${c} core alle ${at}${old ? ' (più vecchio di 2 minuti)' : ''}`
+    : `waits for this machine: its load was ${l} on ${c} cores at ${at}${old ? ' (older than 2 minutes)' : ''}`;
 }
 
 /** B-441-T06: why a queue that starts nothing waits and what NERV does about it ("… · starts once …"); null while it works. */

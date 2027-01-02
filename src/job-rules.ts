@@ -56,9 +56,11 @@ export interface JobFacts {
 /** A step's record. */
 export const recordOf = (step: string) => step.replace(/-T\d+$/, '');
 
-/** Whether a step's `resources` hold a file that is compared: not only AGENTS.md, what is made by a tool, or added to. */
+/** Whether a step's `resources` hold a file that is compared: not only AGENTS.md, a contract, what is made by a tool, or added to. */
 export const namesFiles = (resources: readonly string[], addOnlyFiles: readonly string[]): boolean =>
-  resources.some((f) => f !== 'AGENTS.md' && !f.startsWith('generated:') && !addOnly(f, addOnlyFiles));
+  resources.some(
+    (f) => f !== 'AGENTS.md' && !f.startsWith('generated:') && !f.startsWith('contract:') && !addOnly(f, addOnlyFiles),
+  );
 
 const addOnly = (file: string, list: readonly string[]) =>
   list.some((p) => (p.endsWith('/**') ? file.startsWith(p.slice(0, -2)) : file === p));
