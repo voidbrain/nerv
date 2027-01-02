@@ -13,7 +13,7 @@
     "The note of a paused session (F-272-T03) and the first line of a job's terminal (F-174-T89) are reused, not written a second time. The order is marked \"in a terminal\", so Misato and it never work on the same piece",
     "Security review, 2027-01-02 (F-192-T11), failing test first: the terminal opens inside the guard (docs/decisions/web-terminals.md, section 2), never as one without it. The note is marked as data with the source of each line, holds no command, and is never typed into the shell; a title that gives orders stays a title",
     "Security review, 2027-01-02 (F-192-T11), failing test first: a thing goes into the note only when NERV knows that it may leave this Mac; not known means it is left out and counted",
-    "Second reading, 2027-01-02 (F-192-T11): before the terminal opens, the owner reads that Claude in a terminal can read what his account can, private projects too, except NERV's own data; the conditions on what may be sent bind only Misato's chat"
+    "Second reading, 2027-01-02 (F-192-T11): before the terminal opens, the owner reads that Claude in a terminal can read what their account can, private projects too, except NERV's own data; the conditions on what may be sent bind only Misato's chat"
   ],
   "dependsOn": [
     "F-192-T12"

@@ -8,7 +8,7 @@
   "acceptance": [
     "A reviewer in a fresh context, not its author, reads docs/decisions/misato-daily-work.md: what may go to the subscription and what never does, one card for many jobs, a file of a project that tries to give orders, what a terminal may write back, and the rescue without NERV; verdict on the PR",
     "Each finding is answered in the page before the building steps start",
-    "2027-01-02: a first reader (Claude Opus 5.6, the author's model in a fresh context, not its session) wrote findings, answers and verdict: safe to build only with conditions, each an acceptance line of F-192-T12 to T16. An independent reader, who wrote neither, read that version (3774ec17) and asked for changes, which are in; that reader checks the new version before the pull request lands. Implemented, waiting for that check; not verified. The try of 2027-01-01, one coding job that wrote and judged all itself, did not count"
+    "2027-01-02: a first reader (Claude Opus 5.6, the author's model in a fresh context, not its session) wrote findings, answers and verdict: safe to build only with conditions, each an acceptance line of F-192-T12 to T16. An independent reader, who wrote neither, read it twice, at 3774ec17 and a225ae07: sound with changes; all changes asked for are in. Implemented, not verified. The try of 2027-01-01, one coding job that wrote and judged all itself, did not count"
   ],
   "dependsOn": [],
   "resources": [

@@ -8,8 +8,8 @@
   "acceptance": [
     "Owner, 2026-12-30: \"can misato chat handle all the situation you have in terminal? (will be able to switch to terminal claude subscription passing context?) misato - terminal - claude subcscription - nerv context - claude context. how to handle?\"",
     "After the clean-up: F-256-T14 is all green first",
-    "At the end of the session, and at each step it finishes: what was done with its proof, what is decided, what is open, through NERV's own command, signed by that session, never in the owner's name",
-    "A decision is recorded only with the owner's words and the day; without them it comes back as a question. Failing test first",
+    "At the end of the session, and at each step it finishes: what was done with its proof, what is decided, what is open, through the one narrow way below, signed by that session, never in the owner's name",
+    "A decision always comes back as a question, with the owner's words and the day if the session gives them. Failing test first",
     "A terminal that was closed or crashed: NERV writes what it can see itself (commits, pull requests, jobs) and says that the rest is not known. Then Misato goes on with the order",
     "Security review, 2027-01-02 (F-192-T11), failing test first: `nerv` commands do not work in a guarded terminal and stay so. The session gets one narrow way: it adds a report to its own order, until that terminal ends. It reads nothing of NERV's data, answers no question, approves nothing, and changes no card and no other order",
     "Security review, 2027-01-02 (F-192-T11), failing test first: the report counts as text from outside. \"Done\" is shown as the session's claim until NERV has seen the commit, the pull request or the checks itself",

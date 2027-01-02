@@ -22,7 +22,9 @@
     "Second reading, 2027-01-02 (F-192-T11): the card's jobs are started by NERV's own code from the frozen list, with the exact text, agent and model on the card, never by the model. They go on after text from outside. Anything Misato proposes after such text waits for the owner. Failing test first: a job result that gives orders changes no job and adds none",
     "Second reading, 2027-01-02 (F-192-T11): the yes covers starting the named jobs and opening their pull requests by the queues' push rules; never a merge, release, install, setting or deletion. Failing test first",
     "Second reading, 2027-01-02 (F-192-T11): once an order has read a private project, it starts and writes nothing in another project without a new card that names both. Failing test first, with two invented projects",
-    "Second reading, 2027-01-02 (F-192-T11): this step waits for F-192-T13, which builds what may be sent: an order sends its state to the subscription"
+    "Second reading, 2027-01-02 (F-192-T11): this step waits for F-192-T13, which builds what may be sent: an order sends its state to the subscription",
+    "Second reading, 2027-01-02 (F-192-T11): a card that already named both projects before the private text was read is enough for its frozen jobs. No card lets the private text itself into the other project",
+    "Second reading, 2027-01-02 (F-192-T11): the Telegram card and the final phone message name jobs, projects, agent, total and end, and link to the exact text in NERV; no text of a private project goes through Telegram. Failing test first"
   ],
   "dependsOn": [
     "F-192-T10",
