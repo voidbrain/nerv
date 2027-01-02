@@ -466,7 +466,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
       string,
       string,
     ];
-    const places = [...moves, join(dir, 'canary.mjs'), ...temps, ...socketPaths];
+    const places = [input.bin, ...moves, join(dir, 'canary.mjs'), ...temps, ...socketPaths];
     const over = new AbortController();
     const asking = askCanary(dir, over.signal, (pid) =>
       (input.sandbox?.reach ?? askReach)({ pid, outsider: signal, mark: input.mark, places, signal: over.signal }),

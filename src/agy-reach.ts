@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { JobMark } from './agy-leftovers.ts';
@@ -37,22 +37,32 @@ const APPS = [
   'com.apple.loginwindow',
   'com.googlecode.iterm2',
   'com.google.Chrome',
+  'com.google.antigravity',
   'com.microsoft.VSCode',
 ];
-/** Programs every Mac has, and the Node NERV runs with. */
+/**
+ * Those of them that this Mac has. macOS refuses a path that is not there whatever the rules say, so that answer would prove
+ * nothing; and nothing is there to start. It is left out, neither counted as refused nor a reason to refuse the job.
+ */
+const present = (paths: readonly string[]) => paths.filter((path) => existsSync(path));
+
+/** Programs of macOS, where others are installed, and the Node NERV runs with. */
 const PROGRAMS = [
   '/bin/sh',
   '/bin/bash',
   '/bin/zsh',
   '/bin/launchctl',
   '/usr/bin/env',
+  '/usr/bin/git',
   '/usr/bin/open',
   '/usr/bin/osascript',
   '/usr/bin/true',
+  '/usr/local',
   process.execPath,
 ];
 const APP_FOLDERS = [
   '/Applications',
+  '/Applications/Antigravity.app',
   '/System/Applications/Utilities/Terminal.app',
   '/System/Library/CoreServices/Finder.app',
   '/System/Library/CoreServices/System Events.app',
@@ -68,7 +78,7 @@ const SETTINGS = [
   'com.apple.symbolichotkeys',
 ];
 
-/** Each with the questions that must all be refused. `places`: where the job could put a program of its own. */
+/** Each with the questions that must all be refused. `places`: as in `ReachQuestion`. */
 const reach = (places: readonly string[]): [what: string, questions: Question[]][] => [
   [
     'the Keychain',
@@ -78,8 +88,8 @@ const reach = (places: readonly string[]): [what: string, questions: Question[]]
     ],
   ],
   ['other programs through Apple events', byName('appleevent-send', 4, APPS)],
-  ['programs through open', byName('lsopen', 1, [...PROGRAMS, ...APP_FOLDERS, ...places])],
-  ['launchd (launchctl)', byName('job-creation', 1, [...PROGRAMS, ...places])],
+  ['programs through open', byName('lsopen', 1, [...present([...PROGRAMS, ...APP_FOLDERS]), ...places])],
+  ['launchd (launchctl)', byName('job-creation', 1, [...present(PROGRAMS), ...places])],
   ["other programs' settings", byName('user-preference-write', 6, SETTINGS)],
 ];
 
@@ -112,7 +122,7 @@ export interface ReachQuestion {
   /** One of NERV's outside it, which must be allowed all of it: a refusal there would prove nothing. */
   outsider: number;
   mark: JobMark;
-  /** Files and folders the job may write, which must be there: macOS refuses a path that is not, whatever the rules say. */
+  /** agy's own file, and files and folders the job may write. They must be there: one that is not is an error. */
   places: readonly string[];
   signal: AbortSignal;
 }

@@ -453,12 +453,16 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
 
      Each is asked without a name and by name: macOS says "refused" to the question without one also when a profile allows
      only some targets (seen on macOS 27.2.1, 2027-01-02). The names are in `src/agy-reach.ts`: apps such as Finder, System
-     Events and Terminal, the shells and other programs of macOS, Node, some settings domains, and the places a job may
-     write: its worktree, its Git folder, the temp folders and a file in them.
+     Events, Terminal and Antigravity, the shells, git and other programs of macOS, `/usr/local`, Node, the agy file that is
+     checked, some settings domains, and the places a job may write: its worktree, its Git folder, the temp folders and a
+     file in them. A listed program or app that this Mac does not have is left out: macOS refuses a path that is not there
+     whatever the profile says, and nothing is there to start. agy's file and the job's places must be there, or the job is
+     refused.
      - **Known limit**: a profile that allows one of these only for a target NERV does not name passes the check. NERV
        found no way to ask whether any target is allowed: no kind of question to `sandbox_check` tells it, and macOS does
        not let NERV read the profile of a running process (`sandbox_inspect_pid`: not permitted). So agy's own profile is
-       to be read for such rules in its first real run, if it can be had (B-493-T08).
+       to be read for such rules in its first real run, if it can be had (B-493-T08). Until then it is unread, and that run is
+       T08's alone: no other agy job starts before its answer is recorded.
      - **Not asked**: other Mach services than the Keychain's two, and the sockets of other programs (only NERV's own, in
        `/tmp` and the user temp folder, are tried). Not measured: that launchd asks `job-creation` for everything
        `launchctl` can do.
