@@ -164,6 +164,17 @@ describe('F-185-T78 what the form says before the Save', () => {
     C1,
   ];
 
+  it('keeps a project the queue already has, also when it has nothing to start now', () => {
+    const built = [A1, node('beta:F-001-T07', 2, { status: 'implemented' } as never)];
+    assert.deepEqual(
+      projectTakes(built, NOW).map((p) => p.repo),
+      ['alpha'],
+    );
+    assert.deepEqual(projectTakes(built, NOW, ['beta', 'alpha']).slice(1), [
+      { repo: 'beta', takes: 0, big: 0, owner: 0, waits: 0 },
+    ]);
+  });
+
   it('counts what each project gives now and what is left out', () => {
     assert.deepEqual(projectTakes(nodes, NOW)[0], { repo: 'alpha', takes: 1, big: 1, owner: 1, waits: 1 });
     assert.deepEqual(

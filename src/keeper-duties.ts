@@ -76,6 +76,11 @@ export const DUTIES: readonly Duty[] = [
     'a built step has seven days for its look',
     'un passo costruito ha sette giorni per essere guardato',
   ),
+  look(
+    'too-big',
+    'a step too big for one job is split the same day',
+    'un passo troppo grande per un solo lavoro è diviso in giornata',
+  ),
   look('finding-outcomes', 'every review finding has its outcome', 'ogni rilievo di una revisione ha il suo esito'),
   {
     ...look(

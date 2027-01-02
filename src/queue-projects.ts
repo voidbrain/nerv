@@ -18,13 +18,17 @@ export interface ProjectTake {
   waits: number;
 }
 
-/** Each project with an open step, by name; a step that is built and waits for its check is no work to count. */
-export function projectTakes(nodes: readonly WorkGraphNode[], now: Date): ProjectTake[] {
+/**
+ * Each project with an open step and each of `kept` (those a queue has already), by name; a step that is built and
+ * waits for its check is no work to count.
+ */
+export function projectTakes(nodes: readonly WorkGraphNode[], now: Date, kept: readonly string[] = []): ProjectTake[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const out = new Map<string, ProjectTake>();
+  const none = (repo: string): ProjectTake => ({ repo, takes: 0, big: 0, owner: 0, waits: 0 });
+  const out = new Map(kept.map((repo) => [repo, none(repo)]));
   for (const n of nodes) {
     if (n.kind !== 'step' || n.state === 'done' || awaitsVerification(n)) continue;
-    const of = out.get(n.repo) ?? { repo: n.repo, takes: 0, big: 0, owner: 0, waits: 0 };
+    const of = out.get(n.repo) ?? none(n.repo);
     out.set(n.repo, of);
     if (isOwnersStep(n)) of.owner++;
     else if (!agentCanStart(n) || waitsOnPrerequisite(n, byId) || liveClaim(n.claim, now)) of.waits++;
