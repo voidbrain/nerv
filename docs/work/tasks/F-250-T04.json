@@ -41,7 +41,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3431,
+      "note": "planned"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]
