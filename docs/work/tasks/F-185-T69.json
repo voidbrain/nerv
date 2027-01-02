@@ -49,6 +49,10 @@
     {
       "pr": 3404,
       "note": "opened by NERV from coding/f-185-t69-3c91ad6a"
+    },
+    {
+      "pr": 3466,
+      "note": "joined with the repair of B-666, since both change what a queue does with a step for a session"
     }
   ],
   "areas": [

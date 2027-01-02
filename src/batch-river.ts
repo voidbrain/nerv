@@ -1261,10 +1261,12 @@ export function riverPool(
   for (const n of open) {
     for (const key of [`area ${n.repo}:${n.area}`, `feature ${n.repo}:${n.parent}`]) ends.get(key)?.steps.push(n.id);
   }
+  // A milestone has a time or a queue it waits for, so never the steps for a session, which have neither.
+  const timed = ordered.filter((g) => g.bucket !== 'session');
   const milestones = [...ends]
     .flatMap(([id, m]) => {
       const rank = groupBucket(now, m.at, groupBy).rank;
-      const group = ordered.find((g) => g.rank >= rank) ?? ordered.at(-1);
+      const group = timed.find((g) => g.rank >= rank) ?? timed.at(-1);
       return group ? [{ id, ...m, group: group.id }] : [];
     })
     .sort((a, b) => (a.at ?? Number.MAX_VALUE) - (b.at ?? Number.MAX_VALUE) || a.id.localeCompare(b.id));

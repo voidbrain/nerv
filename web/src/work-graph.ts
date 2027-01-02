@@ -117,6 +117,7 @@ import {
   refLabel,
   repoMark,
   slackOf,
+  hoursBefore,
   startsAfter,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
@@ -5045,8 +5046,8 @@ export class WorkGraphView {
   }
   /** F-170-T23: "after 6 h of prerequisites" beside the forecast start on the card; empty without one or with none. */
   protected prereqShort(n: WorkGraphNode): string {
-    const s = startsAfter(n);
-    if (!this.startAt(n) || !s || s.now || s.hours <= 0) return '';
+    const s = hoursBefore(n);
+    if (!this.startAt(n) || !s) return '';
     return this.t().wgAfterPrereq.replace('{h}', (s.atLeast ? '≥' : '') + s.hours);
   }
 
@@ -5116,9 +5117,9 @@ export class WorkGraphView {
   }
   /** F-170-T23: "Starts after 6 h of unfinished work", the chain of prerequisites in a sentence; empty when none. */
   protected prerequisites(n: WorkGraphNode): string {
-    const s = startsAfter(n);
+    const s = hoursBefore(n);
     const t = this.t();
-    if (!s || s.now || s.hours <= 0) return '';
+    if (!s) return '';
     return (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
   }
   /** F-164-T37: the card's tooltip ends with the forecast start, date and time. */
