@@ -200,7 +200,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`document.querySelectorAll('[data-testid="tm-continue"]').length`), 3);
         await looks('other-agents');
 
-        // The folder is gone.
+        // The folder is gone. The page saves its windows a second after the last change: that save comes first, or it
+        // would replace the window written here.
+        for (let i = 0; readTerminalLayout(store.db, 'dashboard').length < 4 && i < 400; i++) await pause(25);
         await page('Page.navigate', { url: 'about:blank' });
         const window = { ...before[0], id: '00000000-0000-4000-8000-000000000009', folder: 'relay/fix' };
         saveTerminalLayout(store.db, 'dashboard', [

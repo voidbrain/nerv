@@ -637,8 +637,8 @@ test('F-265-T03: the first row of the table that fits is the state', () => {
     ['killed in try, new version runs', { ...good, phase: 'try' }, 'running', ['open', 'stop', 'update']],
     ['back failed, app still runs', { ...good, phase: 'back' }, 'unfinished', ['back']],
     ['not installed', { installed: false, loaded }, 'not-installed', []],
-    ['changed', { changed: 'x' }, 'changed', []],
-    ['changed and loaded', { ...good, changed: 'x' }, 'changed', ['stop']],
+    ['changed', { changed: 'x' }, 'changed', ['register']],
+    ['changed and loaded', { ...good, changed: 'x' }, 'changed', ['register', 'stop']],
     ['a copy elsewhere', { listeners: [ours], answers: true, health: healthy }, 'port-used', []],
     ['another program too', { ...good, listeners: [ours, other] }, 'port-used', ['stop']],
     ['another user', { answers: true }, 'port-used', []],
@@ -711,7 +711,7 @@ test(
     });
     assert.equal((await row(p, {})).state, 'off', 'version and commit may change');
     installStandIn(p.userHome, { app: { name: 'Another' } });
-    assert.deepEqual([(await row(p, {})).state, (await row(p, { loaded })).buttons], ['changed', ['stop']]);
+    assert.deepEqual([(await row(p, {})).state, (await row(p, { loaded })).buttons], ['changed', ['register', 'stop']]);
     installStandIn(p.userHome, { keys: { Umask: '<integer>18</integer>' } });
     assert.equal((await row(p, {})).state, 'changed');
     installStandIn(p.userHome, { keys: { Label: '<string>com.voidbrain.x</string>' } });

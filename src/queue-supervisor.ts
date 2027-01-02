@@ -528,7 +528,7 @@ const STUCK_CAUSE: Record<RunFailure['cause'], QueueCause> = {
   'bad-config': 'run-failed',
   'not-resumed': 'run-failed',
   crash: 'run-failed',
-  'signed-out': 'run-stopped',
+  'signed-out': 'signed-out',
   quota: 'run-stopped',
   'rate-limit': 'run-stopped',
   timeout: 'run-stopped',
@@ -2060,6 +2060,7 @@ export class QueueSupervisor {
     // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
     const free = (r: string) => (running.get(r)?.length ?? 0) < (this.deps.jobsPerRepo?.() ?? 1);
     const openPrs = this.deps.openPrs && countsOf(candidates, this.deps.openPrs, free);
+    if (openPrs) this.rooms.piles(openPrs, ctx.now, this.deps, (m, undo) => this.say(m, 'important', undo));
     let cards = this.jobCards(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {

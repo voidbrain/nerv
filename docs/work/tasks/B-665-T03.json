@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-665-T03",
+  "parent": "B-665",
+  "title": "A message that names a terminal command without its button is refused by a check",
+  "goal": "A message that names a terminal command without its button is refused by a check",
+  "status": "planned",
+  "acceptance": [
+    "A check reads the page words in both languages and refuses one that names a terminal or a nerv command and has no entry in the list of B-665-T02; the messages found on 2027-01-01 each have their entry, and one left without a button says why"
+  ],
+  "dependsOn": [
+    "B-665-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

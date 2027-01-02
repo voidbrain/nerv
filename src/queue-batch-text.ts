@@ -26,7 +26,7 @@ export function queueBatchText(
               `Waiting: ${wait.repo} has ${wait.drafts} draft PRs (cap ${wait.draftCap}): fix or close some; the queue takes no new step until fewer than ${wait.draftCap} are open${stillText(wait, 'en')}.`,
             ]
           : [
-              `Waiting: merging catches up. ${wait.repo} has ${wait.open} ready PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
+              `Waiting: merging catches up. ${wait.repo} has ${wait.open} ${wait.all ? 'open PRs in all' : 'ready PRs'} (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer${stillText(wait, 'en')}.`,
             ];
   return [
     `${queueName(queue)}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,

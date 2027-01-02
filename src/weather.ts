@@ -14,7 +14,7 @@ const CACHE_MS = 60 * 60_000;
 const TIMEOUT_MS = 10_000;
 export const WEATHER_SOURCE = 'Weather data by Open-Meteo.com, CC BY 4.0';
 
-export type Forecast =
+export type DayForecast =
   | {
       available: true;
       date: string;
@@ -52,7 +52,7 @@ function defaultFetch(): typeof fetch {
 const DAILY = ['wind_speed_10m_max', 'wind_gusts_10m_max', 'precipitation_probability_max', 'temperature_2m_max'];
 
 export class WeatherForecast {
-  private readonly cache = new Map<string, { at: number; value: Forecast }>();
+  private readonly cache = new Map<string, { at: number; value: DayForecast }>();
   private readonly fetchFn: () => typeof fetch;
   private readonly now: () => Date;
   constructor(options: { fetch?: typeof fetch; now?: () => Date } = {}) {
@@ -60,7 +60,7 @@ export class WeatherForecast {
     this.now = options.now ?? (() => new Date());
   }
   /** Validates first: nothing is sent for coordinates out of range or a day outside today … today + 15. */
-  async read(args: Record<string, unknown>, timeZone: string, language: 'en' | 'it'): Promise<Forecast> {
+  async read(args: Record<string, unknown>, timeZone: string, language: 'en' | 'it'): Promise<DayForecast> {
     if (Object.keys(args).some((k) => !['lat', 'lon', 'date'].includes(k)))
       throw new Error('Arguments allowed: lat, lon, date.');
     const { lat, lon, date } = args;
@@ -80,7 +80,7 @@ export class WeatherForecast {
     const hit = this.cache.get(key);
     if (hit && now.getTime() - hit.at < CACHE_MS) return hit.value;
     const w = WORDS[language];
-    const unavailable: Forecast = { available: false, date, line: w.none, source: WEATHER_SOURCE };
+    const unavailable: DayForecast = { available: false, date, line: w.none, source: WEATHER_SOURCE };
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}` +
       `&daily=${DAILY.join(',')}&timezone=auto&start_date=${date}&end_date=${date}`;
@@ -101,7 +101,7 @@ export class WeatherForecast {
     const [wind, gusts, rain, temperature] = DAILY.map(value);
     if (wind === undefined || gusts === undefined || rain === undefined || temperature === undefined)
       return unavailable;
-    const forecast: Forecast = {
+    const forecast: DayForecast = {
       available: true,
       date,
       wind,

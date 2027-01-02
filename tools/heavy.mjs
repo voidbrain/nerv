@@ -4,7 +4,7 @@
 // ones (F-173-T30: a type check, the quick checks, a few test files) go beside it. Copied from the project harness `core/tools/`.
 //   node tools/heavy.mjs -- npm run test:tools     waits its turn and runs it behind what the person at the machine does
 //   node tools/heavy.mjs --list                    who runs, since when, and who waits (--json for a program)
-// A run ends after 30 minutes (HARNESS_HEAVY_MINUTES), with everything it started; when its dispatcher was killed or
+// A run ends after 30 minutes (HARNESS_HEAVY_MINUTES, at most 60), with everything it started; when its dispatcher was killed or
 // stands still, the next in line ends it. The guard refuses such a command without this tool. In CI, and inside a run
 // that has the place, the command runs at once.
 import { spawn, spawnSync } from 'node:child_process';
@@ -26,9 +26,9 @@ import { fileURLToPath } from 'node:url';
 import { handedOver, QUEUE, startOf, words } from './shell-words.mjs';
 
 const SCRIPT = /^(?:test|build|e2e|coverage|evals?)(?::|$)|^check:(?:fast|all)$/;
-const MANAGER = /^(npm|pnpm|yarn|bun)$/;
+export const MANAGER = /^(npm|pnpm|yarn|bun)$/;
 // their options that take a value of their own
-const VALUED = {
+export const VALUED = {
   npm: /^(--prefix|-C|-w|--workspace)$/,
   pnpm: /^(--filter|-F|-C|--dir)$/,
   yarn: /^--cwd$/,
@@ -58,7 +58,7 @@ export function isHeavy(w) {
     );
   }
   if (tool === 'ng') return /^(build|test|e2e)$/.test(plain[0]);
-  if (TEST_RUNNER.test(tool)) return tool !== 'playwright' || plain[0] === 'test';
+  if (TEST_RUNNER.test(tool)) return tool !== 'playwright' || (plain[0] === 'test' && !rest.includes('--list'));
   if (tool !== 'node' || !rest.includes('--test')) return false;
   return plain.length !== 1 || /[*{]/.test(plain[0]) || !/\.[cm]?[jt]sx?$/.test(plain[0]);
 }
@@ -92,7 +92,7 @@ function quiet(files, cwd) {
   return true;
 }
 /** The scripts of the package that npm finds from `cwd`: [its folder, them]. */
-function scriptsOf(cwd) {
+export function scriptsOf(cwd) {
   for (let dir = resolve(cwd); ; dir = dirname(dir)) {
     const found = read(join(dir, 'package.json'));
     if (found || dirname(dir) === dir) return [dir, found?.scripts ?? {}];
@@ -129,6 +129,7 @@ function weight(w, cwd, depth) {
 }
 /** May this run go beside another? */
 export const isSmall = (w, cwd = process.cwd()) => weight(w, cwd, 0) <= 12;
+
 const BESIDE = ['beside-1', 'beside-2']; // the places for small runs; `now` is the one for every run
 /** The time of all processors so far: [idle, all]. */
 const spent = () =>
@@ -151,12 +152,13 @@ async function room(root) {
   return idle2 - idle >= (all2 - all) * 0.35;
 }
 
-const SKIPS = /^(?:GITHUB_ACTIONS|HARNESS_HEAVY(?:_LOCK)?)=["']?[^"']/;
+const SKIPS = /^["']?(?:GITHUB_ACTIONS|HARNESS_HEAVY(?:_LOCK)?)\+?=["']?[^"']/;
 /** Of the simple commands of a line: the one that sets a variable with which a run does not wait its turn, or undefined. */
 export function skipsLine(commands) {
   const waits = (w) => isHeavy(w) || w.slice(0, startOf(w)).some((x) => QUEUE.test(x));
   if (!commands.some(waits)) return undefined;
-  const exported = commands.some((w) => w[0] === 'export');
+  const all = (w) => w[0] === 'set' && w.some((x) => /^-\w*a|^allexport$/.test(x));
+  const exported = commands.some((w) => w[0] === 'export' || all(w));
   return commands.find((w) => {
     const at = startOf(w);
     if (/^(export|declare|typeset)$/.test(w[at])) return w.some((x) => SKIPS.test(x));
@@ -373,7 +375,7 @@ async function main(argv) {
   const command = argv[0] === '--' ? argv.slice(1) : argv;
   if (!command.length) throw Error('node tools/heavy.mjs -- <command>');
   const minutes = Number(process.env.HARNESS_HEAVY_MINUTES || 30);
-  if (!(minutes > 0)) throw Error('HARNESS_HEAVY_MINUTES must be a number of minutes');
+  if (!(minutes > 0 && minutes <= 60)) throw Error('HARNESS_HEAVY_MINUTES must be a number of minutes, at most 60');
   // CI has the machine to itself. CI=1 before a command on a person's machine changes how its tests run, not its turn.
   let free =
     !!process.env.GITHUB_ACTIONS ||

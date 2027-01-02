@@ -823,12 +823,12 @@ test("an action that already ran is never run again: a repeat ends the turn with
     ['{"action":{"tool":"reminders.list","args":{}}}', ...Array.from({ length: MAX_STEPS }, () => 'not a plan')],
     async (runtime) => {
       const chat = await runtime.chat('Ricordami cosa ho in programma');
+      // B-497-T12: only a look ran, so nothing is done: NERV says that, in the request's language.
       assert.equal(
         chat.reply,
-        'Fatto: reminders.list.',
-        "at the limit, what ran is reported, in the request's language",
+        'Non ci sono riuscita: ho solo guardato (reminders.list) e non ho cambiato nulla. Prova a chiedermelo con altre parole.',
       );
-      assert.equal((await runtime.events(chat.sortieId)).at(-1)!.kind, 'sortie.done');
+      assert.equal((await runtime.events(chat.sortieId)).at(-1)!.kind, 'sortie.failed');
     },
   );
 });

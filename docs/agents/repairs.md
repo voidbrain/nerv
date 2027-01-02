@@ -13,4 +13,8 @@ For every trouble (a bug record, a repair in passing, a finding of a role, a que
 - **Looked for elsewhere**: the search, the places and the number found.
 - **Kept away by**: the first that can: a check, a script or skill, a role, a rule or procedure with who judges; or "nothing", with why no machine can and who judges. It names one that exists.
 
+`check:pr-record` refuses a PR without the eight lines, in its description, its commits or what it adds to a record, or without `No repair: <what it is>` when it repairs nothing (`npm run new -- pr` writes either: `--repair`, `--no-repair`). It refuses "No repair" when the branch finishes a B- step: one that becomes implemented, verified or closed. What the record of that step says already counts as its eight lines. A change of records only may close a step that was finished before, and one that was never built when the change adds `No repair: <why>` to its record; with anything else in the PR, a B- step that closes is a repair. It asks nothing of a bot, a merge train, a move to another release or a change of records only that finishes no B- step. Whether the cause is the real one and whether "No repair" is true, the second model that reads the PR answers.
+
+A repair without a pull request writes the eight lines as a note of its own: `npm run new -- note <RECORD> --kind repair --text "…"` refuses the note while a line is missing, empty or short of what it asks.
+
 In a public repository give the number of projects searched, never the names of private ones.
