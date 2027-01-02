@@ -16,9 +16,11 @@
     "F-174-T03"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**",
+    "web/src/preview-window.ts",
+    "web/src/preview-words.ts",
+    "src/server-routes-coding.ts",
+    "test/preview-window.browser.mjs",
+    "test/preview-window.test.ts",
     "docs/decisions/coding-preview-window.md"
   ],
   "capabilities": [

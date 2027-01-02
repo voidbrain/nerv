@@ -16,9 +16,9 @@
     "F-174-T62"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**",
+    "src/preview-door.ts",
+    "src/preview-ports.ts",
+    "test/preview-door.test.ts",
     "docs/decisions/coding-preview-window.md"
   ],
   "capabilities": [
