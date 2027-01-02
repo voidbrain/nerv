@@ -525,6 +525,34 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.tasks.length, 3);
   });
 
+  it('a large change read in parts is read in parts again when its next commit changes nothing', async () => {
+    const w = world([job(1, { files: many })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+        // One reader of the whole change passes its share, as the first reading would have.
+        if (!task.only && !task.joins) throw new NoVerdict('it needs more than its share', 600, [], true, true);
+        const findings =
+          w.state.answer === 'CHANGES'
+            ? [{ where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false }]
+            : [];
+        return { verdict: w.state.answer as 'APPROVE' | 'CHANGES', findings, tokens: 1000, usage: [] };
+      },
+    });
+    w.state.answer = 'CHANGES';
+    await w.look();
+    assert.equal(w.row(1)!.state, 'changes');
+    const first = w.tasks.length;
+    w.prs[0]!.head = sha('b');
+    w.state.empty = [sha('b')];
+    w.state.answer = 'APPROVE';
+    await w.look();
+    const again = w.tasks.slice(first).filter((t) => !t.since);
+    assert.deepEqual([...again.flatMap((t) => t.only ?? [])].sort(), [...many].sort());
+    assert.equal(again.at(-1)!.joins, true);
+    assert.equal(w.row(1)!.state, 'approved');
+  });
+
   it('the files between two commits count as GitHub lists them, a moved one once', async () => {
     const list = (count: number) =>
       filesBetween(
