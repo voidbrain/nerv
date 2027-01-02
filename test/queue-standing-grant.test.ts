@@ -1953,7 +1953,7 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
     });
 
   /** Queue 1 on claude, stopped by its limit: the card that offers codex waits (F-221-T02). */
-  const offered = async (until?: QueueRun['until']) => {
+  const offered = async (until?: QueueRun['until'], steps = [A1, A2, A3]) => {
     const now = new Date().toISOString();
     const reset = new Date(Date.now() + 3 * 3_600_000).toISOString();
     const snap = (provider: string, usedPercent: number): AllowanceSnapshot => ({
@@ -1961,11 +1961,11 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
       observedAt: now,
       buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: reset }],
     });
-    const h = setup({ allowances: [snap('claude', 100), snap('codex', 20)] });
+    const h = setup({ allowances: [snap('claude', 100), snap('codex', 20)], nodes: steps.map((s) => node(s)) });
     // F-268-T07: past 90% the first job starts on the owner's Go on anyway.
     h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
     saves(h, 1, [run('claude', until ? { until } : {})]);
-    h.queues.freeze(1, [A1, A2, A3]);
+    h.queues.freeze(1, steps);
     const release = h.hold();
     await h.supervisor.tick();
     await h.started(1);
@@ -2054,6 +2054,42 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
         () => h.store.queueStartStep({ queue: 1, batch: 1, step: A3, approval: card }),
         /has started its 2 steps: nothing starts/,
       );
+    });
+
+    /** A limit of 3 over four steps: codex did the first two on the owner's card. */
+    const twoDone = async () => {
+      const { h, card } = await offered({ steps: 3 }, [A1, A2, A3, 'alpha:F-001-T04']);
+      h.store.decide(card, 'approve', 'telegram');
+      for (const step of [A1, A2]) {
+        await h.supervisor.tick();
+        await h.settled();
+        h.queues.progress(1, step, { state: 'done', pr: 1 });
+      }
+      assert.deepEqual(steps(h), [A1, A2]);
+      return h;
+    };
+
+    it('a restart forgets none of its steps: the queue starts only what is left', async () => {
+      const h = await twoDone();
+      h.queues.grants.recover();
+      h.restart();
+      await passes(h);
+      await passes(h);
+      assert.equal(h.queues.grants.get(1, 1)!.switchTo, null, 'the batch goes on with the queue’s own agent');
+      assert.deepEqual(steps(h), [A1, A2, A3]);
+    });
+
+    it('a batch asked for again keeps its count; a job that counts for no Save adds none', async () => {
+      const h = await twoDone();
+      const { grants } = h.queues;
+      const id = h.grantId()!;
+      grants.stuck(1, 1, 'invented');
+      const b = h.queues.current(1)!;
+      assert.ok(grants.propose(1, 1, b.frozen, grants.get(1, 1)!.steps));
+      assert.deepEqual(grants.stepsUsed(id).sort(), [A1, A2]);
+      const other = { queue: 1, batch: 2, step: A3, runner: 'codex', model: 'default', round: 1 };
+      grants.endJob(grants.claimJob(other), 'ended', null);
+      assert.deepEqual(grants.stepsUsed(id).sort(), [A1, A2]);
     });
 
     it('a Save counts anew', async () => {
