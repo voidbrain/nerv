@@ -91,9 +91,12 @@ interface Top {
 /** `at` is the real path of `root`; undefined when NERV may not look there. */
 function topOf(root: DropRoot, at: string): Top | undefined {
   if (!isClosed(at)) return { root, at, as: at };
-  const drives = CLOUD_DRIVES.map((name) => join(dirname(root.path), 'Library', name));
-  const drive = root.cloud && drives.find((d) => at !== d && inside(at, d));
-  return drive && !isClosed(at.slice(drive.length)) ? { root, at, as: root.path } : undefined;
+  return root.cloud && inCloudDrive(dirname(root.path), at) ? { root, at, as: root.path } : undefined;
+}
+/** Whether `at`, the real path of a folder of `home`, is kept by a cloud drive under `home`'s `Library`, and nothing closed lies beyond the drive's folder. */
+export function inCloudDrive(home: string, at: string): boolean {
+  const drive = CLOUD_DRIVES.map((name) => join(home, 'Library', name)).find((d) => at !== d && inside(at, d));
+  return !!drive && !isClosed(at.slice(drive.length));
 }
 /** The first of the folders that opens `path`. */
 const topFor = (path: string, tops: readonly Top[]): Top | undefined =>

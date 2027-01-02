@@ -279,7 +279,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${rows}[1].querySelector('summary').click()`);
         await until(`!!${rows}[1].querySelector('[data-testid="rv-ask"]')`, 5000);
         assert.equal(await evaluate(`${rows}.filter((r) => r.querySelector('[data-testid="rv-ask"]')).length`), 2);
-        await evaluate(`${rows}[1].querySelector('[data-testid="rv-ask"]').click()`);
+        await evaluate(`${rows}[1].querySelector('[data-testid="rv-ask"] button').click()`);
         await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
         await until(`/claude/.test(document.querySelector('[data-testid="wc-chat"]')?.innerText ?? '')`, 5000);
         const chat = await evaluate(`document.querySelector('[data-testid="wc-chat"]').innerText`);

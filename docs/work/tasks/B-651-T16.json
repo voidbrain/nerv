@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "B-651-T16",
+  "parent": "B-651",
+  "title": "Owner: may NERV remember a new fact without a card",
+  "goal": "The one action that was never refused and can be undone has the owner's answer",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/decisions/why-a-card-asks.md, \"Put to the owner\", and answers yes or no in chat. The answer and its date go there and in docs/decisions/standing-decisions.md; a yes gets its own step with a failing test and a security reading"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3395,
+      "train": 3405,
+      "commit": "217067d1470aef9c8dd61440d5041f1484c70623"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 3395,
+      "note": "the question is written there"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/decisions/why-a-card-asks.md"
+}

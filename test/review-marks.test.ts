@@ -29,7 +29,7 @@ describe('F-166-T10 review result marks, through the HTTP API into SQLite', () =
     };
     const result = { repo: 'alpha', file: 'docs/audits/2026-12-02.md', last: '2026-12-02' };
     try {
-      assert.deepEqual((await call('GET')).data, { marks: [], tokens: [], measures: [] });
+      assert.deepEqual((await call('GET')).data, { marks: [], tokens: [], large: [], measures: [] });
       // F-166-T36: one mark, Evaluated, with an optional note; marking again replaces the note.
       assert.equal((await call('PUT', { ...result, mark: 'evaluated', note: '  too broad  ' })).status, 200);
       assert.equal((await call('PUT', { ...result, mark: 'evaluated' })).status, 200);

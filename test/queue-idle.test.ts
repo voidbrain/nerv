@@ -52,6 +52,7 @@ describe('F-185-T52 who acts on each cause', () => {
       'declined',
       'look',
       'run-stopped',
+      'signed-out',
     ];
     for (const c of owner) assert.equal(causeActor(c), 'owner', c);
     for (const c of ['in-pr', 'claimed', 'outside-agent'] as const) assert.equal(causeActor(c), 'agent', c);

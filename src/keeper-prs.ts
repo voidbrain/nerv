@@ -6,10 +6,13 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { changesAsked, prNumber, takenPrs } from './at-work.ts';
+import type { StillDraft } from './job-rules.ts';
 import type { Found, Reading } from './keeper.ts';
 import { jobOfBranch } from './lander.ts';
 import { landingFindings, LandingRounds, type LandingProject } from './landing-rounds.ts';
+import { countOf } from './open-prs.ts';
 import { nextRole } from './pr-roles.ts';
+import type { OpenPrCount } from './queues.ts';
 
 const OWNER = 'voidbrain';
 const DAY_MS = 24 * 60 * 60_000;
@@ -47,6 +50,17 @@ export function openPrs(list: unknown, project: string): Map<number, OpenPr> {
         moved: String(p['updated_at'] ?? ''),
       },
     ]),
+  );
+}
+
+/** F-256-T73: the same list as the queues count it, for their limits; `still`: the drafts that cannot move. */
+export function prCount(list: unknown, still: ReadonlyMap<number, StillDraft['who']>): OpenPrCount {
+  const rows = Array.isArray(list) ? (list as { number: number; draft?: unknown }[]) : null;
+  if (!rows?.every((p) => typeof p?.draft === 'boolean'))
+    return { open: null, why: 'GitHub did not say which pull requests are drafts.' };
+  return countOf(
+    rows.map((p) => ({ number: p.number, isDraft: p.draft })),
+    still,
   );
 }
 

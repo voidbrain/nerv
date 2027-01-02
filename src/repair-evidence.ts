@@ -7,14 +7,24 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { OutcomeRow } from './keeper-outcome.ts';
 
+/** B-651-T03: a package that an open pull request of Dependabot updates. */
+export interface OtherPr {
+  number: number;
+  name: string;
+}
+/** Why a repair is in Dependabot's hands. */
+export const dependabotHas = (prs: readonly OtherPr[]) =>
+  `Dependabot has it: ${prs.map((p) => `${p.name} in #${p.number}`).join(', ')}.`;
+
 /**
  * What NERV read for a repair: what the job is told, why it could not be read, who has it in hand, or a question that only
- * the owner answers. `delicate`: it can touch a weakness. `without`: packages that no newer version repairs.
+ * the owner answers. `delicate`: it can touch a weakness. `without`: packages that no newer version repairs. `prs`:
+ * what Dependabot has for the packages of the alerts; absent when nobody looked.
  */
 export type RepairRead =
-  | { text: string; delicate?: boolean; without?: readonly string[] }
+  | { text: string; delicate?: boolean; without?: readonly string[]; prs?: readonly OtherPr[] }
   | { unread: string }
-  | { held: string }
+  | { held: string; without?: readonly string[]; prs?: readonly OtherPr[] }
   | { owner: string; without?: readonly string[] };
 
 interface Kept {
@@ -58,11 +68,28 @@ export class RepairEvidence {
     const at = now.toISOString();
     return names.map((name) => Number(add.run(project, name, at, told ? at : null).changes)).some((n) => n > 0);
   }
+  /** B-651-T03: keeps each pull request of Dependabot once; one that is gone before the owner heard of it is not asked. */
+  askPrs(project: string, prs: readonly OtherPr[], now: Date): void {
+    const names = [...new Set(prs.map((p) => `#${p.number}`))];
+    this.db
+      .prepare(
+        "DELETE FROM keeper_asks WHERE project=? AND name LIKE '#%' AND told IS NULL AND name NOT IN (SELECT value FROM json_each(?))",
+      )
+      .run(project, JSON.stringify(names));
+    this.ask(project, names, now, false);
+  }
   /** The packages the owner has not heard of, as questions of the day's message. */
   asks(): OutcomeRow[] {
     const rows = this.db
-      .prepare('SELECT project,name,at FROM keeper_asks WHERE told IS NULL ORDER BY at,project,name')
+      .prepare(
+        `SELECT project,name,at FROM keeper_asks a WHERE told IS NULL AND (name NOT LIKE '#%' OR EXISTS
+          (SELECT 1 FROM keeper_outcomes o WHERE o.project=a.project AND o.kind='security-alerts' AND o.cleared IS NULL))
+          ORDER BY at,project,name`,
+      )
       .all() as { project: string; name: string; at: string }[];
+    // One question for all the pull requests of all projects: the day's message says the same words once.
+    const prs = rows.filter((r) => r.name.startsWith('#')).map((r) => `${r.project}${r.name}`);
+    const merge = `Dependabot has open pull requests for packages that need a newer version: ${prs.join(', ')}. Shall they be merged?`;
     return rows.map(({ project, name, at }) => ({
       project,
       kind: 'security-alerts',
@@ -71,7 +98,9 @@ export class RepairEvidence {
       outcome: 'owner',
       at,
       repair: null,
-      why: `${project}: no newer version repairs the package ${name}. What should happen with it?`,
+      why: name.startsWith('#')
+        ? merge
+        : `${project}: no newer version repairs the package ${name}. What should happen with it?`,
       proof: 'risk',
       author: null,
       reader: null,

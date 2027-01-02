@@ -106,7 +106,11 @@ const alert = (name: string, fixed: string | null) => ({ name, fixed });
 
 test('an alert: only the package and the version that repairs it; without one it is the owner’s', async () => {
   const of = (alerts: unknown) =>
-    evidenceOf(new DatabaseSync(':memory:'), github({ 'dependabot/alerts': alerts }), ask('security-alerts', 'alerts'));
+    evidenceOf(
+      new DatabaseSync(':memory:'),
+      github({ 'dependabot/alerts': alerts, 'pr list': [] }),
+      ask('security-alerts', 'alerts'),
+    );
   const said = text(await of([alert('lodash', '4.17.21'), alert('lodash', '4.17.9'), alert('ws', null)]));
   assert.match(said, /lodash to 4\.17\.21/);
   assert.doesNotMatch(said, /ws|4\.17\.9|alert|secur|vulnerab/i);
