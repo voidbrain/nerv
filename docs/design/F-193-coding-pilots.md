@@ -1,6 +1,6 @@
 # Coding pilots
 
-Plan, 2026-12-29. Built so far: the tools per step (F-258-T05) and the list of pilots in the settings (F-193-T15, `codingPilots` in `config.json`, `src/coding-pilots.ts`); no queue uses a pilot yet, and the rights are not enforced yet.
+Plan, 2026-12-29. Built so far: the tools per step (F-258-T05) and the list of pilots in the settings (F-193-T15, `codingPilots` in `config.json`, `src/coding-pilots.ts`); no queue uses a pilot yet. The rights are enforced for a job that is started with a pilot (F-193-T19); the right to the web gives nothing yet, because no job has the web.
 
 Owner, 2026-12-29: "more coding pilots with different rights (and models? local / claude) so they are picked in coding page and everywhere for coding?" and "eva machine should show them working ?"
 
@@ -25,6 +25,7 @@ One list of coding pilots, kept in NERV's settings beside the other pilots. Each
 
 - A pilot can only narrow what a job may do. The sandbox, the command list, the owner's cards and "NERV opens the pull request" hold for each of them, whatever its settings say.
 - The rights are enforced by the program's own switches and by NERV's check before each call, not by words in the prompt.
+- The right to run tests covers the tests and test scripts the job began with, not what the pilot wrote since; they run on the source as it is now.
 - A program that cannot keep a right (Codex and OpenCode have no tool list) is not offered for a pilot that needs it.
 - NERV proposes the pilot from the step (its size, its files, what it may do) and says why; the owner changes it with one choice, for a step, a queue or a project.
 - A local model takes a kind of step only after it passed that kind (F-126-T13, F-126-T14). When it fails, the step goes back to the queue with the reason; it never moves to a paid model by itself.

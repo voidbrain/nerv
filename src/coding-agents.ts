@@ -36,11 +36,15 @@ import {
 import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts';
 import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
+import { pilotTools, runnerKeepsRights, type PilotRights } from './coding-pilots.ts';
+import { QUEUE_MCP } from './queue-mcp-name.ts';
 import { toolsOfJob } from './job-tools.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
-import type { AgentUsage } from './coding-usage.ts';
+import { claudeDelta, claudeUsage, count, type AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
 import { DescendantTracker, endAgent, tiedToJob, type JobTie, type LeftByStop } from './process-tree.ts';
+
+export { claudeDelta };
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -75,15 +79,16 @@ export interface AgentCommandInput {
   queueMcp?: QueueMcpServer;
   /** B-614: the session a claude job goes on with after its usage limit. */
   resume?: string;
+  /** F-193-T19: the coding pilot that runs the job: it only narrows the job's tools and is checked before each call. */
+  pilot?: PilotRights;
 }
+
+export { QUEUE_MCP };
 
 export interface QueueMcpServer {
   command: string;
   args: string[];
 }
-
-/** The queue's MCP server name, so its tools read `mcp__nerv-queue__queue_progress`. */
-export const QUEUE_MCP = 'nerv-queue';
 
 export interface AgentResult {
   ok: boolean;
@@ -110,6 +115,8 @@ const DEFAULT_BIN: Record<CodingAgentKind, string> = {
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
   if (input.resume && kind !== 'claude') throw new Error(`setup: NERV resumes no ${kind} session.`);
+  if (input.pilot && !runnerKeepsRights(kind, input.pilot.rights))
+    throw new Error(`setup: ${kind} cannot be held to the rights of ${input.pilot.name}.`);
   if (kind === 'claude') {
     // B-385: no settings file, neither the worktree's nor the owner's; B-375: the job command check and sandbox as
     // settings, and the job rules (who commits, which commands run) with the system prompt.
@@ -122,7 +129,7 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       // B-561: a prompt that starts with a slash command would start a helper with no Skill call for the hook to refuse.
       '--disable-slash-commands',
       '--settings',
-      jobCliSettings(input.worktree),
+      jobCliSettings(input.worktree, input.pilot),
       '--append-system-prompt',
       jobSystemRules(input.worktree),
     );
@@ -134,7 +141,9 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     args.push('--strict-mcp-config');
     if (input.queueMcp) args.push('--allowedTools', `mcp__${QUEUE_MCP}__*`);
     // B-614: a session keeps the worktree it entered, also when resumed; its commits would miss the job's branch.
-    args.push('--disallowedTools', 'EnterWorktree', '--tools', toolsOfJob(input.worktree).join(','));
+    const tools = toolsOfJob(input.worktree);
+    args.push('--disallowedTools', 'EnterWorktree', '--tools');
+    args.push((input.pilot ? pilotTools(input.pilot, tools) : tools).join(','));
     // B-614: the job's own session after its usage limit, with everything above as in its first run.
     if (input.resume) args.push('--resume', input.resume);
     if (input.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(input.maxBudgetUsd));
@@ -173,45 +182,6 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-/** F-166-T27: a reported count as the ledger takes it: a whole number, or null when the agent did not report one. */
-const count = (v: unknown): number | null => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
-/** Claude's input as the ledger counts it: the cache reads and writes are part of it; unknown when one is missing. */
-const tokensIn = (u: Record<string, unknown>): number | null => {
-  const parts = [count(u.input_tokens), count(u.cache_read_input_tokens), count(u.cache_creation_input_tokens)];
-  return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
-};
-export const claudeDelta = (u: Record<string, unknown>): AgentUsage => ({
-  inputTokens: count(u.input_tokens) === null ? null : tokensIn(u),
-  outputTokens: count(u.output_tokens),
-  cacheReadTokens: count(u.cache_read_input_tokens),
-  cacheWriteTokens: count(u.cache_creation_input_tokens),
-  reasoningTokens: null,
-});
-
-/**
- * B-561: a Claude result's `usage` leaves its helpers' tokens out; `modelUsage`, one entry per model, has them. The sum
- * of those entries, in `usage`'s names; a count one entry lacks is left out (unknown). Without them, or with an entry that
- * has no count at all, `usage` itself.
- */
-function claudeUsage(result: Record<string, unknown>): Record<string, unknown> {
-  const names = {
-    input_tokens: 'inputTokens',
-    output_tokens: 'outputTokens',
-    cache_read_input_tokens: 'cacheReadInputTokens',
-    cache_creation_input_tokens: 'cacheCreationInputTokens',
-  };
-  const models = Object.values((result.modelUsage ?? {}) as Record<string, Record<string, unknown> | null>).map(
-    (m) => m ?? {},
-  );
-  if (!models.length || models.some((m) => Object.values(names).every((name) => count(m[name]) === null)))
-    return (result.usage ?? {}) as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(names)
-      .filter(([, name]) => models.every((m) => count(m[name]) !== null))
-      .map(([key, name]) => [key, models.reduce((sum, m) => sum + (m[name] as number), 0)]),
-  );
-}
-
 export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentResult {
   if (kind === 'claude') {
     const j = JSON.parse(stdout.trim()) as Record<string, unknown>;

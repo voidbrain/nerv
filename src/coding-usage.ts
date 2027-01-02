@@ -22,6 +22,46 @@ export interface AgentUsage {
   reasoningTokens: number | null;
 }
 
+/** F-166-T27: a reported count as the ledger takes it: a whole number, or null when the agent did not report one. */
+export const count = (v: unknown): number | null =>
+  Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null;
+/** Claude's input as the ledger counts it: the cache reads and writes are part of it; unknown when one is missing. */
+const tokensIn = (u: Record<string, unknown>): number | null => {
+  const parts = [count(u.input_tokens), count(u.cache_read_input_tokens), count(u.cache_creation_input_tokens)];
+  return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
+};
+export const claudeDelta = (u: Record<string, unknown>): AgentUsage => ({
+  inputTokens: count(u.input_tokens) === null ? null : tokensIn(u),
+  outputTokens: count(u.output_tokens),
+  cacheReadTokens: count(u.cache_read_input_tokens),
+  cacheWriteTokens: count(u.cache_creation_input_tokens),
+  reasoningTokens: null,
+});
+
+/**
+ * B-561: a Claude result's `usage` leaves its helpers' tokens out; `modelUsage`, one entry per model, has them. The sum
+ * of those entries, in `usage`'s names; a count one entry lacks is left out (unknown). Without them, or with an entry that
+ * has no count at all, `usage` itself.
+ */
+export function claudeUsage(result: Record<string, unknown>): Record<string, unknown> {
+  const names = {
+    input_tokens: 'inputTokens',
+    output_tokens: 'outputTokens',
+    cache_read_input_tokens: 'cacheReadInputTokens',
+    cache_creation_input_tokens: 'cacheCreationInputTokens',
+  };
+  const models = Object.values((result.modelUsage ?? {}) as Record<string, Record<string, unknown> | null>).map(
+    (m) => m ?? {},
+  );
+  if (!models.length || models.some((m) => Object.values(names).every((name) => count(m[name]) === null)))
+    return (result.usage ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(names)
+      .filter(([, name]) => models.every((m) => count(m[name]) !== null))
+      .map(([key, name]) => [key, models.reduce((sum, m) => sum + (m[name] as number), 0)]),
+  );
+}
+
 export type UsageOutcome = 'done' | 'failed' | 'interrupted';
 
 export interface UsageMeta {
