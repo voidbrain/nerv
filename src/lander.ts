@@ -29,6 +29,7 @@ import type { MayLand } from './may-land.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
 import { later, rounds, soon } from './watch-rounds.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
+import { countGh } from './github-spend.ts';
 
 export type LandingMode = 'one' | 'train';
 export type LandingState =
@@ -169,11 +170,9 @@ export async function ghPr(repo: string, pr: number): Promise<unknown> {
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
-  const { stdout } = await promisify(execFile)(
-    'gh',
-    ['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', `${PR_VIEW_FIELDS},mergeCommit`],
-    { encoding: 'utf8', env, timeout: 20_000 },
-  );
+  const args = ['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', `${PR_VIEW_FIELDS},mergeCommit`];
+  countGh('lander', args);
+  const { stdout } = await promisify(execFile)('gh', args, { encoding: 'utf8', env, timeout: 20_000 });
   return JSON.parse(stdout) as unknown;
 }
 

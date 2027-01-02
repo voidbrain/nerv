@@ -17,6 +17,7 @@ import { gitCommandEnv } from './tool-path.ts';
 import { workUsageStore } from './usage-allowance.ts';
 import { windowUse } from './window-hold.ts';
 import { later, rounds } from './watch-rounds.ts';
+import { countGh } from './github-spend.ts';
 
 /** `gh pr comment` with the text on its standard input: no word of it is an argument. */
 function comment(repo: string, pr: number, body: string): Promise<void> {
@@ -25,6 +26,7 @@ function comment(repo: string, pr: number, body: string): Promise<void> {
   delete env.GH_HOST;
   return new Promise((done, fail) => {
     const args = ['pr', 'comment', String(pr), '--repo', `voidbrain/${repo}`, '--body-file', '-'];
+    countGh('reviews', args);
     const child = spawn('gh', args, { env, stdio: ['pipe', 'ignore', 'ignore'], timeout: 30_000 });
     child.once('error', () => fail(new Error('gh did not start')));
     child.once('close', (code) => (code === 0 ? done() : fail(new Error(`gh ended with code ${code ?? 'signal'}`))));
@@ -40,7 +42,7 @@ export function startReviews(store: Store): () => void {
   if (!home || underTestRunner()) return () => undefined;
   const jobs = new ReviewJobs({
     reviews: store.prThreads.reviews,
-    gh: ghAsync,
+    gh: (args) => ghAsync(args, 'reviews'),
     comment,
     repos: () => readConfig(home).codingRepos ?? [],
     ranOn: (jobId) =>

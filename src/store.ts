@@ -383,7 +383,7 @@ export class Store {
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
   codingPrOpener?: CodingJobPrOpener;
-  draftGh: GhRun = ghAsync; // B-651-T05: tests replace gh here
+  draftGh: GhRun = (args) => ghAsync(args, 'drafts'); // B-651-T05: tests replace gh here
   sweepGh?: (args: string[]) => Promise<string>; // tests replace gh here
   openSweepPr = (repo: string, now?: Date) => openSweepPr(this, repo, now); // F-185-T39
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */

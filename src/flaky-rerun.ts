@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import { failedRunsFor, writeRefusal, type PrTarget } from './github-actions.ts';
 import { parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
+import { countGh } from './github-spend.ts';
 
 /** One test that fails now and then, the check it fails in and the record that tracks it. */
 export interface KnownFlake {
@@ -77,7 +78,8 @@ interface Job {
 
 const execute = promisify(execFile);
 /** gh off the service's event loop, without GH_REPO or GH_HOST, so every call goes to the explicit voidbrain path. */
-export async function ghAsync(args: string[]): Promise<string> {
+export async function ghAsync(args: string[], who = 'flaky rerun'): Promise<string> {
+  countGh(who, args);
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;

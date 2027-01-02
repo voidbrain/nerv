@@ -10,7 +10,8 @@
     "The service, the nervous process, the landers and the jobs are separate processes: they write into one place. What the lander's copied tool counts by itself is a step of project-harness; until then it is counted from outside",
     "The Health page shows the last hour: each spender from the largest down, the rest, what is left and when it renews. English and Italian, with Bricks' parts",
     "Failing test first: two readers and a lander, invented answers with headers, two counts",
-    "The design is docs/decisions/github-database-first.md"
+    "The design is docs/decisions/github-database-first.md",
+    "2027-01-02, #3418 after its design review: NERV's own gh readers count under their own names, a refusal's headers are read, the file is cut where it is written under a lock, and each count is compared over its own span. Left: the lander's copied tool (a project-harness step), what an agent job or a session asks with its own gh, the repository's tools/ scripts, and the few REST-only calls that cost no GraphQL point (queue-land's user, pr-limit, keeper-evidence logs); all of these show only as the rest"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,13 +33,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 3
+    "estimate": "1.5 h left",
+    "basis": "Estimated 2026-12-31 at 3 h of agent speed; 1.5 h is what stays after #3418. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3418,
+      "note": "opened by NERV from coding/f-280-t01-b51edda5"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

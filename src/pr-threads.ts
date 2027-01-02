@@ -361,7 +361,8 @@ export class PrPoller {
   private stopped = false;
   constructor(
     threads: PrThreads,
-    gh: (args: string[]) => string | Promise<string> = (args) => defaultGhAsync(args, process.cwd()),
+    gh: (args: string[]) => string | Promise<string> = (args) =>
+      defaultGhAsync(args, process.cwd(), undefined, 'thread reader'),
     naming?: PrNamingRetry,
     room: PrPollerRoom = {},
   ) {

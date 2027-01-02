@@ -6,7 +6,7 @@
  * deadline; a read is kept for ten minutes, a failed one for two. B-445-T05: the open PRs too (title and head branch),
  * read the same way, so a freeze leaves out a step an open PR names. Plain TypeScript.
  */
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 import type { ShippedWork } from './queues.ts';
 
 interface MergedPr {
@@ -114,7 +114,10 @@ export class ShippedReader {
   private readonly pending = new Map<string, Promise<Read>>();
 
   /** `docsToo`: B-516-T01, a PR that changes only docs/ counts whoever opened it (the check before a start). */
-  constructor(gh: GhRun = ghLater, { now = Date.now, deadlineMs = DEADLINE_MS, docsToo = false } = {}) {
+  constructor(
+    gh: GhRun = ghLaterAs('merged work'),
+    { now = Date.now, deadlineMs = DEADLINE_MS, docsToo = false } = {},
+  ) {
     this.gh = gh;
     this.now = now;
     this.deadlineMs = deadlineMs;
