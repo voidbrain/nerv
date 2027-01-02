@@ -26,7 +26,7 @@ import { RpcFault } from './rpc.ts';
 import { nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
 import { stuckCard } from './queue-stuck-card.ts';
 import { UnreadHolds, unreadWhy } from './queue-unread.ts';
-import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
+import { notForQueue, queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   PUT_ASIDE,
   queueName,
@@ -68,7 +68,7 @@ import { JOBS_USED_UP, QueueStore, VERIFY_BRIEF, type QueueBatch, type QueueNext
 import { LOOKED, settleSwept } from './own-look.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { Switches } from './config-switches.ts';
-import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
+import { LET_GO } from './repair-day.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
 import { waitFor, waitForNothing, type QueueStatus } from './queue-status.ts';
@@ -79,7 +79,7 @@ import { BesideJobs } from './queue-beside.ts';
 import { endedJob, endedWords, lateEnd, unsettled, type EndedWait } from './ended-job.ts';
 import { LatePrs, settleEnded } from './queue-ended.ts';
 import { toVerify } from './step-state.ts';
-import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
+import { busyText, jobWaitText, numberLine, prWaitText } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
@@ -2108,13 +2108,11 @@ export class QueueSupervisor {
       return waitFor(st, busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()), 'github-busy');
     }
     // F-256-T13: a repair over the limit of the day would hold the batch until tomorrow: the queue lets it go.
-    const letGo: Partial<Record<JobWait['cause'], string>> = {
-      'repair-day': NEXT_DAY,
-      'repair-off': REPAIRS_OFF,
-      'repair-held': REPAIR_HELD,
-    };
+    // F-185-T69: a step that only a session does is let go too: nothing the queue waits for would start it.
+    const language = this.deps.language();
+    const letGo = { ...LET_GO, session: `${PUT_ASIDE[language]}${notForQueue(language)}` };
     for (const s of next.skipped) {
-      const note = s.wait && letGo[s.wait.cause];
+      const note = letGo[(s.wait?.cause ?? s.kind) as keyof typeof letGo];
       if (note) this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
     }
     st.waiting = next.waiting;
@@ -2237,9 +2235,9 @@ export class QueueSupervisor {
         waits.push(w.jobCardWait(s.step, s.card!.job));
         causes.add('card');
         st.approval ??= s.card!.approval;
-      } else if (!sayBlocked(s.step)) {
-        waits.push(w.notReadyWait(s.step));
-        causes.add('not-ready');
+      } else if (s.kind === 'session' || !sayBlocked(s.step)) {
+        waits.push(s.kind === 'session' ? `${s.step}: ${notForQueue(language)}` : w.notReadyWait(s.step));
+        causes.add(s.kind);
       }
     }
     for (const a of asks.values()) {

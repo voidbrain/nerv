@@ -1577,12 +1577,12 @@ function readRiverLines(): boolean {
               }
               @if (startsLong(sel)) {
                 <dt>{{ t().wgStartsLabel }}</dt>
-                <dd data-testid="wg-starts">@if (startAt(sel); as d) {<time [attr.datetime]="d.iso" [title]="d.full"
+                <dd data-testid="wg-starts">@if (startAt(sel); as d) {<time [attr.datetime]="d.iso || null" [title]="d.full"
                       ><span class="bx-sr-only">{{ d.full }}</span
                       ><span aria-hidden="true">{{ d.short }}</span></time
                     >}@if (prerequisites(sel); as p) {
                     · {{ p }}
-                  }@if (startAt(sel)) {
+                  }@if (startAt(sel)?.iso) {
                     <span data-testid="wg-starts-plan"> · {{ startsPlan() }}</span>
                   }</dd>
               }
@@ -5101,6 +5101,7 @@ export class WorkGraphView {
       return { ...startWhen(now, now, lang, { running: true }), iso: new Date(now).toISOString() };
     const at = starts.get(n.id);
     const s = startsAfter(n);
+    if (s && n.worker === 'session') return { short: this.t().rvForSession, full: this.t().rvForSession, iso: '' };
     if (!s || at === undefined) return null;
     // F-170-T29 (owner 2026-12-10): a Ready step sure to start reads "starts now"; F-164-T59, "ready in that case": one
     // that may wait for long reads "ready", its forecast start kept in the tooltip and the screen-reader line.
