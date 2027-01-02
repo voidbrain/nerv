@@ -43,8 +43,6 @@ for (const language of /** @type {const} */ (['en', 'it']))
         for await (const chunk of req) text += chunk;
         sent.push(JSON.parse(text));
         if (!sent.at(-1).question) return { status: 200, body: { question: 'q', code: '4821' } };
-        // NERV may have the question later than the page has its code: held here, so that every run is that order.
-        await new Promise((done) => setTimeout(done, 1500));
         asking = page;
         await new Promise((done) => (yes = () => done(undefined)));
         if (!page.still()) return { status: 403, body: { error: 'gone' } };

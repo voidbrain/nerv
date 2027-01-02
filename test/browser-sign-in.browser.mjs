@@ -217,15 +217,19 @@ test(
 test('F-130-T59: the token pasted in a page: Revoke from elsewhere ends that tab', { timeout: 120000 }, () =>
   withNerv(async ({ page, evaluate, until, origin }) => {
     // The page's live connection opens as soon as the token is in, before NERV has answered with the browser's own
-    // session. Held here, so that every run is that order, and not only a busy machine's.
+    // session. That answer is held until the connection is open, so that every run is that order.
     await page('Page.addScriptToEvaluateOnNewDocument', {
       source: `{ const send = window.fetch; window.fetch = async (...a) => { const r = await send(...a);
-        if (String(a[0]).includes('session/remember')) await new Promise((done) => setTimeout(done, 1500));
+        const url = String(a[0]);
+        if (url.includes('dashboard/stream')) window.streamed = true;
+        if (url.includes('session/remember')) await new Promise((done) => (window.answer = done));
         return r; }; }`,
     });
     await page('Page.navigate', { url: origin + '/coding' });
     await until(BOX, 30000);
     await evaluate(paste('#signin-value'));
+    await until('!!window.streamed && !!window.answer', 30000);
+    await evaluate('window.answer()');
     await until(`${SIGNED_IN} && !!localStorage.getItem('nerv.browser')`);
     // Until the page asks nothing more: a read that happened to follow the revoke would tell it by accident.
     await until(

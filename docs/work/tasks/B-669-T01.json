@@ -7,7 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "A Revoke ends a tab signed in with the pasted token at once; what changes while a page connects is shown; a new terminal takes no typing from a field the owner has gone to",
-    "2027-01-02, built, each test failing first. The live stream is opened anew when the sign-in is another; NERV answers the stream once it has its state, and the page reads after that answer; a new terminal leaves a field the owner has gone to. The test of Register waits for the question to reach NERV. Left: CI. Not covered: a job's output stream opened before the browser was remembered keeps the pasted token until the page's next read ends the session"
+    "2027-01-02, built, each test failing first. The live stream is opened anew when the sign-in is another; NERV answers the stream once it has its state, and the page reads after that answer; a new terminal leaves a field the owner has gone to. The test of Register waits for the question to reach NERV. Not covered: a job's output stream opened before the browser was remembered keeps the pasted token until the page's next read ends the session. Left: CI"
   ],
   "dependsOn": [],
   "resources": [

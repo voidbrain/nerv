@@ -16,7 +16,6 @@ const until = async (done: () => boolean, what: string) => {
     await new Promise((go) => setTimeout(go, 20));
   }
 };
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const storage = () => {
   const map = new Map<string, string>();
   return {
@@ -34,9 +33,18 @@ test('a card made while the stream is still on its way is shown', async () => {
   const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   let arrive = () => {};
   const way = new Promise<void>((done) => (arrive = done));
+  let asked = false;
+  /** What the page reads without waiting for the stream. */
+  const reads: Promise<unknown>[] = [];
   const http: typeof fetch = async (input, init) => {
-    if (String(input).startsWith('/api/dashboard/stream')) await way;
-    return fetch(origin + String(input), init);
+    if (String(input).startsWith('/api/dashboard/stream')) {
+      asked = true;
+      await way;
+      return fetch(origin + String(input), init);
+    }
+    const answer = fetch(origin + String(input), init);
+    reads.push(answer);
+    return answer;
   };
   const session = new Session({
     fetch: http,
@@ -50,7 +58,8 @@ test('a card made while the stream is still on its way is shown', async () => {
   const feed = new LiveFeed(session, http, { set: () => 0, clear: () => {} }, '2026-11-25T00:00:00.000Z');
   try {
     feed.start();
-    await pause(500);
+    await until(() => asked, 'the stream to be asked for');
+    await Promise.all(reads);
     store.runAction(store.ledger.openSortie('owner', 'Neutral errand', 'trusted'), {
       tool: 'reminders.add',
       args: { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' },
@@ -86,8 +95,8 @@ test('the stream answers only once it has the state it compares with', async () 
   );
   try {
     assert.ok(feed.connect(res, () => true));
-    await pause(700);
-    assert.deepEqual(written, [], 'a first byte here sends the page to read before the stream knows where it stands');
+    // The first look runs as the client connects, up to its wait for the revision.
+    assert.equal(written.length, 0, 'a first byte here sends the page to read before the stream knows where it stands');
     known('1:1');
     await until(() => written.some((w) => w.startsWith('event: updater')), 'the word about the update');
     assert.match(written[0]!, /^event: refresh/);

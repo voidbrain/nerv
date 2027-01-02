@@ -235,7 +235,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${at('git-name')}.querySelector('input').focus()`);
         await until('window.held.length === 1', 15000);
         await evaluate(`{ const go = window.held; window.held = null; go.forEach((f) => f()); }`);
-        await new Promise((done) => setTimeout(done, 500));
+        // The emulator takes the output before `live` and then the focus: two frames later it has.
+        await evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
         await page('Input.insertText', { text: 'fix/one' });
         await key('Enter', 13, '\r');
         await says('git-said', words.branch);
