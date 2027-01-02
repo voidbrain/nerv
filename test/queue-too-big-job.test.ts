@@ -8,8 +8,9 @@ import { A1, git, ok, ownerSaves, setup } from './fixtures/queue-grant.ts';
 
 describe('F-185-T79 a job without the queue tool', { skip: process.platform === 'win32' }, () => {
   const says = (testSummary: string) => ({ ...ok, testSummary });
-  const run = async (agentDoes: NonNullable<Parameters<typeof setup>[0]>['agentDoes']) => {
+  const run = async (agentDoes: NonNullable<Parameters<typeof setup>[0]>['agentDoes'], before = '') => {
     const h = setup({ agentDoes });
+    h.store.db.exec(before);
     h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
     ownerSaves(h);
@@ -51,5 +52,15 @@ describe('F-185-T79 a job without the queue tool', { skip: process.platform === 
     assert.notEqual(r.job, 'running');
     assert.deepEqual([r.step.state, r.marks.length], ['skipped', 1]);
     assert.match(r.step.note ?? '', /too big for one job/);
+  });
+
+  it('ends its job also when the store cannot keep the mark, and leaves the step as it was', async () => {
+    const broken =
+      'CREATE TABLE queue_too_big(step TEXT NOT NULL, queue INTEGER NOT NULL, batch INTEGER NOT NULL, note TEXT NOT NULL, ' +
+      'at TEXT NOT NULL, hours REAL, PRIMARY KEY(step, queue, batch));' +
+      "CREATE TRIGGER no_mark BEFORE INSERT ON queue_too_big BEGIN SELECT RAISE(ABORT, 'disk is full'); END;";
+    const r = await run(() => says('NERV-TOO-BIG It touches the store and the page.'), broken);
+    assert.notEqual(r.job, 'running');
+    assert.deepEqual([r.step.state === 'skipped', r.marks], [false, []]);
   });
 });

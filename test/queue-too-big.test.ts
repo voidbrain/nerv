@@ -149,6 +149,25 @@ describe('F-185-T79: a step too big for one job', () => {
     assert.equal(found(db).found.length, 1);
   });
 
+  it('keeps the hours left of a step as the index gives it, with its category and its planned hours', async () => {
+    const real = (remainingHours: number) => node({ category: 'code', remainingHours, agentHours: 5 });
+    const db = queue();
+    new QueueStore(db).seeOpen([real(3)]);
+    await setAside(db);
+    assert.deepEqual(found(db, graph(real(1))).found, []);
+    assert.equal(found(db, graph(real(3))).found.length, 1);
+  });
+
+  it('asks for the mark only when the words are about the step: a file may be too large', async () => {
+    for (const note of [
+      'The fixture file is too large for the repository.',
+      'Skipped: one picture is too big to commit.',
+    ])
+      assert.equal((await report(queue(), { state: 'skipped', note })).refused, false, note);
+    for (const note of ['It is too large.', 'This step is too big, split it.', 'Read it: too large for a single job.'])
+      assert.equal((await report(queue(), { state: 'skipped', note })).refused, true, note);
+  });
+
   it('is said with the command line too: the mark, and no words alone', async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-too-big-'));
     const cli = (...a: string[]) => {
