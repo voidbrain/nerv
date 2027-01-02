@@ -1,7 +1,7 @@
 {
   "version": 1,
   "open": 0,
-  "note": "F-278-T03, 2026-12-29: 18 of the 19 open rules got an answer with a check and a test that shows the refusal: test/rules-source.test.mjs, test/rules-boundaries.test.mjs, test/ledger-args-cap.test.ts, test/pilots.test.ts, test/bricks-pin.test.mjs and check:conventions. The last one waits for the owner (F-278-T05). notRunning: the harness answers these with a check that does not run in NERV yet; NERV counts each as open, and test/page-check-settings.test.mjs keeps the list true.",
+  "note": "F-278-T03, 2026-12-29: 18 of the 19 open rules got an answer with a check and a test that shows the refusal: test/rules-source.test.mjs, test/rules-boundaries.test.mjs, test/ledger-args-cap.test.ts, test/pilots.test.ts, test/bricks-pin.test.mjs and check:conventions. The last one waits for the owner (F-278-T05). notRunning: the harness answers these with a check that does not run in NERV yet; NERV counts each as open, and test/page-check-settings.test.mjs keeps the list true. F-256-T43: each answer that is no plain text names the id of the role that answers for it (src/keeper-roles.ts); test/rules-roles.test.mjs refuses one without.",
   "notRunning": {
     "1e2fe08b": "F-191-T28"
   },
@@ -15,26 +15,30 @@
       "rule": "`src/` is plain TypeScript with no framework imports, so it stays unit-testable ",
       "by": "check",
       "check": "check:conventions",
-      "proof": "test/pure-folders.test.mjs"
+      "proof": "test/pure-folders.test.mjs",
+      "role": "project"
     },
     "3d6a2f01": {
       "rule": "Add backend operations through validated interfaces and regression tests; add UI",
       "by": "judgement",
-      "who": "the independent reviewer of the pull request"
+      "who": "the independent reviewer of the pull request",
+      "role": "reviewer"
     },
     "295b496f": {
       "rule": "**A UI component or view**: first search the solution's shared UI library, 🧱 Br",
       "by": "check",
       "check": "check:conventions",
       "proof": "harness",
-      "like": "31e3ebe1"
+      "like": "31e3ebe1",
+      "role": "harness"
     },
     "dcd88ae9": {
       "rule": "NERV install folder: the live launchd service `io.nerv.agent` runs from `~/.nerv",
       "by": "check",
       "check": "test/install-folder-guard.test.mjs",
       "proof": "test/install-folder-guard.test.mjs",
-      "setting": "guard.fixedFolders"
+      "setting": "guard.fixedFolders",
+      "role": "project"
     },
     "4d37d934": {
       "rule": "SQLite delivery means local durable inbox delivery, not a phone notification.",
@@ -45,289 +49,338 @@
       "rule": "`src/kaji.ts` owns the Kaji trust layer: Key of Nebuchadnezzar (Ed25519, scrypt ",
       "by": "check",
       "check": "test/kaji.test.ts",
-      "proof": "test/kaji.test.ts"
+      "proof": "test/kaji.test.ts",
+      "role": "project"
     },
     "96b04bc4": {
       "rule": "`src/kaji-link.ts` listens on the base's enrolled address only, signs every requ",
       "by": "check",
       "check": "test/kaji-link.test.ts",
-      "proof": "test/kaji-link.test.ts"
+      "proof": "test/kaji-link.test.ts",
+      "role": "project"
     },
     "94732fd7": {
       "rule": "Health heartbeats report `online` or `degraded` (at most 3 reasons of 200 chars,",
       "by": "check",
       "check": "test/kaji-link.test.ts",
-      "proof": "test/kaji-link.test.ts"
+      "proof": "test/kaji-link.test.ts",
+      "role": "project"
     },
     "6eee89e6": {
       "rule": "Main base (`kaji main`) is a signed registry record (no automatic election). Whi",
       "by": "check",
       "check": "test/one-channel.test.ts",
-      "proof": "test/one-channel.test.ts"
+      "proof": "test/one-channel.test.ts",
+      "role": "project"
     },
     "6d5d9688": {
       "rule": "Remote actions (`kaji.offers` + owner-only `kaji.run`) queue in `kaji_outbox` an",
       "by": "check",
       "check": "test/worker-jobs.test.ts",
-      "proof": "test/worker-jobs.test.ts"
+      "proof": "test/worker-jobs.test.ts",
+      "role": "project"
     },
     "adc82d5c": {
       "rule": "Backup copies (`POST /kaji/backup`, F-062-T06) carry one snapshot already encryp",
       "by": "check",
       "check": "test/offhost-kaji.test.ts",
-      "proof": "test/offhost-kaji.test.ts"
+      "proof": "test/offhost-kaji.test.ts",
+      "role": "project"
     },
     "ae2ea8b0": {
       "rule": "Part files for slicing (`POST /kaji/print`, F-121-T04, `src/print-transfer.ts`):",
       "by": "check",
       "check": "test/print-transfer.test.ts",
-      "proof": "test/print-transfer.test.ts"
+      "proof": "test/print-transfer.test.ts",
+      "role": "project"
     },
     "48b20c11": {
       "rule": "The printer's state (`POST /kaji/printer`, F-087-T11, `src/printer-status.ts`): ",
       "by": "check",
       "check": "test/printer-status.test.ts",
-      "proof": "test/printer-status.test.ts"
+      "proof": "test/printer-status.test.ts",
+      "role": "project"
     },
     "951cb5df": {
       "rule": "Pausing the print (`POST /kaji/printer/pause`, F-087-T16, `src/printer-control.t",
       "by": "check",
       "check": "test/printer-control.test.ts",
-      "proof": "test/printer-control.test.ts"
+      "proof": "test/printer-control.test.ts",
+      "role": "project"
     },
     "b3b109a6": {
       "rule": "One approval for a LAN print (F-121-T09, `src/peer-approval.ts`): when the owner",
       "by": "check",
       "check": "test/peer-approval.test.ts",
-      "proof": "test/peer-approval.test.ts"
+      "proof": "test/peer-approval.test.ts",
+      "role": "project"
     },
     "b5fe7ca3": {
       "rule": "Peer Casper seats (`POST /kaji/verdict`, accepted only from the main base) are v",
       "by": "check",
       "check": "test/kaji-seats.test.ts",
-      "proof": "test/kaji-seats.test.ts"
+      "proof": "test/kaji-seats.test.ts",
+      "role": "project"
     },
     "5d5d5373": {
       "rule": "Agent role, model endpoint, and execution location remain independent. Node trus",
       "by": "judgement",
-      "who": "the independent reviewer of the pull request"
+      "who": "the independent reviewer of the pull request",
+      "role": "reviewer"
     },
     "d0f91b64": {
       "rule": "`src/model.ts` owns route selection and the two adapters; the brain process is t",
       "by": "check",
       "check": "test/model.test.ts",
-      "proof": "test/model.test.ts"
+      "proof": "test/model.test.ts",
+      "role": "project"
     },
     "50d52a5b": {
       "rule": "Route health (`src/route-health.ts`) lives in the brain: every call records outa",
       "by": "check",
       "check": "test/rules-source.test.mjs",
-      "proof": "test/rules-source.test.mjs"
+      "proof": "test/rules-source.test.mjs",
+      "role": "project"
     },
     "2aa8635d": {
       "rule": "F-154-T02: every cloud call caches its stable prompt prefix (instructions, tool ",
       "by": "check",
       "check": "test/model.test.ts",
-      "proof": "test/model.test.ts"
+      "proof": "test/model.test.ts",
+      "role": "project"
     },
     "27ae67ee": {
       "rule": "Consultants (`roles.consultant`) and pilots (`src/pilots.ts`) advise Misato (`co",
       "by": "check",
       "check": "test/pilots.test.ts",
-      "proof": "test/pilots.test.ts"
+      "proof": "test/pilots.test.ts",
+      "role": "project"
     },
     "c031548e": {
       "rule": "Model setup (`src/model-setup.ts`, `models`, `init`, `GET`/`PUT /api/models`) va",
       "by": "check",
       "check": "test/model-setup.test.ts",
-      "proof": "test/model-setup.test.ts"
+      "proof": "test/model-setup.test.ts",
+      "role": "project"
     },
     "02b75fa1": {
       "rule": "Read [runtime boundaries](../../decisions/runtime-boundaries.md). Process A owns",
       "by": "check",
       "check": "test/isolation.test.ts",
-      "proof": "test/isolation.test.ts"
+      "proof": "test/isolation.test.ts",
+      "role": "project"
     },
     "dbd491ed": {
       "rule": "All IPC methods have schemas and directed authorization in `src/rpc.ts`. Enrolle",
       "by": "check",
       "check": "test/protocol.test.ts",
-      "proof": "test/protocol.test.ts"
+      "proof": "test/protocol.test.ts",
+      "role": "project"
     },
     "4ad78678": {
       "rule": "Surface data is validated against `@voidbrain/bricks/contract` (framework free; ",
       "by": "check",
       "check": "test/surface-join.test.mjs",
-      "proof": "test/surface-join.test.mjs"
+      "proof": "test/surface-join.test.mjs",
+      "role": "bricks"
     },
     "6c8c9251": {
       "rule": "The fourth child, `src/tools-process.ts`, is the only place MCP servers run: sta",
       "by": "check",
       "check": "test/mcp.test.ts",
-      "proof": "test/mcp.test.ts"
+      "proof": "test/mcp.test.ts",
+      "role": "project"
     },
     "e97023cd": {
       "rule": "Read [the style guide](../../STYLE-GUIDE.md). Angular renders registered compone",
       "by": "check",
       "check": "test/protocol.test.ts",
-      "proof": "test/protocol.test.ts"
+      "proof": "test/protocol.test.ts",
+      "role": "project"
     },
     "70d86a0e": {
       "rule": "**Bricks first, and each thing in its domain** (owner 2026-12-04, F-178): 🧱 Bri",
       "by": "check",
       "check": "check:conventions",
-      "proof": "test/bricks-first.test.ts"
+      "proof": "test/bricks-first.test.ts",
+      "role": "bricks"
     },
     "dfdafcde": {
       "rule": "**A Bricks next build, for at most 3 days** (F-178-T18): a Bricks-first change m",
       "by": "check",
       "check": "check:bricks-pin",
-      "proof": "test/bricks-pin.test.mjs"
+      "proof": "test/bricks-pin.test.mjs",
+      "role": "bricks"
     },
     "0056ebba": {
       "rule": "The admin token lives in a mode-0600 file under `NERV_HOME` and never reaches th",
       "by": "check",
       "check": "test/session.test.ts",
-      "proof": "test/session.test.ts"
+      "proof": "test/session.test.ts",
+      "role": "project"
     },
     "63611eb4": {
       "rule": "A **paired device** (F-118, `src/device-book.ts`) holds a device credential with",
       "by": "check",
       "check": "test/device-pairing.test.ts",
-      "proof": "test/device-pairing.test.ts"
+      "proof": "test/device-pairing.test.ts",
+      "role": "project"
     },
     "a7e9f853": {
       "rule": "A browser stays signed in for 30 days, renewed when used (F-130-T59, [decision](",
       "by": "check",
       "check": "test/browser-sign-in.test.ts",
-      "proof": "test/browser-sign-in.test.ts"
+      "proof": "test/browser-sign-in.test.ts",
+      "role": "project"
     },
     "b6ae9148": {
       "rule": "Push in the dashboard (F-004-T08): Settings → Notifications asks for permission ",
       "by": "check",
       "check": "test/rules-source.test.mjs",
-      "proof": "test/rules-source.test.mjs"
+      "proof": "test/rules-source.test.mjs",
+      "role": "project"
     },
     "61a27d5d": {
       "rule": "English is the default UI language with Italian switching; CLI commands and raw ",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "0ebe11df": {
       "rule": "The NERV dashboard lives in `web/public/dashboard/` (`dashboard.js` simulation, ",
       "by": "check",
       "check": "test/dashboard.test.ts",
-      "proof": "test/dashboard.test.ts"
+      "proof": "test/dashboard.test.ts",
+      "role": "project"
     },
     "6d980fb4": {
       "rule": "Live views (B-145): render once, then update only changed values; keyed rows for",
       "by": "check",
       "check": "test/rules-source.test.mjs",
-      "proof": "test/rules-source.test.mjs"
+      "proof": "test/rules-source.test.mjs",
+      "role": "project"
     },
     "6a7e6419": {
       "rule": "Live panels without real data say planned, never show simulated numbers. Current",
       "by": "judgement",
-      "who": "the independent reviewer of the pull request"
+      "who": "the independent reviewer of the pull request",
+      "role": "reviewer"
     },
     "825cc435": {
       "rule": "Serve built Angular assets and the API from one loopback process on `4317` (`431",
       "by": "check",
       "check": "test/rules-source.test.mjs",
-      "proof": "test/rules-source.test.mjs"
+      "proof": "test/rules-source.test.mjs",
+      "role": "project"
     },
     "42c75db6": {
       "rule": "Service definitions contain no token, use absolute paths, and run as the current",
       "by": "check",
       "check": "test/runtime.test.ts",
-      "proof": "test/runtime.test.ts"
+      "proof": "test/runtime.test.ts",
+      "role": "project"
     },
     "c9263757": {
       "rule": "Test service rendering and real process lifecycle; distinguish those from launch",
       "by": "judgement",
-      "who": "the independent reviewer of the pull request"
+      "who": "the independent reviewer of the pull request",
+      "role": "reviewer"
     },
     "66d11413": {
       "rule": "Read `native/README.md` and the current pairing decision. Never ship root/provid",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "26ae86ca": {
       "rule": "Native TLS is opt-in and pinned before sending a ticket/client token; no blanket",
       "by": "check",
       "check": "test/native-auth.test.ts",
-      "proof": "test/native-auth.test.ts"
+      "proof": "test/native-auth.test.ts",
+      "role": "project"
     },
     "bc3718d6": {
       "rule": "`NativeAuth` owns a separate private verifier database in process C; it must not",
       "by": "check",
       "check": "test/native-auth.test.ts",
-      "proof": "test/native-auth.test.ts"
+      "proof": "test/native-auth.test.ts",
+      "role": "project"
     },
     "3c62ca44": {
       "rule": "Swift tests/build run on macOS CI after each merge to `main` and nightly, not on",
       "by": "judgement",
-      "who": "the independent reviewer of the pull request"
+      "who": "the independent reviewer of the pull request",
+      "role": "reviewer"
     },
     "cd208f2b": {
       "rule": "Read the native guide before changing cursor or permission semantics.",
       "by": "judgement",
-      "who": "the independent reviewer of the pull request"
+      "who": "the independent reviewer of the pull request",
+      "role": "reviewer"
     },
     "4df7193a": {
       "rule": "Enable establishes a current-head baseline; checkpoints contain sequence plus de",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "bcc96529": {
       "rule": "Validate a whole page's order and positions before posting, but never refuse it ",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "5a32a276": {
       "rule": "Service commands are fixed user `launchctl` actions with timeouts and a separate",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "1706754d": {
       "rule": "Native background polling uses `/api/status`, never a recurring full doctor/SQLi",
       "by": "check",
       "check": "test/health.test.ts",
-      "proof": "test/health.test.ts"
+      "proof": "test/health.test.ts",
+      "role": "project"
     },
     "4936f608": {
       "rule": "Node 24 runs erasable TypeScript directly: `src/store.ts` owns SQLite state, `sr",
       "by": "check",
       "check": "test/nerv-launcher.test.ts",
-      "proof": "test/nerv-launcher.test.ts"
+      "proof": "test/nerv-launcher.test.ts",
+      "role": "project"
     },
     "c6099396": {
       "rule": "Validate untrusted input before writes. Never expose arbitrary SQL, shell execut",
       "by": "judgement",
-      "who": "the independent reviewer of the pull request"
+      "who": "the independent reviewer of the pull request",
+      "role": "reviewer"
     },
     "4a6851c9": {
       "rule": "Keep delivery creation and reminder completion in one transaction. The inbox (`d",
       "by": "check",
       "check": "test/core.test.ts",
-      "proof": "test/core.test.ts"
+      "proof": "test/core.test.ts",
+      "role": "project"
     },
     "24dd5a38": {
       "rule": "Notice levels (F-249-T02, `src/notice-levels.ts`): every sender of a proactive n",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "54c5dfe3": {
       "rule": "Push first, Telegram as fallback (F-004-T09, F-124; briefs since F-133): the tic",
       "by": "check",
       "check": "test/push-first.test.ts",
-      "proof": "test/push-first.test.ts"
+      "proof": "test/push-first.test.ts",
+      "role": "project"
     },
     "bc717f32": {
       "rule": "`src/policy.ts` is the pure per-action ballot and `src/ledger.ts` is the sortie ",
@@ -338,172 +391,201 @@
       "rule": "Every agent action goes through `Ledger.propose` and every executor call through",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "766cf8c5": {
       "rule": "The Scrolls come from `scrolls.json` in the data home (`readScrolls` in `src/con",
       "by": "check",
       "check": "test/ledger.test.ts",
-      "proof": "test/ledger.test.ts"
+      "proof": "test/ledger.test.ts",
+      "role": "project"
     },
     "e9c489da": {
       "rule": "Casper (`src/casper.ts`) runs in the brain process on the local route only and s",
       "by": "check",
       "check": "test/gate.test.ts",
-      "proof": "test/gate.test.ts"
+      "proof": "test/gate.test.ts",
+      "role": "project"
     },
     "cc2cfdb2": {
       "rule": "Each role route carries only the parameters its engine accepts (F-154-T05; `role",
       "by": "check",
       "check": "test/rules-source.test.mjs",
-      "proof": "test/rules-source.test.mjs"
+      "proof": "test/rules-source.test.mjs",
+      "role": "project"
     },
     "053fb289": {
       "rule": "An update may drop nothing: a table, a column or an index that was ever released",
       "by": "check",
       "check": "test/released-tables.test.ts",
-      "proof": "test/released-tables.test.ts"
+      "proof": "test/released-tables.test.ts",
+      "role": "project"
     },
     "1339d0e3": {
       "rule": "Executors (`src/executors.ts`) live in the scheduler process next to the grant: ",
       "by": "check",
       "check": "test/ledger.test.ts",
-      "proof": "test/ledger.test.ts"
+      "proof": "test/ledger.test.ts",
+      "role": "project"
     },
     "3d75c81b": {
       "rule": "Misato (`src/misato.ts`) plans in the brain process, one JSON step per model cal",
       "by": "check",
       "check": "test/misato.test.ts",
-      "proof": "test/misato.test.ts"
+      "proof": "test/misato.test.ts",
+      "role": "project"
     },
     "5979e0a8": {
       "rule": "Lilith (`src/memory.ts`, schema 4) holds facts with provenance and an append-onl",
       "by": "check",
       "check": "test/memory.test.ts",
-      "proof": "test/memory.test.ts"
+      "proof": "test/memory.test.ts",
+      "role": "project"
     },
     "3cf34cc0": {
       "rule": "Instrumentality (`src/instrumentality.ts`, `Runtime.consolidate`) turns exchange",
       "by": "check",
       "check": "test/instrumentality.test.ts",
-      "proof": "test/instrumentality.test.ts"
+      "proof": "test/instrumentality.test.ts",
+      "role": "project"
     },
     "5ce748a3": {
       "rule": "`settings.schedule` is the only settings tool (changes brief/Instrumentality sch",
       "by": "check",
       "check": "test/misato.test.ts",
-      "proof": "test/misato.test.ts"
+      "proof": "test/misato.test.ts",
+      "role": "project"
     },
     "3c21dcc7": {
       "rule": "Loop requests, steps, and waits are `misato.*` events, so `Runtime.sweep` resume",
       "by": "check",
       "check": "test/resume.test.ts",
-      "proof": "test/resume.test.ts"
+      "proof": "test/resume.test.ts",
+      "role": "project"
     },
     "9d2cace7": {
       "rule": "Aoba (`src/telegram.ts`) runs in the coordinator during `serve` only when `teleg",
       "by": "check",
       "check": "test/telegram.test.ts",
-      "proof": "test/telegram.test.ts"
+      "proof": "test/telegram.test.ts",
+      "role": "project"
     },
     "73e20350": {
       "rule": "Melchior and Balthasar stay deterministic; only Casper's verdict may come from a",
       "by": "check",
       "check": "test/ledger.test.ts",
-      "proof": "test/ledger.test.ts"
+      "proof": "test/ledger.test.ts",
+      "role": "project"
     },
     "13a42f3c": {
       "rule": "An action's arguments, card and error are kept with secrets hidden (B-598, `reda",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "d006b8e5": {
       "rule": "Card arguments are capped at 8 KB and pages at 5 cards. `src/events.ts` owns the",
       "by": "check",
       "check": "test/ledger-args-cap.test.ts",
-      "proof": "test/ledger-args-cap.test.ts"
+      "proof": "test/ledger-args-cap.test.ts",
+      "role": "project"
     },
     "31018dc5": {
       "rule": "Agency record questions (\"why S-1A2B …?\") go to `sorties.explain` and `explainRe",
       "by": "check",
       "check": "test/why.test.ts",
-      "proof": "test/why.test.ts"
+      "proof": "test/why.test.ts",
+      "role": "project"
     },
     "b529aea3": {
       "rule": "Tools carrying `removes` stay intent-checked (`intentChecked` in `src/policy.ts`",
       "by": "check",
       "check": "test/gate.test.ts",
-      "proof": "test/gate.test.ts"
+      "proof": "test/gate.test.ts",
+      "role": "project"
     },
     "33f36af9": {
       "rule": "Casper gets the last three conversation exchanges (`earlier`) as data; peer seat",
       "by": "check",
       "check": "test/rules-source.test.mjs",
-      "proof": "test/rules-source.test.mjs"
+      "proof": "test/rules-source.test.mjs",
+      "role": "project"
     },
     "ee826809": {
       "rule": "On restart, open Misato sorties not waiting for owner approval are closed as int",
       "by": "check",
       "check": "test/resume.test.ts",
-      "proof": "test/resume.test.ts"
+      "proof": "test/resume.test.ts",
+      "role": "project"
     },
     "495f1627": {
       "rule": "MCP tools are deny-by-default (`tools.grants`, reads only until `EVA-03` sandbox",
       "by": "check",
       "check": "test/mcp.test.ts",
-      "proof": "test/mcp.test.ts"
+      "proof": "test/mcp.test.ts",
+      "role": "project"
     },
     "67f2a0d0": {
       "rule": "Quick commands (F-131-T01, `quickCommands` in config.json, `src/quick-command-ru",
       "by": "check",
       "check": "test/quick-commands.test.ts",
-      "proof": "test/quick-commands.test.ts"
+      "proof": "test/quick-commands.test.ts",
+      "role": "project"
     },
     "60f145eb": {
       "rule": "Monotonically increasing sortie taint flows through `Ledger.intake` and append-o",
       "by": "check",
       "check": "test/provenance.test.ts",
-      "proof": "test/provenance.test.ts"
+      "proof": "test/provenance.test.ts",
+      "role": "project"
     },
     "b43ececd": {
       "rule": "Outside code requiring `EVA-03` is refused until isolation ships; an application",
       "by": "check",
       "check": "test/provenance.test.ts",
-      "proof": "test/provenance.test.ts"
+      "proof": "test/provenance.test.ts",
+      "role": "project"
     },
     "06f83792": {
       "rule": "Explicit owner-configured watches bind local planner model/stage from a named pi",
       "by": "check",
       "check": "test/watch.test.ts",
-      "proof": "test/watch.test.ts"
+      "proof": "test/watch.test.ts",
+      "role": "project"
     },
     "9441ba24": {
       "rule": "Never expose arbitrary SQL, shell execution, credentials, or unregistered tools ",
       "by": "judgement",
-      "who": "the independent reviewer of the pull request"
+      "who": "the independent reviewer of the pull request",
+      "role": "reviewer"
     },
     "9665438a": {
       "rule": "Never fall back to cloud inference for local-only input, and never bypass the Sc",
       "by": "check",
       "check": "test/rules-boundaries.test.mjs",
-      "proof": "test/rules-boundaries.test.mjs"
+      "proof": "test/rules-boundaries.test.mjs",
+      "role": "project"
     },
     "d11b59a3": {
       "rule": "Keep `src/` framework-free TypeScript; read [docs/STYLE-GUIDE.md](../STYLE-GUIDE",
       "by": "check",
       "check": "check:conventions",
-      "proof": "test/pure-folders.test.mjs"
+      "proof": "test/pure-folders.test.mjs",
+      "role": "project"
     }
   },
   "procedures": {
     "d992ba83": {
       "by": "check",
-      "check": "test/review-gate.test.ts"
+      "check": "test/review-gate.test.ts",
+      "role": "project"
     },
     "eecb8921": {
       "by": "check",
-      "check": "test/review-jobs.test.ts"
+      "check": "test/review-jobs.test.ts",
+      "role": "project"
     },
     "e6c5f873": {
       "by": "text",
@@ -523,11 +605,13 @@
     },
     "2843d4e4": {
       "by": "check",
-      "check": "tools/backlog-recap.mjs"
+      "check": "tools/backlog-recap.mjs",
+      "role": "project"
     },
-    "53d511bf": {
+    "d9585259": {
       "by": "check",
-      "check": "test/bricks-first.test.ts"
+      "check": "test/bricks-first.test.ts",
+      "role": "bricks"
     },
     "81de20b0": {
       "by": "text",
@@ -535,15 +619,18 @@
     },
     "0babf2f1": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "a290421b": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "fc7e06a8": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "7c7fed7c": {
       "by": "text",
@@ -551,19 +638,23 @@
     },
     "e772261c": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "399b9725": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "066d4d46": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "424e5d84": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "5ea469a2": {
       "by": "text",
@@ -571,55 +662,68 @@
     },
     "9328f0d5": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "f8526167": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "02bfbe0d": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "dbeb7183": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "089eb730": {
       "by": "judgement",
-      "who": "the closing reviewer"
+      "who": "the closing reviewer",
+      "role": "reviewer"
     },
     "7b9122cc": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "df204eef": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "c484b08c": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "79cd7f84": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "33cf0589": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "0083ba11": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "7413c058": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "47c890aa": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "2f32f781": {
       "by": "text",
@@ -627,27 +731,33 @@
     },
     "14a21436": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "8021dbfa": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "99d25805": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "2585e558": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
     "f92f927a": {
       "by": "judgement",
-      "who": "the models reviewer"
+      "who": "the models reviewer",
+      "role": "reviewer"
     },
-    "a2fd542a": {
+    "fc9ab199": {
       "by": "judgement",
-      "who": "the pull request reviewer"
+      "who": "the pull request reviewer",
+      "role": "reviewer"
     },
     "50997f83": {
       "by": "text",
@@ -655,31 +765,37 @@
     },
     "5e415a9c": {
       "by": "judgement",
-      "who": "the pull request reviewer"
+      "who": "the pull request reviewer",
+      "role": "reviewer"
     },
     "562499f2": {
       "by": "judgement",
-      "who": "the pull request reviewer"
+      "who": "the pull request reviewer",
+      "role": "reviewer"
     },
     "2161e7b4": {
       "rule": "- One axe pass per main route in the browser suite, with `tools/axe-routes.mjs`",
       "by": "check",
-      "check": "test/page-check-settings.test.mjs"
+      "check": "test/page-check-settings.test.mjs",
+      "role": "project"
     },
     "d0b175b0": {
       "rule": "- NERV's routes stand in `web/src/app.ts`, which `check:rules` does not read: `t",
       "by": "check",
-      "check": "test/page-check-settings.test.mjs"
+      "check": "test/page-check-settings.test.mjs",
+      "role": "project"
     },
     "fbe08f56": {
       "rule": "The settings are `pageCheck` in `.harness.json`, never a changed copy; `check:rules`",
       "by": "check",
-      "check": "test/page-check-settings.test.mjs"
+      "check": "test/page-check-settings.test.mjs",
+      "role": "project"
     },
     "1e2fe08b": {
       "by": "open",
       "step": "F-191-T28",
-      "why": "no browser test runs tools/page-check.mjs yet"
+      "why": "no browser test runs tools/page-check.mjs yet",
+      "role": "project"
     },
     "dbe91d7e": {
       "by": "text",
@@ -687,7 +803,15 @@
     },
     "e98eff59": {
       "by": "judgement",
-      "who": "the pull request reviewer"
+      "who": "the pull request reviewer",
+      "role": "reviewer"
+    },
+    "6fd514f2": {
+      "by": "check",
+      "check": "tools/fact-twice.mjs",
+      "proof": "harness",
+      "like": "1f035bd6",
+      "role": "harness"
     }
   },
   "openProcedures": 1

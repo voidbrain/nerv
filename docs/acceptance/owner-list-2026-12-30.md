@@ -12,7 +12,7 @@ The list showed 108 steps and 34.5 hours of yours. Read one by one, they are **3
 | **Answers in chat** | The iPhone app after seven days (5, F-130-T57). GitHub refuses a merge that NERV's review has not passed (5, F-192-T09). 33 invented test questions, one night (2, F-120-T23). The Telegram group (5, F-255-T02). Which servers may show their own pages (5, F-234-T05). OpenBando's maintenance (5, openbando:B-066-T01). The folder of the AOS 5 soft parts (5, blueprints:F-001-T09) | 32 min |
 | **Pages to read, then ok or no** | Language servers for coding, four questions (F-174-T88). The pictures given to models (gauntlet-protocol:F-091-T02). The files of the CNC folder, one yes or no each (30, blueprints:F-008-T02) | 30 min and two pages without a measure |
 | **At the Mac, looking** | The River beside its drawings (40, F-181-T58), with its right column (15, F-261-T03) and its scrolling, also on the iPhone (10, bricks:B-096-T03). The Coding page (30, F-174-T06). The dashboard (10, F-130-T52). Apps: open, stop, update (15, F-265-T08). The new Mac app (45, B-543-T02). One morning with the calendar (15, F-170-T05). The Chronicle's voice (15, F-151-T08). OpenBando's demo flight (15, openbando:B-017-T01). Grover's colours (5, grover:F-017-T03) | 3 h 35 |
-| **At the Mac, in Terminal** | Two read tools for Misato (10, F-159-T08). Tests may take pictures (5, F-172-T08). An own user for NERV's jobs (15, B-099-T03). Blueprints in Apps (5, blueprints:F-028-T02). iCloud for FPVBuddy (10, fpvbuddy:F-016-T05). Hobo's numbers (20, hobo:F-037-T02) and its public address (10, hobo:F-008-T05). One restore drill (30, F-136-T03; may be the same sitting as the backup key) | 1 h 45 |
+| **At the Mac, in Terminal** | Two read tools for Misato (10, F-159-T08). Tests may take pictures (5, F-172-T08). An own user for NERV's jobs (on hold, B-099-T03). Blueprints in Apps (5, blueprints:F-028-T02). iCloud for FPVBuddy (10, fpvbuddy:F-016-T05). Hobo's numbers (20, hobo:F-037-T02) and its public address (10, hobo:F-008-T05). One restore drill (30, F-136-T03; may be the same sitting as the backup key) | 1 h 30 |
 | **In a quiet room** | Speak to NERV (30, F-007-T05) | 30 min |
 | **On the phone** | FPVBuddy (15, fpvbuddy:F-008-T08). Grover (15 and a wait, grover:F-019-T03) | 30 min |
 | **At the printer and the bench** | The next print (15, F-121-T03), with pause and resume of a real print (no measure, F-087-T17). FPVBuddy's spares (15, fpvbuddy:F-010-T09). The queue buttons of the Mosaico (15, F-011-T19) | 45 min and more |
@@ -171,15 +171,15 @@ About 35 minutes, on the Mac.
 
 ### Sitting: terminal
 
-About 60 minutes, on the Mac, with your password, a USB stick and the UT2 switched on.
+About 60 minutes, on the Mac, with your password, a USB stick and the home backup drive switched on.
 
 1. **Hobo:** it is installed and running, so start at step 3 of [its page](https://github.com/voidbrain/hobo/blob/main/docs/acceptance/f-037-t02-hobo-service.md). Check the numbers, choose your home, then connect NERV. (hobo:F-037-T02)
 2. **Blueprints:** `nerv apps add blueprints`, type `blueprints`, then press Open in Apps. (blueprints:F-028-T02)
 3. **Two read tools for Misato:** one command and one question each. [Page](owner-sessions-2026-12-23.md#read-tools). (F-159-T08)
 4. **Hobo's share link:** switch on the public address for shared trips only, as you chose on 14 December. The commands are in [the step](https://github.com/voidbrain/hobo/blob/main/docs/work/tasks/F-008-T05.json). (hobo:F-008-T05)
-5. **Backup:** put the copies on the UT2, the key on a USB stick, and restore one copy. [Page](f062-t07-restore-drill.md). (F-062-T07)
-6. **FPVBuddy's backup:** since 2027-01-01 it goes to the home backup drive; what is left is in [the step](https://github.com/voidbrain/FPVBuddy/blob/main/docs/work/tasks/F-016-T05.json). (fpvbuddy:F-016-T05)
-7. **User account for NERV's jobs:** three blocks to paste. Read the warning at the top of [the page](../guides/eva-job-user.md) first. (B-099-T03)
+5. **Backup:** put the copies on the home backup drive, the key on a USB stick, and restore one copy. [Page](f062-t07-restore-drill.md). (F-062-T07)
+6. **FPVBuddy's backup:** decided on 2027-01-01, it goes to the home backup drive, not to iCloud Drive. [The step](https://github.com/voidbrain/FPVBuddy/blob/main/docs/work/tasks/F-016-T05.json) is still written for iCloud Drive: wait until it is rewritten. (fpvbuddy:F-016-T05)
+7. **User account for NERV's jobs:** on hold since 2027-01-01, nothing to do. The reasons are in [the step](../work/tasks/B-099-T03.json). (B-099-T03)
 8. **Test captures without a password:** `brew install --cask wireshark-chmodbpf`, then log out and in. (F-172-T08)
 
 ### Sitting: mac app

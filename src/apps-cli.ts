@@ -5,32 +5,20 @@ import {
   appsPlace,
   changeApps,
   checkAppId,
-  checkRoom,
   checkSite,
-  inspectApp,
   isIdleTime,
   logApp,
   readApps,
-  type AppEntry,
   type AppsPlace,
   type InstalledApp,
 } from './apps.ts';
-import { lockHolder } from './apps-lock.ts';
-import { appRows, askLaunchd, macProbes, type Probes } from './apps-state.ts';
-import {
-  isOpen,
-  jobLabel,
-  readRecord,
-  updateFile,
-  updateWork,
-  writeRecord,
-  type UpdateRecord,
-} from './apps-update-record.ts';
+import { keepApp, lastUpdate, lookAtApp, lookMark, nervPorts, notUpdating } from './apps-register.ts';
+import { appRows, macProbes, type Probes } from './apps-state.ts';
+import { jobLabel, updateWork } from './apps-update-record.ts';
 import { UpdateJob } from './apps-update.ts';
-import { readConfig } from './config.ts';
 
 /**
- * F-265-T03: `nerv apps`. The only way to register an app: the owner, in a terminal, after reading what will run and
+ * F-265-T03: `nerv apps`. The only way to register a new app: the owner, in a terminal, after reading what will run and
  * typing the app's id (docs/decisions/app-contract.md, "Who may register").
  */
 export interface AppsTerminal {
@@ -60,10 +48,7 @@ export function appsTerminal(home: string): AppsTerminal {
       }
     },
     place: appsPlace(home),
-    nervPorts: () => {
-      const config = readConfig(home);
-      return [config.port, config.nativePort ?? 4319, ...(config.panel ? [config.panel.port] : [])];
-    },
+    nervPorts: () => nervPorts(home),
     probes: macProbes,
   };
 }
@@ -100,92 +85,32 @@ function describe(
   for (const line of lines) io.print(line);
 }
 
-/**
- * The last update's record, unless the app's data may still be aside: a registration, or a removal, would leave the app
- * without it. Data that is elsewhere is never set aside.
- */
-function lastUpdate({ place }: AppsTerminal, id: string): UpdateRecord | undefined {
-  const [base, file] = [appBase(place, id), updateFile(place.home, id, 'json')];
-  const byHand = (where: string) =>
-    `Its data can be in ${where}: put the right one in ${base}/data yourself, move ${file} away but keep it, and run this again. If the app has no launchd file, run its own installer first; the text of the old one is in that record.`;
-  let last: UpdateRecord | undefined;
-  try {
-    last = readRecord(place.home, id);
-  } catch (e) {
-    throw new Error(`${(e as Error).message} ${byHand(`${base}/data, ${base}/snapshots or ${base}/data-set-aside-…`)}`);
-  }
-  if (last?.phase === 'back' && last.ownData) {
-    const where = [...(last.hadData ? [last.snapshot] : []), last.aside].map((name) => `${base}/${name}`);
-    throw new Error(
-      `${id} is only half put back: tap Put back on its card. If that keeps failing: ${byHand(where.join(' or '))}`,
-    );
-  }
-  return last;
-}
-
 async function add(io: AppsTerminal, id: string): Promise<void> {
-  const { place } = io;
+  const { place, probes } = io;
   if (io.platform !== 'darwin')
     throw new Error('Apps on this machine need a Mac. A website works here: apps add-site.');
   checkAppId(id);
-  const look = async () => {
-    const apps = readApps(place.home);
-    if (apps.get(id)?.kind === 'site') throw new Error(`${id} is a website: remove it first.`);
-    // First: halfway back, an always-on app has no launchd file to look at.
-    const last = lastUpdate(io, id);
-    const installed = inspectApp(place, id);
-    const unread = checkRoom(place, installed, apps, io.nervPorts());
-    const loaded = await askLaunchd(io.probes, place.uid, id);
-    if (loaded && loaded.path !== installed.agent)
-      throw new Error(`launchd has ${id} loaded from another file: ${loaded.path}`);
-    return { apps, installed, unread, last };
-  };
+  const look = () => lookAtApp(place, probes, io.nervPorts(), id);
   const shown = await look();
   describe(io, shown.installed, shown.unread);
   if (!(await confirmed(io, id))) return;
   // The yes is for what was printed: look again, and write only the same thing.
-  const { apps, installed, last } = await look();
-  await notUpdating(io, id);
-  const { app, current, fingerprint } = installed;
-  if (
-    fingerprint !== shown.installed.fingerprint ||
-    current !== shown.installed.current ||
-    installed.leadsTo !== shown.installed.leadsTo ||
-    app.version !== shown.installed.app.version ||
-    app.source.commit !== shown.installed.app.source.commit
-  )
+  const now = await look();
+  await notUpdating(place, probes, id);
+  if (lookMark(now.installed) !== lookMark(shown.installed))
     throw new Error(`${id} changed while the question waited. Nothing was registered: run it again.`);
-  const before = apps.get(id);
-  const kept =
-    before?.kind === 'mac'
-      ? {
-          ...(before.idleMinutes !== undefined ? { idleMinutes: before.idleMinutes } : {}),
-          ...(before.previous && before.current === current ? { previous: before.previous } : {}),
-        }
-      : {};
-  save(io, { kind: 'mac', id, app, current, fingerprint, ...kept });
-  // The owner registered the app as it is now: there is nothing to put back any more.
-  if (last && isOpen(last.phase)) writeRecord(place.home, { ...last, phase: 'done' });
-}
-
-/** The update job writes apps.json at its end: nothing else may change the app meanwhile. */
-async function notUpdating(io: AppsTerminal, id: string): Promise<void> {
-  if ((await lockHolder(io.place.home, id, io.probes)) === 'update')
-    throw new Error(`An update of ${id} is running: try again when it is done.`);
+  const { current, app } = now.installed;
+  const what = `${current}, version ${app.version}, commit ${app.source.commit.slice(0, 7)}`;
+  keepApp(place, now, () => registered(io, id, what));
 }
 
 /** Writes the log line; returns the words to add when it could not. */
 const logged = (io: AppsTerminal, id: string, what: string): string =>
   logApp(io.place.home, id, what, io.probes.now()) ? '' : ', but not logged: NERV cannot write its service.log';
 
-function save(io: AppsTerminal, entry: AppEntry): void {
-  changeApps(io.place.home, (apps) => apps.set(entry.id, entry));
-  const what =
-    entry.kind === 'site'
-      ? new URL(entry.address).origin // the rest of an address can hold a key
-      : `${entry.current}, version ${entry.app.version}, commit ${entry.app.source.commit.slice(0, 7)}`;
-  const unlogged = logged(io, entry.id, `registered in a terminal, ${what}`);
-  io.print(`${entry.id} is registered${unlogged}. nerv apps shows its state.`);
+function registered(io: AppsTerminal, id: string, what: string): void {
+  const unlogged = logged(io, id, `registered in a terminal, ${what}`);
+  io.print(`${id} is registered${unlogged}. nerv apps shows its state.`);
 }
 
 async function addSite(io: AppsTerminal, id: string, rest: string[]): Promise<void> {
@@ -204,14 +129,16 @@ async function addSite(io: AppsTerminal, id: string, rest: string[]): Promise<vo
     `${site.icon ? site.icon + ' ' : ''}${site.name} (${id}): a link to ${site.address}. NERV runs nothing for it.`,
   );
   if (site.what) io.print(`On its card: ${site.what.en} / ${site.what.it}`);
-  if (await confirmed(io, id)) save(io, site);
+  if (!(await confirmed(io, id))) return;
+  changeApps(io.place.home, (apps) => apps.set(id, site));
+  registered(io, id, new URL(site.address).origin); // the rest of an address can hold a key
 }
 
 /** F-265-T06: how long an on-demand app may stay unused; the card has no control for it. */
 async function setIdle(io: AppsTerminal, id: string, time: string): Promise<void> {
   if (time !== 'always' && !(/^[1-9]\d*$/.test(time) && isIdleTime(Number(time))))
     throw new Error('Give the minutes without use, 3 to 1440, or always.');
-  await notUpdating(io, id);
+  await notUpdating(io.place, io.probes, id);
   const apps = readApps(io.place.home);
   const entry = apps.get(id);
   if (entry?.kind !== 'mac') throw new Error(`No app ${id} on this Mac: nerv apps lists them.`);
@@ -247,8 +174,8 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
     if (!apps.length) io.print('No apps registered: nerv apps add ID.');
     if (!mac) io.print('Apps on this machine need a Mac.');
   } else if (sub === 'remove' && id && !rest.length) {
-    await notUpdating(io, id);
-    lastUpdate(io, id);
+    await notUpdating(io.place, io.probes, id);
+    lastUpdate(io.place, id);
     changeApps(io.place.home, (apps) => {
       if (!apps.delete(id)) throw new Error(`No app ${id}: nerv apps lists them.`);
     });

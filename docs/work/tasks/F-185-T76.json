@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-185-T76",
+  "parent": "F-185",
+  "title": "A red or left pull request does not hold the queues: the limit counts what a landing can take",
+  "goal": "The queues wait only for something that moves",
+  "status": "implemented",
+  "acceptance": [
+    "Measured 2026-12-31: 30 open pull requests against a limit of 20. Seven were green and approved; about fifteen were red or drafts of days before, which no landing can take, and they alone nearly filled the limit",
+    "A failing test first: a pull request that failed, conflicts, or waits for its owner does not count towards queueOpenPrLimit; it goes to the role that takes it next (F-192-T17), and the queue's line names it with that role",
+    "A second, higher limit on all open ones stays, so that they cannot pile up without end; reaching it is told to the owner as important, with the list",
+    "2027-01-01, 2027-01-01, Built: a ready pull request that failed, conflicts or waits for the owner is named with who takes it next and does not count towards queueOpenPrLimit, as the drafts already did. All open ones together may be thirty more than that limit; above it no queue starts work there, and the owner is told as important, once a day and not in quiet hours, with the whole list of those that do not move. What is stuck is read from the lander's last round, at most an hour old: without one, each counts. Tests: test/queue-cannot-land.test.ts. Left: CI",
+    "2027-01-01, 2027-01-01, NERV's review of #3397 mended: the limit of all open pull requests is among those the project keeper watches, a finding at 80 % before it stops the queues, in both languages; the limit of ready ones is named for what it counts, those a landing can take. Tests first. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/open-pr-limit.ts",
+    "src/open-prs.ts",
+    "src/queue-room.ts",
+    "src/job-rules.ts",
+    "test/queue-cannot-land.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3397,
+      "train": 3456,
+      "commit": "10a2eddb7dc40073db5122ddfebb477cde779418"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Left: CI",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3397,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

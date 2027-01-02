@@ -1,30 +1,31 @@
-# F-062-T07: NERV's backup on the UT2, and one restore
+# F-062-T07: NERV's backup on the home backup drive, and one restore
 
 About 15 minutes, at home, on the Mac. NERV makes a copy of its data every night, but each one stays on this Mac. This
-page puts an encrypted copy on the UnifyDrive UT2 and restores one, to see that it works. The running NERV is never
+page puts an encrypted copy on the home backup drive and restores one, to see that it works. The running NERV is never
 touched: a restore refuses to write where a database already stands. Agreed bounds (F-062-T01): up to 24 h of data
 lost, restore within 1 h.
 
-**You need** the UT2 switched on, and a USB stick for the key. The key never goes on the UT2: a thief or a fault would
+**You need** the home backup drive switched on, and a USB stick for the key. The key never goes on the drive: a thief or a fault would
 take both. It cannot be made again, and without it or its passphrase no copy can be opened.
 
 Not tried yet: NERV's background service writing to a network folder. Step 4 shows it.
 
-## 1. Open the UT2 in Finder
+## 1. Open the drive in Finder
 
-1. In the UnifyDrive app, make a folder `nerv-backups` in your own space, and check that sharing for Mac (SMB) is on.
-2. In Finder choose **Go → Network**, open the UT2, press **Connect As…** and sign in with your UnifyDrive name and
+1. In the drive's own app, make a folder `NERV-backups` in your own space with a folder `nerv` in it (each app has its own), and
+   check that sharing for Mac (SMB) is on.
+2. In Finder choose **Go → Network**, open the drive, press **Connect As…** and sign in with your name on the drive and
    password. Tick **Remember this password in my keychain**.
-3. Open the shared folder that holds `nerv-backups`.
+3. Open the shared folder that holds `NERV-backups`.
 
-Then find its path. Type `COPIES=` in Terminal, drag the folder `nerv-backups` from Finder onto the window, press Enter,
+Then find its path. Type `COPIES=` in Terminal, drag the folder `nerv` inside it from Finder onto the window, press Enter,
 and run the second line:
 
 ```bash
 ls -ld "$COPIES" && touch "$COPIES/try" && rm "$COPIES/try" && echo "can write: $COPIES"
 ```
 
-Expected: `can write: /Volumes/…/nerv-backups`. Anything else: stop and paste it. Keep this Terminal window open until the
+Expected: `can write: /Volumes/…/NERV-backups/nerv`. Anything else: stop and paste it. Keep this Terminal window open until the
 end.
 
 ## 2. Make the key on the USB stick
@@ -101,9 +102,9 @@ away, and clean up: `rm -rf /tmp/nerv-restore-drill ~/.nerv/config.before-backup
 
 ## Afterwards
 
-- **The Mac restarts:** the UT2 has to be open again before the next copy. To have that done by itself, add its shared
+- **The Mac restarts:** the drive has to be open again before the next copy. To have that done by itself, add its shared
   folder in **System Settings → General → Login Items**.
-- **The UT2 is off, or you are away:** NERV says that the folder is not there and writes nothing elsewhere. The newest copy
+- **The drive is off, or you are away:** NERV says that the folder is not there and writes nothing elsewhere. The newest copy
   follows when it is back. It keeps the newest 7.
-- **What this does not cover:** a fire or a theft at home takes the Mac and the UT2 together.
-- **To stop the copies:** take the `"backup"` part out of `~/.nerv/config.json`. Copies on the UT2 stay until you delete them.
+- **What this does not cover:** a fire or a theft at home takes the Mac and the drive together.
+- **To stop the copies:** take the `"backup"` part out of `~/.nerv/config.json`. Copies on the drive stay until you delete them.

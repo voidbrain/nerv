@@ -93,7 +93,7 @@ const HOUR = 3_600_000;
 /** How many hours a figure says something of now: the rhythm in which its role is seen. */
 const rhythm = (role: string): number => ROLES.find((r) => r.id === role)!.seen!.within!;
 
-/** The oldest age, unless a part was not read and could hold an older one: only over the limit is it known all the same. */
+/** The oldest age (or the largest count), unless a part was not read and could hold an older one: only over the limit is it known all the same. */
 function oldest(role: string, hours: readonly number[], whole: boolean): number | null {
   const most = Math.max(0, ...hours);
   return whole || most > PURPOSES[role]!.limit ? most : null;
@@ -149,11 +149,21 @@ export function readPurposeFacts(db: DatabaseSync, index: LiveIndexGraphView | n
     const ages = built.flatMap((n) => (n.implementedOn ? [age(Date.parse(n.implementedOn) + 24 * HOUR)] : []));
     return oldest('reviewer', ages, !index.unknown.length && ages.length === built.length);
   };
+  const overtaken = (): number | null => {
+    const row = hasTable(db, 'plans')
+      ? (db.prepare('SELECT at, plan FROM plans').get() as { at: string; plan: string } | undefined)
+      : undefined;
+    if (!row) return null;
+    if (age(row.at) > rhythm('planner')) return dated('overtakenInOrder', null, [row.at]);
+    const { overtaken: count = 0 } = JSON.parse(row.plan) as { overtaken?: number };
+    // A round compares only what changed since the one before it, so none found does not say that none is overtaken.
+    return oldest('planner', [count], false);
+  };
   const figures = {
     standingQueues: standing(),
     greenPrAgeHours: green(),
-    // Nothing finds an overtaken step yet: F-256-T45 does, and gives its count here.
-    overtakenInOrder: null,
+    // F-256-T45: the count of the planner's last plan.
+    overtakenInOrder: overtaken(),
     runningAgeHours: running(),
     waitingStepAgeHours: waiting(),
   };
