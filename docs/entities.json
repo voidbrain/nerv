@@ -631,6 +631,17 @@
       ]
     },
     {
+      "id": "coding-agent-error",
+      "what": "a failed coding run's error, with what the run spent and whether NERV's sandbox check refused it",
+      "truth": "Written once, in src/coding-agent-error.ts",
+      "module": "src/coding-agent-error.ts",
+      "repeats": [],
+      "file": "src/coding-agent-error.ts",
+      "names": [
+        "CodingAgentError"
+      ]
+    },
+    {
       "id": "coding-job-runner",
       "what": "a coding job started from NERV (docs/decisions/coding-jobs.md)",
       "truth": "Written once, in src/coding-job-runner.ts",
@@ -664,7 +675,6 @@
       "file": "src/coding-job.ts",
       "names": [
         "AllowedCodingRepo",
-        "CodingAgentError",
         "CodingJobAgentRunner",
         "CodingJobPrOpener",
         "CodingJobResult",
