@@ -38,10 +38,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it; mock-compare.ts done 2027-01-01. Not a measurement.",
-    "reviewed": "2027-01-01",
-    "agentHours": 1.5
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 2
   },
   "prs": [
     {

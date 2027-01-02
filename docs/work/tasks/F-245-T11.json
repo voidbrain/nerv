@@ -31,9 +31,9 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2.25 h agent",
-    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "estimate": "0.75 h agent",
+    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it, then 2.25 h; most was built 2027-01-01 (#3444), and what stays is its fieldsets and the remaining counts. Not a measurement.",
+    "reviewed": "2027-01-01",
     "agentHours": 0.75
   },
   "prs": [

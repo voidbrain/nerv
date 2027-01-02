@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { BxButton, BxCard, BxToolbar, BxToolbarGroup } from '@voidbrain/bricks/components';
+import { BxButton, BxCard } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { USAGE_PAGE, usageView, type UsagePage } from '../../src/coming-up-view.ts';
 import { formatDate } from '../../src/dates.ts';
@@ -53,7 +53,7 @@ export class ModelUsage {
 /** F-130-T09: Model usage on /full: the page's accounting line and each call (live.js renderBudget), read again on each feed change. */
 @Component({
   selector: 'nerv-usage-panel',
-  imports: [BxButton, BxCard, BxToolbar, BxToolbarGroup],
+  imports: [BxButton, BxCard],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().muTitle" headingId="dash-usage" id="usage">
       <span bx-card-meta class="mu-muted">{{
@@ -80,20 +80,18 @@ export class ModelUsage {
           </li>
         }
       </ul>
-      <bx-toolbar [label]="t().muPages">
-        <bx-toolbar-group [label]="t().muPages">
-          <bx-button class="nerv-act" size="sm" [disabled]="!usage.back().length || usage.busy()" (pressed)="usage.newer()">
-            {{ t().muNewer }}
-          </bx-button>
-          <bx-button
-            class="nerv-act" size="sm"
-            [disabled]="usage.page()?.next == null || usage.busy()"
-            (pressed)="usage.older()"
-          >
-            {{ t().muOlder }}
-          </bx-button>
-        </bx-toolbar-group>
-      </bx-toolbar>
+      <nav class="mu-pager" [attr.aria-label]="t().muPages">
+        <bx-button class="nerv-act" size="sm" [disabled]="!usage.back().length || usage.busy()" (pressed)="usage.newer()">
+          {{ t().muNewer }}
+        </bx-button>
+        <bx-button
+          class="nerv-act" size="sm"
+          [disabled]="usage.page()?.next == null || usage.busy()"
+          (pressed)="usage.older()"
+        >
+          {{ t().muOlder }}
+        </bx-button>
+      </nav>
     </bx-card>
   `,
   styles: `
@@ -116,6 +114,10 @@ export class ModelUsage {
       flex-direction: column;
       margin-bottom: 8px;
       overflow-wrap: anywhere;
+    }
+    .mu-pager {
+      display: flex;
+      gap: 6px;
     }
   `,
 })

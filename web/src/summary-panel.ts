@@ -755,24 +755,22 @@ export const underDialog = (html: string): string =>
                 @if (gapOf(row.id); as g) {
                   <div class="gap-panel" data-testid="li-gap-panel">
                     <p class="proposal">
-                      @for (part of g.missingParts; track $index) {@if (part.ref; as ref) {<bx-button
-                          class="nerv-act"
-                          size="sm"
-                          variant="ghost"
+                      @for (part of g.missingParts; track $index) {@if (part.ref; as ref) {<button
+                          type="button"
+                          class="id-link"
                           data-testid="li-gap-record"
                           [attr.data-ref]="ref"
-                          (pressed)="openGapRecord(ref)"
-                        >{{ part.text }}</bx-button>} @else {{{ part.text }}}}
+                          (click)="openGapRecord(ref)"
+                        >{{ part.text }}</button>} @else {{{ part.text }}}}
                     </p>
                     <p>
-                      @for (part of g.evidenceParts; track $index) {@if (part.ref; as ref) {<bx-button
-                          class="nerv-act"
-                          size="sm"
-                          variant="ghost"
+                      @for (part of g.evidenceParts; track $index) {@if (part.ref; as ref) {<button
+                          type="button"
+                          class="id-link"
                           data-testid="li-gap-record"
                           [attr.data-ref]="ref"
-                          (pressed)="openGapRecord(ref)"
-                        >{{ part.text }}</bx-button>} @else {{{ part.text }}}}
+                          (click)="openGapRecord(ref)"
+                        >{{ part.text }}</button>} @else {{{ part.text }}}}
                     </p>
                     @if (gapExplains().get(g.key); as ex) {
                       <div class="gap-explain">
@@ -1045,6 +1043,15 @@ export const underDialog = (html: string): string =>
     }
     .gap-filter {
       max-width: 16rem;
+    }
+    .gap-panel .id-link {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
     }
     .gap-explain {
       display: grid;

@@ -321,7 +321,7 @@ nerv-queue-projects bx-checkbox label{margin:0}
 /* F-245-T11: the page's label and input margins do not apply inside these Bricks parts. */
 :is(nerv-timeline,nerv-fastest-order) bx-checkbox label{margin:0}
 :is(nerv-timeline,nerv-positions-arranger) bx-input input{margin-top:0}
-nerv-timeline .fld>label{margin:0}
+nerv-timeline :is(.fld,.field)>label{margin:0}
 nerv-summary-panel bx-segmented label{margin:0}
 /* F-245-T11, T12: a field is at 16 px on a phone (the style guide), Bricks' small one too. */
 @media(max-width:850px),(pointer:coarse){:is(nerv-display-controls,nerv-language-control,nerv-timeline,nerv-fastest-order,nerv-positions-arranger) :is(.bx-select,.bx-input)[data-size][data-size]{font-size:var(--control-font)}}

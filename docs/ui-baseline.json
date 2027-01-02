@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1080,
+  "total": 1083,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -424,6 +424,7 @@
     },
     "web/src/summary-panel.ts": {
       "article": 2,
+      "button": 2,
       "copy": 9,
       "look": 9,
       "nav": 1,
@@ -458,6 +459,9 @@
     "web/src/update-prompt.ts": {
       "look": 3,
       "tokens": 8
+    },
+    "web/src/usage-panel.ts": {
+      "nav": 1
     },
     "web/src/usage-rings.ts": {
       "button": 1,
