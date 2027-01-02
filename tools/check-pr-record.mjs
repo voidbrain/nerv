@@ -273,18 +273,31 @@ function finishedBugs(git, from, to, notes) {
     });
 }
 
-/** The commits of a branch that do not look like those of a train (merge-when-green.mjs, buildTrain): a train merges its
- * members, each by its number, and what the base gained, and changes nothing itself but records. It goes by the shape of
- * the commits, and does not prove who made them. */
+/** The commits of a branch that are not those of a train (merge-when-green.mjs, buildTrain): a train merges its members,
+ * each at the head of its pull request, and what the base gained, and changes nothing itself but records. So each merge
+ * holds what git makes of its two parents, and a member is what GitHub has under its number. Whether a member was
+ * reviewed is asked on its own pull request. */
 function notOfTrain(git, from, to) {
   const commits = (git('log', '--first-parent', '--format=%H %P%x09%s', `${from}..${to}`) ?? '').split('\n');
+  const onlyRecords = (a, b) => {
+    const paths = git('diff', '--name-only', '--no-renames', a, b);
+    return paths !== null && paths.split('\n').every((path) => !path || RECORDS_ONLY.test(path));
+  };
   return commits.filter(Boolean).flatMap((line) => {
     const [hashes, subject] = line.split(/\t(.*)/s);
-    const [hash, first, second] = hashes.split(' ');
-    const ofMain = () => git('merge-base', '--is-ancestor', second, from) !== null;
-    if (second) return /^Merge PR #\d+ \(merge train\)$/.test(subject) || ofMain() ? [] : [subject];
-    const paths = (git('diff', '--name-only', '--no-renames', first, hash) ?? '').split('\n').filter(Boolean);
-    return paths.every((path) => RECORDS_ONLY.test(path)) ? [] : [subject];
+    const [hash, first, second, third] = hashes.split(' ');
+    if (!second) return onlyRecords(first, hash) ? [] : [subject];
+    const pr = /^Merge PR #(\d+) \(merge train\)$/.exec(subject)?.[1];
+    const ref = `refs/pull/${pr}/head`;
+    const heads = pr ? git('ls-remote', 'origin', ref) : '';
+    // git also lists a branch whose name ends like this one
+    const member = heads?.split('\n').some((l) => l === `${second}\t${ref}`);
+    const known = git('merge-base', '--is-ancestor', second, from) !== null || member;
+    // with a conflict git still prints the tree, and ends with 1
+    const made = git.any('merge-tree', '--write-tree', '--no-messages', first, second)?.split('\n')[0];
+    if (!third && known && made && onlyRecords(made, hash)) return [];
+    const unasked = [!known && heads === null && 'origin did not answer', !made && 'git merge-tree did not answer'];
+    return [[subject, ...unasked.filter(Boolean)].join(': ')];
   });
 }
 
@@ -294,6 +307,8 @@ function change(root, base, head, ref) {
     const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
     return r.status === 0 ? r.stdout : null;
   };
+  git.any = (...args) =>
+    spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).stdout || null;
   // CI checks out a merge of the pull request with main as it is now, which may be past the base of the event: only what
   // the pull request itself brings counts, never what others merged meanwhile
   const [tip, own] = (git('rev-parse', 'HEAD^1', 'HEAD^2') ?? '').trim().split('\n');

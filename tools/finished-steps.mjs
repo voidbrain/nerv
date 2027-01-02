@@ -116,11 +116,21 @@ export function finishedStepMistakes(t, ctx = {}) {
   }
   return found;
 }
+/** The default branch on origin: .harness.json names it, else main. */
+function mainOf(root) {
+  let named;
+  try {
+    named = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8')).defaultBranch;
+  } catch {
+    /* no stamp: main */
+  }
+  return `origin/${named ?? 'main'}`;
+}
 // The steps this branch adds or changes, against the merge base: committed, not committed and new. Every step when git
 // cannot say. Two questions for all steps together: one for each took 90 seconds in a project with many.
 function changedSteps(root, config, tasks) {
   const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  const base = git('merge-base', 'HEAD', 'origin/main');
+  const base = git('merge-base', 'HEAD', mainOf(root));
   if (base.status !== 0 || !base.stdout.trim()) return tasks;
   const lists = [
     git('diff', '--name-only', '--no-renames', '--relative', '-z', base.stdout.trim(), '--', config.tasks),
@@ -251,7 +261,7 @@ function sinceBase(root, config, tasks, notes) {
     const r = spawnSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
     return r.status === 0 ? r.stdout : undefined;
   };
-  const base = git('merge-base', 'HEAD', 'origin/main')?.trim();
+  const base = git('merge-base', 'HEAD', mainOf(root))?.trim();
   if (!base) return undefined;
   const list = (...a) => (git(...a) ?? '').split('\0').filter(Boolean);
   const steps = list('diff', '--name-only', '--no-renames', '--relative', '-z', base, '--', config.tasks);
