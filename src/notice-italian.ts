@@ -335,6 +335,7 @@ const ROLES: readonly Pair[] = [
     'what NERV keeps of the queues and the findings could not be read',
     'quello che NERV conserva delle code e dei rilievi non si è potuto leggere',
   ],
+  ['NERV did no round for an hour', 'NERV non ha fatto nessun giro per un’ora'],
   ['made without {0}', 'fatte senza {0}'],
   ['the use of the subscriptions', 'l’uso degli abbonamenti'],
   ['the findings of the projects', 'quanto trovato nei progetti'],

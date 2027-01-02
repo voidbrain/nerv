@@ -376,7 +376,7 @@ CREATE TABLE queue_controls(queue INTEGER PRIMARY KEY, control TEXT NOT NULL CHE
 CREATE TABLE queue_drafts(queue INTEGER NOT NULL, step TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(queue, step));
 CREATE TABLE queue_go_on(queue INTEGER NOT NULL, provider TEXT NOT NULL, until TEXT, approval TEXT NOT NULL, PRIMARY KEY(queue, provider));
 CREATE TABLE queue_grants(queue INTEGER NOT NULL, batch INTEGER NOT NULL, frozen TEXT NOT NULL, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','interrupted','ended')), steps TEXT NOT NULL, round INTEGER NOT NULL, reason TEXT, created TEXT NOT NULL, decided TEXT, cover TEXT, switch_to TEXT, first_round INTEGER, PRIMARY KEY(queue, batch));
-CREATE TABLE queue_jobs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, job_id TEXT PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('running','ended','failed','interrupted')), round INTEGER NOT NULL, reason TEXT, started TEXT NOT NULL, ended TEXT, cause TEXT, reset_at TEXT, notified TEXT, stopped TEXT, grant_id TEXT);
+CREATE TABLE queue_jobs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, job_id TEXT PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('running','ended','failed','interrupted')), round INTEGER NOT NULL, reason TEXT, started TEXT NOT NULL, ended TEXT, cause TEXT, reset_at TEXT, notified TEXT, stopped TEXT, grant_id TEXT, counts_for TEXT);
 CREATE TABLE queue_late_sweeps(step TEXT PRIMARY KEY, pr INTEGER, verdict TEXT NOT NULL, reason TEXT NOT NULL, checked TEXT NOT NULL, said TEXT);
 CREATE TABLE queue_nights(queue INTEGER PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, from_time TEXT NOT NULL, to_time TEXT NOT NULL);
 CREATE TABLE queue_runs(queue INTEGER PRIMARY KEY, after INTEGER NOT NULL);
@@ -384,6 +384,7 @@ CREATE TABLE queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL);
 CREATE TABLE queue_skip_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL, skips INTEGER NOT NULL);
 CREATE TABLE queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), reason TEXT, created TEXT NOT NULL, decided TEXT, said TEXT, base TEXT, told TEXT);
 CREATE TABLE queue_state_changes(id INTEGER PRIMARY KEY, queue INTEGER NOT NULL, at TEXT NOT NULL, state TEXT NOT NULL, reason_en TEXT, reason_it TEXT);
+CREATE TABLE queue_step_asides(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_step_briefs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, brief TEXT NOT NULL, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_steps(queue INTEGER NOT NULL, batch INTEGER NOT NULL, position INTEGER NOT NULL, step TEXT NOT NULL, state TEXT NOT NULL, pr INTEGER, note TEXT, updated TEXT, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, causes TEXT NOT NULL, since TEXT NOT NULL, said TEXT);

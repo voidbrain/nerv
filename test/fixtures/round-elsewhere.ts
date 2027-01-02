@@ -4,8 +4,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
-import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { answered } from '../../src/process-gone.ts';
 import { Schedules } from '../../src/schedules.ts';
 
 const FILE = fileURLToPath(import.meta.url);
@@ -39,12 +39,20 @@ export function tickElsewhere(db: DatabaseSync, ...times: string[]): string[] {
   return JSON.parse(ran.stdout) as string[];
 }
 
-/** Looks until no turn waits any more for what was asked of the system; what it did with the runs that were due. */
+/** A question the system did not answer is asked again at the next look; this many, and it does not say. */
+const QUESTIONS = 3;
+
+/**
+ * Looks, waiting for the system's own answer each time, until no turn waits for it any more; what it did with the runs
+ * that were due. The wait is the question's: a cold PowerShell may take its 60 s (src/process-gone.ts).
+ */
 export async function tickUntilKnown(schedules: Schedules, time: Date): Promise<string[]> {
-  for (let n = 0; ; n++) {
+  for (let asked = 0; ; asked++) {
     const did = schedules.tick(time, CONTEXT).map((d) => d.outcome);
-    if (!did.includes('waiting') || n === 200) return did;
-    await pause(100);
+    if (!did.includes('waiting')) return did;
+    if (asked === QUESTIONS)
+      throw new Error(`a turn still waits after ${asked} questions: does the other process of this round go on?`);
+    await answered();
   }
 }
 

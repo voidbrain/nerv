@@ -48,6 +48,8 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     bases: {} as Record<string, string>,
     /** The commits GitHub cannot compare with the base: gone, without common history, or not known yet. */
     gone: [] as string[],
+    /** The heads that change nothing since the commit before them: GitHub lists no file between the two. */
+    empty: [] as string[],
   };
   const find = (n: string | undefined) => prs.find((p) => String(p.number) === n)!;
   const gh = async (args: string[]): Promise<string> => {
@@ -116,6 +118,8 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     const compared = /\/compare\/([^.]+)\.\.\.([0-9a-f]{40})$/.exec(path);
     if (compared && args.includes('.merge_base_commit.sha')) return `${state.bases[compared[2]!] ?? sha('0')}\n`;
     const listed = (p: FakePr) => p.files.map((f) => JSON.stringify([f, p.moved?.[f] ?? []].flat())).join('\n');
+    const listing = args.some((a) => a.includes('.files'));
+    if (compared && listing && state.empty.includes(compared[2]!)) return '';
     if (compared && args.includes('.files[].filename'))
       return prs.map((p) => p.files.join('\n')).find(Boolean) + '\n';
     if (compared && args.some((a) => a.includes('.previous_filename'))) return prs.map(listed).find(Boolean) + '\n';

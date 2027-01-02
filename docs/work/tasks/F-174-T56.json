@@ -13,9 +13,10 @@
     "F-174-T54"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**",
+    "src/preview-door.ts",
+    "src/preview-ports.ts",
+    "web/src/preview-window.ts",
+    "test/preview-door.test.ts",
     "docs/decisions/coding-preview-window.md"
   ],
   "capabilities": [

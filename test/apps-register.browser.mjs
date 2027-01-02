@@ -72,7 +72,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
       // Cancel takes the question back: a yes at the Mac after it counts for nothing.
       await tap(page, `document.querySelector('[data-testid="apps-register"] button')`);
       await until(`/4821/.test(${text('[data-testid="apps-code"]')})`, 10000);
-      // The code is on the page before the question that waits for the yes has reached the server.
+      // The page has its code before NERV has the question that waits for the yes.
       await gone(() => !!asking);
       await tap(page, `document.querySelector('[data-testid="apps-register-no"] button')`);
       await gone(() => !asking.still());
