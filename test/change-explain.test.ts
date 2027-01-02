@@ -676,11 +676,9 @@ test('F-216-T18: RuntimeRoutes.explainModel counts cloud cost from provider usag
 });
 
 /** B-444-T20: the answer once it stands. A press is answered after a second, with "working" when the machine is slow. */
-async function ended(runtime: Runtime, ask: Record<string, unknown>) {
-  let said = (await runtime.explainCodingJob(jobId, ask as never)) as { state: string };
-  while (said.state === 'working')
-    said = (await runtime.explainCodingJob(jobId, { ...ask, do: 'watch' } as never)) as { state: string };
-  return said;
+async function ended(runtime: Runtime, ask: object): Promise<{ state: string }> {
+  const said = (await runtime.explainCodingJob(jobId, ask)) as { state: string };
+  return said.state === 'working' ? ended(runtime, { ...ask, do: 'watch' }) : said;
 }
 
 test('F-216-T18 join: Runtime + brain + UsageStore enforce default deny, all-but-code deny, and monthly limit before any network request', async () => {
