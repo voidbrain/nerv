@@ -20,6 +20,7 @@ import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-run
 import { asideSteps, createAsides, markAside, skippedTwiceRows, type StepProgress } from './queue-asides.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { nextUp } from './planner.ts';
+import { besideOthers } from './queue-beside.ts';
 import { plannedHours } from './work-hours.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { checkStepNote } from './queue-step-note.ts';
@@ -1193,6 +1194,11 @@ export class QueueStore {
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
     const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0); // F-185-T23: capped by the steps' planned hours.
+    // F-239-T09: a step that would wait beside an open step of another queue goes after those that would not.
+    const elsewhere = new Map<string, number>();
+    for (const q of this.queueNumbers().filter((q) => q !== queue))
+      for (const s of this.current(q)?.steps ?? []) if (s.state === 'open') elsewhere.set(s.step, q);
+    const beside = besideOthers(node, elsewhere);
     const fresh =
       lead.length && carried >= budget
         ? []
@@ -1203,7 +1209,11 @@ export class QueueStore {
             unreleased: new Set(unreleased.keys()),
             tier: batchTier(lead.map((s) => node.get(s)?.tier)),
             order: nextUp(this.db, now),
+            beside: beside.holds,
           });
+    // With nothing free the step is taken all the same; the note says what it waits for, and where.
+    const waits = fresh[0] ? beside.note(fresh[0]) : null;
+    if (waits) notes.push(waits);
     // B-445-T05: each step an agent could start but that is taken, with where, in Workshop order (at most TAKEN_SAID).
     const said = open
       .filter((n) => takenBy.has(n.id) && n.kind === 'step' && agentCanStart(n) && !waitsOnPrerequisite(n, node))
