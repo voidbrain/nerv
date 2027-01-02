@@ -11,6 +11,7 @@ import { at, keeperWorld, NIGHT, one } from './fixtures/keeper-round.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { InstallOutcome } from '../src/package-install.ts';
+import { causeActor } from '../src/queue-idle.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -52,6 +53,8 @@ function setup(
     install?: InstallOutcome;
     /** The open or merged pull requests of the job's branch, as GitHub names them. */
     prs?: number[];
+    /** gh does not answer. */
+    down?: boolean;
     approved?: string[];
     language?: 'en' | 'it';
     status?: string;
@@ -93,7 +96,9 @@ function setup(
   const cards = new Map<string, StartBatchCard>();
   const steps = options.steps ?? [S1];
   const first = steps[0]!;
+  let clock: Date | undefined;
   const supervisor = new QueueSupervisor({
+    now: () => clock ?? new Date(),
     db: store.db,
     settings: () => ({ queues: 1 }),
     nodes: async () => steps.map((id) => node(id, options.status)),
@@ -121,7 +126,10 @@ function setup(
     },
     notify: (message) => notes.push(message),
     timeZone: () => 'UTC',
-    branchPrs: async () => options.prs ?? [],
+    branchPrs: async () => {
+      if (options.down) throw new Error('gh did not answer');
+      return options.prs ?? [];
+    },
     cancelCard: async (id) => store.decide(id, 'reject', 'queue-supervisor'),
   });
   // A step that is implemented runs only to be checked.
@@ -134,7 +142,11 @@ function setup(
     queues,
     starts,
     notes,
-    tick: () => supervisor.tick(),
+    /** One pass; `now`: what the supervisor's clock says from here on. */
+    tick: (now?: Date) => {
+      if (now) clock = now;
+      return supervisor.tick();
+    },
     status: () => supervisor.status().find((s) => s.queue === 1)!,
     step: () => queues.current(1, 1)!.steps.find((s) => s.step === first)!,
     finish: () => finish(),
@@ -270,7 +282,8 @@ describe('B-640-T01 a job that ended with its step still open', () => {
       const again = h.jobs.list().find((j) => j.jobId !== job)!;
       await h.jobs.settled(again.jobId);
       await h.tick();
-      assert.match(h.status().wait!, /waits for you to mark it done, skip it or start it again/);
+      // B-666 changed this deliberately: the step is left out when no pull request comes.
+      assert.match(h.status().wait!, /leaves the step out and goes on/);
     });
 
   it('leaves the step out when the install fails after the yes', async () => {
@@ -296,11 +309,113 @@ describe('B-640-T01 a job that ended with its step still open', () => {
       assert.doesNotMatch(h.status().wait!, NOT_YOURS);
     });
 
-  it('names the decision for a job that only did not report its step', async () => {
-    const h = setup('I looked at it.');
+  // B-666: nothing is the owner's to press on such a step, so neither the River nor the message puts it on him.
+  for (const [language, said, noted] of [
+    ['en', /leaves the step out and goes on/, /ended without reporting its step/],
+    ['it', /lascia fuori il passo e va avanti/, /finito senza riportare il suo passo/],
+  ] as const)
+    it(`puts a job that only did not report its step on an agent, not on the owner, in ${language}`, async () => {
+      const h = setup('I looked at it.', { language });
+      await h.firstJob();
+      await h.tick();
+      assert.match(h.status().wait!, said);
+      assert.doesNotMatch(h.status().wait!, NOT_YOURS);
+      assert.deepEqual(h.status().causes.map(causeActor), ['agent']);
+      const notes = h.notes.filter((n) => noted.test(n));
+      assert.equal(notes.length, 1);
+      assert.match(notes[0]!, said);
+      assert.doesNotMatch(notes[0]!, NOT_YOURS);
+    });
+
+  // Review of #3417: nobody is started for such a step, so the queue lets it go and never stands on it.
+  const LATER = () => new Date(Date.now() + 11 * 60_000);
+  for (const [language, said] of [
+    ['en', /NERV leaves the step out.*it comes back when its record or its pull request changes/],
+    ['it', /NERV lascia fuori il passo.*torna quando cambia il suo record o la sua pull request/],
+  ] as const)
+    it(`lets a step go whose job reported nothing and opened no pull request, and goes on, in ${language}`, async () => {
+      const h = setup('I looked at it.', { steps: [S1, S2], language });
+      const job = await h.firstJob();
+      await h.tick(LATER());
+      const { state, note } = h.step();
+      assert.equal(state, 'skipped');
+      assert.match(note!, said);
+      assert.ok(note!.includes(`coding/${job}`), note!);
+      assert.doesNotMatch(note!, NOT_YOURS);
+      assert.deepEqual(h.starts, [S1, S2], 'the next step starts');
+      h.finish();
+    });
+
+  it('starts such a step again once it is opened again', async () => {
+    // Two steps: a batch whose only step is let go has ended.
+    const h = setup('I looked at it.', { steps: [S1, S2] });
+    await h.firstJob();
+    await h.tick(LATER());
+    assert.equal(h.step().state, 'skipped');
+    h.queues.progress(1, S1, { state: 'open' }, LATER());
+    h.finish();
+    await h.jobs.settled(h.queues.grants.jobs(1, 1).find((j) => j.step === S2)!.jobId);
+    await h.tick(LATER());
+    assert.deepEqual(h.starts, [S1, S2, S1]);
+  });
+
+  // Review of #3417: the supervisor may not have run during the ten minutes, and a pull request may come late.
+  it('never leaves a step out on the pass that marked it done from its pull request', async () => {
+    const h = setup('Part of it is done.', { steps: [S1, S2], prs: [12] });
+    await h.firstJob();
+    await h.tick(LATER());
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+    h.finish();
+  });
+
+  it('looks for the pull request once more before it leaves a step out, and never leaves one out unasked', async () => {
+    // One step: while another step's job runs, the queue looks at no ended one.
+    const options = { prs: [] as number[], down: false };
+    const h = setup('Part of it is done.', options);
     await h.firstJob();
     await h.tick();
-    assert.match(h.status().wait!, /waits for you to mark it done, skip it or start it again/);
-    assert.equal(h.notes.filter((n) => /ended without reporting its step/.test(n)).length, 1);
+    options.down = true;
+    await h.tick(LATER());
+    assert.equal(h.step().state, 'open', 'gh did not answer: nothing is decided');
+    options.down = false;
+    options.prs.push(12);
+    await h.tick(LATER());
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+  });
+
+  it('links a pull request that comes after the step was left out', async () => {
+    const options = { steps: [S1, S2], prs: [] as number[] };
+    const h = setup('Part of it is done.', options);
+    await h.firstJob();
+    await h.tick(LATER());
+    assert.equal(h.step().state, 'skipped');
+    options.prs.push(12);
+    await h.tick(new Date(Date.now() + 60 * 60_000));
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+    h.finish();
+  });
+
+  for (const [language, said] of [
+    ['en', /waits 10 minutes for its pull request.*leaves the step out.*no session is started for it/],
+    ['it', /aspetta 10 minuti la sua pull request.*lascia fuori il passo.*nessuna sessione parte per lui/],
+  ] as const)
+    it(`says only what happens next to such a step, on the River and in the inbox, in ${language}`, async () => {
+      const h = setup('I looked at it.', { language });
+      await h.firstJob();
+      await h.tick();
+      const told = [h.status().wait!, ...h.notes];
+      assert.equal(told.length, 2);
+      for (const words of told) {
+        assert.match(words, said);
+        assert.doesNotMatch(words, /session finishes|sessione di lavoro/);
+      }
+    });
+
+  it('keeps an implemented step for its look, however late', async () => {
+    const h = setup('I looked at it.', { status: 'implemented' });
+    await h.firstJob();
+    await h.tick(LATER());
+    assert.equal(h.step().state, 'open');
+    assert.deepEqual(h.status().causes, ['look']);
   });
 });

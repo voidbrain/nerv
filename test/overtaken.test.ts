@@ -144,6 +144,10 @@ test('decisions change nothing of what is found between steps, and do not push o
   }));
   const found = findOvertaken({ ...input, decisions });
   assert.deepEqual(found.filter(near), before);
+  // Of the four, the three nearest to the changed step, each of them a decision.
+  const ruled = found.filter((c) => c.kind === 'decision');
+  assert.equal(ruled.length, 3);
+  assert.ok(ruled.every((c) => c.step === 'F-002-T01' && c.other?.startsWith('standing ')));
   const judged = Object.fromEntries(found.map((c) => [c.key, c.fingerprint]));
   const again = findOvertaken({ ...input, decisions, judged }).filter((c) => judged[c.key]);
   assert.deepEqual(again, []);

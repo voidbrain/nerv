@@ -1419,6 +1419,8 @@ export const messages = {
     rvBandDone: 'fatto',
     rvBandRunning: 'in corso',
     rvBandTodo: 'da fare',
+    // F-185-T69: a step no queue starts; F-192-T12 changes it to who does it.
+    rvForSession: 'aspetta una sessione',
     rvBandOwner: 'tuo',
     rvBandWaitsOnOwner: 'aspetta te',
     rvBandYou: 'tu',
@@ -3561,6 +3563,7 @@ export const messages = {
     rvBandDone: 'done',
     rvBandRunning: 'running',
     rvBandTodo: 'to do',
+    rvForSession: 'waits for a session',
     rvBandOwner: 'yours',
     rvBandWaitsOnOwner: 'waits on you',
     rvBandYou: 'you',

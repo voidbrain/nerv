@@ -4,6 +4,7 @@
  */
 import { DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import { forSession } from './step-category.ts';
 import { queueName } from './queue-runs.ts';
 import { agentHoursOf, awaitsVerification, BATCH_SIZE, byOrder } from './queues.ts';
 
@@ -88,7 +89,7 @@ export function generateQueue(
     .filter(
       (n) =>
         n.kind === 'step' &&
-        (n.state === 'available' ? agentCanStart(n) : n.state === 'locked' && !isOwnersStep(n)) &&
+        (n.state === 'available' ? agentCanStart(n) : n.state === 'locked' && !isOwnersStep(n) && !forSession(n)) &&
         !awaitsVerification(n) &&
         !queueOf.has(n.id) &&
         !parkedSet.has(n.id),

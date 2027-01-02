@@ -4,6 +4,7 @@
 import type { JobWait } from './job-rules.ts';
 import { OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './open-pr-limit.ts';
 import { agentCanStart, liveClaim, type WorkGraphNode } from './live-index.ts';
+import { forSession } from './step-category.ts';
 import { toVerify } from './step-state.ts';
 import { batchTier, type StepTier } from './step-tier.ts';
 
@@ -27,12 +28,12 @@ export interface QueueWait {
 /**
  * B-516-T01: why the queue will not start an open batch step although it is its turn: it already has an open PR from an
  * earlier job (the queue waits on that PR or its fix), another agent holds its task claim, or its record is no longer
- * ready for the queue. The step stays open in the batch; the queue takes the next startable step, or waits with this
+ * ready for the queue (or, F-185-T69, only a session does it). The step stays open in the batch; the queue takes the next startable step, or waits with this
  * reason on the River when none can run.
  */
 export interface QueueSkip {
   step: string;
-  kind: 'pr' | 'claim' | 'not-ready' | 'card' | 'job';
+  kind: 'pr' | 'claim' | 'not-ready' | 'session' | 'card' | 'job';
   /** The open PR's number (kind 'pr'). */
   pr?: number;
   /** The claim's owner (kind 'claim'), when known. */
@@ -422,7 +423,7 @@ export function nextInQueue(
     // verify-and-close start (checks) is exempt: it runs an implemented step on its merged PR by design.
     if (!checks) {
       if (!agentCanStart(n)) {
-        skipped.push({ step: id, kind: 'not-ready' });
+        skipped.push({ step: id, kind: forSession(n) ? 'session' : 'not-ready' });
         continue;
       }
       const openPr = (n.prs ?? []).find((p) => p.state === 'open');
