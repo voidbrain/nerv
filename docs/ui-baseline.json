@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1268,
+  "total": 1254,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -139,13 +139,11 @@
     },
     "web/src/eva-comms.css": {
       "look": 4,
-      "rule for a plain element": 4,
       "tokens": 3
     },
     "web/src/eva-dashboard.css": {
       "copy": 2,
       "look": 45,
-      "rule for a plain element": 7,
       "tokens": 28
     },
     "web/src/fastest-order-panel.ts": {
@@ -367,7 +365,6 @@
       "tokens": 7
     },
     "web/src/run-block.ts": {
-      "button": 1,
       "copy": 1,
       "look": 2
     },
@@ -437,7 +434,7 @@
     "web/src/styles.css": {
       "copy": 1,
       "look": 25,
-      "rule for a plain element": 25,
+      "rule for a plain element": 23,
       "tokens": 118
     },
     "web/src/subscription-route.ts": {

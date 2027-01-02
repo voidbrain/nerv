@@ -13,7 +13,7 @@ export type AppState =
   | 'starting'
   | 'not-answering'
   | 'off';
-export type AppButton = 'open' | 'stop' | 'update' | 'back';
+export type AppButton = 'open' | 'stop' | 'update' | 'back' | 'register';
 
 export type UpdateFailure =
   | 'busy'
@@ -62,6 +62,34 @@ export interface AppRow {
   back?: { version: string; since: string; folder?: string };
   /** Why the last update or way back did not end well; `detail` is a path to look at. */
   failed?: { why: UpdateFailure; detail?: string };
+}
+
+/** B-665-T01: what a changed app would run from now on, as the owner reads it before registering it again. */
+export interface AppChange {
+  /** The mark of exactly this: the yes counts for nothing else. */
+  seen: string;
+  name: string;
+  what: { en: string; it: string };
+  before: string;
+  version: string;
+  commit: string;
+  folder: string;
+  runs: string;
+  address: string;
+  /** macOS starts it at every login. */
+  always: boolean;
+  /** Its data folder, which an update sets aside first; absent: a folder of its own choice. */
+  data?: string;
+  /** The launchd file. */
+  agent: string;
+  /** What a tap on Update would run, and the checkout whose main branch it takes; absent: no update from NERV. */
+  update?: { runs: string; from: string };
+  /** Names only, never their values. */
+  variables: string[];
+  /** Its launchd file and app.json say the same as registered, but for the version. */
+  sameWay: boolean;
+  /** Files that could not be checked. */
+  unread?: string[];
 }
 
 /**

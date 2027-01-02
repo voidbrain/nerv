@@ -11,7 +11,8 @@
     "Tokens read again from the cache are shown apart from new ones: they are most of the count and the least of the cost",
     "A change after a rule is shown, never called its effect: the text says how many sessions stand behind each side, and says nothing under ten",
     "A day without jobs is an empty place, not a line across it, and a change of the program or model that runs the jobs is a mark like a rule is: on 22 December it was the reason, not the rules",
-    "Failing tests first: test/usage-trend.test.ts, and test/usage-trend.browser.mjs in Italian and English, axe"
+    "Failing tests first: test/usage-trend.test.ts, and test/usage-trend.browser.mjs in Italian and English, axe",
+    "Owner 2027-01-01 (\"fix the gap\"): the tokens of the sessions are shown as talk, work and not clear, each with its number, per day and per week"
   ],
   "dependsOn": [
     "F-199-T01",
@@ -36,12 +37,17 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Split 2026-12-30 from F-199-T02 (4 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 2
+    "estimate": "2.25 h agent",
+    "basis": "Split 2026-12-30 from F-199-T02 (4 h) so that one queue job can finish it. Not a measurement. 2027-01-01: 2 h became 2.25 h, talk and work are told apart. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 2.25
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3250,
+      "note": "plan only"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

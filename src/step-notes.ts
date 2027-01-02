@@ -5,6 +5,9 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 
+/** Harness 18.6.0: check:pr-record asks this of each pull request that changes more than records. */
+export const NO_REPAIR = 'No repair: a change of the plan that the owner approved in NERV.';
+
 export interface StepNote {
   ref: string;
   text: string;

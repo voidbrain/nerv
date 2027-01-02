@@ -28,6 +28,7 @@ export const FINDING_KINDS = [
   'idle-prs',
   'landing',
   'queues-stopped',
+  'limits-near',
   'security-alerts',
   'folders-left',
   'branches-left',
@@ -38,6 +39,7 @@ export const FINDING_KINDS = [
   'job-friction',
   'approvals-open',
   'too-big',
+  'stray-documents',
 ] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
 

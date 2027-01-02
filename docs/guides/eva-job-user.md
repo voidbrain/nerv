@@ -2,25 +2,27 @@
 
 EVA jobs can run as a separate macOS user, `_nervjob`, so that every process a job starts belongs to that user and ends with the job ([B-099](../work/records/B-099.md), [decisions/eva-runner.md](../decisions/eva-runner.md)). This page is the one-time setup on a Mac. Run each block in Terminal, with an admin account, and compare the output.
 
-`_nervjob` is a service account like `_www` or `_spotlight`: no password, no login, no home folder, no shell. It is hidden from the login window and from System Settings → Users & Groups, and nothing of it runs except while an EVA job runs. On a managed Mac, creating a local account and a sudoers file is visible to device management.
+`_nervjob` is a service account like `_www` or `_spotlight`: no password, no login, no home folder, no shell. It is hidden from the login window and from System Settings → Users & Groups, and nothing of it runs except while an EVA job runs. On a managed Mac, creating a local account and a sudoers file is visible to device management. **Ask who manages it first:** a hidden account with a lasting rule for `sudo` looks like what an intruder leaves behind, and where admin rights are given only for a while, this rule stays after they end.
 
 ## 1. Create the user
 
-Pick a free id below 500 (the command prints the ids in use; `499` is usually free):
+The first line looks for a free number between 400 and 499. Never take one that is in use: a job's processes would then belong to another service, and ending the job would end that service too. The brackets around the block make it stop there when no number is free: paste it whole.
 
 ```bash
-dscl . -list /Users UniqueID | awk '$2 < 500 {print $2}' | sort -n | tail -3
+(
+N=$(for i in $(seq 499 400); do dscl . -list /Users UniqueID | awk '{print $2}' | grep -qx "$i" || { echo "$i"; break; }; done); echo "free number: ${N:?none is free, stop here}"
 sudo dscl . -create /Users/_nervjob
-sudo dscl . -create /Users/_nervjob UniqueID 499
+sudo dscl . -create /Users/_nervjob UniqueID "$N"
 sudo dscl . -create /Users/_nervjob PrimaryGroupID -2
 sudo dscl . -create /Users/_nervjob UserShell /usr/bin/false
 sudo dscl . -create /Users/_nervjob NFSHomeDirectory /var/empty
 sudo dscl . -create /Users/_nervjob RealName "NERV EVA jobs"
 sudo dscl . -create /Users/_nervjob IsHidden 1
 id _nervjob
+)
 ```
 
-Expected: the last line reads `uid=499(_nervjob) gid=4294967294(nogroup) …` (with the id you chose). Not `staff`: your home folder is readable by `staff`, never by `_nervjob`.
+Expected: the last line reads `uid=…(_nervjob) gid=4294967294(nogroup) …`, with the free number of the first line. Not `staff`: your home folder is readable by `staff`, never by `_nervjob`.
 
 ## 2. Create the shared folder
 

@@ -58,6 +58,22 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
     '{0}, lotto {1}, non avvia niente da più di 30 minuti: {2}.',
   ],
   ['{0} has started nothing for over 30 minutes: {1}.', '{0} non avvia niente da più di 30 minuti: {1}.'],
+  [
+    'The limit of {0} is at {1} of {2}. When it is reached, {3}.',
+    'Il limite di {0} è a {1} su {2}. Quando è raggiunto, {3}.',
+  ],
+  ['ready pull requests that a landing can take', 'pull request pronte che si possono integrare'],
+  ['open pull requests in all', 'pull request aperte in tutto'],
+  ['drafts that can still move', 'bozze che possono ancora andare avanti'],
+  ['drafts in all', 'bozze in tutto'],
+  [
+    'the queues take no new step in this project once one more is open',
+    'le code non prendono altri passi in questo progetto appena se ne apre un’altra',
+  ],
+  [
+    'the queues take no new step in this project until there are fewer',
+    'le code non prendono altri passi in questo progetto finché non sono di meno',
+  ],
   ['Landing does not go on. {0}', 'L’integrazione non va avanti. {0}'],
   [
     'Pull request {0} may land and has not for over an hour: {1}.',
@@ -114,12 +130,30 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
     '{0}: nessuna versione nuova ripara {1}. Cosa ne facciamo?',
   ],
   [
+    'Dependabot has open pull requests for packages that need a newer version: {0}. Shall they be merged?',
+    'Dependabot ha pull request aperte per pacchetti che chiedono una versione più nuova: {0}. Le integriamo?',
+  ],
+  ['npm did not answer: {0}', 'npm non ha risposto: {0}'],
+  [
     '{0} has open alerts that name no package a job can update. Who looks at them?',
     '{0} ha avvisi aperti che non nominano un pacchetto che un job può aggiornare. Chi li guarda?',
   ],
   [
     '{0}: a repair is ready on this Mac, on {1}, and is not pushed: {2} says "{3}". Reword it, or leave it?',
     '{0}: una riparazione è pronta su questo Mac, su {1}, e non è stata inviata: {2} dice «{3}». La riscrivo o la lascio?',
+  ],
+  ['A private document stands outside NERV: {0}.', 'Un documento privato sta fuori da NERV: {0}.'],
+  [
+    'A document stands outside NERV and every repository: {0}.',
+    'Un documento sta fuori da NERV e da ogni repository: {0}.',
+  ],
+  [
+    '{0} cannot be read, so nobody knows whether it is about our projects.',
+    '{0} non si può leggere, quindi nessuno sa se riguarda i nostri progetti.',
+  ],
+  [
+    'Outside NERV and every repository: {0}. Move them in, link them, or leave them with a reason?',
+    'Fuori da NERV e da ogni repository: {0}. Spostarli dentro, collegarli o lasciarli con un motivo?',
   ],
   ['its branch', 'il suo ramo'],
   ['its title', 'il suo titolo'],
