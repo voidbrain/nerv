@@ -33,7 +33,11 @@ export async function bornAt(pid: number, platform: NodeJS.Platform = process.pl
 }
 
 const said = new Map<string, { at: number; gone: boolean }>();
-const asking = new Set<string>();
+/** The questions out now, each by the process it is about. */
+const asking = new Map<string, Promise<void>>();
+
+/** Settles once every question out now is answered: what `processGone` says next is no longer a wait for it. */
+export const answered = async (): Promise<void> => void (await Promise.all(asking.values()));
 
 /**
  * Whether that process has ended; null while nobody can tell. It never waits: a number in use is asked of the system
@@ -47,14 +51,14 @@ export function processGone(known: KnownProcess, read: typeof bornAt = bornAt): 
   const last = said.get(key);
   const fresh = last && Date.now() - last.at <= AGAIN_MS;
   if (!asking.has(key) && !fresh) {
-    asking.add(key);
-    void read(pid)
+    const question = read(pid)
       .catch(() => undefined)
       .then((born) => {
         if (born === undefined || Number.isNaN(born)) said.delete(key);
         else said.set(key, { at: Date.now(), gone: Math.abs(born - started) > CLOSE_MS });
         asking.delete(key);
       });
+    asking.set(key, question);
   }
   // An answer of long ago is none: the number may have come round since.
   return fresh ? last.gone : null;
