@@ -90,7 +90,7 @@ describe('F-185-T69 a step for a session is left out of a queue', () => {
     const day = 86_400_000;
     // Starts tomorrow and ends weeks later, so its area lands after the only dated group.
     const long = node(QUEUE, { area: 'pumps', parent: 'F-001' });
-    const items = [{ id: QUEUE, start: now + day, end: now + 40 * day }] as never;
+    const items = [{ id: QUEUE, start: now + day, workEnd: now + 40 * day }];
     for (const by of ['day', 'week', 'month'] as const) {
       const { groups, milestones } = riverPool([forSession, long], [], items, now, [], by);
       assert.equal(groups.at(-1)!.id, 'session', by);

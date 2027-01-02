@@ -5119,8 +5119,7 @@ export class WorkGraphView {
   protected prerequisites(n: WorkGraphNode): string {
     const s = hoursBefore(n);
     const t = this.t();
-    if (!s) return '';
-    return (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
+    return !s ? '' : (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
   }
   /** F-164-T37: the card's tooltip ends with the forecast start, date and time. */
   protected startTip(n: WorkGraphNode): string {
