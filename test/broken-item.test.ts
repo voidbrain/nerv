@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { keeperReaders } from '../src/keeper-readers.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
 import { MachineKeeper } from '../src/machine-keeper.ts';
@@ -413,6 +413,94 @@ for (const language of ['en', 'it'] as const)
       store.close();
     }
   });
+
+/** Queue 2 has finished its batch and the next one is planned by `QueueStore.next`, as in the service. */
+function waitingOnFirst(t: TestContext, store: Store) {
+  const queues = store.queues();
+  const [A, B] = ['alpha:F-001-T01', 'alpha:F-001-T02'];
+  queues.freeze(1, [A!], new Date('2030-01-08T08:00:00.000Z'));
+  queues.freeze(2, [B!], new Date('2030-01-08T08:00:00.000Z'));
+  queues.progress(2, B!, { state: 'done', pr: 1 }, new Date('2030-01-08T08:30:00.000Z'));
+  const clock = { now: new Date('2030-01-08T09:00:00.000Z') };
+  const said: string[] = [];
+  const supervisor = new QueueSupervisor({
+    ...quietDeps(store, (m) => void said.push(m), {
+      sweepEvidence: () => new Map(),
+      next: async (queue: number) => queues.next(queue, [], clock.now),
+    }),
+    now: () => clock.now,
+  });
+  const read = QueueStore.prototype.current as (...a: unknown[]) => unknown;
+  const broken = t.mock.method(QueueStore.prototype, 'current', function (this: QueueStore, ...a: unknown[]) {
+    if (a[0] === 1) throw new Error('the first queue cannot be read');
+    return read.apply(this, a);
+  });
+  const pass = async (minutes: number) => {
+    clock.now = new Date(clock.now.getTime() + minutes * 60_000);
+    await supervisor.tick();
+  };
+  const told = () => said.filter((m) => m.includes('Q-01') && m.includes('Q-02'));
+  return { queues, supervisor, broken, pass, told };
+}
+
+test('QueueStore.next: a batch that cannot be read is named as the cause, by its queue', (t) => {
+  const store = new Store(':memory:');
+  try {
+    const { queues } = waitingOnFirst(t, store);
+    queues.sweep(2, 'skipped', 'nothing to sweep');
+    queues.report(2, 'Landed: 1\nFailed: none\nWaiting on the owner: none\nNext batch: none');
+    assert.throws(
+      () => queues.next(2, []),
+      (e: unknown) => (e as { queue?: number }).queue === 1,
+    );
+  } finally {
+    store.close();
+  }
+});
+
+test('QueueSupervisor pass: a freeze planned by QueueStore.next names the unreadable batch, and the owner hears of it', async (t) => {
+  const store = new Store(':memory:');
+  try {
+    const { supervisor, broken, pass, told } = waitingOnFirst(t, store);
+    await pass(0);
+    assert.match(supervisor.health()[1]!.wait ?? '', /Q-01/);
+    await pass(61);
+    assert.equal(told().length, 1, 'one message after an hour');
+    broken.mock.restore();
+    await pass(1);
+    assert.equal(told().length, 2, 'one more as soon as it is over');
+    assert.doesNotMatch(supervisor.health()[1]!.wait ?? '', /Q-01/);
+  } finally {
+    store.close();
+  }
+});
+
+test('QueueSupervisor pass: a Resume while the batch still cannot be read is not told as the end of it', async (t) => {
+  const store = new Store(':memory:');
+  try {
+    const { supervisor, pass, told } = waitingOnFirst(t, store);
+    await pass(0);
+    await pass(61);
+    supervisor.setControl(2, 'resume');
+    await pass(1);
+    assert.equal(told().length, 1, 'only the message after an hour');
+  } finally {
+    store.close();
+  }
+});
+
+test('QueueSupervisor pass: a held queue that is paused gets no message after an hour', async (t) => {
+  const store = new Store(':memory:');
+  try {
+    const { supervisor, pass, told } = waitingOnFirst(t, store);
+    await pass(0);
+    supervisor.setControl(2, 'pause');
+    await pass(61);
+    assert.equal(told().length, 0);
+  } finally {
+    store.close();
+  }
+});
 
 test('MachineKeeper round: a base whose word cannot be read does not stop the bases after it, and is named', async () => {
   const store = new Store(':memory:');
