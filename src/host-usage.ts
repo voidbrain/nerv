@@ -53,6 +53,30 @@ export interface HostUsage {
   note: string;
 }
 
+/** F-215-T03: one other base for the Dashboard panel: its last sample (null until one arrived) and when it arrived here. */
+export interface BaseUsageRow {
+  baseId: string;
+  name: string;
+  usage: HostUsage | null;
+  receivedAt: string | null;
+}
+/** Each other enrolled base with the last sample heard of it (a base that sent none yet has usage null). */
+export function baseUsageRows(
+  bases: readonly { baseId: string; name: string; self: boolean; status: string }[],
+  heard: Record<string, { usage: HostUsage; receivedAt: string }>,
+): BaseUsageRow[] {
+  return bases
+    .filter((b) => !b.self && b.status === 'enrolled')
+    .map((b) => ({
+      baseId: b.baseId,
+      name: b.name,
+      usage: heard[b.baseId]?.usage ?? null,
+      receivedAt: heard[b.baseId]?.receivedAt ?? null,
+    }));
+}
+/** GET /api/host-usage: this host's sample, and on the main base each other base's last one. */
+export type HostUsageReply = HostUsage & { bases: BaseUsageRow[] };
+
 type CpuTimes = { idle: number; total: number }[];
 export interface HostUsageSources {
   platform: NodeJS.Platform;

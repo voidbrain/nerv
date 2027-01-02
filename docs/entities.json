@@ -4768,6 +4768,16 @@
   ],
   "allow": [
     {
+      "name": "HostUsage",
+      "file": "src/host-usage.ts",
+      "reason": "F-215-T01/T03: one host's CPU, GPU, memory and disk sample, read here, sent over the Kaji line and shown in the Dashboard's host usage panel; no thing of its own"
+    },
+    {
+      "name": "HostUsageReply",
+      "file": "src/host-usage.ts",
+      "reason": "F-215-T03: the shape of GET /api/host-usage that the host usage panel reads; no thing of its own"
+    },
+    {
       "name": "SilentRun",
       "file": "src/silence.ts",
       "reason": "F-256-T30: the last look from outside NERV, left by src/silent-look.ts in a file and read by the roles table (src/role-times.ts); no thing of its own"

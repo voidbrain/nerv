@@ -44,6 +44,7 @@ import { SortieDetail } from '../sortie-detail.ts';
 import { ComingUp } from '../coming-up-panel.ts';
 import { BatteriesPanel } from '../batteries-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
+import { HostUsagePanel } from '../host-usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
 import { liveLine } from '../../../src/live-line.ts';
 import { shortId } from '../../../src/dashboard-view.ts';
@@ -112,6 +113,7 @@ function wideScreen() {
     ComingUp,
     BatteriesPanel,
     UsagePanel,
+    HostUsagePanel,
     SettingsPanel,
     PushPanel,
     SshHostsPanel,
@@ -234,6 +236,7 @@ function wideScreen() {
             <nerv-ssh-hosts-panel />
             <nerv-models-panel />
             <nerv-usage-panel />
+            <nerv-host-usage-panel />
             <nerv-modules-panel />
             <nerv-pilots-panel />
             <nerv-tools-panel />

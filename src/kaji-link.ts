@@ -43,6 +43,8 @@ export interface HeardUsage {
   usage: HostUsage;
   receivedAt: string;
 }
+/** What the usage panel reads: each base's last sample; `ask` says a panel is open, so the bases are asked. */
+export type PeerUsage = (ask?: boolean) => Record<string, HeardUsage>;
 export const ONLINE_MS = 90_000;
 const MAX_BODY = 256 * 1024,
   HEARTBEAT_MS = 30_000;
@@ -585,8 +587,9 @@ export class KajiLink {
     this.usageDropped.delete(from);
     this.usageHeard.set(from, { usage, receivedAt: new Date().toISOString() });
   }
-  /** The last usage sample heard from each base, with when it arrived: an unreachable base keeps its last one. */
-  peerUsage(): Record<string, HeardUsage> {
+  /** The last usage sample heard from each base, with when it arrived: an unreachable base keeps its last one; `ask` is a panel asking now. */
+  peerUsage(ask = false): Record<string, HeardUsage> {
+    if (ask) this.requestUsage();
     return Object.fromEntries(this.usageHeard);
   }
   /**

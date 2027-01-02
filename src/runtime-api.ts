@@ -585,6 +585,8 @@ export interface StoreApi extends ChatHistoryApi, MergeCheckApi {
   ): Promise<import('./failure-links.ts').ResolvedFailurePlaces | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
+  /** F-215-T03: each other enrolled base's last usage sample (asks the bases while a panel is open); none off the main base. */
+  baseUsage?(): Promise<import('./host-usage.ts').BaseUsageRow[]>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */
   healthMetrics?(): HealthMetricsSnapshot | Promise<HealthMetricsSnapshot>;
   /** B-111: where the serving process records its own health samples when it has no `db` of its own (a Runtime). */

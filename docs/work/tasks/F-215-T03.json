@@ -33,7 +33,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-13 at agent speed: one panel on Bricks bx-usage-meter with visibility-gated polling and translations. Not a measurement.",
     "reviewed": "2026-12-13",
-    "agentHours": 2
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [
