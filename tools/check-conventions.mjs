@@ -15,7 +15,14 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { frameworkImports, looseTypes, shapes } from './convention-imports.mjs';
+import {
+  frameworkImports,
+  looseTypes,
+  savedGaps,
+  shapes,
+  sharedTypes,
+  unlisted,
+} from './convention-imports.mjs';
 import { builds as buildsOf, drawn, handBuilt, joinedParts, kindsIn } from './hand-built.mjs';
 import { libraryStyles } from './library-styles.mjs';
 import { literalColours } from './literal-colours.mjs';
@@ -369,161 +376,10 @@ if (existsSync(registry)) {
         'docs/entities.json allow: each entry needs a name or module, a file (a source file) and a reason',
       );
     else {
-      const ownFiles = entities.map((e) => e.file).filter((f) => typeof f === 'string');
-      const listedFiles = new Set(
-        [...ownFiles, ...allowList.filter((a) => a.name === undefined).map((a) => a.file)].map(
-          (f) => join(root, f),
-        ),
-      );
-      const listedNames = new Set(
-        entities
-          .flatMap((e) => (Array.isArray(e.names) ? e.names : []))
-          .filter((n) => typeof n === 'string'),
-      );
-      const allowedNames = new Set(
-        allowList
-          .filter((a) => a.name !== undefined)
-          .map((a) => `${join(root, a.file)}\0${a.name}`),
-      );
       const tsApp = app.filter((f) => f.endsWith('.ts'));
-      const resolveImport = (from, spec) => {
-        // an explicit .ts extension is the file as written; a .js one names its .ts source
-        const written = join(dirname(from), spec);
-        const base = written.replace(/\.[mc]?js$/, '');
-        return [written, `${base}.ts`, join(base, 'index.ts')].find((f) => tsApp.includes(f));
-      };
-      // file\0name (name * : the module as a whole, by a default or namespace import) -> the pages importing it
-      const importers = new Map();
-      // comments blanked (line breaks kept): an apostrophe in one inside the braces is not a quote; a string is
-      // matched first and kept, so a comment opener inside it opens none (B-215-T02)
-      const blankComments = (code) =>
-        code.replace(
-          /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\[\s\S]|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
-          (m) => (m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m),
-        );
-      // whether a module declares a shared thing: an exported type, interface or class, its default export included,
-      // declared there or by name below (`export default Name;`)
-      const KIND = '(?:declare\\s+)?(?:abstract\\s+)?(?:type|interface|class)';
-      const declaresType = (code) => {
-        if (new RegExp(`^\\s*export\\s+(?:default\\s+)?${KIND}[\\s{]`, 'm').test(code)) return true;
-        const name = code.match(/^\s*export\s+default\s+(\w+)\s*;?\s*$/m)?.[1];
-        return !!name && new RegExp(`^\\s*${KIND}\\s+${name}\\b`, 'm').test(code);
-      };
-      for (const page of tsApp)
-        for (const m of blankComments(text[page]).matchAll(
-          /import\s+(?:type\s+)?([^;'"]*?)\s*from\s*['"](\.[^'"]*)['"]/g,
-        )) {
-          const target = resolveImport(page, m[2]);
-          if (!target || target === page) continue;
-          const names = (m[1].match(/\{([^}]*)\}/)?.[1] ?? '')
-            .split(',')
-            .map(
-              (n) =>
-                n
-                  .trim()
-                  .replace(/^type\s+/, '')
-                  .split(/\s+as\s+/)[0],
-            )
-            // only a name goes on (a comment in the braces does not): it is put into a regular expression below
-            .filter((n) => IDENT.test(n));
-          if (m[1].replace(/\{[^}]*\}/, '').replace(/[\s,]/g, '')) names.push('*');
-          for (const n of names) {
-            const key = `${target}\0${n}`;
-            importers.set(key, (importers.get(key) ?? new Set()).add(page));
-          }
-        }
-      // F-157-T02: a name is followed through `export [type] { X [as Y] } from` barrels to the file that declares it
-      const declared = (file, name, seen = new Set()) => {
-        if (seen.has(`${file}\0${name}`)) return null;
-        seen.add(`${file}\0${name}`);
-        const code = blankComments(text[file]);
-        const declaration = code.match(
-          new RegExp(
-            `^\\s*export\\s+(?:declare\\s+)?(?:abstract\\s+)?(?:type|interface|class)\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`,
-            'm',
-          ),
-        );
-        if (declaration)
-          return { file, name, index: declaration.index + declaration[0].indexOf('export') };
-        for (const m of code.matchAll(
-          /^\s*export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"](\.[^'"]*)['"]/gm,
-        )) {
-          const target = resolveImport(file, m[2]);
-          if (!target) continue;
-          for (const item of m[1].split(',')) {
-            const [local, exported = local] = item
-              .trim()
-              .replace(/^type\s+/, '')
-              .split(/\s+as\s+/);
-            if (exported === name && IDENT.test(local)) {
-              const found = declared(target, local, seen);
-              if (found) return found;
-            }
-          }
-        }
-        // a function, constant or enum, or a name of a local `export { }` list, is no shared type and ends the search
-        const plain = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        if (
-          new RegExp(
-            `^\\s*export\\s+(?:declare\\s+)?(?:(?:async\\s+)?function\\s*\\*?|const\\s+enum|const|let|var|enum|namespace)\\s*${plain}(?![\\w$])`,
-            'm',
-          ).test(code) ||
-          [...code.matchAll(/^\s*export\s+(?:type\s+)?\{([^}]*)\}(?!\s*from)/gm)].some((m) =>
-            m[1].split(',').some((item) => item.trim().split(/\s+/).at(-1) === name),
-          )
-        )
-          return { value: true };
-        // B-215-T01: `export [type] * from` re-exports every name: look in each target (a cycle ends at `seen`). A
-        // barrel with a target that cannot be followed (no source file of the app) is named, never skipped silently.
-        let unfollowed = null;
-        for (const m of code.matchAll(
-          /^\s*export\s+(?:type\s+)?\*\s*from\s*['"](\.[^'"]*)['"]/gm,
-        )) {
-          const target = resolveImport(file, m[1]);
-          if (!target) {
-            unfollowed ??= { file, name, index: m.index + m[0].indexOf('export'), open: true };
-            continue;
-          }
-          const found = declared(target, name, seen);
-          if (found && !found.open) return found;
-          unfollowed ??= found;
-        }
-        return unfollowed;
-      };
-      const shared = new Map();
-      for (const [key, importing] of importers) {
-        const [at, imported] = key.split('\0');
-        // a module imported whole counts only when it declares a type, interface or class; a function-only one never
-        const found =
-          imported === '*'
-            ? declaresType(blankComments(text[at]))
-              ? { file: at, name: '*', index: 0 }
-              : null
-            : declared(at, imported);
-        if (!found || found.value) continue;
-        const id = `${found.file}\0${found.name}`;
-        const entry = shared.get(id) ?? { ...found, pages: new Set() };
-        for (const p of importing) entry.pages.add(p);
-        shared.set(id, entry);
-      }
-      for (const { file, name, index, pages } of shared.values()) {
-        if (pages.size < 2) continue;
-        const key = `${file}\0${name}`;
-        if (
-          listedFiles.has(file) ||
-          (name !== '*' && (listedNames.has(name) || allowedNames.has(key)))
-        )
-          continue;
-        const list = [...pages]
-          .map((p) => relative(root, p).split(sep).join('/'))
-          .sort()
-          .join(', ');
-        report(
-          file,
-          index,
-          `${name === '*' ? 'this module' : name} is imported by ${pages.size} pages (${list}) and is neither in docs/entities.json entities nor in its allow list: list it under an entity (file, names) or allow it with a reason`,
-        );
-      }
+      const gaps = unlisted({ root, entities, allow }, sharedTypes(text, tsApp));
+      // F-157-T03: today's gaps may be saved once, in docs/entities-baseline.json (convention-imports.mjs)
+      savedGaps({ root, defaultBranch, text, tsApp, gaps, problems, report });
     }
   }
 }

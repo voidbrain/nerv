@@ -382,8 +382,11 @@ function marksOf(value) {
 }
 
 export function step(root, parent, args, date = today()) {
-  const o = options(args, ['title', 'goal', 'acceptance', 'depends', 'hours', 'category', 'area', 'marks']);
+  const o = options(args, ['title', 'goal', 'acceptance', 'depends', 'hours', 'category', 'area', 'marks', 'worker']);
   const marks = o.marks && marksOf(o.marks.at(-1));
+  const worker = o.worker?.at(-1);
+  if (worker !== undefined && worker !== 'session')
+    throw Error('--worker is session (left out, a queue job may do it)');
   const { records, tasks } = paths(root);
   // F-127-T01: the step's kind of work; required once the project records workItems.categoryRequired.
   const category = o.category?.at(-1);
@@ -442,6 +445,7 @@ export function step(root, parent, args, date = today()) {
       agentHours: hours,
     },
     ...(category === undefined ? {} : { category }),
+    ...(worker ? { worker } : {}),
     ...(marks ? { marks } : {}),
     prs: [],
     ...(areas?.length ? { areas } : {}),
@@ -1159,7 +1163,7 @@ const USAGE = `node tools/new.mjs <kind> [options]
              [--next N] [--step "first step title"] [--hours H] [--category C] [--area A]
              [--marks "K: label"] writes the record and its T01 step
   step <ID> --title T [--goal G] --acceptance A… [--depends STEP…] [--hours H] [--category C] [--area A]
-             [--marks "K: label"]
+             [--marks "K: label"] [--worker session]
              writes the next step of <ID> (resources: the AGENTS.md placeholder; a step that edits AGENTS.md adds
              contract:agents-md to them, B-201-T03); C is code, docs, research, evaluation, owner-check, night-run, purchase or
              hardware, required once workItems.categoryRequired is true; A is one of docs/areas.json's areas, required

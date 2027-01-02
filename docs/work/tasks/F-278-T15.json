@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-278-T15",
+  "parent": "F-278",
+  "title": "NERV on harness 18.12.0",
+  "goal": "NERV runs harness 18.12.0",
+  "status": "implemented",
+  "acceptance": [
+    "Every copied file is the one of v18.12.0; each adapted page and the forked check hold the template's change and NERV's own lines",
+    "2027-01-02: 13 copied files were not those of v18.12.0; they are now, none of them new. The forked check of a pull request took the template's change without a conflict. The page of the Angular checks leaves out the template's sentences on a list of gaps from before the check, docs/entities-baseline.json: NERV lists every shared type and has no such file, and the page check refuses a page that names one that is not there",
+    "2027-01-02: the check of shared types follows re-exports now and named eight types that were not listed; they are listed in docs/entities.json, in seven entries, and three files re-export their types as types",
+    "2027-01-02: hand-built interface goes from 1254 to 1251, by one real part: the button of the base switcher is the Bricks button. Before and after, in both languages: docs/design/F-278/base-switcher-before-en.png and its three neighbours",
+    "2027-01-02: the running lander needs no new start for this release: none of its files changed. Left: CI"
+  ],
+  "dependsOn": [
+    "F-278-T13"
+  ],
+  "resources": [
+    ".harness.json",
+    "docs/agents/angular-checks.md",
+    "docs/backlog/step-fields.md",
+    "docs/rules-enforced.json",
+    "docs/entities.json",
+    "src/kaji-link.ts",
+    "src/packs.ts",
+    "src/rpc.ts",
+    "docs/ui-baseline.json",
+    "docs/bricks-interims.json",
+    "web/src/base-switcher.ts",
+    "test/base-switcher.browser.mjs",
+    "test/base-update.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Built 2027-01-02; what is left is CI. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "maintenance"
+  ]
+}

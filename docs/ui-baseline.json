@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1254,
+  "total": 1251,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -52,10 +52,6 @@
       "tokens": 1
     },
     "web/src/base-offer.ts": {
-      "look": 2
-    },
-    "web/src/base-switcher.ts": {
-      "button": 1,
       "look": 2
     },
     "web/src/bases-panel.ts": {

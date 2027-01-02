@@ -1,6 +1,7 @@
 import { Ajv } from 'ajv';
 import { methodSchemas, type Method } from './rpc-schemas.ts';
-export { methodSchemas, type Method };
+export { methodSchemas };
+export type { Method };
 export const MAX_FRAME_BYTES = 65536;
 /**
  * B-189: a `tools.call` reply carries the tool's whole structured answer beside its cut text. The coordinator's

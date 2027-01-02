@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { BxMenu, type MenuItem } from '@voidbrain/bricks/components';
+import { BxButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { BaseSwitch, type ListedBase } from './base-switch.ts';
 import { baseNote } from './base-words.ts';
 import { Language } from './language.ts';
@@ -14,13 +14,13 @@ import { ThemeService } from './theme.ts';
  */
 @Component({
   selector: 'nerv-base-switcher',
-  imports: [BxMenu],
+  imports: [BxButton, BxMenu],
   template: `
     @if (session.token() && bases.listed().length > 1) {
-      <!-- bx-menu says on its anchor that it is a menu button and whether it is open, unless the button does. -->
-      <button #trigger type="button" class="switch" data-testid="base-switcher" (click)="show()">
-        {{ t().baseSwitcher }}
-      </button>
+      <!-- bx-menu says on the button in its anchor that it is a menu button and whether it is open. -->
+      <span #trigger data-testid="base-switcher">
+        <bx-button size="sm" variant="ghost" (pressed)="show()">{{ t().baseSwitcher }}</bx-button>
+      </span>
       <bx-menu
         [items]="items()"
         [anchor]="trigger"
@@ -34,16 +34,6 @@ import { ThemeService } from './theme.ts';
     :host {
       font-size: 13px;
       letter-spacing: normal;
-    }
-    /* Looks as the header's other small buttons. */
-    .switch {
-      min-height: 24px;
-      padding: var(--bx-space-1) var(--bx-space-2);
-      border: 1px solid currentColor;
-      border-radius: var(--bx-radius);
-      background: transparent;
-      color: inherit;
-      font-size: 12px;
     }
   `,
 })

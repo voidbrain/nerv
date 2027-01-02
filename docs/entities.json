@@ -2189,7 +2189,9 @@
       "module": "src/approval-end.ts",
       "repeats": [],
       "file": "src/approval-end.ts",
-      "names": ["ApprovalEnd"]
+      "names": [
+        "ApprovalEnd"
+      ]
     },
     {
       "id": "peer-approval",
@@ -4701,6 +4703,91 @@
       "file": "src/update-green.ts",
       "names": [
         "NewestGreen"
+      ]
+    },
+    {
+      "id": "base-health",
+      "what": "A base's own report of its health, and the same report as another base heard it, with the time it arrived",
+      "truth": "Each base's own report, kept only when it is well formed",
+      "module": "src/base-health.ts",
+      "repeats": [],
+      "proposal": "Keep: every reader of a base's health takes it from here.",
+      "file": "src/base-health.ts",
+      "names": [
+        "BaseHealth",
+        "HeardHealth"
+      ]
+    },
+    {
+      "id": "step-claim",
+      "what": "Who holds a step's task claim, on which branch and until when",
+      "truth": "🦺 Harness task claims, served by the live index",
+      "module": "src/step-claim.ts",
+      "repeats": [],
+      "proposal": "Keep: the live index and the check for a taken step share it.",
+      "file": "src/step-claim.ts",
+      "names": [
+        "StepClaim"
+      ]
+    },
+    {
+      "id": "coding-pr-proposal",
+      "what": "The card a finished coding job proposes for its pull request; the owner's approval still decides the push",
+      "truth": "The job's own folder and last commit, read when it ends",
+      "module": "src/job-pr.ts",
+      "repeats": [],
+      "proposal": "Keep: the runner, the jobs on a pull request and the store share it.",
+      "file": "src/job-pr.ts",
+      "names": [
+        "CodingPrProposal"
+      ]
+    },
+    {
+      "id": "job-not-resumed",
+      "what": "That a coding job cannot go on, and why",
+      "truth": "src/coding-job-runner.ts, when a job is asked to go on",
+      "module": "src/coding-job-end.ts",
+      "repeats": [],
+      "proposal": "Keep: the runner and the store read one refusal.",
+      "file": "src/coding-job-end.ts",
+      "names": [
+        "NotResumedError"
+      ]
+    },
+    {
+      "id": "git-refused",
+      "what": "Why the Git window could not do what was asked, with git's own words without secrets",
+      "truth": "Git's answer, read on the server",
+      "module": "src/git-refused.ts",
+      "repeats": [],
+      "proposal": "Keep: the panel and its routes share one refusal.",
+      "file": "src/git-refused.ts",
+      "names": [
+        "GitRefused"
+      ]
+    },
+    {
+      "id": "rpc-method",
+      "what": "The name of one operation the base answers, with the form of its input",
+      "truth": "methodSchemas in src/rpc-schemas.ts",
+      "module": "src/rpc-schemas.ts",
+      "repeats": [],
+      "proposal": "Keep: every caller takes the name from the list of forms.",
+      "file": "src/rpc-schemas.ts",
+      "names": [
+        "Method"
+      ]
+    },
+    {
+      "id": "cooking-store",
+      "what": "What the cooking pack keeps in the store: the pantry",
+      "truth": "NERV SQLite, the pantry's tables",
+      "module": "src/cooking-pack.ts",
+      "repeats": [],
+      "proposal": "Keep: the packs and the store share it.",
+      "file": "src/cooking-pack.ts",
+      "names": [
+        "CookingStoreSlice"
       ]
     }
   ],

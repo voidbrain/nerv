@@ -116,11 +116,18 @@ const FIXED = /\b(?:repaired|mended|fixed)\b(?! (?:when|once|if|after|later|by t
 const DENIES = /(?:\b(?:not|never|cannot|nothing|none|will|be|to|until|before|when|once)|n't)(?: \w+)?\s*$/i;
 const CHANGES =
   /\bchanges? (?:\w+ )?(?:asked|requested|needed|required|wanted)\b|\b(?:asks?|asked|requests?|requested) (?:for )?changes\b|\brejected\b/i;
+// words round what the line says (F-174-T26): a phrase before it, and a nit or a typo that a record carries on; a
+// finding or a remark that is left may be what blocks, so it stays in the line
+const PHRASE = /^[\W_]*to be (?:exact|fair|honest|precise|clear|sure)\b[\s,:]*/i;
+const CARRIED =
+  /(?<!\b(?:blocking|blocker|must-fix|major|serious) )\b(?:nits?|typos?) (?:(?:is|are) )?(?:to|will) be done in [BF]-\d+(?:-T\d+)?\b/gi;
 /** Does this text name a review that was made, or say why it has none? */
 const reviewed = (text) =>
-  [...text.matchAll(REVIEW)].some(([, none, line]) => {
-    if (line.startsWith('<')) return false; // the template, as it came
+  [...text.matchAll(REVIEW)].some(([, none, whole]) => {
+    if (whole.startsWith('<')) return false; // the template, as it came
     if (none) return true;
+    const line = whole.replace(PHRASE, '').replace(CARRIED, '');
+    if (!/\S \S/.test(line)) return false;
     if (BEGINS_OPEN.test(line) || NOT_READY.test(line)) return false;
     const parts = line.split(/[.;,:()]/).map((part) => part.trim());
     const says = (what) =>
@@ -185,7 +192,11 @@ export function pullProblems({ pull, stamp, changed, said, reconciles, finishesB
   if (finishesB || !changed.every((c) => RECORDS_ONLY.test(c.path))) {
     const none = NO_REPAIR.test(text.replace(/<!--[\s\S]*?(?:-->|$)/g, ''));
     if (none && finishesB)
-      problems.push('It finishes a B- step, which is a repair: answer the eight lines, not "No repair:".');
+      problems.push(
+        readRepairLines(`${text}\n${known ?? ''}`).problems.length
+          ? 'It finishes a B- step, which is a repair: answer the eight lines, not "No repair:".'
+          : 'It has the eight lines, but it also says "No repair:" elsewhere (its description, a commit message or a record it changes): take it out, and it passes.',
+      );
     else if (!none) {
       const { problems: missing } = readRepairLines(`${text}\n${known ?? ''}`);
       if (missing.length)
@@ -230,10 +241,23 @@ function finishedBugs(git, from, to, notes) {
     }
   };
   const changed = git('diff', '--name-only', '--no-renames', from, to, '--', 'docs/work/tasks/B-*.json') ?? '';
+  // a step that leaves docs/work/tasks ends like one that closes, unless it came back under another number
+  const newTitles = (
+    git('diff', '--name-only', '--no-renames', '--diff-filter=A', from, to, '--', 'docs/work/tasks/B-*.json') ?? ''
+  )
+    .split('\n')
+    .filter(Boolean)
+    .map((path) => step(to, path).title)
+    .filter(Boolean);
+  const after = (was, path) => {
+    const is = step(to, path);
+    return is.status || !was.status ? is : newTitles.includes(was.title) ? was : { ...was, status: 'closed' };
+  };
   return changed
     .split('\n')
     .filter(Boolean)
-    .map((path) => [step(from, path), step(to, path), path])
+    .map((path) => [step(from, path), path])
+    .map(([was, path]) => [was, after(was, path), path])
     .filter(([was, is]) => was.status !== is.status && FINISHED.includes(is.status))
     .map(([was, is, path]) => {
       const lists = ['acceptance', 'evidence', 'history'].flatMap((k) => (Array.isArray(is[k]) ? is[k] : []));

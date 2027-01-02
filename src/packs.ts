@@ -275,7 +275,8 @@ builtinPackRegistry.register(fpvPackManifest);
 
 import { cookingPackManifest, createCookingStoreSlice, type CookingStoreSlice } from './cooking-pack.ts';
 
-export { createCookingStoreSlice, type CookingStoreSlice };
+export { createCookingStoreSlice };
+export type { CookingStoreSlice };
 
 builtinPackRegistry.register(cookingPackManifest);
 

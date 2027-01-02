@@ -1704,6 +1704,7 @@ function readCatalog(root, config, edits, at) {
       'ownerLink',
       'externalMet',
       'runner',
+      'worker',
       'areas',
       'category',
       'marks',
@@ -1761,6 +1762,13 @@ function readCatalog(root, config, edits, at) {
       (typeof t.runner !== 'string' || t.runner.length > 40 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(t.runner))
     )
       throw Error('Invalid runner (a lowercase kebab label of up to 40 characters): ' + file);
+    if (t.worker !== undefined && t.worker !== 'session') throw Error(`Invalid worker (only "session"): ${file}`);
+    if (
+      t.worker === undefined &&
+      !['verified', 'closed'].includes(t.status) &&
+      t.acceptance.some((a) => /^(?:not for a job|a job in a sandbox cannot)\b/i.test(a))
+    )
+      throw Error(`${t.id}: its acceptance says a job cannot do it; set "worker": "session": ${file}`);
     // F-114: project areas this step touches (several per step, lowercase kebab labels), data for grouping in the
     // coordinator's work graph; absent means untagged.
     if (
@@ -2341,7 +2349,6 @@ export async function closeRecord(
   const rowEnd = text.indexOf('\n', rowStart);
   const row = summary.exec(text.slice(rowStart, rowEnd));
   if (!row) throw Error(`${id}: unexpected summary row`);
-  refuseWithoutProof(id, row[2], evidence, (path) => existsSync(local(root, path)));
   text = text.slice(0, rowStart) + `| 🔵 | ◻️ ${row[2]} | Closed | ${row[3]} |` + text.slice(rowEnd);
   // Function replacers: evidence is text, never a replacement pattern ($&, $1, $' would corrupt archive lines).
   const said = release ? `released in ${release}` : evidence.trim().replace(/\.$/, '');
@@ -2362,6 +2369,7 @@ export async function closeRecord(
   const lastDay = [...archive.matchAll(/^## Closed (\d{4}-\d\d-\d\d)\s*$/gm)].at(-1)?.[1];
   if (lastDay && day < lastDay) throw Error(`${archiveRel} already closes ${lastDay}; a record cannot close before it`);
   const moved = relocateLinks(text, recordFile, archiveFile).trimEnd();
+  refuseWithoutProof(moved, (path) => existsSync(local(root, path))); // nothing is written yet
   archive = archive.trimEnd() + '\n\n' + (lastDay === day ? '' : `## Closed ${day}\n\n`) + moved + '\n';
   const recapTool = new URL('./archive-recap.mjs', import.meta.url);
   if (archive.includes('<!-- archive-recap:start -->') && existsSync(fileURLToPath(recapTool)))

@@ -1,5 +1,6 @@
 import { sanitizeHealth, type BaseHealth, type HeardHealth } from './base-health.ts';
-export { sanitizeHealth, type BaseHealth, type HeardHealth };
+export { sanitizeHealth };
+export type { BaseHealth, HeardHealth };
 import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import { validPage, wordsIfLong } from './comms-view.ts';
 import { validChatConversation } from './request-queue.ts';
