@@ -148,6 +148,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(click('alpha:both'));
         await until(`${shown} === ${JSON.stringify(all)}`, 5000);
 
+        // Each area is a 44 px target, its words clear of its edges.
+        assert.deepEqual(
+          await evaluate(
+            `(() => { const s = getComputedStyle(${button('alpha:api')}); return [${button('alpha:api')}.getBoundingClientRect().height >= 44, s.paddingTop]; })()`,
+          ),
+          [true, '6px'],
+        );
+
         // B-239: the phone. The page fits 390 px; the Now strip scrolls inside itself; axe clean.
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,

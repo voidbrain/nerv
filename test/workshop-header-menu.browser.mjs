@@ -202,6 +202,15 @@ for (const [language, displayLabel, widths] of /** @type {const} */ ([
               deviceScaleFactor: 1,
               mobile: width < 640,
             });
+            // A field on a phone is at 16 px (the style guide), or it zooms the page when it takes the focus.
+            if (width <= 850)
+              assert.deepEqual(
+                await evaluate(
+                  `[...new Set([...document.querySelectorAll('[data-testid="ws-display"] select')].map((s) => getComputedStyle(s).fontSize))]`,
+                ),
+                ['16px'],
+                where,
+              );
             await until(`window.innerWidth === ${width}`, 10000);
             await evaluate(SETTLED);
 
