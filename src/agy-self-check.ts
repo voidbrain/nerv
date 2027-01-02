@@ -471,7 +471,9 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     const asking = askCanary(dir, over.signal, (pid) =>
       (input.sandbox?.reach ?? askReach)({ pid, outsider: signal, mark: input.mark, signal: over.signal }),
     );
-    asking.catch(() => undefined); // said when it is awaited
+    asking.catch(() => {
+      // Said when it is awaited, below.
+    });
     const { steps, tokens } = readStream(
       await runAgy(
         input,

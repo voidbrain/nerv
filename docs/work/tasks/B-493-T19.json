@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h agent remaining",
-    "basis": "Estimated 2026-12-24 at agent speed (2 h). Not a measurement. 2026-12-27: implemented; left is to record what agy's own sandbox answers in B-493-T08's run, and to close.",
+    "estimate": "0 h agent remaining",
+    "basis": "Estimated 2026-12-24 at agent speed (2 h). Not a measurement. 2026-12-27: implemented. What agy's own sandbox answers is recorded in B-493-T08's run. Left: CI",
     "reviewed": "2026-12-27",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "estimateAgentHours": 2
   },
   "category": "code",
