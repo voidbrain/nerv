@@ -71,13 +71,13 @@ import { PositionsDraft } from './positions-draft.ts';
                 <p>{{ moveAsk(m) }}</p>
                 @if (m.repo === pickedArea()?.repo) {
                   <div class="actions">
-                    <bx-button [disabled]="busy()" (pressed)="confirmMove(m)">{{ t().wgMoveYes }}</bx-button>
-                    <bx-button (pressed)="pendingMove.set(null)">{{ t().wgMoveNo }}</bx-button>
+                    <bx-button size="lg" [disabled]="busy()" (pressed)="confirmMove(m)">{{ t().wgMoveYes }}</bx-button>
+                    <bx-button size="lg" (pressed)="pendingMove.set(null)">{{ t().wgMoveNo }}</bx-button>
                   </div>
                 } @else {
                   <p class="warn">{{ t().wgMoveOtherRepo }}</p>
                   <div class="actions">
-                    <bx-button (pressed)="pendingMove.set(null)">{{ t().wgMoveNo }}</bx-button>
+                    <bx-button size="lg" (pressed)="pendingMove.set(null)">{{ t().wgMoveNo }}</bx-button>
                   </div>
                 }
               </div>
@@ -87,7 +87,7 @@ import { PositionsDraft } from './positions-draft.ts';
               @for (a of areas(); track a.ref) {
                 <li>
                   <span>{{ a.title }} <span class="meta">{{ projectName(a.repo) }}</span></span>
-                  <bx-button data-testid="wg-area-edit" [attr.data-area]="a.ref" (pressed)="edit(a)">
+                  <bx-button size="lg" data-testid="wg-area-edit" [attr.data-area]="a.ref" (pressed)="edit(a)">
                     {{ t().wgAreaEditOne }}<span class="sr"> {{ a.title }}</span>
                   </bx-button>
                 </li>
@@ -107,7 +107,7 @@ import { PositionsDraft } from './positions-draft.ts';
                   <bx-input inputId="wg-area-title-input" data-testid="wg-area-title" [(value)]="editTitle" />
                 </div>
                 <div class="actions">
-                  <bx-button
+                  <bx-button size="lg"
                     data-testid="wg-area-rename"
                     [disabled]="busy()"
                     (pressed)="editFromDialog({ repo: a.repo, op: { kind: 'rename', area: a.id, title: editTitle() } })"
@@ -126,7 +126,7 @@ import { PositionsDraft } from './positions-draft.ts';
                   />
                 </div>
                 <div class="actions">
-                  <bx-button
+                  <bx-button size="lg"
                     data-testid="wg-area-remove"
                     [disabled]="busy()"
                     (pressed)="editFromDialog({ repo: a.repo, op: removeOp(a.id, moveTo()) })"
@@ -137,7 +137,7 @@ import { PositionsDraft } from './positions-draft.ts';
                 </div>
               }
               <div bx-dialog-actions>
-                <bx-button (pressed)="editing.set(null)">{{ t().wgAreaClose }}</bx-button>
+                <bx-button size="lg" (pressed)="editing.set(null)">{{ t().wgAreaClose }}</bx-button>
               </div>
             </bx-dialog>
             <div class="add">
@@ -160,7 +160,7 @@ import { PositionsDraft } from './positions-draft.ts';
                 <bx-input inputId="wg-area-new-title-input" data-testid="wg-area-new-title" [(value)]="newTitle" />
               </div>
               <div class="actions">
-                <bx-button
+                <bx-button size="lg"
                   data-testid="wg-area-add"
                   [disabled]="busy()"
                   (pressed)="editArea({ repo: newRepo() || repos()[0] || '', op: addOp(newId(), newTitle()) })"

@@ -1,5 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { BxFormField, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
+import { BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../src/dashboard-theme.ts';
 import { Language } from './language.ts';
 import { LanguageControl } from './language-control.ts';
@@ -17,20 +17,23 @@ const ACCENT_KEY = {
 /** F-130-T33: the language, theme, mode and colour pickers of a page's header, for Home and the Dashboard's shell. */
 @Component({
   selector: 'nerv-display-controls',
-  imports: [BxFormField, BxSelect, LanguageControl],
+  imports: [BxSelect, LanguageControl],
   template: `
     @if (language()) {
       <nerv-language-control />
     }
-    <bx-form-field [label]="t().themeLabel">
-      <bx-select [options]="themes()" [value]="theme.choice().theme" (valueChange)="setTheme($event)" />
-    </bx-form-field>
-    <bx-form-field [label]="t().modeLabel">
-      <bx-select [options]="modes()" [value]="theme.choice().mode" (valueChange)="setMode($event)" />
-    </bx-form-field>
-    <bx-form-field [label]="t().colourLabel">
-      <bx-select [options]="colours()" [value]="theme.choice().accent" (valueChange)="setAccent($event)" />
-    </bx-form-field>
+    <label
+      >{{ t().themeLabel }}
+      <bx-select size="sm" [options]="themes()" [value]="theme.choice().theme" (valueChange)="setTheme($event)" />
+    </label>
+    <label
+      >{{ t().modeLabel }}
+      <bx-select size="sm" [options]="modes()" [value]="theme.choice().mode" (valueChange)="setMode($event)" />
+    </label>
+    <label
+      >{{ t().colourLabel }}
+      <bx-select size="sm" [options]="colours()" [value]="theme.choice().accent" (valueChange)="setAccent($event)" />
+    </label>
     @if (theme.choice().theme === 'eva') {
       <button
         type="button"
@@ -47,6 +50,14 @@ const ACCENT_KEY = {
   styles: `
     :host {
       display: contents;
+    }
+    label {
+      margin: 0;
+      font-size: 12px;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      color: var(--text);
     }
     button {
       min-height: 24px;

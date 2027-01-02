@@ -28,7 +28,15 @@ import { PushSwitch } from './push-switch.ts';
       } @else {
         <p class="row">
           <span data-testid="pu-state">{{ push.on() ? t().puOn : t().puOff }}</span>
-          <bx-button size="sm" data-testid="pu-toggle" [disabled]="push.busy()" [on]="push.on()" (click)="push.toggle()">
+          <bx-button
+            #toggle
+            class="nerv-act"
+            size="sm"
+            data-testid="pu-toggle"
+            [disabled]="push.busy()"
+            [on]="push.on()"
+            (pressed)="toggle.on.set(push.on()); push.toggle()"
+          >
             {{ push.on() ? t().puTurnOff : t().puTurnOn }}
           </bx-button>
         </p>

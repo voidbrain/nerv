@@ -307,16 +307,12 @@ const PR_WAIT_EVERY_MS = 30_000;
       <fieldset class="tl-week" data-testid="tl-weekly-off">
         <legend>{{ t().tlWeeklyOff }}</legend>
         @for (d of weekdays(); track d.day) {
-          <span class="fld">
-            <bx-checkbox size="sm" [inputId]="'tl-off-' + d.day" [checked]="d.off" (checkedChange)="toggleWeekday(d.day)" />
-            <label [for]="'tl-off-' + d.day">{{ d.name }}</label>
-          </span>
+          <bx-checkbox size="sm" [checked]="d.off" (checkedChange)="toggleWeekday(d.day)">{{ d.name }}</bx-checkbox>
         }
       </fieldset>
-      <span class="fld tl-planner">
-        <bx-checkbox size="sm" inputId="tl-planner-box" data-testid="tl-planner" [(checked)]="planner" />
-        <label for="tl-planner-box">{{ t().tlPlanner }}</label>
-      </span>
+      <bx-checkbox size="sm" class="tl-planner" data-testid="tl-planner" [(checked)]="planner">{{
+        t().tlPlanner
+      }}</bx-checkbox>
       <bx-calendar
         [label]="t().tlCalendarLabel"
         [anchorDate]="today"

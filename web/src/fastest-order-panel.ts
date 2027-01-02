@@ -35,8 +35,7 @@ import { PositionsDraft } from './positions-draft.ts';
         [value]="goalKey()"
         (valueChange)="goalKey.set($event)"
       />
-      <bx-checkbox size="sm" inputId="ff-move-areas-box" data-testid="ff-move-areas" [(checked)]="moveAreas" />
-      <label for="ff-move-areas-box">{{ t().ffMoveAreas }}</label>
+      <bx-checkbox size="sm" data-testid="ff-move-areas" [(checked)]="moveAreas">{{ t().ffMoveAreas }}</bx-checkbox>
       <bx-button variant="secondary" size="sm" data-testid="ff-run" [disabled]="positions.busy()" (pressed)="propose()">
         {{ t().ffRun }}
       </bx-button>

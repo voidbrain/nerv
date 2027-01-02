@@ -62,6 +62,11 @@ import { modelLabel } from './model-label.ts';
       align-items: center;
       gap: var(--bx-space-2) var(--bx-space-3);
     }
+    .fld {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--bx-space-1);
+    }
   `,
 })
 export class NightQueueForm {

@@ -71,6 +71,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
         <ng-template #areaItem let-a>
           <li>
             <bx-button
+              #card
               class="nerv-act area"
               block
               size="sm"
@@ -78,7 +79,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
               [attr.data-area]="a.ref"
               [on]="isPicked(a)"
               [class.unknown]="!a.known"
-              (pressed)="pick.emit({ refs: a.refs, add: $event.shiftKey })"
+              (pressed)="card.on.set(isPicked(a)); pick.emit({ refs: a.refs, add: $event.shiftKey })"
               (mouseenter)="hover.emit(a.refs)"
               (mouseleave)="hover.emit([])"
               (focusin)="hover.emit(a.refs)"
@@ -242,7 +243,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       display: grid;
       gap: 2px;
       inline-size: 100%;
-      min-block-size: 32px;
+      min-block-size: 30px;
       text-align: start;
     }
     .area.unknown .title {

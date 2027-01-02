@@ -564,8 +564,6 @@ const QUIET_COMMIT_MS = 15 * 60_000;
     }
     .side-toggle {
       justify-self: start;
-      padding: 4px 10px;
-      cursor: pointer;
     }
     /* On a wide screen the side column stays in view as the page scrolls, and scrolls inside itself. */
     .wg-side {

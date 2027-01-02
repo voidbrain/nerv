@@ -120,7 +120,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const agent = '[data-testid="tl-agent"][data-queue="1"] select';
         assert.equal(await evaluate(`${q(agent)}.value`), 'claude');
         assert.equal(
-          await evaluate(`${q(agent)}.closest('.fld').textContent.trim().startsWith(${JSON.stringify(words.queue)})`),
+          await evaluate(`${q(agent)}.labels[0].textContent.trim().startsWith(${JSON.stringify(words.queue)})`),
           true,
         );
 

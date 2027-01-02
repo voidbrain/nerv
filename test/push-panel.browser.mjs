@@ -103,7 +103,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             // notifications that stayed off leave the switch not pressed
             if (state.click)
               assert.equal(
-                await evaluate(`${panel}.querySelector('[data-testid="pu-toggle"] button').getAttribute('aria-pressed')`),
+                await evaluate(
+                  `${panel}.querySelector('[data-testid="pu-toggle"] button').getAttribute('aria-pressed')`,
+                ),
                 'false',
               );
             await evaluate(AXE_SOURCE);

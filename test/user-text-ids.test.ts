@@ -81,6 +81,7 @@ const READ_ALOUD = new Set(['aria-label', 'title', 'alt', 'placeholder', 'label'
 const ALLOWED: Readonly<Record<string, string>> = {
   'web/src/work-graph.ts: sel.id': "the step's own panel shows its ID, with a copy button",
   'web/src/holds-up.ts: .id': "the chip of the one chain drawn, put on from the step's panel",
+  'web/src/mock-compare.ts: s.step': "inside the step's panel: which step the picture is of",
   'web/src/work-graph.ts: p.id': "inside the step's panel: a proposal's own number, before its title",
   'web/src/work-graph.ts: n.stepId': "a Your turn card: after the project's icon and name, the title under it",
   'web/src/work-graph.ts: node.stepId': "a card of the Steps tab: after the project's icon, the title under it",

@@ -1,5 +1,5 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
-import { BxFormField, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
+import { BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { Language, type Lang } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
@@ -12,11 +12,13 @@ import { Session } from './session.ts';
  */
 @Component({
   selector: 'nerv-language-control',
-  imports: [BxFormField, BxSelect],
+  imports: [BxSelect],
   template: `
-    <bx-form-field label="Lingua / Language" [hint]="t().langHint">
-      <bx-select [options]="options" [value]="shown()" [disabled]="busy()" (valueChange)="choose($event)" />
-    </bx-form-field>
+    <!-- Label beside the select, the hint as its tooltip: Bricks' bx-form-field only stacks them, too tall for a header. -->
+    <label [title]="t().langHint"
+      >Lingua / Language
+      <bx-select size="sm" [options]="options" [value]="shown()" [disabled]="busy()" (valueChange)="choose($event)" />
+    </label>
     <span class="bx-sr-only" role="status">{{ busy() ? t().langSaving : saved() ? t().langSaved : '' }}</span>
     @if (problem(); as err) {
       <span class="warn" role="alert">{{ t().langFailed }} {{ err }}</span>
@@ -25,6 +27,15 @@ import { Session } from './session.ts';
   styles: `
     :host {
       display: contents;
+    }
+    /* The header's picker look (the shell's labels). */
+    label {
+      margin: 0;
+      font-size: 12px;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      color: var(--text);
     }
     .warn {
       flex-basis: 100%;
