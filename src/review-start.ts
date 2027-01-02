@@ -16,6 +16,7 @@ import { subscriptionHeld } from './subscription-route.ts';
 import { gitCommandEnv } from './tool-path.ts';
 import { workUsageStore } from './usage-allowance.ts';
 import { windowUse } from './window-hold.ts';
+import { repoJobs } from './job-neighbours.ts';
 import { later, rounds } from './watch-rounds.ts';
 import { countGh } from './github-spend.ts';
 
@@ -51,6 +52,7 @@ export function startReviews(store: Store): () => void {
           model: string | null;
         }[]
       ).map((r) => r.model),
+    running: (repo) => repoJobs(store.db, repo).map((r) => r.job),
     read: review,
     room: (repo, pr, now) => reviewRoom(store.db, repo, pr, now),
     held: (now) =>

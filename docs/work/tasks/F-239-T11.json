@@ -4,17 +4,25 @@
   "parent": "F-239",
   "title": "A job that changed a file it did not name is looked at before its pull request",
   "goal": "A job that changed a file it did not name is looked at before its pull request",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "When a job ends, the files it changed are held against those it named; one that another running job names stops the pull request until the other is done, and any other is written in the pull request in one line",
+    "When a job ends, the files it changed are held against those its step names. One that another running job names, or works on when its own step names none, holds the pull request until that job ended: a new one opens as a draft that names the job, and NERV makes it ready by itself after; for a job that adds to an open pull request no card is proposed while the other runs, and the owner reads which job it waits for. Any other file is written in one line, in the pull request or on that card",
+    "What cannot be read counts as a shared file: the pull request is held while another job runs, and says that its files were not compared. A step that names no files gets no line, and is held all the same",
     "Files that only get longer (records, notes) are left out",
-    "Test: test/jobs-per-repo.test.ts or a new file beside it, committed failing first"
+    "Test: test/job-strays.test.ts, committed failing first, with a real repository"
   ],
   "dependsOn": [],
   "resources": [
-    "src/job-pr.ts",
+    "src/job-rules.ts",
     "src/job-neighbours.ts",
-    "test/jobs-per-repo.test.ts"
+    "src/job-pr.ts",
+    "src/pr-roles.ts",
+    "src/review-jobs.ts",
+    "src/review-start.ts",
+    "src/landing-prs.ts",
+    "src/notice-italian.ts",
+    "src/coding-job-runner.ts",
+    "test/job-strays.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,12 +38,23 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 1
+    "reviewed": "2027-01-02",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3411,
+      "note": "opened by NERV from coding/f-239-t11-6a7cd12e"
+    }
+  ],
   "areas": [
     "rules-enforced"
+  ],
+  "evidence": [
+    {
+      "date": "2027-01-02",
+      "text": "test/job-strays.test.ts with a real Git repository and the real table of running jobs: a shared file, none, each thing that cannot be read, a job for an open pull request, names of files as text, and the draft that the reviewer makes ready once the other job ended. GitHub is a stand-in there; no such pull request has been seen on GitHub yet."
+    }
   ]
 }
