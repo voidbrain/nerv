@@ -37,6 +37,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3471,
+      "train": 3482,
+      "commit": "f4f836be7296f381494db0fb265340ebb8b57802"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -51,7 +60,16 @@
     "reviewed": "2026-12-30",
     "agentHours": 2
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3451,
+      "note": "opened by NERV from coding/f-245-t17-2896d2e9"
+    },
+    {
+      "pr": 3471,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "one-version"
   ],

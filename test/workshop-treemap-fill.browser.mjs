@@ -100,7 +100,7 @@ for (const mode of /** @type {const} */ (['dark', 'light'])) {
           await evaluate(`document.querySelector('[data-testid="wg-layout-treemap"] button').click()`);
           await until(`${heads('project')}.length === 2`, 10000);
           await until(
-            `!!document.querySelector('button.area[data-area="nerv:docs"] [data-testid="wg-area-swatch"]')`,
+            `!!document.querySelector('bx-button.area[data-area="nerv:docs"] [data-testid="wg-area-swatch"]')`,
             10000,
           );
 
@@ -158,7 +158,7 @@ for (const mode of /** @type {const} */ (['dark', 'light'])) {
           await until(`${heads('area')}.length === 2`, 10000);
           const inside = await evaluate(fills('area'));
           const swatch = (ref) =>
-            `document.querySelector('button.area[data-area="${ref}"] [data-testid="wg-area-swatch"]').style.background`;
+            `document.querySelector('bx-button.area[data-area="${ref}"] [data-testid="wg-area-swatch"]').style.background`;
           assert.deepEqual(
             inside.map(([key, colour]) => [key, colour]),
             [
