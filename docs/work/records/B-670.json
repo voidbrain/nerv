@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-670",
+  "kind": "bug",
+  "title": "Ctrl-C while an outside agent's start is being told leaves it working for ever in NERV",
+  "priority": "P3",
+  "opened": "2027-01-02",
+  "reviewed": "2027-01-02"
+}

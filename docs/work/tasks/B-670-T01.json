@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-670-T01",
+  "parent": "B-670",
+  "title": "The end of an outside agent is told also when Ctrl-C ended its start call",
+  "goal": "The end of an outside agent is told also when Ctrl-C ended its start call",
+  "status": "implemented",
+  "acceptance": [
+    "test/outside-agent-tool.test.ts: after a start call ended by a signal the end is told; a start that NERV refuses is still not ended",
+    "2027-01-02, built, the failing test first: a start call that a signal ended is no longer taken as a refusal, so the end is told; a start NERV refuses is still not ended. test/outside-agent-tool.test.ts 9 of 9 on this Mac. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/outside-agent.mjs",
+    "test/outside-agent-tool.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2027-01-02. Left: CI",
+    "reviewed": "2027-01-02",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

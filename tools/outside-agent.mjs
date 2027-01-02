@@ -31,7 +31,8 @@ async function nerv(sub, more) {
   await new Promise((done) => {
     execFile(call[0], call.slice(1), { timeout: CALL_MS, killSignal: 'SIGKILL' }, (error, _out, stderr) => {
       if (error) {
-        if (sub === 'start' && !error.killed) recorded = false;
+        // A call ended by a signal (its time limit, or Ctrl-C, which reaches it too) is no refusal: NERV may have the start.
+        if (sub === 'start' && !error.signal) recorded = false;
         if (told) return done();
         told = true;
         const why = String(stderr).trim().split('\n').at(-1) || error.message.split('\n')[0];
