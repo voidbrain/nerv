@@ -83,6 +83,8 @@ export interface AgentCommandInput {
   pilot?: PilotRights;
 }
 
+export { QUEUE_MCP };
+
 export interface QueueMcpServer {
   command: string;
   args: string[];
