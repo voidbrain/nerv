@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-665-T04",
+  "parent": "B-665",
+  "title": "A job that a restart cut off is released by NERV when nothing of it can be alive, else by a button in the River",
+  "goal": "A restart of the computer never leaves a queue waiting for a command in a terminal",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2027-01-02, after a restart of the Mac left two queues waiting with \"waits for you to reconcile (nerv eva reconcile)\": \"shouldt reconcile on the river be done auto or be a button to execute that ?\"",
+    "NERV releases the job by itself only when all of this is read and holds: the computer started after the job did, so none of its processes can be alive; its work folder has no changed, new or unpushed work; and it has no pull request. The receipt says that NERV released it and what was read, never that the owner did",
+    "In every other case, or when one of these cannot be read, the job stays held. The River shows what was found (processes, changed files, commits, pull request) and a button Release beside it, which asks once and records the owner's word with those findings. Nothing in the work folder is deleted",
+    "The button works from the page and the phone with the rights that an approval needs; a coding job, Misato or another base cannot press it. docs/decisions/eva-action-classes.md and docs/design/F-185-T04.md say the new rule, and a security review by somebody who did not write it is named in the pull request",
+    "Test: committed failing first, from a receipt left running over a restart to the next card of its queue: released by itself, held for changed files, held when the start time cannot be read, and released by the button"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/eva-jobs.ts",
+    "src/queue-supervisor.ts",
+    "src/queue-idle.ts",
+    "web/src/work-graph.ts",
+    "docs/decisions/eva-action-classes.md",
+    "docs/design/F-185-T04.md",
+    "test/eva-jobs.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
