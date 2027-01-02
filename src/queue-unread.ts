@@ -9,15 +9,15 @@ const WORDS = {
     why: (cause: string) => `no next batch: ${cause}'s batch cannot be read, so no step is known to be free`,
     hour: (queue: string, cause: string) =>
       `${queue} has had no next batch for an hour: the batch of ${cause} cannot be read. NERV tries again; ${cause} needs a look.`,
-    over: (queue: string, cause: string) => `The batch of ${cause} can be read again: ${queue} freezes its next batch.`,
+    over: (queue: string, cause: string) =>
+      `The batch of ${cause} can be read again: ${queue} is no longer held by it.`,
   },
   it: {
     why: (cause: string) =>
       `nessun prossimo lotto: il lotto di ${cause} non si legge, quindi non si sa quale passo sia libero`,
     hour: (queue: string, cause: string) =>
       `${queue} è senza prossimo lotto da un'ora: il lotto di ${cause} non si legge. NERV riprova; ${cause} va guardata.`,
-    over: (queue: string, cause: string) =>
-      `Il lotto di ${cause} si legge di nuovo: ${queue} congela il suo prossimo lotto.`,
+    over: (queue: string, cause: string) => `Il lotto di ${cause} si legge di nuovo: ${queue} non ne è più bloccata.`,
   },
 };
 
@@ -35,18 +35,31 @@ export class UnreadHolds {
     if (this.held.get(queue)?.cause !== cause) this.held.set(queue, { cause, since: now.getTime(), said: false });
   }
 
-  /** `waitingOn(queue)`: the queue whose batch this one still waits for, if any. */
-  pass(now: Date, waitingOn: (queue: number) => number | undefined, language: Tongue, say: Say): void {
+  /**
+   * The end is what reading the cause says, never a wait that was cleared: a Resume or a used-up job limit ends nothing.
+   * `quiet`: nothing is said. `idle(queue)`: paused, stopped, a night queue or above the count, so no message after an
+   * hour. Returns each held queue whose cause reads again, with that cause.
+   */
+  pass(
+    now: Date,
+    o: { reads: (cause: number) => boolean; idle: (queue: number) => boolean; quiet: boolean },
+    language: Tongue,
+    say: Say,
+  ): [queue: number, cause: number][] {
     const w = WORDS[language];
+    const freed: [number, number][] = [];
     for (const [queue, h] of this.held) {
       const [q, cause] = [queueName(queue), queueName(h.cause)];
-      if (waitingOn(queue) !== h.cause) {
+      if (o.reads(h.cause)) {
+        freed.push([queue, h.cause]);
+        if (h.said && o.quiet) continue;
         this.held.delete(queue);
         if (h.said) say(w.over(q, cause), 'info', () => void this.held.set(queue, h));
-      } else if (!h.said && now.getTime() - h.since >= HOUR_MS) {
+      } else if (!h.said && !o.quiet && !o.idle(queue) && now.getTime() - h.since >= HOUR_MS) {
         h.said = true;
         say(w.hour(q, cause), 'important', () => void (h.said = false));
       }
     }
+    return freed;
   }
 }

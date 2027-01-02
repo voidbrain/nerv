@@ -740,8 +740,7 @@ export class QueueSupervisor {
     this.takeBackUnsaid();
     this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
-    if (this.deps.notify && !this.deps.quiet?.(now))
-      this.unread.pass(now, (q) => this.freezeWait.get(q)?.unread, this.deps.language(), this.say.bind(this));
+    this.sayUnread(now, count);
     this.busyRead = undefined;
     this.nightlySweep(now);
     await this.closeOldCards(now);
@@ -1070,6 +1069,17 @@ export class QueueSupervisor {
     const report = this.store.closing(queue, b.batch)?.report;
     const text = next && report && reportByNerv(report) ? withNextBatch(report, next) : report;
     if (text && text !== report) this.store.reportNext(queue, b.batch, text);
+  }
+
+  /** F-185-T70: the messages of a queue another's unreadable batch holds; once it reads again, its next freeze is now. */
+  private sayUnread(now: Date, count: number): void {
+    const o = {
+      reads: (cause: number) => this.store.readsAsOther(cause),
+      idle: (q: number) => !!this.store.control(q) || !!this.store.night(q) || q > count,
+      quiet: !this.deps.notify || !!this.deps.quiet?.(now),
+    };
+    for (const [queue, cause] of this.unread.pass(now, o, this.deps.language(), this.say.bind(this)))
+      if (this.freezeWait.get(queue)?.unread === cause) this.freezeWait.delete(queue);
   }
 
   /** Freezes the batch after `last` (0: the queue's first) and says what it did; null when it is not the time to ask. */
