@@ -39,7 +39,10 @@ export function ownerCheckFor(input: {
   branch: string;
   tasks: readonly TaskRef[];
 }): { id: string; file: string; content: string } | null {
-  const covered = new Set(input.tasks.filter((t) => t.category === 'owner-check').map((t) => t.ownerLink));
+  // a link may name a heading of the document (`doc.md#your-answer`): it still covers that document
+  const covered = new Set(
+    input.tasks.filter((t) => t.category === 'owner-check').map((t) => t.ownerLink?.split('#')[0]),
+  );
   const docs = input.docs.filter((d) => !covered.has(d));
   if (!docs.length) return null;
   const parent = input.stepId.replace(/-T\d{2}$/, '');

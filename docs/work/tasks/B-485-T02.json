@@ -4,7 +4,7 @@
   "parent": "B-485",
   "title": "The owner-check step of a design document is not added twice when its link names a heading",
   "goal": "One document asks the owner once",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first (test/design-doc-check.test.ts): an open owner step whose link is the document with a heading (#your-answer) covers that document, so no second step is added; a link to another document covers nothing",
     "Seen in the first commits of #3436: a second owner step about the same page was added beside F-192-T10, and taken out again"
@@ -28,13 +28,17 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2027-01-02 at agent speed. Not a measurement.",
     "reviewed": "2027-01-02",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 3436,
       "note": "planned"
+    },
+    {
+      "pr": 3490,
+      "note": "opened by NERV from coding/b-485-t02-d3430948"
     }
   ],
   "areas": [
