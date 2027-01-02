@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1098 h agent + 27.5 h owner across 815 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 1097.5 h agent + 27.5 h owner across 815 open steps of 122 features and 112 other records. 169.75 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3786,7 +3786,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 13.25 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 12.75 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-278-T08 — Design pages in order: one folder per subject, finished ones in the archive (Planned).
 
@@ -3806,8 +3806,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-278-t11"></a>F-278-T11 — NERV on harness 18.5.0; its rules map never counts a check that a project does not have | — | 0 h | 0 h | Implemented; verification pending | — | — | maintenance | 🤖 | [PR #3235](https://github.com/voidbrain/nerv/pull/3235) built |
 | 🟢 Small | <a id="f-278-t12"></a>F-278-T12 — All green is said only when every rule is held in the project itself | — | 0 h | 0.75 h | Planned | — | — | workshop-and-planning | 🤖 | — |
 | 🟢 Small | <a id="f-278-t13"></a>F-278-T13 — NERV on harness 18.11.0; a pull request that NERV opens says what it repairs | — | 0 h | 0 h | Implemented; verification pending | — | [F-278-T14](#f-278-t14) | maintenance | 🤖 | [PR #3457](https://github.com/voidbrain/nerv/pull/3457) recorded |
-| 🟢 Small | <a id="f-278-t14"></a>F-278-T14 — The first weekly run of the unit tests on another day is read | — | 0 h | 0.5 h | Planned | [F-278-T13](#f-278-t13) | — | maintenance | ⏳ 🤖 | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 14 steps recorded) | 13.25 h | 7 of 14 completed | | | | | |
+| 🟢 Small | <a id="f-278-t14"></a>F-278-T14 — The first weekly run of the unit tests on another day is read | — | 0 h | 0 h | Implemented; verification pending | [F-278-T13](#f-278-t13) | — | maintenance | 🤖 | [PR #3462](https://github.com/voidbrain/nerv/pull/3462) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 14 steps recorded) | 12.75 h | 7 of 14 completed | | | | | |
 
 <details><summary>Done steps (7)</summary>
 
@@ -3830,7 +3830,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-278-T01: [PR #2918](https://github.com/voidbrain/nerv/pull/2918) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T02: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T03: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded; [PR #3040](https://github.com/voidbrain/nerv/pull/3040) opened by NERV from coding/f-278-t03-419cdcc8; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T04: [PR #3048](https://github.com/voidbrain/nerv/pull/3048) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T05: [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built · F-278-T06: [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T07: [PR #3066](https://github.com/voidbrain/nerv/pull/3066) built; [PR #3226](https://github.com/voidbrain/nerv/pull/3226) closed · F-278-T08: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T09: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T10: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T11: [PR #3235](https://github.com/voidbrain/nerv/pull/3235) built · F-278-T13: [PR #3457](https://github.com/voidbrain/nerv/pull/3457) recorded. — |
+| PR / evidence | Steps: F-278-T01: [PR #2918](https://github.com/voidbrain/nerv/pull/2918) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T02: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T03: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded; [PR #3040](https://github.com/voidbrain/nerv/pull/3040) opened by NERV from coding/f-278-t03-419cdcc8; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T04: [PR #3048](https://github.com/voidbrain/nerv/pull/3048) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T05: [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built · F-278-T06: [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T07: [PR #3066](https://github.com/voidbrain/nerv/pull/3066) built; [PR #3226](https://github.com/voidbrain/nerv/pull/3226) closed · F-278-T08: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T09: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T10: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T11: [PR #3235](https://github.com/voidbrain/nerv/pull/3235) built · F-278-T13: [PR #3457](https://github.com/voidbrain/nerv/pull/3457) recorded · F-278-T14: [PR #3462](https://github.com/voidbrain/nerv/pull/3462) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-27 |
