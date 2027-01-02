@@ -441,11 +441,16 @@
       "copy": 1,
       "look": 1
     },
+    "web/src/summary-charts.ts": {
+      "button": 5,
+      "copy": 1,
+      "look": 5
+    },
     "web/src/summary-panel.ts": {
       "article": 2,
-      "button": 24,
-      "copy": 10,
-      "look": 24,
+      "button": 19,
+      "copy": 9,
+      "look": 19,
       "nav": 1,
       "tokens": 3
     },

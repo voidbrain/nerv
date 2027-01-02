@@ -4,7 +4,7 @@
   "parent": "F-203",
   "title": "Split web/src/summary-panel.ts: the charts have a component of their own",
   "goal": "The Summary is no longer one file",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "summary-panel.ts becomes one component per tab plus a thin shell, each file under 600 lines where a seam allows; logic stays in src/; the same tests, unchanged, pass before and after; run between queue batches",
     "2026-12-30: Rules and Roles are components of their own already (web/src/rules-map.ts, web/src/roles-map.ts). Here the charts with the open pull requests; the projects are F-203-T08, the areas and the shell F-203-T09",
@@ -32,7 +32,7 @@
     "estimate": "1.5 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 5 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 5,
     "estimateAgentHours": 1.5
   },
@@ -41,6 +41,10 @@
     {
       "pr": 1426,
       "note": "recorded"
+    },
+    {
+      "pr": 3438,
+      "note": "opened by NERV from coding/f-203-t02-0ac8d871"
     }
   ],
   "areas": [
