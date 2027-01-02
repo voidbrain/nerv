@@ -191,9 +191,9 @@ for (const [language, words] of /** @type {const} */ ([
             await evaluate(
               `document.querySelector('[data-testid="${fold}"]')?.querySelector('details:not([open]) > summary')?.click()`,
             );
-          await until(`document.querySelector('[data-testid="wg-arrange-area"]')?.options.length === 3`, 15000);
+          await until(`document.querySelector('[data-testid="wg-arrange-area"] select')?.options.length === 3`, 15000);
           await evaluate(
-            `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"]'); s.value = 'alpha:core'; s.dispatchEvent(new Event('change')); })()`,
+            `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"] select'); s.value = 'alpha:core'; s.dispatchEvent(new Event('change')); })()`,
           );
           const lane = '[data-testid="wg-arrange-lane"] li[data-item-id*=":F-"]';
           await until(`document.querySelectorAll('${lane}').length === 4`, 15000);

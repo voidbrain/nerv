@@ -4,7 +4,17 @@ import type { WorkGraphNode } from '../../src/live-index.ts';
 import { namedStep, type WorkshopArea } from '../../src/workshop-areas.ts';
 import { laneOf, NOW_DIVIDER, positionsAfterLane } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
-import { BxDialog, BxDisclosure, BxDraftBar, BxSortableList, type SortableItem } from '@voidbrain/bricks/components';
+import {
+  BxButton,
+  BxDialog,
+  BxDisclosure,
+  BxDraftBar,
+  BxInput,
+  BxSelect,
+  BxSortableList,
+  type SelectOption,
+  type SortableItem,
+} from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import { PositionsDraft } from './positions-draft.ts';
@@ -17,7 +27,7 @@ import { PositionsDraft } from './positions-draft.ts';
  */
 @Component({
   selector: 'nerv-positions-arranger',
-  imports: [BxSortableList, BxDialog, BxDisclosure, BxDraftBar],
+  imports: [BxButton, BxDialog, BxDisclosure, BxDraftBar, BxInput, BxSelect, BxSortableList],
   template: `
     <section class="arrange" data-testid="wg-arrange" [attr.aria-label]="t().wgArrange">
       <bx-disclosure [summary]="t().wgArrange" [open]="open()" (openChange)="setOpen($event)">
@@ -33,15 +43,16 @@ import { PositionsDraft } from './positions-draft.ts';
           }
           @case ('ready') {
             <p class="meta">{{ t().wgArrangeHint }}</p>
-            <label class="pick">
-              <span>{{ t().wgArrangeArea }}</span>
-              <select [value]="selected()" (change)="pickArea($event)" data-testid="wg-arrange-area">
-                <option value="">{{ t().wgArrangeNoArea }}</option>
-                @for (a of areas(); track a.ref) {
-                  <option [value]="a.ref">{{ a.title }} · {{ projectName(a.repo) }}</option>
-                }
-              </select>
-            </label>
+            <div class="pick">
+              <label for="wg-arrange-area-select">{{ t().wgArrangeArea }}</label>
+              <bx-select
+                selectId="wg-arrange-area-select"
+                data-testid="wg-arrange-area"
+                [options]="areaOptions()"
+                [value]="selected()"
+                (valueChange)="pickArea($event)"
+              />
+            </div>
             <bx-sortable-list
               data-testid="wg-arrange-lane"
               [items]="lane()"
@@ -60,13 +71,13 @@ import { PositionsDraft } from './positions-draft.ts';
                 <p>{{ moveAsk(m) }}</p>
                 @if (m.repo === pickedArea()?.repo) {
                   <div class="actions">
-                    <button type="button" [disabled]="busy()" (click)="confirmMove(m)">{{ t().wgMoveYes }}</button>
-                    <button type="button" (click)="pendingMove.set(null)">{{ t().wgMoveNo }}</button>
+                    <bx-button size="lg" [disabled]="busy()" (pressed)="confirmMove(m)">{{ t().wgMoveYes }}</bx-button>
+                    <bx-button size="lg" (pressed)="pendingMove.set(null)">{{ t().wgMoveNo }}</bx-button>
                   </div>
                 } @else {
                   <p class="warn">{{ t().wgMoveOtherRepo }}</p>
                   <div class="actions">
-                    <button type="button" (click)="pendingMove.set(null)">{{ t().wgMoveNo }}</button>
+                    <bx-button size="lg" (pressed)="pendingMove.set(null)">{{ t().wgMoveNo }}</bx-button>
                   </div>
                 }
               </div>
@@ -76,9 +87,9 @@ import { PositionsDraft } from './positions-draft.ts';
               @for (a of areas(); track a.ref) {
                 <li>
                   <span>{{ a.title }} <span class="meta">{{ projectName(a.repo) }}</span></span>
-                  <button type="button" data-testid="wg-area-edit" [attr.data-area]="a.ref" (click)="editing.set(a)">
+                  <bx-button size="lg" data-testid="wg-area-edit" [attr.data-area]="a.ref" (pressed)="edit(a)">
                     {{ t().wgAreaEditOne }}<span class="sr"> {{ a.title }}</span>
-                  </button>
+                  </bx-button>
                 </li>
               }
             </ul>
@@ -91,74 +102,71 @@ import { PositionsDraft } from './positions-draft.ts';
             >
               @if (editing(); as a) {
                 <div class="dialog-body">
-                <label class="pick">
-                  <span>{{ t().wgAreaTitle }}</span>
-                  <input #title [value]="a.title" data-testid="wg-area-title" />
-                </label>
+                <div class="pick">
+                  <label for="wg-area-title-input">{{ t().wgAreaTitle }}</label>
+                  <bx-input inputId="wg-area-title-input" data-testid="wg-area-title" [(value)]="editTitle" />
+                </div>
                 <div class="actions">
-                  <button
-                    type="button"
+                  <bx-button size="lg"
                     data-testid="wg-area-rename"
                     [disabled]="busy()"
-                    (click)="editFromDialog({ repo: a.repo, op: { kind: 'rename', area: a.id, title: title.value } })"
+                    (pressed)="editFromDialog({ repo: a.repo, op: { kind: 'rename', area: a.id, title: editTitle() } })"
                   >
                     {{ t().wgAreaRename }}
-                  </button>
+                  </bx-button>
                 </div>
                 <p class="meta">{{ t().wgAreaRemoveWords }}</p>
-                <label class="pick">
-                  <span>{{ t().wgAreaMoveTo }}</span>
-                  <select #moveTo data-testid="wg-area-move-to">
-                    <option value="">{{ t().wgAreaNone }}</option>
-                    @for (o of areas(); track o.ref) {
-                      @if (o.repo === a.repo && o.id !== a.id) {
-                        <option [value]="o.id">{{ o.title }}</option>
-                      }
-                    }
-                  </select>
-                </label>
+                <div class="pick">
+                  <label for="wg-area-move-to-select">{{ t().wgAreaMoveTo }}</label>
+                  <bx-select
+                    selectId="wg-area-move-to-select"
+                    data-testid="wg-area-move-to"
+                    [options]="moveToOptions()"
+                    [(value)]="moveTo"
+                  />
+                </div>
                 <div class="actions">
-                  <button
-                    type="button"
+                  <bx-button size="lg"
                     data-testid="wg-area-remove"
                     [disabled]="busy()"
-                    (click)="editFromDialog({ repo: a.repo, op: removeOp(a.id, moveTo.value) })"
+                    (pressed)="editFromDialog({ repo: a.repo, op: removeOp(a.id, moveTo()) })"
                   >
                     {{ t().wgAreaRemove }}
-                  </button>
+                  </bx-button>
                 </div>
                 </div>
               }
               <div bx-dialog-actions>
-                <button type="button" (click)="editing.set(null)">{{ t().wgAreaClose }}</button>
+                <bx-button size="lg" (pressed)="editing.set(null)">{{ t().wgAreaClose }}</bx-button>
               </div>
             </bx-dialog>
             <div class="add">
-              <label class="pick">
-                <span>{{ t().wgAreaRepo }}</span>
-                <select #repo data-testid="wg-area-repo">
-                  @for (r of repos(); track r) {
-                    <option [value]="r">{{ projectName(r) }}</option>
-                  }
-                </select>
-              </label>
-              <label class="pick">
-                <span>{{ t().wgAreaId }}</span>
-                <input #newId data-testid="wg-area-id" />
-              </label>
-              <label class="pick">
-                <span>{{ t().wgAreaTitle }}</span>
-                <input #newTitle data-testid="wg-area-new-title" />
-              </label>
+              <div class="pick">
+                <label for="wg-area-repo-select">{{ t().wgAreaRepo }}</label>
+                <bx-select
+                  selectId="wg-area-repo-select"
+                  data-testid="wg-area-repo"
+                  [options]="repoOptions()"
+                  [value]="newRepo() || repos()[0] || ''"
+                  (valueChange)="newRepo.set($event)"
+                />
+              </div>
+              <div class="pick">
+                <label for="wg-area-id-input">{{ t().wgAreaId }}</label>
+                <bx-input inputId="wg-area-id-input" data-testid="wg-area-id" [(value)]="newId" />
+              </div>
+              <div class="pick">
+                <label for="wg-area-new-title-input">{{ t().wgAreaTitle }}</label>
+                <bx-input inputId="wg-area-new-title-input" data-testid="wg-area-new-title" [(value)]="newTitle" />
+              </div>
               <div class="actions">
-                <button
-                  type="button"
+                <bx-button size="lg"
                   data-testid="wg-area-add"
                   [disabled]="busy()"
-                  (click)="editArea({ repo: repo.value, op: addOp(newId.value, newTitle.value) })"
+                  (pressed)="editArea({ repo: newRepo() || repos()[0] || '', op: addOp(newId(), newTitle()) })"
                 >
                   {{ t().wgAreaAdd }}
-                </button>
+                </bx-button>
               </div>
             </div>
             <bx-draft-bar
@@ -202,31 +210,6 @@ import { PositionsDraft } from './positions-draft.ts';
       gap: 6px;
       min-width: 0;
     }
-    /* Own tokens, not the theme's default button: Eva light gives a plain button too little contrast. */
-    .edit-list button,
-    [bx-dialog-actions] button,
-    .actions button {
-      min-block-size: 44px;
-      padding: 6px 12px;
-      font: inherit;
-      color: var(--text);
-      background: var(--panel2);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .actions button:hover,
-    .actions button:focus-visible,
-    .edit-list button:hover,
-    .edit-list button:focus-visible,
-    [bx-dialog-actions] button:hover,
-    [bx-dialog-actions] button:focus-visible {
-      border-color: var(--accent);
-    }
-    .actions button:disabled {
-      color: var(--muted);
-      cursor: default;
-    }
     .head {
       margin: 0;
       font-size: 0.8rem;
@@ -238,16 +221,6 @@ import { PositionsDraft } from './positions-draft.ts';
       display: grid;
       gap: 2px;
       min-width: 0;
-    }
-    /* The theme's colours, not the browser's. */
-    .pick select {
-      min-width: 0;
-      padding: 6px 8px;
-      font: inherit;
-      color: var(--text);
-      background: var(--panel2);
-      border: 1px solid var(--border);
-      border-radius: 4px;
     }
     .actions {
       display: flex;
@@ -268,10 +241,6 @@ import { PositionsDraft } from './positions-draft.ts';
     .confirm p {
       margin: 0;
       overflow-wrap: anywhere;
-    }
-    .pick input {
-      min-width: 0;
-      font: inherit;
     }
     .what {
       margin: 0;
@@ -386,8 +355,37 @@ export class PositionsArranger {
     if (open && !this.view()) void this.positionsDraft.load();
   }
 
-  protected pickArea(ev: Event): void {
-    const ref = (ev.target as HTMLSelectElement).value;
+  protected readonly areaOptions = computed((): SelectOption[] => [
+    { value: '', label: this.t().wgArrangeNoArea },
+    ...this.areas().map((a) => ({ value: a.ref, label: `${a.title} · ${this.projectName(a.repo)}` })),
+  ]);
+  protected readonly repoOptions = computed((): SelectOption[] =>
+    this.repos().map((r) => ({ value: r, label: this.projectName(r) })),
+  );
+  /** The Edit dialog's fields: the title to rename to, and the area the removed one's steps go to. */
+  protected readonly editTitle = signal('');
+  protected readonly moveTo = signal('');
+  protected readonly moveToOptions = computed((): SelectOption[] => {
+    const a = this.editing();
+    return [
+      { value: '', label: this.t().wgAreaNone },
+      ...this.areas()
+        .filter((o) => a && o.repo === a.repo && o.id !== a.id)
+        .map((o) => ({ value: o.id, label: o.title })),
+    ];
+  });
+  /** The add form's fields. */
+  protected readonly newRepo = signal('');
+  protected readonly newId = signal('');
+  protected readonly newTitle = signal('');
+
+  protected edit(a: WorkshopArea): void {
+    this.editTitle.set(a.title);
+    this.moveTo.set('');
+    this.editing.set(a);
+  }
+
+  protected pickArea(ref: string): void {
     // The card's pick toggles; an empty choice clears the current area.
     this.pick.emit(ref || this.selected());
   }

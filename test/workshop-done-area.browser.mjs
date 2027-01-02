@@ -70,13 +70,13 @@ for (const [language, says] of /** @type {const} */ ([
         assert.equal(await evaluate(`document.querySelector('[data-testid="wg-finished-areas"] details').open`), false);
         await evaluate(`document.querySelector('[data-testid="wg-finished-areas"] summary').click()`);
         await until(`document.querySelector('[data-testid="wg-finished-areas"] details').open === true`, 5000);
-        await until(`!!document.querySelector('button.area[data-area="alpha:speed"]')`, 10000);
+        await until(`!!document.querySelector('bx-button.area[data-area="alpha:speed"]')`, 10000);
         await until(`!!document.querySelector('[data-testid="wg-show-done"]')`, 10000);
         // Show done is a plain button, or an icon button's inner button since the compact toolbar.
         await evaluate(
           `(document.querySelector('[data-testid="wg-show-done"] button') ?? document.querySelector('[data-testid="wg-show-done"]')).click()`,
         );
-        await evaluate(`document.querySelector('button.area[data-area="alpha:speed"]').click()`);
+        await evaluate(`document.querySelector('bx-button.area[data-area="alpha:speed"] button').click()`);
         await until(`!!document.querySelector('.wg-empty')`, 10000);
         await new Promise((done) => setTimeout(done, 300));
         const text = await evaluate(`document.querySelector('.wg-empty').textContent.trim()`);

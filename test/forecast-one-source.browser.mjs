@@ -125,7 +125,7 @@ test('the Timeline and the Backlog view land a record on the same capped day', {
       await evaluate(`${q('[data-testid="wg-view-timeline"] button')}.click()`);
       await until(`!!${q('[data-testid="tl-agent"][data-queue="1"]')}`, 10000);
       await evaluate(
-        `(() => { const e = ${q('[data-testid="tl-agent"][data-queue="1"]')}; e.value = 'opencode-local'; e.dispatchEvent(new Event('change')); })()`,
+        `(() => { const e = ${q('[data-testid="tl-agent"][data-queue="1"] select')}; e.value = 'opencode-local'; e.dispatchEvent(new Event('change')); })()`,
       );
       await until(`!!${q('[data-testid="tl-whatif"]')}`, 5000);
       assert.notEqual(await evaluate(`${q('[data-testid="tl-whatif"]')}.textContent.trim()`), timeline, 'capped');

@@ -40,10 +40,19 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "reviewed": "2027-01-02",
     "agentHours": 2
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3450,
+      "note": "opened by NERV from coding/f-245-t16-0db3894f"
+    },
+    {
+      "pr": 3471,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "one-version"
   ],

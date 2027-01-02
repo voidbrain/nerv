@@ -112,7 +112,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             WORDS[language].title,
           );
 
-          await evaluate(`${q('[data-testid="ff-move-areas"]')}.click()`);
+          await evaluate(`${q('[data-testid="ff-move-areas"] input')}.click()`);
           await evaluate(`${q('[data-testid="ff-run"] button')}.click()`);
           await until(`!!${q('[data-testid="ff-gains"]')}`, 30000);
           const status = await evaluate(`${q('[data-testid="ff-status"]')}.textContent`);

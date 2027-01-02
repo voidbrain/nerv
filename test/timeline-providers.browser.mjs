@@ -100,7 +100,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
     const pick = (sel, value) =>
-      `(() => { const e = ${q(sel)}; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change')); })()`;
+      `(() => { const e = ${q(sel)}; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })); })()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
@@ -113,14 +113,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!${q('[data-testid="tl-sec-providers"]')}`, 10000);
         await evaluate(`${q('[data-testid="tl-sec-providers"] summary')}.click()`);
 
+        // Each setting's name stands right over its field.
+        const gaps = `['tl-queues-select', 'tl-hours-input', 'tl-rows', 'tl-order'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().top - document.querySelector('label[for="' + id + '"]').getBoundingClientRect().bottom))`;
+        for (const gap of await evaluate(gaps)) assert.ok(gap >= 0 && gap <= 8, `a label ${gap} px over its field`);
+
         // Each provider's allowance in words, from the snapshot and the landed job.
         const lines = `[...document.querySelectorAll('[data-testid="tl-allowance"]')].map((e) => e.textContent.trim())`;
         await until(`${lines}.length === 2`, 10000);
         assert.deepEqual(await evaluate(lines), words.lines);
-        const agent = '[data-testid="tl-agent"][data-queue="1"]';
+        const agent = '[data-testid="tl-agent"][data-queue="1"] select';
         assert.equal(await evaluate(`${q(agent)}.value`), 'claude');
         assert.equal(
-          await evaluate(`${q(agent)}.closest('label').textContent.trim().startsWith(${JSON.stringify(words.queue)})`),
+          await evaluate(`${q(agent)}.labels[0].textContent.trim().startsWith(${JSON.stringify(words.queue)})`),
           true,
         );
 
@@ -138,9 +142,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!${q('[data-testid="tl-whatif"]')}`, 5000);
 
         // A plan upgrade: twice Claude's allowance this week and the next.
-        await evaluate(pick('[data-testid="tl-upgrade"]', 'claude'));
+        await evaluate(pick('[data-testid="tl-upgrade"] select', 'claude'));
         await until(`!!${q('[data-testid="tl-upgrade-factor"]')} && !!${q('[data-testid="tl-whatif"]')}`, 5000);
-        await evaluate(pick('[data-testid="tl-upgrade-weeks"]', '2'));
+        // 20 weeks are over the most there can be: the field says 12 only when the page took the number.
+        const weeks = '[data-testid="tl-upgrade-weeks"] input';
+        await evaluate(pick(weeks, '20'));
+        await until(`${q(weeks)}.value === '12'`, 5000);
         const upgraded = await evaluate(whatIf);
         assert.notEqual(upgraded, current, 'an upgrade moves the landing');
         assert.deepEqual(store.forecastSettings().get(), { queues: 1, hoursPerDay: 8 }, 'nothing saved');
@@ -149,7 +156,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(textContrast('[data-testid="tl-sec-providers"]')), [], 'text contrast');
         const ax = await evaluate(axeRun('[data-testid="tl-sec-providers"]', {}));
         assert.deepEqual(ax, { violations: [], undecided: [] }, 'axe');
-        await evaluate(pick('[data-testid="tl-upgrade"]', ''));
+        await evaluate(pick('[data-testid="tl-upgrade"] select', ''));
         await until(`!${q('[data-testid="tl-whatif"]')}`, 5000);
         assert.deepEqual(errors, [], 'no page errors');
       });

@@ -41,7 +41,16 @@
     "reviewed": "2026-12-30",
     "agentHours": 2.25
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3448,
+      "note": "opened by NERV from coding/f-245-t12-070db2ad"
+    },
+    {
+      "pr": 3471,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "one-version"
   ],
