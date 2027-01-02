@@ -28,6 +28,39 @@ export interface NervHold {
   causes: QueueCauses;
 }
 
+/**
+ * B-667-T01: what each queue's latest batch holds for the others, as the River counts it: only its open and done
+ * steps, and none of a removed queue. A step set aside (skipped) or left by a removed queue holds no other queue.
+ * A batch that cannot be read says which steps are free no more than `batches(true)` does.
+ */
+export function holding(store: {
+  queueNumbers(): number[];
+  controls(): { queue: number; removed?: true }[];
+  current(queue: number): { steps: { step: string; state: string }[] } | null;
+}): Map<number, string[]> {
+  const removed = new Set(store.controls().flatMap((c) => (c.removed ? [c.queue] : [])));
+  const out = new Map<number, string[]>();
+  for (const queue of store.queueNumbers())
+    try {
+      const steps = removed.has(queue) ? [] : (store.current(queue)?.steps ?? []);
+      out.set(
+        queue,
+        steps.filter((s) => s.state !== 'skipped').map((s) => s.step),
+      );
+    } catch (e) {
+      // An unreadable batch stays out of the map, as batches(true) leaves it; its queue says so when it is read.
+      void e;
+    }
+  return out;
+}
+
+/** B-667-T01: the PR of an implemented step that closed unmerged, when none merged: its check is the owner's to do. */
+export function closedUnmerged(n: WorkGraphNode | undefined): number | undefined {
+  const prs = n?.prs ?? [];
+  if (n?.status !== 'implemented' || prs.some((pr) => pr.state === 'merged')) return undefined;
+  return prs.find((pr) => pr.state === 'closed')?.number;
+}
+
 /** What one step waits on, and why, when it is outside this repository's agent work; null otherwise. */
 function heldOn(
   id: string,

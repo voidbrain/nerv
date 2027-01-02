@@ -23,7 +23,7 @@ import {
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
-import { nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
+import { closedUnmerged, holding, nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
 import { stuckCard } from './queue-stuck-card.ts';
 import { UnreadHolds, unreadWhy } from './queue-unread.ts';
 import { notForQueue, queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
@@ -259,6 +259,8 @@ const WORDS = {
     parked: 'parked',
     verification: 'awaiting verification',
     verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
+    needsCheck: (on: string, pr: number) =>
+      `waits on ${on}: its PR #${pr} closed unmerged: it needs its check, done by the owner`,
     putAside: (on: string) => `${PUT_ASIDE.en}waits on ${on}`,
     // B-516-T01: a batch step the queue will not start now, said on the River.
     inPrWait: (step: string, pr: number) =>
@@ -396,6 +398,8 @@ const WORDS = {
     parked: 'parcheggiato',
     verification: 'in attesa di verifica',
     verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
+    needsCheck: (on: string, pr: number) =>
+      `aspetta ${on}: la sua PR #${pr} è chiusa senza merge: serve la sua verifica, a cura del proprietario`,
     putAside: (on: string) => `${PUT_ASIDE.it}aspetta ${on}`,
     // B-516-T01: un passo del lotto che la coda non avvia ora, detto sulla River.
     inPrWait: (step: string, pr: number) =>
@@ -2035,7 +2039,7 @@ export class QueueSupervisor {
       }
     }
     let running = this.beside.running(nodes);
-    const batches = new Map(this.store.batches(true)).set(queue, candidates);
+    const batches = holding(this.store).set(queue, candidates);
     // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
     const free = (r: string) => (running.get(r)?.length ?? 0) < (this.deps.jobsPerRepo?.() ?? 1);
     const openPrs = this.deps.openPrs && countsOf(candidates, this.deps.openPrs, free);
@@ -2191,14 +2195,17 @@ export class QueueSupervisor {
     // B-449-T01: every open step waits on a prerequisite awaiting verification: nothing in the batch can run until it is
     // verified, so its steps are skipped with that reason and the batch ends, for the next one to freeze.
     if (allUnverified) {
-      for (const s of open)
+      for (const s of open) {
+        const on = unverified.get(s.step)!;
+        const pr = closedUnmerged(nodes.find((n) => n.id === on));
         this.store.progress(
           queue,
           s.step,
-          { state: 'skipped', note: w.verificationSkip(unverified.get(s.step)!), aside: true },
+          { state: 'skipped', note: pr === undefined ? w.verificationSkip(on) : w.needsCheck(on, pr), aside: true },
           ctx.now,
           nodes,
         );
+      }
       this.store.grants.end(queue, b.batch, w.done(b.batch));
       st.grant = 'ended';
     }

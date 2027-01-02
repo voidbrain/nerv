@@ -4,7 +4,7 @@
   "parent": "B-667",
   "title": "A removed queue and a step set aside hold no other queue",
   "goal": "A removed queue and a step set aside hold no other queue",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first, committed first, in test/queue-supervisor.test.ts: a step in the last batch of a removed queue, and a step that any queue set aside (skipped), hold no other queue; the wait names no removed queue",
     "The supervisor counts only open and done steps of queues that are not removed, as the River already does (unskipped in src/batch-river.ts); refuseTaken and a queue that comes back keep their behaviour, each with its test",
@@ -41,7 +41,8 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
     "reviewed": "2027-01-01",
-    "agentHours": 1.5
+    "agentHours": 0,
+    "baselineAgentHours": 1.5
   },
   "category": "code",
   "prs": [
