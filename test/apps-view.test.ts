@@ -118,8 +118,11 @@ test('F-265-T05: the waiting tab goes to an app or a website only', () => {
     assert.ok(!isOpeningMessage(bad), JSON.stringify(bad));
 });
 
+/** 22 December in the time zone of this machine, whichever it is: the card writes local time. */
+const dec22 = new Date(2026, 11, 22, 14, 5).toISOString();
+
 test('F-265-T07: a late app says what an update brings, or why the last one failed', () => {
-  const update = { installed: 'a'.repeat(40), newest: 'b'.repeat(40), seenAt: '2026-12-22T13:05:00.000Z' };
+  const update = { installed: 'a'.repeat(40), newest: 'b'.repeat(40), seenAt: dec22 };
   const late = { update, buttons: ['open', 'update'] as AppRow['buttons'] };
   assert.deepEqual(notes(late), ['Off · aaaaaaa → bbbbbbb', 'Spenta · aaaaaaa → bbbbbbb']);
   assert.ok(appCard(row(late), 'en', false).update, 'also away from the Mac');
@@ -136,7 +139,7 @@ test('F-265-T07: a late app says what an update brings, or why the last one fail
 });
 
 test('F-265-T07: Put back says the version, since when, and where the data goes', () => {
-  const back = { version: '1.2.0', since: '2026-12-22T13:05:00.000Z', folder: '/h/.standin/data-set-aside' };
+  const back = { version: '1.2.0', since: dec22, folder: '/h/.standin/data-set-aside' };
   const open = row({ state: 'unfinished', buttons: ['back'], back });
   assert.equal(appCard(open, 'en', true).note, 'Put back brings version 1.2.0');
   assert.match(
