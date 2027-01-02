@@ -40,7 +40,7 @@ Owner, 2026-12-30: "do we still have holes in the architecture? It's 2 days I as
 | A queue names a wrong cause | Dispatcher | **Hole** | F-185-T52 |
 | Built steps wait for days to be confirmed and hold others | none | **Hole**: 24 steps held 45 waits | F-240-T05, F-240-T06, F-185-T55 |
 | Many small pull requests, each with its own round of checks; four notes fill the limit of drafts | Lander | **Hole** | project-harness:F-173-T45, F-185-T54 |
-| An agent shows or saves a document outside NERV | Harness | **Hole**, built and not on yet | project-harness:F-173-T44 |
+| An agent shows or saves a document outside NERV | Harness | **Hole**, built and not on yet; what stands outside already is found every night (`src/stray-documents.ts`) and asked of the owner once | project-harness:F-173-T44, F-256-T82 |
 | A plan changes outside the live index | Planner | **Hole** | F-256-T46, T83, T84, T85, T47 |
 | A step was overtaken by a newer one | Planner | **Hole** | F-256-T45, F-256-T94 |
 | A builder's title lands on the owner's list | Planner | **Hole** | F-256-T48 |

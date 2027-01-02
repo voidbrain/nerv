@@ -203,7 +203,7 @@ import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
 import { rounds, ticks, watchesHere } from './watch-rounds.ts';
 import type { LandingZoneReader, LandingZoneView } from './landing-zone.ts';
-import { landingReader } from './landing-reader.ts';
+import { landingReader, withNotLanded } from './landing-reader.ts';
 import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
@@ -1234,9 +1234,9 @@ export class Runtime implements StoreApi {
   /** F-241-T03: the review class kept when NERV opened a PR; undefined for another. */
   prReviewClass = (repo: string, pr: number) => storedReviewClass(this.landingDb(), repo, pr);
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
-  landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
+  async landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
     this.landingTrains ??= landingReader(() => this.landingDb());
-    return this.landingTrains.read(
+    const view = await this.landingTrains.read(
       {
         allowlist: this.codingRepoIds,
         solution: async () => {
@@ -1247,6 +1247,7 @@ export class Runtime implements StoreApi {
       },
       named,
     );
+    return withNotLanded(view, this.landingDb());
   }
   private prStates?: PrStateReader;
   /** F-191-T05: a PR's state for its buttons, on a repository of the solution (the work graph) in codingRepos. */

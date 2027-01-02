@@ -8,6 +8,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Found } from './keeper.ts';
 
+/** The PRs of one train: what tools/merge-when-green.mjs takes without --train. */
+export const TRAIN_SIZE = 5;
+
 /** A round reads a few answers of GitHub, each with a limit of its own. */
 export const ROUND_LIMIT_MS = 10 * 60_000;
 /** A round is due every five minutes: with none for this long, the role does not run. */

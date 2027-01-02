@@ -223,24 +223,33 @@ export function numberLine<T extends { wait: string | null; causes: readonly str
 /** That a job holds the repository, whichever it is. */
 export const busyText = (repo: string, language: DateLanguage): string => TEXT[language].busy(repo);
 
-/** F-185-T48: a draft that cannot become ready by itself, and who has to act (src/still-drafts.ts). */
+/** F-185-T48, F-185-T76: a pull request that cannot move by itself, and who has to act (src/still-drafts.ts). */
 export interface StillDraft {
   pr: number;
   who: 'owner' | 'project-keeper';
 }
 
-/** More drafts than this are counted, not named. */
+/** More than this are counted, not named. */
 const NAMED_DRAFTS = 5;
 
-/** F-185-T48: the drafts that cannot move, each with who has to act, after the wait's own words; '' for none. */
+/** A pull request that cannot move, with who has to act. */
+export const whoActs = ({ pr, who }: StillDraft, language: DateLanguage): string =>
+  `#${pr} ${
+    who === 'owner'
+      ? language === 'it'
+        ? 'tocca a te'
+        : 'needs you'
+      : language === 'it'
+        ? 'tocca al custode del progetto'
+        : 'needs the project keeper'
+  }`;
+
+/** F-185-T48: those that cannot move, each with who has to act, after the wait's own words; '' for none. */
 export function stillText(w: PrWait, language: DateLanguage): string {
   if (!w.still?.length) return '';
   const it = language === 'it';
-  const who = it
-    ? { owner: 'tocca a te', 'project-keeper': 'tocca al custode del progetto' }
-    : { owner: 'needs you', 'project-keeper': 'needs the project keeper' };
   const more = w.still.length - NAMED_DRAFTS;
-  const named = w.still.slice(0, more > 0 ? NAMED_DRAFTS : undefined).map((s) => `#${s.pr} ${who[s.who]}`);
+  const named = w.still.slice(0, more > 0 ? NAMED_DRAFTS : undefined).map((s) => whoActs(s, language));
   const rest = more > 0 ? (it ? ` e altre ${more}` : ` and ${more} more`) : '';
   const place = w.all ? (it ? 'tra queste' : 'among them') : it ? 'fuori dal conto' : 'not counted';
   return `; ${place}: ${named.join(', ')}${rest}`;
@@ -255,7 +264,8 @@ export function prWaitText(w: PrWait, language: 'en' | 'it'): string {
     return it
       ? `${w.repo} ha ${w.drafts} PR in bozza (tetto ${w.draftCap}): sistemane o chiudine${stillText(w, language)}`
       : `${w.repo} has ${w.drafts} draft PRs (cap ${w.draftCap}): fix or close some${stillText(w, language)}`;
-  return it
-    ? `${w.repo} ha ${w.open} PR pronte (limite ${w.limit})`
-    : `${w.repo} has ${w.open} ready PRs (limit ${w.limit})`;
+  const open = it
+    ? `${w.repo} ha ${w.open} PR ${w.all ? 'aperte in tutto' : 'pronte'} (limite ${w.limit})`
+    : `${w.repo} has ${w.open} ${w.all ? 'open PRs in all' : 'ready PRs'} (limit ${w.limit})`;
+  return open + stillText(w, language);
 }

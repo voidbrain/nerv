@@ -7,20 +7,24 @@ export const OWNER_CONFIRM_HELPER = fileURLToPath(new URL('../native/owner-confi
 const ANSWER_MS = 60_000;
 
 export interface OwnerQuestion {
+  /** The folder of a terminal, or the app and its version. */
   folder: string;
   /** Four digits that the service made and the page shows too, so the owner knows that the question is of their page. */
   code: string;
-  what: 'open' | 'show';
+  what: 'open' | 'show' | 'register';
 }
 
 const WORDS = {
   en: {
     open: 'open a terminal without the guard in {folder}, which can change NERV and its data. Your NERV page must show the code {code}',
     show: 'show the terminal without the guard in {folder}, which can change NERV and its data. Your NERV page must show the code {code}',
+    register: 'let NERV start the app {folder}, as your NERV page shows it. That page must show the code {code}',
   },
   it: {
     open: 'aprire un terminale senza protezione in {folder}, che può cambiare NERV e i suoi dati. La tua pagina di NERV deve mostrare il codice {code}',
     show: 'mostrare il terminale senza protezione in {folder}, che può cambiare NERV e i suoi dati. La tua pagina di NERV deve mostrare il codice {code}',
+    register:
+      'permettere a NERV di avviare l’app {folder}, come la mostra la tua pagina di NERV. Quella pagina deve mostrare il codice {code}',
   },
 };
 
@@ -40,8 +44,16 @@ export function confirmAtMac(
     viaInput: true,
     ...(runner && { runner }),
   });
+  let asking = false;
   return async ({ folder, code, what }) => {
-    const reason = WORDS[language][what].replace('{folder}', () => folder).replace('{code}', () => code);
-    return ((await call('confirm', { reason })) as { ok?: unknown }).ok === true;
+    // The terminals and the apps ask through this one function: never two dialogs at a time.
+    if (asking) throw new Error('The Mac is asking already.');
+    asking = true;
+    try {
+      const reason = WORDS[language][what].replace(/\{(folder|code)\}/g, (_, key) => (key === 'code' ? code : folder));
+      return ((await call('confirm', { reason })) as { ok?: unknown }).ok === true;
+    } finally {
+      asking = false;
+    }
   };
 }

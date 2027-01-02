@@ -6,12 +6,19 @@ import { lookAfter } from '../../src/updater-units.ts';
 
 export const T = Date.parse('2030-03-10T01:45:00Z');
 
-/** The pages while the one queue has waited for `causes` for some minutes. */
-export function pages(causes: readonly QueueCause[], minutes: number) {
-  const status: QueueIdleStatus = { queue: 1, control: null, batch: 5, job: null, wait: 'invented', causes };
+/** What a queue waits for, or that it runs a job or is paused. */
+export type InventedQueue = readonly QueueCause[] | 'works' | 'paused';
+
+/** The pages while each queue has been like that for some minutes. */
+export function pages(first: InventedQueue, minutes: number, ...others: InventedQueue[]) {
+  const statuses = [first, ...others].map((q, i): QueueIdleStatus => {
+    const status = { queue: i + 1, control: null, batch: 5, job: null, wait: 'invented', causes: [] };
+    if (q === 'works') return { ...status, job: { step: 'alpha:F-001', jobId: 'job-1', runner: 'claude' }, wait: null };
+    return q === 'paused' ? { ...status, control: q, causes: [q] } : { ...status, causes: q };
+  });
   let since = new Map<number, string>();
-  for (let m = 0; m <= minutes; m++) since = trackIdle(since, [status], 3, new Date(T + m * 60_000));
-  const queues = queueHealth([status], since, new Date(T + minutes * 60_000), 'en');
+  for (let m = 0; m <= minutes; m++) since = trackIdle(since, statuses, 3, new Date(T + m * 60_000));
+  const queues = queueHealth(statuses, since, new Date(T + minutes * 60_000), 'en');
   return async (path: string) => {
     if (path === '/') return '';
     if (path === '/api/live-index/health') return { state: 'ready', projects: [{ repo: 'alpha' }] };
@@ -45,6 +52,7 @@ export async function afterUpdate(causes: readonly QueueCause[]): Promise<string
       ],
       now: async () => ({ steps: { alpha: 1 }, moving: 1, idle: 0 }),
       look: (before) => lookAfter(pages(causes, minute), before),
+      lacking: async () => ({ every: null, works: false }),
       policy: () => ({ enabled: true, channels: ['main'], targets: ['NERV-11'] }),
       timeZone: () => 'UTC',
       notify: () => undefined,

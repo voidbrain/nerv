@@ -58,8 +58,10 @@ export type QueueCause =
   | 'credit'
   // The next reading of the agent's limits says whether one stopped its job.
   | 'usage-unread'
+  // F-256-T35: its agent is signed out.
+  | 'signed-out'
   // The job of a step ended in a way that only the owner settles, and no fault of NERV: a limit whose end is unknown, a
-  // sign-in, a step out of time, a fix without its test.
+  // step out of time, a fix without its test.
   | 'run-stopped'
   // F-185-T52: the step is implemented and only waits for a look at the running NERV, which is the owner's.
   | 'look'
@@ -187,6 +189,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   limit: 'normal',
   credit: 'normal',
   'usage-unread': 'normal',
+  'signed-out': 'own',
   'run-stopped': 'own',
   look: 'own',
   'run-failed': 'broken',
@@ -243,6 +246,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     limit: 'goes on by itself when the limit renews',
     credit: 'goes on by itself when there is credit again',
     'usage-unread': 'goes on by itself after that reading',
+    'signed-out': 'starts nothing until then',
     'run-stopped': 'starts nothing until then',
     look: 'waits for your look at the running NERV',
     'run-failed': 'starts nothing until then',
@@ -291,6 +295,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     limit: 'riparte da sola quando il limite si rinnova',
     credit: "riparte da sola quando c'è di nuovo credito",
     'usage-unread': 'riparte da sola dopo quella lettura',
+    'signed-out': 'non avvia niente fino ad allora',
     'run-stopped': 'non avvia niente fino ad allora',
     look: 'aspetta il tuo sguardo a NERV in esecuzione',
     'run-failed': 'non avvia niente fino ad allora',
@@ -441,6 +446,7 @@ const OWNER_CAUSES: readonly QueueCause[] = [
   'declined',
   'look',
   'run-stopped',
+  'signed-out',
 ];
 const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready'];
 const NOBODY_CAUSES: readonly QueueCause[] = ['paused', 'above', 'no-work'];
