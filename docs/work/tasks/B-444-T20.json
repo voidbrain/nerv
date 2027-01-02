@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-444-T20",
+  "parent": "B-444",
+  "title": "Two tests of an explained change wait for the answer, not for one second",
+  "goal": "Two tests of an explained change wait for the answer, not for one second",
+  "status": "implemented",
+  "acceptance": [
+    "Found 2027-01-02 on the merge train of #3466 (run 53259951217): windows-1 failed in test/change-explain.test.ts, since a press is answered with \"working\" after a second and the runner was slower",
+    "The tests look again until the answer stands, as the page does; what they expect of it is unchanged. Test: test/change-explain.test.ts, tried with an answer that always comes late",
+    "2027-01-02, built. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/change-explain.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3477,
+      "train": 3479,
+      "commit": "1758565023389118f8fbd4b05fbfab6798ff738e"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 0,
+    "actualAgentHours": 0.5,
+    "actualSource": "stated"
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3477,
+      "note": "the wait for the answer"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

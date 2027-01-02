@@ -12,6 +12,7 @@ import { estimateCommits, estimateState } from './estimate-state.ts';
 import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
 import { researchState } from './research-state.ts';
+import { SILENT_MS, SILENT_WHY, type SilentRun } from './silence.ts';
 import type { RolePurpose } from './role-purpose.ts';
 import { readRoleRuns, type RoleRun } from './role-runs.ts';
 import { DUTIES, KEEPERS_SCHEDULE, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
@@ -76,6 +77,8 @@ export interface RunFacts {
   projects: readonly string[];
   /** Whether a project's history has this commit: a reading of one it does not have was made up. */
   commit(project: string, sha: string): boolean;
+  /** F-256-T30: the last look from outside NERV. */
+  outside?: SilentRun;
 }
 interface ReadingRow {
   project: string;
@@ -102,7 +105,7 @@ export const readCommits = (db: DatabaseSync): { project: string; main: string }
 const hasMain = (db: DatabaseSync) =>
   db.prepare("SELECT 1 FROM pragma_table_info('keeper_readings') WHERE name = 'main'").get() !== undefined;
 
-export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits }: RunFacts): RoleTimes {
+export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits, outside }: RunFacts): RoleTimes {
   // The tables of a base that never did the work do not exist.
   const has = (table: string) => hasTable(db, table);
   const iso = (ms: number) => new Date(ms).toISOString();
@@ -384,6 +387,21 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits 
     research: () => ({ ...NONE, ...researchState(db, now) }),
     // The proposal it left, made from commits the clones have (src/estimate-state.ts).
     'new-hours': () => ({ ...NONE, ...estimateState(db, now, commit) }),
+    // F-256-T30: the look from outside NERV keeps its own run; it is late when it stopped, or when it saw NERV silent.
+    'silent-look': (within = LOOKS_FROM_OUTSIDE_HOURS) => {
+      if (!outside) return NONE;
+      if (old(outside.at, within * HOUR))
+        return { ...NONE, at: outside.at, result: 'late', since: iso(Date.parse(outside.at) + within * HOUR) };
+      if (outside.silent)
+        return {
+          ...NONE,
+          at: outside.at,
+          result: 'late',
+          since: outside.last ? iso(Date.parse(outside.last) + SILENT_MS) : outside.at,
+          why: SILENT_WHY,
+        };
+      return { ...NONE, at: outside.at, result: 'done', since: outside.at };
+    },
     // The owner opened it.
     messages: () => {
       // F-256-T13: a question of a finding that she did not bring within a day.
@@ -442,6 +460,8 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits 
 /** It looks once a day; a Mac that slept through the night gets half a day more. */
 const SOLUTION_LATE_HOURS = 36;
 const LATE_PLAN_HOURS = 3;
+/** The timer that runs the look outside NERV fires every hour; one may be missed. */
+const LOOKS_FROM_OUTSIDE_HOURS = 3;
 /** The round that gives the outcomes comes right after the look. */
 const OUTCOME_LATE_MS = 2 * HOUR;
 const WITHOUT_OUTCOME =

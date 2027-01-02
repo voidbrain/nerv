@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readWorkGraphAnswer, type WorkGraphNodeState } from '../src/live-index.ts';
-import { repoMark, slackOf, startsAfter, toVerify } from '../src/workshop-cards.ts';
+import { hoursBefore, repoMark, slackOf, startsAfter, toVerify } from '../src/workshop-cards.ts';
 import { kanbanColumn } from '../web/src/work-graph-layout.ts';
 
 describe('F-164-T34 repository marks on cards', () => {
@@ -66,6 +66,14 @@ describe('F-164-T35 when a step can start', () => {
     });
     assert.equal(startsAfter(node({ state: 'done', earliestStart: null })), null);
     assert.equal(startsAfter(node({ state: 'locked' })), null);
+  });
+
+  it('F-185-T69: a step that only a session does names no hours of work before it, since no queue starts it', () => {
+    const waits = node({ state: 'locked', earliestStart: 6.5 });
+    assert.deepEqual(hoursBefore(waits), { hours: 6.5, atLeast: false });
+    assert.equal(hoursBefore({ ...waits, worker: 'session' }), null);
+    assert.equal(hoursBefore(node({ state: 'locked', earliestStart: 0 })), null);
+    assert.equal(hoursBefore(node({ state: 'available', earliestStart: 0 })), null);
   });
 });
 

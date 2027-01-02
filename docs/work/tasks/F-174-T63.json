@@ -17,9 +17,10 @@
     "F-174-T61"
   ],
   "resources": [
-    "src/**",
-    "test/**",
-    "tools/**",
+    "src/terminal-mac-open.ts",
+    "src/terminal-guard-releases.ts",
+    "test/terminal-mac-open.test.ts",
+    "test/terminal-guard-releases.test.ts",
     "docs/decisions/coding-mac-terminal.md"
   ],
   "capabilities": [
