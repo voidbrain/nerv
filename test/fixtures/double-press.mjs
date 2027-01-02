@@ -52,13 +52,17 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         /** The cards say the same in the same place for a second: a title can come after its card, and starts the wait again. */
         const still = async () => {
           let last = '';
+          let before = '';
           let since = performance.now();
           for (const end = since + 20000; performance.now() - since < 1000; await pause(50)) {
-            assert.ok(performance.now() < end, 'the cards never stand still');
+            assert.ok(performance.now() < end, `the cards never stand still: ${before} then ${last}`);
             const now = await evaluate(
               `JSON.stringify([...document.querySelectorAll('${cards}')].map((c) => [c.textContent, Math.round(c.getBoundingClientRect().top + scrollY)]))`,
             );
-            if (now !== last) since = performance.now();
+            if (now !== last) {
+              since = performance.now();
+              before = last;
+            }
             last = now;
           }
         };
