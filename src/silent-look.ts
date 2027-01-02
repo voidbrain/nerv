@@ -22,6 +22,8 @@ const DAY = 24 * 60 * MINUTE;
 const ROUNDS_MS = 7 * DAY;
 /** NERV that starts, as after an update, answers within this. */
 const STARTS_MS = 2 * MINUTE;
+/** A busy machine is slow to answer, which is no silence. */
+const ANSWER_MS = 15_000;
 /** After a sleep NERV does the round it missed within minutes; one that answers and still did none after this is stuck. */
 const DOUBT_MS = 50 * MINUTE;
 
@@ -171,7 +173,7 @@ export async function silentLookCommand(args: readonly string[], home: string, d
   if (what !== undefined) throw new Error('Usage: nerv silent-look [on | off | test]');
   return silentLook(home, databaseFile, {
     now: () => new Date(),
-    answers: () => nervAnswers(home),
+    answers: () => nervAnswers(home, ANSWER_MS),
     wait: (ms) => new Promise((done) => setTimeout(done, ms)),
     tell: showMessage,
     say: (line) => console.log(line),
