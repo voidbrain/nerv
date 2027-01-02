@@ -53,6 +53,8 @@ function setup(
     install?: InstallOutcome;
     /** The open or merged pull requests of the job's branch, as GitHub names them. */
     prs?: number[];
+    /** gh does not answer. */
+    down?: boolean;
     approved?: string[];
     language?: 'en' | 'it';
     status?: string;
@@ -124,7 +126,10 @@ function setup(
     },
     notify: (message) => notes.push(message),
     timeZone: () => 'UTC',
-    branchPrs: async () => options.prs ?? [],
+    branchPrs: async () => {
+      if (options.down) throw new Error('gh did not answer');
+      return options.prs ?? [];
+    },
     cancelCard: async (id) => store.decide(id, 'reject', 'queue-supervisor'),
   });
   // A step that is implemented runs only to be checked.
@@ -353,6 +358,58 @@ describe('B-640-T01 a job that ended with its step still open', () => {
     await h.tick(LATER());
     assert.deepEqual(h.starts, [S1, S2, S1]);
   });
+
+  // Review of #3417: the supervisor may not have run during the ten minutes, and a pull request may come late.
+  it('never leaves a step out on the pass that marked it done from its pull request', async () => {
+    const h = setup('Part of it is done.', { steps: [S1, S2], prs: [12] });
+    await h.firstJob();
+    await h.tick(LATER());
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+    h.finish();
+  });
+
+  it('looks for the pull request once more before it leaves a step out, and never leaves one out unasked', async () => {
+    // One step: while another step's job runs, the queue looks at no ended one.
+    const options = { prs: [] as number[], down: false };
+    const h = setup('Part of it is done.', options);
+    await h.firstJob();
+    await h.tick();
+    options.down = true;
+    await h.tick(LATER());
+    assert.equal(h.step().state, 'open', 'gh did not answer: nothing is decided');
+    options.down = false;
+    options.prs.push(12);
+    await h.tick(LATER());
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+  });
+
+  it('links a pull request that comes after the step was left out', async () => {
+    const options = { steps: [S1, S2], prs: [] as number[] };
+    const h = setup('Part of it is done.', options);
+    await h.firstJob();
+    await h.tick(LATER());
+    assert.equal(h.step().state, 'skipped');
+    options.prs.push(12);
+    await h.tick(new Date(Date.now() + 60 * 60_000));
+    assert.deepEqual([h.step().state, h.step().pr], ['done', 12]);
+    h.finish();
+  });
+
+  for (const [language, said] of [
+    ['en', /waits 10 minutes for its pull request.*leaves the step out.*no session is started for it/],
+    ['it', /aspetta 10 minuti la sua pull request.*lascia fuori il passo.*nessuna sessione parte per lui/],
+  ] as const)
+    it(`says only what happens next to such a step, on the River and in the inbox, in ${language}`, async () => {
+      const h = setup('I looked at it.', { language });
+      await h.firstJob();
+      await h.tick();
+      const told = [h.status().wait!, ...h.notes];
+      assert.equal(told.length, 2);
+      for (const words of told) {
+        assert.match(words, said);
+        assert.doesNotMatch(words, /session finishes|sessione di lavoro/);
+      }
+    });
 
   it('keeps an implemented step for its look, however late', async () => {
     const h = setup('I looked at it.', { status: 'implemented' });
