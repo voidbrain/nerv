@@ -391,7 +391,7 @@ export const RECORDS = [
   },
   {
     name: 'step-area',
-    asks: ['e60a2a7e'],
+    asks: ['68635a3c'],
     counted: true,
     find: (here) => {
       const areas = here.parse(here.read('docs/areas.json'))?.areas?.map?.((a) => a.id) ?? [];

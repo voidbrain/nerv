@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "18.11.0",
+  "version": "18.12.3",
   "stacks": [
     "core",
     "angular"
@@ -135,7 +135,7 @@
   "forked": {
     "tools/check-pr-record.mjs": {
       "from": "core/tools/check-pr-record.mjs",
-      "base": "18.11.0",
+      "base": "18.12.3",
       "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json. B-411-T01: its main-module guard is the template's (14.5.2) realpath form, so it runs through a symlinked path. B-370: it refuses an implemented step that names no PR. Merged with 18.4.0: the harness's questions about the target branch, the kind of a rule change and the review of a forked tool are in it too."
     },
     "tools/install-deps.mjs": {
@@ -891,9 +891,9 @@
       ]
     ],
     "uiReconciled": {
-      "version": "18.11.0",
-      "total": 1254,
-      "previous": 1268
+      "version": "18.12.3",
+      "total": 1080,
+      "previous": 1254
     },
     "tokenFiles": [
       "src/dashboard-theme.ts"

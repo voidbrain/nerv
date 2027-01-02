@@ -18,17 +18,33 @@ const NOTE =
 const PLAN = /\b(?:(?:TODO|FIXME|XXX|HACK)\b|(?:[Tt]odo|[Ff]ixme|[Hh]ack)\s*[:(])[\s\S]*/;
 const LATER =
   /^\W*(?:we (?:should|will|must|need to) )?(?:handle|fix|log|report|show|add|implement|improve)\b.*\blater\b[\s\S]*/im;
-// the same of a version that is not there yet: "will be handled in the next version"
-const NEXT =
-  /^.*\b(?:will|(?:is|are) going to|(?:is|are)? ?to) be \w+\b.*\b(?:later|soon|some day|in the future|(?:next|later|future|coming) (?:version|release|milestone|step))\b[\s\S]*/im;
+// the same of a version that is not there yet: "will be handled in the next version", and of any work "later". Only what
+// "will be retried later" says what happens to what was dropped (F-174-T22)
+const NEXT_HEAD = /\b(?:will|(?:is|are) going to|(?:is|are)? ?to) be \w+\b/i;
+const NEXT_TAIL =
+  /\b(?:later|soon|some day|in the future|(?:next|later|future|coming) (?:version|release|milestone|step))\b/i;
+const RETRIED =
+  /\b(?:will|(?:is|are) going to|(?:is|are)? ?to) be retried later\b(?! (?:version|release|milestone|step)\b)/gi;
+
+/** The text without the plan of a next version: from the start of its line to the end. Each line is read once. */
+function withoutNext(text) {
+  let start = 0;
+  for (const line of text.split('\n')) {
+    const rest = line.replace(RETRIED, '');
+    const head = NEXT_HEAD.exec(rest);
+    if (head && NEXT_TAIL.test(rest.slice(head.index + head[0].length))) return text.slice(0, start);
+    start += line.length + 1;
+  }
+  return text;
+}
 
 // what goes wrong, what is not there, or what stays as it was: a comment outside the handler may be about the call alone
 const SPEAKS =
-  /\b(?:not?|nobody|nothing|never|none|cannot|only|without|unless|else|instead|otherwise|still|again|already|gone|lost|late|missing|empty|offline|down|optional|harmless|best effort|kept|retry|retries|tries|time[sd]? ?out|fall(?:s|ing)? ?back|(?:un(?:reachable|available|readable)|fail|error|abort|cancel|stop|stay|keep|drop|ignor|reject|refus|throw|break|crash|default|clos)\w*)\b|n['’]t\b/i;
+  /\b(?:not?|nobody|nothing|never|none|cannot|only|without|unless|else|instead|otherwise|still|again|already|gone|lost|late|missing|empty|offline|down|optional|harmless|best effort|kept|retry|retries|retried later|tries|time[sd]? ?out|fall(?:s|ing)? ?back|(?:un(?:reachable|available|readable)|fail|error|abort|cancel|stop|stay|keep|drop|ignor|reject|refus|throw|break|crash|default|clos)\w*)\b|n['’]t\b/i;
 
 /** Whether comments say what is done with the failure, or why it may be dropped. */
 const givesReason = (comments, outside) => {
-  const said = comments.replace(NOTE, '').replace(PLAN, '').replace(LATER, '').replace(NEXT, '');
+  const said = withoutNext(comments.replace(NOTE, '').replace(PLAN, '').replace(LATER, ''));
   return said.match(/\p{L}{2,}/gu)?.length >= REASON && (!outside || SPEAKS.test(said));
 };
 

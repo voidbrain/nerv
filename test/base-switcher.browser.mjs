@@ -16,7 +16,7 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const port = (server) => /** @type {import('node:net').AddressInfo} */ (server.address()).port;
 const rgb = (/** @type {string} */ hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-const BUTTON = `document.querySelector('[data-testid="base-switcher"]')`;
+const BUTTON = `document.querySelector('[data-testid="base-switcher"] button')`;
 const ITEMS = `[...document.querySelectorAll('nerv-base-switcher [role="menuitem"]')]`;
 
 const WORDS = {

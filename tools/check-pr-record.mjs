@@ -116,11 +116,18 @@ const FIXED = /\b(?:repaired|mended|fixed)\b(?! (?:when|once|if|after|later|by t
 const DENIES = /(?:\b(?:not|never|cannot|nothing|none|will|be|to|until|before|when|once)|n't)(?: \w+)?\s*$/i;
 const CHANGES =
   /\bchanges? (?:\w+ )?(?:asked|requested|needed|required|wanted)\b|\b(?:asks?|asked|requests?|requested) (?:for )?changes\b|\brejected\b/i;
+// words round what the line says (F-174-T26): a phrase before it, and a nit or a typo that a record carries on; a
+// finding or a remark that is left may be what blocks, so it stays in the line
+const PHRASE = /^[\W_]*to be (?:exact|fair|honest|precise|clear|sure)\b[\s,:]*/i;
+const CARRIED =
+  /(?<!\b(?:blocking|blocker|must-fix|major|serious) )\b(?:nits?|typos?) (?:(?:is|are) )?(?:to|will) be done in [BF]-\d+(?:-T\d+)?\b/gi;
 /** Does this text name a review that was made, or say why it has none? */
 const reviewed = (text) =>
-  [...text.matchAll(REVIEW)].some(([, none, line]) => {
-    if (line.startsWith('<')) return false; // the template, as it came
+  [...text.matchAll(REVIEW)].some(([, none, whole]) => {
+    if (whole.startsWith('<')) return false; // the template, as it came
     if (none) return true;
+    const line = whole.replace(PHRASE, '').replace(CARRIED, '');
+    if (!/\S \S/.test(line)) return false;
     if (BEGINS_OPEN.test(line) || NOT_READY.test(line)) return false;
     const parts = line.split(/[.;,:()]/).map((part) => part.trim());
     const says = (what) =>
@@ -185,7 +192,11 @@ export function pullProblems({ pull, stamp, changed, said, reconciles, finishesB
   if (finishesB || !changed.every((c) => RECORDS_ONLY.test(c.path))) {
     const none = NO_REPAIR.test(text.replace(/<!--[\s\S]*?(?:-->|$)/g, ''));
     if (none && finishesB)
-      problems.push('It finishes a B- step, which is a repair: answer the eight lines, not "No repair:".');
+      problems.push(
+        readRepairLines(`${text}\n${known ?? ''}`).problems.length
+          ? 'It finishes a B- step, which is a repair: answer the eight lines, not "No repair:".'
+          : 'It has the eight lines, but it also says "No repair:" elsewhere (its description, a commit message or a record it changes): take it out, and it passes.',
+      );
     else if (!none) {
       const { problems: missing } = readRepairLines(`${text}\n${known ?? ''}`);
       if (missing.length)
@@ -230,10 +241,23 @@ function finishedBugs(git, from, to, notes) {
     }
   };
   const changed = git('diff', '--name-only', '--no-renames', from, to, '--', 'docs/work/tasks/B-*.json') ?? '';
+  // a step that leaves docs/work/tasks ends like one that closes, unless it came back under another number
+  const newTitles = (
+    git('diff', '--name-only', '--no-renames', '--diff-filter=A', from, to, '--', 'docs/work/tasks/B-*.json') ?? ''
+  )
+    .split('\n')
+    .filter(Boolean)
+    .map((path) => step(to, path).title)
+    .filter(Boolean);
+  const after = (was, path) => {
+    const is = step(to, path);
+    return is.status || !was.status ? is : newTitles.includes(was.title) ? was : { ...was, status: 'closed' };
+  };
   return changed
     .split('\n')
     .filter(Boolean)
-    .map((path) => [step(from, path), step(to, path), path])
+    .map((path) => [step(from, path), path])
+    .map(([was, path]) => [was, after(was, path), path])
     .filter(([was, is]) => was.status !== is.status && FINISHED.includes(is.status))
     .map(([was, is, path]) => {
       const lists = ['acceptance', 'evidence', 'history'].flatMap((k) => (Array.isArray(is[k]) ? is[k] : []));
@@ -249,18 +273,31 @@ function finishedBugs(git, from, to, notes) {
     });
 }
 
-/** The commits of a branch that do not look like those of a train (merge-when-green.mjs, buildTrain): a train merges its
- * members, each by its number, and what the base gained, and changes nothing itself but records. It goes by the shape of
- * the commits, and does not prove who made them. */
+/** The commits of a branch that are not those of a train (merge-when-green.mjs, buildTrain): a train merges its members,
+ * each at the head of its pull request, and what the base gained, and changes nothing itself but records. So each merge
+ * holds what git makes of its two parents, and a member is what GitHub has under its number. Whether a member was
+ * reviewed is asked on its own pull request. */
 function notOfTrain(git, from, to) {
   const commits = (git('log', '--first-parent', '--format=%H %P%x09%s', `${from}..${to}`) ?? '').split('\n');
+  const onlyRecords = (a, b) => {
+    const paths = git('diff', '--name-only', '--no-renames', a, b);
+    return paths !== null && paths.split('\n').every((path) => !path || RECORDS_ONLY.test(path));
+  };
   return commits.filter(Boolean).flatMap((line) => {
     const [hashes, subject] = line.split(/\t(.*)/s);
-    const [hash, first, second] = hashes.split(' ');
-    const ofMain = () => git('merge-base', '--is-ancestor', second, from) !== null;
-    if (second) return /^Merge PR #\d+ \(merge train\)$/.test(subject) || ofMain() ? [] : [subject];
-    const paths = (git('diff', '--name-only', '--no-renames', first, hash) ?? '').split('\n').filter(Boolean);
-    return paths.every((path) => RECORDS_ONLY.test(path)) ? [] : [subject];
+    const [hash, first, second, third] = hashes.split(' ');
+    if (!second) return onlyRecords(first, hash) ? [] : [subject];
+    const pr = /^Merge PR #(\d+) \(merge train\)$/.exec(subject)?.[1];
+    const ref = `refs/pull/${pr}/head`;
+    const heads = pr ? git('ls-remote', 'origin', ref) : '';
+    // git also lists a branch whose name ends like this one
+    const member = heads?.split('\n').some((l) => l === `${second}\t${ref}`);
+    const known = git('merge-base', '--is-ancestor', second, from) !== null || member;
+    // with a conflict git still prints the tree, and ends with 1
+    const made = git.any('merge-tree', '--write-tree', '--no-messages', first, second)?.split('\n')[0];
+    if (!third && known && made && onlyRecords(made, hash)) return [];
+    const unasked = [!known && heads === null && 'origin did not answer', !made && 'git merge-tree did not answer'];
+    return [[subject, ...unasked.filter(Boolean)].join(': ')];
   });
 }
 
@@ -270,6 +307,8 @@ function change(root, base, head, ref) {
     const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
     return r.status === 0 ? r.stdout : null;
   };
+  git.any = (...args) =>
+    spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).stdout || null;
   // CI checks out a merge of the pull request with main as it is now, which may be past the base of the event: only what
   // the pull request itself brings counts, never what others merged meanwhile
   const [tip, own] = (git('rev-parse', 'HEAD^1', 'HEAD^2') ?? '').trim().split('\n');

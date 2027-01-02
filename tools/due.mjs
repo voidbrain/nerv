@@ -54,21 +54,13 @@ const LATE = 12; // hours: GitHub started the daily runs of our projects 7 to 8 
  *  is late after its own rhythm, not after a day. */
 export function lastAsked(workflow, now) {
   if (/^\s+push:/m.test(workflow)) return null; // every push starts it too: it keeps its day
-  const limit = now.getTime() - LATE * 3_600_000;
-  const times = [...workflow.matchAll(/^\s*-\s*cron:\s*(['"]?)([^'"#\n]+)\1/gm)].flatMap(([, , line]) => {
-    const [minute, hour, date, month, day, ...more] = line.trim().split(/\s+/);
-    if (!day || more.length) return [];
-    const [minutes, hours, dates, months, days] = [
-      field(minute, 0, 59),
-      field(hour, 0, 23),
-      field(date, 1, 31),
-      field(month, 1, 12, NAMES),
-      field(day, 0, 7, DAYS),
-    ];
-    if (![minutes, hours, dates, months, days].every(Boolean)) return [];
-    if (days.has(7)) days.add(0);
-    // both a day of the month and one of the week: either will do
-    const either = !date.startsWith('*') && !day.startsWith('*');
+  const schedules = schedulesOf(workflow);
+  if (schedules.some((s) => !s.fields)) return null; // one that cannot be read: the file counts as not read
+  const times = schedules.flatMap(({ fields, zone }) => {
+    const { minutes, hours, dates, months, days, either } = fields;
+    // a time zone: look at the wall clock there, as if it were UTC, then shift the answer back
+    const shift = offset(zone, now);
+    const limit = now.getTime() + shift - LATE * 3_600_000;
     for (let back = 0; back < 1500; back++) {
       const at = new Date(limit - back * 86_400_000);
       const [inMonth, inWeek] = [dates.has(at.getUTCDate()), days.has(at.getUTCDay())];
@@ -76,19 +68,92 @@ export function lastAsked(workflow, now) {
       const found = [...hours]
         .flatMap((h) => [...minutes].map((m) => at.setUTCHours(h, m, 0, 0)))
         .filter((time) => time <= limit);
-      if (found.length) return [Math.max(...found)];
+      if (found.length) return [Math.max(...found) - shift];
     }
     return [];
   });
   return times.length ? new Date(Math.max(...times)) : null;
 }
 
+/** Whether a workflow has a schedule that this cannot read: then it is judged by the last day, and says so. */
+export const unreadSchedule = (workflow) => schedulesOf(workflow).some((s) => !s.fields);
+
+/** The `cron` entries of a workflow: each with its fields and the `timezone` beside it, if any; `fields` is null for one
+ * that is not read: a line that is no cron, an entry written in one line, a time zone that nobody knows. */
+function schedulesOf(workflow) {
+  const all = workflow.split(/\r?\n/).filter((l) => l.trim() && !/^\s*#/.test(l));
+  // what a job says is no schedule: its block goes on to the next line that begins at the edge
+  const jobs = all.findIndex((l) => /^jobs\s*:/.test(l));
+  const after = all.findIndex((l, i) => i > jobs && /^\S/.test(l));
+  const lines = jobs < 0 ? all : [...all.slice(0, jobs), ...(after < 0 ? [] : all.slice(after))];
+  const key = (name) => new RegExp(`^\\s*(?:-\\s*)?(['"]?)${name}\\1\\s*:\\s*(.*)$`);
+  const value = (text) => /^(['"])(.*?)\1/.exec(text.trim())?.[2] ?? text.replace(/\s#.*$/, '').trim();
+  const begins = (l) => /^\s*-/.test(l);
+  return lines.flatMap((line, at) => {
+    if (!/\bcron['"]?\s*:/.test(line)) return [];
+    const found = key('cron').exec(line);
+    if (!found) return [{ fields: null, zone: '' }];
+    const from = lines.findLastIndex((l, i) => i <= at && begins(l));
+    const next = lines.findIndex((l, i) => i > at && (begins(l) || /^\S/.test(l)));
+    const beside = lines.slice(Math.max(from, 0), next < 0 ? undefined : next);
+    const zone = value(beside.map((l) => key('timezone').exec(l)?.[2]).find(Boolean) ?? '');
+    return [{ fields: offset(zone, new Date()) === null ? null : fieldsOf(value(found[2])), zone }];
+  });
+}
+
+/** The fields of a cron line, or null when it is none. */
+function fieldsOf(line) {
+  const [minute, hour, date, month, day, ...more] = line.trim().split(/\s+/);
+  if (!day || more.length) return null;
+  const [minutes, hours, dates, months, days] = [
+    field(minute, 0, 59),
+    field(hour, 0, 23),
+    field(date, 1, 31),
+    field(month, 1, 12, NAMES),
+    field(day, 0, 7, DAYS),
+  ];
+  if (![minutes, hours, dates, months, days].every(Boolean)) return null;
+  if (days.has(7)) days.add(0);
+  // both a day of the month and one of the week: either will do
+  return { minutes, hours, dates, months, days, either: !date.startsWith('*') && !day.startsWith('*') };
+}
+
+/** Milliseconds that the wall clock of an IANA time zone is ahead of UTC at this moment; null for a name it does not know. */
+function offset(zone, at) {
+  if (!zone) return 0;
+  try {
+    const name = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'longOffset' })
+      .formatToParts(at)
+      .find((p) => p.type === 'timeZoneName')?.value;
+    const [, sign, h, m = '0'] = /GMT([+-])(\d+)(?::(\d+))?/.exec(name) ?? [];
+    return sign ? (sign === '-' ? -1 : 1) * (Number(h) * 60 + Number(m)) * 60_000 : 0;
+  } catch {
+    return null; // no such zone: the schedule counts as not read
+  }
+}
+
 /** Since when a workflow's run on main is missed, in words, or '' when its last one is recent enough: since its schedule
  *  asked for one, or in the last day for one without a schedule. */
-export function noRunSince(file, last, now = new Date(process.env.FRESHNESS_TODAY ?? Date.now())) {
+function noRunSince(file, last, now = new Date(process.env.FRESHNESS_TODAY ?? Date.now())) {
   const asked = existsSync(file) ? lastAsked(readFileSync(file, 'utf8'), now) : null;
   if (last && new Date(last) >= (asked ?? now - 86_400_000)) return '';
   return asked ? `since ${asked.toISOString().slice(0, 16)}Z` : 'in the last day';
+}
+
+/** What to say of a workflow's runs on main, whose last one is from `last`: its schedule cannot be read, or one is missed. */
+export function scheduleFindings(workflow, branch, last) {
+  const file = `.github/workflows/${workflow}`;
+  const found = [];
+  if (existsSync(file) && unreadSchedule(readFileSync(file, 'utf8')))
+    found.push(
+      `${workflow} has a schedule that cannot be read here (five cron fields, a time zone beside it are read): it is judged by the last day, not by its schedule.`,
+    );
+  const missed = noRunSince(file, last);
+  if (missed)
+    found.push(
+      `${workflow} has no run on ${branch} ${missed} (last: ${last ?? 'none'}): check its trigger and its runs (gh run list --workflow ${workflow}).`,
+    );
+  return found;
 }
 
 /** Whether GitHub runs this for a pull request or a push. The clock alone turns none of them red: what is overdue fails

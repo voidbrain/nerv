@@ -60,7 +60,7 @@ test('F-163-T03: the serving base is updated only after the confirmation', { tim
       await page('Page.navigate', { url: origin + '/full#code=' + login.code });
       await until(`!!${APPLY}`, 30000);
       assert.equal(await evaluate(`${APPLY}.textContent.trim()`), 'Update this base');
-      await until(`!!document.querySelector('[data-testid="base-switcher"]')`, 15000);
+      await until(`!!document.querySelector('[data-testid="base-switcher"] button')`, 15000);
 
       await evaluate(`${APPLY}.focus(), ${APPLY}.click()`);
       await until(`!!${DIALOG}`, 10000);
@@ -76,7 +76,7 @@ test('F-163-T03: the serving base is updated only after the confirmation', { tim
       await until(`!${DIALOG}`, 10000);
       assert.deepEqual(handed, [], 'neither the tap nor Cancel starts the update');
 
-      await evaluate(`document.querySelector('[data-testid="base-switcher"]').click()`);
+      await evaluate(`document.querySelector('[data-testid="base-switcher"] button').click()`);
       await until(`document.querySelectorAll('nerv-base-switcher [role="menuitem"]').length === 2`, 10000);
       assert.doesNotMatch(await evaluate(`document.querySelector('nerv-base-switcher').textContent`), /update/i);
       assert.equal(await evaluate(`document.querySelectorAll('[data-testid="hl-apply"]').length`), 1);
