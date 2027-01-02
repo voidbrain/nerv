@@ -66,6 +66,15 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
             last = now;
           }
         };
+        /** So many cards come to be left, and no press takes one more in the next 1.5 seconds. */
+        const stays = async (/** @type {number} */ left, /** @type {string} */ what) => {
+          const end = performance.now() + 5000;
+          for (let since = 0; !since || performance.now() - since < 1500; await pause(50)) {
+            const now = await waiting();
+            if (now === left) since ||= performance.now();
+            else assert.ok(!since && performance.now() < end, `${what}: ${now} cards are left, not ${left}`);
+          }
+        };
         /** Three cards on the page, whatever is left of the ones before. */
         const three = async () => {
           for (const a of await store.approvals(20))
@@ -178,8 +187,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         await click(await spot(approve));
         await pause(300);
         await click(await spot(approve));
-        await pause(1500);
-        assert.equal(await waiting(), 2, 'a slow refresh');
+        await stays(2, 'a slow refresh');
         await evaluate(`window.late = 0`);
 
         // The keys: a card takes two presses; quick ones, or a held key, never reach the next card.
@@ -192,8 +200,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
             await key(k);
             await pause(200);
           }
-          await pause(1500);
-          assert.equal(await waiting(), keys ? 2 : 3, `${k} four times`);
+          await stays(keys ? 2 : 3, `${k} four times`);
         }
         await three();
         await key('a');
@@ -227,8 +234,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         const later = await card('later');
         await until(`!!document.querySelector('${cards}[data-card="${later}"]')`, 20000);
         await click(await spot(approve));
-        await pause(1500);
-        assert.equal(await waiting(), 1, 'a card that has just come');
+        await stays(1, 'a card that has just come');
         await click(await spot(approve));
         for (let n = 0; n < 100 && (await waiting()); n++) await pause(50);
         assert.equal(await waiting(), 0, 'the same card, a moment later');
@@ -243,8 +249,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
           20000,
         );
         await click(await spot(approve));
-        await pause(1500);
-        assert.equal(await waiting(), 2, 'a press as the buttons come back after a slow answer');
+        await stays(2, 'a press as the buttons come back after a slow answer');
         await evaluate(`window.slowAnswer = 0`);
 
         // Something above the cards goes, and they all move up. The page may scroll itself back at once, so the press goes
@@ -260,8 +265,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
           return { x, y, up: before - a.offsetTop, under: b.contains(document.elementFromPoint(x, y)) }; })()`);
         assert.ok(moved.up >= 200 && moved.under, `the card moved and its button is under the pointer: ${JSON.stringify(moved)}`);
         await click({ x: moved.x, y: moved.y });
-        await pause(1500);
-        assert.equal(await waiting(), 3, 'a card that has just moved up under the pointer');
+        await stays(3, 'a card that has just moved up under the pointer');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

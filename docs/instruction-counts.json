@@ -149,7 +149,7 @@
     "test/files-window.browser.mjs": 3,
     "test/files.test.ts": 1,
     "test/fixtures/delivery-fakes.ts": 1,
-    "test/fixtures/double-press.mjs": 12,
+    "test/fixtures/double-press.mjs": 11,
     "test/fixtures/home.mjs": 1,
     "test/fixtures/job-changes.mjs": 1,
     "test/fixtures/shared-build.mjs": 1,
