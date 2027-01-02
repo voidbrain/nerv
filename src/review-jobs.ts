@@ -23,7 +23,7 @@ import {
 } from './pr-reviews.ts';
 import { REVIEWS_AT_ONCE } from './at-work.ts';
 import { waitsForOwner } from './owner-answer.ts';
-import { JOB_BRANCH, MISFIT } from './pr-roles.ts';
+import { JOB_BRANCH, MISFIT, waitsForJob } from './pr-roles.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import {
   buildersOf,
@@ -70,6 +70,8 @@ export interface ReviewJobsDeps {
   repos(): readonly { id: string; localPath: string }[];
   /** The models of NERV's own runs of a job. */
   ranOn(jobId: string): (string | null)[];
+  /** F-239-T11: the jobs that hold a place in the project; a draft that waits for one stays a draft. */
+  running?(repo: string): readonly string[];
   read(
     repoPath: string,
     task: ReviewTask,
@@ -266,7 +268,7 @@ export class ReviewJobs {
     if (this.stopped) return;
     if (kind === 'none') {
       // Nobody reads records alone: the draft of a job that changed no more is ready as it is.
-      const ready = pr.draft && JOB_BRANCH.test(pr.branch) && !pr.body.includes(MISFIT);
+      const ready = pr.draft && JOB_BRANCH.test(pr.branch) && !this.stays(pr);
       if (!ready || (await waitsForOwner(this.deps.gh, pr, await this.reads.filesOf(pr)))) return;
       // A job opens its draft as one: somebody who made it a draft again holds it.
       const events = `repos/voidbrain/${pr.repo}/issues/${pr.pr}/events?per_page=100`;
@@ -289,6 +291,11 @@ export class ReviewJobs {
     if (row.state === 'waiting' && before && job && !pr.draft && kind !== 'quick') {
       await this.mark(pr, true);
     }
+  }
+
+  /** What a job's pull request says of itself keeps it a draft, approved or not. */
+  private stays(pr: ReviewPr): boolean {
+    return pr.body.includes(MISFIT) || waitsForJob(pr.body, () => this.deps.running!(pr.repo));
   }
 
   private async mark(pr: ReviewPr, draft: boolean): Promise<void> {
@@ -334,7 +341,7 @@ export class ReviewJobs {
     const wanted = owner !== null || (!approved && row.class !== 'quick');
     // Ready on an approval of its newest commit, a draft again when changes are asked. A PR that is not a job's is its
     // author's to mark. One whose step's record does not fit stays a draft until it does, or a repair takes its place.
-    const misfit = newest && JOB_BRANCH.test(pr.branch) && pr.body.includes(MISFIT);
+    const misfit = newest && JOB_BRANCH.test(pr.branch) && this.stays(pr);
     if (newest && JOB_BRANCH.test(pr.branch) && !misfit && pr.draft !== wanted) await this.mark(pr, wanted);
     // Until its text is corrected each look asks again.
     if (!this.stopped && !owner && !(misfit && approved)) reviews.mark(row.id, 'shown', this.now());

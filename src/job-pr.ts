@@ -15,7 +15,7 @@ import { redactOutput } from './coding-job-output.ts';
 import type { CodingJobDeps } from './coding-job-runner.ts';
 import type { JobsOnPrs } from './job-on-pr.ts';
 import { MAX_ARGS_BYTES } from './ledger.ts';
-import { MISFIT } from './pr-roles.ts';
+import { MISFIT, WAITS_FOR_JOB } from './pr-roles.ts';
 
 /** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
 export interface CodingPrProposal {
@@ -150,9 +150,32 @@ function safe(text: string, stepId: string | undefined): string {
 
 /** F-239-T11: what `JobNeighbours.strays` reads of an ended job. */
 export interface Strays {
-  files: string[];
-  heldBy: { on: string; file: string } | null;
+  /** Beyond those its step names; null when that could not be read. */
+  files: readonly string[] | null;
+  /** The running jobs its pull request waits for, each with the file; null: it, or that job's files, were not read. */
+  heldBy: readonly { job: string; on: string; file: string | null }[];
 }
+
+/** A name on one line: no character that breaks, hides or turns text. */
+const oneLine = (text: string) => text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').slice(0, 200);
+
+/** F-239-T11: the line on the files no step named; null with nothing to say. */
+function straysLine(files: Strays['files'], stepId: string | undefined): string | null {
+  if (!files) return 'The files changed could not be held against those the step names.';
+  if (!files.length) return null;
+  const more = files.length > 10 ? `, and ${files.length - 10} more` : '';
+  return safe(
+    `Files changed that the step does not name: ${files.slice(0, 10).map(oneLine).join(', ')}${more}.`,
+    stepId,
+  );
+}
+
+/** F-239-T11: a job it waits for, by the end of its ID, which `waitsForJob` reads. */
+const waitLine = (h: Strays['heldBy'][number], stepId: string | undefined): string =>
+  safe(
+    `job ${h.job.slice(-8)} (${h.on}), ${h.file === null ? 'whose files could not be compared' : `which names ${oneLine(h.file)}`}`,
+    stepId,
+  );
 
 /** The bytes a text takes inside a card's JSON. */
 const bytes = (text: string) => Buffer.byteLength(JSON.stringify(text)) - 2;
@@ -189,7 +212,9 @@ export function prBody(p: {
   actedBy: string;
   misfits: readonly string[];
   /** F-239-T11: files the job changed that its step does not name. */
-  strays?: readonly string[];
+  strays?: Strays['files'];
+  /** F-239-T11: the running jobs it waits for. */
+  waits?: Strays['heldBy'];
   max: number;
 }): string {
   const report = safe(p.report.trim(), p.stepId);
@@ -198,6 +223,7 @@ export function prBody(p: {
     ...(/\b(tests?|checks?|typecheck|lint)\b/i.test(report) ? [] : ['Tests run']),
     ...(/\b(not|left|remains?|skipped|untested|nothing)\b|n['’]t\b/i.test(report) ? [] : ['Not done or not tried']),
   ].map((part) => `- ${part}: not reported by the job.`);
+  const strays = p.strays === undefined ? null : straysLine(p.strays, p.stepId);
   const own = [
     p.actedBy,
     // F-192-T04: src/owner-answer.ts reads this line, and nothing lands while it stands.
@@ -205,12 +231,9 @@ export function prBody(p: {
       ? ["Waits for the owner: his answer to the questions in the job's report."]
       : []),
     ...(p.misfits.length ? [`${MISFIT}\n\n${p.misfits.map((m) => `- ${m}`).join('\n')}`] : []),
+    ...(p.waits?.length ? [`${WAITS_FOR_JOB}\n\n${p.waits.map((h) => `- ${waitLine(h, p.stepId)}`).join('\n')}`] : []),
     ...(missing.length ? [missing.join('\n')] : []),
-    ...(p.strays?.length
-      ? [
-          `Files changed that the step does not name: ${p.strays.slice(0, 10).join(', ')}${p.strays.length > 10 ? `, and ${p.strays.length - 10} more` : ''}.`,
-        ]
-      : []),
+    ...(strays ? [strays] : []),
     ...(p.stat ? [`**Files changed**\n\n\`\`\`\n${cut(p.stat, MAX_STAT_BYTES)}\n\`\`\``] : []),
   ].join('\n\n');
   const heading = "\n\n**The job's report**, in its own words\n\n";
@@ -285,7 +308,9 @@ export async function stepFit(
 export async function proposeJobPr(
   job: Omit<Parameters<typeof prCard>[0], 'branch' | 'strays'> & {
     /** F-239-T11: reads the files the job changed without naming them (src/job-neighbours.ts). */
-    neighbours?: { strays: (repo: string, jobId: string, step: string | undefined) => Promise<Strays> };
+    neighbours?: {
+      strays: (repo: string, jobId: string, step: string | undefined, prBranch?: string) => Promise<Strays>;
+    };
   },
   line: CodingJobLine,
   deps: Pick<CodingJobDeps, 'proposePr' | 'notify'> & { onPrs?: JobsOnPrs },
@@ -298,18 +323,15 @@ export async function proposeJobPr(
     // F-191-T27: a job for an open PR adds to that PR; the PR's own commits are none of the job's.
     const onPr = await deps.onPrs?.card(repo, jobId, res.worktreePath, signal);
     if (onPr === undefined && deps.onPrs) return false;
-    const strays = await neighbours?.strays(repo.id, jobId, card.stepId).catch((e: unknown) => {
-      console.error(`The files of ${jobId} were not held against its step: ${gitFailure(e, signal).slice(0, 200)}`);
-      return undefined;
-    });
-    await deps.proposePr(
-      {
-        jobId,
-        args: onPr ?? (await prCard({ ...card, repo, jobId, res, signal, branch, ...(strays ? { strays } : {}) })),
-        line,
-      },
-      signal,
-    );
+    const strays = await neighbours?.strays(repo.id, jobId, card.stepId, onPr?.prBranch);
+    // The PR is open already, so no draft can hold what is added to it: its card waits instead.
+    if (onPr && strays?.heldBy.length)
+      throw new Error(`it waits for ${strays.heldBy.map((h) => waitLine(h, card.stepId)).join('; ')} to end`);
+    const more = onPr && strays ? straysLine(strays.files, card.stepId) : null;
+    const args = onPr
+      ? { ...onPr, ...(more ? { diffSummary: `${onPr.diffSummary}\n\n${more}` } : {}) }
+      : await prCard({ ...card, repo, jobId, res, signal, branch, ...(strays ? { strays } : {}) });
+    await deps.proposePr({ jobId, args, line }, signal);
   } catch (e) {
     deps.notify(
       ...settledLine(line, 'failed', {
@@ -335,21 +357,16 @@ export async function prCard(p: {
 }) {
   const { repo, jobId, stepId, res, branch, actedBy } = p;
   const fit = stepId ? await stepFit(repo, res.branch, stepId, p.signal) : { misfits: [] };
-  const { heldBy } = p.strays ?? {};
-  // A file another running job names: the PR stays a draft, which lands nothing, until that job is done.
-  const misfits = [
-    ...(p.judged ? fit.misfits : []),
-    ...(heldBy
-      ? [`waits for ${heldBy.on} to end, which names ${heldBy.file}, a file this job changed without naming`]
-      : []),
-  ];
+  const misfits = p.judged ? fit.misfits : [];
+  // F-239-T11: a file another running job names: the PR stays a draft, which lands nothing, until that job ended.
+  const waits = p.strays?.heldBy ?? [];
   const args = {
     worktreePath: res.worktreePath,
     branch: res.branch,
     baseBranch: repo.defaultBranch,
     title: prTitle(stepId, fit.title, jobId),
     body: '',
-    ...(misfits.length ? { draft: true as const } : {}),
+    ...(misfits.length || waits.length ? { draft: true as const } : {}),
     diffSummary: cut(branch.stat, 2_000) || `${branch.count} commit(s)`,
     head: branch.head,
   };
@@ -361,7 +378,8 @@ export async function prCard(p: {
     stat: branch.stat,
     actedBy,
     misfits,
-    strays: p.strays?.files ?? [],
+    ...(p.strays ? { strays: p.strays.files } : {}),
+    waits,
     max,
   });
   return args;

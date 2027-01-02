@@ -5,7 +5,7 @@
  * (owner, 2026-12-30), but in the harness. The rows have the shape of `gh pr list --json`, so what reads those reads
  * these. Plain TypeScript.
  */
-import { DRAFT, JOB_BRANCH, MISFIT } from './pr-roles.ts';
+import { DRAFT, JOB_BRANCH, MISFIT, WAITS_FOR_JOB } from './pr-roles.ts';
 import { parsePrState } from './pr-state.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { isRecord } from './review-class.ts';
@@ -153,7 +153,10 @@ async function readOne(gh: GhRun, repo: string, number: number, base: string): P
   const row = rowOf(repo, pull, await checksOf(gh, repo, head));
   const why = heldByChecks(repo, row, base);
   if (jobDraft(pull)) {
-    const held = why ?? (text(pull.body).includes(MISFIT) ? 'the record of its step does not fit' : null);
+    const says = text(pull.body);
+    const wrong = says.includes(MISFIT) ? 'the record of its step does not fit' : null;
+    const held =
+      why ?? wrong ?? (says.includes(WAITS_FOR_JOB) ? 'it waits for another job that names its files' : null);
     return { ...known, mine: false, closing: false, why: held && DRAFT + held, draft: true, row };
   }
   if (!SWEEP_BRANCH.test(branch) || ALWAYS_READ.includes(repo))

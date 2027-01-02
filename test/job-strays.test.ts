@@ -230,4 +230,17 @@ test('F-239-T11: the draft is ready once the other job ended; while that cannot 
     true,
     'a hold whose job is not read',
   );
+  assert.equal(
+    waitsForJob(`${body}\n- another\n\nMore.`, () => []),
+    true,
+    'one of its lines is not read',
+  );
+  assert.equal(
+    waitsForJob(`${body}\n\nMore.\n- x`, () => []),
+    false,
+  );
+  assert.equal(
+    waitsForJob('Invented.', () => [OTHER]),
+    false,
+  );
 });

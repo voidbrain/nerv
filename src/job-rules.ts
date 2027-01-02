@@ -80,9 +80,15 @@ export function strayFiles(
   resources: readonly string[],
   addOnlyFiles: readonly string[],
 ): string[] {
-  if (!namesFiles(resources, addOnlyFiles)) return [];
-  return changed.filter((f) => !addOnly(f, addOnlyFiles) && !resources.some((r) => meet(f, r)));
+  return namesFiles(resources, addOnlyFiles) ? beyond(changed, resources, addOnlyFiles) : [];
 }
+
+/** The same whatever the step names: with no file named, all but the add-only ones. */
+export const beyond = (
+  changed: readonly string[],
+  resources: readonly string[],
+  addOnlyFiles: readonly string[],
+): string[] => changed.filter((f) => !addOnly(f, addOnlyFiles) && !resources.some((r) => meet(f, r)));
 
 /** F-239-T11: a stray file that another running job names, so the pull request waits for that job; null for none. */
 export function strayHeldBy(
