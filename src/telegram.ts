@@ -8,6 +8,8 @@ import { builtinPackRegistry } from './packs.ts';
 import { photoFile, readPhoto, type TelegramPicture } from './telegram-photos.ts';
 export { parsePhotoCaption } from './telegram-photos.ts';
 import { formatTelegramChecklist } from './lists.ts';
+import { decisionText, endOfDecision, lateAnswer, NEVER_SENT, PRESS_WORDS, stillApplying } from './late-decision.ts';
+export { decisionText };
 import { ONLINE_MS } from './kaji-link.ts';
 import type { ChannelState } from './channel-state.ts';
 import type { ChatOptions } from './chat-options.ts';
@@ -16,6 +18,7 @@ import type { ChatReply } from './runtime-api.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
+import { broughtText } from './package-brings.ts';
 import { printCardText } from './print-plate.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
@@ -315,7 +318,7 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
       ? `${c.tool}: “${oneLine(c.args.oldText, Infinity)}” → “${oneLine(c.args.text, Infinity)}”`
       : c.tool === 'coding.install_package'
-        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.replaces === undefined ? '' : ` instead of ${String(c.args.replaces)}`}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}`
+        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.replaces === undefined ? '' : ` instead of ${String(c.args.replaces)}`}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}${broughtText(c.args)}`
         : githubCardText(c.tool, c.args, 'en') !== null
           ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
           : `${c.tool} ${shownArgs(c.tool, c.args, c.outside !== undefined)}`;
@@ -371,32 +374,6 @@ export const BUNDLE_WAIT_MS = 3000;
 /** B-436-T08: how long a tap the full process queue refused is tried again, and the pause between tries. */
 const TAP_RETRY_MS = 5000;
 const TAP_RETRY_EVERY_MS = 250;
-/** What the owner reads after a decision, the same for a tap here and one relayed from the main base. */
-export function decisionText(result: {
-  decision: string;
-  result?: unknown;
-  error?: string;
-  already?: boolean;
-  notRun?: true;
-}): string {
-  if (result.notRun && result.error) return result.error;
-  if (result.already) {
-    const word =
-      result.decision === 'approve' ? 'approved' : result.decision === 'reject' ? 'rejected' : result.decision;
-    return `Already answered: ${word}; nothing ran again.`;
-  }
-  return result.decision === 'approve'
-    ? 'error' in result && result.error
-      ? `Approved, but it failed: ${result.error}`
-      : 'result' in result && result.result !== undefined
-        ? `Approved and done: ${JSON.stringify(result.result).slice(0, 500)}`
-        : 'Approved.'
-    : result.decision === 'reject'
-      ? 'Rejected: nothing ran.'
-      : result.decision === 'expired'
-        ? 'Expired before you decided: nothing ran.'
-        : `Not applied: ${'error' in result ? result.error : result.decision}`;
-}
 /** F-036 phase 2. On a base that is not the main one: while the main base is online, this base's bot is quiet and what
     it would send goes to the main base's Aoba instead (cards keep their own approvals). */
 export interface OneChannel {
@@ -776,8 +753,11 @@ export class TelegramChannel {
     morningWaitMs?: number;
     /** B-436-T08: how long a tap the full process queue refused is tried again (tests). */
     tapRetryMs?: number;
+    /** B-651-T02: how often a card whose answer was lost is looked up (tests). */
+    lookEveryMs?: number;
   }) {
     this.tapRetryMs = options.tapRetryMs ?? TAP_RETRY_MS;
+    this.lookEveryMs = options.lookEveryMs;
     this.morningWaitMs = options.morningWaitMs ?? MORNING_WAIT_MS;
     this.pushFallbackMs = options.pushFallbackMs ?? PUSH_FALLBACK_MS;
     this.one = options.oneChannel;
@@ -810,6 +790,7 @@ export class TelegramChannel {
   private readonly pushFallbackMs: number;
   private readonly morningWaitMs: number;
   private readonly tapRetryMs: number;
+  private readonly lookEveryMs: number | undefined;
   private authorized(): boolean {
     try {
       return !this.authority || this.authority();
@@ -988,25 +969,44 @@ export class TelegramChannel {
         }
         return;
       }
+      const language = this.store.language?.() === 'it' ? 'it' : 'en';
+      const w = PRESS_WORDS[language];
+      const follow = { language, stop: this.stopping.signal, lookEveryMs: this.lookEveryMs } as const;
       const far = /^k:([A-Z0-9-]{1,16}):([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
       if (far && this.remote) {
+        const { remote } = this;
         let applied = true;
-        const outcome = await this.remote
-          .decide(far[1]!, far[3]!, far[2] === 'a' ? 'approve' : 'reject')
-          .catch((e: unknown) => {
+        let toasted = false;
+        const open = async () => {
+          if (!remote.pendingApprovalIds) throw new Error('No card status there.');
+          return (await remote.pendingApprovalIds(far[1]!, [far[3]!])).includes(far[3]!);
+        };
+        const outcome = await Promise.resolve()
+          .then(() => remote.decide(far[1]!, far[3]!, far[2] === 'a' ? 'approve' : 'reject'))
+          .catch(async (e: unknown) => {
             applied = false;
+            const { status, cause } = (e ?? {}) as { status?: unknown; cause?: { code?: string } };
             const why = e instanceof Error ? e.message : 'error';
-            // F-249-T05: a base that answered no was reached: its own reason.
-            return typeof (e as { status?: unknown } | undefined)?.status === 'number'
-              ? `Not applied: ${far[1]} answered: ${why}`
-              : `Not applied: ${far[1]} could not be reached (${why}). Try again when it is online.`;
+            // F-249-T05: a base that answered no was reached: its own reason. A bare "refused" is any failure there.
+            if (typeof status === 'number' && why !== 'refused') return w.answered(far[1]!, why);
+            if (cause?.code && NEVER_SENT.includes(cause.code)) return w.unreachable(far[1]!);
+            // B-651-T02: it may have arrived, so the card is looked up there.
+            toasted = true;
+            await answerLate(this.api, q.id, own(w.applyingShort));
+            await this.sendLocal(own(`🛰 ${far[1]} · ${w.applying}`));
+            const end = await endOfDecision(e, open, { ...follow, inOrder: false });
+            applied = end.decision === 'decided';
+            return decisionText(end, language);
           });
-        await answerLate(this.api, q.id, own(outcome.slice(0, 180)));
+        if (this.stopping.signal.aborted) return;
+        if (!toasted) await answerLate(this.api, q.id, own(outcome.slice(0, 180)));
         const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
           (row) => !row.some((b) => b.callback_data.endsWith(':' + far[3])),
         );
-        if (q.message && applied) await this.markup(q.message.message_id, rest).catch(() => {});
         await this.sendLocal(own(`🛰 ${far[1]} · ${outcome}`));
+        if (stillApplying(outcome))
+          applied = (await endOfDecision(null, open, { ...follow, inOrder: false })).decision === 'decided';
+        if (q.message && applied) await this.markup(q.message.message_id, rest).catch(() => {});
         return;
       }
       const tap = await choiceTap(q, this.store);
@@ -1024,10 +1024,8 @@ export class TelegramChannel {
       const decision = match[1] === 'a' ? 'approve' : 'reject';
       // F-124-T02: an approval answered before this tap (in the app or by an earlier tap) is reported as already
       // answered, not as a new decision; decide stays idempotent, so a race here only changes the wording.
-      const wasPending = await Promise.resolve()
-        .then(() => this.store.pendingApprovalIds([match[2]!]))
-        .then((ids) => ids.includes(match[2]!))
-        .catch(() => true);
+      const open = async () => (await this.store.pendingApprovalIds([match[2]!])).includes(match[2]!);
+      const wasPending = await open().catch(() => true);
       // B-436-T08: a tap the full queue refused (-32004: nothing was sent) is tried again for a few seconds; a
       // timeout (-32001) may have been applied, so it and any other error are never tried again.
       const giveUp = Date.now() + this.tapRetryMs;
@@ -1039,23 +1037,32 @@ export class TelegramChannel {
             await new Promise((done) => setTimeout(done, TAP_RETRY_EVERY_MS));
             return decideOnce();
           });
-      const decided = await decideOnce().catch((e: unknown) => ({
-        decision: 'error',
-        error: e instanceof Error ? e.message : 'Decision failed.',
-      }));
+      let toasted = false;
+      const decided = await decideOnce().catch(async (e: unknown) => {
+        // B-651-T02: out of time is not "not applied": its end is said when it comes.
+        if (lateAnswer(e)) {
+          toasted = true;
+          await answerLate(this.api, q.id, own(w.applyingShort));
+          await this.sendLocal(own(w.applying));
+        }
+        return endOfDecision(e, open, { ...follow, inOrder: true });
+      });
+      if (this.stopping.signal.aborted && toasted) return;
+      const noAnswer = ['error', 'open', 'unknown'].includes(decided.decision);
       const result = {
         ...decided,
-        already: !wasPending && decided.decision !== 'error' && decided.decision !== 'expired',
+        already: !wasPending && !noAnswer && decided.decision !== 'expired' && decided.decision !== 'decided',
       };
-      const said = result.decision === 'error' ? 'Could not apply it.' : result.already ? 'Already answered.' : '';
-      await answerLate(this.api, q.id, own(said || `Decision: ${result.decision}`));
-      const bare = decisionText(bareDecision(result));
-      const outcome = await asks(this.store, [match[2]!], decisionText(result), bare);
+      const said = noAnswer ? w.notShort : result.already ? w.alreadyShort : '';
+      if (!toasted) await answerLate(this.api, q.id, own(said || `Decision: ${result.decision}`));
+      // Why nothing was decided is NERV's own words; what an action gave back is not.
+      const bare = decisionText(noAnswer ? result : bareDecision(result), language);
+      const outcome = await asks(this.store, [match[2]!], decisionText(result, language), bare);
       // Only the decided card's row goes: in a bundle the other facts keep their buttons.
       const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
         (row) => !row.some((b) => b.callback_data.endsWith(':' + match[2])),
       );
-      if (q.message && result.decision !== 'error') await this.markup(q.message.message_id, rest).catch(() => {});
+      if (q.message && !noAnswer) await this.markup(q.message.message_id, rest).catch(() => {});
       await this.sendLocal(outcome);
       return;
     }

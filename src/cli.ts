@@ -1,5 +1,6 @@
 #!/usr/bin/env -S node --use-system-ca
 import { openUrl, type OpenPage } from './open-browser.ts';
+import { finderOf } from './finder.ts';
 import { heldReports, tellStartedAgain } from './updater-killed.ts';
 import { guardCommand } from './service-startup.ts';
 import { finishedNow } from './finished-folders.ts';
@@ -75,8 +76,7 @@ import { join, resolve } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { appsApi } from './apps-api.ts';
 import { IdleWatch } from './apps-idle.ts';
-import { AppRunner } from './apps-launchd.ts';
-import { appsPlace } from './apps.ts';
+import { macApps } from './apps-register.ts';
 import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -86,7 +86,6 @@ import type { ActionDetail, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
 import { makeServer } from './server.ts';
 import {
-  claudeJobLimitUsd,
   dataHome,
   databasePath,
   initialize,
@@ -102,6 +101,7 @@ import {
   type Base,
   setUpdatePolicy,
 } from './config.ts';
+import { claudeJobLimitUsd } from './queue-limits.ts';
 
 import { TelegramApi, TelegramChannel, telegramBase } from './telegram.ts';
 import {
@@ -143,7 +143,6 @@ import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
 import { ownerRecords } from './owner-records.ts';
-import { confirmAtMac } from './owner-confirm.ts';
 import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
@@ -825,14 +824,14 @@ try {
         setInterval(rotate, 3_600_000).unref();
         // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
         void runtime.warmModel('service start');
-        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers,
-        // and F-137-T03: what is past its limit goes.
+        // F-062-T02/T03/T06, F-137-T03: each night a snapshot, its copies, and what is past its limit goes.
         startNightlyStore({
           home,
           path: () => databasePath(home),
           settings: live,
           kaji: () => kaji,
           notice: (message, options) => runtime.notice(message, options),
+          running: async () => (await runtime.codingRuns({ limit: 1 })).of?.running,
         });
         runtime.startInstrumentality(() => {
           const c = live();
@@ -860,7 +859,7 @@ try {
           (message) => void runtime.notice(message, { level: 'urgent' }).catch(() => {}),
         );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
-        const apps = new AppRunner(appsPlace(home));
+        const { apps, confirm, register } = macApps(home, config.language);
         try {
           // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
           // (no macOS sandbox) every terminal is refused with that reason.
@@ -900,8 +899,7 @@ try {
                 hasClaude: () => hasProgram('claude'),
               }),
             sshHosts: () => runtime.sshHosts().list(),
-            // F-174-T73: only macOS has the dialog; elsewhere no terminal opens without the guard.
-            ...(process.platform === 'darwin' && { confirm: confirmAtMac(config.language) }),
+            ...(confirm && { confirm }),
             // F-174-T72: on the owner's Mac a launchd job of its own, so the terminals go on without this service.
             startHost: startLaunchdHost({ home, sourceRoot: runningCheckout(), node: lastingNode(process.execPath) }),
             lasting: usesHostJob(home),
@@ -917,6 +915,7 @@ try {
               apps,
               process.platform,
               config.panel && nativeAuth ? () => nativeAuth.panelPages() : undefined,
+              register,
             ),
             webRoot,
             ...config,
@@ -930,6 +929,7 @@ try {
             sshConfig: join(homedir(), '.ssh', 'config'), // F-174-T24: only read, when the owner adds a host
             indexClones: join(homedir(), '.coordinator-index', 'clones'), // F-256-T14: only read
             files: fileRoots,
+            finder: finderOf(process.platform),
             fileSaves: { record: records.file },
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
             databases: { roots: () => ({ ...fileRoots(), data: home, installs }), record: records.database },
@@ -1269,6 +1269,13 @@ try {
               sortie: (sortieId) => runtime.sortie(sortieId),
               events: (sortieId, after, limit) => runtime.events(sortieId, after, limit),
               kept: (ids) => runtime.keptHere(ids),
+              late: {
+                open: async (id) => (await runtime.pendingApprovalIds([id])).includes(id),
+                tell: async (text) =>
+                  (await kaji?.relay({ text, cards: [], urgent: true })) ||
+                  runtime.notice(text, { level: 'important' }),
+                language: () => runtime.language(),
+              },
             }),
             onPendingApprovals: (ids) => runtime.pendingApprovalIds(ids),
             // Dispatch, on the main base: a request asked on another base, with its own conversation per base and channel.
@@ -1469,7 +1476,7 @@ try {
             ? createAgentRunner(agent, {
                 timeoutMs: 30 * 60_000,
                 dataDir: home,
-                maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
+                maxBudgetUsd: claudeJobLimitUsd(readConfig(home)),
                 ...(model !== undefined ? { model } : {}),
               })
             : noRunner('No live coding-agent runner bound in CLI (use --agent).'),

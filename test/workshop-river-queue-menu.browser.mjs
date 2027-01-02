@@ -1,7 +1,6 @@
 // @ts-check
 // F-181-T39: each River queue head has its ⋯ (the approved mock, docs/design/river-v2/mock2-1440.png), a 🧱 Bricks
-// bx-menu at the button: a queue running now offers Stack or Unstack (what a band's Stack does) and Ask Misato (what
-// the Run block's link does); a queue set for later offers Remove, which takes its run out of the saved runs, so its
+// bx-menu at the button: a queue running now offers Ask Misato (what the Run block's link does); a queue set for later offers Remove, which takes its run out of the saved runs, so its
 // dashed head and its Run block row go. On the mock suite's live-shaped fixture (test/fixtures/river-mock.mjs).
 // F-185-T24 (expectations changed on purpose, the menu grew): a queue + Queue added offers Change model… (a 🧱 Bricks
 // bx-dialog with its runner's models), a queue running now Pause or Resume, the last queue still running Stop, and a
@@ -9,6 +8,7 @@
 // 2026-12-16 "1800 lowers"): Pause, Resume and Stop set the queue's one stored control (/api/queues/controls); a stopped
 // queue keeps its head, offering Resume, and the forecast counts one queue fewer.
 // F-185-T44 (changed on purpose, the menu grew): Change length… beside Change model….
+// F-185-T78 (changed on purpose, the menu grew): Change projects… after Change length….
 // F-185-T43 (changed on purpose, the menu grew): Remove takes a queue with nothing running off the River; the Run block
 // names it with Bring back.
 // F-221-T04 (changed on purpose): every running queue offers Stop, and Stop asks once first.
@@ -27,21 +27,38 @@ const CLOCK = pinClock();
 const WORDS = {
   en: {
     more: 'Actions for Q-01',
-    running: ['Unstack', 'Change agent…', 'Change model…', 'Change length…', 'Pause', 'Stop', 'Remove', 'Ask Misato'],
-    folded: ['Stack', 'Change agent…', 'Change model…', 'Change length…', 'Pause', 'Stop', 'Remove', 'Ask Misato'],
-    last: ['Unstack', 'Change agent…', 'Change model…', 'Change length…', 'Pause', 'Stop', 'Remove', 'Ask Misato'],
-    lastPaused: [
-      'Unstack',
+    running: [
       'Change agent…',
       'Change model…',
       'Change length…',
+      'Change projects…',
+      'Pause',
+      'Stop',
+      'Remove',
+      'Ask Misato',
+    ],
+    last: [
+      'Change agent…',
+      'Change model…',
+      'Change length…',
+      'Change projects…',
+      'Pause',
+      'Stop',
+      'Remove',
+      'Ask Misato',
+    ],
+    lastPaused: [
+      'Change agent…',
+      'Change model…',
+      'Change length…',
+      'Change projects…',
       'Resume',
       'Stop',
       'Remove',
       'Ask Misato',
     ],
-    stopped: ['Stack', 'Change agent…', 'Change model…', 'Change length…', 'Resume', 'Remove', 'Ask Misato'],
-    later: ['Change agent…', 'Change model…', 'Change length…', 'Remove'],
+    stopped: ['Change agent…', 'Change model…', 'Change length…', 'Change projects…', 'Resume', 'Remove', 'Ask Misato'],
+    later: ['Change agent…', 'Change model…', 'Change length…', 'Change projects…', 'Remove'],
     laterRow: /^Start 1 agent at /,
     back: 'Bring back Q-01',
     wrongLength: /The length is a number of steps from 1 to 1000/,
@@ -51,55 +68,45 @@ const WORDS = {
   it: {
     more: 'Azioni per Q-01',
     running: [
-      'Non impilare',
       'Cambia agente…',
       'Cambia modello…',
       'Cambia durata…',
-      'Metti in pausa',
-      'Ferma',
-      'Rimuovi',
-      'Chiedi a Misato',
-    ],
-    folded: [
-      'Impila',
-      'Cambia agente…',
-      'Cambia modello…',
-      'Cambia durata…',
+      'Cambia progetti…',
       'Metti in pausa',
       'Ferma',
       'Rimuovi',
       'Chiedi a Misato',
     ],
     last: [
-      'Non impilare',
       'Cambia agente…',
       'Cambia modello…',
       'Cambia durata…',
+      'Cambia progetti…',
       'Metti in pausa',
       'Ferma',
       'Rimuovi',
       'Chiedi a Misato',
     ],
     lastPaused: [
-      'Non impilare',
       'Cambia agente…',
       'Cambia modello…',
       'Cambia durata…',
+      'Cambia progetti…',
       'Riprendi',
       'Ferma',
       'Rimuovi',
       'Chiedi a Misato',
     ],
     stopped: [
-      'Impila',
       'Cambia agente…',
       'Cambia modello…',
       'Cambia durata…',
+      'Cambia progetti…',
       'Riprendi',
       'Rimuovi',
       'Chiedi a Misato',
     ],
-    later: ['Cambia agente…', 'Cambia modello…', 'Cambia durata…', 'Rimuovi'],
+    later: ['Cambia agente…', 'Cambia modello…', 'Cambia durata…', 'Cambia progetti…', 'Rimuovi'],
     laterRow: /^Avvia 1 agente alle /,
     back: 'Riporta Q-01',
     wrongLength: /La durata è/,
@@ -172,7 +179,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(items), w.later);
         await shut();
 
-        // A queue running now, stacked as cards: Unstack folds every batch of it to its ticks.
+        // A queue running now. How its batches are drawn is no action on the queue (owner 2026-12-31).
         await stackAll({ evaluate, until });
         await evaluate(`${more(0)}.click()`);
         await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
@@ -182,20 +189,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
           { violations: [], undecided: [] },
         );
-        await evaluate(choose(w.running[0]));
-        await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
-        assert.equal(
-          await evaluate(
-            `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle').getAttribute('aria-pressed')`,
-          ),
-          'false',
-        );
-        // Folded, the same menu offers Stack again.
-        await evaluate(`${more(0)}.click()`);
-        await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
-        assert.deepEqual(await evaluate(items), w.folded);
         // Ask Misato opens the Workshop's chat, as the Run block's link does.
-        await evaluate(choose(w.folded[7]));
+        await evaluate(choose(w.running[7]));
         await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
         await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 
@@ -228,7 +223,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await menuOnceSaved(1, w.last), w.last);
         // Change model… opens a dialog with the runner's models; saved, the Run block names the new model.
-        await evaluate(choose(w.last[2]));
+        await evaluate(choose(w.last[1]));
         await until(`!!document.querySelector('[data-testid="rv-model-select"] select')`, 5000);
         assert.deepEqual(
           await evaluate(
@@ -257,7 +252,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // F-185-T33: Change agent… opens a dialog with the runner and its models; saved to Codex, the Run block names
         // the new runner and the queue keeps its place (the agent change joins the river menu and the saved settings).
         assert.deepEqual(await menuOf(1), w.last);
-        await evaluate(choose(w.last[1]));
+        await evaluate(choose(w.last[0]));
         await until(`!!document.querySelector('[data-testid="rv-agent-select"] select')`, 5000);
         assert.deepEqual(
           await evaluate(
@@ -301,7 +296,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const field = (/** @type {string} */ id, /** @type {string} */ value) =>
           `(() => { const i = document.querySelector('[data-testid="${id}"] :is(input, select)'); i.value = '${value}'; for (const e of ['input', 'change']) i.dispatchEvent(new Event(e, { bubbles: true })); })()`;
         assert.deepEqual(await menuOf(1), w.last);
-        await evaluate(choose(w.last[3]));
+        await evaluate(choose(w.last[2]));
         await until(`document.querySelector('[data-testid="qf-steps"] input')?.value === '6'`, 5000);
         // F-185-T31: what the number means and what is left of it, beside the Save.
         assert.equal(
@@ -334,7 +329,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // The queue set for later: Remove takes its run out; its dashed head and its Run block row go.
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head[data-later]').length`), 1);
         assert.deepEqual(await menuOf(2), w.later);
-        await evaluate(choose(w.later[3]));
+        await evaluate(choose(w.later[4]));
         await until(`${river}.querySelectorAll('.bx-rv-head[data-later]').length === 0`, 5000);
         const rows = await evaluate(
           `[...document.querySelectorAll('[data-testid="rv-run-row"] summary')].map((s) => s.textContent.trim())`,

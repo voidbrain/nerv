@@ -26,6 +26,7 @@ Owner, the same day: "considering all the procedures, checks, logic, code, scope
 - **Misato brings the owner only what is his**: money, taste, risk. A finding with an outcome is not asked again.
 - **The eight roles named that day need no new model**: plain code, a reviewer that exists, or a job with the right to search. Hobo that day is the reason for a reviewer of the look: every check was green and the page was wrong.
 - **Each role says how far it reaches, and what it does with what belongs to no project.** Owner, 2026-12-30: an idea before it has a repository is in no project. A role that is one per project does not see it, so somebody else must, or the gap is a step.
+- **What stays outside every project is said, with why or with who looks.** Once a day the project keeper holds the owner's repositories and the settings of no project against the list (F-256-T24). A repository is a finding until it is on the list, archived, or left out with a reason; a setting is one until a role that somebody carries out looks at it. The names can be private, so the answer stays in NERV's own `config.json`: `"outsideProjects": { "repositories": { "name": "the reason" }, "settings": { "name as the finding says it": { "who": "owner", "when": "monthly" } } }`. `who` is an ID of `src/keeper-roles.ts`, `when` one of its rhythms. Forks, and what nobody pushed to for 180 days, are not named.
 - **Every role is enforced by default.** Owner, 2026-12-30: "btw i would always enforce by default". Work is refused without it where that can be, else a miss becomes a finding with its date. A history that nobody reads enforces nothing. The code works this out from the table; one that nothing enforces needs an open step.
 - **Who judges a rule is a role.** A name in the answers of the rules that no role has is refused.
 
@@ -39,7 +40,7 @@ Owner, 2026-12-30: "do we still have holes in the architecture? It's 2 days I as
 | A queue names a wrong cause | Dispatcher | **Hole** | F-185-T52 |
 | Built steps wait for days to be confirmed and hold others | none | **Hole**: 24 steps held 45 waits | F-240-T05, F-240-T06, F-185-T55 |
 | Many small pull requests, each with its own round of checks; four notes fill the limit of drafts | Lander | **Hole** | project-harness:F-173-T45, F-185-T54 |
-| An agent shows or saves a document outside NERV | Harness | **Hole**, built and not on yet | project-harness:F-173-T44 |
+| An agent shows or saves a document outside NERV | Harness | **Hole**, built and not on yet; what stands outside already is found every night (`src/stray-documents.ts`) and asked of the owner once | project-harness:F-173-T44, F-256-T82 |
 | A plan changes outside the live index | Planner | **Hole** | F-256-T46, T83, T84, T85, T47 |
 | A step was overtaken by a newer one | Planner | **Hole** | F-256-T45, F-256-T94 |
 | A builder's title lands on the owner's list | Planner | **Hole** | F-256-T48 |

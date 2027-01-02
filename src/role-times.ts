@@ -13,6 +13,7 @@ import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
 import { researchState } from './research-state.ts';
 import type { RolePurpose } from './role-purpose.ts';
+import { readRoleRuns, type RoleRun } from './role-runs.ts';
 import { DUTIES, KEEPERS_SCHEDULE, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
 
 /** `off`: the owner has it switched off. `partly`: it did not read all it should. `stuck`: it started and has no end. `late`: it did not start in its time. */
@@ -41,6 +42,8 @@ export interface RoleTimes {
   purposes?: Record<string, RolePurpose>;
   /** With them: the owner has not confirmed their limits. */
   purposeLimits?: 'proposed';
+  /** F-256-T44: the last runs of each role that leaves runs, newest first (src/role-runs.ts). */
+  runs?: Record<string, RoleRun[]>;
   /** The places for coding jobs and reviews, and how many each takes now. */
   places?: PlacesView;
 }
@@ -244,6 +247,28 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits 
     return { ...NONE, at, result, read: rows.length - unread, unread, found, since, ...failed };
   };
 
+  /** F-256-T24: the look at the solution itself, as old as its older half; a finding counts from its first day. */
+  const solution = (): LastDone => {
+    if (!has('solution_looks')) return NONE;
+    const rows = db.prepare('SELECT at, unread FROM solution_looks ORDER BY at').all() as {
+      at: string;
+      unread: string | null;
+    }[];
+    const at = rows[0]?.at;
+    if (!at) return NONE;
+    const { found, first } = db
+      .prepare('SELECT count(*) AS found, min(since) AS first FROM solution_unowned')
+      .get() as {
+      found: number;
+      first: string | null;
+    };
+    if (old(at, SOLUTION_LATE_HOURS * HOUR))
+      return { ...NONE, at, found, result: 'late', since: iso(Date.parse(at) + SOLUTION_LATE_HOURS * HOUR) };
+    const why = rows.find((r) => r.unread !== null)?.unread;
+    if (why) return { ...NONE, at, found, result: rows.every((r) => r.unread) ? 'failed' : 'partly', since: at, why };
+    return { ...NONE, at, found, result: found ? 'found' : 'done', since: first ?? at };
+  };
+
   /** NERV's own checks on main: the CI run of the last commit is what shows them. */
   const checks = (within?: number): LastDone => {
     const ci = look('main-ci', OWN_PROJECT, within);
@@ -398,10 +423,24 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit, limits 
   return {
     places: placesView(db, limits, now),
     roles: Object.fromEntries(ROLES.flatMap((r) => (r.seen ? [[r.id, last(r.seen)]] : []))),
-    duties: Object.fromEntries(DUTIES.flatMap((d) => (d.look ? [[d.id, look(d.id, null)]] : []))),
+    duties: Object.fromEntries(
+      DUTIES.flatMap((d) => (d.look ? [[d.id, d.look === 'daily' ? solution() : look(d.id, null)]] : [])),
+    ),
+    // F-256-T44: the last runs of a role that leaves runs, with what each concluded.
+    runs: Object.fromEntries(
+      ROLES.flatMap((r) => {
+        const evidence = r.seen?.evidence;
+        const record = evidence && 'record' in evidence ? evidence.record : undefined;
+        return record === 'coding-runs' || record === 'pr-reviews' || record === 'eva-jobs'
+          ? [[r.id, readRoleRuns(db, record)]]
+          : [];
+      }),
+    ),
   };
 }
 
+/** It looks once a day; a Mac that slept through the night gets half a day more. */
+const SOLUTION_LATE_HOURS = 36;
 const LATE_PLAN_HOURS = 3;
 /** The round that gives the outcomes comes right after the look. */
 const OUTCOME_LATE_MS = 2 * HOUR;

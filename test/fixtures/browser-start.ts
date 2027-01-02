@@ -17,7 +17,7 @@ interface Started {
 /**
  * Starts Chrome with a new profile folder and waits for its door. B-631-T03: one that does not open it in time (a busy
  * runner) is ended, with its folder, and one more is started; nothing else is tried again. `before`: arguments ahead of
- * Chrome's own, for a stand-in. The first wait is short: a browser group in CI has 150 s for all its files.
+ * Chrome's own, for a stand-in. The first wait is short: a browser group in CI has 200 s for all its files.
  */
 export async function startBrowser(
   program: string,

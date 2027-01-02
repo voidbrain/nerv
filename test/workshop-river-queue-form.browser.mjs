@@ -120,6 +120,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       `[...${q(`.rv-tools [data-testid="${id}"] select`)}.options].map((o) => o.textContent.trim())`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
+        // F-185-T78: the form has one field more; the window holds the whole of it, so axe can read every line.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1300,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();

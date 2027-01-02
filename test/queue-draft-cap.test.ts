@@ -79,6 +79,11 @@ test('F-185-T41: each wait says which cap holds, in the queue text and the page 
     rvPrWait: 'ready {repo} {n} {limit}',
     rvPrWaitUnknown: 'unknown {repo} {why}',
     rvPrWaitDrafts: 'drafts {repo} {n} {limit}',
+    rvPrOver: '',
+    rvPrOverAll: '',
+    rvPrWaitAll: '',
+    rvPrOverUnknown: '',
+    rvPrOverDrafts: '',
   };
   assert.equal(
     prWaitText({ repo: 'a', open: 5, limit: 20, drafts: 10, draftCap: 10 }, 'Alpha', words),

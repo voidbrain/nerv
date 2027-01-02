@@ -23,12 +23,8 @@
     "F-007-T04"
   ],
   "resources": [
-    "src/**",
-    "web/**",
-    "native/**",
-    "test/**",
-    "evals/**",
-    "docs/**",
+    "docs/acceptance/f007-t05-voice-corpus-procedure.md",
+    "docs/work/records/F-007.md",
     "generated:backlog-views"
   ],
   "history": [

@@ -3,6 +3,7 @@ import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLev
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
 import { bindQueueChange } from './queue-ask.ts';
+import { claudeJobLimitUsd } from './queue-limits.ts';
 import { DEFAULT_QUEUE_RUNNER, queueCap, queueName } from './queue-runs.ts';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
@@ -82,9 +83,10 @@ import {
 import type { WorkerLease } from './worker-jobs.ts';
 import { keepsSharedConfigIn } from './shared-git-config.ts';
 import { GitSettings } from './git-settings.ts';
-import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { checkSyncThreshold, writeSyncThreshold } from './sync-threshold.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
+import { codingPilots } from './coding-pilots.ts';
 import {
   approveStartBatch,
   onGrantRunner,
@@ -107,6 +109,7 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { KeeperStore } from './keeper.ts';
+import { stepPage } from './not-landed.ts';
 import { Lander } from './lander.ts';
 import { LandingService } from './landing-service.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
@@ -421,7 +424,7 @@ export class Store {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
         // B-614: a job that goes on after its usage limit has what its runs left of its limit.
-        const maxBudgetUsd = claudeJobLimitUsd(readConfig(home).apiCredit) - spentUsd;
+        const maxBudgetUsd = claudeJobLimitUsd(readConfig(home)) - spentUsd;
         if ((resume || spentUsd) && maxBudgetUsd < MIN_LEFT_USD)
           throw new NotResumedError('its spending limit is used up');
         const goesOn = resume ? { resume } : {};
@@ -472,7 +475,7 @@ export class Store {
       onEnded: (end) => this.laneJobEnded(end),
       notify: (message, actor, notice, level) => this.addCodingJobNotice(message, actor, notice, level),
       sessionLimits: this.sessionLimits,
-      jobLimitUsd: () => claudeJobLimitUsd(readConfig(home).apiCredit),
+      jobLimitUsd: () => claudeJobLimitUsd(readConfig(home)),
       holdResume: () => this.holdResume(),
       // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
       contextWindow: (agent, model, signal) => {
@@ -524,6 +527,7 @@ export class Store {
     notice?: CodingJobNotice,
     level: NoticeLevel | undefined = notice && codingNoticeLevel(notice),
   ): void {
+    if (notice?.usedUsd !== undefined) level = codingNoticeLevel(notice); // B-582: no card hides what a job used
     transaction(this.db, () => {
       const id = randomUUID();
       this.db
@@ -913,6 +917,7 @@ export class Store {
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
       handBack: (jobId, target) => this.landing.sendBack(target, jobId),
+      stepPage: (repo, pr) => stepPage(this.db, readConfig(home).phone?.url, repo, pr),
     });
     return this.landerValue;
   }
@@ -1962,6 +1967,8 @@ export class Store {
         ? {
             credentials: credentialAges(this.home),
             credentialFailures: authFailureSummary(join(this.home, AUTH_FAILURES_FILE)),
+            // F-193-T15: the coding pilots, and each entry of config.json that is refused, with its reason.
+            codingPilots: codingPilots(readConfig(this.home).codingPilots),
           }
         : {}),
       ...this.coordinatorDoctor(),
@@ -2259,7 +2266,7 @@ export class Store {
           base: this.baseId(),
           ...(t.runner === 'claude-sdk'
             ? { jobUsd: credit.jobUsd, dayUsd: credit.dayUsd }
-            : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config?.apiCredit) : null, dayUsd: null }),
+            : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config ?? {}) : null, dayUsd: null }),
           ...(t.capUsd !== null || was.capUsd !== null ? { capUsd: t.capUsd } : {}),
         };
         endOwnBatch(queue);
