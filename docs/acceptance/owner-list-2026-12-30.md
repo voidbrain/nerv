@@ -171,14 +171,14 @@ About 35 minutes, on the Mac.
 
 ### Sitting: terminal
 
-About 60 minutes, on the Mac, with your password, a USB stick and the UT2 switched on.
+About 60 minutes, on the Mac, with your password, a USB stick and the home backup drive switched on.
 
 1. **Hobo:** it is installed and running, so start at step 3 of [its page](https://github.com/voidbrain/hobo/blob/main/docs/acceptance/f-037-t02-hobo-service.md). Check the numbers, choose your home, then connect NERV. (hobo:F-037-T02)
 2. **Blueprints:** `nerv apps add blueprints`, type `blueprints`, then press Open in Apps. (blueprints:F-028-T02)
 3. **Two read tools for Misato:** one command and one question each. [Page](owner-sessions-2026-12-23.md#read-tools). (F-159-T08)
 4. **Hobo's share link:** switch on the public address for shared trips only, as you chose on 14 December. The commands are in [the step](https://github.com/voidbrain/hobo/blob/main/docs/work/tasks/F-008-T05.json). (hobo:F-008-T05)
-5. **Backup:** put the copies on the UT2, the key on a USB stick, and restore one copy. [Page](f062-t07-restore-drill.md). (F-062-T07)
-6. **iCloud Drive for FPVBuddy's backup:** switch it on, then paste two lines from [the step](https://github.com/voidbrain/FPVBuddy/blob/main/docs/work/tasks/F-016-T05.json). (fpvbuddy:F-016-T05)
+5. **Backup:** put the copies on the home backup drive, the key on a USB stick, and restore one copy. [Page](f062-t07-restore-drill.md). (F-062-T07)
+6. **FPVBuddy's backup:** decided on 2027-01-01, it goes to the home backup drive, not to iCloud Drive. [The step](https://github.com/voidbrain/FPVBuddy/blob/main/docs/work/tasks/F-016-T05.json) is still written for iCloud Drive: wait until it is rewritten. (fpvbuddy:F-016-T05)
 7. **User account for NERV's jobs:** on hold since 2027-01-01, nothing to do. The reasons are in [the step](../work/tasks/B-099-T03.json). (B-099-T03)
 8. **Test captures without a password:** `brew install --cask wireshark-chmodbpf`, then log out and in. (F-172-T08)
 

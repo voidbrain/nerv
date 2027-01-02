@@ -4,10 +4,21 @@
   "parent": "F-268",
   "title": "The steps of a batch switched to another agent count towards the queue's job limit",
   "goal": "A queue limited to 5 jobs does 5 in all, whichever agent did them",
-  "status": "planned",
+  "status": "implemented",
+  "evidence": [
+    {
+      "date": "2026-12-31",
+      "text": "Branch coding/job-f-268-t14-e6234cbe. The two commits of voidbrain on feat/f-268-t11-own-card-end (7bd4b1e3f tests, b5ab582ae code, 2026-12-24) brought onto main's form of F-268-T11, tests first: src/queue-grants.ts stepsUsed counts also the jobs of a switched batch; src/queue-start.ts refuses a start past the limit on an approved switch card and the card's sentence says the end and the limit hold, en and it; src/queue-supervisor.ts waits on the used-up jobs. test/queue-standing-grant.test.ts did not run in the job's sandbox, where git init is refused. The branch feat/f-268-t11-own-card-end can go."
+    },
+    {
+      "date": "2027-01-02",
+      "text": "Each job's own row says which Save it counts for (queue_jobs.counts_for, src/queue-columns.ts), written when it starts on a switch's card, so the count holds when the batch is proposed again: after a restart, a declined offer or one that ran out. Failing tests first, committed first. Run on a Mac outside the sandbox: test/queue-standing-grant.test.ts, queue-supervisor, queue-grants, b614-queue-limit-resume and queue-start-step, 261 tests, all passed."
+    }
+  ],
   "acceptance": [
     "Tests first, failing (test/queue-standing-grant.test.ts): a batch switched to another agent stops once the queue has started its limit in all, says why and asks nothing; its last job finishes and hands in its work; a start past the limit is refused also on the approved card; a Save counts anew; a later queue on opencode-local is not stopped by it",
     "A step tried on both agents counts once, as a retry does",
+    "The count holds when NERV restarts and when the batch is asked for again on the queue's own agent: no step is started past the limit",
     "The card of the switch says so in one sentence, in English and Italian",
     "2026-12-30 (F-256-T50): built by voidbrain on 2026-12-24 on the local branch feat/f-268-t11-own-card-end (tests 7bd4b1e3f, then b5ab582ae) and never on main, where stepsUsed (src/queue-grants.ts) still counts only the jobs that name the grant. Bring both commits onto main's form of F-268-T11, tests first, naming the author; the branch goes after that"
   ],
@@ -19,6 +30,7 @@
     "src/queue-grants.ts",
     "src/queue-start.ts",
     "src/queue-supervisor.ts",
+    "src/queue-columns.ts",
     "test/queue-standing-grant.test.ts",
     "docs/decisions/queue-setting-approval.md"
   ],
@@ -26,6 +38,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3407,
+      "train": 3468,
+      "commit": "61f6e4787727b78187cfb9c9664dd2e01360cfa8"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -35,12 +56,17 @@
   "effort": {
     "size": "small",
     "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-30: two built commits to bring onto a main that moved. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1
+    "basis": "Estimated 2026-12-30: two built commits to bring onto a main that moved. Not a measurement. Implemented 2026-12-31.",
+    "reviewed": "2027-01-02",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3407,
+      "note": "opened by NERV from coding/f-268-t14-e6234cbe"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

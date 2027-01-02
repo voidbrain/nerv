@@ -2012,7 +2012,7 @@ describe('F-268-T11: a batch with its own card stops at the queue’s end', () =
     assert.deepEqual([h.starts.length, h.cards.length], [1, 1]);
   });
 
-  it('an approved switch goes on past the step limit, as its card says', async () => {
+  it('the card of a switch says that the step limit counts its steps', async () => {
     const h = harness({ queues: 1, runs: [ends('claude', { steps: 1 })] });
     h.queues.freeze(1, [A1, A2]);
     await h.supervisor.tick();
@@ -2020,10 +2020,7 @@ describe('F-268-T11: a batch with its own card stops at the queue’s end', () =
     await h.supervisor.tick();
     h.endJob('job-1', 'failed', 'invented limit', quota);
     await h.supervisor.tick();
-    assert.match(
-      h.cards[1]!.request,
-      /The queue’s end time holds for this batch; its step limit does not count these steps\./,
-    );
+    assert.match(h.cards[1]!.request, /The queue’s end time and its step limit hold for this batch\./);
     h.approve(1);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 2, 'the owner approved this switch');
