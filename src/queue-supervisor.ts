@@ -2188,9 +2188,8 @@ export class QueueSupervisor {
     const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
     const allUnverified = open.every((s) => unverified.has(s.step));
     const w = this.words;
-    // F-185-T50 (replaces B-441-T04's hold): every open step waits on other work (another repository, a failing check,
-    // the owner): they are put aside with their reason and the batch ends, for the next to freeze; a skip is marked,
-    // so each step comes back by itself once its wait is over. Verification waits end the batch just below.
+    // F-185-T50 (replaces B-441-T04's hold): every open step waits on other work (another repository, a check, the
+    // owner): each is put aside with its reason, the batch ends, and the marked skip brings it back. Verification: below.
     const queuedSteps = new Set([...batches.values()].flat());
     if (!(waits.length || allUnverified || open.some((s) => tried.has(s.step)))) {
       const aside = nervHold(candidates, nodes, queuedSteps);
