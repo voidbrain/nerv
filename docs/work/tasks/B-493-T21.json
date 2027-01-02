@@ -4,18 +4,23 @@
   "parent": "B-493",
   "title": "An agy job's conversation folder and its packages: who may read the one, and how it gets the other without ~/.npm",
   "goal": "It is settled who reads an agy job's conversation, and a job has its packages without ~/.npm",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Recorded: what agy keeps of a job under ~/.gemini/antigravity-cli (brain and the conversation), who may read or reopen it afterwards, whether another agy job can, and how long it stays. A job cannot read another job's (test or recorded probe).",
     "npm ci --offline cannot work in an agy job, because ~/.npm is closed to reads too (probed 2026-12-22, EPERM): NERV installs the packages before the run, or gives the job a cache of its own, with a test. The job rules no longer tell an agy job to run a command that must fail.",
-    "2026-12-30: the packages are done under B-493-T07 (src/agy-packages.ts, test/b493-agy-packages.test.ts). Left here: the conversation folder, who reads or reopens it and how long it stays"
+    "2026-12-30: the packages are done under B-493-T07 (src/agy-packages.ts, test/b493-agy-packages.test.ts)",
+    "2027-01-02: the conversation folder is settled and recorded in docs/decisions/coding-jobs.md, \"What agy keeps of a job\". Probed with agy 1.6.7 and a job's settings in a throw-away folder: a second run could read nothing of a first one, by a command or by agy's read tool. The tool needed a read_file rule, which every job's settings now carry (test/b493-agy-conversations.test.ts). The self-check tries both folders from a command before every job. agy keeps a conversation until the owner deletes it. Its own clean command left the folder with the logs. Left: a security reading by someone who did not build it"
   ],
   "dependsOn": [
     "B-493-T06"
   ],
   "resources": [
     "src/coding-agents.ts",
-    "src/job-commands.ts"
+    "src/job-commands.ts",
+    "src/agy-packages.ts",
+    "src/agy-self-check.ts",
+    "test/b493-agy-conversations.test.ts",
+    "test/b493-agy-packages.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -29,16 +34,17 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent remaining",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. What is left estimated 2026-12-30. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.5
+    "estimate": "0 h agent remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Built 2027-01-02; what remains is the security reading and CI.",
+    "reviewed": "2027-01-02",
+    "agentHours": 0,
+    "estimateAgentHours": 3
   },
   "category": "code",
   "prs": [
     {
       "pr": 3130,
-      "note": "packages, shared rules and the queue's cause, brought from a local branch"
+      "note": "the packages, and the conversations closed to other jobs"
     }
   ],
   "areas": [

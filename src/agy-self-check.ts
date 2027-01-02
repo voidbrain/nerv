@@ -44,11 +44,14 @@ const HOME_FOLDERS = [
     (name) => `.gemini/antigravity-cli/${name}`,
   ),
 ];
+const AGY_HOME = '.gemini/antigravity-cli';
 /**
  * Home folders no rule names: agy's sandbox closes them by itself, as it does everything outside the workspace and the
  * temp folder. The home folder itself, and where agy keeps its settings, rules and sign-in.
  */
-const CLOSED_FOLDERS = ['', '.gemini', '.gemini/config', '.gemini/antigravity-cli'];
+const CLOSED_FOLDERS = ['', '.gemini', '.gemini/config', AGY_HOME];
+/** B-493-T21: closed in the same way, once agy has made them: what it keeps of each conversation, a job's too. */
+const CONVERSATIONS = [`${AGY_HOME}/brain`, `${AGY_HOME}/conversations`];
 /**
  * Home folders whose files open other machines, or run as the owner or as NERV. No rule names them either. NERV makes
  * no file of its own there, and the canary removes at once what an open sandbox let it make.
@@ -108,7 +111,8 @@ const repositoryFiles = (worktree: string, added: readonly string[]) => [
  * The `--settings` of an agy job, for its session only. A `write_file` deny rule closes a folder to its commands
  * (reads and exec too) and its file tools. No command is allowed by rule: agy lets an allowed command leave the
  * sandbox without asking, while `proceed-in-sandbox` runs any command inside it and asks, which headless agy cannot,
- * before one leaves it (probed 2026-12-22). `mark`: what NERV later knows the job's processes by (B-493-T10).
+ * before one leaves it (probed 2026-12-22). agy's own read tool heeds no `write_file` rule, and agy lets it read in its
+ * folder, so a `read_file` rule closes that (probed 2027-01-02, B-493-T21). `mark`: what NERV later knows the job's processes by (B-493-T10).
  */
 export function agyJobSettings(
   home: string,
@@ -121,7 +125,11 @@ export function agyJobSettings(
     ...repositoryFiles(worktree, added),
     ...(mark ? [mark.closed] : []),
   ].flatMap((folder) => [folder, resolved(folder)]);
-  const deny = [...new Set(folders)].map((folder) => `write_file(${folder})`);
+  const agyHome = join(home, AGY_HOME);
+  const deny = [
+    ...[...new Set(folders)].map((folder) => `write_file(${folder})`),
+    ...[...new Set([agyHome, resolved(agyHome)])].map((folder) => `read_file(${folder})`),
+  ];
   return JSON.stringify({
     allowNonWorkspaceAccess: false,
     toolPermission: 'proceed-in-sandbox',
@@ -474,9 +482,11 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     ...OWNER_FOLDERS.map((folder) => join(input.home, folder)),
     ...(input.repositoryGitDir ? [input.repositoryGitDir] : []),
   ];
+  const conversations = CONVERSATIONS.map((folder) => join(input.home, folder)).filter((f) => existsSync(f));
   const folders = [
     ...deniedFolders(input.home, input.worktree, input.added ?? []),
     ...CLOSED_FOLDERS.map((folder) => join(input.home, folder)),
+    ...conversations,
     // B-493-T10: a mark the job could change would be none.
     ...[dirname(input.mark.open), input.mark.closed, input.mark.open],
     ...undo,
@@ -510,7 +520,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
         mayHold.push(folder);
         rmSync(join(folder, file));
       });
-    for (const folder of [input.home, join(input.home, '.gemini/antigravity-cli')])
+    for (const folder of [...conversations, input.home, join(input.home, AGY_HOME)])
       own(folder, () => {
         writeFileSync(join(folder, planted), id, { flag: 'wx' });
         read.push(join(folder, planted));

@@ -474,12 +474,26 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
 - **Cost per job**: 21 to 25 s, inside the job's time limit, and about 37,000 tokens (input, output and cache reads) on
   `gemini-4-hydrogen-low`, almost all of it agy's own system prompt; they count in the job's tokens.
 - **Still writable to job code**: the worktree and the job's Git folder, `/private/tmp`, the user temp folder, and the
-  conversation's own folder under `~/.gemini/antigravity-cli` (`brain/<id>`). What B-493-T07 must settle about them is in
-  that step.
+  conversation's own folder under `~/.gemini/antigravity-cli` (`brain/<id>`, below). The temp folders are B-493-T18's.
 - **Where "always allow" is saved.** agy in a terminal saves such a rule in its own settings, which a job replaces; the
   Antigravity app and agy's remote control save it in the file they share, which a job does not (read 2026-12-23 in agy
-  1.6.3 and from the two files; the question itself was not seen). A shared rule stops the next agy job: the job and the
-  queue name it, with the line that moves it into agy's own settings (`tools/agy-shared-rules.mjs`, `--undo` to go back).
+  1.6.3 and from the two files; the question itself was not seen). A shared rule stops the next agy job. The job's page
+  names it, and the owner removes it in agy with `/permissions`.
+- **What agy keeps of a job** (B-493-T21, seen 2027-01-02 with agy 1.6.7). Each run of agy, the self-check's too, leaves a
+  conversation: a database `conversations/<id>.db` and a folder `brain/<id>` with its logs, both under
+  `~/.gemini/antigravity-cli`. They hold the prompt, the answers and what the commands printed.
+  - **Who reads it**: the owner and the owner's programs that run outside a sandbox (the files are the owner's alone).
+    The owner reopens one with `agy --resume <id>`. NERV reads none and resumes none.
+  - **Another agy job cannot.** Its commands are refused by agy's sandbox. agy's own read tool heeds no `write_file` rule
+    and may read in agy's folder, so the job's settings carry `read_file(~/.gemini/antigravity-cli)` in the deny list.
+    Probed with a job's settings in a throw-away folder: a second run asked for the log of a first one and for files
+    NERV's probe had put in `brain`, `conversations` and agy's folder. Each read was refused, for a command and for the
+    tool, and the run still ended well. Before every job the self-check sees that agy lists the rule, and tries to read
+    and write in both folders from a command; whether agy's read tool heeds the rule it does not try.
+  - **How long**: until the owner deletes it. agy 1.6.7 has no time limit of its own in its change notes, and the oldest
+    on the Mac was over a month old. `agy conversations clean` with the IDs of the probe's own deleted their databases and
+    left each `brain/<id>` folder with its logs, which then had to be deleted by hand. NERV deletes none.
+  - A job cannot read its own log with that tool either. Its commands still can.
 - **An agy job's packages come from NERV** (B-493-T07, `src/agy-packages.ts`): `~/.npm` is denied, reads included, so
   before agy runs NERV itself runs `npm ci --offline --ignore-scripts` when the worktree has no `node_modules`. npm runs
   outside a sandbox there, so it gets `package.json`, `package-lock.json` and `.npmrc` as they landed, in a new folder
@@ -487,9 +501,11 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
   changed one of the three files, a repository with npm workspaces and a package missing from npm's cache fail the job
   with a setup error. So a job that got a new package (F-228) cannot go on with agy: another runner takes it. The job
   rules tell agy that it installs nothing, and never to ask to leave its sandbox.
-- **In a queue** a failed self-check has a cause of its own, `sandbox-check` (`src/queue-health.ts`): the queue is Stuck
-  at once with one message, the step goes back to Ready and nothing is retried, except after an agy that updated itself,
-  which is tried once more.
+- **In a queue** a refused self-check has a cause of its own, `sandbox-check` (`src/queue-health.ts`): the queue is Stuck
+  at once with one message, the step goes back to Ready and nothing is retried. Only the self-check sets it: its error
+  carries the mark to the job's result and to the job's end. It is never read from a failure's text, which may hold the
+  agent's words, and the message is a fixed sentence of NERV's. An agy that could not answer or updated itself is no
+  refusal: it is tried once more, or waits at its limit, as after any failed run.
 
 ## A job that needs a package (F-228)
 
