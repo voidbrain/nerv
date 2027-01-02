@@ -45,7 +45,9 @@ describe('F-185-T79 a job without the queue tool', { skip: process.platform === 
   });
 
   it('ends its job also when the words after the line are no note NERV takes', async () => {
-    const r = await run(() => says('NERV-TOO-BIG outcome: owner | matter: money | question: Is src/store.ts right? Or not?'));
+    const r = await run(() =>
+      says('NERV-TOO-BIG outcome: owner | matter: money | question: Is src/store.ts right? Or not?'),
+    );
     assert.notEqual(r.job, 'running');
     assert.deepEqual([r.step.state, r.marks.length], ['skipped', 1]);
     assert.match(r.step.note ?? '', /too big for one job/);
