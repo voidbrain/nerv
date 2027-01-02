@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "The River shows as a draft the steps a queue would do next when its number of jobs is used up",
   "goal": "The River shows as a draft the steps a queue would do next when its number of jobs is used up",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner, 2026-12-30, about the Save that approves the queues again: \"but where do i see them? should be visualied, \"as draft\"?\"",
     "Today the River draws nowhere the steps beyond a queue's number of jobs (B-602, src/batch-river.ts `hidden`), so a queue with none left shows nothing of what a Save would start. They are drawn in their place as planned cards, in the queue's order, with the words \"draft: starts after Save\" in English and Italian; at most the next batch",
@@ -14,7 +14,8 @@
     "Tests failing first, in their own commit: test/batch-river.test.ts (what is drawn) and the River's browser test in both themes, at 390 px and 1440 px",
     "2026-12-31, built: a draft is a card of its own that says \"draft: starts after Save\", beside the plan and never in it (src/river-draft.ts). With jobs left it holds the steps past them; with none left, which #3220 did not draw, the next batch by the rules of the plan. The batch that runs looks as before. The Save line has a button \"Show the draft\" that opens it; the draft's own line says its jobs are used up and that a Save gives new ones. Paused, stopped and endless queues have none. Pictures from the built page, invented steps: docs/design/F-185-T61/river-draft-en-dark-1440.png, river-draft-it-light-1440.png and river-draft-it-light-390.png. Tests: test/river-draft.test.ts, test/river-added-queue.test.ts, test/workshop-river-added-queue.browser.mjs, test/workshop-river-draft.browser.mjs (English and Italian, 1440 and 390 px, dark and light, axe)",
     "2026-12-31, left: the list \"Not in a batch yet\" under the queues still gives the same steps a day, because the forecast does not know that the queue has no job left. No date belongs there before the Save",
-    "2026-12-31, from the second reading of #3236: a step stands in one draft only, also when another queue's later batch would take it, or the card says that it can go to either; \"Show the draft\" goes to its own queue's draft, and is not shown while a what-if hides the drafts; a queue that still has jobs shows no draft that asks for a Save nobody offers; the note on a draft is not cut"
+    "2026-12-31, from the second reading of #3236: a step stands in one draft only, also when another queue's later batch would take it, or the card says that it can go to either; \"Show the draft\" goes to its own queue's draft, and is not shown while a what-if hides the drafts; a queue that still has jobs shows no draft that asks for a Save nobody offers; the note on a draft is not cut",
+    "2026-12-31, mended after a second reading: a drafted step that another queue has in a later batch stays in both, because a Save gives this queue exactly those steps, and its card in the draft says so: \"or goes to Q-01\", \"oppure va a Q-01\". The drafts without a Save line are left out before doubles are removed, so a step two queues hold is never in neither"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,7 +26,9 @@
     "test/batch-river.test.ts",
     "src/river-draft.ts",
     "test/river-draft.test.ts",
-    "test/workshop-river-draft.browser.mjs"
+    "test/workshop-river-draft.browser.mjs",
+    "test/workshop-river-added-queue.browser.mjs",
+    "web/src/river-draft-words.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -48,10 +51,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.25 h left",
+    "estimate": "0 h left",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. Raised 2026-12-31 for the points of the second reading.",
     "reviewed": "2026-12-31",
-    "agentHours": 1.25
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -69,6 +72,14 @@
     {
       "pr": 3236,
       "note": "joined"
+    },
+    {
+      "pr": 3295,
+      "note": "opened by NERV from coding/f-185-t61-1e6bc540"
+    },
+    {
+      "pr": 3398,
+      "note": "recorded"
     }
   ]
 }
