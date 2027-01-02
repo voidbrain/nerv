@@ -80,7 +80,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-    const button = (ref) => `document.querySelector('[data-testid="wg-areas"] button[data-area="${ref}"]')`;
+    const button = (ref) => `document.querySelector('[data-testid="wg-areas"] bx-button[data-area="${ref}"] button')`;
     const shown = `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node-box[data-node-id]')].map((n) => n.dataset.nodeId).sort())`;
     const dimmed = `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node-box.outside')].map((n) => n.dataset.nodeId).sort())`;
     const all = JSON.stringify(steps.map(([id]) => id).sort());
@@ -96,10 +96,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-hide-others"]')`), false, 'no switch');
 
         // Hover dims the other areas' steps; leaving ends it. Focus does what hover does.
-        await evaluate(`${button('alpha:api')}.dispatchEvent(new MouseEvent('mouseenter'))`);
+        await evaluate(`${button('alpha:api')}.closest('bx-button').dispatchEvent(new MouseEvent('mouseenter'))`);
         await until(`${dimmed} === '["alpha:F-002-T01","beta:F-003-T01"]'`, 5000);
         assert.equal(await evaluate(shown), all, 'hover hides nothing');
-        await evaluate(`${button('alpha:api')}.dispatchEvent(new MouseEvent('mouseleave'))`);
+        await evaluate(`${button('alpha:api')}.closest('bx-button').dispatchEvent(new MouseEvent('mouseleave'))`);
         await until(`${dimmed} === '[]'`, 5000);
         await evaluate(`${button('beta:docs')}.focus()`);
         await until(`${dimmed} === '["alpha:F-001-T01","alpha:F-002-T01"]'`, 5000);
@@ -128,6 +128,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(click('alpha:ui'));
         await until(`${shown} === ${JSON.stringify(all)}`, 5000);
 
+        // A plain click on one of two picked areas keeps it alone, and it stays pressed.
+        await evaluate(click('alpha:api'));
+        await evaluate(click('beta:docs', true));
+        await until(`${shown} === '["alpha:F-001-T01","beta:F-003-T01"]'`, 5000);
+        await evaluate(click('alpha:api'));
+        await until(`${shown} === '["alpha:F-001-T01"]'`, 5000);
+        assert.equal(await evaluate(`${button('alpha:api')}.getAttribute('aria-pressed')`), 'true');
+        assert.equal(await evaluate(`${button('beta:docs')}.getAttribute('aria-pressed')`), 'false');
+        await evaluate(click('alpha:api'));
+        await until(`${shown} === ${JSON.stringify(all)}`, 5000);
+
         // An area two projects share is one card with both names and the total; a click picks both parts.
         assert.equal(await evaluate(`${button('beta:both')} === null`), true, 'no second card');
         const shared = await evaluate(`${button('alpha:both')}.textContent.replace(/\\s+/g, ' ')`);
@@ -136,6 +147,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${button('alpha:both')}.getAttribute('aria-pressed') === 'true' && ${shown} === '[]'`, 5000);
         await evaluate(click('alpha:both'));
         await until(`${shown} === ${JSON.stringify(all)}`, 5000);
+
+        // Each area is a 44 px target, its words clear of its edges.
+        assert.deepEqual(
+          await evaluate(
+            `(() => { const s = getComputedStyle(${button('alpha:api')}); return [${button('alpha:api')}.getBoundingClientRect().height >= 44, s.paddingTop]; })()`,
+          ),
+          [true, '6px'],
+        );
 
         // B-239: the phone. The page fits 390 px; the Now strip scrolls inside itself; axe clean.
         await page('Emulation.setDeviceMetricsOverride', {

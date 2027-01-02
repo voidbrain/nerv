@@ -2,7 +2,7 @@ import { repoMark, titleLabel, type RepoName } from '../../src/workshop-cards.ts
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { LiveIndexRunwayView, StepBlock } from '../../src/workshop-runway.ts';
-import { BxDisclosure } from '@voidbrain/bricks/components';
+import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 
@@ -29,7 +29,7 @@ export function blockText(t: Texts, b: StepBlock, name = b.id): string {
  */
 @Component({
   selector: 'nerv-runway-panel',
-  imports: [BxDisclosure],
+  imports: [BxButton, BxDisclosure],
   template: `
     <section class="runway" data-testid="wg-runway" [attr.aria-label]="t().wgRunway">
       <div data-testid="wg-sec-runway">
@@ -62,9 +62,9 @@ export function blockText(t: Texts, b: StepBlock, name = b.id): string {
                   @for (b of w.blocks; track b.kind + b.id) {
                     <li>
                       @if (steps().has(b.id)) {
-                        <button type="button" class="block" data-testid="wg-runway-block" (click)="open.emit(b.id)">
+                        <bx-button size="sm" variant="secondary" data-testid="wg-runway-block" (pressed)="open.emit(b.id)">
                           {{ blockText(b) }}
-                        </button>
+                        </bx-button>
                       } @else {
                         {{ blockText(b) }}
                       }
@@ -156,23 +156,6 @@ export function blockText(t: Texts, b: StepBlock, name = b.id): string {
     .meta {
       color: var(--muted);
       font-size: 0.85rem;
-    }
-    .block {
-      font: inherit;
-      font-size: 0.85rem;
-      text-align: start;
-      color: var(--text);
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 6px;
-      min-block-size: 24px;
-      cursor: pointer;
-      overflow-wrap: anywhere;
-    }
-    .block:hover,
-    .block:focus-visible {
-      border-color: var(--accent);
     }
     .warn {
       color: var(--warn);

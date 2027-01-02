@@ -109,7 +109,7 @@ test(
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the runway');
 
         // A block that is a step opens its panel; a blocked step's panel names its block.
-        await evaluate(`document.querySelector('[data-testid="wg-runway-block"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-runway-block"] button').click()`);
         await until(`/alpha:F-001-T09/.test(${text('[data-testid="wg-detail"]')})`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').click()`);

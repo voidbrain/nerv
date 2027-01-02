@@ -116,7 +116,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             });
             await until(`innerWidth === ${width}`, 10000);
             for (const planner of [false, true]) {
-              const box = q('nerv-timeline [data-testid="tl-planner"]');
+              const box = q('nerv-timeline [data-testid="tl-planner"] input');
               if ((await evaluate(`${box}.checked`)) !== planner) await evaluate(`${box}.click()`);
               for (const view of ['month', 'week']) {
                 await evaluate(`${q(`nerv-timeline [data-cal-view="${view}"]`)}.click()`);
@@ -133,8 +133,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             }
             if (width === 1440) {
               await evaluate(`${q('nerv-timeline [data-cal-view="month"]')}.click()`);
-              if (await evaluate(`${q('nerv-timeline [data-testid="tl-planner"]')}.checked`))
-                await evaluate(`${q('nerv-timeline [data-testid="tl-planner"]')}.click()`);
+              if (await evaluate(`${q('nerv-timeline [data-testid="tl-planner"] input')}.checked`))
+                await evaluate(`${q('nerv-timeline [data-testid="tl-planner"] input')}.click()`);
               assert.ok((await evaluate(MEASURE)).chips > 0, 'the month shows the planned sessions');
             }
           }
