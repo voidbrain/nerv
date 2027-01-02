@@ -51,45 +51,27 @@ test('a bad configuration is bad-config', () => {
   assert.equal(classifyRunFailure('claude', 'setup: claude could not start: EACCES').cause, 'bad-config');
 });
 
-test('B-493-T07: a refused agy sandbox self-check says so, and no agy run follows until the owner acts', () => {
-  const failed = (why: string) =>
-    classifyRunFailure('antigravity', `setup: agy's sandbox self-check failed, so the job did not run: ${why}`);
-  // What the check names can hold the words of another cause: a saved rule, the end of an attempt.
-  for (const why of [
-    'agy has allow rules: command(codex login); it runs them outside its sandbox, for a job as well',
-    'the attempt to signal ended ENOENT, not refused by the sandbox',
-    'agy exit 1: something else',
-  ]) {
-    const f = failed(why);
-    assert.equal(f.cause, 'sandbox-check', why);
-    assert.match(f.en.reason, /sandbox/);
-    assert.match(f.en.fix, /Pause, then Resume/);
-    assert.match(f.it.fix, /Metti in pausa e poi Riprendi/);
-  }
+test('B-493-T07: a refused agy sandbox self-check stops the queue until the owner acts, in words of NERV only', () => {
+  // The words of a failure, which may be the agent's, never say it.
+  for (const runner of ['claude', 'codex', 'antigravity'])
+    assert.equal(
+      classifyRunFailure(
+        runner,
+        "setup: agy's sandbox self-check failed, so the job did not run: agy has saved rules that also apply to a job: " +
+          'command(gh). Move them with: node invented-command.mjs',
+      ).cause,
+      'crash',
+    );
+  const words = describeFailure('sandbox-check', 'antigravity', null);
+  assert.match(words.en.reason, /check of its sandbox/);
+  assert.match(words.en.fix, /\/permissions.*Pause, then Resume/);
+  assert.match(words.it.fix, /\/permissions.*Metti in pausa e poi Riprendi/);
   assert.deepEqual(afterRunFailure({ cause: 'sandbox-check', resetAt: null }, 1, '', NOW), {
     do: 'stuck',
     stepBack: true,
     notify: true,
     logTail: null,
   });
-  // The queue says which rule is in the way and the line that moves it, and any other reason as it is.
-  const shared =
-    'agy has saved rules that also apply to a job: command(gh). Move them with: node ~/x/tools/agy-shared-rules.mjs';
-  const words = describeFailure(
-    'sandbox-check',
-    'antigravity',
-    null,
-    `setup: agy's sandbox self-check failed, so the job did not run: ${shared}`,
-  );
-  assert.match(words.en.reason, /command\(gh\)/);
-  assert.match(words.en.fix, /node ~\/x\/tools\/agy-shared-rules\.mjs.*Pause, then Resume/);
-  assert.match(words.it.reason, /command\(gh\)/);
-  assert.match(words.it.fix, /node ~\/x\/tools\/agy-shared-rules\.mjs.*Metti in pausa e poi Riprendi/);
-  assert.match(failed('agy did not run the canary: no call').en.reason, /agy did not run the canary: no call/);
-  // agy itself could not answer: its own cause. An agy that updated itself is tried once more.
-  assert.equal(failed('agy exit 1: 429 Too Many Requests').cause, 'rate-limit');
-  assert.equal(failed('agy exit 1: not logged in').cause, 'signed-out');
-  assert.equal(failed('agy updated itself from 1.6.2 to 1.6.3 during the check; start the job again').cause, 'crash');
 });
 
 test('a usage limit with its reset is quota and keeps the reset time', () => {
