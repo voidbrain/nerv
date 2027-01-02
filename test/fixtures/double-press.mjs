@@ -42,6 +42,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         await page('Page.addScriptToEvaluateOnNewDocument', {
           source: `{ const send = window.fetch; window.late = 0; window.broken = false;
             window.fetch = async (...a) => { const r = await send(...a);
+              if (String(a[0]?.url ?? a[0]).includes('approvals/')) { if (window.slowAnswer) await new Promise((d) => setTimeout(d, window.slowAnswer)); window.answered = true; }
               if (String(a[0]?.url ?? a[0]).includes('approvals?')) { if (window.late) await new Promise((d) => setTimeout(d, window.late)); if (window.broken) throw new TypeError('invented'); }
               return r; }; }`,
         });
@@ -63,6 +64,29 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
           assert.equal(ids.length, 3);
           await until(
             `(() => { const c = [...document.querySelectorAll('${cards}')]; return c.length === 3 && c.every((e) => ${JSON.stringify(ids)}.includes(e.dataset.card)) && c[0].textContent.includes('Neutral one'); })()`,
+            20000,
+          );
+          await evaluate(`document.querySelector('${cards}').scrollIntoView({ block: 'center' })`);
+          await pause(1000);
+        };
+        /** A new card, by id. */
+        const card = async (/** @type {string} */ title) => {
+          const ids = async () => (await store.approvals(20)).map((a) => /** @type {{ id: string }} */ (a).id);
+          const before = new Set(await ids());
+          store.runAction(store.ledger.openSortie('owner', 'Neutral errand ' + title, 'trusted'), {
+            tool: 'reminders.add',
+            args: { title: 'Neutral ' + title, due: '2099-01-01T08:00:00Z' },
+            stage: 'prototype',
+          });
+          return /** @type {string} */ ((await ids()).find((id) => !before.has(id)));
+        };
+        /** One card on the page, and no other. */
+        const one = async () => {
+          for (const a of await store.approvals(20))
+            store.decide(/** @type {{ id: string }} */ (a).id, 'reject', 'owner');
+          const id = await card('only');
+          await until(
+            `(() => { const c = document.querySelectorAll('${cards}'); return c.length === 1 && c[0].dataset.card === '${id}'; })()`,
             20000,
           );
           await evaluate(`document.querySelector('${cards}').scrollIntoView({ block: 'center' })`);
@@ -165,6 +189,46 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         await click(await spot(reject));
         for (let n = 0; n < 40 && (await waiting()) === left; n++) await pause(50);
         assert.equal(await waiting(), left - 1, 'a card can be decided after a failed refresh');
+        // B-670: a card that has just come, where no card stood, takes no press: a finger still there was meant for
+        // the one that is gone. The same press a moment later does decide it.
+        await one();
+        await click(await spot(approve));
+        await until(`!document.querySelector('${cards}') && !window.deciding`, 15000);
+        await pause(1000);
+        const later = await card('later');
+        await until(`!!document.querySelector('${cards}[data-card="${later}"]')`, 20000);
+        await click(await spot(approve));
+        await pause(1500);
+        assert.equal(await waiting(), 1, 'a card that has just come');
+        await click(await spot(approve));
+        for (let n = 0; n < 100 && (await waiting()); n++) await pause(50);
+        assert.equal(await waiting(), 0, 'the same card, a moment later');
+
+        // The answer is slow: the next card is drawn before it, with its buttons resting. A press as they come back was
+        // not meant for it either.
+        await three();
+        await evaluate(`window.answered = false; window.slowAnswer = 2000`);
+        await click(await spot(approve));
+        await until(
+          `window.answered && !window.deciding && !document.querySelector('${cards} ${approve}').disabled`,
+          20000,
+        );
+        await click(await spot(approve));
+        await pause(1500);
+        assert.equal(await waiting(), 2, 'a press as the buttons come back after a slow answer');
+        await evaluate(`window.slowAnswer = 0`);
+
+        // Something above the cards goes, and the second card's button comes where the first one's was.
+        await three();
+        await evaluate(`{ const [a, b] = document.querySelectorAll('${cards}'), gap = document.createElement('div');
+          gap.id = 'gone-soon'; gap.style.height = b.getBoundingClientRect().top - a.getBoundingClientRect().top + 'px';
+          a.parentElement.insertBefore(gap, a); a.scrollIntoView({ block: 'center' }); }`);
+        await pause(1500);
+        const where = await spot(approve);
+        await evaluate(`document.querySelector('#gone-soon').remove()`);
+        await click(where);
+        await pause(1500);
+        assert.equal(await waiting(), 3, 'a card that has just moved up under the pointer');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
