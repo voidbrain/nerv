@@ -78,6 +78,14 @@ export function startsAfter(node: {
   return { now: false, hours: node.earliestStart, atLeast: node.earliestStartAtLeast };
 }
 
+/** F-170-T23: the hours of unfinished work before a step; null with none, and for a step that no queue starts. */
+export function hoursBefore(
+  node: Parameters<typeof startsAfter>[0] & { worker?: string | null },
+): { hours: number; atLeast: boolean } | null {
+  const s = node.worker === 'session' ? null : startsAfter(node);
+  return !s || s.now || s.hours <= 0 ? null : { hours: s.hours, atLeast: s.atLeast };
+}
+
 /**
  * F-164-T77: how long an open step can wait before it delays the longest chain (work_graph's node.slack), or that it
  * is on the critical path; nothing for a done step or when the index sends no slack.

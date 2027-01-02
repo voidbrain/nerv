@@ -48,6 +48,11 @@ export type InstallOutcome =
       brings?: Brought[] | undefined;
     };
 
+/** The longest one npm run of an install may take. */
+const NPM_MS = 10 * 60_000;
+/** B-666: npm runs twice (the lockfile, then the packages); then the commit and the job's restart. */
+export const INSTALL_LIMIT_MS = 2 * NPM_MS + 5 * 60_000;
+
 export interface InstallInput {
   repoPath: string;
   worktreePath: string;
@@ -403,7 +408,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       run('npm', [...args, '--ignore-scripts', '--registry', registry + '/', '--prefix', dir], {
         cwd: dir,
         env,
-        timeout: input.timeoutMs ?? 10 * 60_000,
+        timeout: input.timeoutMs ?? NPM_MS,
         maxBuffer: 16 * 1024 * 1024,
         ...(input.signal ? { signal: input.signal } : {}),
       });
