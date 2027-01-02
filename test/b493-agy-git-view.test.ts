@@ -187,7 +187,7 @@ describe('B-493-T20: the self-check', { skip }, () => {
     const checked = () =>
       agySelfCheck({
         bin: agy.bin,
-        sandbox: { mayRun: [process.execPath], sandboxExec },
+        sandbox: { ...agy.sandbox, sandboxExec },
         env: { PATH: `${t.bin}${delimiter}${process.env.PATH}`, HOME: home },
         home,
         worktree: t.worktree,
