@@ -523,8 +523,12 @@ export class ReviewJobs {
         model,
       };
       const { since, known } = await this.earlier(row, from);
-      const read = async (again: ReviewTask['since']) => {
-        const task = { ...base, ...(known ? { known } : {}), ...(again ? { from: again.head, since: again } : {}) };
+      const read = async (again: ReviewTask['since'], asked = known) => {
+        const task = {
+          ...base,
+          ...(asked ? { known: asked } : {}),
+          ...(again ? { from: again.head, since: again } : {}),
+        };
         // A second reading is only the difference; a first one of a large change is read in parts, unless its list of
         // files is not whole: then one reader gets the whole diff, or gives no verdict.
         // The files of a second reading are those changed since the first: when it passes its share they are split in halves.
@@ -543,10 +547,11 @@ export class ReviewJobs {
         });
       };
       // A commit that changes nothing since the first reading has no difference to read: the change is planned and read
-      // whole, in parts when it is large.
+      // whole, in parts when it is large, and the reader is told what the first one asked for.
       const v = await read(since)
         .catch((e: unknown) => {
-          if (since && e instanceof NoVerdict && e.message === NOTHING_CHANGED) return read(undefined);
+          if (since && e instanceof NoVerdict && e.message === NOTHING_CHANGED)
+            return read(undefined, [...(known ?? []), ...since.findings.filter((f) => f.blocking)]);
           throw e;
         })
         .catch((e: unknown) => {
