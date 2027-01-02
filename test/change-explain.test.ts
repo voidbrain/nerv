@@ -928,12 +928,9 @@ test('F-216-T18 review: stopped cloud presses count at an estimate toward the mo
     // Three cloud explain presses, each stopped after the request reached the cloud server.
     for (let i = 1; i <= 3; i++) {
       const gotHit = new Promise<void>((done) => arrived.push(done));
-      const started = (await runtime.explainCodingJob(jobId, {
-        head,
-        file: 0,
-        language: 'en',
-        route: 'cloud',
-      })) as { state: string };
+      const started = (await runtime.explainCodingJob(jobId, { head, file: 0, language: 'en', route: 'cloud' })) as {
+        state: string;
+      };
       assert.equal(started.state, 'working');
       if (hits < i) await gotHit;
       const stopped = await runtime.explainCodingJob(jobId, {
