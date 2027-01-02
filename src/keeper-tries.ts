@@ -25,6 +25,8 @@ export const NOT_ITS_FAULT = [
   'cancelled',
   'session-resume',
   'git-settings',
+  /** B-651-T12: NERV could not add the package the job asked for. */
+  'package',
 ];
 
 export class KeeperTries {
@@ -46,9 +48,13 @@ export class KeeperTries {
   /** Why no job starts for it any more; null while one may. */
   spent(o: About, now: Date): string | null {
     const since = new Date(now.getTime() - WITHIN_MS).toISOString();
+    // B-651-T12: tries kept for a job that ended for NERV's own reason count no more.
+    const ours = NOT_ITS_FAULT.map((c) => `'${c}'`).join(',');
     const rows = this.db
       .prepare(
-        'SELECT broke,count(*) AS n FROM keeper_tries WHERE project=? AND kind=? AND subject=? AND at>? GROUP BY broke',
+        `SELECT broke,count(*) AS n FROM keeper_tries WHERE project=? AND kind=? AND subject=? AND at>?
+         AND ref NOT IN (SELECT job_id FROM queue_jobs WHERE cause IN (${ours}))
+         GROUP BY broke`,
       )
       .all(o.project, o.kind, o.subject, since) as { broke: number; n: number }[];
     const count = (broke: number) => rows.find((r) => r.broke === broke)?.n ?? 0;
