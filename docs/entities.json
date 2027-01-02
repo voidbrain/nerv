@@ -475,12 +475,13 @@
     },
     {
       "id": "channel-state",
-      "what": "First-hand Telegram telemetry only. A common word that other files use for other things, so not held here: ChannelState",
+      "what": "First-hand Telegram telemetry only",
       "truth": "Written once, in src/channel-state.ts",
       "module": "src/channel-state.ts",
       "repeats": [],
       "file": "src/channel-state.ts",
       "names": [
+        "ChannelState",
         "HeardChannel"
       ]
     },
@@ -1227,12 +1228,13 @@
     },
     {
       "id": "forecast",
-      "what": "the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B, owner 2026-12-07). A common word that other files use for other things, so not held here: Forecast",
+      "what": "the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B, owner 2026-12-07)",
       "truth": "Written once, in src/forecast.ts",
       "module": "src/forecast.ts",
       "repeats": [],
       "file": "src/forecast.ts",
       "names": [
+        "Forecast",
         "ForecastSettings",
         "Speed"
       ]
@@ -2179,6 +2181,15 @@
       "names": [
         "PantryStore"
       ]
+    },
+    {
+      "id": "approval-end",
+      "what": "how an approval ended: done, failed with the reason, or withdrawn with the reason",
+      "truth": "Written once, in src/approval-end.ts, read from the ledger",
+      "module": "src/approval-end.ts",
+      "repeats": [],
+      "file": "src/approval-end.ts",
+      "names": ["ApprovalEnd"]
     },
     {
       "id": "peer-approval",
@@ -3148,6 +3159,18 @@
       ]
     },
     {
+      "id": "terminal-unguarded",
+      "what": "the yes of the person at this Mac to what their own page asks: a terminal without the guard, or a changed app",
+      "truth": "Written once, in src/terminal-unguarded.ts",
+      "module": "src/terminal-unguarded.ts",
+      "repeats": [],
+      "file": "src/terminal-unguarded.ts",
+      "names": [
+        "AskingPage",
+        "OwnerAtMac"
+      ]
+    },
+    {
       "id": "terminal-channel",
       "what": "authenticated framed Unix socket channel (docs/decisions/terminal-host-job.md)",
       "truth": "Written once, in src/terminal-channel.ts",
@@ -4053,6 +4076,17 @@
       ]
     },
     {
+      "id": "queue-stuck",
+      "what": "Why a queue finds nothing to take, a reason per step",
+      "truth": "Written once, in src/queue-stuck.ts",
+      "module": "src/queue-stuck.ts",
+      "repeats": [],
+      "file": "src/queue-stuck.ts",
+      "names": [
+        "StuckReason"
+      ]
+    },
+    {
       "id": "web/queue-length",
       "what": "A local day and time as epoch milliseconds",
       "truth": "Written once, in web/src/queue-length.ts",
@@ -4061,6 +4095,17 @@
       "file": "web/src/queue-length.ts",
       "names": [
         "QueueLength"
+      ]
+    },
+    {
+      "id": "web/queue-projects",
+      "what": "What a queue takes: the order of every project, the projects chosen, or all that nobody works on",
+      "truth": "Written once, in web/src/queue-projects.ts",
+      "module": "web/src/queue-projects.ts",
+      "repeats": [],
+      "file": "web/src/queue-projects.ts",
+      "names": [
+        "QueueProjects"
       ]
     },
     {

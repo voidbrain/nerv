@@ -3,6 +3,7 @@
  * for what comes of each finding, the planner, the estimator, and their repairs as the coding queues read them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { readConfig } from './config.ts';
 import type { Switches } from './config-switches.ts';
 import { estimatorOf } from './estimator.ts';
 import type { GitFolder } from './git-panel.ts';
@@ -31,7 +32,8 @@ export function keeperTasks(
   /** The projects NERV may work in. */
   allowed: () => string[],
 ): { tick(): Promise<void> }[] {
-  const readers = keeperReaders({ index: nerv, folders, known: allowed, db: () => db });
+  const prLimit = () => (nerv.home ? readConfig(nerv.home).queueOpenPrLimit : undefined);
+  const readers = keeperReaders({ index: nerv, folders, known: allowed, db: () => db, prLimit });
   const watch = new KeeperWatch(db, readers, () => nerv.scheduleSettings().timeZone);
   const round = keeperRoundOf(db, nerv);
   return [

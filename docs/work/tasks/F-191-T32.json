@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-191-T32",
+  "parent": "F-191",
+  "title": "The line of a pull request that did not land opens its step also when the project has another name than its repository",
+  "goal": "Each line of the card leads to its step, and never to an empty panel",
+  "status": "planned",
+  "acceptance": [
+    "Two notes of the review of #3453. stepPage (src/not-landed.ts) and prStep (src/landing-board.ts) take the repository's name for the project's id; where they differ the line cannot be pressed and the message has no link. Test first, with a project whose id differs from its repository",
+    "openPr (web/src/river-view.ts) opens an empty panel when the step is gone between the drawing and the press: it then does nothing. Test first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/not-landed.ts",
+    "src/landing-board.ts",
+    "web/src/river-view.ts",
+    "test/not-landed.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3458,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

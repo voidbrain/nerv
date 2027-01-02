@@ -1,6 +1,7 @@
 /** The Landing zone's reader with what NERV's own database knows of its pull requests, read on another connection. */
 import type { DatabaseSync } from 'node:sqlite';
-import { LandingZoneReader, readOwnLandings } from './landing-zone.ts';
+import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
+import { notLanded } from './not-landed.ts';
 import { readByNerv } from './pr-reviews.ts';
 import { storedReviewClass } from './pr-threads.ts';
 
@@ -17,3 +18,7 @@ export function landingReader(db: () => DatabaseSync | null): LandingZoneReader 
     (repo, pr) => readByNerv(db(), repo, pr),
   );
 }
+
+/** F-191-T30: read at every view: who has a PR changes while gh's lists are kept. */
+export const withNotLanded = (view: LandingZoneView, db: DatabaseSync | null): LandingZoneView =>
+  view.state === 'ready' ? { ...view, notLanded: notLanded(db) } : view;

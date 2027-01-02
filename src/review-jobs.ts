@@ -14,6 +14,7 @@ import {
   REVIEW_LIMIT_MS,
   REVIEW_RANK,
   REVIEW_RUN_TOKENS,
+  REVIEW_TOTAL_TOKENS,
   reviewStand,
   type PrReviews,
   type ReviewFinding,
@@ -34,9 +35,10 @@ import {
   type ReviewPr,
 } from './review-reads.ts';
 import { partsOf, readInParts, short } from './review-parts.ts';
-import { NoVerdict, type ReviewTask } from './review-run.ts';
+import { NOTHING_CHANGED, NoVerdict, type ReviewTask } from './review-run.ts';
 import {
   budgetNotice,
+  largeNotice,
   failedNotice,
   keptNotice,
   lateNotice,
@@ -95,6 +97,8 @@ export interface ReviewJobsDeps {
   dayTokens?: number;
   /** The most one run may use. */
   runTokens?: number;
+  /** The most one review may use in all. */
+  totalTokens?: number;
 }
 
 /** Why a PR is not asked about yet; null when a reader may have it. */
@@ -442,11 +446,7 @@ export class ReviewJobs {
     // What ended counts as used, what runs as what it used so far.
     const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS), this.soFar);
     if (used <= budget || now.getTime() - reviews.toldBudget() < DAY_MS) return;
-    const since = now.getTime() - DAY_MS;
-    const big = reviews
-      .newest(500)
-      .filter((r) => r.tokens > REVIEW_LARGE_TOKENS && Date.parse(r.ended ?? r.started ?? r.asked) >= since);
-    this.deps.notify(budgetNotice(used, budget, this.deps.language(), big), 'important');
+    this.deps.notify(budgetNotice(used, budget, this.deps.language(), reviews.large(now)), 'important');
     reviews.tellsBudget(now);
   }
 
@@ -523,24 +523,41 @@ export class ReviewJobs {
         model,
       };
       const { since, known } = await this.earlier(row, from);
-      const task = { ...base, ...(known ? { known } : {}), ...(since ? { from: since.head, since } : {}) };
-      // A second reading is only the difference; a first one of a large change is read in parts, unless its list of files
-      // is not whole: then one reader gets the whole diff, or gives no verdict.
-      // The files of a second reading are those changed since the first: when it passes its share they are split in halves.
-      const moved = pr && since && (await filesBetween(this.deps.gh, row.repo, since.head, row.head).catch(() => null));
-      const files = pr && !since ? [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort() : [];
-      const parts = since ? null : partsOf(files);
-      const v = await readInParts(this.deps.read, this.share(), path, task, moved || files, parts, {
-        signal,
-        limitMs,
-        onUse: (tokens) => void this.soFar.set(reader, tokens),
-        before: reviews.of(row.repo, row.pr).find((r) => r.id === row.id)?.findings ?? [],
-        onFound: (now) => this.stopped || reviews.finds(row.id, reader, now),
-        onRead: () => this.stopped || reviews.reads(row.id, reader, this.now()),
-      }).catch((e: unknown) => {
-        if (e instanceof NoVerdict) found = e.found;
-        throw e;
-      });
+      const read = async (again: ReviewTask['since'], asked = known) => {
+        const task = {
+          ...base,
+          ...(asked ? { known: asked } : {}),
+          ...(again ? { from: again.head, since: again } : {}),
+        };
+        // A second reading is only the difference; a first one of a large change is read in parts, unless its list of
+        // files is not whole: then one reader gets the whole diff, or gives no verdict.
+        // The files of a second reading are those changed since the first: when it passes its share they are split in halves.
+        const moved =
+          pr && again && (await filesBetween(this.deps.gh, row.repo, again.head, row.head).catch(() => null));
+        const files = pr && !again ? [...((await this.reads.wholeFilesOf(pr)) ?? [])].sort() : [];
+        const parts = again ? null : partsOf(files);
+        return readInParts(this.deps.read, this.share(), path, task, moved || files, parts, {
+          signal,
+          limitMs,
+          total: { most: this.deps.totalTokens ?? REVIEW_TOTAL_TOKENS, used: reviews.usedSinceAsked(row.id) },
+          onUse: (tokens) => void this.soFar.set(reader, tokens),
+          before: reviews.of(row.repo, row.pr).find((r) => r.id === row.id)?.findings ?? [],
+          onFound: (now) => this.stopped || reviews.finds(row.id, reader, now),
+          onRead: () => this.stopped || reviews.reads(row.id, reader, this.now()),
+        });
+      };
+      // A commit that changes nothing since the first reading has no difference to read: the change is planned and read
+      // whole, in parts when it is large, and the reader is told what the first one asked for.
+      const v = await read(since)
+        .catch((e: unknown) => {
+          if (since && e instanceof NoVerdict && e.message === NOTHING_CHANGED)
+            return read(undefined, [...(known ?? []), ...since.findings.filter((f) => f.blocking)]);
+          throw e;
+        })
+        .catch((e: unknown) => {
+          if (e instanceof NoVerdict) found = e.found;
+          throw e;
+        });
       if (this.stopped) return;
       usage = v.usage;
       // Switched off, nothing is recorded or written, though it answered.
@@ -566,6 +583,9 @@ export class ReviewJobs {
     const now = reviews.of(row.repo, row.pr).find((r) => r.id === row.id)!;
     await this.deps.spent?.(now, usage, said ? 'done' : 'failed');
     if (this.stopped) return;
+    // One that failed says so by itself.
+    if (now.state !== 'failed' && now.tokens > REVIEW_LARGE_TOKENS && reviews.tellsLarge(now.id))
+      this.deps.notify(largeNotice(now, this.deps.language()), 'important');
     if (said) await this.showOne(now);
     else if (now.state === 'failed') this.tell();
   }

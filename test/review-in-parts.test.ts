@@ -48,6 +48,82 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.row(1)!.tokens, 1000 * w.tasks.length);
   });
 
+  it('the last look at the joins may use what any reading may: three large reviews failed with a fifth of it', async () => {
+    const w = world([job(1, { files: many })], {
+      runTokens: 5000,
+      read: async (_p, task, o) => {
+        w.tasks.push(task);
+        // As measured on 2026-12-31: every part was read, and the joins alone took more than a fifth.
+        const used = task.joins ? 1500 : 1000;
+        if (used > o.tokens!) throw new NoVerdict('it needs more than its share', used, [], true, true);
+        return { verdict: 'APPROVE', findings: [], tokens: used, usage: [] };
+      },
+    });
+    await w.look();
+    assert.equal(w.row(1)!.note, null);
+    assert.equal(w.row(1)!.state, 'approved');
+  });
+
+  it('a review ends at its limit in all, over its parts and its tries; one the owner asks for again has a new one', async () => {
+    const w = world([job(1, { files: many })], {
+      runTokens: 5000,
+      totalTokens: 7000,
+      read: async (_p, task, o) => {
+        w.tasks.push(task);
+        if (o.tokens < 3000) throw new NoVerdict('it needs more than its share', o.tokens, [], true, true);
+        return { verdict: 'APPROVE', findings: [], tokens: 3000, usage: [] };
+      },
+    });
+    await w.look();
+    // Two parts of 3000, and the third has only the 1000 that are left: nothing is read after it.
+    assert.equal(w.tasks.length, 3);
+    assert.equal(w.row(1)!.state, 'failed');
+    assert.equal(w.row(1)!.tokens, 7000);
+    assert.equal(w.row(1)!.note, 'it needs more than the 0.0 million tokens of one review in all');
+    await w.look();
+    assert.equal(w.tasks.length, 3, 'it is not tried again by itself');
+    w.state.now += 10 * 60_000; // the pause after a review that failed
+    w.reviews.again('alpha', 1, new Date(w.state.now));
+    await w.look();
+    assert.equal(w.tasks.length, 6);
+  });
+
+  it('a review over 3 million tokens is told once, and goes on', async () => {
+    const w = world([job(1, { files: many })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        return { verdict: 'APPROVE', findings: [], tokens: 1_200_000, usage: [] };
+      },
+    });
+    await w.look();
+    await w.look();
+    assert.equal(w.row(1)!.state, 'approved');
+    const told = w.notices.filter((n) => n.includes('alpha#1'));
+    assert.deepEqual(told, [
+      'The review of alpha#1 used 4.8 million tokens, more than the 3 million one should need. This did not stop it.',
+    ]);
+  });
+
+  it('a review over 3 million tokens is told also when a restart of NERV cut it; one that failed says it once', async () => {
+    const told = (w: ReturnType<typeof world>) => w.notices.filter((n) => n.includes('alpha#1'));
+    const w = world(jobs(1));
+    await w.look();
+    w.db.exec("UPDATE pr_reviews SET state='waiting', tokens=5000000");
+    w.state.now += 60 * 60_000;
+    await w.look();
+    assert.equal(w.row(1)!.state, 'approved');
+    assert.match(told(w).join(), /^The review of alpha#1 used 5\.0 million tokens, .*did not stop it\.$/);
+    const f = world(jobs(1), {
+      read: async () => {
+        throw new NoVerdict('it gave up', 4_000_000, [], true);
+      },
+    });
+    await f.look();
+    assert.equal(f.row(1)!.state, 'failed');
+    assert.equal(told(f).length, 1);
+    assert.match(told(f)[0]!, /failed/);
+  });
+
   it('a part that asks for changes ends the review with the findings of the parts, the last look at the joins included', async () => {
     let n = 0;
     const w = world([job(1, { files: many })], {
@@ -430,6 +506,72 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
         ['src/c.ts', 'old/a.ts', 'src/d.ts'],
       ],
     );
+  });
+
+  it('a commit that changes nothing since a reading is read whole, and does not fail', async () => {
+    const w = world(jobs(1), {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    w.prs[0]!.head = sha('b');
+    await w.look();
+    const last = w.tasks.at(-1)!;
+    assert.equal(last.since, undefined);
+    assert.equal(last.from, sha('0'));
+    assert.equal(w.tasks.length, 3);
+  });
+
+  it('a large change read in parts is read in parts again when its next commit changes nothing', async () => {
+    const w = world([job(1, { files: many })], {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+        // One reader of the whole change passes its share, as the first reading would have.
+        if (!task.only && !task.joins) throw new NoVerdict('it needs more than its share', 600, [], true, true);
+        const findings =
+          w.state.answer === 'CHANGES'
+            ? [{ where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false }]
+            : [];
+        return { verdict: w.state.answer as 'APPROVE' | 'CHANGES', findings, tokens: 1000, usage: [] };
+      },
+    });
+    w.state.answer = 'CHANGES';
+    await w.look();
+    assert.equal(w.row(1)!.state, 'changes');
+    const first = w.tasks.length;
+    w.prs[0]!.head = sha('b');
+    w.state.empty = [sha('b')];
+    w.state.answer = 'APPROVE';
+    await w.look();
+    const again = w.tasks.slice(first).filter((t) => !t.since);
+    assert.deepEqual([...again.flatMap((t) => t.only ?? [])].sort(), [...many].sort());
+    assert.equal(again.at(-1)!.joins, true);
+    assert.equal(w.row(1)!.state, 'approved');
+  });
+
+  it('a commit that changes nothing after a no is read with what the no asked for', async () => {
+    const wrong = { where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false };
+    for (const files of [undefined, many]) {
+      const w = world([files ? job(1, { files }) : job(1)], {
+        read: async (_p, task) => {
+          w.tasks.push(task);
+          if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+          const stands = w.tasks.length === 1 || task.known?.some((f) => f.what === wrong.what);
+          return { verdict: stands ? 'CHANGES' : 'APPROVE', findings: stands ? [wrong] : [], tokens: 1000, usage: [] };
+        },
+      });
+      await w.look();
+      const first = w.tasks.length;
+      w.prs[0]!.head = sha('b');
+      w.state.empty = [sha('b')];
+      await w.look();
+      assert.ok(w.tasks.slice(first).some((t) => !t.since && t.known?.length));
+      assert.equal(w.row(1)!.state, 'changes');
+    }
   });
 
   it('the files between two commits count as GitHub lists them, a moved one once', async () => {

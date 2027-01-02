@@ -14,6 +14,7 @@ import {
   waitsOnPrerequisite,
 } from './queues.ts';
 import { isoDay, landsAt, type ForecastItem } from './forecast.ts';
+import { leftOut } from './queue-projects.ts';
 import { freeSkip, realSkip, type QueueControlState } from './queue-runs.ts';
 import type { PrLanding } from './step-landing.ts';
 import { batchTier, type StepTier } from './step-tier.ts';
@@ -167,7 +168,7 @@ export interface ServedLane {
   steps: readonly (KeptStep & { pr: number | null })[];
   closing?: { sweep: string; updated: string | null } | null;
   /** The steps skipped in the batch before and taken again in this one. */
-  carried?: readonly { step: string; from: number; reason?: string | null }[];
+  carried?: readonly { step: string; from: number; reason?: string | null; aside?: boolean }[];
 }
 
 /**
@@ -285,7 +286,7 @@ export function servedLanes<T extends ServedLane>(
           before: [
             ...new Set([
               ...(b.carried ?? [])
-                .filter((c) => c.from === b.batch - 1 && realSkip({ state: 'skipped', note: c.reason }))
+                .filter((c) => c.from === b.batch - 1 && realSkip({ state: 'skipped', note: c.reason, aside: c.aside }))
                 .map((c) => c.step),
               ...(past.find((p) => p.queue === b.queue && p.batch === b.batch - 1)?.steps ?? [])
                 .filter(realSkip)
@@ -487,6 +488,7 @@ export function riverPlan(
     limits = new Map(),
     started = new Set(),
     named = new Map(),
+    projects = new Map(),
   }: {
     /** B-445-T04: the steps whose latest skip still holds (heldSkipSteps): no batch of any queue carries or freezes them. */
     heldSkips?: ReadonlySet<string>;
@@ -515,6 +517,8 @@ export function riverPlan(
     started?: ReadonlySet<string>;
     /** B-602: the steps the owner named for a queue, by queue: its freezes take them first (namedSteps). */
     named?: ReadonlyMap<number, readonly string[]>;
+    /** F-185-T78: the only projects a queue takes steps of, by queue. */
+    projects?: ReadonlyMap<number, readonly string[]>;
   },
 ): RiverPlanBatch[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -642,9 +646,12 @@ export function riverPlan(
     );
   }
   const verifying = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
+  // F-185-T78: the steps of a queue's own projects, and those its freezes leave out.
+  const ofProjects = (queue: number) => nodes.filter((n) => projects.get(queue)?.includes(n.repo) ?? true);
+  const notFor = (queue: number) => nodes.filter((n) => leftOut(n, projects.get(queue))).map((n) => n.id);
   // B-602: the steps a queue's freeze takes first for the owner naming them; one it had in its last batch is not again.
   const namedFor = (queue: number) =>
-    namedSteps(named.get(queue) ?? [], nodes, {
+    namedSteps(named.get(queue) ?? [], ofProjects(queue), {
       taken: new Set([...taken, ...elsewhere.keys()]),
       earlier: new Set([...(current.get(queue) ?? []), ...(closed.get(queue)?.steps ?? [])].map((s) => s.step)),
     }).steps;
@@ -688,7 +695,7 @@ export function riverPlan(
       // verification shows only on the store batch that holds it.
       const size = Math.max(0, Math.min(BATCH_SIZE, left.get(queue) ?? BATCH_SIZE));
       const wanted = round > 1 || !kept.has(queue) ? namedFor(queue) : [];
-      const out = new Set([...wanted, ...(limits.has(queue) ? inPr : [])]);
+      const out = new Set([...wanted, ...(limits.has(queue) ? inPr : []), ...notFor(queue)]);
       const batch =
         round === 1
           ? (kept.get(queue) ??

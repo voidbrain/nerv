@@ -84,10 +84,10 @@ import { bandCounts, draftBands, draftNote, stateWords } from '../../src/river-d
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { clockWhen, dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { noDateText } from './measured-words.ts';
-import { forecast, isoDay, landsAt, startDays, type Forecast } from '../../src/forecast.ts';
+import { forecast, isoDay, landsAt, startDays, type Forecast, type ForecastSettings } from '../../src/forecast.ts';
 import { slotMoves, whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
-import { landingBoard, prQueues } from '../../src/landing-board.ts';
+import { landingBoard, needWork, opensStep, prQueues, prStep } from '../../src/landing-board.ts';
 import { riverReturns } from '../../src/river-returns.ts';
 import {
   backReason,
@@ -122,6 +122,7 @@ import { QueueSaveLines } from './queue-save-lines.ts';
 import { QueueStop } from './queue-stop.ts';
 import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
+import { onlyProjects } from './queue-projects.ts';
 import { onQueuesMoved, QueueHealthReading } from './queue-health.ts';
 import { jobText } from './queue-rows.ts';
 import { RunBlock } from './run-block.ts';
@@ -129,15 +130,17 @@ import { OPEN_GROUPS_KEY, saveOpenCards, storedOpenCards, storedOpenGroups, stor
 import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import {
-  batchRunner,
   changeQueueAgent,
   changeQueueLength,
   changeQueueModel,
+  changeQueueProjects,
+} from '../../src/queue-run-change.ts';
+import {
+  batchRunner,
   laterRuns,
   queueControls,
   queueName,
   removeLaterRun,
-  type RunUntil,
   runLine,
   runRows,
   controlAfter,
@@ -489,6 +492,7 @@ interface ServedBatch extends ServedLane {
           [stackable]="true"
           [stacked]="stackedCards()"
           (stackToggle)="cardStackToggle($event)"
+          (waitingOpen)="openPr($event.lander.id, $event.waiting.label)"
           (trainOpen)="openTrain($event)"
         />
       </bx-river>
@@ -1199,7 +1203,8 @@ export class RiverView {
         repository: this.river()?.narrow() ? name : t.rvLbName.replace('{project}', name),
         ...(mark === name ? {} : { mark }),
         queues: l.queues.map((q) => this.queueName(q)),
-        waiting: l.waiting.map((w) => ({ ...link(w.number), why: w.why, state: w.state })),
+        waiting: l.waiting.map((w) => ({ ...link(w.number), ...opensStep(l, w, this.storeSteps(), this.nodes()) })),
+        ...needWork(l, t),
         trains: l.trains.map((x) => ({
           ...this.drawnTrain(x, false),
           // The card is its repository's and each PR says its own state: no project, check or count is said twice.
@@ -1515,6 +1520,9 @@ export class RiverView {
     this.stepOpen.emit(id);
     this.column()?.show('step');
   }
+  /** F-191-T30: the step that opened a PR which did not land, its batch closed or not. */
+  protected openPr = (repo: string, label: string): void =>
+    this.openStep(prStep(this.storeSteps(), this.nodes(), repo, label)!);
   protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
   /**
    * B-356-T01: a train's head opens its panel (the batch panel makes way) and takes the focus: on its heading
@@ -1657,6 +1665,7 @@ export class RiverView {
       landing: new Set(this.landingAbove().keys()),
       limits: this.runLimits(),
       named: this.namedRuns(),
+      projects: this.projectRuns(),
       started,
       heldSkips: heldSkipSteps(this.skipMarks(), this.byId(), new Set(this.metDone().keys())),
     };
@@ -1814,6 +1823,7 @@ export class RiverView {
         // F-185-T26: the steps the owner named for it, before it starts.
         start: [
           this.t().qfStarts.replace('{when}', this.when(r.start as number)),
+          ...(r.projects ? [onlyProjects(r.projects, this.repos(), this.t())] : []),
           ...(r.steps ? [this.t().rvRunFirst.replace('{steps}', r.steps.join(', '))] : []),
         ].join(' · '),
       })),
@@ -2060,6 +2070,15 @@ export class RiverView {
       new Map(
         runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
           a.run?.steps ? [[a.queue, a.run.steps] as const] : [],
+        ),
+      ),
+  );
+  /** F-185-T78: the only projects each queue takes steps of, by queue. */
+  private readonly projectRuns = computed(
+    () =>
+      new Map(
+        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
+          a.run?.projects ? [[a.queue, a.run.projects] as const] : [],
         ),
       ),
   );
@@ -2321,6 +2340,7 @@ export class RiverView {
       run?.model ?? 'default',
       run?.runner ?? 'claude',
       run?.until,
+      run?.projects,
     );
   }
   /**
@@ -2336,13 +2356,14 @@ export class RiverView {
   private runSettings() {
     return { ...this.store.saved(), queues: this.lanes() };
   }
-  protected queueAction({ queue, action, model, runner, until }: QueueChoice): void {
+  protected queueAction({ queue, action, model, runner, until, projects }: QueueChoice): void {
     const n = this.queueNumber(queue);
     if (action === 'ask') this.chat.open.set(true);
     else if (action === 'model') this.store.keepRun(n, changeQueueModel(this.runSettings(), n, model!, this.now));
     else if (action === 'agent')
       this.store.keepRun(n, changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
-    else if (action === 'length') this.changeLength(n, until);
+    else if (action === 'length') this.changeRun(n, (s) => changeQueueLength(s, n, until, Date.now()));
+    else if (action === 'projects') this.changeRun(n, (s) => changeQueueProjects(s, n, projects, Date.now()));
     else if (action === 'remove' && !this.queueNames().includes(queue))
       this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
     else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
@@ -2350,9 +2371,9 @@ export class RiverView {
     else void this.control(n, action);
   }
   /** F-185-T44: saved, or the menu's dialog says why not. */
-  private changeLength(queue: number, until: RunUntil | undefined): void {
+  private changeRun(queue: number, change: (settings: Partial<ForecastSettings>) => Partial<ForecastSettings>): void {
     try {
-      this.store.keepRun(queue, changeQueueLength(this.runSettings(), queue, until, Date.now()));
+      this.store.keepRun(queue, change(this.runSettings()));
     } catch (e) {
       this.queueMenu()?.error.set(runErrorText(e, this.t()));
     }

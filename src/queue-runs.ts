@@ -13,12 +13,16 @@ export const RELEASED_NOTE = 'released by a Stop';
 export const freeSkip = (s: { state: string; note?: string | null }, stopped: boolean): boolean =>
   s.state === 'skipped' && (stopped || s.note === RELEASED_NOTE);
 
-/** F-185-T50: how the note of a step NERV put aside for a wait begins, in the owner's language of that moment. */
+/**
+ * F-185-T50: how the note of a step NERV put aside for a wait begins, in the owner's language of that moment. Only
+ * words to read: F-185-T65, the step's `aside` mark says it was put aside (the words once did, and the store moved
+ * such notes to the mark).
+ */
 export const PUT_ASIDE = { en: 'put aside: ', it: 'messo da parte: ' } as const;
 
 /** A skip that counts towards two in a row: what a Stop released, or NERV put aside for a wait, was never tried. */
-export const realSkip = (s: { state: string; note?: string | null }): boolean =>
-  s.state === 'skipped' && !freeSkip(s, false) && !Object.values(PUT_ASIDE).some((w) => s.note?.startsWith(w));
+export const realSkip = (s: { state: string; note?: string | null; aside?: boolean }): boolean =>
+  s.state === 'skipped' && !freeSkip(s, false) && !s.aside;
 
 /** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
 export const RUNNERS = ['claude', 'claude-sdk', 'antigravity', 'codex', 'opencode-local'] as const;
@@ -81,7 +85,8 @@ export function validateQueueRunner(value: unknown): RunnerChoice {
 }
 
 /** What a refused queue run got wrong; the + Queue form says it in the page's language (F-185-T24). */
-export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel' | 'steps' | 'cap';
+export type QueueRunProblem =
+  'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel' | 'steps' | 'projects' | 'cap';
 
 /** A refused queue run: its message in English for the API, its problem and values for the form's words. */
 export class QueueRunError extends Error {
@@ -95,6 +100,7 @@ export class QueueRunError extends Error {
     runs: 'qfErrRuns',
     parallel: 'qfErrParallel',
     steps: 'qfErrSteps',
+    projects: 'qfErrProjects',
     cap: 'qfErrCap',
   } as const;
   readonly problem: QueueRunProblem;
@@ -117,6 +123,8 @@ export interface QueueRun {
   until?: RunUntil;
   /** F-185-T26: the steps it runs first, in their order: a bare step ID or repo:ID; then the Workshop order. */
   steps?: string[];
+  /** F-185-T78: the only projects (repository ids) it takes steps of, those to come too; absent: every project. */
+  projects?: string[];
   /** F-213-T06: a claude-sdk queue's total dollar cap: once its runs together reach it, no new step starts. */
   capUsd?: number;
   /** F-213-T06: when the cap was set (epoch ms): only the spend since then counts, so a reused queue number starts at $0. */
@@ -135,6 +143,9 @@ export interface QueueRun {
 
 /** F-185-T26: at most this many named steps on one queue. */
 export const MAX_NAMED_STEPS = 20;
+/** F-185-T78: at most this many projects on one queue. */
+const MAX_PROJECTS = 50;
+const PROJECT = /^[a-z][a-z0-9-]{0,99}$/;
 const STEP_ID = /^(?:[a-z][a-z0-9-]*:)?[BF]-\d{3}-T\d{2}$/;
 
 /** At most this many queues run in parallel (the forecast settings' range). */
@@ -170,12 +181,23 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify', 'queue']);
+const RUN_KEYS = new Set([
+  'runner',
+  'model',
+  'start',
+  'until',
+  'steps',
+  'projects',
+  'capUsd',
+  'capSince',
+  'verify',
+  'queue',
+]);
 
 function parseRun(value: unknown, kept: readonly string[]): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
-    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until, steps and verify.');
+    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until, steps, projects and verify.');
   if (!RUNNERS.includes(v.runner as Runner))
     throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   const runner = v.runner as Runner;
@@ -217,6 +239,20 @@ function parseRun(value: unknown, kept: readonly string[]): QueueRun {
       });
     run.steps = steps as string[];
   }
+  if (v.projects !== undefined) {
+    const list = v.projects;
+    if (
+      !Array.isArray(list) ||
+      list.length < 1 ||
+      list.length > MAX_PROJECTS ||
+      new Set(list).size !== list.length ||
+      list.some((x) => typeof x !== 'string' || !PROJECT.test(x))
+    )
+      throw new QueueRunError('projects', `projects lists 1 to ${MAX_PROJECTS} different repository ids.`, {
+        n: String(MAX_PROJECTS),
+      });
+    run.projects = list as string[];
+  }
   if (v.capUsd !== undefined || v.capSince !== undefined) {
     if (
       runner !== 'claude-sdk' ||
@@ -233,8 +269,11 @@ function parseRun(value: unknown, kept: readonly string[]): QueueRun {
     run.capSince = v.capSince;
   }
   if (v.verify !== undefined) {
-    if (v.verify !== true || run.steps)
-      throw new QueueRunError('shape', 'verify is true or left out, and a verify queue names no steps.');
+    if (v.verify !== true || run.steps || run.projects)
+      throw new QueueRunError(
+        'shape',
+        'verify is true or left out, and a verify queue names no steps and no projects.',
+      );
     run.verify = true;
   }
   if (v.queue !== undefined) {
@@ -364,7 +403,7 @@ export function runningQueues(queues: number, controls: readonly QueueControlSta
 }
 
 /** F-185-T24: the run a queue was added with (running now or set for later), null for a queue with none. */
-function queueRun(settings: RunSettings, queue: number, now: number): QueueRun | null {
+export function queueRun(settings: RunSettings, queue: number, now: number): QueueRun | null {
   return (
     runRows(settings, now)
       .flatMap((r) => r.agents)
@@ -407,59 +446,6 @@ export function queueControls(
     stop: !later && control !== 'stopped',
     remove: !later && !busy && queues - controls.filter((c) => c.removed && c.queue <= queues).length > 1,
   };
-}
-
-/** F-185-T24: a queue's model changed from its ⋯ menu; a model its runner does not offer is refused with the list. */
-export function changeQueueModel<S extends RunSettings>(settings: S, queue: number, model: string, now: number): S {
-  const run = queueRun(settings, queue, now);
-  if (!run) throw new Error(`${queueName(queue)} has no runner of its own: its runner is config queueRunner.`);
-  modelChoice(run.runner, [], model);
-  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, model } : r)) };
-}
-
-/**
- * F-185-T33: a queue's runner changed from its ⋯ menu, with a model that runner offers (refused with the list). The
- * queue keeps its start and length; a step already running finishes on the old runner, the next start uses the new one.
- */
-export function changeQueueAgent<S extends RunSettings>(
-  settings: S,
-  queue: number,
-  runner: Runner,
-  model: string,
-  now: number,
-): S {
-  const run = queueRun(settings, queue, now);
-  if (!run) throw new Error(`queue ${queue} has no runner of its own: its runner is config queueRunner.`);
-  if (!RUNNERS.includes(runner))
-    throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
-  modelChoice(runner, [], model);
-  // F-213-T06: a dollar cap belongs to a claude-sdk run; another runner drops it.
-  const changed = (r: QueueRun): QueueRun => {
-    if (runner === 'claude-sdk') return { ...r, runner, model };
-    const { capUsd: _cap, capSince: _since, ...rest } = r;
-    return { ...rest, runner, model };
-  };
-  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? changed(r) : r)) };
-}
-
-/**
- * F-185-T44: a queue's length changed from its ⋯ menu: without end (`until` left out), a number of steps, or until a
- * time still to come. The queue keeps its agent, start and named steps. The save that follows is a new approval, so a
- * number of steps counts from it.
- */
-export function changeQueueLength<S extends RunSettings>(
-  settings: S,
-  queue: number,
-  until: RunUntil | undefined,
-  now: number,
-): S {
-  const run = queueRun(settings, queue, now);
-  if (!run) throw new Error(`${queueName(queue)} has no runner of its own: its runner is config queueRunner.`);
-  if (until && 'at' in until && !(until.at > now)) throw new QueueRunError('until', 'until is a time still to come.');
-  const { until: _was, ...rest } = run;
-  const changed: QueueRun = until ? { ...rest, until } : rest;
-  parseRun(changed, [run.model]);
-  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? changed : r)) };
 }
 
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */

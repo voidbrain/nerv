@@ -11,13 +11,13 @@ import {
   type BatchBudget,
   awaitsVerification,
   waitsOnPrerequisite,
-  openPrerequisites,
   stepAgentHours,
   freezeBatch,
   namedSteps,
   skipMark,
 } from './queues.ts';
 import { freeSkip, realSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
+import { asideSteps, createAsides, markAside, skippedTwiceRows, type StepProgress } from './queue-asides.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { nextUp } from './planner.ts';
 import { plannedHours } from './work-hours.ts';
@@ -30,6 +30,7 @@ import { transaction } from './sqlite-transaction.ts';
 import { doneByQueue, lateDue, restsFree } from './queue-rest.ts';
 import { queueCanLook, toVerify } from './step-state.ts';
 import { batchTier } from './step-tier.ts';
+import { stuckCauses, stuckReasons, type StuckReason } from './queue-stuck.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
@@ -43,6 +44,8 @@ export interface QueueBatchStep {
   updated: string | null;
   /** F-185-T07: the brief the freeze gave this step ("after item 2"); absent when it gave none. */
   brief?: string;
+  /** F-185-T65: NERV put this skipped step aside for a wait (it was never tried); absent on any other step. */
+  aside?: boolean;
 }
 
 export interface QueueBatch {
@@ -59,6 +62,15 @@ export interface FreezeNotes {
   note?: string | null;
   /** A brief per step of the batch, by step reference. */
   briefs?: Readonly<Record<string, string>>;
+}
+
+/** A freeze that another queue's batch, which cannot be read, stopped: `queue` is the cause. */
+export class UnreadQueue extends Error {
+  readonly queue: number;
+  constructor(queue: number, cause: unknown) {
+    super(`${queueName(queue)} cannot be read: ${cause instanceof Error ? cause.message : String(cause)}`);
+    this.queue = queue;
+  }
 }
 
 export const SWEEP_STATES = ['open', 'done', 'skipped'] as const;
@@ -110,7 +122,7 @@ export interface ServedQueueBatch extends QueueBatch {
   closing: QueueClosing | null;
   previous: QueueClosing | null;
   /** F-185-T16: the steps skipped in the batch before and carried into this one, with that skip's reason. */
-  carried: { step: string; from: number; reason: string | null }[];
+  carried: { step: string; from: number; reason: string | null; aside?: boolean }[];
   /** F-185-T17: the queue's batch budget and its basis, which the Timeline shows. */
   budget: BatchBudget;
 }
@@ -136,21 +148,7 @@ export interface QueueNext {
   note: string;
 }
 
-/**
- * B-435-T04: why a step that could be work is not frozen: it waits on a prerequisite still open (`on`), is held by
- * another queue's batch, is done in a batch whose PR is still open, is drafted for a night, waits on a release of `on`,
- * or was skipped twice, or (B-445-T01, `once`) skipped with nothing changed for it since, or (B-467) its task file says a
- * job cannot finish it; `none` when no step in the graph is ready for an agent at all.
- */
-export type StuckReason =
-  | { kind: 'prerequisite'; step: string; on: string }
-  | { kind: 'queue'; step: string; queue: number }
-  | { kind: 'pr'; step: string; pr: number }
-  | { kind: 'night'; step: string }
-  | { kind: 'release'; step: string; on: string }
-  | { kind: 'skipped'; step: string; note: string; once?: true }
-  | { kind: 'undoable'; step: string; need: UndoableNeed }
-  | { kind: 'none' };
+export type { StuckReason } from './queue-stuck.ts';
 
 /** B-435-T04: a stuck queue's reasons, kept until a batch is frozen; `said` is when its card went out. */
 export interface QueueStuck {
@@ -164,9 +162,6 @@ export interface QueueStuck {
 const TAKEN_SAID = 5;
 /** F-252-T01: how a verify queue's brief begins; a step once frozen with it is not frozen to verify again. */
 export const VERIFY_BRIEF = 'verify and close (implemented):';
-
-/** B-435-T04: the reasons kept for a stuck queue, the first in Workshop order. */
-const STUCK_REASONS = 10;
 
 /**
  * F-164-T93: the owner's control on a queue, one source for every page: Paused (its running step finishes, it takes
@@ -271,6 +266,7 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_busy_hold(id INTEGER PRIMARY KEY CHECK(id = 1), since INTEGER NOT NULL, ' +
         "seen INTEGER NOT NULL, said TEXT CHECK(said IN ('info','important')))",
     );
+    createAsides(db); // F-185-T65
     if (!db.prepare("SELECT 1 FROM pragma_table_info('queue_controls') WHERE name = 'removed'").get())
       db.exec('ALTER TABLE queue_controls ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
     this.grants = new QueueGrants(db, base);
@@ -675,6 +671,7 @@ export class QueueStore {
     const note = this.db
       .prepare('SELECT note FROM queue_batch_notes WHERE queue = ? AND batch = ?')
       .get(queue, b.batch) as { note: string } | undefined;
+    const asides = asideSteps(this.db, queue, b.batch);
     const briefs = new Map(
       (
         this.db
@@ -690,6 +687,7 @@ export class QueueStore {
       steps: steps.map((s) => ({
         ...s,
         note: hide(s.note),
+        ...(asides.has(s.step) ? { aside: true } : {}),
         ...(briefs.has(s.step) ? { brief: redactOutput(briefs.get(s.step)!) } : {}),
       })),
     };
@@ -712,9 +710,29 @@ export class QueueStore {
           steps.map((s) => s.step),
         );
       } catch (e) {
-        if (!readable) throw e;
+        if (!readable) throw new UnreadQueue(queue, e);
       }
     return out;
+  }
+
+  /** What a freeze of another queue reads of this one: its latest batch and the one before it. */
+  private heldOf(queue: number): { cur: QueueBatch; before: QueueBatch | null } {
+    try {
+      const cur = this.current(queue)!;
+      return { cur, before: cur.batch > 1 ? this.current(queue, cur.batch - 1) : null };
+    } catch (e) {
+      throw new UnreadQueue(queue, e);
+    }
+  }
+
+  /** F-185-T70: whether the freeze of another queue can read this one now. */
+  readsAsOther(queue: number): boolean {
+    try {
+      this.heldOf(queue);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Starts the queue's next batch; refused while its batch has open steps or a step is in another queue's batch. */
@@ -771,7 +789,7 @@ export class QueueStore {
   private refuseTaken(queue: number, steps: readonly string[]): void {
     for (const other of this.queueNumbers()) {
       if (other === queue) continue;
-      const taken = this.current(other)!.steps.find((s) => s.state === 'open' && steps.includes(s.step));
+      const taken = this.heldOf(other).cur.steps.find((s) => s.state === 'open' && steps.includes(s.step));
       if (taken) throw new Error(`${taken.step} is already in ${queueName(other)}.`);
     }
   }
@@ -833,7 +851,11 @@ export class QueueStore {
     /** F-223-T11: the steps a live lane holds; a freeze leaves them out. */
     lanes: Iterable<string> = [],
     /** F-185-T42: the repositories to take no new step from; `room`: the open batch gets the steps, beside its own. */
-    { full = new Set(), room = false }: { full?: ReadonlySet<string>; room?: boolean } = {},
+    {
+      full = new Set(),
+      room = false,
+      projects,
+    }: { full?: ReadonlySet<string>; room?: boolean; projects?: readonly string[] | undefined } = {},
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open && !room) return open;
@@ -847,7 +869,7 @@ export class QueueStore {
     const size = Math.min(BATCH_SIZE, limit ?? BATCH_SIZE, space);
     if (verify) {
       const steps = this.verifyPlan(
-        nodes.filter((n) => !full.has(n.repo)),
+        nodes.filter((n) => !full.has(n.repo) && (projects?.includes(n.repo) ?? true)),
         shipped,
         openPrs,
       ).slice(0, size);
@@ -878,6 +900,7 @@ export class QueueStore {
       size,
       lanes,
       full,
+      projects,
     );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
@@ -994,7 +1017,7 @@ export class QueueStore {
     // waits as its note said (its done steps follow the rule below).
     for (const other of this.batches().keys()) {
       if (other === queue) continue;
-      const cur = this.current(other)!;
+      const { cur, before } = this.heldOf(other);
       // A stopped queue holds only its open steps; its skips are free, and so is a step a Stop released (F-251-T01).
       const stopped = this.control(other) === 'stopped';
       const hold = (step: string) => {
@@ -1005,7 +1028,7 @@ export class QueueStore {
       for (const s of cur.steps) if (s.state === 'open' || skips(s)) hold(s.step);
       for (const s of cur.steps)
         if (s.state === 'open') takenBy.set(s.step, `taken by ${queueName(other)} batch ${cur.batch} (open)`);
-      if (cur.batch > 1) for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (skips(s)) hold(s.step);
+      for (const s of before?.steps ?? []) if (skips(s)) hold(s.step);
     }
     // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
     // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a
@@ -1082,6 +1105,7 @@ export class QueueStore {
     size = BATCH_SIZE,
     lanes: Iterable<string> = [],
     full: ReadonlySet<string> = new Set(),
+    projects?: readonly string[],
   ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const node = new Map(nodes.map((n) => [n.id, n]));
     const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
@@ -1104,7 +1128,8 @@ export class QueueStore {
     for (const step of freed) earlier.delete(step);
     // B-445-T09: a step this queue itself did (in the week) is refused when named again, with where it was taken.
     const doneHere = doneByQueue(this.db, queue, new Set(freed.filter((s) => !taken.has(s))));
-    const first = namedSteps(named, nodes, { taken, earlier, doneHere });
+    const own = projects ? nodes.filter((n) => projects.includes(n.repo)) : nodes; // F-185-T78
+    const first = namedSteps(named, own, { taken, earlier, doneHere });
     notes.push(...first.skipped);
     // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
     // named and wait for the next batch, out of this one's Workshop-order picks.
@@ -1135,6 +1160,7 @@ export class QueueStore {
     const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
     const waitsRelease = (n: WorkGraphNode) =>
       unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
+    if (projects) for (const n of nodes) if (!projects.includes(n.repo)) taken.add(n.id);
     for (const s of last?.steps ?? []) {
       const twice = realSkip(s) && before?.steps.some((b) => b.step === s.step && realSkip(b));
       if (s.state === 'skipped' && unchanged.has(s.step))
@@ -1189,7 +1215,12 @@ export class QueueStore {
     for (const n of open)
       if (n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && waitsRelease(n))
         notes.push(`${n.id} not ready: ${unreleased.get(waitsRelease(n)!)}`);
-    return { steps: [...lead, ...fresh], carry, notes, reasons: () => stuckReasons(open, held, waitsRelease) };
+    return {
+      steps: [...lead, ...fresh],
+      carry,
+      notes,
+      reasons: () => stuckReasons(open, held, waitsRelease, projects),
+    };
   }
 
   /** B-445-T01: each open batch step's mark as the graph was last read, for a skip made where no graph is at hand. */
@@ -1316,6 +1347,7 @@ export class QueueStore {
     nodes: readonly WorkGraphNode[],
     now: Date,
     named: readonly string[] = [],
+    projects?: readonly string[],
   ): StuckReason[] | null {
     const row = this.db.prepare('SELECT reasons FROM queue_stuck WHERE queue = ?').get(queue) as
       { reasons: string } | undefined;
@@ -1351,7 +1383,20 @@ export class QueueStore {
         r.kind === 'undoable' ? [[r.step, r.need] as const] : [],
       ),
     );
-    const plan = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable);
+    const plan = this.plan(
+      queue,
+      last,
+      nodes,
+      now,
+      unreleased,
+      named,
+      openPrs,
+      undoable,
+      BATCH_SIZE,
+      [],
+      new Set(),
+      projects,
+    );
     if (plan.steps.length) return drop();
     const reasons = plan.reasons();
     this.db
@@ -1443,7 +1488,7 @@ export class QueueStore {
     return [...this.batches().keys()].map((n) => {
       const b = this.current(n)!;
       const before = b.batch > 1 ? this.current(n, b.batch - 1) : null;
-      const skipped = new Map(before?.steps.filter((s) => s.state === 'skipped').map((s) => [s.step, s.note]) ?? []);
+      const skipped = new Map(before?.steps.filter((s) => s.state === 'skipped').map((s) => [s.step, s]) ?? []);
       return {
         ...b,
         agent: this.agent(n, b.batch),
@@ -1451,7 +1496,12 @@ export class QueueStore {
         previous: before ? this.closing(n, before.batch) : null,
         carried: b.steps
           .filter((s) => skipped.has(s.step))
-          .map((s) => ({ step: s.step, from: before!.batch, reason: skipped.get(s.step) ?? null })),
+          .map((s) => ({
+            step: s.step,
+            from: before!.batch,
+            reason: skipped.get(s.step)!.note,
+            ...(skipped.get(s.step)!.aside ? { aside: true } : {}),
+          })),
         budget: this.budget(n),
       };
     });
@@ -1462,17 +1512,7 @@ export class QueueStore {
    * the later skip's reason, until a later batch of that queue takes the step again: they wait on the owner.
    */
   skippedTwice(): { queue: number; batch: number; step: string; reason: string | null }[] {
-    const real = (note: string | null) => realSkip({ state: 'skipped', note });
-    return (
-      this.db
-        .prepare(
-          'SELECT s.queue, s.batch, s.step, s.note AS reason, p.note AS before FROM queue_steps s JOIN queue_steps p ON ' +
-            "p.queue = s.queue AND p.batch = s.batch - 1 AND p.step = s.step WHERE s.state = 'skipped' AND p.state = " +
-            "'skipped' AND NOT EXISTS (SELECT 1 FROM queue_steps l WHERE l.queue = s.queue AND l.batch > s.batch AND " +
-            'l.step = s.step) ORDER BY s.queue, s.batch, s.position',
-        )
-        .all() as { queue: number; batch: number; step: string; reason: string | null; before: string | null }[]
-    ).flatMap(({ before, ...r }) => (real(before) && real(r.reason) ? [{ ...r, reason: hide(r.reason) }] : []));
+    return skippedTwiceRows(this.db).map((r) => ({ ...r, reason: hide(r.reason) }));
   }
 
   /**
@@ -1537,7 +1577,7 @@ export class QueueStore {
   progress(
     queue: number,
     step: string,
-    { state, pr = null, note = null }: { state: QueueStepState; pr?: number | null; note?: string | null },
+    { state, pr = null, note = null, aside = false }: StepProgress<QueueStepState>,
     now = new Date(),
     /** B-445-T01: the work graph, when the caller has it, to mark a skip from. */
     nodes?: readonly WorkGraphNode[],
@@ -1553,6 +1593,7 @@ export class QueueStore {
         'UPDATE queue_steps SET state = ?, pr = ?, note = ?, updated = ? WHERE queue = ? AND batch = ? AND step = ?',
       )
       .run(state, pr, note?.trim() || null, now.toISOString(), queue, b.batch, step);
+    markAside(this.db, queue, b.batch, step, aside && state === 'skipped'); // F-185-T65
     if (state === 'skipped') this.markSkip(step, nodes);
     return this.current(queue)!;
   }
@@ -1560,54 +1601,3 @@ export class QueueStore {
 
 export { batchPrWait } from './queue-room.ts';
 export { queueBatchText } from './queue-batch-text.ts';
-
-/**
- * B-435-T04: why nothing was frozen, for each step an agent could start but for NERV's own rules (held, in a PR, a
- * prerequisite still open, an unreleased one), in Workshop order; with none, the steps that only wait on one open
- * prerequisite (locked, no block on their chain, not the owner's: review of #1884, so "it can start once that step is
- * done" holds); with none of those either, `none`. At most STUCK_REASONS.
- */
-function stuckReasons(
-  nodes: readonly WorkGraphNode[],
-  held: ReadonlyMap<string, StuckReason>,
-  waitsRelease: (n: WorkGraphNode) => string | undefined,
-): StuckReason[] {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const order = (a: WorkGraphNode, b: WorkGraphNode) =>
-    (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
-  const steps = nodes.filter((n) => n.kind === 'step' && n.state !== 'done').sort(order);
-  const why = (n: WorkGraphNode): StuckReason | undefined => {
-    const h = held.get(n.id);
-    if (h) return h;
-    const on = waitsOnPrerequisite(n, byId);
-    if (on) return { kind: 'prerequisite', step: n.id, on };
-    const release = waitsRelease(n);
-    return release ? { kind: 'release', step: n.id, on: release } : undefined;
-  };
-  let reasons = steps.filter(agentCanStart).flatMap((n) => why(n) ?? []);
-  if (!reasons.length)
-    reasons = steps
-      .filter((n) => n.state === 'locked' && n.block === null && !isOwnersStep(n))
-      .flatMap((n) => {
-        const on = openPrerequisites(n, byId);
-        return on.length === 1 ? [{ kind: 'prerequisite' as const, step: n.id, on: on[0]! }] : [];
-      });
-  return reasons.length ? reasons.slice(0, STUCK_REASONS) : [{ kind: 'none' }];
-}
-
-/** B-435-T04 (review of #1884): the causes of stuck reasons, a sorted set: steps and their order do not count. */
-function stuckCauses(reasons: readonly StuckReason[]): string[] {
-  const key = (r: StuckReason) =>
-    r.kind === 'prerequisite'
-      ? `prerequisite:${r.on}`
-      : r.kind === 'queue'
-        ? `queue:${r.queue}`
-        : r.kind === 'pr'
-          ? `pr:${r.pr}`
-          : r.kind === 'release'
-            ? `release:${r.on}`
-            : r.kind === 'skipped' || r.kind === 'undoable'
-              ? `${r.kind}:${r.step}`
-              : r.kind;
-  return [...new Set(reasons.map(key))].sort();
-}

@@ -125,7 +125,7 @@ describe('late procedures in words (B-648)', () => {
   });
 
   it('no line shows the name a procedure has in the code', () => {
-    const labels = readFileSync(new URL('../web/src/i18n.ts', import.meta.url), 'utf8');
+    const labels = readFileSync(new URL('../web/src/summary-words.ts', import.meta.url), 'utf8');
     const kinds = [...new Set([...labels.matchAll(/^\s+'(audit:[^']+)',$/gm)].flatMap((m) => m[1]!.split('|')))]
       .map((pair) => pair.split(':')[0]!)
       .filter((kind) => kind.includes('-'));

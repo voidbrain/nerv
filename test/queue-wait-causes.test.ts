@@ -106,6 +106,7 @@ for (const [name, reason, end, more, cause, updater] of [
   ['a session that goes on by itself', 'limit', { cause: 'session-resume', resetAt: BACK }, {}, 'limit', []],
   ["the day's credit", 'credit', { cause: 'day-credit' }, { creditBackAt: () => BACK }, 'credit', []],
   ['a limit whose end nobody knows', 'usage limit reached', { cause: 'quota' }, {}, 'run-stopped', []],
+  ['an agent that is signed out', 'not logged in', { cause: 'signed-out' }, {}, 'signed-out', []],
   ['a run that could not start', 'claude is not installed', { cause: 'runner-missing' }, {}, 'run-failed', ['back a']],
 ] as [string, string, JobEnd, Partial<QueueSupervisorDeps>, QueueCause, string[]][])
   test(`F-256-T18: a queue that waits for ${name} after an update: ${updater.length ? 'the update goes back' : 'the update stays'}`, async () => {

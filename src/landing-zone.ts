@@ -14,6 +14,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
+import type { NotLanded } from './not-landed.ts';
 import { NoRoom, PrRows, readPrs } from './pr-rows.ts';
 import { failedChecks, parsePrState, type PrRepos } from './pr-state.ts';
 import type { ReviewClass } from './review-class.ts';
@@ -128,6 +129,8 @@ export type LandingZoneView =
       branches?: OpenPrBranch[];
       /** F-238-T04: each repository's running lander with the PRs it holds, in a train or not yet. */
       landers?: { repo: string; prs: number[] }[];
+      /** F-191-T30: the PRs NERV does not try to land again on the same head, and who has each. */
+      notLanded?: NotLanded[];
     }
   | { state: 'failed'; reason: string };
 
