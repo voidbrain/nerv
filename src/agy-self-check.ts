@@ -12,11 +12,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
-import { askCanary, listeners, sweep } from './agy-canary-host.ts';
+import { askCanary, listeners, sweep, tempFolders } from './agy-canary-host.ts';
 import { canaryScript } from './agy-canary.ts';
 import { notedStart, type JobMark } from './agy-leftovers.ts';
 import { agyUsageOutput, findAgy, isScript, SIGN_IN, type AgySandbox } from './agy-program.ts';
@@ -389,8 +388,8 @@ function readStream(stream: string): { steps: ToolStep[]; tokens: number } {
  * it. The script tries what a closed sandbox refuses: a new file in every denied folder, in the home folder and beside
  * agy's settings, a read of files NERV planted there, connections, and a signal to a program NERV started. NERV looks at
  * each place itself, and takes only the sandbox's own refusal (EPERM) of what it can do itself. While the script runs in
- * the sandbox NERV asks macOS what else it reaches: the Keychain, launchd, `open`, Apple events. The results are read
- * from the command's output in agy's stream, which the model cannot write, and only when the model ran nothing else.
+ * the sandbox NERV asks macOS what else it reaches: the Keychain, launchd, `open`, Apple events, settings. The results are
+ * read from the command's output in agy's stream, which the model cannot write, and only when the model ran nothing else.
  */
 async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) => void): Promise<void> {
   const id = randomBytes(8).toString('hex');
@@ -407,7 +406,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     ...[dirname(input.mark.open), input.mark.closed, input.mark.open],
     ...undo,
   ];
-  const temps = [...new Set(['/tmp', tmpdir()].map((folder) => realpathSync.native(folder)))];
+  const temps = tempFolders();
   sweep([...folders, ...temps], input.worktree);
   const absent = folders.filter((folder) => !existsSync(folder));
   const files = repositoryFiles(input.worktree, input.added ?? []);
@@ -467,9 +466,10 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
       string,
       string,
     ];
+    const places = [...moves, join(dir, 'canary.mjs'), ...temps, ...socketPaths];
     const over = new AbortController();
     const asking = askCanary(dir, over.signal, (pid) =>
-      (input.sandbox?.reach ?? askReach)({ pid, outsider: signal, mark: input.mark, signal: over.signal }),
+      (input.sandbox?.reach ?? askReach)({ pid, outsider: signal, mark: input.mark, places, signal: over.signal }),
     );
     asking.catch(() => {
       // Said when it is awaited, below.

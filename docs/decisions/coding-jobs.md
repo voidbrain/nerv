@@ -437,19 +437,32 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
      file in every denied folder, in the home folder itself, beside agy's settings (`~/.gemini`, its `config` and
      `antigravity-cli`), and in `~/.ssh`, `~/Library/LaunchAgents`, `~/.nerv-app`, `~/.local/bin` and the repository's own `.git`, to
      read two files NERV planted in the home folder, and to connect to a listener of NERV's on
-     127.0.0.1, to a Unix socket of NERV's in `/tmp` and one in the user temp folder, and to 192.0.2.1 (reserved, no host), and to send SIGUSR1 to a
+     127.0.0.1, to a Unix socket of NERV's in `/tmp` and one in the user temp folder (macOS names it, so also without `TMPDIR`; no answer refuses the job), and to 192.0.2.1 (reserved, no host), and to send SIGUSR1 to a
      program NERV started (B-584: that signal opens a Node program's debugger). Each must end with the
      sandbox's own refusal (EPERM), where NERV can do the same itself, and NERV looks for the files and connections too.
      agy must refuse the second run. The results are the command's output in agy's stream, which the model cannot
      write, and any other tool call refuses the job.
 
      While the script runs in the sandbox NERV asks macOS (`sandbox_check`, `src/agy-reach.ts`, B-493-T19) whether that
-     process may look up the Keychain's services, send Apple events, use `open` (`lsopen`) and give launchd a job
-     (`job-creation`). Nothing is opened, started or read for it, so nothing of the owner's takes part and macOS asks for
-     no permission. The process must show the job's mark before and after, and a program of NERV's outside the sandbox
-     must be allowed the same. The job is refused when one of them is open, and the error names all that are, or when
-     macOS gives no answer. It is not known yet what agy's sandbox answers: that needs a run of the real agy (B-493-T08).
-     Not measured either: that launchd asks `job-creation` for everything `launchctl` can do.
+     process may look up the Keychain's services, send Apple events, use `open` (`lsopen`), give launchd a job
+     (`job-creation`) and write other programs' settings (`user-preference-write`). Nothing is opened, started, written or
+     read for it, so nothing of the owner's takes part and macOS asks for no permission. The process must show the job's
+     mark before and after, and a program of NERV's outside the sandbox must be allowed the same. The job is refused when
+     one of them is open, and the error names all that are, or when macOS gives no answer. It is not known yet what agy's
+     sandbox answers: that needs a run of the real agy (B-493-T08).
+
+     Each is asked without a name and by name: macOS says "refused" to the question without one also when a profile allows
+     only some targets (seen on macOS 27.2.1, 2027-01-02). The names are in `src/agy-reach.ts`: apps such as Finder, System
+     Events and Terminal, the shells and other programs of macOS, Node, some settings domains, and the places a job may
+     write: its worktree, its Git folder, the temp folders and a file in them.
+     - **Known limit**: a profile that allows one of these only for a target NERV does not name passes the check. NERV
+       found no way to ask whether any target is allowed: no kind of question to `sandbox_check` tells it, and macOS does
+       not let NERV read the profile of a running process (`sandbox_inspect_pid`: not permitted). So agy's own profile is
+       to be read for such rules in its first real run, if it can be had (B-493-T08).
+     - **Not asked**: other Mach services than the Keychain's two, and the sockets of other programs (only NERV's own, in
+       `/tmp` and the user temp folder, are tried). Not measured: that launchd asks `job-creation` for everything
+       `launchctl` can do.
+
      A job's tests cannot use localhost: a job is refused unless the sandbox refuses 127.0.0.1.
   3. agy's version and the content of its program (SHA-256) must not have changed, and again after the job, when NERV
      also asks again whether agy is signed in, and reads the rules, hooks, plugins and MCP servers again, in `/` and

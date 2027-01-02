@@ -1,7 +1,18 @@
 // B-493: what NERV itself does around the canary of agy's sandbox check (src/agy-self-check.ts): the places it may try to
 // reach, the question to macOS while it runs, and the removal of what a crashed check left.
-import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type AddressInfo, type Server } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { canaryMark } from './agy-canary.ts';
@@ -24,6 +35,19 @@ export async function askCanary(
     return { pid, reached };
   }
   return undefined;
+}
+
+/**
+ * The temp folders a job may write. macOS is asked for the user's: without TMPDIR Node takes /tmp for it. No answer is an
+ * error, so the job is refused.
+ */
+export function tempFolders(): string[] {
+  const folders = ['/tmp', tmpdir()];
+  if (process.platform === 'darwin')
+    folders.push(
+      execFileSync('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR'], { encoding: 'utf8', timeout: 5000 }).trim(),
+    );
+  return [...new Set(folders.map((folder) => realpathSync.native(folder)))];
 }
 
 /** Listeners of NERV's own for the canary to try: one on the loopback address, Unix sockets in the temp folders. */
