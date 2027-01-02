@@ -8,7 +8,7 @@ import { branchStep } from './coding-job.ts';
 import { PR_WORKER_MS } from './executors.ts';
 import type { StepClaim, WorkGraphNode } from './live-index.ts';
 import { shippedSteps, type ShippedWork } from './queues.ts';
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 import { filesUnread, ShippedReader } from './shipped-work.ts';
 
 /** B-638: the statuses with no work left to start; a verify-and-close step still starts on `implemented`. */
@@ -39,7 +39,7 @@ export class TakenUnread extends Error {
 }
 
 /** The open PRs and claims of voidbrain/`repo`; rejects with TakenUnread when either cannot be read whole. */
-export async function readTaken(repo: string, gh: GhRun = ghLater): Promise<TakenSteps> {
+export async function readTaken(repo: string, gh: GhRun = ghLaterAs('taken steps')): Promise<TakenSteps> {
   // A reader of its own: the freeze's keeps an answer for ten minutes, too long for a PR just opened, and passes over
   // docs-only PRs. Its deadline comes before gh's own 10 s limit, so a slow list reads as a timeout.
   const [open, claims] = await Promise.all([

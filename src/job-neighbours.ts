@@ -13,7 +13,7 @@ import { lockHolders } from './eva-jobs.ts';
 import { placesForJobs } from './places.ts';
 import { ADD_ONLY_FILES, jobWait, jobWaitText, namesFiles, recordOf, relation, type JobWait } from './job-rules.ts';
 import { stepFile } from './step-file.ts';
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 
 /** What `neighboursOf` is made from: the jobs' own dependencies (src/coding-job-runner.ts). */
 export interface NeighbourDeps {
@@ -268,12 +268,15 @@ export class JobNeighbours {
       );
       const query = `query { repository(owner: "voidbrain", name: "${repo}") { ${fields.join(' ')} } }`;
       // A number that is no PR is an error beside the others' answers, which gh prints and then ends with 1.
-      const text = await (this.deps.gh ?? ghLater)(['api', 'graphql', '-f', `query=${query}`]).catch(
-        (e: { stdout?: string }) => {
-          if (e.stdout?.includes('"data"')) return e.stdout;
-          throw e;
-        },
-      );
+      const text = await (this.deps.gh ?? ghLaterAs('job neighbours'))([
+        'api',
+        'graphql',
+        '-f',
+        `query=${query}`,
+      ]).catch((e: { stdout?: string }) => {
+        if (e.stdout?.includes('"data"')) return e.stdout;
+        throw e;
+      });
       const answer = JSON.parse(text) as {
         data?: {
           repository?: Record<

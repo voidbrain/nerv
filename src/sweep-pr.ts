@@ -24,6 +24,7 @@ import { transaction } from './sqlite-transaction.ts';
 import { stillDrafts } from './still-drafts.ts';
 import { OWNER_SOURCE, settledOutcome, type Store } from './store.ts';
 import { changedPaths, folderAt, rootFile, verifiedObject, type GitRead } from './verified-git.ts';
+import { countGh } from './github-spend.ts';
 
 /** The approval's source: the owner's standing answer of 2026-12-19 (F-185-T38). */
 export const SWEEP_SOURCE = 'decision:closing-sweep-pr';
@@ -116,12 +117,14 @@ interface GhPr {
   headRefName: string;
 }
 
-const gh = (args: string[]): Promise<string> =>
-  new Promise((done, fail) =>
+const gh = (args: string[]): Promise<string> => {
+  countGh('sweep', args);
+  return new Promise((done, fail) =>
     execFile('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 30_000, maxBuffer: 8 << 20 }, (e, out) =>
       e ? fail(e) : done(out),
     ),
   );
+};
 
 async function listPrs(host: SweepPrHost, repo: string, ...which: string[]): Promise<GhPr[]> {
   const args = ['pr', 'list', '--repo', `voidbrain/${repo}`, ...which, '--limit', '1000'];

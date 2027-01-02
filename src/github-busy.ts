@@ -5,7 +5,7 @@
  * unfinished run. Plain TypeScript.
  */
 import { githubLimit, refusedForLimit } from './github-limit.ts';
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 
 /** A queue starts no new step while more check jobs than this wait (config.json queueWaitingChecksLimit). Owner 2026-12-22. */
 export const WAITING_CHECKS_LIMIT = 40;
@@ -121,7 +121,7 @@ export class WaitingChecks {
   private refused: { renews: number | null; until: number } | null = null;
 
   constructor(
-    gh: GhRun = githubLimit.heard(ghLater),
+    gh: GhRun = githubLimit.heard(ghLaterAs('Actions waiting')),
     now: () => number = Date.now,
     renews = () => githubLimit.renews(),
   ) {

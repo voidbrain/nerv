@@ -11,7 +11,7 @@ import { ClaudeSubscription } from './claude-subscription.ts';
 import { ownerLanguage, readConfig } from './config.ts';
 import { inClone, mainOf } from './keeper-clones.ts';
 import { planOf } from './plan-reader.ts';
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 import { researchRound, type RoundReaders } from './research-round.ts';
 import { RESEARCH_TOPICS } from './research-topics.ts';
 import { noteText, Researcher, RESEARCH_OFF, type ResearchRunner } from './researcher.ts';
@@ -70,7 +70,7 @@ async function packagesOf(clones: string, project: string): Promise<string[]> {
 }
 
 export function researchRunner(sources: RunnerSources): ResearchRunner {
-  const { clones = CLONES, gh = ghLater, now = () => new Date() } = sources;
+  const { clones = CLONES, gh = ghLaterAs('research'), now = () => new Date() } = sources;
   return {
     projects: async () => (await sources.projects()).filter((p) => Object.hasOwn(RESEARCH_TOPICS, p)),
     async round(project, { since, seen, tokens, signal, used }) {

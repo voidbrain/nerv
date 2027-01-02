@@ -43,7 +43,7 @@ export class LandingService {
     return (this.dutyValue ??= new LandingDuty({
       lander: host.lander,
       rounds: this.rounds,
-      prs: new LandingPrs(ghAsync),
+      prs: new LandingPrs((args) => ghAsync(args, 'lander')),
       mayLand: (repo, pr) => host.reviewGate.landing.mayLand(repo, pr),
       listed: readOpenPrList,
       held: (branch) => heldHours(branch, !!host.home && readConfig(host.home).autoEstimate !== false),

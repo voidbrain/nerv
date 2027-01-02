@@ -1,11 +1,11 @@
 // F-280-T01 the join: the real default gh runners of the service's parts → the one file → the report names each asker.
 // A `gh` of this test's own is first on PATH; no GitHub is asked.
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { it } from 'node:test';
-import { GithubSpend } from '../src/github-spend.ts';
+import { countGh, GithubSpend } from '../src/github-spend.ts';
 import { ghPr } from '../src/lander.ts';
 import { branchPrs, countOpenPrsLater } from '../src/open-prs.ts';
 import { greenPrs } from '../src/stall-watch.ts';
@@ -32,6 +32,22 @@ it('each real caller is counted under its own name', { skip: process.platform ==
     process.env['PATH'] = before.path;
     if (before.home === undefined) delete process.env['NERV_HOME'];
     else process.env['NERV_HOME'] = before.home;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("a test run with no NERV_HOME leaves this Mac's own file alone", { skip: process.platform === 'win32' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spend-home-'));
+  const before = { user: process.env['HOME'], home: process.env['NERV_HOME'] };
+  try {
+    mkdirSync(join(dir, '.nerv'));
+    process.env['HOME'] = dir;
+    delete process.env['NERV_HOME'];
+    countGh('lander', ['pr', 'view', '1']);
+    assert.equal(existsSync(join(dir, '.nerv', 'github-spend.jsonl')), false);
+  } finally {
+    process.env['HOME'] = before.user;
+    if (before.home !== undefined) process.env['NERV_HOME'] = before.home;
     rmSync(dir, { recursive: true, force: true });
   }
 });

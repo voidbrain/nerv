@@ -10,6 +10,7 @@ import { ghCall } from './gh-call.ts';
 import { inGithubTurn, saidBy, type GithubTurn } from './github-turn.ts';
 import type { LandingMode, LandingRow } from './lander.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
+import { countGh } from './github-spend.ts';
 
 export const GITHUB_WRITE_TOOLS: readonly string[] = [
   'github.update_branch',
@@ -32,6 +33,7 @@ export async function gh(args: string[], timeout: number): Promise<string> {
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
+  countGh('Actions', args);
   return ghCall(args, { env, timeout });
 }
 

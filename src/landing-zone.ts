@@ -19,6 +19,7 @@ import { NoRoom, PrRows, readPrs } from './pr-rows.ts';
 import { failedChecks, parsePrState, type PrRepos } from './pr-state.ts';
 import type { ReviewClass } from './review-class.ts';
 import { prLandings, TRAIN, type PrLanding } from './step-landing.ts';
+import { countGh } from './github-spend.ts';
 
 export type LandingChecks = 'passed' | 'running' | 'failed' | 'waiting';
 
@@ -327,18 +328,18 @@ export function landingTrains(
 }
 
 /** gh off the service's event loop. */
-const ghListAsync = githubLimit.heard(
-  async (args) =>
-    (
-      await promisify(execFile)('gh', args, {
-        encoding: 'utf8',
-        env: gitCommandEnv(),
-        timeout: 20_000,
-        // F-241-T08: anyone can comment on a public PR, at length; past the default 1 MiB the whole read would fail.
-        maxBuffer: 64 * 1024 * 1024,
-      })
-    ).stdout,
-);
+const ghListAsync = githubLimit.heard(async (args) => {
+  countGh('PR rows', args);
+  return (
+    await promisify(execFile)('gh', args, {
+      encoding: 'utf8',
+      env: gitCommandEnv(),
+      timeout: 20_000,
+      // F-241-T08: anyone can comment on a public PR, at length; past the default 1 MiB the whole read would fail.
+      maxBuffer: 64 * 1024 * 1024,
+    })
+  ).stdout;
+});
 
 /**
  * Reads the trains of every solution repository in the coding allowlist, the whole answer kept 5 minutes; then only what

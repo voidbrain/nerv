@@ -36,6 +36,7 @@ import {
 import { whyFailed } from './why-failed.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
 import type { QueueHealth } from './queue-idle.ts';
+import { countGh } from './github-spend.ts';
 
 export interface StallRow {
   key: string;
@@ -330,8 +331,10 @@ export function stallsView(
   };
 }
 
-const ghListAsync = async (args: string[]): Promise<string> =>
-  (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 })).stdout;
+const ghListAsync = async (args: string[]): Promise<string> => {
+  countGh('stall watch', args);
+  return (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 })).stdout;
+};
 
 /** The repository's open green PRs that are not merge trains; throws when gh fails or answers something else. */
 export async function greenPrs(

@@ -15,11 +15,14 @@ import { awaitsVerification } from './queues.ts';
 /** The GitHub CLI with these arguments, its standard output. */
 export type GhRun = (args: string[]) => Promise<string>;
 
-/** F-280-T01: counted by who asked (NERV_SPEND_WHO names the process, else "service"). */
-export const ghLater: GhRun = new GithubSpend(undefined, undefined, process.env['NERV_SPEND_WHO'] ?? 'service').counted(
-  async (args) =>
-    (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 10_000 })).stdout,
-);
+/** F-280-T01: gh whose questions are counted under `who`, the part of NERV that asks. */
+export function ghLaterAs(who: string, timeout = 10_000): GhRun {
+  return (args) =>
+    new GithubSpend().counted(
+      async (a) => (await promisify(execFile)('gh', a, { encoding: 'utf8', env: gitCommandEnv(), timeout })).stdout,
+      who,
+    )(args);
+}
 
 const repoOf = (id: string) => id.slice(0, id.indexOf(':'));
 const SEMVER = /^v?(\d+)\.(\d+)\.(\d+)$/;
@@ -64,7 +67,7 @@ export class ReleaseReader {
   private readonly prs = new Map<string, { list: MergedPr[]; at: number }>();
   private readonly compares = new Map<string, string>();
 
-  constructor(gh: GhRun = ghLater, { now = Date.now, maxCalls = MAX_CALLS } = {}) {
+  constructor(gh: GhRun = ghLaterAs('release reader'), { now = Date.now, maxCalls = MAX_CALLS } = {}) {
     this.gh = gh;
     this.now = now;
     this.maxCalls = maxCalls;
