@@ -5,11 +5,11 @@ import {
   BATCH_SIZE,
   awaitsVerification,
   freezeBatch,
-  generateQueue,
   nextInQueue,
   parkedPrerequisite,
   shippedSteps,
 } from '../src/queues.ts';
+import { generateQueue } from '../src/generated-queue.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
