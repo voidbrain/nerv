@@ -6,14 +6,15 @@
  * other. Plain TypeScript.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PROMOTION_MARKER_FILE } from './coordinator-promote.ts';
 import { nervAnswers } from './service.ts';
-import { SILENT_MS, SILENT_WHY, silentRun, type SilentRun } from './silence.ts';
+import { SILENT_MS, SILENT_WHY, type SilentRun } from './silence.ts';
 import { KEEPERS_SCHEDULE } from './keeper-duties.ts';
 import { inItalian } from './notice-italian.ts';
+import { keepSilentRun, lastSilentRun } from './silent-run.ts';
 import { setSilentTimer } from './silent-timer.ts';
 
 const MINUTE = 60_000;
@@ -26,18 +27,6 @@ const STARTS_MS = 2 * MINUTE;
 const ANSWER_MS = 15_000;
 /** After a sleep NERV does the round it missed within minutes; one that answers and still did none after this is stuck. */
 const DOUBT_MS = 50 * MINUTE;
-
-const fileOf = (home: string) => join(home, 'silent-look.json');
-
-/** The last look kept beside the base; undefined when it never ran or cannot be read. */
-export function lastSilentRun(home: string): SilentRun | undefined {
-  return existsSync(fileOf(home)) ? silentRun(readFileSync(fileOf(home), 'utf8')) : undefined;
-}
-/** The same for an open base: none for one in memory. */
-export const silentRunOf = (db: DatabaseSync): SilentRun | undefined => {
-  const file = db.location();
-  return file ? lastSilentRun(dirname(file)) : undefined;
-};
 
 interface Rounds {
   /** The newest round of the scheduler or of a keeper; null when there is none, or the base cannot be read. */
@@ -117,8 +106,7 @@ export async function silentLook(home: string, databaseFile: string, d: LookDeps
     ...(told ? { told } : {}),
     ...(doubt ? { doubt } : {}),
   };
-  writeFileSync(`${fileOf(home)}.new`, JSON.stringify(look) + '\n', { mode: 0o600 });
-  renameSync(`${fileOf(home)}.new`, fileOf(home));
+  keepSilentRun(home, look);
   d.say(`${look.at} ${silent ? 'NERV is silent' : 'NERV is there'}; its last round: ${last ?? 'not known'}`);
   if (tells) d.tell(silenceText(last));
   return silent ? 1 : 0;

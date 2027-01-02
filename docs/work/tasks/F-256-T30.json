@@ -38,6 +38,7 @@
     "src/duty-types.ts",
     "test/silent-look.test.ts",
     "src/silence.ts",
+    "src/silent-run.ts",
     "src/silent-timer.ts"
   ],
   "category": "code",

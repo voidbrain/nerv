@@ -12,7 +12,7 @@ import type { LiveIndexGraphView } from './live-index.ts';
 import { inLanguage } from './notice-italian.ts';
 import { readPurposeFacts, rolePurposes } from './role-purpose.ts';
 import { readCommits, readRoleTimes, type RoleTimes, type RunResult } from './role-times.ts';
-import { silentRunOf } from './silent-look.ts';
+import { silentRunOf } from './silent-run.ts';
 import type { Stall } from './stall-notices.ts';
 
 const WORDS = {

@@ -13,7 +13,8 @@ import { roleStalls, roleTimesNow } from '../src/role-stalls.ts';
 import { readRoleTimes } from '../src/role-times.ts';
 import { Schedules } from '../src/schedules.ts';
 import type { SilentRun } from '../src/silence.ts';
-import { lastSilentRun, machineMessage, silentLook, type LookDeps } from '../src/silent-look.ts';
+import { machineMessage, silentLook, type LookDeps } from '../src/silent-look.ts';
+import { lastSilentRun } from '../src/silent-run.ts';
 import { silentTimer } from '../src/silent-timer.ts';
 
 const NOW = new Date(Date.UTC(2026, 11, 30, 12));
@@ -237,7 +238,7 @@ test('F-256-T30: a task of Windows starts the look every hour, with no window', 
 });
 
 test('F-256-T30: no line of the look or its timer starts, stops or restarts the service', () => {
-  for (const name of ['silent-look.ts', 'silent-timer.ts', 'silence.ts'])
+  for (const name of ['silent-look.ts', 'silent-run.ts', 'silent-timer.ts', 'silence.ts'])
     assert.doesNotMatch(
       readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, ''),
       /kickstart|'restart'|'start'|'stop'|io\.nerv\.agent|WINDOWS_TASK/,
