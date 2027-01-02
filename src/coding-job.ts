@@ -148,18 +148,27 @@ export class CodingAgentError extends Error {
   readonly answer: string | undefined;
   /** B-591-T02: the spend was read before a stop and may be incomplete. */
   readonly incomplete: boolean;
-  constructor(message: string, spend: CodingJobResult['spend'], answer?: string, incomplete = false) {
+  /** B-493-T07: NERV's check of agy's sandbox refused the job before agy ran it. */
+  readonly sandboxRefused: boolean;
+  constructor(
+    message: string,
+    spend: CodingJobResult['spend'],
+    answer?: string,
+    incomplete = false,
+    sandboxRefused = false,
+  ) {
     super(message);
     this.spend = spend;
     this.answer = answer;
     this.incomplete = incomplete;
+    this.sandboxRefused = sandboxRefused;
   }
 }
 
-/** `error` with another message, keeping what the agent spent and answered. */
-function withMessage(error: unknown, message: string): Error {
+/** `error` with another message, keeping what else it knows of the run. */
+export function withMessage(error: unknown, message: string): Error {
   return error instanceof CodingAgentError
-    ? new CodingAgentError(message, error.spend, error.answer, error.incomplete)
+    ? new CodingAgentError(message, error.spend, error.answer, error.incomplete, error.sandboxRefused)
     : new Error(message);
 }
 
@@ -193,6 +202,8 @@ export interface CodingJobResult {
   dayCredit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
+  /** B-493-T07: NERV's check of agy's sandbox refused the job, as its error says; never read from words. */
+  sandboxRefused?: true;
   /** F-216-T10: what NERV did with the work a failed run left; the end of `testResult.summary`, as a text of its own. */
   leftover?: string;
 }
@@ -2006,6 +2017,7 @@ export async function runCodingJobInWorktree(
       ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
+      ...(err instanceof CodingAgentError && err.sandboxRefused ? { sandboxRefused: true as const } : {}),
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);

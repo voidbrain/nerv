@@ -18,7 +18,7 @@ export type RunFailureCause =
   | 'timeout'
   | 'test-first'
   | 'fix-missing'
-  /** B-493-T07: NERV's check of agy's sandbox refused the job. */
+  /** B-493-T07: NERV's check of agy's sandbox refused the job, as the job's end says; never read from a failure's words. */
   | 'sandbox-check'
   | 'use-limit'
   | 'day-credit'
@@ -54,12 +54,6 @@ const LOG_TAIL_LINES = 10;
 const SIGN_IN: Record<string, string> = { claude: 'claude /login', codex: 'codex login', antigravity: 'agy' };
 
 const KINDS: readonly { cause: RunFailureCause; test: Pick<RegExp, 'test'> }[] = [
-  // B-493-T07: first, since what the check names can hold another cause's words. Not when agy could not answer, which
-  // has its own cause, nor when agy updated itself, which one more try settles.
-  {
-    cause: 'sandbox-check',
-    test: /sandbox self-check failed, so the job did not run: (?!agy exit|agy updated itself)/,
-  },
   { cause: 'runner-missing', test: /is not installed or not on PATH|ENOENT/i },
   {
     cause: 'signed-out',
@@ -72,14 +66,12 @@ const KINDS: readonly { cause: RunFailureCause; test: Pick<RegExp, 'test'> }[] =
     cause: 'bad-config',
     test: /could not start|needs a local model|unknown model|invalid model|no headless job adapter|not in codingRepos/i,
   },
-  { cause: 'sandbox-check', test: /sandbox self-check failed, so the job did not run: agy exit/ },
 ];
 
 function texts(
   cause: RunFailureCause,
   runner: string,
   resetAt: string | null,
-  why: string,
 ): { en: RunFailureText; it: RunFailureText } {
   // F-272-T13: without a known reset the queue is Stuck, and nothing resumes by itself.
   const wait = resetAt
@@ -176,23 +168,18 @@ function texts(
           fix: 'Rifai il passo su un nuovo branch: il test che fallisce, poi la correzione (un passo che è solo un test indica solo file di test nelle sue resources); poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
-    case 'sandbox-check': {
-      const [, rules, line] = /saved rules that also apply to a job: (.+)\. Move them with: (.+)$/.exec(why) ?? [];
+    case 'sandbox-check':
+      // Only NERV's own words: what the check found is on the job's page.
       return {
         en: {
-          reason: rules
-            ? `${runner} did not start: a saved “always allow” rule would let a job leave its sandbox: ${rules}.`
-            : `${runner} did not start, NERV's check of its sandbox failed: ${why}.`,
-          fix: `${line ? `Run “${line}” in Terminal: it moves the rule to where it holds only for you` : 'Settle that'}, then press Pause, then Resume, on the queue in the River.`,
+          reason: `${runner} did not start: NERV's check of its sandbox refused the job.`,
+          fix: 'The job’s page says why. If it names a saved “always allow” rule, remove the rule in agy with /permissions. Then press Pause, then Resume, on the queue in the River.',
         },
         it: {
-          reason: rules
-            ? `${runner} non è partito: una regola salvata “consenti sempre” farebbe uscire un lavoro dalla sua sandbox: ${rules}.`
-            : `${runner} non è partito, il controllo di NERV sulla sua sandbox non è riuscito: ${why}.`,
-          fix: `${line ? `Esegui “${line}” nel Terminale: sposta la regola dove vale solo per te` : 'Risolvi questo'}, poi premi Metti in pausa e poi Riprendi sulla coda nel River.`,
+          reason: `${runner} non è partito: il controllo di NERV sulla sua sandbox ha rifiutato il lavoro.`,
+          fix: 'La pagina del lavoro dice perché. Se nomina una regola salvata “consenti sempre”, togli la regola in agy con /permissions. Poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
-    }
     case 'use-limit':
       return {
         en: {
@@ -255,18 +242,12 @@ function texts(
 export function classifyRunFailure(runner: string, error: string, limitResetAt?: number): RunFailure {
   const cause =
     limitResetAt !== undefined ? 'quota' : (KINDS.find((k) => k.test.test(error))?.cause ?? ('crash' as const));
-  const resetAt = limitResetAt !== undefined ? new Date(limitResetAt).toISOString() : null;
-  return describeFailure(cause, runner, resetAt, error);
+  return describeFailure(cause, runner, limitResetAt !== undefined ? new Date(limitResetAt).toISOString() : null);
 }
 
-/** F-221-T01: a cause already known (the job's end says it) in words; `error` is what the job's end said. */
-export function describeFailure(
-  cause: RunFailureCause,
-  runner: string,
-  resetAt: string | null,
-  error = '',
-): RunFailure {
-  return { cause, resetAt, ...texts(cause, runner, resetAt, error.split('the job did not run: ').at(-1)!) };
+/** F-221-T01: a cause already known (the job's end says it) in words. */
+export function describeFailure(cause: RunFailureCause, runner: string, resetAt: string | null): RunFailure {
+  return { cause, resetAt, ...texts(cause, runner, resetAt) };
 }
 
 /**

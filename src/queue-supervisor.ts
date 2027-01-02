@@ -2293,7 +2293,7 @@ export class QueueSupervisor {
       if (resetAt) this.store.grants.setReset(job.jobId, resetAt);
     }
     if (agyCrash && resetAt) cause = 'quota';
-    return describeFailure(cause, job.runner, resetAt, job.reason ?? '');
+    return describeFailure(cause, job.runner, resetAt);
   }
 
   private keepsApprovals(): boolean {

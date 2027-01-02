@@ -22,6 +22,7 @@ export function jobEnd(agent: string, res: CodingJobResult, limited: string | un
   if (res.status === 'cancelled') return { cause: 'cancelled' };
   if (res.reachedLimit) return { cause: 'use-limit' };
   if (res.dayCredit) return { cause: 'day-credit' };
+  if (res.sandboxRefused) return { cause: 'sandbox-check' };
   if (res.status === 'failed') return { cause: classifyRunFailure(agent, res.error ?? '').cause };
   return {};
 }

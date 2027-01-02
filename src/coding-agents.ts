@@ -27,6 +27,7 @@ import {
 import { JobOutput, redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
   CodingAgentError,
+  withMessage,
   jobGitDirs,
   lendJobGitFolder,
   NO_CODING_ON_WINDOWS,
@@ -615,8 +616,7 @@ export function createAgentRunner(
         checked = await agySelfCheck(check);
       } catch (e) {
         const more = [await leftRunning(), (await giveBack(false))?.message].filter(Boolean);
-        if (more.length && e instanceof CodingAgentError)
-          throw new CodingAgentError([e.message, ...more].join('; '), e.spend, e.answer, e.incomplete);
+        if (more.length && e instanceof CodingAgentError) throw withMessage(e, [e.message, ...more].join('; '));
         throw e;
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
