@@ -91,6 +91,13 @@ export interface LaidOut {
 /** Why a reading had no difference to read: a second reading then goes on whole. */
 export const NOTHING_CHANGED = 'it changes nothing';
 
+/** Why a second reading ended: its reader asked for the whole change, and a second reading then goes on whole. */
+export const WHOLE_ASKED = 'the reader asked for the whole change';
+
+/** Whether a second reading gave up its difference: read again whole. */
+export const wholeNeeded = (e: unknown): boolean =>
+  e instanceof NoVerdict && (e.message === NOTHING_CHANGED || e.message === WHOLE_ASKED);
+
 /**
  * The PR's files at its head in `folder/files` and its diff in `folder/change.diff`; no Git folder, link or hook goes
  * along. Git leaves a file out of a diff when it holds a NUL or an attribute says so: text is put back, and what is no
@@ -197,6 +204,7 @@ const SCHEMA = {
   properties: {
     head: { type: 'string' },
     verdict: { type: 'string', enum: ['APPROVE', 'CHANGES'] },
+    whole: { type: 'string' },
     findings: {
       type: 'array',
       maxItems: FINDINGS,
@@ -293,7 +301,7 @@ export const question = (t: ReviewTask, changed: readonly string[], more: Partia
 /** F-192-T20: what a second reading, a part of a large change, or the look at the joins is told. */
 function scope(t: ReviewTask): string {
   const since = t.since
-    ? ` This commit was read before, at ${t.since.head}; change.diff is only what changed since. These were its findings: ${JSON.stringify(t.since.findings.map((f) => `${f.where}: ${f.what}`))}. Say for each whether it is repaired, and report what is still wrong or new.`
+    ? ` This commit was read before, at ${t.since.head}; change.diff is only what changed since. These were its findings: ${JSON.stringify(t.since.findings.map((f) => `${f.where}: ${f.what}`))}. Say for each whether it is repaired, and report what is still wrong or new. If you cannot judge the difference without the whole change, answer with the field whole set to the reason, in a few words: the whole change is then read again.`
     : '';
   const known = t.known?.length
     ? ` An earlier commit was read, with these findings that must be mended: ${JSON.stringify(t.known.map((f) => `${f.where}: ${f.what}`))}. Check each that your part holds, and report what is still wrong.`
@@ -308,8 +316,8 @@ function scope(t: ReviewTask): string {
 }
 
 /** The answer, read strictly: another commit, an unknown word or a missing part is no verdict. */
-export function readAnswer(answer: unknown, head: string): Omit<ReviewVerdict, 'tokens'> | null {
-  const a = answer as { head?: unknown; verdict?: unknown; findings?: unknown } | null;
+export function readAnswer(answer: unknown, head: string): (Omit<ReviewVerdict, 'tokens'> & { whole?: string }) | null {
+  const a = answer as { head?: unknown; verdict?: unknown; findings?: unknown; whole?: unknown } | null;
   if (!a || a.head !== head || (a.verdict !== 'APPROVE' && a.verdict !== 'CHANGES') || !Array.isArray(a.findings))
     return null;
   const findings: ReviewFinding[] = [];
@@ -321,7 +329,8 @@ export function readAnswer(answer: unknown, head: string): Omit<ReviewVerdict, '
   }
   // A yes with a finding that must be mended first is a no; a no that names nothing helps nobody and is asked again.
   if (a.verdict === 'CHANGES' && !findings.length) return null;
-  return { verdict: findings.some((f) => f.blocking) ? 'CHANGES' : a.verdict, findings };
+  const whole = typeof a.whole === 'string' ? redactOutput(a.whole).trim().slice(0, WORDS) : '';
+  return { verdict: findings.some((f) => f.blocking) ? 'CHANGES' : a.verdict, findings, ...(whole ? { whole } : {}) };
 }
 
 export interface ReaderOptions {
@@ -484,10 +493,13 @@ export async function askReader(
     );
   const verdict = readAnswer(answer, task.head);
   if (!verdict) throw new NoVerdict('the reader gave no verdict for this commit', tokens, usage);
+  // On a difference alone, a reader that cannot judge it without the rest says so, and why; a whole reading has no one to ask.
+  if (verdict.whole && task.since && !task.only) throw new NoVerdict(WHOLE_ASKED, tokens, usage, true);
   const unseen = laid.open.filter((path) => !opened.has(join(path)));
   if (verdict.verdict === 'APPROVE' && unseen.length)
     throw new NoVerdict(`it said yes and did not open ${unseen.slice(0, 5).join(', ')}`, tokens, usage);
-  return { ...verdict, tokens: said.tokens, usage };
+  const { whole: _asked, ...answered } = verdict;
+  return { ...answered, tokens: said.tokens, usage };
 }
 
 /** Lays the change out, has it read, and leaves nothing behind. */
