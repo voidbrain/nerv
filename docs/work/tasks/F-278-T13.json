@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "F-278-T13",
+  "parent": "F-278",
+  "title": "NERV on harness 18.11.0; a pull request that NERV opens says what it repairs",
+  "goal": "NERV runs harness 18.11.0",
+  "status": "implemented",
+  "acceptance": [
+    "Every copied file is the one of v18.11.0; each adapted page and the forked check hold the template's change and NERV's own lines",
+    "A pull request that NERV opens itself, and that of a coding job, says what it repairs or that it repairs nothing (failing test first)",
+    "2027-01-01: 52 copied files were not those of v18.11.0; they are now, 14 of them new. The forked check of a pull request took the template's change without a conflict. check:facts finds no double; check:fast has the four checks that only CI ran. No list of earlier cases was raised: three dropped errors that the new reading named are answered. The setting guard.repositories stays as it was: it names the folder above the projects from the home folder, which still works, and naming each one would put private names here",
+    "2027-01-01: hand-built interface goes from 1268 to 1254: 13 by the new way of counting, one by a real part, Ask Misato in the Run block, now the Bricks button. Before and after, in both languages: docs/design/F-278/run-block-before-en.png and its three neighbours",
+    "2027-01-01: optional and not switched on: a limit of hours for a step (rules.stepHours) and of the queue of GitHub (lander.queueLimit). The running lander keeps its release until it is started again.",
+    "2027-01-01: one browser test failed once in CI, on a slow runner: test/terminals-continue.browser.mjs wrote a window while the save of the page it left was still on its way, and that save replaced it. Seen again with the save held back; the test now waits for that save. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".harness.json",
+    ".github/workflows/ci.yml",
+    "package.json",
+    "docs/rules-enforced.json",
+    "docs/instruction-counts.json",
+    "docs/ui-baseline.json",
+    "docs/bricks-interims.json",
+    "src/solution-order-job.ts",
+    "src/job-commands.ts",
+    "web/src/run-block.ts",
+    "test/check-pr-record.test.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3457,
+      "train": 3460,
+      "commit": "28bf36693497e03f454af6659bb74231c2326552"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Built 2027-01-01; what is left is CI. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3457,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ]
+}

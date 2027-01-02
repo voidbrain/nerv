@@ -112,7 +112,7 @@ const VALUE = {
 };
 // it lists, explains or prepares, or takes some tests by name: nobody can say that it runs this one
 const NO_RUN =
-  /^(?:--(?:version|help|co|collect-only|fixtures|fixtures-per-test|funcargs|markers|setup-plan|setup-only|cache-show|deselect)|-[hVk])(?:=|$)/;
+  /^(?:--(?:version|help|co|collect-only|fixtures|fixtures-per-test|funcargs|markers|setup-plan|setup-only|cache-show|deselect)(?:=|$)|-[hV]$|-[km])/;
 /** The words of a command, without quotes, a comment at its end and what it writes to. */
 function wordsOf(command) {
   const out = [];
@@ -370,9 +370,16 @@ export function reached(root, scripts, stamp = {}) {
   const flows = existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)) : [];
   const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   const here = { branch: stamp.defaultBranch ?? 'main', files: (listed.stdout ?? '').split('\0').filter(Boolean) };
-  let run = flows
-    .flatMap((f) => commands(readFileSync(join(dir, f), 'utf8'), stamp.mainWorkflows?.includes(f), here))
-    .join('\n');
+  return spread(
+    flows
+      .flatMap((f) => commands(readFileSync(join(dir, f), 'utf8'), stamp.mainWorkflows?.includes(f), here))
+      .join('\n'),
+    scripts,
+  );
+}
+
+/** Commands, one on each line, with those of the package scripts they reach, and the names of these scripts. */
+export function spread(run, scripts) {
   const names = new Set();
   for (let more = true; more;) {
     more = false;

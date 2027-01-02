@@ -1128,7 +1128,7 @@ test("B-505-T04, B-612: a drained queue's steps are in no other queue's next bat
 });
 
 test('B-505-T04, B-505-T03: the pool says which queue holds a step, and gives no day to what waits on a queue with no known end', () => {
-  const now = Date.parse('2030-01-07T09:00:00Z');
+  const now = new Date(2030, 0, 7, 9).getTime(); // nine in the morning here: five hours later is still today
   const H = 3_600_000;
   const nodes = [
     node('S01', { placement: 1, area: 'core' }),

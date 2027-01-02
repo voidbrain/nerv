@@ -7,6 +7,7 @@
 import type { AgentUsage } from './coding-usage.ts';
 import { REVIEW_PART_FILES, type ReviewFinding, type ReviewVerdict } from './pr-reviews.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
+import { later } from './watch-rounds.ts';
 
 type Read = (
   repoPath: string,
@@ -91,7 +92,8 @@ export async function readInParts(
     const own = new AbortController();
     let timer: NodeJS.Timeout | undefined;
     const limit = new Promise<never>((_, giveUp) => {
-      timer = setTimeout(
+      timer = later(
+        'The limit of a reader',
         () => {
           own.abort();
           giveUp(new NoVerdict('the reader did not end at its limit', null));
