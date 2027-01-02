@@ -1037,7 +1037,7 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'coding.install_package': {
     about:
       "NERV's own card for an npm package a coding job asked for: one that no repository of the owner uses, or a newer version of one in use; installs it with scripts off only after the owner's approval.",
-    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string, "replaces"?: the version in use, "brings"?: [what comes along or moves], "bringsKnown"?: [those in use elsewhere]}',
+    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string, "replaces"?: the version in use, "brings"?: [what comes along or moves], "bringsKnown"?: [those in use elsewhere], "goesAway"?: [what goes away]}',
   },
   'lane.approve': {
     about:
@@ -1900,19 +1900,8 @@ function executeRaw(
       });
     }
     case 'coding.install_package': {
-      only(args, [
-        'runId',
-        'jobId',
-        'repoId',
-        'branch',
-        'name',
-        'version',
-        'dev',
-        'why',
-        'replaces',
-        'brings',
-        'bringsKnown',
-      ]);
+      const listed = ['brings', 'bringsKnown', 'goesAway'];
+      only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why', 'replaces', ...listed]);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       if (!context.sortieId) throw new Error('coding.install_package needs a sortie.');
       if (!context.ownerApproved) throw new Error('coding.install_package runs only from the owner’s approved card.');
@@ -1920,7 +1909,7 @@ function executeRaw(
       const replaces = args.replaces === undefined ? {} : { replaces: text(args, 'replaces') };
       const dev = typeof args.dev === 'boolean' ? { dev: args.dev } : {};
       const lists = Object.fromEntries(
-        ['brings', 'bringsKnown'].filter((k) => args[k] !== undefined).map((k) => [k, args[k] as string[]]),
+        listed.filter((k) => args[k] !== undefined).map((k) => [k, args[k] as string[]]),
       );
       return backend.codingJobs.approvePackage({ ...card, ...replaces, ...lists, ...dev }, context.sortieId);
     }

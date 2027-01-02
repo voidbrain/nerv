@@ -15,6 +15,8 @@ export interface Brought {
   integrity?: string;
   /** The gate knows it already: in use at this version in another repository, or on the allowlist. */
   known: boolean;
+  /** B-651-T13: it goes away with the new version, or stays for the tests only. */
+  goes?: 'away' | 'tests';
 }
 
 type Raw = Record<string, unknown>;
@@ -71,6 +73,17 @@ export function broughtBy(
   for (const path of [...new Set([...old.keys(), ...fresh.keys()])].sort()) {
     if (path === root) continue;
     const entry = fresh.get(path);
+    const gone = old.get(path);
+    if (changed(path) && gone && (!entry || !needed.has(path))) {
+      // B-651-T13: a package the new version no longer needs goes away, or stays for the tests only: the card says so.
+      const dev = entry && !gone.raw.dev && entry.raw.dev === true;
+      const { dev: _, ...rest } = entry?.raw ?? {};
+      const { dev: __, ...was } = gone.raw;
+      if (!entry || (dev && isDeepStrictEqual(rest, was))) {
+        brought.push({ path, name: gone.name, version: gone.version, known: true, goes: entry ? 'tests' : 'away' });
+        continue;
+      }
+    }
     if (changed(path) && (!entry || !needed.has(path)))
       return { why: `the lockfile changed beyond the named package: ${path}` };
     // In use since the job's start: what the job itself took out or changed on its branch is a move too.
@@ -97,7 +110,15 @@ export const sameBrought = (a: readonly Brought[], b: readonly Brought[]): boole
 };
 
 /** As the card names them; what moves a version in use is never among the known. */
-export function broughtOnCard(list: readonly Brought[] = []): { brings?: string[]; bringsKnown?: string[] } {
+export function broughtOnCard(list: readonly Brought[] = []): {
+  brings?: string[];
+  bringsKnown?: string[];
+  goesAway?: string[];
+} {
+  const goesAway = list
+    .filter((b) => b.goes)
+    .map((b) => `${b.name}@${b.version}${b.goes === 'tests' ? ' (then only for the tests)' : ''}`);
+  list = list.filter((b) => !b.goes);
   const say = (b: Brought) => {
     const under = b.path.slice(b.path.lastIndexOf('node_modules/') + 'node_modules/'.length);
     const as = under === b.name ? '' : ` (as ${under})`;
@@ -109,7 +130,11 @@ export function broughtOnCard(list: readonly Brought[] = []): { brings?: string[
   const plain = (b: Brought) => b.known && b.from === undefined;
   const brings = [...new Set(list.filter((b) => !plain(b)).map(say))];
   const bringsKnown = [...new Set(list.filter(plain).map(say))];
-  return { ...(brings.length ? { brings } : {}), ...(bringsKnown.length ? { bringsKnown } : {}) };
+  return {
+    ...(brings.length ? { brings } : {}),
+    ...(bringsKnown.length ? { bringsKnown } : {}),
+    ...(goesAway.length ? { goesAway: [...new Set(goesAway)] } : {}),
+  };
 }
 
 /** The card's sentence about them, in English as the rest of that card. */
@@ -119,6 +144,7 @@ export function broughtText(args: Record<string, unknown>): string {
   const adds = list('brings').filter((b) => !b.includes(' → '));
   const known = list('bringsKnown');
   return [
+    list('goesAway').length ? ` What goes away: ${list('goesAway').join(', ')}.` : '',
     moves.length ? ` It also changes: ${moves.join(', ')}.` : '',
     adds.length ? ` It also brings: ${adds.join(', ')}.` : '',
     known.length ? ` Known already: ${known.join(', ')}.` : '',
