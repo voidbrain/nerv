@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "B-666-T01",
+  "parent": "B-666",
+  "title": "An ended job's open step is put on a session, an approved install gets its time, and a job says what it repairs",
+  "goal": "An ended job's open step is put on a session, an approved install gets its time, and a job says what it repairs",
+  "status": "implemented",
+  "acceptance": [
+    "node --test test/ended-job.test.ts test/async-executors.test.ts test/queue-supervisor.test.ts test/batch-brief.test.ts; then the River of the installed NERV at the next such job.",
+    "2027-01-01, 2027-01-01: built. A step whose job ended without finishing it is no longer put on the owner, on the River, in the message and in Italian; the queue's head no longer turns to \"needs you\" for it. An approved package gets 25 minutes: npm runs at most twice, 10 minutes each. A job is told to answer the eight lines or to say what its change is. Left for a role after the update: the words at the next such job. [look: role keeper]",
+    "2027-01-01, after the review of #3417: a step whose job reported nothing and opened no pull request within ten minutes is left out, the batch goes on, and it comes back when its record or its pull request changes; opened again it starts again; an implemented one stays for its look. Test: test/ended-job.test.ts",
+    "2027-01-02, after a second review of #3417: a step marked done from its pull request is never left out on the same pass, also when the supervisor did not run during the ten minutes; before a step is left out its branch is looked at once more, and while gh does not answer nothing is decided; a pull request that comes up to seven days later is linked to the step, asked at most every 30 minutes; the words say that NERV waits 10 minutes, leaves the step out and starts no session for it. While another step's job of the same queue runs, the ended one is looked at only after it. Test: test/ended-job.test.ts"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/ended-job.ts",
+    "src/queue-idle.ts",
+    "src/executors.ts",
+    "src/job-commands.ts",
+    "src/queue-ended.ts",
+    "src/queue-supervisor.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent",
+    "basis": "Built 2027-01-01; no hours remain. Left: CI. Estimated 1 h. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3417,
+      "note": "recorded"
+    },
+    {
+      "pr": 3466,
+      "note": "replaces #3417"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

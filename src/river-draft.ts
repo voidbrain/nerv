@@ -65,7 +65,8 @@ export function bandCounts(b: RiverPlanBatch): { total: number; hoursLeft: numbe
   return { total: b.draft.length, hoursLeft: b.draft.reduce((sum, s) => sum + (s.hours ?? 0), 0) };
 }
 
-type StateWord = 'rvDraft' | 'rvBandDone' | 'rvBandSkipped' | 'rvCardNow' | 'rvBandTodo' | 'rvBandWaitsOnOwner';
+type StateWord =
+  'rvDraft' | 'rvBandDone' | 'rvBandSkipped' | 'rvCardNow' | 'rvBandTodo' | 'rvForSession' | 'rvBandWaitsOnOwner';
 
 /** What a step's card says of its state: a draft, done, skipped and why, running now or to do, and that it waits on you. */
 export function stateWords(
@@ -76,5 +77,9 @@ export function stateWords(
   if (draft) return [t.rvDraft];
   if (s.done) return [t.rvBandDone];
   if (s.skipped) return [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')];
-  return [now ? t.rvCardNow : t.rvBandTodo, ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : [])];
+  // F-185-T69: a step only a session does never waits for a queue to start it.
+  return [
+    now ? t.rvCardNow : s.session ? t.rvForSession : t.rvBandTodo,
+    ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+  ];
 }
