@@ -161,6 +161,19 @@ describe('F-276-T01 the wrapper for an outside agent', () => {
   );
 
   // node-pty ships no Linux program and NERV compiles none.
+  // Ctrl-C in a terminal also reaches the call to NERV that says the start, when it has not ended yet.
+  it(
+    'a start call that a signal ended is no refusal: the end is still told',
+    { skip: process.platform === 'win32' },
+    () =>
+      temp(async (dir) => {
+        const nerv = fake(dir, "if (process.argv[3] === 'start') process.kill(process.pid, 'SIGINT');");
+        const r = await start([...NAMED, '--', process.execPath, '-e', WORK, '3'], { NERV_COMMAND: nerv.bin }).ended;
+        assert.equal(r.status, 3);
+        assert.match(nerv.calls().at(-1)!, /^agent end .* --result failed$/);
+      }),
+  );
+
   it('Ctrl-C in a terminal reaches the agent once', { skip: process.platform !== 'darwin' }, () =>
     temp(async (dir) => {
       // As the terminal host does first: a fresh install has node-pty's helper without the permission to run.
