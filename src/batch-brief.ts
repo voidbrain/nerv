@@ -32,7 +32,7 @@ function brief(b: Batch, job: boolean): string {
     '',
     `Repositories: ${repos.join(', ')}.`,
     job
-      ? 'NERV made your worktree and your branch, coding/<job>: <job> is your worktree folder name after "job-". HEAD is detached; commit, and NERV moves the branch to your last commit. Make no other; name this branch in the record; never edit, switch or pull the primary checkout, nor touch a live service or its install folder.'
+      ? 'NERV made your worktree and your branch, coding/<job>: <job> is your worktree folder name after "job-". HEAD is detached; commit, and NERV moves the branch to your last commit. Make no other; name this branch in the record; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.'
       : `In each: git fetch, then one branch for the batch (queue/q${q}-b${b.batch}) from origin/main in your own git worktree; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.`,
     '',
     'Read first, in each repository: AGENTS.md, then docs/agents/session-start.md, docs/agents/pull-requests.md and the stack rules (docs/agents/<stack>.md) of what the step touches.',
