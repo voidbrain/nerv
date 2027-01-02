@@ -211,8 +211,11 @@ export function freezeBatch(
     unreleased = new Set(),
     tier = null,
     order,
+    beside,
   }: {
     taken: ReadonlySet<string>;
+    /** F-239-T09: whether the step would wait beside an open step of another queue (waitsBeside). */
+    beside?: (n: WorkGraphNode) => boolean;
     parked?: ReadonlySet<string>;
     size?: number;
     hours?: number;
@@ -242,6 +245,12 @@ export function freezeBatch(
       const sorted = slots.map((i) => ready[i]!).sort((a, b) => (order.get(a.id) ?? none) - (order.get(b.id) ?? none));
       slots.forEach((slot, k) => (ready[slot] = sorted[k]!));
     }
+  }
+  // F-239-T09: a step that would wait beside another queue's open step goes after those that would not; when none is
+  // free it is taken all the same, in the committed order.
+  if (beside) {
+    const free = ready.filter((n) => !beside(n));
+    ready.splice(0, ready.length, ...free, ...ready.filter((n) => beside(n)));
   }
   const fits = (n: WorkGraphNode, of: StepTier | null) => !of || !n.tier || n.tier === of;
   const first = ready.find((n) => fits(n, tier));
