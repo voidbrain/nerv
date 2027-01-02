@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "misread-orders-v1",
+  "orders": [
+    {
+      "id": "misread-001",
+      "order": "Put the lamp schedule back to the old one",
+      "meant": "Restore the lamp schedule that was in force before the last change, not the factory default",
+      "recordedAt": "2026-12-31T08:00:00.000Z"
+    }
+  ]
+}
