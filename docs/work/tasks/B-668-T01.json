@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-668-T01",
+  "parent": "B-668",
+  "title": "Find why no freeze took the offered repair, and let the next one of its project pass after a day",
+  "goal": "Find why no freeze took the offered repair, and let the next one of its project pass after a day",
+  "status": "planned",
+  "acceptance": [
+    "A repair that no queue took within a day gives its turn to the next one of its project, what waits says that it waits and since when, and one that waits two days is named to the owner once",
+    "Test: one committed failing first, in which the first repair of a project is never taken and the second is offered after a day"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/keeper-repair.ts",
+    "src/keeper-tasks.ts",
+    "src/queue-store.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
