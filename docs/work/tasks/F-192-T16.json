@@ -10,7 +10,8 @@
     "After the clean-up: F-256-T14 is all green first",
     "The list, made exact from one real week before the start: the situation in plain words; an answer of the owner written in every step; an order split into jobs; a red or conflicting pull request repaired; ready ones landed; what the keepers found decided; a page with a question prepared; the plan changed; our apps and NERV updated; a fault looked for in the logs; an agent stopped; limits watched",
     "Each line is done once by Misato on a real case, with date and proof. What she cannot do gets a step; the line stays open and is never counted as done",
-    "Rescue: one page, tried once with NERV stopped: a plain terminal, Claude in a checkout of NERV, what to read first, what not to touch, and how what was done returns afterwards. The page is readable without NERV"
+    "Rescue: one page, tried once with NERV stopped: a plain terminal, Claude in a checkout of NERV, what to read first, what not to touch, and how what was done returns afterwards. The page is readable without NERV",
+    "Security review, 2027-01-02 (F-192-T11): the rescue page says first that NERV's gate, guard and record do not work there; it holds no key, token or private path, and names what is never touched (NERV's data, its install folder, `main`). What was done returns as a report of that session, unproven until NERV has checked it, with no decision in it; tried once with NERV stopped"
   ],
   "dependsOn": [
     "F-192-T13",
@@ -50,6 +51,10 @@
     {
       "pr": 3115,
       "note": "planned"
+    },
+    {
+      "pr": 3436,
+      "note": "conditions of the security review"
     }
   ],
   "areas": [
