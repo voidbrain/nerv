@@ -110,6 +110,8 @@ export class LiveFeed {
   /** The parts asked for while a read ran: read once more after it. */
   private again = new Set<DashboardPart>();
   private stream: AbortController | null = null;
+  /** The sign-in the stream was opened with. */
+  private streamToken = '';
   private pollTimer: unknown = null;
   private retryTimer: unknown = null;
   private readFailures = 0;
@@ -152,9 +154,19 @@ export class LiveFeed {
     if (this.session.token()) await this.loadTrace([realId]);
   }
 
-  /** Starts reading: one read now, then the stream with the fallback poll. Calling it again does nothing. */
+  /**
+   * Starts reading: one read now, then the stream with the fallback poll. Calling it again does nothing, unless the
+   * sign-in is another by now: NERV ends a stream when its sign-in ends, so a stream of the admin token, pasted before
+   * the browser had a session of its own, would outlive a Revoke (F-130-T59).
+   */
   start(): void {
-    if (this.running) return;
+    if (this.running) {
+      if (this.stream && this.streamToken !== this.session.token()) {
+        this.halt();
+        void this.watch(true);
+      }
+      return;
+    }
     this.running = true;
     if (this.paused) return;
     void this.watch(true);
@@ -366,6 +378,7 @@ export class LiveFeed {
     if (!token) return;
     const controller = new AbortController();
     this.stream = controller;
+    this.streamToken = token;
     let first = withRead;
     const readFirst = () => {
       if (first && !controller.signal.aborted) void this.refresh();
