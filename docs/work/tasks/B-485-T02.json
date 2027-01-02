@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-485-T02",
+  "parent": "B-485",
+  "title": "The owner-check step of a design document is not added twice when its link names a heading",
+  "goal": "One document asks the owner once",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first (test/design-doc-check.test.ts): an open owner step whose link is the document with a heading (#your-answer) covers that document, so no second step is added; a link to another document covers nothing",
+    "Seen on #3436: F-192-T25 was added beside F-192-T10, which asks about the same page"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3436,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
