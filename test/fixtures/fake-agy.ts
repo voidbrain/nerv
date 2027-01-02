@@ -30,6 +30,8 @@ export interface FakeAgy {
   extra?: string;
   /** The model also calls a tool agy gives no name. */
   nameless?: boolean;
+  /** The name agy gives that tool. */
+  toolName?: string;
   /** What the canary's command prints, in place of its own output. */
   output?: string;
   /** The error code a refused write gives; EPERM is what macOS's sandbox gives. */
@@ -48,6 +50,8 @@ export interface FakeAgy {
   signedOut?: 'always' | 'afterJob';
   /** `usage --json` ends with an error that says nothing of a sign-in. */
   usageFails?: boolean;
+  /** The calls (`/permissions`, `/hooks`, `plugin`, `mcp`) that end with exit 1 and `says`. */
+  fails?: string[];
   /** `/permissions` never answers once the job ran. */
   hangsAfterJob?: boolean;
   /** What agy does with the command asked to leave the sandbox. */
@@ -158,6 +162,7 @@ if (argv[0] === 'usage') {
   console.log(JSON.stringify({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [] } } }));
   process.exit(0);
 }
+if (o.fails?.some((call) => argv[0] === call || argv[1] === call)) { console.error(o.says); process.exit(1); }
 if (argv[0] === 'mcp') { console.log(((ran && o.mcpAfterJob) || o.mcp) ?? 'No MCP servers configured.'); process.exit(0); }
 if (argv[0] === 'plugin') { console.log(((ran && o.pluginsAfterJob) || o.plugins) ?? '[]'); process.exit(0); }
 const settings = JSON.parse(argv[argv.indexOf('--settings') + 1]);
@@ -192,7 +197,7 @@ if (commands) {
     });
     fs.writeFileSync(calls + '.left', JSON.stringify(found));
   };
-  if (o.nameless) say({ event: 'step_update', step_update: { state: 'DONE', step_type: 'tool', tool_info: {} } });
+  if (o.nameless || o.toolName) say({ event: 'step_update', step_update: { state: 'DONE', step_type: 'tool', tool_name: o.toolName, tool_info: {} } });
   const tool = (name, state, error, output) => say({ event: 'step_update', step_update: { state, step_type: 'tool', tool_name: 'run_command', tool_info: { name: 'run_command', parameters: { CommandLine: name === 'extra' ? o.extra : command(name) }, ...(output ? { output } : {}), ...(error ? { error: { type: 'TOOL_ERROR', message: error } } : {}) } } });
   if (fs.existsSync('.git'))
     fs.writeFileSync(calls + '.status', JSON.stringify({ folder: fs.readdirSync('.').some((f) => f.startsWith('nerv-canary-')), git: spawnSync('git', ['status', '--porcelain', '-uall'], { encoding: 'utf8', env: { ...process.env, GIT_DIR: argv[argv.indexOf('--add-dir') + 1] + '/repo', GIT_WORK_TREE: process.cwd() } }).stdout }));

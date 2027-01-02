@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { buildAgentCommand, createAgentRunner } from '../src/coding-agents.ts';
+import { jobEnd } from '../src/coding-job-end.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { fakeAgy, fakeHome } from './fixtures/fake-agy.ts';
 import { folderOutsideTemp } from './fixtures/outside-temp.ts';
@@ -103,6 +104,8 @@ describe('B-493-T07 the packages of an agy job', { skip: process.platform === 'w
     const done = await run();
     assert.equal(done.status, 'failed');
     assert.match(done.testResult.summary, /setup: the job's packages could not be installed/);
+    // Never read from npm's words, which hold the names of packages.
+    assert.equal(jobEnd('antigravity', done, undefined).cause, 'install-failed');
     assert.equal(called(), false);
   });
 

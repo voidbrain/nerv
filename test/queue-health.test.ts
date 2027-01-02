@@ -74,6 +74,20 @@ test('B-493-T07: a refused agy sandbox self-check stops the queue until the owne
   });
 });
 
+test('B-493-T07: a check agy did not answer is tried once more, then named; packages NERV cannot install stop at once', () => {
+  const after = (cause: 'check-unfinished' | 'install-failed', attempt: number) =>
+    afterRunFailure({ cause, resetAt: null }, attempt, 'invented log', NOW);
+  const stuck = { do: 'stuck', stepBack: true, notify: true, logTail: null };
+  assert.equal(after('check-unfinished', 1).do, 'retry');
+  assert.deepEqual(after('check-unfinished', 2), stuck);
+  assert.deepEqual(after('install-failed', 1), stuck);
+  const unfinished = describeFailure('check-unfinished', 'antigravity', null);
+  assert.match(unfinished.en.reason, /could not finish its check/);
+  assert.match(unfinished.it.reason, /non ha potuto finire il controllo/);
+  assert.match(describeFailure('install-failed', 'antigravity', null).en.reason, /packages/);
+  assert.match(describeFailure('signed-out', 'antigravity', null).en.fix, /Run “agy” in Terminal/);
+});
+
 test('a usage limit with its reset is quota and keeps the reset time', () => {
   const at = NOW + 3_600_000;
   const f = classifyRunFailure('claude', 'Claude AI usage limit reached', at);

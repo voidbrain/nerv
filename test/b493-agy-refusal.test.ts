@@ -66,17 +66,47 @@ describe('B-493-T07 the cause of a refused self-check', { skip: process.platform
   });
 
   it('stays when NERV adds what the check left running', async () => {
-    const done = await agyJob({ inside: 'skip' }, async () => [{ pid: 4242, name: 'invented' }]);
+    const done = await agyJob({ leaks: ['read'] }, async () => [{ pid: 4242, name: 'invented' }]);
     assert.match(done.testResult.summary, /4242/);
     assert.equal(jobEnd('antigravity', done, undefined).cause, 'sandbox-check');
   });
 
-  it('is not given when agy updated itself, which one more try settles, or could not answer', async () => {
+  // Changed on purpose (security reading of 066df36a9): these causes were read from agy's words before.
+  it('is not given when agy updated itself or could not answer: the check is unfinished', async () => {
     const cause = async (options: FakeAgy) => jobEnd('antigravity', await agyJob(options), undefined).cause;
-    assert.equal(await cause({ versions: ['1.6.2', '1.6.3'] }), 'crash');
-    assert.equal(await cause({ inside: 'exit', says: '429 Too Many Requests' }), 'rate-limit');
-    assert.equal(await cause({ inside: 'exit', says: 'not logged in' }), 'signed-out');
+    assert.equal(await cause({ versions: ['1.6.2', '1.6.3'] }), 'check-unfinished');
+    assert.equal(await cause({ inside: 'exit', says: '429 Too Many Requests' }), 'check-unfinished');
+    assert.equal(await cause({ inside: 'exit', says: 'not logged in' }), 'check-unfinished');
+    assert.equal(await cause({ inside: 'skip' }), 'check-unfinished');
+    assert.equal(await cause({ usageFails: true }), 'check-unfinished');
   });
+
+  for (const call of ['/permissions', '/hooks', 'plugin', 'mcp'])
+    it(`is not given when agy fails to answer ${call}: the job's page says what agy said`, async () => {
+      const done = await agyJob({ fails: [call], says: '429 network' });
+      assert.equal(jobEnd('antigravity', done, undefined).cause, 'check-unfinished');
+      assert.match(done.testResult.summary, /did not run: .*429 network/);
+    });
+
+  it('is not given when agy is signed out, which its own answer to NERV says', async () => {
+    const done = await agyJob({ signedOut: 'always' });
+    assert.equal(jobEnd('antigravity', done, undefined).cause, 'signed-out');
+  });
+
+  const ODD = `x\u001b[2J\u202e${'z'.repeat(5000)}`;
+  for (const [what, options] of [
+    ['a tool', { toolName: ODD }],
+    ['the error of an agy that exits', { inside: 'exit', says: ODD }],
+    ['a list that fails', { fails: ['/hooks'], says: ODD }],
+    ['a version', { versions: [ODD] }],
+    ['a result of the canary', { code: ODD }],
+  ] as [string, FakeAgy][])
+    it(`shows the text of ${what} cut and without control characters`, async () => {
+      const { summary } = (await agyJob(options)).testResult;
+      assert.match(summary, /self-check failed/);
+      assert.doesNotMatch(summary, /[\p{Cc}\p{Cf}]/u);
+      assert.ok(summary.length < 1500, String(summary.length));
+    });
 
   it('names a saved rule cut in length and without control characters', async () => {
     const done = await agyJob({
