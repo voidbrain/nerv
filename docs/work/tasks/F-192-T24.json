@@ -4,21 +4,36 @@
   "parent": "F-192",
   "title": "The review page and the Summary name a review that used more than 3 million tokens",
   "goal": "The review page and the Summary name a review that used more than 3 million tokens",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The page of a review and the Summary name a review that used more than 3 million tokens, with its change. The words and the limit are there already (F-192-T20: `nerv review` and the notice of the day)",
-    "Failing test first, in test/review-tokens.test.ts and test/review-tokens.browser.mjs"
+    "Failing test first, in test/review-tokens.test.ts and test/review-tokens.browser.mjs",
+    "2026-12-31, mended after a second reading: the Summary names the reviews of the last 24 hours that used more than 3 million tokens by repository and pull request, from NERV's own rows of each review (pr_reviews; PrReviews.large, which the notice of the day uses too). The work-usage store cannot say it: it files a review as unallocated. The measure of tokens per session (F-166-T21) still reads that store",
+    "2027-01-01, mended, after NERV's review of #3308: the tokens of a large review are rounded up, so a number over the limit never reads as the limit. Kept by test/large-review-words.test.ts."
   ],
   "dependsOn": [],
   "resources": [
     "src/review-tokens.ts",
     "test/review-tokens.test.ts",
-    "test/review-tokens.browser.mjs"
+    "test/review-tokens.browser.mjs",
+    "src/pr-reviews.ts",
+    "src/review-marks.ts",
+    "src/server-routes-workshop.ts",
+    "web/src/summary-to-check.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3399,
+      "train": 3435,
+      "commit": "cd5771fadb64dd8b7b190ca9fb826074678375d5"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -31,10 +46,19 @@
     "estimate": "0.75 h agent",
     "basis": "Split 2026-12-30 from F-192-T20 (5 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "estimateAgentHours": 0.75
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3280,
+      "note": "opened by NERV from coding/f-192-t24-04c717e7"
+    },
+    {
+      "pr": 3399,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

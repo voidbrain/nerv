@@ -16,8 +16,9 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import { removeMade } from './made-file.ts';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
-import { closed, holdsKeys, inside, keepsSignIns, names } from './file-names.ts';
+import { closed, holdsKeys, inside, keepsSignIns, names, readable } from './file-names.ts';
 import type { FileListing, FileLocked, FilePlace, FileRead, FileShown, LinkTarget } from './files-view.ts';
+import { inCloudDrive } from './terminal-drop.ts';
 import { findLinked, readShownPicture, whereLinked } from './linked-files.ts';
 
 export interface FileRoots {
@@ -94,6 +95,8 @@ export interface Known {
   denied: string[];
   /** F-174-T83: the install folder, when it is what is asked: then only it is shown, and no link is followed in it. */
   only?: string;
+  /** Desktop, Documents and Downloads whose real path is in a cloud drive's folder under `~/Library`: they open there. */
+  cloud?: string[];
 }
 
 /** The folders as they really are; another project counts as it is written, since opening it is not what was asked. */
@@ -120,8 +123,12 @@ async function known(roots: FileRoots, place: string): Promise<Known> {
     Promise.all(roots.projects.map((p) => (`project:${p.id}` === place ? real(p.path) : p.path))),
     Promise.all(roots.denied.map(real)),
   ]);
+  const tops = await Promise.all(
+    ['Desktop', 'Documents', 'Downloads'].map((name) => realpath(join(roots.home, name)).catch(() => '')),
+  );
   return {
     home,
+    cloud: tops.filter((top) => top && inCloudDrive(home, top)),
     // One in a hidden folder, or above home, would open what is closed there.
     projects: projects.filter((p) => !inside(home, p) && !(inside(p, home) && closed(names(p, home)))),
     denied: [...roots.denied, ...denied],
@@ -139,6 +146,11 @@ export function shown(path: string, k: Known): boolean {
     return inside(path, k.only) && !keepsSignIns(parts) && !closed(parts);
   }
   const project = projectOf(path, k);
+  const cloud = k.cloud?.find((top) => inside(path, top));
+  if (!project && cloud) {
+    const parts = names(path, cloud);
+    return !keepsSignIns(parts) && !closed(parts);
+  }
   if (!project && !inside(path, k.home)) return false;
   const parts = names(path, project ?? k.home);
   return !keepsSignIns(parts) && (!!project || !closed(parts));
@@ -476,16 +488,6 @@ const unsaved = (e: unknown): FilesRefused => {
   if (code === 'EEXIST') return new FilesRefused('saving');
   return new FilesRefused(['EPERM', 'EACCES', 'EROFS'].includes(code) ? 'protected' : 'unsaved');
 };
-
-/** The text of a file; undefined when it is none. */
-export function readable(bytes: Buffer): string | undefined {
-  if (bytes.includes(0)) return undefined;
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return undefined;
-  }
-}
 
 export function asked({ place, path }: Record<string, unknown>): Asked {
   if (typeof place !== 'string') throw new FilesRefused('gone');

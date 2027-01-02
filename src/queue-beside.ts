@@ -4,12 +4,12 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { Switches } from './config-switches.ts';
-import { REPAIR_STEP, repairWait } from './at-work.ts';
+import { dependabotTook, REPAIR_STEP, repairWait } from './at-work.ts';
 import { repoJobs, type receiptJob } from './job-neighbours.ts';
 import { jobWait, type JobWait } from './job-rules.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { placesForJobs } from './places.ts';
-import { repairsOff } from './repair-day.ts';
+import { REPAIR_HELD, repairsOff } from './repair-day.ts';
 
 /** A coding job beside which a step would start. */
 export interface RunningBeside extends ReturnType<typeof receiptJob> {
@@ -57,9 +57,22 @@ export class BesideJobs {
    */
   private readonly told = new Map<string, { wait: JobWait; jobs: string; pass: Date }>();
 
-  /** A running repair that the owner no longer wants: the repairs are off, or he paused its queue. */
+  /** A running repair that the owner no longer wants (the repairs are off, or its queue is paused), or that Dependabot has by now. */
   unwanted(step: string, paused: boolean): boolean {
-    return REPAIR_STEP.test(step) && (paused || repairsOff(this.deps.db, this.deps.limits?.() ?? {}));
+    const { db, limits } = this.deps;
+    return REPAIR_STEP.test(step) && (paused || repairsOff(db, limits?.() ?? {}) || dependabotTook(db, step) !== null);
+  }
+
+  /** B-651-T03: why the queue lets the repair `step` go, once Dependabot has it: the card for its package goes too. */
+  async taken(
+    step: string,
+    ended: object | null,
+    cancelCard?: (id: string) => Promise<unknown>,
+  ): Promise<string | null> {
+    const took = dependabotTook(this.deps.db, step);
+    if (took && ended && 'approval' in ended && typeof ended.approval === 'string')
+      await cancelCard?.(ended.approval).catch(() => console.error(`The package card of ${step} was not declined.`));
+    return took && `${REPAIR_HELD} ${took}`;
   }
 
   /** Keeps what a start of `step` was told in this pass; whether the queue's next step may start instead. */

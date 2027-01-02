@@ -372,3 +372,7 @@ Measured on 2026-12-23 with the test data, the River compact as it opens:
 
 1. **Accept it (recommended).** The number of waiting batches decides where the pool starts, as in compact-1440.png, and smaller heads alone would not bring it up. Answer `first screen ok`.
 2. **Smaller heads** for the app and the Workshop (your choice of 2026-12-14, B-381). It brings the first batch into a small phone's first screen, not the pool at 1440 px. Answer `smaller heads`.
+
+## Pull requests that did not land (F-191-T30)
+
+The owner said ok to the picture on 2027-01-01. A pull request NERV does not try to land again on the same commit stays on its repository's lander card until it is merged, closed or changed, also with no lander running: "not landed" and who has it (the keeper, its author, or the owner once the keeper asks them). The heading counts what needs work. Its words open its step, its number GitHub. As built, with invented data: [1440 px](river-v2/built-2027-01-01-not-landed-1440.png), [390 px](river-v2/built-2027-01-01-not-landed-390.png).

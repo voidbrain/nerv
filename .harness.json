@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "18.5.0",
+  "version": "18.11.0",
   "stacks": [
     "core",
     "angular"
@@ -116,12 +116,26 @@
     "tools/instruction-tests.mjs": "core/tools/instruction-tests.mjs",
     "tools/job-folder.mjs": "core/tools/job-folder.mjs",
     "tools/repair-lines.mjs": "core/tools/repair-lines.mjs",
-    "docs/agents/repairs.md": "core/docs/agents/repairs.md"
+    "docs/agents/repairs.md": "core/docs/agents/repairs.md",
+    ".github/workflows/other-day.yml": "core/.github/workflows/other-day.yml",
+    "tools/other-day.mjs": "core/tools/other-day.mjs",
+    "tools/out-of-sight.mjs": "core/tools/out-of-sight.mjs",
+    "tools/design-folders.mjs": "core/tools/design-folders.mjs",
+    "tools/cut-lists.mjs": "core/tools/cut-lists.mjs",
+    "tools/merge-steps.mjs": "core/tools/merge-steps.mjs",
+    "tools/nothing-left.mjs": "core/tools/nothing-left.mjs",
+    "tools/page-follows.mjs": "core/tools/page-follows.mjs",
+    "tools/unknown-fields.mjs": "core/tools/unknown-fields.mjs",
+    "tools/check-fast.mjs": "core/tools/check-fast.mjs",
+    "tools/brief-rules.mjs": "core/tools/brief-rules.mjs",
+    "tools/fact-twice.mjs": "core/tools/fact-twice.mjs",
+    "tools/refused-work.mjs": "core/tools/refused-work.mjs",
+    "tools/hand-built.mjs": "angular/tools/hand-built.mjs"
   },
   "forked": {
     "tools/check-pr-record.mjs": {
       "from": "core/tools/check-pr-record.mjs",
-      "base": "18.4.0",
+      "base": "18.11.0",
       "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json. B-411-T01: its main-module guard is the template's (14.5.2) realpath form, so it runs through a symlinked path. B-370: it refuses an implemented step that names no PR. Merged with 18.4.0: the harness's questions about the target branch, the kind of a rule change and the review of a forked tool are in it too."
     },
     "tools/install-deps.mjs": {
@@ -806,7 +820,8 @@
     "ci.yml",
     "codeql.yml",
     "maintenance.yml",
-    "native.yml"
+    "native.yml",
+    "other-day.yml"
   ],
   "maintenance": {
     "enabled": true,
@@ -876,9 +891,9 @@
       ]
     ],
     "uiReconciled": {
-      "version": "18.5.0",
-      "total": 1268,
-      "previous": 1276
+      "version": "18.11.0",
+      "total": 1254,
+      "previous": 1268
     },
     "tokenFiles": [
       "src/dashboard-theme.ts"
@@ -1550,5 +1565,15 @@
         "reason": "The other half of the review comment's form: a test writes one and reads it back"
       }
     ]
+  },
+  "checkFast": {
+    "notHere": {
+      "check:pr-record": "It reads the number of the pull request, which only CI has.",
+      "check:freshness": "It reads GitHub's runs and branches, and names what the day made due; the session start runs it.",
+      "check:audits": "Only the event of a CI run tells it that a change is judged, not the day; the session start asks for a due audit."
+    }
+  },
+  "otherDay": {
+    "setup": "npm run ci:sandboxes"
   }
 }

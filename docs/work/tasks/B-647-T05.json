@@ -18,7 +18,7 @@
   "id": "B-647-T05",
   "title": "A terminal has arrows to go from one of your questions to the next, and keeps more lines",
   "goal": "The owner finds an earlier question in a long conversation with one press",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-29: \"can (we add arrows) to navigate btwn my questions?\" and \"there is no vert scorll bar\"",
     "Each Return with text typed at the terminal leaves a mark on its line; two buttons on the terminal's own bar, and a key for each, go to the mark before and after; at the ends they say so. It works for Claude Code, Codex and a plain shell alike, since it reads no program's text",
@@ -45,10 +45,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h left: the review",
+    "estimate": "0 h left; reviewed 2027-01-01",
     "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 0.25
+    "reviewed": "2027-01-01",
+    "agentHours": 0
   },
   "prs": [
     {
@@ -58,6 +58,10 @@
     {
       "pr": 3084,
       "note": "recorded"
+    },
+    {
+      "pr": 3416,
+      "note": "opened by NERV from coding/b-647-t05-2ae797f0"
     }
   ],
   "externalMet": [

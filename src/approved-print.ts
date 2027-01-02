@@ -4,6 +4,8 @@
  * as for a granted one (RuntimeApprovals.finishPrint), and only then does the request go on. When NERV stops in between,
  * the next start closes the action as "NERV does not know" (StoreSorties.expire): nothing is sliced twice.
  */
+import { RpcFault } from './rpc.ts';
+import { lateAnswer } from './late-decision.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { isPendingBlueprintPrint, type PendingBlueprintPrint } from './blueprint-print.ts';
 import { argsHash } from './ledger.ts';
@@ -109,4 +111,21 @@ export const repeats = (step: Step, tool: string, args: Record<string, unknown>,
 export function slicedReply({ tool, result }: Step): string | undefined {
   const { sliced, reply } = (tool === 'fleet.print' && result ? result : {}) as { sliced?: unknown; reply?: unknown };
   return sliced === true && typeof reply === 'string' ? reply : undefined;
+}
+
+/** Finishes the print a decision left (B-585-T08), also when its answer comes late. */
+export async function finishDecided(
+  nervous: Parameters<typeof finishLeftPrint>[0],
+  decided: Promise<unknown>,
+  print: Parameters<typeof finishLeftPrint>[2],
+) {
+  const finish = (v: unknown) => finishLeftPrint(nervous, v as DecidedPrint, print);
+  const answer = await decided.catch((e: unknown) => {
+    const late = lateAnswer(e)?.then(finish);
+    if (!late) throw e;
+    // Whoever waits for `late` hears its error; this only keeps it from ending the process when nobody does.
+    late.catch(() => {});
+    throw new RpcFault((e as RpcFault).code, (e as RpcFault).message, late);
+  });
+  return finish(answer);
 }

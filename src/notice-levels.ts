@@ -29,10 +29,10 @@ const isHeld = (level: NoticeLevel, setting: NoticeSetting): boolean =>
 /**
  * A coding job's notice by what it came to. A failed job of a queue or a lane is info: the queue retries it, and a stuck
  * queue or a stopped lane is said on its own. One the owner started has nothing behind it. A job that waits needs the
- * owner; where a card already asks, the sender says debug.
+ * owner; where a card already asks, the sender says debug. One that used more than it should need is told at once (B-582).
  */
 export function codingNoticeLevel(n: CodingJobNotice): NoticeLevel {
-  if (n.outcome === 'waiting') return 'important';
+  if (n.outcome === 'waiting' || n.usedUsd !== undefined) return 'important';
   if (n.outcome === 'started') return 'debug';
   const automatic = (n.queue !== undefined || n.lane !== undefined) && !n.byOwner;
   return n.outcome === 'failed' && !automatic ? 'important' : 'info';

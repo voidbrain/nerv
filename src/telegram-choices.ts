@@ -1,4 +1,5 @@
 import type { ChoiceSurface, Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
+import { notDecided, PRESS_WORDS } from './late-decision.ts';
 import type { StoreApi } from './runtime.ts';
 import type { Button } from './telegram.ts';
 
@@ -51,7 +52,12 @@ export async function choiceTap(q: Tap, store: StoreApi): Promise<TapResult | un
         };
       return { toast: `${w.not}.`, ...(result ? { said: result.reason } : {}), done: false };
     } catch (e) {
-      return { toast: `${w.not}.`, said: `${w.not}: ${e instanceof Error ? e.message : String(e)}`, done: false };
+      // B-651-T02: out of time, or lost on the way: it may have been taken.
+      const language = store.language?.() === 'it' ? 'it' : 'en';
+      const why = notDecided(e, language);
+      if (why !== undefined) return { toast: `${w.not}.`, said: `${w.not}: ${why}`, done: false };
+      const { unsure } = PRESS_WORDS[language];
+      return { toast: unsure, said: unsure, done: false };
     }
   }
   const spear = /^spear:(confirm|cancel):([a-f0-9-]{36})$/.exec(data);

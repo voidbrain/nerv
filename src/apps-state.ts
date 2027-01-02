@@ -243,7 +243,7 @@ export function stateOf(f: AppFacts): { state: AppState; buttons: AppButton[] } 
   if (f.updating) return { state: 'updating', buttons: [] };
   if (f.phase && !(running && f.phase !== 'back')) return { state: 'unfinished', buttons: ['back'] };
   if (!f.installed) return { state: 'not-installed', buttons: [] };
-  if (f.changed) return { state: 'changed', buttons: stop };
+  if (f.changed) return { state: 'changed', buttons: ['register', ...stop] };
   if (others) return { state: 'port-used', buttons: stop };
   if (running) return { state: 'running', buttons: ['open', 'stop', ...update] };
   if (loaded && f.justStarted) return { state: 'starting', buttons: stop };

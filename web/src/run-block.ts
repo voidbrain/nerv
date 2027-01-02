@@ -8,6 +8,7 @@ import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { QueueHealthReading } from './queue-health.ts';
 import { QueueForm } from './queue-form.ts';
+import { onlyProjects } from './queue-projects.ts';
 
 /**
  * F-181-T17 (river v2, second pass): the Run block on top of the river's right column. Queues in parallel, the
@@ -41,9 +42,9 @@ import { QueueForm } from './queue-form.ts';
               }
             </ul>
             <!-- Each row asks Misato about its agents; no code page link until the page exists. -->
-            <button type="button" class="rb-ask" data-testid="rv-ask" (click)="ask(row.about)">
-              {{ t().rvAskMisato }}
-            </button>
+            <bx-button class="rb-ask" size="sm" variant="ghost" data-testid="rv-ask" (pressed)="ask(row.about)">{{
+              t().rvAskMisato
+            }}</bx-button>
           </bx-disclosure>
           @if (row.key === 0) {
             <!-- The row's ⋯ sets the queues in parallel (the Timeline's one setting): the mock has no select. -->
@@ -121,17 +122,6 @@ import { QueueForm } from './queue-form.ts';
     /* Ask Misato reads as a link (the mock): it opens the Workshop's chat with Misato. */
     .rb-ask {
       margin-block-start: var(--bx-space-1);
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--accent);
-      font: inherit;
-      text-decoration: underline;
-      cursor: pointer;
-    }
-    .rb-ask:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
     }
     .rb-agents {
       display: grid;
@@ -223,6 +213,7 @@ export class RunBlock {
             spent === undefined ? cap.split(' · ')[0]! : cap.replace('{spent}', spent.toFixed(2)),
           ]),
       ...(this.work().has(a.queue) ? [this.work().get(a.queue)!] : []),
+      ...(r?.projects ? [onlyProjects(r.projects, this.store.repos(), t)] : []),
       // F-185-T26: the steps the owner named for it, run first.
       ...(r?.steps ? [t.rvRunFirst.replace('{steps}', r.steps.join(', '))] : []),
     ].join(' · ');

@@ -38,6 +38,13 @@ describe('B-450 coding-job notices on Telegram', () => {
     assert.equal(lines.length, 3);
   });
 
+  it('a job that used more than 3 dollars says so on its second line, and in the digest', () => {
+    const used = { ...base, usedUsd: 4.196 };
+    assert.match(codingNoticeHtml(used).split('\n')[1]!, /12 min · used \$4\.20 \(more than \$3\)$/);
+    assert.match(codingNoticeText(used).split('\n')[1]!, /12 min · used \$4\.20 \(more than \$3\)$/);
+    assert.match(digestLine('x', JSON.stringify(used), 'en'), / · used \$4\.20 \(more than \$3\)$/);
+  });
+
   it('a job with no queue, step, PR or duration still names itself', () => {
     const html = codingNoticeHtml({ outcome: 'failed', jobId: 'job-9', repoId: 'alpha', summary: 'could not run' });
     assert.equal(html, '<b>❌ alpha · job-9</b>\ncould not run');

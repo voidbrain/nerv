@@ -88,7 +88,7 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
       model: 'default',
       until,
       base: null,
-      jobUsd: 3,
+      jobUsd: 6, // F-268-T16, changed on purpose: the subscription's own limit
       dayUsd: null,
     });
     assert.deepEqual([rows[1]!.args.jobUsd, rows[1]!.args.dayUsd], [null, null]);

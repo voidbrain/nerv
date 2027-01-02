@@ -16,6 +16,7 @@ import {
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { localTime, QueueLength, runErrorText } from './queue-length.ts';
+import { QueueProjects } from './queue-projects.ts';
 
 /**
  * F-185-T10: + Queue, a 🧱 Bricks bx-dialog form that adds a queue with its runner, model (a pick list: the one that
@@ -25,7 +26,7 @@ import { localTime, QueueLength, runErrorText } from './queue-length.ts';
  */
 @Component({
   selector: 'nerv-queue-form',
-  imports: [BxButton, BxDialog, BxFormField, BxInput, BxSelect, QueueLength],
+  imports: [BxButton, BxDialog, BxFormField, BxInput, BxSelect, QueueLength, QueueProjects],
   template: `
     <bx-button size="sm" variant="secondary" data-testid="qf-open" (click)="openForm()">{{
       label() ?? t().qfAdd
@@ -58,6 +59,7 @@ import { localTime, QueueLength, runErrorText } from './queue-length.ts';
           </div>
         }
         <nerv-queue-length [today]="today()" />
+        <nerv-queue-projects />
         <!-- The steps it runs first, then the Workshop order. -->
         <bx-form-field [label]="t().qfFirst">
           <bx-input data-testid="qf-first" [(value)]="first" />
@@ -87,8 +89,10 @@ import { localTime, QueueLength, runErrorText } from './queue-length.ts';
     .qf-error:empty {
       display: none;
     }
+    /* On a phone it stands in the toolbar's ⋯, whose words never wrap; its own do. */
     .qf-form {
       display: grid;
+      white-space: normal;
       gap: var(--bx-space-3);
     }
     .qf-tiers {
@@ -124,6 +128,7 @@ export class QueueForm {
   protected readonly day = signal('');
   protected readonly time = signal('01:00');
   private readonly length = viewChild(QueueLength);
+  private readonly what = viewChild(QueueProjects);
   protected readonly first = signal('');
   // F-213-T06: a claude-sdk queue's total dollar cap ($1 to $1000); empty: only the job and day caps apply.
   protected readonly cap = signal('');
@@ -170,6 +175,8 @@ export class QueueForm {
       .split(/[\s,]+/)
       .filter(Boolean);
     if (first.length) run['steps'] = first;
+    const projects = this.what()?.projects();
+    if (projects) run['projects'] = projects;
     if (this.runner() === 'claude-sdk' && this.cap().trim()) {
       run['capUsd'] = Number(this.cap());
       // The cap counts from now: an earlier run on the same queue number does not count against it.

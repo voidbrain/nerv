@@ -33,7 +33,7 @@
   "id": "F-256-T49",
   "title": "NERV counts how full and how old each Claude conversation is, and says when a fresh start is due",
   "goal": "No long conversation runs on lost details or old rules unseen",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "Owner 2026-12-30: \"do you autocompact? is that different from fresh start? can auto handover and restart when needed? can show an icon / alert when restart needed?\" and \"(you and all)\". Measured that day in the conversation they asked in: 112 compactions, six in one day, about 370,000 tokens read for each",
     "NERV reads for each Claude conversation on this Mac how often it was compacted, how full it is and since when it runs: counts only, no text. What it cannot read it says, never as fine",
@@ -41,6 +41,7 @@
     "Failing tests first with invented sessions: each reason, in test/session-fresh.test.ts; a log that cannot be read",
     "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T80, F-256-T81",
     "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the counts of one conversation's log and the advice, src/session-fresh.ts; its first use is the reading of the conversations on this Mac, with the limit as a setting and the files that changed, on the branch coding/f-256-t49-8d9db027 (#3213). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: a log in a form it does not know counts as read and fine, and must say that it was not read; the lines of helper agents in a log count as the conversation's own fullness",
+    "2026-12-31, verified on main and reopened: the counts, the reasons and their tests (test/session-fresh.test.ts, test/session-fresh-read.test.ts) are met, but the acceptance reason \"Claude Code or the rules of the project changed after it began\" is not: src/cli.ts:891 passes claudeVersion '' so the version reason never fires, and the rules files of each project are not watched. Missing: read the installed Claude Code version and watch each project's rules files, with a test across the reading.",
     "2026-12-31, connected on coding/f-256-t49-f6975fcd: the reading of each Claude terminal's log, the limit as freshMaxCompactions, .claude/CLAUDE.md and settings.json as the files that changed, and both mends. Left, for the owner to place in a step: the installed Claude Code version is not read, so that reason does not fire yet, and the rules files of each project are not watched"
   ],
   "dependsOn": [],
@@ -51,10 +52,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "0 h left",
-    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement. 2026-12-31: connected on coding/f-256-t49-f6975fcd, with the installed Claude Code version and the rules of each project still unread (see the record's note).",
+    "estimate": "1 h left",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement. 2026-12-31: connected on coding/f-256-t49-f6975fcd, with the installed Claude Code version and the rules of each project still unread (see the record's note). Reopened 2026-12-31 by the verify step: 1 h left, a guess, for those two reasons.",
     "reviewed": "2026-12-31",
-    "agentHours": 0,
+    "agentHours": 1,
     "baselineAgentHours": 6,
     "estimateAgentHours": 2
   },
@@ -70,6 +71,10 @@
     {
       "pr": 3258,
       "note": "opened by NERV from coding/f-256-t49-f6975fcd"
+    },
+    {
+      "pr": 3344,
+      "note": "opened by NERV from coding/f-256-t49-395176c2"
     }
   ],
   "relates": [

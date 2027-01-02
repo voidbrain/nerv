@@ -14,10 +14,9 @@
     "F-012-T04"
   ],
   "resources": [
-    "docs/**",
-    "generated:backlog-views",
-    "src/**",
-    "test/**"
+    "docs/acceptance/f012-real-resume.md",
+    "docs/work/records/F-012.md",
+    "generated:backlog-views"
   ],
   "capabilities": [
     "bounded-edit",

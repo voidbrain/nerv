@@ -22,6 +22,8 @@ const NUMBER = /(?:\b[BF]-\d{3,}(?:-T\d{2,})?|(?<![\w&])#\d{1,5})\b(?!,?\s?[("â€
 const SECOND =
   /(?<!\p{L})(?:and|e|ed)\s+(?:(?:for|at|in|by|a|di|da|per)\s+)?(?:which|what|when|where|who|how|why|quale|quali|quando|dove|chi|quant[oaie]|perchÃ©|che ora)(?!\p{L})/iu;
 
+const SEVERAL = 'It is more than one question at once: ask only the first one now.';
+
 /** Why the owner cannot follow it, or null. `known`: the owner's own words, whose names and numbers are no news. */
 export function questionRefusal(question: string, known = ''): string | null {
   // A secret is no name of the code, and the reason never repeats one.
@@ -34,7 +36,23 @@ export function questionRefusal(question: string, known = ''): string | null {
   if (number)
     return `The question has the number ${number} without its words: say what it is about, or write ${number} (its words).`;
   const plain = text.replace(QUOTED, ' ');
-  if ((plain.match(/\?+/g)?.length ?? 0) > 1 || SECOND.test(plain))
-    return 'It is more than one question at once: ask only the first one now.';
+  if ((plain.match(/\?+/g)?.length ?? 0) > 1 || SECOND.test(plain)) return SEVERAL;
   return null;
+}
+
+/** B-497-T12: the first of several questions, or null when the owner could not follow that one either. */
+export function firstQuestion(question: string, known = ''): string | null {
+  // What stands in quotes keeps its length, so a place found here is the same place in the question.
+  const plain = question.replace(QUOTED, (quote) => '_'.repeat(quote.length));
+  const mark = plain.indexOf('?');
+  const until = mark < 0 ? plain.length : mark;
+  const second = plain.slice(0, until).search(SECOND);
+  const first = `${question.slice(0, second < 0 ? until : second).replace(/[\s,;:]+$/, '')}?`;
+  return questionRefusal(first, known) ? null : first;
+}
+
+/** What to ask the owner: a model that was refused once for several questions, and asks several again, asks the first. */
+export function askedAgain(question: string, known: string, steps: { error?: string }[]): string {
+  const again = questionRefusal(question, known) === SEVERAL && steps.some((s) => s.error === SEVERAL);
+  return (again && firstQuestion(question, known)) || question;
 }
