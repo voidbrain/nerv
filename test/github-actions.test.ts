@@ -377,7 +377,7 @@ describe('the card text (review change 8)', () => {
         expires: new Date(Date.now() + 60_000).toISOString(),
       },
     });
-    assert.match(telegram.text, /github\.rerun_failed: alpha#7 at cccccccc: rerun the failed checks of this commit/);
+    assert.match(telegram.text, /^alpha#7 at cccccccc: rerun the failed checks of this commit$/m);
   });
 });
 

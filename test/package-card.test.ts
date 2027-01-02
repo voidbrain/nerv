@@ -106,7 +106,7 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     // The card is in the approvals view the owner and Telegram read.
     const pending = store.ledger.pendingApprovals(new Date(), 20).find((a) => a.card.tool === 'coding.install_package');
     assert.ok(pending, 'listed with the pending approvals');
-    assert.match(card(pending).text, /npm package tiny-date@1\.2\.3 for sample, job .* Why: parse dates/);
+    assert.match(card(pending).text, /^Install a package: tiny-date@1\.2\.3$/m);
   });
 
   it('B-651-T01: no card for a package that brings one nobody approved, also when the named one is known', async () => {

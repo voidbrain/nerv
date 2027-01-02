@@ -19,6 +19,7 @@ const TOOLS = [
   'docs.save',
   'docs.edit',
   'mail.send',
+  'fleet.print',
 ];
 const LANGS = ['en', 'it'] as const;
 const INNER = /coding\.|memory\.|github\.|docs\.|mail\.|queue\.|Casper|Melchior|Balthasar|write-external/;
