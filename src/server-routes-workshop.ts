@@ -203,12 +203,13 @@ export async function handleWorkshopRoutes(c: RouteContext): Promise<boolean> {
       return true;
     }
     const marks = store.reviewMarks();
-    // F-166-T21: with the counted review jobs of the private work-usage store, for the tokens measure; F-166-T36:
-    // and the accepted findings' measures.
+    // F-166-T21: with the counted review jobs of the private work-usage store, for the tokens measure; F-192-T24:
+    // the large reviews of the last 24 hours; F-166-T36: and the accepted findings' measures.
     if (req.method === 'GET')
       reply(200, {
         marks: marks.list(),
         tokens: readReviewTokens(usageStore()),
+        large: marks.large(),
         measures: store.findingDecisions?.().measures() ?? [],
       });
     else if (req.method === 'PUT') reply(200, { mark: marks.save(await body(req, 4000)) });

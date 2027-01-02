@@ -4,7 +4,7 @@
   "parent": "F-260",
   "title": "A commit GitHub can never compare does not keep a project unread for ever",
   "goal": "A commit GitHub can never compare does not keep a project unread for ever",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "When GitHub says that two commits have no common history, or one is gone, the reading says so once and starts again from main; it is neither shown as read nor kept as unread for ever",
     "Test: a new case in the test of that reading, committed failing first, with invented projects"
@@ -17,6 +17,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3378,
+      "train": 3456,
+      "commit": "8095ac840b8e330a330b3195538abaf341c28518"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,12 +35,17 @@
   "effort": {
     "size": "small",
     "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement. 2027-01-01: built, 0 h left. Left: CI",
     "reviewed": "2026-12-31",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3378,
+      "note": "opened by NERV from coding/f-260-t10-abf23069"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

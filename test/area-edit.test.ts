@@ -56,7 +56,8 @@ describe('F-164-T27 the join: HTTP -> area-edit job -> Orange gate -> one PR per
     const home = writeSolutionHome(fake.root, fake.coordinator.dir);
     const store = new Store(':memory:', undefined, { home });
     // The repository a PR opens in, from the worktree's origin (the temporary path does not name it).
-    store.codingPrOpener = ({ worktreePath }) => {
+    store.codingPrOpener = ({ worktreePath, body }) => {
+      assert.match(body, /\nNo repair: \S+ \S+/);
       const origin = execFileSync('git', ['-C', worktreePath, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
       return `https://github.com/example/${origin.trim().endsWith('alpha.git') ? 'alpha' : 'solution'}/pull/3`;
     };

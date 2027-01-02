@@ -66,10 +66,24 @@ export interface UpdaterSources {
   now(): Promise<Before>;
   /** What does not work any more, compared with before. */
   look(before: Before): Promise<string[]>;
+  /** What every queue lacks now, and whether a queue works. */
+  lacking(): Promise<{ every: QueueLack | null; works: boolean }>;
   policy(): AutoUpdatePolicy;
   timeZone(): string;
   notify(message: string, level: NoticeLevel): void;
 }
+
+/** F-256-T35: what every queue can lack after an update that is no fault of the new version, and what the owner does. */
+const LACKS = {
+  'signed-out':
+    'After the update no queue starts anything: their agents are signed out. Sign in with the command that each queue shows in the River, then press Pause, then Resume, on it.',
+  'not-set-up':
+    'After the update no queue starts anything: the agent or the project of their steps is not set up. Add what each queue names in the River to config.json; they then go on by themselves.',
+  'github-unread':
+    'After the update no queue starts anything: NERV cannot read GitHub. Run “gh auth status” in Terminal and sign in with “gh auth login” if it asks for it; they go on by themselves once GitHub answers.',
+} as const;
+export type QueueLack = keyof typeof LACKS;
+export const QUEUE_LACKS = Object.keys(LACKS) as QueueLack[];
 
 /** What a look read of a unit: the proof, read again at the next look. */
 interface Read {
@@ -161,6 +175,7 @@ export class Updater {
   /** One round. Only the active main base calls it. */
   async tick(now = new Date()): Promise<void> {
     const units = await this.sources.units();
+    await this.lackOver(now);
     await this.arrivals(units, now);
     for (const run of this.runs('ended IS NULL')) await this.settle(run, units, now);
     await this.hourly.when(now, () => this.look(units, now));
@@ -177,6 +192,25 @@ export class Updater {
       this.begin(unit, last.running, running, 'looking', now);
       this.proofs.keep(PREFIX + unit.id, KIND, now, { ...last, running });
     }
+  }
+
+  private told(): QueueLack | null {
+    return (this.proofs.of(BEFORE, 'told')?.read as QueueLack | null | undefined) ?? null;
+  }
+  /** What was told is over once a queue works: another wait, as after a restart, does not say that it is. */
+  private async lackOver(now: Date): Promise<void> {
+    if (!this.told()) return;
+    const read = await this.sources.lacking().catch(() => null); // not read: it may still last
+    if (read?.works) this.proofs.keep(BEFORE, 'told', now, null);
+  }
+  /** The version stays: the owner is told what every queue lacks, once while it lasts. False when it was not read. */
+  private async tellLack(now: Date): Promise<boolean> {
+    const read = await this.sources.lacking().catch(() => null);
+    if (read?.every && read.every !== this.told()) {
+      this.sources.notify(LACKS[read.every], 'important');
+      this.proofs.keep(BEFORE, 'told', now, read.every);
+    }
+    return read !== null;
   }
 
   private async settle(run: UpdateRun, units: readonly Unit[], now: Date): Promise<void> {
@@ -220,6 +254,8 @@ export class Updater {
       ? await unit.look()
       : await this.sources.look(before ?? { steps: {}, moving: 0, idle: 0 });
     if (!problems.length) {
+      // Not read: asked again at the next round, until the time is up; it never stops a good update.
+      if (!unit.look && !(await this.tellLack(now)) && age < GIVE_UP_MS) return;
       const lost = await beside();
       if (lost.length && age < GIVE_UP_MS) return;
       if (run.state === 'back') return end('undone', [run.why, ...lost].join(' '));

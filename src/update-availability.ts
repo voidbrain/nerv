@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isRemoteGitArgs, runRemoteGitAsync } from './remote-git.ts';
+import { later } from './watch-rounds.ts';
 
 export type UpdateChannel = 'main';
 export type UpdateAvailabilityStatus = 'up-to-date' | 'update-available' | 'ahead' | 'offline' | 'unknown';
@@ -100,11 +101,12 @@ async function runUpdateGitOnce(
       clearTimeout(timer);
       resolve({ status, out: out.trim(), err: err.trim() });
     };
-    const timer = setTimeout(() => {
+    const late = () => {
       child.kill('SIGTERM');
       err = gitTimeoutMessage(args, timeoutMs);
       done(1);
-    }, timeoutMs);
+    };
+    const timer = later('The limit of a git command', late, timeoutMs);
     // B-586-T03: first of all: with no file number left the child has no streams, and this error comes a moment later.
     child.on('error', (e) => {
       err = e.message;

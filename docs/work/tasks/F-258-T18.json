@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Four more figures, for tokens and minutes alone can look good while the work gets worse: steps finished with one job; calls refused (F-258-T06); time from a step's start to its merge; repairs in the two weeks after a step closed. Each with its baseline once a month of it exists",
-    "Failing test first, in test/job-quality.test.ts: each figure from invented steps and jobs, and none without its data"
+    "Failing test first, in test/job-quality.test.ts: each figure from invented steps and jobs, and none without its data",
+    "2026-12-31, the four calculations were written and taken out again before they landed, because nothing used them (#3285, branch coding/f-258-t18-0f71c0ae: src/job-quality.ts and its test, to be taken up from there). Left, and to land together with them: the reader that makes their input from the records of jobs and steps (jobs per step, start, merge, close), the source of the refused calls (what tools/job-friction.mjs counts, F-258-T06) and of the repairs that come back to a closed step, and the place where the four figures and their baseline are read"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h agent",
-    "basis": "Split 2026-12-30 from F-258-T08 (4 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1.25
+    "estimate": "3 h left",
+    "basis": "Split 2026-12-30 from F-258-T08 (4 h) so that one queue job can finish it. Not a measurement. Raised 2026-12-31: the calculations are written, the reader, its sources and the place where they are read are not.",
+    "reviewed": "2026-12-31",
+    "agentHours": 3
   },
   "prs": [],
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "F-256",
   "title": "Each rule and procedure page has the id of its role, and one without is refused",
   "goal": "Every rule has somebody who answers for it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The link is data in one place: docs/rules-enforced.json gives each rule and procedure the id of a role in src/keeper-roles.ts. Part is there already: `who` in words for those a person judges, which becomes the id; those with a check have none. A page takes the role of its instructions, and its own only where they differ",
     "check:rules refuses a new rule or procedure without a role and an id that the table does not know, seen failing first; what is there today is given a role in the same change, so the check starts with nothing excused. The rule file and its check are the harness's: the change goes there first, then every project takes it",
@@ -43,7 +43,7 @@
     "estimate": "2 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 2
   },
@@ -52,6 +52,10 @@
     {
       "pr": 3115,
       "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3279,
+      "note": "opened by NERV from coding/f-256-t43-9a307aab"
     }
   ],
   "areas": [
