@@ -52,8 +52,9 @@ describe('F-193-T19 the rights of a pilot are enforced before each call', () => 
 
   it('refuses a pilot without commands or tests every Bash call, and one with only tests any other command', () => {
     assert.equal(ok(only(['read', 'change']), 'Bash', { command: 'npm test' }), false);
+    // What it may run of the tests, in a real worktree: test/pilot-tests-only.test.ts.
     const testing = only(['tests']);
-    assert.equal(ok(testing, 'Bash', { command: 'npm test' }), true);
+    assert.equal(ok(testing, 'Bash', { command: 'npm ci --offline --ignore-scripts' }), true);
     assert.equal(ok(testing, 'Bash', { command: 'npm run lint' }), false);
     assert.equal(ok(only(['commands']), 'Bash', { command: 'npm run lint' }), true);
   });
