@@ -6,6 +6,10 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { closedWithoutProof, putOff } from './finished-steps.mjs';
+import { landingProblem } from './landing-service.mjs';
+
+export { closedWithoutProof, putOff };
 
 const words = (text, n) => (String(text ?? '').match(/\p{L}{2,}/gu) ?? []).length >= n;
 /** A decision: why, in words, and when it was taken and by whom. */
@@ -17,8 +21,6 @@ const names = (value) =>
     if (Array.isArray(v)) return String(v[0]); // [folder, what it may import]
     return v?.file ? [v.file, v.kind ?? v.name].filter(Boolean).join(' ') : (v?.name ?? JSON.stringify(v));
   });
-/** Put off is not answered. */
-export const putOff = (text) => /\b(?:later|todo|tbd|not yet)\b/i.test(text ?? '');
 
 // settings that hold exceptions, and settings that hold duties
 const EXCEPTIONS = [
@@ -41,6 +43,8 @@ const DUTIES = [
   'copied',
   'audit.areas',
 ];
+// a project may have its own entries in it: it is then in "adapted" (docs/apply/write-tools.md)
+const DEPENDABOT = 'core/.github/dependabot.yml';
 const FIXED = [
   'coverage.baseline',
   'coverage.summary',
@@ -99,11 +103,21 @@ export function looser(before, now) {
     if (is !== undefined && is > (was ?? (key === 'sourceSize.maxLines' ? 1000 : 90)))
       say(key, `was ${was ?? 'not set'}, is ${is}`);
   }
+  // F-173-T78: none is allowed where no count is set; a project writes its first count with the change that brings the check
+  const [facts, factsNow] = [before, now].map(({ stamp }) => at(stamp, 'facts.twice') ?? 0);
+  if ('check:facts' in before.scripts && factsNow > facts)
+    say('facts.twice', `was ${at(before.stamp, 'facts.twice') ?? 'not set'}, is ${factsNow}`);
+  const [hours, hoursNow] = [before, now].map(({ stamp }) => at(stamp, 'rules.stepHours.limit'));
+  if (Number.isFinite(hours) && !(Number.isFinite(hoursNow) && hoursNow <= hours))
+    say('rules.stepHours.limit', `was ${hours}, is ${JSON.stringify(hoursNow) ?? 'gone'}`);
   for (const key of DUTIES) {
     const left = names(at(now.stamp, key));
     for (const name of names(at(before.stamp, key)))
-      if (!left.includes(name)) say(`${key} ${name}`, 'gone from .harness.json');
+      if (!left.includes(name) && !(key === 'copied' && [now.stamp.adapted?.[name]].flat().includes(DEPENDABOT)))
+        say(`${key} ${name}`, 'gone from .harness.json');
   }
+  if (at(before.stamp, 'landing.mergeCheck') && !at(now.stamp, 'landing.mergeCheck'))
+    say('landing.mergeCheck', 'gone from .harness.json, so the lander asks nobody before it merges');
   for (const key of FIXED) {
     const [was, is] = [before, now].map(({ stamp }) => at(stamp, key) ?? DEFAULTS[key]);
     if (was !== undefined && was !== false && !tighter(key, was, is) && JSON.stringify(was) !== JSON.stringify(is))
@@ -124,38 +138,6 @@ export function looser(before, now) {
   for (const [what, d] of Object.entries(now.stamp.loosened ?? {}))
     if (!decision(d)) found.push(`loosened ${what}: needs a "reason" in words and "decided": the day and who`);
   return found;
-}
-
-const heading = /^### (?:<a id="[^"]*"><\/a>)?(?:\[[^\w[]* ?)?([BF]-\d+)(?:\]\(#top\))?\s*$/m;
-/** Records an archive holds in `now` and did not in `before`: a bug names its test, a P1 record its review. */
-export function closedWithoutProof(before, now, exists = () => true) {
-  const blocks = (text) => text.split(/^(?=### )/m).filter((b) => heading.test(b.split('\n')[0]));
-  const name = (b) => heading.exec(b.split('\n')[0])[1];
-  const old = new Set(blocks(before).map(name)); // one that is mended there was closed before
-  const said = (block, label) =>
-    new RegExp(`(?:^|[\\s;(*|])(?:No )?${label}(?:\\*\\*)?:(?:\\*\\*)?\\s*\\p{L}*[^\\s…<]\\S*[^\\n]*`, 'iu').exec(
-      block,
-    )?.[0];
-  const holds = (block, label, fine) => {
-    const text = said(block, label);
-    if (!text) return false;
-    return /No /i.test(text.slice(0, 5)) ? words(text, 5) && !putOff(text) : fine(text);
-  };
-  const paths = (text) => text.match(/[\w/.-]+\.\w{2,4}\b/g) ?? [];
-  return blocks(now)
-    .filter((b) => !old.has(name(b)))
-    .flatMap((b) => {
-      const id = name(b);
-      const p1 = /^\|[^|\n]*\|[^|\n]*P1[^|\n]*\| Closed \|/m.test(b);
-      return [
-        id.startsWith('B') &&
-          !holds(b, 'Test', (text) => paths(text).some(exists)) &&
-          `${id} is closed without its test: "Test: <path>", or "No test: why none can show the bug", in its evidence`,
-        p1 &&
-          !holds(b, 'Review', (text) => words(text, 3) && !putOff(text)) &&
-          `${id} (P1) is closed without its review: "Review: …", or "No review: why"`,
-      ].filter(Boolean);
-    });
 }
 
 /** A harness file that is here under its own name and neither copied nor forked: nothing would see it change. */
@@ -246,6 +228,182 @@ export function loosened(root, stamp) {
     : out.filter((p) => !/: (?:copied|rule|unused\.allow|private\.(?:allow|places)) /.test(p));
 }
 
+/** F-173-T31: settings that would stop every lander once they are on main, also for the change that repairs them. */
+export function stopsLanders(root) {
+  const problem = landingProblem(readFileSync(join(root, '.harness.json'), 'utf8'));
+  return problem ? [`.harness.json: ${problem}: on main it stops every lander`] : [];
+}
+
+// F-174-T19: a job of ci.yml that runs tests looks after them (tools/nothing-left.mjs).
+const indentOf = (line) => /^ */.exec(line)[0].length;
+const bare = (value) => value.replace(/(?:^|\s)#.*$/, '').trim();
+const unquoted = (value) => bare(value).replace(/^(["'])([\s\S]*)\1$/, '$2');
+const FIELD = /^(["']?)([\w-]+)\1\s*:(?:\s+(.*))?$/;
+/** The fields of a block of a workflow: [name, text], the lines of a longer one joined as they are run. Null when a line
+ * is none: a list or an object in one line, a name for a part that stands elsewhere, a tab. */
+function fieldsOf(lines) {
+  const fields = [];
+  const indent = lines.length ? indentOf(lines[0]) : 0;
+  for (const line of lines) {
+    const field = indentOf(line) === indent && FIELD.exec(line.trim());
+    if (field) fields.push({ name: field[2], value: bare(field[3] ?? ''), lines: [] });
+    else if (!fields.length || (indentOf(line) <= indent && !/^ *- /.test(line))) return null;
+    else if (/^[^|>"']/.test(fields.at(-1).value) && FIELD.test(line.trim())) return null;
+    else fields.at(-1).lines.push(line);
+  }
+  return fields;
+}
+const valueOf = (fields, name) => {
+  const field = fields.find((f) => f.name === name);
+  if (!field) return '';
+  const block = /^[|>]/.exec(field.value)?.[0];
+  const more = field.lines.map(bare).join(block === '|' ? '\n' : ' ');
+  return block ? more : unquoted(`${field.value} ${more}`);
+};
+/** The jobs of a workflow: { name, uses, windows, steps }, `steps` null when they cannot be read; or null. */
+function jobsOf(text) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() && !/^\s*#/.test(l));
+  if (lines.some((l) => /^ *\t/.test(l))) return null;
+  const from = lines.findIndex((l) => /^(["']?)jobs\1\s*:\s*(?:#.*)?$/.test(l));
+  if (from < 0) return null;
+  const rest = lines.slice(from + 1);
+  const end = rest.findIndex((l) => indentOf(l) === 0);
+  return fieldsOf(end < 0 ? rest : rest.slice(0, end))?.map(({ name, value, lines: body }) => {
+    const job = value ? null : fieldsOf(body);
+    const list = job?.find((f) => f.name === 'steps');
+    const starts = list?.lines.length ? indentOf(list.lines[0]) : 0;
+    const steps = list && !list.value ? [] : null;
+    for (const line of steps ? list.lines : [])
+      if (indentOf(line) === starts && /^ *- /.test(line)) steps.push([line.replace('-', ' ')]);
+      else steps.at(-1)?.push(line);
+    const read = steps?.length ? steps.map(fieldsOf) : null;
+    return {
+      name,
+      uses: job ? valueOf(job, 'uses') : '',
+      windows: Boolean(job) && /^windows/i.test(valueOf(job, 'runs-on')),
+      steps: read?.every(Boolean) ? read : null,
+    };
+  });
+}
+// what starts a test run, at the start of a command
+const RUNS_TESTS =
+  /^(?:(?:npm|pnpm|yarn|bun)(?: (?:-w|--workspace|--prefix|-C|--filter) [^\s-]\S*| -\S+)* (?:run(?:-script)?(?: -\S+)* )?(?:test|t|tst)(?![\w-])|(?:ng|playwright|deno|go|dotnet|cargo|gradle|mvn|make) (?:\S+ )*?test(?![\w./-])|cypress run\b|karma start\b|cargo nextest\b|(?:vitest|jest|mocha|ava|wdio|pytest|unittest|tox|nox|phpunit|rspec)(?![\w./-])|node (?:\S+ )*?--test(?![\w-]))/;
+// what may stand before it: a variable, a bracket, a word of the shell, a program that starts another
+const BEFORE =
+  /^(?:[({!]\s*|\w+=(?:"[^"]*"|'[^']*'|\S*)\s+|(?:then|do|else|if|time|sudo|exec|env|xvfb-run|npx|bunx|uvx|(?:pnpm|yarn|npm) (?:exec|dlx)|(?:uv|poetry|pipenv) run|python[\d.]* -m)\s+(?:-{1,2}[\w-]*\s+)*)+/;
+const commandsOf = (run) =>
+  run
+    .replace(/\\\n/g, ' ')
+    .split(/\n|&&|\|\||[;|]|\s--\s/)
+    .map((c) => c.trim().replace(BEFORE, ''))
+    .filter(Boolean);
+/** Whether a command line runs tests, also through the scripts of package.json that it names. */
+function runsTests(run, scripts, seen = new Set()) {
+  return commandsOf(run).some((command) => {
+    if (RUNS_TESTS.test(command)) return true;
+    const called = /^(?:npm|pnpm|yarn|bun)(?: -\S+)* (?:run(?:-script)?(?: -\S+)* )?([\w:.-]+)/.exec(command)?.[1];
+    const names = [called, ...command.split(/\s+/).filter((w) => w.includes(':'))];
+    return names.some((name) => {
+      if (!name || seen.has(name) || typeof scripts[name] !== 'string') return false;
+      if (/^test:/.test(name)) return true;
+      return runsTests(scripts[name], scripts, new Set([...seen, name]));
+    });
+  });
+}
+// a step that runs when the tests pass and when they fail
+const ALSO_RED = ['always()', '!cancelled()', 'success()||failure()', 'failure()||success()'];
+/** The parts of a condition that must all hold. */
+const parts = (step) =>
+  valueOf(step, 'if')
+    .replace(/^\$\{\{([\s\S]*)\}\}$/, '$1')
+    .split('&&')
+    .map((p) => p.replace(/\s/g, '').replace(/^\(([^()]*(?:\(\)[^()]*)*)\)$/, '$1'))
+    .filter(Boolean);
+/** Whether a step looks after the tests: it runs whenever each of them ran, and what it finds fails the job. */
+function looksAfter(step, tests) {
+  const run = valueOf(step, 'run');
+  const asked = parts(step);
+  return (
+    commandsOf(run).some((c) => /^node tools\/nothing-left\.mjs(?:\s|$)/.test(c)) &&
+    !run.includes('||') &&
+    !/^true|\$\{\{/.test(valueOf(step, 'continue-on-error')) &&
+    asked.some((p) => ALSO_RED.includes(p)) &&
+    asked.every((p) => ALSO_RED.includes(p) || tests.every((t) => parts(t).includes(p)))
+  );
+}
+/**
+ * A job that runs tests has the look in a step after the last one that runs them. What cannot be read is a problem, never
+ * silence; a workflow of another repository goes to `warn`. Not asked: a job without tests, and one on Windows, where
+ * the look has no lsof. Not seen: tests that a shell script, or a program under a name of its own, starts.
+ */
+export function withoutLook(root, warn = () => {}, file = '.github/workflows/ci.yml', above = []) {
+  const path = join(root, file);
+  if (!existsSync(path)) return above.length ? [`${file}: cannot be read: ${above.at(-1)} hands a job to it`] : [];
+  const scripts = parse(existsSync(join(root, 'package.json')) ? readFileSync(join(root, 'package.json'), 'utf8') : '');
+  const jobs = jobsOf(readFileSync(path, 'utf8'));
+  if (!jobs)
+    return [
+      `${file}: its jobs cannot be read, so nothing says whether the tests are looked after: write "jobs:", and each job and field on a line of its own, moved in with spaces (F-174-T19)`,
+    ];
+  return jobs.flatMap(({ name, uses, windows, steps }) => {
+    if (uses.startsWith('./')) {
+      const next = uses.slice(2);
+      return above.includes(next) || next === file ? [] : withoutLook(root, warn, next, [...above, file]);
+    }
+    if (uses) {
+      warn(`${file}: job ${name} is done by ${uses}: nothing here sees whether tests run there and leave something`);
+      return [];
+    }
+    if (!steps)
+      return [
+        `${file}: job ${name} cannot be read, so nothing says whether its tests are looked after: write its steps as a list, each field on a line of its own (F-174-T19)`,
+      ];
+    const isTest = (s) => runsTests(valueOf(s, 'run'), scripts?.scripts ?? {});
+    const last = windows ? -1 : steps.findLastIndex(isTest);
+    if (last < 0 || steps.slice(last + 1).some((s) => looksAfter(s, steps.filter(isTest)))) return [];
+    return [
+      `${file} runs tests and no look after them (job ${name}): add, after the last test step, "- name: Nothing of the tests is left", "if: always()" and "run: node tools/nothing-left.mjs ." (F-174-T19)`,
+    ];
+  });
+}
+
+const PIN = /(\buses: ([\w.-]+\/[\w.-]+)[\w./-]*@)([0-9a-f]{40})(?:[ \t]+#[ \t]*(.*))?$/gm;
+/** What says that a copied file is unchanged; `anyPin`: whatever commit its actions are pinned to. */
+export const hashOf = (text, anyPin = false) => {
+  const lf = text.replaceAll('\r\n', '\n');
+  return createHash('sha256')
+    .update(anyPin ? lf.replace(PIN, '$1<commit>') : lf)
+    .digest('hex')
+    .slice(0, 16);
+};
+/** What is wrong with the pins of a workflow whose only change is its pins, as when Dependabot moves one: each commit
+ * must be the one that the version beside it names in the action's own repository. */
+function wrongPins(path, text) {
+  const found = [];
+  const REPAIR = "Take the commit and its version from the action's releases, or the file from the harness";
+  for (const [, , repo, commit, comment = ''] of text.replaceAll('\r\n', '\n').matchAll(PIN)) {
+    const version = /^v?\d+(?:\.\d+)*$/.exec(comment.trim())?.[0];
+    const say = (why) => found.push(`${path}: ${repo}@${commit.slice(0, 7)} ${why}`);
+    if (!version) {
+      say(`has no version behind it ("# v1.2.3"). ${REPAIR}`);
+      continue;
+    }
+    const tag = `refs/tags/${version}`;
+    const r = spawnSync('git', ['ls-remote', `https://github.com/${repo}`, tag, `${tag}^{}`], {
+      encoding: 'utf8',
+      timeout: 30_000,
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+    const commits = new Map((r.stdout ?? '').split('\n').map((l) => l.split('\t').reverse()));
+    const named = commits.get(`${tag}^{}`) ?? commits.get(tag); // a tag with a message names its commit in the first
+    if (r.status !== 0) say(`is a newer pin, and GitHub gave no answer whether it is ${version}: run it again online`);
+    else if (!named) say(`: the action has no version ${version}. ${REPAIR}`);
+    else if (named !== commit) say(`is not ${version}, which is ${named.slice(0, 7)}. ${REPAIR}`);
+  }
+  return found;
+}
+
 /** The harness's files here are the harness's, byte for byte, or a named fork. */
 export function changedCopies(root, stamp) {
   const read = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '');
@@ -256,8 +414,24 @@ export function changedCopies(root, stamp) {
       : [];
   const problems = [];
   const named = JSON.stringify([stamp.copied, stamp.forked]);
+  // F-173-T34: a project adds its own packages to these settings (docs/apply/write-tools.md); and only built views are
+  // published. No other file of the harness is the project's to change or to leave out.
+  const extended = Object.values(stamp.adapted ?? {}).flat();
+  const elsewhere = (source) =>
+    (source === DEPENDABOT && extended.includes(source)) ||
+    (source === 'core/.github/workflows/backlog-views.yml' &&
+      !(stamp.workItems?.enabled && (stamp.workItems.views ?? 'built') === 'built'));
+  for (const [path, sources] of Object.entries(stamp.adapted ?? {}))
+    if (
+      [sources].flat().includes(DEPENDABOT) &&
+      !/^[^#\n]*package-ecosystem:\s*["']?github-actions\b/m.test(read(path))
+    )
+      problems.push(
+        `${path}: it is missing, or no entry has "package-ecosystem: github-actions": take that of the harness`,
+      );
   for (const source of list.core ?? [])
     if (
+      !elsewhere(source) &&
       !named.includes(`"${source}"`) &&
       !stamp.forked?.[source.replace(/^core\//, '')] &&
       !words(stamp.off?.[source]?.reason, 2)
@@ -285,12 +459,10 @@ export function changedCopies(root, stamp) {
       problems.push(`.harness.json: "copied" names ${path}, which is not here`);
     if (!known || words(stamp.forked?.[path]?.why ?? stamp.forked?.[path], 4) || !existsSync(join(root, path)))
       continue;
-    if (
-      createHash('sha256')
-        .update(readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n'))
-        .digest('hex')
-        .slice(0, 16) !== known
-    )
+    const text = readFileSync(join(root, path), 'utf8');
+    if (hashOf(text) === known) continue;
+    if (hashOf(text, true) === list.pinned?.[source]) problems.push(...wrongPins(path, text));
+    else
       problems.push(
         `${path} is the harness's, and was changed here: change it in project-harness, or name it in "forked" (.harness.json) with the reason`,
       );

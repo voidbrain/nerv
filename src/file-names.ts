@@ -36,6 +36,16 @@ export function holdsKeys(path: string): boolean {
   );
 }
 
+/** The text of a file; undefined when it is none. */
+export function readable(bytes: Buffer): string | undefined {
+  if (bytes.includes(0)) return undefined;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether the name of a file of a project (`path` from its folder) keeps it closed here: a comparison refuses it too. */
 export const closedByName = (path: string): boolean =>
   keepsSignIns(path.toLowerCase().split('/').filter(Boolean)) || holdsKeys(path);

@@ -256,7 +256,13 @@ test('B-416: the suite with coverage runs in its own job and the required valida
   assert.match(validate, /coverage-table\.mjs --check/);
   assert.doesNotMatch(checks, /test:coverage|selected-tests|coverage-table/);
   assert.match(checks, /run: npm run test:browser/);
-  assert.match(validate, /needs: \[plan, checks, tests-shard\]/);
+  // Harness 18.3.0, requirement changed on purpose: check:switches has a job of its own, on pull requests only, and
+  // validate waits for it too, so a switch that is off still stops the merge.
+  assert.match(validate, /needs: \[plan, checks, switches, tests-shard\]/);
+  assert.doesNotMatch(checks, /check:switches/);
+  assert.match(job('switches'), /if: github\.event_name == 'pull_request'\n/);
+  assert.match(job('switches'), /run: npm run check:switches/);
+  assert.doesNotMatch(job('switches'), /continue-on-error/);
   assert.match(validate, /if: always\(\)/);
   const script = /run: \|\n((?: {10}.*\n)+)/.exec(validate);
   assert.ok(script, 'validate checks the results in a script');
@@ -268,10 +274,21 @@ test('B-416: the suite with coverage runs in its own job and the required valida
       return false;
     }
   };
-  const ok = { PLAN: 'success', CHECKS: 'success', SHARDS: 'success', NODE_WORK: 'true' };
+  const ok = {
+    PLAN: 'success',
+    CHECKS: 'success',
+    SWITCHES: 'success',
+    PULL_REQUEST: 'true',
+    SHARDS: 'success',
+    NODE_WORK: 'true',
+  };
   assert.equal(passes(ok), true);
   assert.equal(passes({ ...ok, SHARDS: 'skipped', NODE_WORK: 'false' }), true, 'no Node work: the suite is skipped');
+  assert.equal(passes({ ...ok, SWITCHES: 'skipped', PULL_REQUEST: 'false' }), true, 'a push runs no switches job');
   for (const bad of [
+    { SWITCHES: 'failure' },
+    { SWITCHES: 'skipped' },
+    { SWITCHES: 'failure', PULL_REQUEST: 'false' },
     { SHARDS: 'skipped' },
     { SHARDS: 'failure' },
     { SHARDS: 'cancelled' },
@@ -290,7 +307,7 @@ test('B-416: the suite with coverage runs in its own job and the required valida
 // file runs exactly once.
 for (const [name, script, total] of /** @type {const} */ ([
   ['tests-shard', 'test:coverage', 4],
-  ['windows-shard', 'test:windows-ci', 4],
+  ['windows-shard', 'test:windows-ci', 5],
 ]))
   test(`B-444-T14: ${name} runs every test file once and keeps the two Gauntlet files on different shards`, () => {
     const start = workflow.indexOf(`\n  ${name}:\n`);
@@ -358,8 +375,8 @@ test('B-403-T03, B-369-T09: each browser group runs in one of four parallel jobs
     const next = workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
     return workflow.slice(start, next < 0 ? undefined : start + 2 + next);
   };
-  const dealt = ['b c i l m v ac', 'f g h j k n aa ab af', 'p q r s t u y ad', 'a d e o w x z ae'].map((part) =>
-      part.split(' ').map((group) => 'browser-workshop-' + group),
+  const dealt = ['a b d x ab ac ah', 'c k l u y ad', 'f g h i r z ae', 'e j o v aa af ag', 'm n p q s t w'].map(
+      (part) => part.split(' ').map((group) => 'browser-workshop-' + group),
     ),
     parts = dealt.map((_, i) => job('browser-extended-' + (i + 1))),
     gate = job('browser-extended');
@@ -379,7 +396,10 @@ test('B-403-T03, B-369-T09: each browser group runs in one of four parallel jobs
       .sort(),
     'every group of the suite is dealt once',
   );
-  assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3, browser-extended-4\]/);
+  assert.match(
+    gate,
+    /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3, browser-extended-4, browser-extended-5\]/,
+  );
   assert.match(gate, /if: always\(\)/);
   assert.doesNotMatch(gate, /evaluate\.mjs|npm /, 'the gate only checks results');
   const script = /run: \|\n((?: {10}.*\n)+)/.exec(gate);
@@ -398,26 +418,38 @@ test('B-403-T03, B-369-T09: each browser group runs in one of four parallel jobs
     PART_2: 'success',
     PART_3: 'success',
     PART_4: 'success',
+    PART_5: 'success',
     FRONTEND: 'true',
   };
   assert.equal(passes(ok), true);
   assert.equal(
-    passes({ ...ok, PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped', PART_4: 'skipped', FRONTEND: 'false' }),
+    passes({
+      ...ok,
+      PART_1: 'skipped',
+      PART_2: 'skipped',
+      PART_3: 'skipped',
+      PART_4: 'skipped',
+      PART_5: 'skipped',
+      FRONTEND: 'false',
+    }),
     true,
-    'no frontend work: all four are skipped',
+    'no frontend work: all five are skipped',
   );
   for (const bad of [
     { PART_1: 'failure' },
     { PART_2: 'failure' },
     { PART_3: 'failure' },
     { PART_4: 'failure' },
+    { PART_5: 'failure' },
     { PART_1: 'cancelled' },
     { PART_2: 'cancelled' },
     { PART_3: 'cancelled' },
     { PART_4: 'cancelled' },
+    { PART_5: 'cancelled' },
     { PART_2: 'skipped' },
     { PART_3: 'skipped' },
     { PART_4: 'skipped' },
+    { PART_5: 'skipped' },
     { PLAN: 'failure' },
   ])
     assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));

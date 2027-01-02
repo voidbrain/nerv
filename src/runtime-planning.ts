@@ -11,7 +11,6 @@ import {
   aloneRefusal,
   MAX_REPLY_CHARS,
   MAX_STEPS,
-  doneReply,
   adviserTools,
   filterConsultantInput,
   formatFleetChatReply,
@@ -38,8 +37,8 @@ import { cloudAllows, cloudStepInput } from './cloud-privacy.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { stepTokens, type StepTokens } from './run-trace.ts';
 import { otherAdvice } from './other-adviser.ts';
-import { isMisatoRoute } from './misato-routes.ts';
-import { failedReply, heardFrom, stillLocal, UNKNOWN_ROUTE, withoutAdviser } from './chosen-route.ts';
+import { pictureRead } from './picture-turn.ts';
+import { failedReply, heardFrom, routeProblem, stillLocal, withoutAdviser } from './chosen-route.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
@@ -71,6 +70,8 @@ import { asksForSecret, cutText, hasSecretMark, hideParts, hideSecrets, secretPa
 import { withContext } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute, withNotes } from './print-route.ts';
 import type { ProcessClient } from './process-client.ts';
+import { changes, ranReply } from './looked-only.ts';
+import { askedAgain, questionRefusal } from './question-words.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
 import { ActionStillRunning, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
@@ -83,7 +84,7 @@ import {
   withRemoteResults,
 } from './runtime-api.ts';
 import { ActionOutcomeUnknown, type RemoteConsultant } from './runtime-approvals.ts';
-import type { ChatNoteKind } from './runtime-chat.ts';
+import type { ChatNoteKind } from './chat-options.ts';
 import type { Reminder } from './store.ts';
 import { isAgencyQuestion } from './why.ts';
 import type { WorkerLease } from './worker-jobs.ts';
@@ -114,7 +115,8 @@ export interface RuntimePlanningHost {
   pilots(): Pilot[];
   externalTools(): Promise<ExternalTools>;
   getRemoteConsultant(): RemoteConsultant | undefined;
-  proposePilot(domain: string): Promise<unknown>;
+  brain: ProcessClient;
+  proposePilot(domain: string, by: string): Promise<unknown>;
   remoteOffers(): Promise<RemoteOffer[]>;
   remotePilots(): Promise<{ base: string; name: string; pilots: PilotOffer[] }[]>;
   resolveOperator(query: string, opts: { excludeSelf?: boolean }): Promise<OperatorResolution>;
@@ -171,7 +173,12 @@ export class RuntimePlanning {
       (proactive ? undefined : await spearedReply(this.host.nervous, sortieId, steps, waiting));
     const alone = followup?.alone;
     // F-011-T20: the route the owner chose stays with the request; no other one is taken in its place.
-    const chosen = followup?.route ?? followup?.stop?.route;
+    let chosen = followup?.route ?? followup?.stop?.route;
+    const readHere = async (read: Step): Promise<Step> => {
+      const { step, route } = await pictureRead(this.host, sortieId, read, chosen);
+      chosen = route;
+      return step;
+    };
     const byNerv = () => followup?.stop?.byNerv?.();
     let keptLocal = false;
     // B-143: relative times ("in 2 minutes") count from when the owner asked: the sortie opens with the request
@@ -333,6 +340,8 @@ export class RuntimePlanning {
       steps
         .filter((s) => s.outcome === 'grant' && !s.error && s.tool && s.tool !== TOOL_INDEX_READ)
         .map((s) => ({ tool: s.tool!, args: s.args ?? {} }));
+    // B-497-T12: only what may have changed something is told as done; looks alone are told as looks.
+    const finishRan = () => finish(...ranReply(lang(), ranSteps(), !!proactive));
     // B-598-T02: the model can only copy the mark that stands for a secret NERV no longer has.
     const needsSecret = (args: unknown) => followup?.secretGone === true && hasSecretMark(args);
     // F-087-T11: a message that only asks how the printer is gets the printer's own answer: no model writes it.
@@ -398,7 +407,7 @@ export class RuntimePlanning {
       if (outcome === 'reject') return finish('done', startReply(lang(), asked, 'again'));
       if (reason === GATE_UNKNOWN) return finish('done', unknownReply(lang(), tool, args));
       if (outcome === 'invalid') return finish('done', startReply(lang(), asked, 'closed'));
-      return finish('done', doneReply(lang(), ranSteps()));
+      return finishRan();
     }
     // F-087-T16: "riprendi la stampa": the state first, then the owner's card (as printer.start), then the printer's
     // own answer: no model proposes the action or writes the reply.
@@ -441,7 +450,8 @@ export class RuntimePlanning {
     // F-042: the consultant is not asked for questions about the agency itself; pilots, consultant, and Misato get enrolled base names as data (B-012).
     // F-045: the specialist pilot whose keywords fit the request advises; none fits, the generic pilot (roles.consultant).
     const named = await this.host.baseNames();
-    if (chosen && !isMisatoRoute(chosen)) return finish('failed', undefined, UNKNOWN_ROUTE);
+    const noRoute = routeProblem(chosen);
+    if (noRoute) return finish('failed', undefined, noRoute);
     const consult = (followup?.consult ?? steps.length === 0) && !isAgencyQuestion(message, named);
     const roster = consult ? this.host.pilots() : [];
     const ranked = !consult
@@ -469,12 +479,7 @@ export class RuntimePlanning {
           about: t.about.slice(0, 200),
         }));
     const localFiltered = filterConsultantInput(
-      {
-        request: fromPage,
-        previousAdvice: followup?.advice,
-        context: context.slice(-3),
-        tools: rawOffered,
-      },
+      { request: fromPage, previousAdvice: followup?.advice, context: context.slice(-3), tools: rawOffered },
       scrolls,
       false,
     );
@@ -571,7 +576,7 @@ export class RuntimePlanning {
     }
     // F-045: enough requests in one domain without a specialist → a pilot is proposed (a card), in the background.
     if (unmatched && !alone)
-      void this.host.proposePilot(unmatched).catch(() => {
+      void this.host.proposePilot(unmatched, sortieId).catch(() => {
         /* best effort */
       });
     // F-146-T03: an owner-promoted skill whose trigger the request contains (an answer or a resume is matched on the
@@ -715,16 +720,7 @@ export class RuntimePlanning {
         return finish('failed', undefined, out.error, stepDurationMs);
       }
       if (!out.plan) {
-        await record(
-          sortieId,
-          steps,
-          {
-            outcome: 'invalid',
-            error: PLAN_UNPARSEABLE,
-          },
-          undefined,
-          stepDurationMs,
-        );
+        await record(sortieId, steps, { outcome: 'invalid', error: PLAN_UNPARSEABLE }, undefined, stepDurationMs);
         // F-155-T03: the retry above was the one repair: an identical failure now is invalid-after-repair.
         const prior = steps.at(-2);
         if (prior?.outcome === 'invalid' && prior.error === PLAN_UNPARSEABLE)
@@ -748,6 +744,14 @@ export class RuntimePlanning {
         await this.host.spear(sortieId, 'Owner changed topic; the pending clarification is cancelled.');
         // F-011-T20: the owner wrote it to a Local question, so without a route of its own it stays here too.
         return this.host.chatOnce(message, followup.conversation, undefined, stillLocal(chosen, followup.stop));
+      }
+      // F-256-T74: what the owner cannot follow goes back to Misato; the names the owner used are known.
+      const known = [fromPage, queryText, ...ownWords].join(' ');
+      if ('ask' in out.plan) out.plan.ask = askedAgain(out.plan.ask, known, steps);
+      const unclear = 'ask' in out.plan ? questionRefusal(out.plan.ask, known) : null;
+      if (unclear) {
+        await record(sortieId, steps, { outcome: 'invalid', error: unclear }, undefined, stepDurationMs);
+        continue;
       }
       if ('ask' in out.plan && proactive) {
         const prefix =
@@ -880,14 +884,14 @@ export class RuntimePlanning {
           await record(
             sortieId,
             steps,
-            {
+            await readHere({
               tool: 'script.plan',
               args: { calls: scriptRes.calls },
               outcome: scriptRes.status === 'completed' ? 'grant' : 'invalid',
               ...(scriptRes.status === 'completed'
                 ? { result: scriptRes.result, tainted: true }
                 : { error: scriptRes.reason ?? 'Script plan terminated' }),
-            },
+            }),
             undefined,
             stepDurationMs,
           );
@@ -1003,12 +1007,7 @@ export class RuntimePlanning {
             ? canRunRemotePilot({ id: offeredPilot.id, retired: false, tools: offeredPilot.tools }, offer.tools, a.tool)
             : { allowed: false, reason: `${offer.name} does not offer pilot "${String(a.pilot)}".` };
           if (!grant.allowed) {
-            await record(sortieId, steps, {
-              tool,
-              args,
-              outcome: 'invalid',
-              error: grant.reason,
-            });
+            await record(sortieId, steps, { tool, args, outcome: 'invalid', error: grant.reason });
             continue;
           }
         }
@@ -1095,7 +1094,7 @@ export class RuntimePlanning {
       }
       // B-497-T11: a plate that was sliced and never started is not done: NERV asks whether to print it.
       if (ran)
-        return (await askStart('no-answer')) ?? finish('done', slicedReply(ran) ?? doneReply(lang(), ranSteps()));
+        return (await askStart('no-answer')) ?? (slicedReply(ran) ? finish('done', slicedReply(ran)) : finishRan());
       // B-069: the owner already declined this tool in this request, or let its card expire: it is never asked again.
       // The sortie closes with a reply instead of a new card after every expiry (a card every hour, all night).
       const declined = steps.find((s) => s.tool === tool && ownerDeclined(s));
@@ -1149,7 +1148,7 @@ export class RuntimePlanning {
       await record(
         sortieId,
         steps,
-        {
+        await readHere({
           tool,
           args,
           ...(granted ? { source: 'mcp:' + tool, tainted: true } : {}),
@@ -1157,7 +1156,7 @@ export class RuntimePlanning {
           ...(reason ? { reason } : {}),
           ...('result' in r && r.result !== undefined ? { result: r.result } : {}),
           ...('error' in r && r.error ? { error: r.error } : {}),
-        },
+        }),
         'actionId' in r ? r.actionId : undefined,
         stepDurationMs,
       );
@@ -1211,10 +1210,11 @@ export class RuntimePlanning {
     }
     const plate = await askStart('no-answer');
     if (plate) return plate;
-    // At the step limit, what did run is reported as done rather than "could not finish".
-    if (ranSteps().length) return finish('done', doneReply(lang(), ranSteps()));
+    // At the step limit, what changed something is reported as done rather than "could not finish".
+    if (changes(ranSteps()).length) return finishRan();
     const unsure = steps.find((s) => s.reason === GATE_UNKNOWN);
     if (unsure) return finish('done', unknownReply(lang(), unsure.tool!, unsure.args ?? {}));
+    if (ranSteps().length) return finishRan();
     return finish('failed', undefined, `Step limit (${MAX_STEPS}) reached.`);
   }
 }

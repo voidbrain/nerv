@@ -16,35 +16,44 @@
   ],
   "id": "F-258-T07",
   "title": "NERV installs the packages before a job and runs format and the fast checks after it",
-  "goal": "NERV installs the packages before a job and runs format and the fast checks after it",
+  "goal": "The part of a job that is the same every time costs the agent no turns",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-29: \"what can be done by a script / skill instead of manually was already a rule. now you enforced?\" The request of 2026-12-21 (\"other thing done by hand that already have or deserve a script?\") gave two scripts and nothing that keeps looking",
     "npm ci was run by hand in 320 of 436 jobs, format in 256, check:fast in 232, and 368 calls were refused because the packages were missing",
     "Before the agent starts NERV installs the packages in the job's own sandbox (offline, no install scripts); a step that changes only texts skips it",
     "When the agent says it is done NERV runs the project's format and check:fast; only a failure goes back to the agent, with the failing part and not the whole output",
-    "Failing tests first; a project without such a script is unchanged; job:friction shows both gone"
+    "Failing tests first; a project without such a script is unchanged",
+    "Built on 2026-12-29 in draft #3055 (branch feat/job-hands: src/job-finish.ts, src/job-hands.ts, src/job-sandbox.ts, test/job-hands.test.ts, test/job-sandbox.test.ts), not on main. Left: bring it up to main, and a reading of its six repairs by somebody who did not build them. The branch holds an own copy of this step",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-258-T16"
   ],
-  "dependsOn": [
-    "F-258-T06"
-  ],
+  "dependsOn": [],
   "resources": [
-    "src/**",
-    "tools/**",
-    "test/**"
+    "src/job-finish.ts",
+    "src/job-hands.ts",
+    "src/job-sandbox.ts",
+    "src/job-commands.ts",
+    "test/job-hands.test.ts",
+    "test/job-sandbox.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
-    "reviewed": "2026-12-29",
-    "agentHours": 4
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 1.25
   },
   "prs": [
     {
       "pr": 3029,
       "note": "step planned"
+    },
+    {
+      "pr": 3055,
+      "note": "built, a draft"
     }
   ]
 }

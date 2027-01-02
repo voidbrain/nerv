@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-185-T64",
+  "parent": "F-185",
+  "title": "The head of a queue says its model beside its agent",
+  "goal": "The head of a queue says its model beside its agent",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"in queues header u see agent but not model, will be per queue, per batch, per step? depending on where, will be visible?\"",
+    "The head says the agent and the model in short: the one the owner chose (\"Claude, Sonnet 5.5\"), or, on the agent's default, that the steps choose and up to which (\"Claude, by step, up to Opus 5.6\"). A batch that runs says in its own head the model it really runs on, as F-185-T25 built it; a step says its strength",
+    "The same words in the Run block, the queue's menu and on a phone; a narrow head shortens the model, never the queue's number, and its tooltip holds the whole",
+    "Each of the eight queues has a colour of its own, so no colour stands for two queues. Owner, 2026-12-30: \"there are only four colours. well..\" Today Bricks has four (--bx-river-queue-1 to -4) and the fifth begins again as a bar. The other four are a step of Bricks (bx-river, readable in every theme and for a colour-blind eye; the bar stays as the second sign beside the colour); it is opened there before this step begins",
+    "The parts are Bricks' own: `meta` of the River's queue. Look in the catalogue first. A picture is shown to the owner with the change",
+    "Tests failing first, in their own commit; the River's browser test in both themes at 390 px and 1440 px"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/river-view.ts",
+    "web/src/queue-rows.ts",
+    "web/src/queue-menu.ts",
+    "src/river-words.ts",
+    "test/queue-rows.test.ts",
+    "test/workshop-step-tier.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}

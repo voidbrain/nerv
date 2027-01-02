@@ -2,6 +2,7 @@ import { createHash, sign, verify, type KeyObject } from 'node:crypto';
 import { existsSync, renameSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { canonical } from './kaji.ts';
+import { rowsForBase } from './picture-blanks.ts';
 import { MAX_BACKUP_BODY } from './kaji-link.ts';
 
 export const COORDINATOR_STATE_SCHEMA = `
@@ -194,18 +195,14 @@ export function exportCoordinatorSnapshot(input: ExportCoordinatorSnapshotInput)
   if (!input.inTransaction) input.db.exec('BEGIN');
   try {
     const present = existingTables(input.db);
+    const forBase = rowsForBase(input.db);
     for (const table of REPLICATED_COORDINATOR_TABLES) {
-      if (!present.has(table)) {
-        tables[table] = [];
-        tableCounts[table] = 0;
-        continue;
-      }
       const sql =
         table === 'deliveries'
           ? 'SELECT rowid AS _rowid_, * FROM deliveries ORDER BY rowid ASC'
           : `SELECT * FROM ${table} ORDER BY rowid ASC`;
-      const rows = input.db.prepare(sql).all() as Array<Record<string, unknown>>;
-      tables[table] = rows;
+      const rows = present.has(table) ? (input.db.prepare(sql).all() as Array<Record<string, unknown>>) : [];
+      tables[table] = rows.map((row) => forBase(table, row));
       tableCounts[table] = rows.length;
     }
     if (!input.inTransaction || input.commitAfterRead) input.db.exec('COMMIT');

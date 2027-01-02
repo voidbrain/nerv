@@ -1,3 +1,4 @@
+import type { FreshAdvice } from './session-fresh.ts';
 import type { AgentStatus } from './terminal-status.ts';
 import type { TalkView, TerminalView } from './terminal-view.ts';
 
@@ -12,12 +13,38 @@ export function shutFor(entry: {
   return entry.status.now.asks ? 'asks' : undefined;
 }
 
+/** F-256-T49: whether a Claude conversation should start fresh; `finished`: its folder's work is over. */
+export type FreshFor = (conversation: string, finished: boolean) => FreshAdvice;
+
+/** The page's list of the open terminals, each Claude one on this Mac with its advice to start fresh. */
+export function listedOpen<E extends Parameters<typeof listed>[0] & { open: boolean }>(
+  entries: Iterable<E>,
+  here: boolean,
+  now: number,
+  talks: { view(id: string): TalkView | undefined } | undefined,
+  fresh: FreshFor | undefined,
+  done: ReadonlySet<string> | undefined,
+): TerminalView[] {
+  return [...entries]
+    .filter((e) => e.open)
+    .map((e) =>
+      listed(
+        e,
+        here,
+        now,
+        talks,
+        e.agent === 'claude' && e.conversation && !e.host ? fresh?.(e.conversation, !!done?.has(e.folder)) : undefined,
+      ),
+    );
+}
+
 /** What the page's list says of one open terminal; `here`: for a page on this Mac (F-174-T73). */
 export function listed(
   entry: TerminalView & { ssh?: unknown; status?: { now: AgentStatus }; toType?: unknown; waits?: unknown },
   here: boolean,
   now: number,
   talks?: { view(id: string): TalkView | undefined },
+  fresh?: FreshAdvice,
 ): TerminalView {
   const { id, folder, within, label, started, agent, conversation, gone, host, unknown, otherProtocol } = entry;
   const { unguarded, status } = entry;
@@ -35,6 +62,7 @@ export function listed(
     ...(host && { host }),
     ...(!!entry.ssh && { connecting: true as const }),
     ...(status && { says: status.now.read(now) }),
+    ...(fresh && { fresh }),
     ...(shut && { shut }),
     ...(talk && { talk }),
     ...(unknown && { unknown }),

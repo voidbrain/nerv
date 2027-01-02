@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "id": "F-245-T13",
+  "parent": "F-245",
+  "title": "Summary, search, live index and areas are built from Bricks",
+  "goal": "The Summary and its neighbours build nothing by hand",
+  "status": "planned",
+  "acceptance": [
+    "By the rules of F-245-T05: the buttons, tables and looks of the Summary from Bricks, the counts of these files at zero or the reason beside each, the browser tests of these pages passing, a picture before and after where a page looks different",
+    "Test: npm run check:conventions refuses a higher count, with docs/ui-baseline.json lowered in the same pull request"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/summary-panel.ts",
+    "web/src/live-index-card.ts",
+    "web/src/live-index-search.ts",
+    "web/src/areas-panel.ts",
+    "docs/ui-baseline.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3471,
+      "train": 3482,
+      "commit": "f4f836be7296f381494db0fb265340ebb8b57802"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2.25 h agent",
+    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.25
+  },
+  "prs": [
+    {
+      "pr": 3446,
+      "note": "opened by NERV from coding/f-245-t13-0717b9b7"
+    },
+    {
+      "pr": 3471,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "one-version"
+  ],
+  "relates": [
+    {
+      "step": "F-245-T14",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T15",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T16",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T17",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T18",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T19",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    }
+  ]
+}

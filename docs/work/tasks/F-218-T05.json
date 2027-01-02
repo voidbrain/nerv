@@ -4,9 +4,10 @@
   "parent": "F-218",
   "title": "Owner: review docs/design/F-218-T01.md",
   "goal": "Owner: review docs/design/F-218-T01.md",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/design/F-218-T01.md, written by F-218-T01 on branch coding/f-218-t01-7fd020f3, and answers ok, changes or no in chat; the answer and its date go in F-218's Notes."
+    "The owner reads docs/design/F-218-T01.md, written by F-218-T01 on branch coding/f-218-t01-7fd020f3, and answers ok, changes or no in chat; the answer and its date go in F-218's Notes.",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 6 of docs/acceptance/owner-list-2026-12-30.md: \"When you start work in a project NERV does not know, may it show you a card to add it?\"; recommended: yes). The design is approved; F-218-T03 may start."
   ],
   "dependsOn": [
     "F-218-T01"
@@ -18,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,12 +38,17 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-21",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "ownerLink": "docs/design/F-218-T01.md"
 }

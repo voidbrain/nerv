@@ -116,7 +116,7 @@ test(
       return /** @type {{ result: { branch: string } }} */ (await res.json()).result.branch;
     };
     const pick = (ref) =>
-      `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"]'); s.value = '${ref}'; s.dispatchEvent(new Event('change')); })()`;
+      `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"] select'); s.value = '${ref}'; s.dispatchEvent(new Event('change')); })()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const login = await (
@@ -138,7 +138,7 @@ test(
         await until(`!!document.querySelector('[data-testid="wg-move-confirm"]')`, 10000);
         assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-move-confirm"]').textContent`),
-          /Move alpha:F-001-T01 to area alpha:docs\?/,
+          /Move “alpha:F-001-T01” to area “Docs”\?/,
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the move question open');
@@ -164,7 +164,7 @@ test(
           false,
           'no always-on form',
         );
-        const edit = (ref) => click(`[data-testid="wg-area-edit"][data-area="${ref}"]`);
+        const edit = (ref) => click(`[data-testid="wg-area-edit"][data-area="${ref}"] button`);
         const dialogOpen = `!!document.querySelector('[data-testid="wg-area-dialog"] dialog')?.open`;
         await evaluate(edit('alpha:docs'));
         await until(dialogOpen, 10000);
@@ -181,9 +181,9 @@ test(
 
         // A new title for the area: one PR in the project.
         await evaluate(
-          `(() => { const i = document.querySelector('[data-testid="wg-area-title"]'); i.value = 'Documentation'; })()`,
+          `(() => { const i = document.querySelector('[data-testid="wg-area-title"] input'); i.value = 'Documentation'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
         );
-        await evaluate(click('[data-testid="wg-area-rename"]'));
+        await evaluate(click('[data-testid="wg-area-rename"] button'));
         await until(`!(${dialogOpen})`, 10000);
         await until(`/approval card/.test(${note})`, 30000);
         const renamed = await approve();
@@ -196,7 +196,7 @@ test(
         // Removing Core, which still holds an open step, is refused by the job before any card.
         await evaluate(edit('alpha:core'));
         await until(`${dialogOpen} && !!document.querySelector('[data-testid="wg-area-remove"]')`, 10000);
-        await evaluate(click('[data-testid="wg-area-remove"]'));
+        await evaluate(click('[data-testid="wg-area-remove"] button'));
         await until(`/core still holds open steps: F-001-T01/.test(${note})`, 30000);
         assert.equal(store.ledger.pendingApprovals().length, 0);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe after a refused edit');

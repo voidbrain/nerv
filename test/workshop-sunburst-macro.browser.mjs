@@ -91,8 +91,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             30000,
           );
           await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-          await until(`!!document.querySelector('[data-testid="li-breakdown-area"]')`, 15000);
-          await evaluate(`document.querySelector('[data-testid="li-breakdown-area"]').click()`);
+          await until(`!!document.querySelector('[data-testid="li-breakdown"] input[value="area"]')`, 15000);
+          await evaluate(`document.querySelector('[data-testid="li-breakdown"] input[value="area"]').click()`);
           await until(`${arcs}.includes(${JSON.stringify(w.macro)})`, 10000);
           assert.deepEqual((await evaluate(arcs)).sort(), [
             w.macro,

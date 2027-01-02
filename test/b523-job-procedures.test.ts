@@ -236,6 +236,12 @@ describe('B-523-T01 job rules and the procedures a step triggers', () => {
     assert.match(JOB_RULES, /Run npm run format before your first npm run check:fast\./);
   });
 
+  it('JOB_RULES tells a job to say in its commit what its pull request repairs, or that it repairs nothing', () => {
+    // Harness 18.6.0: check:pr-record reads the lines in the commits, and NERV opens the pull request of a job.
+    assert.match(JOB_RULES, /the eight lines of docs\/agents\/repairs\.md/);
+    assert.match(JOB_RULES, /"No repair: <what it is>"/);
+  });
+
   it('names the exact files: Angular rules and style guide for web/, backlog rules for a record, nothing else', async () => {
     const prompt = await promptFor({ 'B-001-T01': ['web/src/app/x.ts', 'docs/work/records/B-001.md'] }, 'B-001-T01');
     assert.equal(

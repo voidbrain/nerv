@@ -112,54 +112,99 @@ describe('switched off while a reader is at work', () => {
   });
 });
 
-it('the project with a review of its own is not read, and what was asked of it is given up', async () => {
-  const w = world(jobs(1), { repos: () => [{ id: 'project-harness', localPath: '/harness' }] });
-  const ask = { repo: 'project-harness', pr: 1, head: 'a'.repeat(40), base: 'main', class: 'design' } as const;
-  w.reviews.ask({ ...ask, builders: [] }, new Date(T0 - DAY));
+it('the harness is read as a sensitive change, its records too, by a strong model that did not build it', async () => {
+  const w = world(
+    [
+      {
+        ...jobs(1)[0]!,
+        files: ['docs/work/records/F-001.md'],
+        commits: [{ oid: jobs(1)[0]!.head, message: 'A change\n\nCo-Authored-By: Claude Opus 5.5' }],
+      },
+    ],
+    {
+      repos: () => [{ id: 'project-harness', localPath: '/harness' }],
+    },
+  );
   await w.look();
-  assert.deepEqual([w.tasks, w.calls, w.notices], [[], [], []]);
-  assert.equal(w.reviews.of('project-harness', 1)[0]!.state, 'gone');
-  assert.equal(w.reviews.lastLook()!.why, null);
+  const [row] = w.reviews.of('project-harness', 1);
+  assert.deepEqual([row!.class, row!.state, row!.model], ['security', 'approved', 'claude-opus-5-6']);
+  assert.equal(w.prs[0]!.draft, false, 'an approved draft is ready');
 });
 
 describe("the day's tokens", () => {
-  it('an evening and the next morning are one day: the last 24 hours count, and it is told once', async () => {
+  // F-192-T19 (changed on purpose, owner 2026-12-30: "dont stop for the 25m limit"): the day's amount is told, never a stop.
+  const told = (w: ReturnType<typeof world>) =>
+    w.notices.filter((n) => /^The reviews of the last 24 hours/.test(n)).length;
+
+  it('more than the day was planned for stops no review, and is told once in 24 hours', async () => {
     const w = world(jobs(6), { dayTokens: 2500, runTokens: 1000 });
-    const evening = new Date(T0);
-    evening.setHours(23, 0, 0, 0);
-    w.state.now = evening.getTime();
     await w.look();
-    assert.equal(w.tasks.length, 2);
+    assert.deepEqual([w.tasks.length, told(w)], [6, 1]);
     for (let h = 1; h <= 23; h++) {
-      w.state.now = evening.getTime() + h * 60 * 60_000;
+      w.state.now = T0 + h * 60 * 60_000;
       await w.look();
     }
-    assert.equal(w.tasks.length, 2, 'the next morning too');
-    assert.match(w.row(6)!.note!, /tokens of the last 24 hours' reviews are used up/);
-    assert.equal(w.notices.filter((n) => /^The reviews of the last 24 hours/.test(n)).length, 1);
-    w.state.now = evening.getTime() + 25 * 60 * 60_000;
-    await w.look();
-    assert.equal(w.tasks.length, 4);
+    assert.equal(told(w), 1);
   });
 
-  it('a restart does not tell it again; the next time it runs out it is told', async () => {
-    const w = world(jobs(4), { dayTokens: 1500, runTokens: 1000 });
-    const told = () => w.notices.filter((n) => /^The reviews of the last 24 hours/.test(n)).length;
+  // F-192-T21: the notice comes while reviews run: what ended counts as used, what runs as what it used so far.
+  const holding = (soFar: number) => {
+    const release: (() => void)[] = [];
+    const read = ((_p, _t, o) => {
+      (o as { onUse?: (tokens: number) => void }).onUse?.(soFar);
+      return new Promise((done) =>
+        release.push(() => done({ verdict: 'APPROVE', findings: [], tokens: 100, usage: [] })),
+      );
+    }) as ReviewJobsDeps['read'];
+    return { read, release: () => release.forEach((f) => f()) };
+  };
+
+  it('is told while reviews still run, as what they really used so far', async () => {
+    const h = holding(1500);
+    const w = world(jobs(2), { dayTokens: 2500, runTokens: 1000, read: h.read });
+    await w.jobs.tick();
+    w.state.now += 5 * 60_000;
+    await w.jobs.tick();
+    assert.equal(told(w), 1, 'two readers at work, 3000 used so far');
+    h.release();
+    await w.jobs.idle();
+  });
+
+  it('what runs counts as what it used so far, not as its whole share', async () => {
+    const h = holding(100);
+    const w = world(jobs(2), { dayTokens: 1500, runTokens: 1000, read: h.read });
+    await w.jobs.tick();
+    w.state.now += 5 * 60_000;
+    await w.jobs.tick();
+    assert.equal(told(w), 0, '200 used so far, though 2000 are held');
+    h.release();
+    await w.jobs.idle();
+  });
+
+  it('less than that is not told', async () => {
+    const w = world(jobs(2), { dayTokens: 2500, runTokens: 1000 });
     await w.look();
+    assert.deepEqual([w.tasks.length, told(w)], [2, 0]);
+  });
+
+  it('a restart does not tell it again; the next day that passes it is told', async () => {
+    const all = jobs(6);
+    const w = world(all.slice(0, 3), { dayTokens: 1500, runTokens: 1000 });
     await w.look();
-    assert.equal(told(), 1);
+    assert.equal(told(w), 1);
     for (let i = 0; i < 3; i++) {
       w.state.now += 60 * 60_000;
       await w.look(w.start());
     }
-    assert.equal(told(), 1, 'three restarts');
+    assert.equal(told(w), 1, 'three restarts');
     w.state.now = T0 + 25 * 60 * 60_000;
+    w.prs.push(...all.slice(3));
     await w.look(w.start());
     await w.look(w.start());
-    assert.equal(told(), 2);
+    assert.equal(told(w), 2);
   });
 
-  it('no start could pass the limit: what runs holds its whole share', async () => {
+  it('what runs counts as its whole share until it ends', async () => {
     let asked = 0;
     const w = world(jobs(8), {
       dayTokens: 3000,
@@ -173,9 +218,7 @@ describe("the day's tokens", () => {
     await w.jobs.tick();
     assert.equal(w.reviews.tokensSince(day), 2800, 'two run');
     await w.jobs.idle();
-    // 1000 used by each: after two, 2000 and a share of 1400 would pass 3000.
-    assert.deepEqual([asked, w.reviews.tokensSince(day)], [2, 2000]);
-    assert.match(w.row(3)!.note!, /tokens of the last 24 hours' reviews are used up/);
+    assert.deepEqual([asked, w.reviews.tokensSince(day)], [8, 8000]);
   });
 
   it('a run that was killed counts as its whole share; one that never began a reader counts nothing', async () => {
@@ -235,6 +278,56 @@ describe("the day's tokens", () => {
     await w.look();
     assert.equal(share, REVIEW_RUN_TOKENS);
     assert.equal(REVIEW_DAY_TOKENS / REVIEW_RUN_TOKENS, 5);
+  });
+});
+
+describe('a subscription whose use cannot be read (F-192-T21)', () => {
+  const MIN = 60_000;
+  const said = (w: ReturnType<typeof world>) => w.notices.filter((n) => /subscription/i.test(n)).length;
+  const holdOne = () => {
+    const release: (() => void)[] = [];
+    const read = (() =>
+      new Promise((done) =>
+        release.push(() => done({ verdict: 'APPROVE', findings: [], tokens: 100, usage: [] })),
+      )) as ReviewJobsDeps['read'];
+    return { read, release: () => release.splice(0).forEach((f) => f()) };
+  };
+
+  it('starts none for 30 minutes, then one line, then one at a time and slower', async () => {
+    const h = holdOne();
+    const w = world(jobs(3), { read: h.read, unreadable: () => true } as Partial<ReviewJobsDeps>);
+    await w.jobs.tick();
+    w.state.now = T0 + 29 * MIN;
+    await w.jobs.tick();
+    assert.deepEqual([w.tasks.length, said(w)], [0, 0], 'it waits up to 30 minutes');
+    w.state.now = T0 + 31 * MIN;
+    await w.jobs.tick();
+    assert.deepEqual([w.reviews.open().filter((r) => r.state === 'running').length, said(w)], [1, 1], 'one, and told');
+    w.state.now = T0 + 32 * MIN;
+    await w.jobs.tick();
+    assert.equal(w.reviews.open().filter((r) => r.state === 'running').length, 1, 'one at a time');
+    h.release();
+    await w.jobs.idle();
+    assert.equal(w.reviews.open().filter((r) => r.state === 'running').length, 0, 'the next one is not at once');
+    w.state.now = T0 + 50 * MIN;
+    await w.jobs.tick();
+    assert.deepEqual(
+      [w.reviews.open().filter((r) => r.state === 'running').length, said(w)],
+      [1, 1],
+      'later, not told again',
+    );
+    h.release();
+    await w.jobs.idle();
+  });
+
+  it('read again, it starts as before', async () => {
+    let unread = true;
+    const w = world(jobs(3), { unreadable: () => unread } as Partial<ReviewJobsDeps>);
+    await w.look();
+    assert.equal(w.tasks.length, 0);
+    unread = false;
+    await w.look();
+    assert.equal(w.tasks.length, 3);
   });
 });
 

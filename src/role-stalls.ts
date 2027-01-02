@@ -1,15 +1,18 @@
 /**
  * F-256-T15: a role that is late, stuck or not proven is told to the owner by the stall watch (src/stall-watch.ts), with
  * its since. That watch has its own timer, and is neither the scheduler nor the keepers: they cannot tell that they
- * stopped. NERV itself down stays unseen here (F-256-T30). Plain TypeScript.
+ * stopped. NERV itself down is seen from outside it (src/silent-look.ts). Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { RepairLimits } from './config-switches.ts';
 import type { DateLanguage } from './dates.ts';
 import { inClone, INDEX_CLONES } from './keeper-clones.ts';
 import { ROLES } from './keeper-duties.ts';
+import type { LiveIndexGraphView } from './live-index.ts';
 import { inLanguage } from './notice-italian.ts';
+import { readPurposeFacts, rolePurposes } from './role-purpose.ts';
 import { readCommits, readRoleTimes, type RoleTimes, type RunResult } from './role-times.ts';
+import { silentRunOf } from './silent-run.ts';
 import type { Stall } from './stall-notices.ts';
 
 const WORDS = {
@@ -26,8 +29,8 @@ export const roleStalls = ({ roles }: RoleTimes): Stall[] =>
   ROLES.flatMap((r) => {
     const last = roles[r.id];
     if (!r.seen || !('record' in r.seen.evidence) || !told(last?.result)) return [];
-    // A failed job is told by the job itself; a round of the researcher by nobody else.
-    if (last.result === 'failed' && r.seen.evidence.record !== 'research') return [];
+    // A failed job is told by the job itself; a round of the researcher or the estimator by nobody else.
+    if (last.result === 'failed' && !['research', 'new-hours'].includes(r.seen.evidence.record)) return [];
     // One that is not proven may get its proof with the next run: it counts from when it was first seen so.
     const since = last.result !== 'unproven' && last.since ? { since: last.since } : {};
     return [
@@ -48,11 +51,15 @@ export function roleLine([id, result, why]: readonly string[], when: string, lan
   return `${name}: ${said}, ${language === 'it' ? 'da' : 'since'} ${when}${because}.`;
 }
 
-/** The last runs now; each commit a reading names is looked up in the live index's clone. */
+/**
+ * The last runs now, and with the `index` whether each purpose is reached (F-256-T51); each commit a reading names is looked up in the
+ * live index's clone.
+ */
 export async function roleTimesNow(
   db: DatabaseSync,
   projects: readonly string[],
   limits: RepairLimits = {},
+  index?: () => Promise<LiveIndexGraphView>,
   now = new Date(),
   clones = INDEX_CLONES,
 ): Promise<RoleTimes> {
@@ -67,5 +74,10 @@ export async function roleTimesNow(
       );
     }),
   );
-  return readRoleTimes(db, { now, projects, limits, commit: (project, sha) => known.has(`${project} ${sha}`) });
+  const commit = (project: string, sha: string) => known.has(`${project} ${sha}`);
+  const outside = silentRunOf(db);
+  const times = readRoleTimes(db, { now, projects, limits, commit, ...(outside ? { outside } : {}) });
+  if (!index) return times;
+  const facts = readPurposeFacts(db, await index().catch(() => null), now);
+  return { ...times, purposes: rolePurposes(ROLES, times.roles, facts, now), purposeLimits: 'proposed' };
 }

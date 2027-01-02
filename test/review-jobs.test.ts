@@ -8,6 +8,13 @@ import { NoVerdict } from '../src/review-run.ts';
 import { reviewCommand } from '../src/cli-review.ts';
 import { job, sha, T0, world, type FakePr } from './fixtures/review-world.ts';
 
+/** Only main was merged into PR 1 after its approval. */
+const onlyMainMerged = (w: ReturnType<typeof world>) =>
+  Object.assign(w.prs[0]!, {
+    head: sha('b'),
+    commits: [{ oid: sha('a') }, { oid: sha('b'), title: "Merge branch 'main' into coding/job-1" }],
+  });
+
 describe('a review job for each pull request', () => {
   it('an approved job PR: the verdict names its commit, is written once, and the draft is ready', async () => {
     const w = world([job(1)]);
@@ -154,6 +161,31 @@ describe('a review job for each pull request', () => {
     }
   });
 
+  it('F-260-T10: an approved commit GitHub can never compare is said once, and the PR is read again from main', async (t) => {
+    const said = t.mock.method(console, 'error', () => undefined);
+    const w = world([job(1)]);
+    await w.look();
+    onlyMainMerged(w);
+    w.state.gone = [sha('a')];
+    for (let i = 0; i < 3; i++) await w.look();
+    assert.equal(w.tasks.length, 2, 'read again, once');
+    const lines = said.mock.calls.map((c) => String(c.arguments[0]));
+    assert.equal(lines.length, 1, lines.join('\n'));
+    assert.match(lines[0]!, /alpha#1.*cannot compare/);
+  });
+
+  it('F-260-T10: a new commit GitHub does not know yet is asked again, and the approval then stays', async (t) => {
+    t.mock.method(console, 'error', () => undefined);
+    const w = world([job(1)]);
+    await w.look();
+    onlyMainMerged(w);
+    w.state.gone = [sha('b')];
+    await w.look();
+    w.state.gone = [];
+    await w.look();
+    assert.equal(w.tasks.length, 1);
+  });
+
   it('records alone need none; a path that is risky on main is security, whatever the stored class was', async () => {
     const w = world([job(1, { files: ['docs/work/a.md'] }), job(2, { files: ['docs/work/a.md', 'src/gate.ts'] })]);
     await w.look();
@@ -184,11 +216,45 @@ describe('a review job for each pull request', () => {
       job(5, { checks: 'PENDING' }),
       job(6, { mergeable: 'CONFLICTING' }),
       job(7, { checks: null }),
-      job(8, { body: "**The step's record does not fit this result**\n\n- x" }),
       job(9, { branch: 'dependabot/npm/a', draft: false, author: 'dependabot' }),
     ]);
     await w.look();
     assert.deepEqual(w.tasks, []);
+  });
+
+  it('a draft whose record does not fit is read all the same, and stays a draft when it is approved', async () => {
+    const w = world([job(1, { body: "**The step's record does not fit this result**\n\n- x" })]);
+    await w.look();
+    assert.deepEqual([w.row(1)!.state, w.comments.length, w.prs[0]!.draft], ['approved', 1, true]);
+  });
+
+  it('an approved draft is ready once its text says no more that its record does not fit', async () => {
+    const w = world([job(1, { body: "**The step's record does not fit this result**\n\n- x" })]);
+    await w.look();
+    await w.look();
+    w.prs[0]!.body = 'Invented.';
+    await w.look();
+    assert.deepEqual([w.prs[0]!.draft, w.comments.length, w.tasks.length], [false, 1, 1]);
+    w.prs[0]!.draft = true;
+    await w.look();
+    assert.equal(w.prs[0]!.draft, true, 'a person made it a draft again');
+  });
+
+  it('a job that changed only records needs no review: its draft is ready, unless it waits for the owner', async () => {
+    const files = ['docs/work/a.md'];
+    const w = world([
+      job(1, { files }),
+      job(2, { files, body: 'Waits for the owner: is it right?' }),
+      job(3, { files, body: "**The step's record does not fit this result**\n\n- x" }),
+    ]);
+    await w.look();
+    assert.deepEqual([w.tasks.length, w.prs.map((p) => p.draft)], [0, [false, true, true]]);
+  });
+
+  it('one that changed only records and that somebody made a draft again stays one', async () => {
+    const w = world([job(1, { files: ['docs/work/a.md'], held: true })]);
+    await w.look();
+    assert.equal(w.prs[0]!.draft, true);
   });
 
   it('a PR of any agent is read too, and its draft state is its author’s', async () => {
@@ -221,10 +287,25 @@ describe('the reader is never the builder', () => {
       assert.match(w.row(1)!.why!, /built by/);
     });
 
+  it('a commit that names no model counts as the usual model’s, beside commits that name theirs', async () => {
+    const w = world([job(1, { commits: [...by('Claude Sonnet 5.5'), { oid: sha('b') }] })]);
+    await w.look();
+    assert.equal(w.tasks[0]!.model, 'claude-opus-5-5');
+    assert.match(w.row(1)!.why!, /built by claude-opus-5-6, claude-sonnet-5-5/);
+  });
+
   it('the model of NERV’s own run counts, although no commit names it', async () => {
     const w = world([job(1, { commits: by('Claude Sonnet 5.5') })], { ranOn: () => ['claude-opus-5-6'] });
     await w.look();
     assert.equal(w.tasks[0]!.model, 'claude-opus-5-5');
+  });
+
+  it('a run of NERV with no recorded model counts as the usual one’s, whatever its commits name', async () => {
+    for (const ran of [null, '', 'default']) {
+      const w = world([job(1, { commits: by('Claude Sonnet 5.5') })], { ranOn: () => ['claude-sonnet-5-5', ran] });
+      await w.look();
+      assert.equal(w.tasks[0]!.model, 'claude-opus-5-5', String(ran));
+    }
   });
 
   it('no strong model left: it waits, turns late, and the owner is told once', async () => {
@@ -334,13 +415,13 @@ describe('a reader that gives no verdict approves nothing', () => {
 });
 
 describe('when readers may run', () => {
-  it('a used-up window or day starts none, and says why', async () => {
+  it('a used-up window starts none, and says why; a used-up day is only told', async () => {
     const w = world([job(1)], { held: () => 'the limit is nearly used up' });
     await w.look();
     assert.deepEqual([w.tasks.length, w.row(1)!.note], [0, 'the limit is nearly used up']);
-    const day = world([job(1), job(2), job(3)], { dayTokens: 3400, runTokens: 1500 });
+    const day = world([job(1), job(2), job(3)], { dayTokens: 2400, runTokens: 1500 });
     await day.look();
-    assert.equal(day.tasks.length, 2);
+    assert.equal(day.tasks.length, 3); // F-192-T19: the day's amount stops no review
     assert.equal(day.notices.filter((n) => /last 24 hours/.test(n)).length, 1);
   });
 

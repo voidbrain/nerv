@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findPrReferences, implementedWithoutPr, prFromEvent } from '../tools/check-pr-record.mjs';
+import { findPrReferences, implementedWithoutPr, prFromEvent, pullProblems } from '../tools/check-pr-record.mjs';
 
 const tool = fileURLToPath(new URL('../tools/check-pr-record.mjs', import.meta.url));
 const dirs = [];
@@ -116,6 +116,50 @@ describe('F-105: a pull request names itself in the backlog', () => {
       assert.equal(res.status, 1);
       assert.match(res.stderr, /F-001-T01: implemented but names no PR in "prs"/);
     }
+  });
+
+  it("Harness 18.1.0: the harness's questions are in NERV's own copy too: the target, a rule change, a review", () => {
+    const ask = (/** @type {object} */ more, said = '') =>
+      pullProblems({
+        pull: { base: { ref: 'main' }, head: { ref: 'fix/one' }, body: '' },
+        stamp: { behaviour: { runner: 'run' }, forked: { 'tools/check-pr-record.mjs': {} } },
+        changed: [],
+        said: `${said}\nNo repair: an invented change`, // the question of 18.6.0 has its own test below
+        reconciles: false,
+        finishesB: false,
+        known: '',
+        ...more,
+      }).join('\n');
+    const page = { changed: [{ path: 'AGENTS.md', lines: 1 }] };
+    const fork = { changed: [{ path: 'tools/check-pr-record.mjs', lines: 11 }] };
+    assert.equal(ask({}), '');
+    assert.match(ask({ pull: { base: { ref: 'other' } } }), /goes to other, not main/);
+    assert.match(ask(page), /say "Kind of change: rule change"/);
+    assert.match(ask(page, 'Kind of change: rule change'), /names its run/);
+    assert.equal(ask(page, 'Kind of change: wording fix'), '');
+    assert.match(ask(fork), /name the review by somebody who did not write it/);
+    assert.match(ask(fork, 'Review: not ready yet'), /name the review/);
+    assert.equal(ask(fork, 'Review: read by another agent, no finding'), '');
+    assert.equal(ask({ ...page, reconciles: true }), '');
+  });
+
+  it("Harness 18.6.0: NERV's own copy asks what a pull request repairs, and refuses a half-taken copy", () => {
+    const ask = (/** @type {object} */ more, said = '') =>
+      pullProblems({
+        pull: { base: { ref: 'main' }, head: { ref: 'fix/one' }, body: '' },
+        stamp: {},
+        changed: [{ path: 'src/one.ts', lines: 1 }],
+        said,
+        reconciles: false,
+        finishesB: false,
+        known: '',
+        ...more,
+      }).join('\n');
+    assert.match(ask({}), /answers the eight lines/);
+    assert.equal(ask({}, 'No repair: a new page'), '');
+    assert.match(ask({ finishesB: true }, 'No repair: a new page'), /finishes a B- step, which is a repair/);
+    assert.equal(ask({ changed: [{ path: 'docs/work/tasks/F-001-T01.json', lines: 1 }] }), '');
+    assert.match(ask({ finishesB: undefined }), /not worked out here: finishesB/);
   });
 
   it("B-370: this repository's implemented steps each name a PR", () => {

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-654-T02",
+  "parent": "B-654",
+  "title": "The Files window opens a Desktop or Documents that a cloud drive keeps",
+  "goal": "The Files window opens a Desktop or Documents that a cloud drive keeps",
+  "status": "implemented",
+  "acceptance": [
+    "Desktop, Documents and Downloads open in the Files window when their real path is in a cloud drive's folder under ~/Library, with one rule shared with the drop search (`topOf` in src/terminal-drop.ts); nothing else under ~/Library opens, and what is closed inside them stays closed",
+    "Seen 2026-12-31 with invented folders: `resolved` in src/files.ts answers not-shown for such a Desktop, and opens Downloads",
+    "Listing or searching there downloads no file by itself; opening one may",
+    "Test: test/files.test.ts, failing first and committed before the repair"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/files.ts",
+    "src/terminal-drop.ts",
+    "test/files.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3390,
+      "train": 3402,
+      "commit": "8e46626b4aacf602dbc05f7d804eb71490d0a378"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3390,
+      "note": "opened by NERV from coding/b-654-t02-91384c34"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

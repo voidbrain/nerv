@@ -4,7 +4,20 @@
  */
 export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ['the project keeper has it repaired', 'la fa riparare il custode del progetto'],
+  ['Packages have a newer version that is needed.', 'Dei pacchetti hanno una versione più nuova che serve.'],
   ['CI on main is red.', 'La CI su main è rossa.'],
+  [
+    '{0} did not run on main at {1}: no machine took it.',
+    '{0} non è girato su main a {1}: nessun computer l’ha preso.',
+  ],
+  ['NERV starts it again once.', 'NERV lo fa ripartire una volta.'],
+  ['It was started again once already.', 'È già ripartito una volta.'],
+  [
+    'GitHub shows no newer good run on main of {0}.',
+    'GitHub non mostra un’esecuzione buona più nuova su main di: {0}.',
+  ],
+  ['A newer run waits.', 'Ne aspetta uno più nuovo.'],
+  ['NERV could not start it again: {0}.', 'NERV non è riuscito a farlo ripartire: {0}.'],
   ['No CI run on main has ended.', 'Nessuna esecuzione della CI su main è finita.'],
   ['Off: {0}.', 'Spento: {0}.'],
   ['the audit check', 'il controllo delle revisioni'],
@@ -17,14 +30,44 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ['Finished steps are not closed.', 'Dei passi finiti non sono chiusi.'],
   ['Security alerts are open.', 'Ci sono avvisi di sicurezza aperti.'],
   ['Waits on work that is done: {0}', 'Aspetta un lavoro già fatto: {0}'],
+  ['A built step waits for its look since {0}: {1}.', 'Un passo costruito aspetta di essere guardato dal {0}: {1}.'],
+  ['The step graph was not read.', 'Il grafo dei passi non è stato letto.'],
+  ['The step graph does not have this project.', 'Il grafo dei passi non ha questo progetto.'],
+  [
+    'The live index does not say since when {0} built steps wait for their look.',
+    'L’indice non dice da quando {0} passi costruiti aspettano di essere guardati.',
+  ],
   ['Met prerequisite not recorded: {0}', 'Un’attesa finita non è annotata: {0}'],
   ['{0} waits on {1}.', '{0} aspetta {1}.'],
   ['Pull request {0} has not moved for three days.', 'La pull request {0} è ferma da tre giorni.'],
   ['It waits: {0}.', 'Aspetta: {0}.'],
+  ['No role takes pull request {0} next: {1}.', 'Nessun ruolo si occupa ora della pull request {0}: {1}.'],
+  ['Pull request {0} has had nobody for a day: {1}.', 'Da un giorno nessuno si occupa della pull request {0}: {1}.'],
   ['Pull request {0} does not land: {1}.', 'La pull request {0} non viene integrata: {1}.'],
   [
     'The review of pull request {0} asks for changes; they are in its comments.',
     'La revisione della pull request {0} chiede modifiche; sono nei suoi commenti.',
+  ],
+  [
+    '{0}, batch {1}, has started nothing for over 30 minutes: {2}.',
+    '{0}, lotto {1}, non avvia niente da più di 30 minuti: {2}.',
+  ],
+  ['{0} has started nothing for over 30 minutes: {1}.', '{0} non avvia niente da più di 30 minuti: {1}.'],
+  [
+    'The limit of {0} is at {1} of {2}. When it is reached, {3}.',
+    'Il limite di {0} è a {1} su {2}. Quando è raggiunto, {3}.',
+  ],
+  ['ready pull requests that a landing can take', 'pull request pronte che si possono integrare'],
+  ['open pull requests in all', 'pull request aperte in tutto'],
+  ['drafts that can still move', 'bozze che possono ancora andare avanti'],
+  ['drafts in all', 'bozze in tutto'],
+  [
+    'the queues take no new step in this project once one more is open',
+    'le code non prendono altri passi in questo progetto appena se ne apre un’altra',
+  ],
+  [
+    'the queues take no new step in this project until there are fewer',
+    'le code non prendono altri passi in questo progetto finché non sono di meno',
   ],
   ['Landing does not go on. {0}', 'L’integrazione non va avanti. {0}'],
   [
@@ -82,12 +125,30 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
     '{0}: nessuna versione nuova ripara {1}. Cosa ne facciamo?',
   ],
   [
+    'Dependabot has open pull requests for packages that need a newer version: {0}. Shall they be merged?',
+    'Dependabot ha pull request aperte per pacchetti che chiedono una versione più nuova: {0}. Le integriamo?',
+  ],
+  ['npm did not answer: {0}', 'npm non ha risposto: {0}'],
+  [
     '{0} has open alerts that name no package a job can update. Who looks at them?',
     '{0} ha avvisi aperti che non nominano un pacchetto che un job può aggiornare. Chi li guarda?',
   ],
   [
     '{0}: a repair is ready on this Mac, on {1}, and is not pushed: {2} says "{3}". Reword it, or leave it?',
     '{0}: una riparazione è pronta su questo Mac, su {1}, e non è stata inviata: {2} dice «{3}». La riscrivo o la lascio?',
+  ],
+  ['A private document stands outside NERV: {0}.', 'Un documento privato sta fuori da NERV: {0}.'],
+  [
+    'A document stands outside NERV and every repository: {0}.',
+    'Un documento sta fuori da NERV e da ogni repository: {0}.',
+  ],
+  [
+    '{0} cannot be read, so nobody knows whether it is about our projects.',
+    '{0} non si può leggere, quindi nessuno sa se riguarda i nostri progetti.',
+  ],
+  [
+    'Outside NERV and every repository: {0}. Move them in, link them, or leave them with a reason?',
+    'Fuori da NERV e da ogni repository: {0}. Spostarli dentro, collegarli o lasciarli con un motivo?',
   ],
   ['its branch', 'il suo ramo'],
   ['its title', 'il suo titolo'],

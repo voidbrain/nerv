@@ -100,6 +100,8 @@ export interface Activity {
   evidence: string | null;
   /** The gap review's count of proposals. */
   gaps?: number;
+  /** B-649: the workflows whose newest run on main failed (ci). */
+  failing?: string[];
   /** B-648: how many finished steps wait to be closed (backlog-freshness). */
   steps?: number;
   /** B-648: the day the oldest of what waits began to wait. */
@@ -228,6 +230,7 @@ const readWaiting = (y: Record<string, unknown>): Partial<Activity> => {
   const behind = object(y.behind);
   const steps = Array.isArray(behind.steps) ? behind.steps.length : 0;
   const since = [behind.since, y.since].find((d): d is string => typeof d === 'string' && DAY.test(d));
+  const failing = Array.isArray(y.failing) ? y.failing.filter((n): n is string => typeof n === 'string' && !!n) : [];
   const runs = items(y.workflows)
     .filter((w) => w.state === 'overdue' && words(w.path))
     .map((w) => ({
@@ -241,6 +244,7 @@ const readWaiting = (y: Record<string, unknown>): Partial<Activity> => {
         .map((j) => ({ name: words(j.name), cancelled: j.conclusion === 'cancelled', step: words(j.step) || null })),
     }));
   return {
+    ...(failing.length ? { failing: failing.map(words) } : {}),
     ...(steps ? { steps } : {}),
     ...(since ? { since } : {}),
     ...(Number.isInteger(y.number) ? { number: y.number as number } : {}),

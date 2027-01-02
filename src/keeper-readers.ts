@@ -5,6 +5,7 @@
  */
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
+import { homedir } from 'node:os';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finishedFolders } from './finished-folders.ts';
@@ -16,26 +17,38 @@ import {
   idlePrReading,
   indexOld,
   indexUnread,
+  MAIN_RED,
   type ProjectReadings,
   type Reading,
 } from './keeper.ts';
 import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
-import { updaterHas } from './at-work.ts';
+import { queuedSteps, updaterHas } from './at-work.ts';
 import { serviceReading } from './keeper-service.ts';
 import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
+import type { QueueCause, QueueHealth } from './queue-idle.ts';
+import { queueName } from './queue-runs.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
-import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
-import { landerReading, openPrs, PR_FIELDS, prReading } from './keeper-prs.ts';
+import type { Activity, LiveIndexHealthView } from './workshop-health.ts';
+import { planRollout } from './harness-rollout.ts';
+import { landerReading, openPrs, PR_FIELDS, prCount, prReading } from './keeper-prs.ts';
+import { limitReading, pullRequestLimits } from './fixed-limits.ts';
+import type { OpenPrCount } from './queues.ts';
+import { stillDrafts } from './still-drafts.ts';
 import { LandingRounds } from './landing-rounds.ts';
+import { mainRuns, startAgain } from './main-runs.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
+import type { LiveIndexGraphView } from './live-index.ts';
+import { lateLookReading } from './late-looks.ts';
+import { sideBranchReading } from './side-branches.ts';
+import { strayReading } from './stray-documents.ts';
+import { whyFailed } from './why-failed.ts';
 
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
 const VERSION = /^\d+\.\d+\.\d+$/;
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
 
 /** What a project's .harness.json says: its harness's version, the template it comes from and the files copied. */
 async function harnessOf(clones: string, project: string, main: string) {
@@ -56,7 +69,7 @@ async function harnessVersion(clones: string, project: string, main: string): Pr
   const tags = (await inClone(clones, template, 'tag', '--list', 'v*', '--sort=-version:refname')).split('\n');
   const newest = tags.find((t) => VERSION.test(t.slice(1)))?.slice(1);
   if (!newest) return { unread: `The template ${template} has no released version here.` };
-  if (versionMark(version, newest) !== 'behind') return { found: [] };
+  if (!planRollout(newest, [{ project, version }]).length) return { found: [] };
   const what = `The harness is ${version}; the newest is ${newest}.`;
   return { found: [{ subject: 'harness', what, clears: 'The project is reconciled with the newest harness.' }] };
 }
@@ -88,14 +101,24 @@ async function copiedFiles(clones: string, project: string, main: string): Promi
 async function openRules(clones: string, project: string, main: string): Promise<Reading> {
   let rules = 0;
   let instructions = 0;
+  let waiting = 0;
   for (const file of ['docs/rules-enforced.json', 'tools/rules-enforced.json']) {
     // A harness before 18.0.0 has no number for the instructions of its procedure pages.
-    const { open, openProcedures = 0 } = JSON.parse(await inClone(clones, project, 'show', `${main}:${file}`)) as {
+    const {
+      open,
+      openProcedures = 0,
+      notRunning = {},
+    } = JSON.parse(await inClone(clones, project, 'show', `${main}:${file}`)) as {
       open?: unknown;
       openProcedures?: unknown;
+      /** Checks of the harness that do not run in this project yet, each with its step (src/rules-map.ts). */
+      notRunning?: unknown;
     };
     if (![open, openProcedures].every((n) => Number.isSafeInteger(n) && (n as number) >= 0))
       return { unread: `${file} does not say how many rules are open.` };
+    if (!notRunning || typeof notRunning !== 'object')
+      return { unread: `${file} does not say which checks do not run.` };
+    waiting += Object.keys(notRunning).length;
     rules += open as number;
     instructions += openProcedures as number;
   }
@@ -103,8 +126,15 @@ async function openRules(clones: string, project: string, main: string): Promise
     ...(rules ? [`${rules} ${rules === 1 ? 'rule' : 'rules'}`] : []),
     ...(instructions ? [`${instructions} ${instructions === 1 ? 'instruction' : 'instructions'}`] : []),
   ];
-  if (!counts.length) return { found: [] };
-  const what = `${counts.join(' and ')} with no check and nobody who judges.`;
+  if (!counts.length && !waiting) return { found: [] };
+  const what = [
+    ...(counts.length ? [`${counts.join(' and ')} with no check and nobody who judges.`] : []),
+    ...(waiting
+      ? [
+          `${waiting} ${waiting === 1 ? 'check that does' : 'checks that do'} not run here yet; notRunning in docs/rules-enforced.json names ${waiting === 1 ? 'its step' : 'their steps'}.`,
+        ]
+      : []),
+  ].join(' ');
   return { found: [{ subject: 'rules', what, clears: 'Each has a check, a person who judges, or is gone.' }] };
 }
 
@@ -118,6 +148,39 @@ async function realHours(clones: string, project: string, main: string): Promise
   const own = await inClone(clones, project, 'ls-tree', '--name-only', main, '--', REAL_HOURS);
   const said = own ? (JSON.parse(await inClone(clones, project, 'show', `${main}:${REAL_HOURS}`)) as object) : {};
   return hoursReading(lines, new Date(), 'through' in said ? String(said.through) : '');
+}
+
+/**
+ * B-649: main is red only when a job ran and failed; one that no machine took is started again, once. It is green when
+ * each workflow that the live index calls failed has a newer good run; what GitHub does not show is not known.
+ */
+async function redMain(
+  red: Reading,
+  ci: Activity | undefined,
+  gh: GhRun,
+  db: DatabaseSync,
+  project: string,
+  now: Date,
+) {
+  if (!('found' in red) || !red.found.some((f) => f.what === MAIN_RED)) return red;
+  try {
+    const { failed, good, notRun, stopped } = await mainRuns(gh, project);
+    const again = await startAgain(db, gh, project, notRun, now);
+    if (failed.length || (stopped && !again)) return red;
+    const failing = ci?.failing ?? [];
+    // The index names the run of the first one.
+    const seen = Number(/\/runs\/(\d+)/.exec(ci?.evidence ?? '')?.[1] ?? 0);
+    const open = failing.filter(
+      (name, i) => !notRun.some((r) => r.workflowName === name) && !((good.get(name) ?? -1) >= (i ? 0 : seen)),
+    );
+    if (open.length || !failing.length) {
+      const unknown = `GitHub shows no newer good run on main of ${open.join(', ') || 'what failed'}.`;
+      return { unread: [again, unknown].filter(Boolean).join(' ') };
+    }
+    return again ? { unread: again, over: true as const } : { found: [] };
+  } catch (e) {
+    return { unread: `GitHub did not answer: ${whyFailed(e)}` };
+  }
 }
 
 /** What is found while somebody has it in hand. */
@@ -136,7 +199,7 @@ const cloneUnread = (unread: string): ProjectReadings => ({
 export async function cloneReadings(clones: string, project: string): Promise<ProjectReadings> {
   const main = await mainOf(clones, project);
   if (!main) return cloneUnread("The live index's clone of this project cannot be read.");
-  const read = (of: Promise<Reading>) => of.catch((e: unknown): Reading => ({ unread: `Not read: ${reason(e)}` }));
+  const read = (of: Promise<Reading>) => of.catch((e: unknown): Reading => ({ unread: `Not read: ${whyFailed(e)}` }));
   return {
     'harness-version': await read(harnessVersion(clones, project, main)),
     'finding-outcomes': await outcomeReading(clones, project),
@@ -176,27 +239,66 @@ const friction = () =>
     ),
   );
 
+/** Causes that no time and no other work ends: a person or a repair has to. */
+const STOPS: ReadonlySet<QueueCause> = new Set(['card-size', 'not-ready', 'start-failed']);
+const STOPPED_MS = 30 * 60_000;
+
+/** F-185-T48: the queues with work that start none of it, and that nothing will start again. */
+function stoppedQueues(health: readonly QueueHealth[] | undefined, now: Date): Reading {
+  if (!health) return { unread: 'The queues cannot be read here.' };
+  const stopped = health.filter(
+    (h) =>
+      h.state === 'idle' &&
+      h.causes.some((c) => STOPS.has(c)) &&
+      h.since !== null &&
+      now.getTime() - Date.parse(h.since) > STOPPED_MS,
+  );
+  return {
+    found: stopped.map((h) => ({
+      subject: queueName(h.queue),
+      what: `${queueName(h.queue)}${h.batch === null ? '' : `, batch ${h.batch},`} has started nothing for over 30 minutes: ${h.wait}.`,
+      clears: 'The queue starts a step, or its batch closes.',
+      since: h.since!,
+    })),
+  };
+}
+
 export interface KeeperSources {
-  index: { liveIndexHealth(): Promise<LiveIndexHealthView>; liveIndexGaps(): Promise<LiveIndexGapsView> };
+  index: {
+    liveIndexHealth(): Promise<LiveIndexHealthView>;
+    liveIndexGaps(): Promise<LiveIndexGapsView>;
+    /** F-256-T78: the steps, for the built ones whose look is late. */
+    liveIndexGraph?(): Promise<LiveIndexGraphView>;
+    /** F-185-T48: each coding queue as its supervisor's last pass left it. */
+    queueHealth?(): readonly QueueHealth[];
+  };
   folders: () => readonly GitFolder[];
   /** The projects NERV works on, whatever the live index names. */
   known: () => string[];
   /** F-192-T06: NERV's own database, where the lander's rounds are. */
   db?: () => DatabaseSync;
+  /** F-256-T73: the owner's own limit of ready pull requests (`queueOpenPrLimit`), when one is set. */
+  prLimit?: () => number | undefined;
   clones?: string;
   gh?: GhRun;
   now?: () => Date;
+  /** The owner's home folder, where stray documents are looked for. */
+  home?: string;
 }
 
 export function keeperReaders(sources: KeeperSources): KeeperReaders {
-  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date() } = sources;
+  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date(), home = homedir() } = sources;
   const failed = (why: string) => ({ state: 'failed' as const, reason: why });
   let health: LiveIndexHealthView = failed('It was not asked yet.');
   let gaps: LiveIndexGapsView = health;
+  let graph: LiveIndexGraphView = health;
   return {
     async projects() {
-      health = await sources.index.liveIndexHealth().catch((e: unknown) => failed(reason(e)));
-      gaps = await sources.index.liveIndexGaps().catch((e: unknown) => failed(reason(e)));
+      health = await sources.index.liveIndexHealth().catch((e: unknown) => failed(whyFailed(e)));
+      gaps = await sources.index.liveIndexGaps().catch((e: unknown) => failed(whyFailed(e)));
+      graph = sources.index.liveIndexGraph
+        ? await sources.index.liveIndexGraph().catch((e: unknown) => failed(whyFailed(e)))
+        : failed('The step graph is not offered.');
       const known = sources.known();
       if (health.state !== 'ready') return { projects: known, complete: false };
       // One that NERV works on and the index leaves out is looked at too, and says that it is not read.
@@ -213,13 +315,23 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
             : 'The live index does not know this project.';
       // The clones are the index's own: as old as its last read.
       const old = p ? indexOld(p, now()) : silent;
+      const said = p ? healthReadings(p, now()) : indexUnread(silent);
+      const ci = p?.activities?.find((a) => a.kind === 'ci');
+      let asked: Set<string> | undefined;
+      let count: OpenPrCount = { open: null, why: 'GitHub was not asked.' };
       return {
-        ...(p ? healthReadings(p, now()) : indexUnread(silent)),
+        ...said,
+        ...(said['main-ci'] && sources.db
+          ? { 'main-ci': await redMain(said['main-ci'], ci, gh, sources.db(), project, now()) }
+          : {}),
         ...(old ? cloneUnread(old) : await cloneReadings(clones, project)),
         'approvals-open': old
           ? { unread: old }
           : await approvalReading(clones, project, health.state === 'ready' ? health.projects.map((x) => x.repo) : []),
         'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
+        'late-looks': old
+          ? { unread: old }
+          : lateLookReading(graph, project, now(), sources.db ? queuedSteps(sources.db()) : new Set()),
         ...(looksAt(project).some((d) => d.id === 'service-behind')
           ? {
               'service-behind': old
@@ -238,17 +350,38 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
         ]).then(
           (out) => {
             const list: unknown = JSON.parse(out);
+            count = prCount(list, sources.db ? stillDrafts(sources.db(), project, now()) : new Map());
             const idle = idlePrReading(list, now());
+            if ('found' in idle) asked = new Set([...openPrs(list, project).values()].map((pr) => pr.ref));
             if (!sources.db || 'unread' in idle) return idle;
             return prReading(idle, openPrs(list, project), sources.db(), project, now());
           },
-          (e: unknown): Reading => ({ unread: `GitHub did not answer: ${reason(e)}` }),
+          (e: unknown): Reading => {
+            const unread = `GitHub did not answer: ${whyFailed(e)}`;
+            count = { open: null, why: unread };
+            return { unread };
+          },
         ),
+        // After 'idle-prs', whose list it counts.
+        'limits-near': limitReading(pullRequestLimits(sources.prLimit?.()), count),
         landing: sources.db
           ? landerReading(new LandingRounds(sources.db()).view(now()), project, now())
           : { unread: 'The rounds of the lander cannot be read here.' },
+        ...(looksAt(project).some((d) => d.id === 'queues-stopped')
+          ? { 'queues-stopped': stoppedQueues(sources.index.queueHealth?.(), now()) }
+          : {}),
         'folders-left': await folderReading(sources.folders(), project),
+        // After 'idle-prs', which asks GitHub for the open pull requests.
+        'branches-left': await sideBranchReading(sources.folders(), project, asked, now()),
         ...(night ? { 'job-friction': await friction() } : {}),
+        ...(night && looksAt(project).some((d) => d.id === 'stray-documents')
+          ? {
+              'stray-documents': await strayReading(
+                home,
+                sources.folders().map((f) => f.repo),
+              ),
+            }
+          : {}),
       };
     },
   };

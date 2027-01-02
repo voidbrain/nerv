@@ -4,11 +4,12 @@
   "parent": "F-174",
   "title": "Owner: may the Preview window be built although a hostile page can send text out, and connect to programs on this Mac, through WebRTC?",
   "goal": "A known way out is his choice, not a surprise",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "docs/decisions/coding-preview-window.md, section 4: tried in Chrome 159, the browser's own block does not hold. A hostile page could send out the project's text it holds, and open a connection to a program on this Mac (seen with a turn: address over TCP). NERV's API asks for a token the page does not have",
     "The question: accept it, with words on the window, or wait for a second Chrome of NERV's own (a new design, no longer a window on the Coding page)? Recommended: accept",
-    "2026-12-28: with the answer the owner also sees the window at 390 px, docs/design/F-174-T36/preview-390.png: on a phone it says only that the preview works on the Mac (from F-174-T36; not asked yet)"
+    "2026-12-28: with the answer the owner also sees the window at 390 px, docs/design/F-174-T36/preview-390.png: on a phone it says only that the preview works on the Mac (from F-174-T36; not asked yet)",
+    "2026-12-30, answered by the owner in chat: \"35 ok\" (question 35 of docs/acceptance/owner-list-2026-12-30.md). Question 2 of the page is accepted: the window is built with the limit of section 4, and says so. Not asked then, so still to show: the phone picture preview-390.png, and question 3 (pages that load things from the internet show holes; it starts without them, as recommended). Both are in F-174-T53."
   ],
   "dependsOn": [
     "F-174-T36"
@@ -20,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,9 +40,9 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-23. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -40,6 +50,10 @@
     {
       "pr": 2967,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [

@@ -16,8 +16,7 @@ import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervis
 import { at, keeperWorld, NIGHT, one } from './fixtures/keeper-round.ts';
 
 /** A queue whose job for `id` runs; `stops` are the queues whose job was told to end. */
-async function running(id: string) {
-  const db = new DatabaseSync(':memory:');
+async function running(id: string, db = new DatabaseSync(':memory:')) {
   const queues = new QueueStore(db);
   const settings = { queues: 1, autoRepair: true };
   const stops: number[] = [];
@@ -79,6 +78,38 @@ test('a running repair stops once when the repairs are switched off, or its queu
     await w.supervisor.tick();
     assert.deepEqual(w.stops, [1], end);
   }
+});
+
+test('B-651-T03: a running repair stops once Dependabot has its package; its step says so, and is no try', async () => {
+  const db = new DatabaseSync(':memory:');
+  type Said = Awaited<ReturnType<NonNullable<Parameters<typeof keeperWorld>[0]>['evidence'] & object>>;
+  let said: Said = { text: 'Update oven to 11.0.25.\nUpdate lamp to 2.1.0.', delicate: true };
+  const s = keeperWorld({ evidence: async () => said }, db);
+  s.look('alpha', 'security-alerts', [one('Security alerts are open.', 'alerts')]);
+  await s.tick(NIGHT);
+  const w = await running('alpha:K-001-T01', db);
+  // Another package's pull request changes nothing for it; one for a part of it does.
+  said = { ...said, prs: [{ number: 11, name: 'oven-door' }] } as Said;
+  await s.tick('2030-03-10T01:10:00Z');
+  await w.supervisor.tick();
+  assert.deepEqual(w.stops, []);
+  said = { text: 'Update lamp to 2.1.0.', delicate: true, prs: [{ number: 12, name: 'oven' }] } as Said;
+  await s.tick('2030-03-10T01:20:00Z');
+  await w.supervisor.tick();
+  assert.deepEqual(w.stops, [1]);
+  w.queues.grants.endJob('job-1', 'failed', 'cancelled: stopped', new Date(), { cause: 'cancelled' });
+  await w.supervisor.tick();
+  const step = db.prepare("SELECT state,note FROM queue_steps WHERE step='alpha:K-001-T01'").get()!;
+  assert.equal(step['state'], 'skipped');
+  assert.match(String(step['note']), /Dependabot.*#12/);
+  await s.tick('2030-03-10T03:00:00Z');
+  const [repair] = s.round.repairs.repairs();
+  assert.deepEqual([repair!.state, repair!.misses], ['open', 0]);
+  assert.deepEqual(
+    s.round.repairs.nodes(['alpha'], 3, at('2030-03-10T03:00:00Z')).map((n) => n.id),
+    ['alpha:K-001-T02'],
+  );
+  assert.doesNotMatch(s.round.repairs.note('alpha:K-001-T02')!, /oven/);
 });
 
 test('a step of the backlog is left to its end by both', async () => {

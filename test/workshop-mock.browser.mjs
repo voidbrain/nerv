@@ -12,7 +12,11 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { pinClock } from './fixtures/clock.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+// B-664: the dates below are of 2026, and a day of another year is shown with its year.
+const CLOCK = pinClock(Date.parse('2026-12-14T10:00:00Z'));
 
 const AXE = axeRun('nerv-live-index-card', {
   '.wg-node-box.waiting': 'striped card (its open PR), measured in workshop-verify.browser.mjs',
@@ -125,6 +129,7 @@ for (const [language, words] of /** @type {const} */ ([
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
+          await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]')`, 30000);
           await open(evaluate, until, 'F-001-T01');
@@ -148,6 +153,14 @@ for (const [language, words] of /** @type {const} */ ([
             'each mock picture and the screenshot dated',
           );
           await evaluate(AXE_SOURCE);
+          // Every date is short on screen, with the full date as its title and for a screen reader (the style guide).
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll('[data-testid="wg-mock"] time')].map((t) => { const full = t.querySelector('.bx-sr-only')?.textContent; return !!full && full === t.title && !!t.querySelector('[aria-hidden="true"]'); })`,
+            ),
+            [true, true, true],
+            'the full date in the tooltip and for a screen reader',
+          );
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the mock open');
 
           await open(evaluate, until, 'F-002-T01');

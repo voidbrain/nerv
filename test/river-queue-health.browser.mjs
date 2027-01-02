@@ -102,8 +102,8 @@ for (const [language, words] of /** @type {const} */ ([
         causes: ['pr-limit'],
         since,
         action: words.action,
-        // B-505-T02: NERV's hold lasts past its limit: nothing says when it ends.
-        noEnd: 'stuck',
+        // B-505-T02: nothing says when it ends. Not a drain: the page finds that one from the number of queues itself.
+        noEnd: 'unknown',
       },
       { queue: 2, state: 'working', batch: 1, wait: null, causes: [], since: null, action: null, noEnd: null },
     ];
@@ -246,9 +246,9 @@ for (const [language, words] of /** @type {const} */ ([
   ],
 ])) {
   test(`what depends on a queue with no known end says no day (${language})`, { timeout: 180000 }, async () => {
-    const health = (/** @type {number} */ queue, /** @type {string | null} */ noEnd) => ({
+    const health = (/** @type {number} */ queue, /** @type {string} */ state, /** @type {string} */ noEnd) => ({
       queue,
-      state: noEnd === 'stuck' ? 'idle' : 'working',
+      state,
       batch: 1,
       wait: null,
       causes: [],
@@ -262,7 +262,7 @@ for (const [language, words] of /** @type {const} */ ([
       dependsOn: { 'alpha:F-001-T100': ['alpha:F-001-T05'] },
       setup: (store) => {
         store.forecastSettings().save({ ...store.forecastSettings().get(), queues: 1, runs: [] });
-        Object.assign(store, { queueHealth: () => [health(1, 'stuck'), health(2, 'drain')] });
+        Object.assign(store, { queueHealth: () => [health(1, 'idle', 'unknown'), health(2, 'working', 'drain')] });
       },
     });
     try {
@@ -355,8 +355,8 @@ for (const [language, words] of /** @type {const} */ ([
       landing: 'Q-03 landing 1 PR, over the number you set',
       paused: 'Q-04 Paused ⋯ holds 2 steps, over the number you set',
       closed: 'Q-05 landing 1 PR, over the number you set',
-      menu: ['Stack', 'Resume (starts with a higher number)', 'Stop', 'Remove', 'Ask Misato'],
-      stoppedMenu: ['Stack', 'Resume (starts with a higher number)', 'Remove', 'Ask Misato'],
+      menu: ['Resume (starts with a higher number)', 'Stop', 'Remove', 'Ask Misato'],
+      stoppedMenu: ['Resume (starts with a higher number)', 'Remove', 'Ask Misato'],
     },
   ],
   [
@@ -366,8 +366,8 @@ for (const [language, words] of /** @type {const} */ ([
       landing: 'Q-03 1 PR sta atterrando, oltre il numero che hai scelto',
       paused: 'Q-04 In pausa ⋯ tiene 2 passi, oltre il numero che hai scelto',
       closed: 'Q-05 1 PR sta atterrando, oltre il numero che hai scelto',
-      menu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Ferma', 'Rimuovi', 'Chiedi a Misato'],
-      stoppedMenu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Rimuovi', 'Chiedi a Misato'],
+      menu: ['Riprendi (parte con un numero più alto)', 'Ferma', 'Rimuovi', 'Chiedi a Misato'],
+      stoppedMenu: ['Riprendi (parte con un numero più alto)', 'Rimuovi', 'Chiedi a Misato'],
     },
   ],
 ])) {
@@ -474,7 +474,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(`${more(1)}.click()`);
           await until(`${items}.length > 0`, 5000);
           await evaluate(
-            `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')].find((i) => i.textContent.trim() === ${JSON.stringify(words.menu[3])}).click()`,
+            `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')].find((i) => i.textContent.trim() === ${JSON.stringify(words.menu[2])}).click()`,
           );
           await until(
             `!${heads}.some((h) => h.startsWith('Q-02')) && ${heads}.some((h) => h.startsWith('Q-04'))`,

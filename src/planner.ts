@@ -41,12 +41,16 @@ export interface Plan {
   at: string;
   room: Room[];
   next: PlanLine<NextWhy>[];
+  /** F-256-T29: every step that can start, in the order of `next`, which names only the first of each reason. */
+  order?: string[];
   look: PlanLine<LookWhy>[];
   /**
    * What it was made without: a project the live index could not read, `usage`, the findings of a project
    * (`findings:PROJECT`) or of all (`findings`); absent when all was read.
    */
   unread?: string[];
+  /** F-256-T45: how many open steps another may have overtaken, as src/overtaken.ts finds them; not yet judged. */
+  overtaken?: number;
   /** What each list leaves out: only the first of each reason are named. */
   more: Partial<Record<NextWhy | LookWhy, number>>;
 }
@@ -69,6 +73,7 @@ export interface PlanFacts {
 const STILL_MS = 7 * 86_400_000;
 /** At most this many of each reason are named. */
 const EACH = 4;
+const NEXT_ORDER: readonly NextWhy[] = ['repair', 'bug', 'begun', 'record', 'new'];
 /** With less than this left on every measured subscription, small steps go first inside an area. */
 const LITTLE_LEFT = 25;
 const SMALL_HOURS = 2;
@@ -181,7 +186,8 @@ export function planNext(f: PlanFacts, now: Date): Plan {
   return {
     at: now.toISOString(),
     room,
-    next: first(next, ['repair', 'bug', 'begun', 'record', 'new']),
+    next: first(next, NEXT_ORDER),
+    order: NEXT_ORDER.flatMap((w) => next.flatMap((l) => (l.why === w && l.step ? [l.step] : []))),
     look: first(look, [
       'stopped',
       'wait-over',
@@ -193,6 +199,15 @@ export function planNext(f: PlanFacts, now: Date): Plan {
     ]),
     more,
   };
+}
+
+/** A plan older than this is not followed. */
+const FOLLOW_MS = 3 * 3_600_000;
+
+/** F-256-T29: each step's place in the order of a plan fresh enough to follow; undefined: no plan to follow. */
+export function planOrder(plan: Plan | null, now: Date): ReadonlyMap<string, number> | undefined {
+  if (!plan?.order || now.getTime() - Date.parse(plan.at) > FOLLOW_MS) return undefined;
+  return new Map(plan.order.map((step, i) => [step, i]));
 }
 
 /** What others wait for while nobody works on it: the first unfinished step of each chain, the one that holds most first. */
@@ -266,3 +281,7 @@ export class PlanStore {
     return row ? (JSON.parse(row.plan) as Plan) : null;
   }
 }
+
+/** F-256-T29: the order of the newest plan, when it is fresh enough to follow. */
+export const nextUp = (db: DatabaseSync, now = new Date()): ReadonlyMap<string, number> | undefined =>
+  planOrder(new PlanStore(db).last(), now);

@@ -2,14 +2,16 @@
   "version": 1,
   "id": "F-121-T03",
   "parent": "F-121",
-  "title": "Owner: print one part and confirm the hand-off",
+  "title": "Owner: at your next print, look at five things on the printer, 15 minutes",
   "goal": "One part of a build prints from chat, with the file that comes from its blueprint",
   "status": "planned",
   "acceptance": [
     "Owner asks to print one part and confirms the Bambu Connect hand-off opens with the right file, count and profile",
     "Reduced 2026-12-10 to \"print one\" as the Blueprints evaluation table says (coordinator docs/ideas/blueprints.md, \"Evaluation (F-027-T05, 2026-12-10)\"); owner 2026-12-10 in chat: \"blueprints all yes\", yes to Q5: \"Printing stays in NERV, the file to print comes from the blueprint, and you enter the AOS 5 parts there instead of in NERV\". Entering the AOS 5 and Pavo20 Pro parts moves to blueprints:F-001-T04",
     "2026-12-23 (owner-step check): also carries F-087-T04: the same single print shows that the checklist is right",
-    "2026-12-28, carries the real request of B-483-T02 and B-585-T08 too: 'stampa la pinna e le antenne di Smoke' names both parts on its card; when that card waits for a yes, the slice comes after it, once, and the printer has a card of its own, which can be declined when no print is wanted"
+    "2026-12-28, carries the real request of B-483-T02 and B-585-T08 too: 'stampa la pinna e le antenne di Smoke' names both parts on its card; when that card waits for a yes, the slice comes after it, once, and the printer has a card of its own, which can be declined when no print is wanted",
+    "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-printer; its result is recorded here from that one answer. The steps themselves: docs/acceptance/owner-sessions-2026-12-23.md#print-one",
+    "2026-12-30, smaller: the owner has printed from chat four times since 2026-12-26, and the Ledger shows it: right parts and count on the card, one yes, the printer started. Left is what only somebody at the printer sees, at the next print: (1) the part is the right one and good. (2) The checklist matches the printer (F-087-T04). (3) \"stato stampante\" gives the numbers of the printer's screen (F-087-T11). (4) When NERV turned the part: the face it names lies on the plate, and its warnings fit (F-087-T05). (5) A print in PLA takes the AMS spool that the card names (F-087-T21). 4 and 5 may come at another print"
   ],
   "dependsOn": [
     "F-121-T02",
@@ -39,6 +41,13 @@
       "pr": 2961,
       "train": 2965,
       "commit": "704c3d75301e63f171d440d9ae87438781460126"
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
     }
   ],
   "validation": [
@@ -50,13 +59,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h owner",
+    "estimate": "0.25 h owner",
     "basis": "Estimated 2026-11-24 at agent speed. Not a measurement. 2026-12-23: covers the joined checks. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.5,
+    "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
   "category": "docs",
@@ -75,7 +84,27 @@
     {
       "pr": 2961,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
     }
   ],
-  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#print-one"
+  "ownerLink": "docs/acceptance/owner-list-2026-12-30.md#sitting-printer",
+  "relates": [
+    {
+      "step": "F-087-T05",
+      "kind": "supersedes",
+      "why": "looked at during the same print"
+    },
+    {
+      "step": "F-087-T21",
+      "kind": "supersedes",
+      "why": "looked at during the same print"
+    }
+  ]
 }

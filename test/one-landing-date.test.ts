@@ -18,6 +18,7 @@ import {
   landingReason,
   landsAt,
   measuredSpeed,
+  startDays,
   type Forecast,
   type Speed,
 } from '../src/forecast.ts';
@@ -260,6 +261,19 @@ test('F-258-T10: with fewer than five measured steps there is no date, and it is
   assert.deepEqual(bars(few, nodes), []);
   const record = { id: 'alpha:F-001', repo: 'alpha', recordId: 'F-001', status: 'Open', steps: 1, stepsDone: 0 };
   assert.equal(backlogRows([record] as never, nodes, few, 'alpha')[0]!.endHigh, null);
+});
+
+test('F-258-T13: a start day follows the landing dates: none with four measured steps, shown with five', () => {
+  const nodes = [node('F-001-T01'), node('F-001-T02')];
+  const four = forecast(nodes, settings, speed({ samples: 4 }), now);
+  const five = forecast(nodes, settings, speed({ samples: 5 }), now);
+  assert.equal(startDays(four).size, 0);
+  assert.deepEqual(
+    [...startDays(five)].map(([id]) => id),
+    five.items.map((i) => i.id),
+  );
+  assert.equal(startDays(five).size, 2);
+  assert.equal(startDays(five).get(five.items[0]!.id), five.items[0]!.start);
 });
 
 const anew = (over: Partial<WorkGraphNode> = {}) =>

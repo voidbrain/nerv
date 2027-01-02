@@ -2,24 +2,39 @@
   "version": 1,
   "id": "B-516-T10",
   "parent": "B-516",
-  "title": "The River's words and button for a held step",
-  "goal": "The owner sees why a finished step waits and can let it go from the River",
+  "title": "\"Put back in the queue…\" frees a held step from the queue's menu",
+  "goal": "The owner can let a finished step go from the River",
   "status": "planned",
   "acceptance": [
-    "Failing tests first, across the page and the service: the queue's menu lets the held step go after a confirmation, and the next pass can start it",
-    "The page matches the drawing of B-516-T09 side by side, in English and Italian, at 1440 and 390 px"
+    "Failing tests first, across the page and the service: \"Put back in the queue…\" in the queue's menu, after a confirmation, frees the held step, and the next pass can start it",
+    "2026-12-30, the words, after the owner misread the first ones (\"33 'lascia andare lo step'. what does this do? re-put in backlog?\"): \"Put back in the queue…\" / \"Rimetti in coda…\" in the title, the button, the confirmation, the result and the failure, as docs/design/B-516-T09 now draws them. The confirmation says that the step is done again from the start and that the finished work stays on its branch, unused",
+    "Test: test/held-step.test.ts and test/held-step.browser.mjs",
+    "2026-12-30, split into parts that one queue job can finish: the rest is B-516-T17"
   ],
   "dependsOn": [
     "B-516-T08",
     "B-516-T09"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/queue-menu.ts",
+    "src/server-routes-queues.ts",
+    "src/queue-release.ts",
+    "test/held-step.test.ts",
+    "test/held-step.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,13 +43,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 4
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

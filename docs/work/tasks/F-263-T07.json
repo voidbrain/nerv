@@ -14,8 +14,10 @@
     "F-263-T03"
   ],
   "resources": [
-    "src/**",
-    "test/**",
+    "src/runtime-peers.ts",
+    "src/peer-handlers.ts",
+    "docs/guides/incidents.md",
+    "test/lost-base.test.ts",
     "docs/work/records/F-263.md"
   ],
   "capabilities": [

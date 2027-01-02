@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-256-T58",
+  "parent": "F-256",
+  "title": "What goes wrong is data beside the roles, and a trouble without a role is a hole",
+  "goal": "A hole is found by NERV and not by the owner",
+  "status": "planned",
+  "acceptance": [
+    "The list \"What went wrong, and who should have caught it\" (docs/design/F-256-who-does-what.md) becomes data beside the roles: each kind of trouble names its role, what sees it and what ends it. One without all three is a hole and red in the table of roles, with its open step",
+    "The list of the whole history on the same page (1,225 faults by cause) is part of these data",
+    "Failing test first, committed first, in test/troubles.test.ts: a trouble without a role is refused",
+    "2026-12-31, mended before it was joined, failing test first: a hole needs a step that is still open, not only a number; the steps are a list, so that the page can draw each as a link. Left: the holes in red in the table of roles, and what sees and what ends each trouble of the history"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/troubles.ts",
+    "src/duty-problems.ts",
+    "docs/design/F-256-who-does-what.md",
+    "test/troubles.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3275,
+      "train": 3281,
+      "commit": "88f9f02f65080fadc25fe2e6c6819f0387d4f062"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T51 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "prs": [
+    {
+      "pr": 3227,
+      "note": "opened by NERV from coding/f-256-t58-050d583e"
+    },
+    {
+      "pr": 3275,
+      "note": "joined, mended after the reading"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

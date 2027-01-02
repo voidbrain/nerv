@@ -27,7 +27,14 @@ const REVIEWS: readonly Pair[] = [
   ['other reviews run now', 'altre revisioni sono in corso'],
   ['its project is not on this computer', 'il suo progetto non è su questo computer'],
   ['the last review broke off; NERV waits a little', 'l’ultima revisione si è interrotta; NERV aspetta un poco'],
-  ["the tokens of the last 24 hours' reviews are used up", 'i token delle revisioni delle ultime 24 ore sono finiti'],
+  [
+    "the Claude subscription's use cannot be read; NERV waits a little",
+    "l'uso dell'abbonamento Claude non si può leggere; NERV aspetta un poco",
+  ],
+  [
+    "the Claude subscription's use cannot be read; NERV goes on slowly",
+    "l'uso dell'abbonamento Claude non si può leggere; NERV va avanti piano",
+  ],
   ['NERV stopped while it was read', 'NERV si è fermato durante la lettura'],
   ['NERV stopped it', 'NERV l’ha fermata'],
   ['a command did not answer', 'un comando non ha risposto'],
@@ -50,6 +57,10 @@ const REVIEWS: readonly Pair[] = [
     'it needs more than the {0} million tokens of one review',
     'le servono più dei {0} milioni di token di una revisione',
   ],
+  [
+    'it needs more than the {0} million tokens of one review in all',
+    'le servono più dei {0} milioni di token di una revisione intera',
+  ],
 ];
 
 const LANDING: readonly Pair[] = [
@@ -60,6 +71,7 @@ const LANDING: readonly Pair[] = [
   ],
   ['Its pull requests were not read: {0}.', 'Le sue pull request non sono state lette: {0}.'],
   ['The reviews of {0} could not be read.', 'Le revisioni di {0} non si sono potute leggere.'],
+  ['The main branch could not be asked about {0}.', 'Al ramo principale non si è potuto chiedere di {0}.'],
   ['The round did not finish: {0}.', 'Il giro non è finito: {0}.'],
   ['NERV stopped during its round; it looks again now.', 'NERV si è fermato durante il giro; ora guarda di nuovo.'],
   ['No round since {0}.', 'Nessun giro da {0}.'],
@@ -144,7 +156,6 @@ const LANDING: readonly Pair[] = [
     'did not land: {0}; NERV does not try it again until its head changes',
     'non integrata: {0}; NERV non riprova finché non ha un nuovo commit',
   ],
-  ['{0} has its own review', '{0} ha una revisione sua'],
   ['it is no longer open', 'non è più aperta'],
   [
     'it comes from another copy of the project: NERV reviews and lands only our own branches',
@@ -183,6 +194,9 @@ const LANDING: readonly Pair[] = [
   ['it has a new commit', 'ha un nuovo commit'],
   ['it has a new commit ({0})', 'ha un nuovo commit ({0})'],
   ['it is a draft', 'è una bozza'],
+  ['it is a draft: {0}', 'è una bozza: {0}'],
+  ['the record of its step does not fit', 'la scheda del suo passo non corrisponde'],
+  ['it is approved, and NERV makes it ready next', 'è approvata, e NERV la segna pronta tra poco'],
   ['it goes to {0}, not to {1}', 'va in {0}, non in {1}'],
   ['an unknown branch', 'un ramo sconosciuto'],
   ['it is a train that a lander is landing', 'è un treno che un lander sta integrando'],
@@ -195,6 +209,10 @@ const LANDING: readonly Pair[] = [
 ];
 
 const UPDATES: readonly Pair[] = [
+  [
+    '{0} was updated to {1}, and something beside it is not well: {2}',
+    '{0} è stato aggiornato a {1}, e qualcosa accanto non va bene: {2}',
+  ],
   ['{0} is back at {1}: with {2}, {3}', '{0} è tornato a {1}: con {2}, {3}'],
   ['The update of {0} to {1} did not work: {2}', 'L’aggiornamento di {0} a {1} non è riuscito: {2}'],
   ['The update of {0} to {1} did not start: {2}', 'L’aggiornamento di {0} a {1} non è partito: {2}'],
@@ -221,6 +239,61 @@ const UPDATES: readonly Pair[] = [
   ['{0} has no steps in the Summary.', '{0} non ha passi nel Riepilogo.'],
   ['No queue starts anything any more.', 'Nessuna coda avvia più niente.'],
   ['The Rules page has nothing to show.', 'La pagina delle Regole non ha niente da mostrare.'],
+  [
+    'After the update no queue starts anything: their agents are signed out.',
+    'Dopo l’aggiornamento nessuna coda avvia niente: i loro agenti non hanno un accesso attivo.',
+  ],
+  [
+    'Sign in with the command that each queue shows in the River, then press Pause, then Resume, on it.',
+    'Accedi con il comando che ogni coda mostra nel River, poi premi Metti in pausa e poi Riprendi sulla coda.',
+  ],
+  [
+    'After the update no queue starts anything: the agent or the project of their steps is not set up.',
+    'Dopo l’aggiornamento nessuna coda avvia niente: l’agente o il progetto dei loro passi non è configurato.',
+  ],
+  [
+    'Add what each queue names in the River to config.json; they then go on by themselves.',
+    'Aggiungi a config.json quello che ogni coda indica nel River; poi ripartono da sole.',
+  ],
+  [
+    'After the update no queue starts anything: NERV cannot read GitHub.',
+    'Dopo l’aggiornamento nessuna coda avvia niente: NERV non riesce a leggere GitHub.',
+  ],
+  [
+    'Run “gh auth status” in Terminal and sign in with “gh auth login” if it asks for it; they go on by themselves once GitHub answers.',
+    'Esegui “gh auth status” nel Terminale e accedi con “gh auth login” se lo chiede; ripartono da sole quando GitHub risponde.',
+  ],
+  ['{0} did not come back after the update.', '{0} non è tornata dopo l’aggiornamento.'],
+  ['{0} works worse since the update: {1}.', '{0} funziona peggio dopo l’aggiornamento: {1}.'],
+  ['The other bases cannot be read: {0}.', 'Le altre basi non si possono leggere: {0}.'],
+  [
+    'The other bases were not read before the update: {0}.',
+    'Le altre basi non sono state lette prima dell’aggiornamento: {0}.',
+  ],
+  [
+    'What was open was not read before the update: {0}.',
+    'Quello che era aperto non è stato letto prima dell’aggiornamento: {0}.',
+  ],
+  ['What is open cannot be read: {0}.', 'Quello che è aperto non si può leggere: {0}.'],
+  ['Open before and gone now: {0}.', 'Prima aperti e ora spariti: {0}.'],
+  ['{0} reminders', '{0} promemoria'],
+  ['{0} waiting cards', '{0} carte in attesa'],
+  ['{0} queue batches', '{0} lotti delle code'],
+  ['{0} queue permissions', '{0} permessi delle code'],
+  ['{0} paused queues', '{0} code in pausa'],
+  ['{0} schedules', '{0} programmazioni'],
+  ['{0} plans', '{0} piani'],
+  ['{0} paused sessions', '{0} sessioni in pausa'],
+  ['{0} terminals', '{0} terminali'],
+  ['{0} reminder', '{0} promemoria'],
+  ['{0} waiting card', '{0} carta in attesa'],
+  ['{0} queue batch', '{0} lotto delle code'],
+  ['{0} queue permission', '{0} permesso delle code'],
+  ['{0} paused queue', '{0} coda in pausa'],
+  ['{0} schedule', '{0} programmazione'],
+  ['{0} plan', '{0} piano'],
+  ['{0} paused session', '{0} sessione in pausa'],
+  ['{0} terminal', '{0} terminale'],
   ['Its folder is not on main.', 'La sua cartella non è su main.'],
   ['Its folder has changes nobody committed.', 'La sua cartella ha modifiche che nessuno ha registrato.'],
   ['Its packages changed: they must be installed by hand.', 'I suoi pacchetti sono cambiati: vanno installati a mano.'],
@@ -261,6 +334,7 @@ const ROLES: readonly Pair[] = [
     'what NERV keeps of the queues and the findings could not be read',
     'quello che NERV conserva delle code e dei rilievi non si è potuto leggere',
   ],
+  ['NERV did no round for an hour', 'NERV non ha fatto nessun giro per un’ora'],
   ['made without {0}', 'fatte senza {0}'],
   ['the use of the subscriptions', 'l’uso degli abbonamenti'],
   ['the findings of the projects', 'quanto trovato nei progetti'],
@@ -286,7 +360,33 @@ const EXITS: readonly Pair[] = [null, ...Array.from({ length: 150 }, (_, code) =
   return / with exit \d+$/.test(en) ? [] : [[en, it] as const];
 });
 
-export const PHRASES: readonly Pair[] = [...REVIEWS, ...LANDING, ...UPDATES, ...ROLES, ...KEEPERS, ...EXITS];
+/** F-258-T10: what the estimator's weekly run did not read (src/week-run.ts). */
+const ESTIMATES: readonly Pair[] = [
+  [
+    'It waits for the restart of the live index: the running one does not send the hours before yet.',
+    'Aspetta il riavvio dell’indice: quello in funzione non manda ancora le ore di prima.',
+  ],
+  ['Not finished in {0}: {1}', 'Non finito in {0}: {1}'],
+  ['its clone in the live index was not read', 'la sua copia nell’indice non è stata letta'],
+  ['It was cut off; not done: {0}', 'È stato interrotto; non fatti: {0}'],
+  ['The copy of {0} in the live index is {1} h old', 'La copia di {0} nell’indice ha {1} h'],
+  [
+    'Nobody knows how old the copy of {0} in the live index is',
+    'Non si sa quanto sia vecchia la copia di {0} nell’indice',
+  ],
+  ['NERV stopped while it worked', 'NERV si è fermato mentre lavorava'],
+  ['new hours are switched off (config autoEstimate)', 'le ore nuove sono spente (config autoEstimate)'],
+];
+
+export const PHRASES: readonly Pair[] = [
+  ...ESTIMATES,
+  ...REVIEWS,
+  ...LANDING,
+  ...UPDATES,
+  ...ROLES,
+  ...KEEPERS,
+  ...EXITS,
+];
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The most words of its own first, so a phrase is not taken for a wider one. */

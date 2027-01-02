@@ -1,4 +1,6 @@
 import type { ChatOptions, LoopOptions } from './chat-options.ts';
+import { ChatPictures } from './chat-pictures.ts';
+import { pictureMarked } from './picture-turn.ts';
 import { brainArgs } from './brain-args.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
@@ -40,7 +42,6 @@ import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { RetriedSortie } from './store-sorties.ts';
 import type { Reminder, ReminderInput, InboxEntry, InboxPage } from './store.ts';
-import type { DecidedPrint } from './approved-print.ts';
 import type { RouteHealth } from './route-health.ts';
 import type { ModelChange, ModelSetup } from './model-setup.ts';
 import {
@@ -178,7 +179,7 @@ import { RuntimeInstrumentality } from './runtime-instrumentality.ts';
 import { RuntimeDispatch } from './runtime-dispatch.ts';
 import { RuntimePeers } from './runtime-peers.ts';
 import { RuntimeApprovals, type RemoteConsultant } from './runtime-approvals.ts';
-import { RuntimeChat, type ChatNoteKind } from './runtime-chat.ts';
+import { RuntimeChat } from './runtime-chat.ts';
 import { RuntimePlanning } from './runtime-planning.ts';
 import { RuntimeBases, type RemoteSortieLoader } from './runtime-bases.ts';
 import { RuntimeRoutes } from './runtime-routes.ts';
@@ -197,35 +198,36 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
-import { keeperTasks, lastPlan, repairSteps } from './keeper-tasks.ts';
+import { keeperTasks, lastPlan, nextUp, repairSteps } from './keeper-tasks.ts';
 import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
 import { rounds, ticks, watchesHere } from './watch-rounds.ts';
 import type { LandingZoneReader, LandingZoneView } from './landing-zone.ts';
-import { landingReader } from './landing-reader.ts';
+import { landingReader, withNotLanded } from './landing-reader.ts';
 import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
   QueueStore,
-  batchPrWait,
   type PastQueueBatch,
   type QueueBatch,
   type QueueControlRow,
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
+import { prRoom } from './queue-room.ts';
 import { OutsideAgents } from './outside-agents.ts';
 import { prWatchOf } from './pr-wait.ts';
 import { mayMergeOf } from './review-gate.ts';
 import { QueueSupervisor, verifyWiring, type StartStepReply } from './queue-supervisor.ts';
-import { readSweepEvidence } from './queue-sweep.ts';
+import { sweepReads } from './own-look.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import type { GoOn } from './window-hold.ts';
 import type { ForecastSettings } from './forecast.ts';
 import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows, type QueueControlAction } from './queue-runs.ts';
-import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
+import { branchPrs, type OpenPrCounts } from './open-prs.ts';
+import { countMoving, movingCounts } from './still-drafts.ts';
 import { WaitingChecks } from './github-busy.ts';
 import { readTaken } from './step-taken.ts';
 import type { LandGreenResult } from './queue-land.ts';
@@ -271,6 +273,7 @@ export class Runtime implements StoreApi {
   private readonly itemLocks = new ItemLockManager();
   private readonly database: string;
   readonly home: string | undefined;
+  readonly pictures: ChatPictures | undefined;
   /**
    * `test.bambuLaunchLog` (tests only, needs `home`): the nervous process records Bambu Connect hand-offs to that
    * file instead of opening the app; it is honoured only under the test runner.
@@ -306,6 +309,7 @@ export class Runtime implements StoreApi {
   ) {
     this.database = database;
     this.home = home;
+    this.pictures = home ? new ChatPictures(home) : undefined;
     this.testOpenPrs = test.openPrs;
     this.testFreeGB = test.freeGB;
     this.testToolsEntry = test.toolsEntry;
@@ -540,6 +544,9 @@ export class Runtime implements StoreApi {
       expired: string;
     }[];
   }
+  async keptHere(ids: string[], to?: 'telegram') {
+    return (await this.nervous.call('sorties.kept', { ids, ...(to ? { to } : {}) })) as string[];
+  }
   async pendingApprovalIds(ids: string[]) {
     return (await this.nervous.call('approvals.pendingIds', { ids })) as string[];
   }
@@ -572,7 +579,7 @@ export class Runtime implements StoreApi {
     const tool = match?.card.tool;
     try {
       // B-132: an approved executor that answers later is awaited here, within its own bound (not the IPC default).
-      const decided = (await this.itemLocks.withLock(keys, () =>
+      const decided = this.itemLocks.withLock(keys, () =>
         this.nervous.call(
           'approvals.decide',
           {
@@ -585,7 +592,7 @@ export class Runtime implements StoreApi {
           // A print has the longest bound: an answer given up on here would leave it open.
           decision === 'approve' ? gateCallTimeoutMs(tool === 'fleet.print' ? undefined : tool) : undefined,
         ),
-      )) as DecidedPrint;
+      );
       return await this.approvalsController.finishApproved(decided);
     } finally {
       if (decision === 'approve' && match?.card.tool === 'queue.change')
@@ -682,10 +689,12 @@ export class Runtime implements StoreApi {
   }
   askModel = (ask: Ask) => this.routesController.explainModel().ask(ask); // F-256-T13: one question, with no tool
   private settings = (): Partial<ReturnType<typeof readConfig>> => (this.home ? readConfig(this.home) : {});
-  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, () => ownerLanguage(this.home));
+  private speaks = () => ownerLanguage(this.home);
+  private openPrs = (repo: string) => (this.openPrCounts ??= movingCounts(this.laneDb())).get(repo);
+  private repairs = () => repairSteps(this.laneDb(), this.codingRepoIds, this.settings, this.speaks, this.openPrs);
   private codingRepoIds = () => (this.settings().codingRepos ?? []).map((r) => r.id);
   plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
-  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings()); // F-256-T15
+  roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings(), () => this.liveIndexGraph());
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
@@ -770,7 +779,7 @@ export class Runtime implements StoreApi {
       enqueueWatchWork: (fn) => this.instrumentalityController.enqueueWatchWork(fn),
       record: (sortieId, steps, step, actionId) => this.record(sortieId, steps, step, actionId),
       githubPr: (repo, pr, opts) => this.githubPr(repo, pr, opts),
-      clarificationHistory: (sortieId) => this.clarificationHistory(sortieId),
+      clarificationHistory: (sortieId) => this.chatController.clarificationHistory(sortieId),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
       alone: () => this.chatController.alone(),
       externalTools: (force) => this.externalTools(force),
@@ -824,7 +833,6 @@ export class Runtime implements StoreApi {
   private async gate(sortieId: string, action: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
     return this.approvalsController.gate(sortieId, action, askCasper, worker);
   }
-  /** A new request to Misato (F-003): its text and every step go to the ledger, so the loop can resume later. */
   /** F-036 dispatch: while another base is the main one and online, requests go to its Misato; undefined means answer here. */
   private dispatch?: (
     message: string,
@@ -874,6 +882,8 @@ export class Runtime implements StoreApi {
     return (this._chatController ??= new RuntimeChat({
       nervous: this.nervous,
       home: this.home,
+      pictures: this.pictures,
+      pilots: () => this.pilots?.() ?? [],
       kaji: this.kaji,
       requestQueue: this.requestQueue,
       operatorDirectoryState: this.basesController.operatorDirectoryState,
@@ -886,6 +896,8 @@ export class Runtime implements StoreApi {
       updatePostpone: (text) => this.updatePostpone?.(text),
       // A cooking timer the owner set.
       notice: (message) => this.notice(message, { level: 'urgent' }),
+      brain: this.brain,
+      askPicture: (params) => this.modelCall('misato.picture', params, MODEL_TIMEOUT_MS),
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
@@ -937,7 +949,7 @@ export class Runtime implements StoreApi {
     return ownerLanguage(this.home);
   }
   chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
-    return this.chatController.chat(message, conversation, options);
+    return this.chatController.chat(message, conversation, options).then((r) => pictureMarked(this.nervous, r));
   }
   handsFree(message: string, conversation?: string): boolean {
     return this.chatController.handsFree(message, conversation);
@@ -949,13 +961,6 @@ export class Runtime implements StoreApi {
   /** F-250-T03: a page of what was said with her, before `before`. */
   chatOlder(conversation: string, before?: number) {
     return olderMessages(this, conversation, before);
-  }
-  /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
-  private async clarificationHistory(sortieId: string) {
-    return this.chatController.clarificationHistory(sortieId);
-  }
-  private note(sortieId: string, kind: ChatNoteKind, payload: object) {
-    return this.chatController.note(sortieId, kind, payload);
   }
   /** Records a step, cutting an oversized result so the event stays within its bound. */
   private async record(
@@ -976,11 +981,12 @@ export class Runtime implements StoreApi {
   private _planningController?: RuntimePlanning;
   private get planningController(): RuntimePlanning {
     return (this._planningController ??= new RuntimePlanning({
+      brain: this.brain,
       nervous: this.nervous,
       home: this.home,
       modelCall: (method, params, timeoutMs, onUsage) => this.modelCall(method, params, timeoutMs, onUsage),
       reminderPage: (offset, limit) => this.reminderPage(offset, limit),
-      note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
+      note: (sortieId, kind, payload) => this.chatController.note(sortieId, kind, payload),
       record: (sortieId, steps, step, actionId, durationMs, model, tokens) =>
         this.record(sortieId, steps, step, actionId, durationMs, model, tokens),
       baseNames: () => this.baseNames(),
@@ -988,7 +994,7 @@ export class Runtime implements StoreApi {
       pilots: () => this.pilots?.() ?? [],
       externalTools: () => this.externalTools(),
       getRemoteConsultant: () => this.approvalsController.getRemoteConsultant(),
-      proposePilot: (domain) => this.proposePilot(domain),
+      proposePilot: (domain, by) => this.proposePilot(domain, undefined, by),
       remoteOffers: () => this.remoteOffers(),
       remotePilots: () => this.remotePilots(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
@@ -1057,13 +1063,12 @@ export class Runtime implements StoreApi {
   notePeerPilots(baseId: string, pilots: PilotOffer[], now = Date.now()): void {
     this.pilotsController.notePeerPilots(baseId, pilots, now);
   }
-  /** Bases online now with something on offer: what Misato may send with kaji.run. */
   /**
    * F-045 detection: after PILOT_THRESHOLD requests in one domain within 30 days that no pilot fitted, NERV proposes a
    * pilot for it on a card (owner-only pilots.create). Not again while that card waits, nor for 30 days after a no.
    */
-  proposePilot(domain: string, now = new Date()): Promise<boolean> {
-    return this.pilotsController.proposePilot(domain, now);
+  proposePilot(domain: string, now = new Date(), by?: string): Promise<boolean> {
+    return this.pilotsController.proposePilot(domain, now, by);
   }
   private readonly testToolsEntry?: URL;
   private readonly testToolsRetryPausesMs?: readonly number[];
@@ -1229,9 +1234,9 @@ export class Runtime implements StoreApi {
   /** F-241-T03: the review class kept when NERV opened a PR; undefined for another. */
   prReviewClass = (repo: string, pr: number) => storedReviewClass(this.landingDb(), repo, pr);
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
-  landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
+  async landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
     this.landingTrains ??= landingReader(() => this.landingDb());
-    return this.landingTrains.read(
+    const view = await this.landingTrains.read(
       {
         allowlist: this.codingRepoIds,
         solution: async () => {
@@ -1242,6 +1247,7 @@ export class Runtime implements StoreApi {
       },
       named,
     );
+    return withNotLanded(view, this.landingDb());
   }
   private prStates?: PrStateReader;
   /** F-191-T05: a PR's state for its buttons, on a repository of the solution (the work graph) in codingRepos. */
@@ -1266,10 +1272,9 @@ export class Runtime implements StoreApi {
   liveIndexLanding(): Promise<import('./workshop-landing.ts').LiveIndexLandingView> {
     return readLiveIndexLanding({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
-  /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
   /** F-164-T12: the batches `count` queues would freeze now. */
   queuePreview(count: number): Promise<QueuePreviewView> {
-    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
+    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count, nextUp(this.laneDb()));
   }
   async agenda(): Promise<AgendaView> {
     const jobs = await this.codingJobList().catch(() => []);
@@ -1538,9 +1543,10 @@ export class Runtime implements StoreApi {
         modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
         warmModel: (moment) => this.warmModel(moment),
         gate: (sortieId, action, intent) => this.gate(sortieId, action, intent),
-        note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
+        note: (sortieId, kind, payload) => this.chatController.note(sortieId, kind, payload),
         loop: (sortieId, request, steps, earlier, options) => this.loop(sortieId, request, steps, earlier, options),
         routes: () => this.routes(),
+        alone: () => this.chatController.alone(),
       });
     }
     return this._instrumentalityController;
@@ -1884,7 +1890,6 @@ export class Runtime implements StoreApi {
   private async scheduledHealth(): Promise<{ instrumentality?: InstrumentalityRun | null; degraded: string[] }> {
     return this.instrumentalityController.scheduledHealth();
   }
-  /** Re-reads config.json and the cloud key in the brain, without restarting the service. */
   /** F-038: the model settings (never the key), whether the key is there, and what Ollama has. */
   private _routesController?: RuntimeRoutes;
   private get routesController(): RuntimeRoutes {
@@ -2030,7 +2035,6 @@ export class Runtime implements StoreApi {
     return this.routesController.doctor(options);
   }
   private healthDb?: DatabaseSync;
-  /** B-111: the serving process's own connection for its health samples (the store itself lives in the nervous process). */
   /** F-090-T11: a coding job's view data (PR, checks, comments, diff, docs, file tree) over config codingRepos. */
   /** F-090-T10: coding jobs run in the nervous process; their list and output are read from it. */
   async codingJobList() {
@@ -2247,32 +2251,30 @@ export class Runtime implements StoreApi {
     return this.queues().past();
   }
   private openPrCounts?: OpenPrCounts;
-  /**
-   * F-185-T12: the open PR wait before a batch's next step, from the last count (refreshed in the background, so the
-   * river's read never waits on gh); null while nothing waits or before the first count.
-   */
-  queuePrWait(b: QueueBatch): PrWait | null {
-    const counts = (this.openPrCounts ??= new OpenPrCounts());
-    const limit = this.home ? readConfig(this.home).queueOpenPrLimit : undefined;
-    return batchPrWait(b, (repo) => counts.get(repo) ?? { open: 0 }, limit);
-  }
-  /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
-  queueNext(queue: number): Promise<QueueNext> {
+  private prRoom = prRoom(this.openPrs, () => this.settings().queueOpenPrLimit);
+  /** F-185-T12: the open PR wait before a batch's next step, from the last count: this read never waits on gh. */
+  queuePrWait = (b: QueueBatch): PrWait | null => this.prRoom.wait(b);
+  /** F-185-T14: the queue's next batch, once its batch is closed; `room`: F-185-T42, more steps for an open one. */
+  queueNext(queue: number, room?: readonly string[]): Promise<QueueNext> {
     const q = this.queues();
-    // F-185-T26: the steps the owner named on the queue's + Queue run go first.
+    // F-185-T26: the steps the owner named on the queue's + Queue run go first; F-252-T01: a verify queue freezes only
+    // implemented steps whose work merged.
     const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
-    // F-252-T01: a verify queue freezes only implemented steps whose work merged.
     return readQueueNext(
-      { home: this.home, toolsProcess: () => this.toolsProcess(), first: () => this.repairs().first() },
+      {
+        home: this.home,
+        toolsProcess: () => this.toolsProcess(),
+        first: () => this.repairs().first(),
+        full: this.prRoom.full,
+        ...{ room, projects: run?.projects },
+      },
       q,
       queue,
       run?.steps ?? [],
       run?.verify === true,
-      () => {
-        const now = new Date();
-        const config = this.home ? readConfig(this.home) : undefined;
-        const runner = config?.queueRunner ?? DEFAULT_QUEUE_RUNNER;
-        const terms = queueTerms(this.forecastSettings().get(), queue, now, runner, config?.models?.local?.model);
+      (now = new Date()) => {
+        const { queueRunner = DEFAULT_QUEUE_RUNNER, models } = this.settings();
+        const terms = queueTerms(this.forecastSettings().get(), queue, now, queueRunner, models?.local?.model);
         return jobsLeft(terms, q.grants, queue, now);
       },
       () => new Lanes(this.laneDb()).held(),
@@ -2319,7 +2321,7 @@ export class Runtime implements StoreApi {
         const n = this.stepNotes()
           .list()
           .find((x) => x.ref === ref);
-        return n ? `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}` : this.repairs().note(ref);
+        return n ? `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}` : this.repairs().onCard(ref);
       },
       approval: (id) =>
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
@@ -2334,9 +2336,10 @@ export class Runtime implements StoreApi {
           approvalId: string;
         }>,
       // F-185-T37: a finished batch closes by itself (report and sweep from the queue's data), then the next freezes.
-      sweepEvidence: (batch) => readSweepEvidence(batch),
+      ...sweepReads(this.startedAt, () => roleTimesNow(this.laneDb(), this.codingRepoIds(), this.settings())),
       ...verifyWiring(() => this.landingDb()),
       next: (queue) => this.queueNext(queue),
+      room: (queue, full) => this.queueNext(queue, full),
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       // B-441-T12: over the open-PR limit, the lander lands the green PRs. B-540: gh may take 30 s for each read.
@@ -2346,7 +2349,7 @@ export class Runtime implements StoreApi {
         this.nervous.call('queue.openSweepPr', { repo }, 2 * PR_WORKER_MS) as Promise<SweepPrResult>,
       // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
-      openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
+      openPrs: this.testOpenPrs ?? ((repo) => countMoving(db, repo, 5_000)),
       // B-516-T01, F-260-T01: a test that fakes the count runs no gh.
       ...(this.testOpenPrs
         ? {}
@@ -2465,7 +2468,7 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       queueHealth: () => this.queueHealth(),
-      roles: () => this.roleTimes(),
+      roles: () => roleTimesNow(db, this.codingRepoIds(), this.settings()),
       updater: () => (this.home ? readUpdaterStatus(this.home) : null),
       // F-170-T15: the night queues live beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
@@ -2480,7 +2483,7 @@ export class Runtime implements StoreApi {
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
       nightCovers: (at) => this.queues().nightCovers(at),
       stuckCard: () => this.queues().anyStuck(),
-      // B-454-T03: the repositories of the open steps of the queues' batches.
+      jobs: () => this.codingJobList(),
       queueRepos: () =>
         new Set(
           this.queueBatches().flatMap((b) =>

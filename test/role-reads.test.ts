@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.ts';
 import { looksAt, ROLES, type FindingKind } from '../src/keeper-duties.ts';
+import { Estimator } from '../src/estimator.ts';
 import { KeeperStore, type ProjectReadings } from '../src/keeper.ts';
 import { keeperReaders } from '../src/keeper-readers.ts';
 import { KeeperWatch } from '../src/keeper-watch.ts';
@@ -180,6 +181,7 @@ const updater: Rounds = () =>
         units: async () => [refusing(unit, is, seen, 'unit ')],
         now: async () => ({ steps: { alpha: 1 }, moving: 0, idle: 0 }),
         look: async () => [],
+        lacking: async () => ({ every: null, works: false }),
         policy: () => defaultAutoUpdatePolicy(),
         timeZone: () => 'UTC',
         notify: () => undefined,
@@ -349,6 +351,51 @@ const researcher: Rounds = async () => {
   }
 };
 
+/** Its program refuses a live index or a clone it cannot read; one without the hours before, or a silent GitHub, it names. */
+const estimator: Rounds = () =>
+  eachRefused(async (refused, seen) => {
+    const db = new DatabaseSync(':memory:');
+    let now = START;
+    let refuse: string | null = null;
+    let told = false;
+    const refuses = (read: string) => {
+      seen.add(read);
+      return read === refuse;
+    };
+    const role = new Estimator(
+      db,
+      async () => {
+        if (refuses('the live index or a clone')) throw new Error('invented: no answer');
+        const index = !refuses('the hours before');
+        const [doubt, why] = refuses('GitHub') ? (['failed', 'invented: HTTP 502'] as const) : [null, null];
+        const alpha = { project: 'alpha', before: 9, after: 8, changed: 2, few: 0, doubt, why, pr: null, taken: 0 };
+        const at = new Date(now).toISOString();
+        return {
+          at,
+          digest: 'a',
+          samples: 9,
+          index,
+          commits: { alpha: sha(1) },
+          projects: [alpha],
+          todo: [],
+          fetched: { alpha: at },
+        };
+      },
+      () => 'UTC',
+      async () => void (told = true),
+      () => null,
+    );
+    const clock = new Schedules(db);
+    const free = { mainBase: true, billing: 'subscription', subscriptionShare: null, apiDaySpentUsd: 0, apiDayUsd: 0 };
+    // Three weeks; its reads are refused after the first.
+    for (let i = 0; i < 2 * 21; i++, now += 12 * HOUR) {
+      if (i === 2 * 7) refuse = refused;
+      clock.tick(new Date(now), free as Parameters<Schedules['tick']>[1]);
+      await role.tick(new Date(now));
+    }
+    return { times: readRoleTimes(db, { now: new Date(now), projects: [], commit: () => true }), told };
+  });
+
 /** Each role that is seen: how its reads are refused, or why it has none. */
 const READS: Record<string, Rounds | string> = {
   'harness': keepers,
@@ -358,6 +405,7 @@ const READS: Record<string, Rounds | string> = {
   'dispatcher': keepers,
   'project-keeper': keepers,
   'scheduler': 'it starts the looks and reads nothing itself; without what they leave it is not proven',
+  'silent-look': 'it reads one clock, the last round, and keeps its own run',
   'coding-pilots': 'a run is judged by the commit NERV found on its branch',
   'eva-machines': 'NERV writes the receipt itself',
   'misato': 'a message is judged by the owner opening it',
@@ -368,6 +416,7 @@ const READS: Record<string, Rounds | string> = {
   'machine-keeper': machineKeeper,
   planner,
   researcher,
+  estimator,
 };
 
 test('F-256-T15: every role that is seen says here how its reads are refused, or that it has none', () => {

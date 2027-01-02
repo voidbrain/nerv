@@ -87,7 +87,7 @@ test(
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
         // Hidden: 4 per row.
-        await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-side-toggle"] button').click()`);
         await until(`${perRow} === 4`, 5000);
         // B-296-T02: the cards of a row share one height; a title clamps at two lines, its whole text in the tooltip.
         const oneHeight = `(() => { const h = ${rows}.slice(0, 4).map((r) => Math.round(r.getBoundingClientRect().height)); return Math.max(...h) - Math.min(...h); })()`;

@@ -6,7 +6,6 @@
  * Plain TypeScript.
  */
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
-import type { DateLanguage } from './dates.ts';
 import type { QueueCause } from './queue-idle.ts';
 import type { QueueCauses } from './queue-status.ts';
 import { awaitsVerification } from './queues.ts';
@@ -19,8 +18,7 @@ export interface StepBlock {
 }
 
 /**
- * Review of #1907: how long NERV's hold lasts before the queue is stuck. Queues have no time-based stuck threshold of
- * their own (stuck is a failed job or a freeze with nothing to run; idle is 10 minutes, QUEUE_IDLE_AFTER_MS), so 2 h.
+ * F-249-T02: how long the queues may stand still because GitHub is busy before the owner hears it as important.
  */
 export const QUEUE_HOLD_STUCK_MS = 2 * 60 * 60_000;
 
@@ -72,10 +70,6 @@ export function nervHold(
   const [first, ...others] = causes;
   return first ? { on: [...on], causes: [first, ...others] } : null;
 }
-
-/** The queue's wait while NERV holds it. */
-export const heldText = (on: readonly string[], language: DateLanguage): string =>
-  language === 'it' ? `in pausa da NERV: aspetta ${on.join(', ')}` : `paused by NERV: waits on ${on.join(', ')}`;
 
 /**
  * B-604: what blocks a step that has work left: the block its chain reaches in the graph, else its first prerequisite

@@ -54,6 +54,8 @@ export type ServerOptions = {
   sessionFile?: string;
   /** F-118: where paired devices are kept (hashed); memory only when absent. */
   deviceFile?: string;
+  /** F-130-T59: the signed-in browsers; without it they last as long as the service runs. */
+  browserFile?: string;
   /** F-118: the clock for paired devices and pairing codes; tests move it. */
   clock?: () => number;
   /** F-118-T05: the QR encoder for pairing links; the vendored one by default (tests pass a double). */
@@ -71,12 +73,16 @@ export type ServerOptions = {
   hostNames?: HostNames;
   /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
   onAttack?: (detail: string) => void;
+  /** F-130-T59: an outdated half of a browser's sign-in came back and the sign-in was ended: the browser's name. */
+  onOldSignIn?: (name: string) => void;
   /** F-174-T24: the owner's SSH config, read only when a host is added; none by default, so no test reads it. */
   sshConfig?: string;
   /** F-256-T14: the live index's clones of the projects, read for the rules map; none by default, so no test reads them. */
   indexClones?: string;
   /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
   files?: () => FileRoots;
+  /** B-655: selects a path in Finder on this Mac; none by default, so no test opens the real one. */
+  finder?: (path: string) => Promise<void>;
   /** F-174-T15: the ledger of what is saved there; without it nothing is. */
   fileSaves?: Recorder<FileSave>;
   /** F-174-T18: the SQLite databases the Coding page may read. */
@@ -110,6 +116,8 @@ export interface RouteContext {
   bearer: string;
   sessions: SessionBook;
   devices: DeviceBook;
+  /** F-130-T59: the browsers that stay signed in (src/browser-sign-in.ts). */
+  browsers: DeviceBook;
   pairing: PairingCodes;
   loginCodes: Map<string, number>;
   /** The owner's own sign-in, the dashboard or a paired device; none for the admin token that programs hold. */

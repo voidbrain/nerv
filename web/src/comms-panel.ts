@@ -19,6 +19,7 @@ import { markOf } from '../../src/pixel-mark.ts';
 import { saidAt, saidFrom } from '../../src/older-messages.ts';
 import { hasWords, searchNote } from '../../src/sorties-view.ts';
 import { LiveFeed } from './live-feed.ts';
+import { ChatPicture } from './chat-picture.ts';
 import { Language } from './language.ts';
 import { MisatoChat, type Said } from './misato-chat.ts';
 import { showOlder } from './older-scroll.ts';
@@ -43,7 +44,17 @@ import { ThemeService } from './theme.ts';
  */
 @Component({
   selector: 'nerv-comms-panel',
-  imports: [BxCard, PixelMark, NgTemplateOutlet, BxComposer, BxMessage, BxMessageLog, BxSurface, OwnerQuestions],
+  imports: [
+    BxCard,
+    PixelMark,
+    NgTemplateOutlet,
+    BxComposer,
+    BxMessage,
+    BxMessageLog,
+    BxSurface,
+    ChatPicture,
+    OwnerQuestions,
+  ],
   template: `
     <bx-card class="nerv-panel" flow [heading]="eva() ? t().cmTitleEva : t().cmTitle" headingId="dash-comms" id="comms">
       @if (eva()) {
@@ -104,6 +115,7 @@ import { ThemeService } from './theme.ts';
         }
       </bx-message-log>
       <nerv-owner-questions />
+      <nerv-chat-picture />
       <bx-composer
         [label]="t().cmLabel"
         [placeholder]="t().cmPlaceholder"
@@ -294,7 +306,7 @@ export class CommsPanel {
 
   protected async send(text: string): Promise<void> {
     if (!text.trim()) return;
-    const sortieId = await this.chat.send(text);
+    const sortieId = await this.chat.send(text, '', undefined, true);
     if (sortieId) void this.feed.follow(sortieId);
     void this.feed.refresh();
   }

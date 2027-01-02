@@ -15,6 +15,7 @@ import { redactOutput } from './coding-job-output.ts';
 import type { CodingJobDeps } from './coding-job-runner.ts';
 import type { JobsOnPrs } from './job-on-pr.ts';
 import { MAX_ARGS_BYTES } from './ledger.ts';
+import { MISFIT } from './pr-roles.ts';
 
 /** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
 export interface CodingPrProposal {
@@ -195,9 +196,7 @@ export function prBody(p: {
     ...(/^[^\S\r\n\u2028\u2029]*[^\w\r\n\u2028\u2029]{0,20}questions? for (you|the owner)\b/im.test(report)
       ? ["Waits for the owner: his answer to the questions in the job's report."]
       : []),
-    ...(p.misfits.length
-      ? [`**The step's record does not fit this result**\n\n${p.misfits.map((m) => `- ${m}`).join('\n')}`]
-      : []),
+    ...(p.misfits.length ? [`${MISFIT}\n\n${p.misfits.map((m) => `- ${m}`).join('\n')}`] : []),
     ...(missing.length ? [missing.join('\n')] : []),
     ...(p.stat ? [`**Files changed**\n\n\`\`\`\n${cut(p.stat, MAX_STAT_BYTES)}\n\`\`\``] : []),
   ].join('\n\n');

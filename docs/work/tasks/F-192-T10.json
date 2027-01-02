@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "F-192-T10",
+  "parent": "F-192",
+  "title": "Owner: read one page, 10 minutes: Misato does the daily work with your Claude subscription. Yes, or what to change",
+  "goal": "The way from the terminal to Misato is decided before anything is built",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"next step in adoption (skipping herdr) is to move misato to claude subscription, close this terminal and speak only with misato for all this daily work?\"",
+    "Owner, 2026-12-30: \"can misato chat handle all the situation you have in terminal? (will be able to switch to terminal claude subscription passing context?) misato - terminal - claude subcscription - nerv context - claude context. how to handle?\"",
+    "The one page is docs/decisions/misato-daily-work.md. Yes, or what to change; the table in it names five earlier decisions and what is proposed for each. The answer, its words and its date are written there, and after a yes in docs/decisions/claude-subscription-route.md and docs/decisions/coordinator-session.md",
+    "2027-01-02, after the security review (F-192-T11): the yes includes the page's conditions, and the page asks three things only the owner decides: what may go to the subscription, how long one card counts, and who does a step that changes several projects",
+    "Second reading, 2027-01-02 (F-192-T11): T10 is closed or verified only after the answer is written into F-192-T12 to T16; after a no they are closed first, and a changed answer changes their lines first"
+  ],
+  "dependsOn": [
+    "F-192-T11"
+  ],
+  "resources": [
+    "docs/decisions/misato-daily-work.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "planned"
+    },
+    {
+      "pr": 3136,
+      "note": "what is left for the owner"
+    },
+    {
+      "pr": 3436,
+      "note": "conditions of the security review"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/decisions/misato-daily-work.md#your-answer"
+}

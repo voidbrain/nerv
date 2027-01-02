@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-256-T94",
+  "parent": "F-256",
+  "title": "What was overtaken is judged with evidence, recorded and told",
+  "goal": "No old plan stays in the order after a newer one has replaced it",
+  "status": "planned",
+  "acceptance": [
+    "A model reads only those, both steps in full and what main holds, and answers one of: still right, done, overtaken, partly overtaken, in doubt, each with its evidence. An answer without evidence counts as in doubt, and what is in doubt stays open",
+    "The outcome is recorded: `relates` on the steps and a dated line, in one pull request of records for each repository; what is not covered moves into the newer step before the older one closes. A step built and waiting for its check is never closed this way, nor is a question to the owner answered; one asked twice is joined. A pin with nothing open is proposed for removal through the coordinator's own way of changing the order",
+    "The owner sees results, not candidates: how many steps closed as overtaken, by which, and the hours that left the plan, on the planner's line; in doubt only when he must choose between two plans. A round that could not read something says so",
+    "Failing tests first, with invented steps and an invented reader, in test/overtaken-outcome.test.ts: one half covered, an owner's question, a built one. The pull requests in the other repositories are opened by NERV when the round runs, not by the job that builds it",
+    "2027-01-01: a pair can be a step and a decision of the owner (F-256-T45). The decision stands and the step is the one that changes: the planner corrects its words in the same pull request of records, quotes the decision, and tells the owner in one line what changed. Where the decision does not say clearly what the step should be, that is \"in doubt\". Failing test first: a step against a decision is corrected, and the decision is never changed"
+  ],
+  "dependsOn": [
+    "F-256-T45"
+  ],
+  "resources": [
+    "src/overtaken-outcome.ts",
+    "src/planner.ts",
+    "src/keeper-roles.ts",
+    "web/src/planner-panel.ts",
+    "test/overtaken-outcome.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T45 (3.5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ],
+  "relates": [
+    {
+      "step": "F-256-T29",
+      "kind": "distinct",
+      "why": "T29 makes the queues follow the planner's order; this step takes out of that order what a newer plan has replaced"
+    }
+  ]
+}

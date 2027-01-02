@@ -253,30 +253,23 @@ export class QueueStateLog {
 
 const logs = new WeakMap<DatabaseSync, QueueStateLog>();
 /**
- * The supervisor's pass: a queue's state, Stuck when its hold passed the limit, goes in the log with the reason queueState
+ * The supervisor's pass: a queue's state goes in the log with the reason queueState
  * gave. Returns that state. A failed write never stops the pass.
  */
 export function recordQueueState(
   db: DatabaseSync,
-  st: { queue: number; heldStuck?: unknown; control: unknown },
+  st: { queue: number },
   now: Date,
   log: ((line: string) => void) | undefined,
   input: QueueStateInput,
 ): QueueState {
   const q = queueState(input);
-  const held = st.heldStuck && st.control === null;
-  const state = held ? 'stuck' : q.state;
   try {
     let own = logs.get(db);
     if (!own) logs.set(db, (own = new QueueStateLog(db)));
-    own.record(
-      st.queue,
-      state,
-      held ? { en: 'Held past its limit.', it: 'Trattenuta oltre il limite.' } : q.reason,
-      now,
-    );
+    own.record(st.queue, q.state, q.reason, now);
   } catch (e) {
     log?.(`queue ${st.queue}: its state change was not recorded: ${(e as Error).message}`);
   }
-  return state;
+  return q.state;
 }

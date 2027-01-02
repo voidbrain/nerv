@@ -1,5 +1,6 @@
 import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import {
+  BxButton,
   BxDialog,
   BxDisclosure,
   BxDonutChart,
@@ -7,12 +8,14 @@ import {
   BxFormField,
   BxIconButton,
   BxInput,
+  BxSegmented,
   BxSelect,
   BxSkeleton,
   BxStackedBarChart,
   BxSunburstChart,
   BxToggle,
   type ChartTone,
+  type SegmentedOption,
 } from '@voidbrain/bricks/components';
 import {
   BxDataTable,
@@ -27,6 +30,7 @@ import {
   areaTokens,
   projectChartTones,
   repoMark,
+  titleLabel,
   type ProjectChartTone,
   type RepoName,
 } from '../../src/workshop-cards.ts';
@@ -64,8 +68,13 @@ import {
   latestFindings,
   type Finding,
 } from '../../src/workshop-health.ts';
-import { adoptionEffect, markOf, type Measure, type ReviewJobTokens, type ReviewMark } from '../../src/review-marks.ts';
-import type { FindingMeasure } from '../../src/finding-decisions.ts';
+import {
+  adoptionEffect,
+  markOf,
+  type Measure,
+  type ReviewMark,
+  type ReviewMarksAnswer,
+} from '../../src/review-marks.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
@@ -131,6 +140,7 @@ export const underDialog = (html: string): string =>
 @Component({
   selector: 'nerv-summary-panel',
   imports: [
+    BxButton,
     BxDataTable,
     BxDialog,
     BxDisclosure,
@@ -138,6 +148,7 @@ export const underDialog = (html: string): string =>
     BxFormField,
     BxIconButton,
     BxInput,
+    BxSegmented,
     BxSelect,
     BxSkeleton,
     BxDonutChart,
@@ -154,7 +165,7 @@ export const underDialog = (html: string): string =>
       <!-- One bar, kept in view while the tab scrolls, jumps to each section and opens it. -->
       <nav class="sm-bar" data-testid="sm-bar" [attr.aria-label]="t().smSections">
         @for (s of shownSections(); track s) {
-          <button type="button" class="sm-jump" (click)="jump(s)">{{ sectionName(s) }}</button>
+          <bx-button class="nerv-act" size="sm" variant="secondary" (pressed)="jump(s)">{{ sectionName(s) }}</bx-button>
         }
       </nav>
       <nerv-new-count [nodes]="nodes()" />
@@ -163,15 +174,16 @@ export const underDialog = (html: string): string =>
         <p class="meta chain" data-testid="li-summary-chain">
           {{ t().wgChainAll }}: {{ c.hours }} {{ t().wgHours }}@if (c.gaps.length) {, {{ t().wgNotCounting }}
             @for (g of c.gaps; track g.kind; let last = $last) {
-              <button
-                type="button"
-                class="chain-count"
+              <bx-button
+                class="nerv-act"
+                size="sm"
+                variant="secondary"
                 data-testid="wg-chain-count"
-                [attr.aria-expanded]="chainOpen() === g.kind"
-                (click)="chainOpen.set(chainOpen() === g.kind ? '' : g.kind)"
+                [expanded]="chainOpen() === g.kind"
+                (pressed)="chainOpen.set(chainOpen() === g.kind ? '' : g.kind)"
               >
                 {{ g.ids.length }}
-              </button>
+              </bx-button>
               {{ g.words }}{{ last ? '' : ',' }}
             }: {{ t().smChainMeaning }}}.
         </p>
@@ -179,12 +191,10 @@ export const underDialog = (html: string): string =>
           @if (chainOpen() === g.kind) {
             <p class="chain-items">
               @for (id of g.ids; track id) {
-                @if (nodeIds().has(id)) {
-                  <button type="button" class="chain-count" data-testid="wg-chain-item" (click)="openStep.emit(id)">
-                    {{ id }}
-                  </button>
+                @if (titles().has(id)) {
+                  <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="wg-chain-item" (pressed)="openStep.emit(id)">{{ named(id) }}</bx-button>
                 } @else {
-                  <span data-testid="wg-chain-item">{{ id }}</span>
+                  <span data-testid="wg-chain-item">{{ named(id) }}</span>
                 }
               }
             </p>
@@ -205,55 +215,20 @@ export const underDialog = (html: string): string =>
           (openChange)="fold('charts', $event)"
         >
           <div class="charts-controls" data-testid="li-charts-controls">
-            <div class="switch-group" role="group" [attr.aria-label]="t().liChartMetricLabel">
-              <button
-                type="button"
-                class="switch-btn"
-                data-testid="li-metric-steps"
-                [attr.aria-pressed]="chartMetric() === 'steps'"
-                (click)="chartMetric.set('steps')"
-              >
-                {{ t().liChartMetricSteps }}
-              </button>
-              <button
-                type="button"
-                class="switch-btn"
-                data-testid="li-metric-hours"
-                [attr.aria-pressed]="chartMetric() === 'hours'"
-                (click)="chartMetric.set('hours')"
-              >
-                {{ t().liChartMetricHours }}
-              </button>
-            </div>
-            <div class="switch-group" role="group" [attr.aria-label]="t().liChartBreakdownLabel">
-              <button
-                type="button"
-                class="switch-btn"
-                data-testid="li-breakdown-status"
-                [attr.aria-pressed]="chartBreakdown() === 'status'"
-                (click)="chartBreakdown.set('status')"
-              >
-                {{ t().liChartByStatus }}
-              </button>
-              <button
-                type="button"
-                class="switch-btn"
-                data-testid="li-breakdown-category"
-                [attr.aria-pressed]="chartBreakdown() === 'category'"
-                (click)="chartBreakdown.set('category')"
-              >
-                {{ t().liChartByCategory }}
-              </button>
-              <button
-                type="button"
-                class="switch-btn"
-                data-testid="li-breakdown-area"
-                [attr.aria-pressed]="chartBreakdown() === 'area'"
-                (click)="chartBreakdown.set('area')"
-              >
-                {{ t().liChartByArea }}
-              </button>
-            </div>
+            <bx-segmented
+              size="sm"
+              data-testid="li-metric"
+              [label]="t().liChartMetricLabel"
+              [options]="metricOptions()"
+              [(value)]="chartMetric"
+            />
+            <bx-segmented
+              size="sm"
+              data-testid="li-breakdown"
+              [label]="t().liChartBreakdownLabel"
+              [options]="breakdownOptions()"
+              [(value)]="chartBreakdown"
+            />
             <!-- Open or All (history) is the Workshop's one Show done setting, for every chart. -->
             <bx-toggle
               data-testid="sm-chart-show-done"
@@ -323,19 +298,20 @@ export const underDialog = (html: string): string =>
                   }
                   @case ('failed') {
                     <p class="warn">{{ t().liFailed }} {{ mergedReason() }}</p>
-            <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('merged')">
+            <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-summary-retry" (pressed)="retry.emit('merged')">
               {{ t().smTryAgain }}
-            </button>
+            </bx-button>
             @if (canRegrant(mergedReason())) {
-              <button
-                type="button"
-                class="open"
+              <bx-button
+                class="nerv-act"
+                size="sm"
+                variant="secondary"
                 data-testid="li-grant-again"
                 [disabled]="regranting()"
-                (click)="grantAgain('merged')"
+                (pressed)="grantAgain('merged')"
               >
                 {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
-              </button>
+              </bx-button>
             }
                   }
                 }
@@ -363,19 +339,20 @@ export const underDialog = (html: string): string =>
           }
           @case ('failed') {
             <p class="warn">{{ t().liFailed }} {{ reason() }}</p>
-            <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('health')">
+            <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-summary-retry" (pressed)="retry.emit('health')">
               {{ t().smTryAgain }}
-            </button>
+            </bx-button>
             @if (canRegrant(reason())) {
-              <button
-                type="button"
-                class="open"
+              <bx-button
+                class="nerv-act"
+                size="sm"
+                variant="secondary"
                 data-testid="li-grant-again"
                 [disabled]="regranting()"
-                (click)="grantAgain('health')"
+                (pressed)="grantAgain('health')"
               >
                 {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
-              </button>
+              </bx-button>
             }
           }
         }
@@ -385,6 +362,7 @@ export const underDialog = (html: string): string =>
             [marks]="marks()"
             [declined]="declinedNow()"
             [nodes]="nodes()"
+            [largeReviews]="measured().large ?? []"
             (opened)="openArea.emit('')"
           />
           <h3 class="name">{{ t().smSolution }}</h3>
@@ -538,32 +516,35 @@ export const underDialog = (html: string): string =>
                               <span class="decided" role="status">{{ t().smSentWaiting }}</span>
                             } @else if (f.key) {
                               <span class="finding-actions" role="group" [attr.aria-label]="f.text">
-                                <button
-                                  type="button"
-                                  class="open"
+                                <bx-button
+                                  class="nerv-act"
+                                  size="sm"
+                                  variant="secondary"
                                   data-testid="li-summary-finding-accept"
-                                  [attr.aria-pressed]="draftOf(f.key)?.decision === 'accepted'"
-                                  (click)="choose(r.repo, v, f, 'accepted')"
+                                  [on]="draftOf(f.key)?.decision === 'accepted'"
+                                  (pressed)="choose(r.repo, v, f, 'accepted')"
                                 >
                                   {{ t().smAccept }}
-                                </button>
-                                <button
-                                  type="button"
-                                  class="open"
+                                </bx-button>
+                                <bx-button
+                                  class="nerv-act"
+                                  size="sm"
+                                  variant="secondary"
                                   data-testid="li-summary-finding-decline"
-                                  [attr.aria-pressed]="draftOf(f.key)?.decision === 'declined'"
-                                  (click)="choose(r.repo, v, f, 'declined')"
+                                  [on]="draftOf(f.key)?.decision === 'declined'"
+                                  (pressed)="choose(r.repo, v, f, 'declined')"
                                 >
                                   {{ t().smDecline }}
-                                </button>
-                                <button
-                                  type="button"
-                                  class="open"
-                                  [attr.aria-expanded]="inspecting() === f.key"
-                                  (click)="inspecting.set(inspecting() === f.key ? '' : f.key)"
+                                </bx-button>
+                                <bx-button
+                                  class="nerv-act"
+                                  size="sm"
+                                  variant="secondary"
+                                  [expanded]="inspecting() === f.key"
+                                  (pressed)="inspecting.set(inspecting() === f.key ? '' : f.key)"
                                 >
                                   {{ t().smInspect }}
-                                </button>
+                                </bx-button>
                               </span>
                               @if (draftOf(f.key)?.decision === 'declined') {
                                 <bx-input
@@ -607,9 +588,9 @@ export const underDialog = (html: string): string =>
                                     }
                                     @case ('doc') {
                                       <span>{{ f.evidence }}</span>
-                                      <button type="button" class="open" (click)="openResult(r.repo, f.evidence!, null, $event)">
+                                      <bx-button class="nerv-act" size="sm" variant="secondary" (pressed)="openResult(r.repo, f.evidence!, null, $event)">
                                         {{ t().smOpenEvidence }}
-                                      </button>
+                                      </bx-button>
                                     }
                                     @case ('path') {
                                       <span>{{ f.evidence }}</span>
@@ -671,15 +652,16 @@ export const underDialog = (html: string): string =>
                 <span class="help">{{ help }}</span>
               }
               @if (checkGuide(a.kind); as g) {
-                <button
-                  type="button"
-                  class="open"
+                <bx-button
+                  class="nerv-act"
+                  size="sm"
+                  variant="secondary"
                   data-testid="li-summary-check-guide"
-                  [attr.aria-label]="t().smOpenGuide + ' · ' + kindName(a.kind)"
-                  (click)="openResult(g.repo, g.guide, null, $event)"
+                  [ariaLabel]="t().smOpenGuide + ' · ' + kindName(a.kind)"
+                  (pressed)="openResult(g.repo, g.guide, null, $event)"
                 >
                   {{ t().smOpenGuide }}
-                </button>
+                </bx-button>
               }
               @if (!a.served) {
                 <span>{{ t().smNotServed }}</span>
@@ -719,14 +701,14 @@ export const underDialog = (html: string): string =>
               (valueChange)="markNote.set($event)"
             />
             <!-- One mark per result, whatever was decided on its findings. -->
-            <button type="button" class="open" data-testid="li-summary-evaluate" (click)="evaluate()">
+            <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-summary-evaluate" (pressed)="evaluate()">
               {{ t().smMarkEvaluated }}
-            </button>
+            </bx-button>
           </div>
         }
-        <button bx-dialog-actions type="button" class="open" data-testid="li-summary-doc-close" (click)="shown.set(null)">
+        <bx-button bx-dialog-actions class="nerv-act" size="sm" variant="secondary" data-testid="li-summary-doc-close" (pressed)="shown.set(null)">
           {{ t().smCloseResult }}
-        </button>
+        </bx-button>
       </bx-dialog>
       <section class="gaps" data-testid="li-summary-gaps" [attr.aria-label]="t().smGaps">
         <h3 class="name">{{ t().smGaps }}</h3>
@@ -741,9 +723,9 @@ export const underDialog = (html: string): string =>
           }
           @case ('failed') {
             <p class="warn">{{ t().liFailed }} {{ gapReason() }}</p>
-          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('gaps')">
+          <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-summary-retry" (pressed)="retry.emit('gaps')">
             {{ t().smTryAgain }}
-          </button>
+          </bx-button>
           }
           @case ('ready') {
             @if (gapRows().length) {
@@ -812,10 +794,10 @@ export const underDialog = (html: string): string =>
                           [value]="declineReason()"
                           (valueChange)="declineReason.set($event)"
                         />
-                        <button type="button" class="open" data-testid="li-gap-decline-send" (click)="decline(g.key)">
+                        <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="li-gap-decline-send" (pressed)="decline(g.key)">
                           {{ t().smDecline }}
-                        </button>
-                        <button type="button" class="open" (click)="declining.set('')">{{ t().smGapCancel }}</button>
+                        </bx-button>
+                        <bx-button class="nerv-act" size="sm" variant="secondary" (pressed)="declining.set('')">{{ t().smGapCancel }}</bx-button>
                       </div>
                     }
                   </div>
@@ -840,32 +822,6 @@ export const underDialog = (html: string): string =>
       align-items: center;
       gap: 8px 16px;
       margin-top: 8px;
-    }
-    .switch-group {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-    .switch-btn {
-      font: inherit;
-      font-size: 0.8rem;
-      padding: 3px 10px;
-      min-height: 28px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--panel2);
-      color: var(--text);
-      cursor: pointer;
-    }
-    .switch-btn[aria-pressed='true'] {
-      background: var(--accent);
-      color: var(--brand-fg);
-      border-color: var(--accent);
-      font-weight: 600;
-    }
-    .switch-btn:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
     }
     .charts {
       display: grid;
@@ -929,23 +885,6 @@ export const underDialog = (html: string): string =>
       background: var(--panel);
       border-bottom: 1px solid var(--border);
     }
-    .sm-jump {
-      font: inherit;
-      font-size: 0.8rem;
-      min-height: 28px;
-      padding: 0 var(--bx-space-3);
-      color: var(--text);
-      background: var(--panel2);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .sm-jump:hover,
-    .sm-jump:focus-visible {
-      border-color: var(--accent);
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
     /* A jump lands the section under the bar, not behind it; the fold's summary reads as the section heading. */
     .sm-sec {
       scroll-margin-top: 48px;
@@ -985,16 +924,6 @@ export const underDialog = (html: string): string =>
     /* The longest chain's sentence; each count is a small button that lists what it counts. */
     .chain {
       overflow-wrap: anywhere;
-    }
-    .chain-count {
-      font: inherit;
-      color: var(--accent);
-      background: none;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0 6px;
-      min-height: 24px;
-      cursor: pointer;
     }
     .chain-items {
       display: flex;
@@ -1077,11 +1006,6 @@ export const underDialog = (html: string): string =>
       flex-wrap: wrap;
       gap: 4px;
     }
-    .finding-actions .open[aria-pressed='true'] {
-      color: var(--brand-fg);
-      background: var(--accent);
-      border-color: var(--accent);
-    }
     .decided,
     .evidence {
       overflow-wrap: anywhere;
@@ -1098,17 +1022,6 @@ export const underDialog = (html: string): string =>
     .help {
       flex-basis: 100%;
       font-size: 0.8rem;
-    }
-    .open {
-      font: inherit;
-      font-size: 0.8rem;
-      color: var(--accent);
-      background: none;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0 6px;
-      min-height: 24px;
-      cursor: pointer;
     }
     /* A result reads in a large dialog over the page; the document scrolls inside it. */
     bx-dialog {
@@ -1365,6 +1278,15 @@ export class SummaryPanel {
   });
   protected readonly chartMetric = signal<ChartMetric>('steps');
   protected readonly chartBreakdown = signal<ChartBreakdown>('status');
+  protected readonly metricOptions = computed<SegmentedOption<ChartMetric>[]>(() => [
+    { value: 'steps', label: this.t().liChartMetricSteps },
+    { value: 'hours', label: this.t().liChartMetricHours },
+  ]);
+  protected readonly breakdownOptions = computed<SegmentedOption<ChartBreakdown>[]>(() => [
+    { value: 'status', label: this.t().liChartByStatus },
+    { value: 'category', label: this.t().liChartByCategory },
+    { value: 'area', label: this.t().liChartByArea },
+  ]);
   /** F-166-T13: records by state and steps per project by state, drawn after the two tables. */
   /** F-169-T10: the longest chain's hours and the kinds of gap it does not count yet, each in words. */
   readonly chain = input<{
@@ -1376,7 +1298,8 @@ export class SummaryPanel {
   /** B-243: a card whose read failed asks the card to read it again. */
   readonly retry = output<'health' | 'merged' | 'gaps'>();
   protected readonly chainOpen = signal('');
-  protected readonly nodeIds = computed(() => new Set(this.nodes().map((n) => n.id)));
+  protected readonly named = (id: string) => titleLabel(this.repos(), id, this.titles().get(id));
+  protected readonly titles = computed(() => new Map(this.nodes().map((n) => [n.id, n.title])));
   /** F-170-T19: the agent hours done in open PRs and not yet on main, in one sentence; empty with none. */
   protected readonly openPr = computed(() => {
     const w = openPrWork(this.nodes());
@@ -1531,7 +1454,6 @@ export class SummaryPanel {
       this.regranting.set(false);
     }
   }
-
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   private readonly session = inject(Session);
@@ -1555,10 +1477,8 @@ export class SummaryPanel {
   } | null>(null);
   /** F-166-T10: the owner's marks on review results, and the note typed beside Mark as evaluated (F-166-T36). */
   protected readonly marks = signal<readonly ReviewMark[]>([]);
-  /** F-166-T36: the accepted findings' measures, one per run. */
-  private readonly measures = signal<readonly FindingMeasure[]>([]);
-  /** F-166-T21: the counted review jobs of this Mac's work-usage store, for the tokens measure. */
-  private readonly reviewTokens = signal<readonly ReviewJobTokens[]>([]);
+  /** What came with the marks: the accepted findings' measures, the counted review jobs, the large reviews of the day. */
+  protected readonly measured = signal<Omit<ReviewMarksAnswer, 'marks'>>({});
   protected readonly markNote = signal('');
   /** F-166-T12, F-166-T36: how an accepted finding is measured at the next run. */
   protected readonly measureOptions = computed(() => {
@@ -1609,14 +1529,9 @@ export class SummaryPanel {
 
   private async readMarks(): Promise<void> {
     try {
-      const answer = (await this.session.request('live-index/review-marks')) as {
-        marks: ReviewMark[];
-        tokens?: ReviewJobTokens[];
-        measures?: FindingMeasure[];
-      };
+      const answer = (await this.session.request('live-index/review-marks')) as ReviewMarksAnswer;
       this.marks.set(answer.marks);
-      this.measures.set(answer.measures ?? []);
-      this.reviewTokens.set(answer.tokens ?? []);
+      this.measured.set(answer);
     } catch {
       // without marks every result reads To check
     }
@@ -1646,11 +1561,11 @@ export class SummaryPanel {
       ...this.marks().filter(
         (x) => x.repo === repo && x.measure && runs.some((r) => r.date === x.last && r.result === x.file),
       ),
-      ...this.measures().filter(
+      ...(this.measured().measures ?? []).filter(
         (x) => x.repo === repo && x.review === review.kind && runs.some((r) => r.date === x.last),
       ),
     ].sort((a, b) => b.last.localeCompare(a.last))[0];
-    const e = m ? adoptionEffect(runs, m, this.reviewTokens()) : null;
+    const e = m ? adoptionEffect(runs, m, this.measured().tokens) : null;
     if (!m || !e) return null;
     const what =
       m.measure === 'findings'

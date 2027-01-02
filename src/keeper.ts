@@ -18,8 +18,11 @@ export interface Found {
   /** When it began, when the evidence says; else the first look that saw it. */
   since?: string;
 }
-/** `held`: subjects that somebody has in hand now. They are not gone, and nobody else is asked to look at them. */
-export type Reading = { found: Found[]; held?: readonly string[] } | { unread: string };
+/**
+ * `held`: subjects that somebody has in hand now. They are not gone, and nobody else is asked to look at them. `over`:
+ * what it is now is not known, but what was found before is gone (B-649).
+ */
+export type Reading = { found: Found[]; held?: readonly string[] } | { unread: string; over?: true };
 export type ProjectReadings = Partial<Record<FindingKind, Reading>>;
 
 const HOUR = 3_600_000;
@@ -30,6 +33,7 @@ export const IDLE_PR_MS = 72 * HOUR;
 /** A reading is good for this long; then its duty counts as unread. */
 const GOOD_FOR_MS = { hourly: 3 * HOUR, nightly: 30 * HOUR };
 
+export const MAIN_RED = 'CI on main is red.';
 const ok: Reading = { found: [] };
 const one = (subject: string, what: string, clears: string): Reading => ({ found: [{ subject, what, clears }] });
 
@@ -74,11 +78,7 @@ export function healthReadings(p: ProjectHealth, now: Date): ProjectReadings {
         ? silent("main's CI")
         : ci === 'fine'
           ? ok
-          : one(
-              'ci',
-              ci === 'never run' ? 'No CI run on main has ended.' : 'CI on main is red.',
-              'A green CI run on main.',
-            ),
+          : one('ci', ci === 'never run' ? 'No CI run on main has ended.' : MAIN_RED, 'A green CI run on main.'),
     'checks-off': off.length
       ? {
           found: off.map(([key, name]) => ({
@@ -232,6 +232,8 @@ export class KeeperStore<K extends string = FindingKind> {
    CREATE TABLE IF NOT EXISTS keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL,PRIMARY KEY(project,kind,subject));`);
       const columns = db.prepare('PRAGMA table_info(keeper_readings)').all() as { name: string }[];
       if (!columns.some((c) => c.name === 'main')) db.exec('ALTER TABLE keeper_readings ADD COLUMN main TEXT');
+      if (!columns.some((c) => c.name === 'over'))
+        db.exec('ALTER TABLE keeper_readings ADD COLUMN over INTEGER NOT NULL DEFAULT 0');
       if (!db.prepare("SELECT 1 FROM pragma_table_info('keeper_findings') WHERE name='held'").get())
         db.exec('ALTER TABLE keeper_findings ADD COLUMN held INTEGER NOT NULL DEFAULT 0');
     });
@@ -256,17 +258,18 @@ export class KeeperStore<K extends string = FindingKind> {
         const unread = 'unread' in reading ? reading.unread : null;
         this.db
           .prepare(
-            'INSERT INTO keeper_readings(project,kind,unread,since,at,main) VALUES(?,?,?,?,?,?) ON CONFLICT(project,kind) DO UPDATE SET ' +
+            'INSERT INTO keeper_readings(project,kind,unread,since,at,main,over) VALUES(?,?,?,?,?,?,?) ON CONFLICT(project,kind) DO UPDATE SET ' +
               'since=CASE WHEN (unread IS NULL)=(excluded.unread IS NULL) THEN since ELSE excluded.since END,' +
-              'unread=excluded.unread,at=excluded.at,main=excluded.main',
+              'unread=excluded.unread,at=excluded.at,main=excluded.main,over=excluded.over',
           )
-          .run(project, kind, unread, at, at, main);
+          .run(project, kind, unread, at, at, main, Number('unread' in reading && !!reading.over));
         // What cannot be read now may still be wrong: its findings stay.
-        if ('unread' in reading) continue;
+        if ('unread' in reading && !reading.over) continue;
+        const { found, held } = 'unread' in reading ? { found: [], held: [] } : reading;
         const before = known.filter((f) => f.kind === kind);
         for (const f of before)
-          if (reading.found.some((x) => x.subject === f.subject)) continue;
-          else if (reading.held?.includes(f.subject))
+          if (found.some((x) => x.subject === f.subject)) continue;
+          else if (held?.includes(f.subject))
             this.db
               .prepare('UPDATE keeper_findings SET held=1 WHERE project=? AND kind=? AND subject=?')
               .run(project, kind, f.subject);
@@ -276,7 +279,7 @@ export class KeeperStore<K extends string = FindingKind> {
               .run(project, kind, f.subject);
             cleared.push(f);
           }
-        for (const { subject, what, clears, since } of reading.found) {
+        for (const { subject, what, clears, since } of found) {
           const old = before.find((f) => f.subject === subject);
           const finding = { project, kind, subject, what, clears, since: since ?? old?.since ?? at };
           this.db
@@ -318,10 +321,10 @@ export class KeeperStore<K extends string = FindingKind> {
     return row?.at ?? null;
   }
 
-  /** When a look last read a duty; null while the last look could not, or nobody looked. */
+  /** When a look last read a duty, or saw what it had found gone; null while the last look could not, or nobody looked. */
   readAt(project: string, kind: K): string | null {
     const row = this.db
-      .prepare('SELECT at FROM keeper_readings WHERE project=? AND kind=? AND unread IS NULL')
+      .prepare('SELECT at FROM keeper_readings WHERE project=? AND kind=? AND (unread IS NULL OR over=1)')
       .get(project, kind) as { at: string } | undefined;
     return row?.at ?? null;
   }

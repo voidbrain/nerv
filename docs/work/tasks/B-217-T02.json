@@ -4,10 +4,11 @@
   "parent": "B-217",
   "title": "Live look: on the whole solution, reload, scroll and hover stay smooth (the line canvas covers only the view)",
   "goal": "Live look: on the whole solution, reload, scroll and hover stay smooth (the line canvas covers only the view)",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "On the live Workshop after the update that carries the fix: on the whole solution, reload, scroll and hover stay smooth (the line canvas covers only the view)",
-    "Waits for an agent allowed to read the live service or the live index (queue agents may not, 2026-12-09 queue rules), or a development NERV built from main with the live index as F-167-T02 did; evidence is the screenshot and what it shows"
+    "Waits for an agent allowed to read the live service or the live index (queue agents may not, 2026-12-09 queue rules), or a development NERV built from main with the live index as F-167-T02 did; evidence is the screenshot and what it shows",
+    "2026-12-30, closed: overtaken by B-243-T02. The fix is tested; the look moves there, one look with the live index instead of four. The test that keeps the repair: test/work-graph.browser.mjs"
   ],
   "dependsOn": [
     "B-217-T01"
@@ -27,13 +28,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T03. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T03. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
+    "estimateAgentHours": 0.25
   },
   "category": "research",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

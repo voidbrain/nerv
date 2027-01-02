@@ -3,6 +3,7 @@ import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLev
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
 import { bindQueueChange } from './queue-ask.ts';
+import { claudeJobLimitUsd } from './queue-limits.ts';
 import { DEFAULT_QUEUE_RUNNER, queueCap, queueName } from './queue-runs.ts';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
@@ -61,7 +62,7 @@ import {
   type ApplyReplicationBatchOptions,
   type ReplicationBatch,
 } from './coordinator-replication.ts';
-import { checkRepairText } from './repair-push.ts';
+import { checkRepairText, repairText } from './repair-push.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
@@ -82,8 +83,10 @@ import {
 import type { WorkerLease } from './worker-jobs.ts';
 import { keepsSharedConfigIn } from './shared-git-config.ts';
 import { GitSettings } from './git-settings.ts';
-import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { checkSyncThreshold, writeSyncThreshold } from './sync-threshold.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
+import { codingPilots } from './coding-pilots.ts';
 import {
   approveStartBatch,
   onGrantRunner,
@@ -106,6 +109,7 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { KeeperStore } from './keeper.ts';
+import { stepPage } from './not-landed.ts';
 import { Lander } from './lander.ts';
 import { LandingService } from './landing-service.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
@@ -129,6 +133,8 @@ import { ADD_ONLY_FILES, DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { laneCardArgs, Lanes, stepSnapshot, type LaneStart } from './lanes.ts';
 import { LaneJobs, type LaneInput } from './lane-jobs.ts';
 import type { GhRun } from './released-prerequisites.ts';
+import { draftCovers } from './draft-push.ts';
+import { ghAsync } from './flaky-rerun.ts';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { GmailClient } from './gmail.ts';
@@ -377,6 +383,7 @@ export class Store {
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
   codingPrOpener?: CodingJobPrOpener;
+  draftGh: GhRun = ghAsync; // B-651-T05: tests replace gh here
   sweepGh?: (args: string[]) => Promise<string>; // tests replace gh here
   openSweepPr = (repo: string, now?: Date) => openSweepPr(this, repo, now); // F-185-T39
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
@@ -417,7 +424,7 @@ export class Store {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
         // B-614: a job that goes on after its usage limit has what its runs left of its limit.
-        const maxBudgetUsd = claudeJobLimitUsd(readConfig(home).apiCredit) - spentUsd;
+        const maxBudgetUsd = claudeJobLimitUsd(readConfig(home)) - spentUsd;
         if ((resume || spentUsd) && maxBudgetUsd < MIN_LEFT_USD)
           throw new NotResumedError('its spending limit is used up');
         const goesOn = resume ? { resume } : {};
@@ -458,6 +465,7 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
+              dataDir: home,
               maxBudgetUsd,
               ...goesOn,
               ...(model ? { model } : {}),
@@ -467,7 +475,7 @@ export class Store {
       onEnded: (end) => this.laneJobEnded(end),
       notify: (message, actor, notice, level) => this.addCodingJobNotice(message, actor, notice, level),
       sessionLimits: this.sessionLimits,
-      jobLimitUsd: () => claudeJobLimitUsd(readConfig(home).apiCredit),
+      jobLimitUsd: () => claudeJobLimitUsd(readConfig(home)),
       holdResume: () => this.holdResume(),
       // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
       contextWindow: (agent, model, signal) => {
@@ -519,6 +527,7 @@ export class Store {
     notice?: CodingJobNotice,
     level: NoticeLevel | undefined = notice && codingNoticeLevel(notice),
   ): void {
+    if (notice?.usedUsd !== undefined) level = codingNoticeLevel(notice); // B-582: no card hides what a job used
     transaction(this.db, () => {
       const id = randomUUID();
       this.db
@@ -571,9 +580,17 @@ export class Store {
     if (this.prProposed(proposal)) return undefined;
     // B-447-T01: a standing approval never covers guard or harness files, or files that cannot be checked: the owner's
     // card says why. Read before the transaction, and only when a grant might cover the push (B-447-T07: else no git).
-    if (!this.pushCover(proposal)) return this.writePrCard(proposal);
-    return standingPushRefusal(proposal.args, undefined, signal).then((refusal) =>
-      this.prProposed(proposal) /* meanwhile, by another call */ ? undefined : this.writePrCard(proposal, { refusal }),
+    // B-651-T05: but a draft with files that the harness only lists; the approved push itself then says draft.
+    const cover = this.pushCover(proposal);
+    if (!cover) return this.writePrCard(proposal);
+    const { args } = proposal;
+    let draft = false;
+    const asDraft = async (guarded: string[], files: string[]) =>
+      (draft = await draftCovers(this.draftGh, cover.repo, args, guarded, files));
+    return standingPushRefusal(args, undefined, signal, asDraft).then((refusal) =>
+      this.prProposed(proposal) /* meanwhile, by another call */
+        ? undefined
+        : this.writePrCard(draft ? { ...proposal, args: { ...args, draft: true } } : proposal, { refusal }),
     );
   }
   /** Whether the branch has its card (the job's line is then written). Throws on a standby base: nothing is left behind. */
@@ -634,8 +651,9 @@ export class Store {
   }
   /** F-268-T04: the queue grant that covers a job's push; a stopped queue's asks, a paused one's opens its PR. */
   private pushCover({ jobId, args }: CodingPrProposal) {
-    const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath(repo));
-    return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
+    let of = '';
+    const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath((of = repo)));
+    return s && this.queues().control(s.queue) !== 'stopped' ? { id: s.id, repo: of } : null;
   }
   /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
@@ -894,10 +912,12 @@ export class Store {
       undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: (repo, pr) => this.reviewGate.mayLand(repo, pr),
+      watchVerdict: () => this.reviewGate.watch(),
       automatic: () => readConfig(home).autoLand !== false,
       autoRefusal: (repo, pr, head, by) => this.autoLandRefusal(repo, pr, head, by === 'closing'),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
       handBack: (jobId, target) => this.landing.sendBack(target, jobId),
+      stepPage: (repo, pr) => stepPage(this.db, readConfig(home).phone?.url, repo, pr),
     });
     return this.landerValue;
   }
@@ -1507,6 +1527,7 @@ export class Store {
       watch: this.watch,
       decideCore: (id, decision, source, options) => this.sortiesController.decideCore(id, decision, source, options),
       verifyWatchOutboxAuthority: (sortieId) => this.watchController.verifyWatchOutboxAuthority(sortieId),
+      queueNotice: (id, sortieId, message) => this.watchController.queueNotice(id, sortieId, message),
     }));
   }
   queueRemote(
@@ -1674,6 +1695,9 @@ export class Store {
   }
   agencyStatus(target?: string, live?: AgencySnapshot) {
     return this.sortiesController.agencyStatus(target, live);
+  }
+  keptHere(ids: string[], to?: 'telegram') {
+    return this.sortiesController.keptHere(ids, to);
   }
   pendingApprovalIds(ids: string[]) {
     return this.sortiesController.pendingApprovalIds(ids);
@@ -1943,6 +1967,8 @@ export class Store {
         ? {
             credentials: credentialAges(this.home),
             credentialFailures: authFailureSummary(join(this.home, AUTH_FAILURES_FILE)),
+            // F-193-T15: the coding pilots, and each entry of config.json that is refused, with its reason.
+            codingPilots: codingPilots(readConfig(this.home).codingPilots),
           }
         : {}),
       ...this.coordinatorDoctor(),
@@ -2110,14 +2136,12 @@ export class Store {
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, in this database. */
   workshopViews(): WorkshopViewStore {
-    this.workshopViewStore ??= new WorkshopViewStore(this.db);
-    return this.workshopViewStore;
+    return (this.workshopViewStore ??= new WorkshopViewStore(this.db));
   }
   private sshHostStore?: SshHostStore;
   /** F-174-T24: the saved SSH hosts, in this database. */
   sshHosts(): SshHostStore {
-    this.sshHostStore ??= new SshHostStore(this.db);
-    return this.sshHostStore;
+    return (this.sshHostStore ??= new SshHostStore(this.db));
   }
   private outsideAgentStore?: OutsideAgents;
   /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
@@ -2127,8 +2151,7 @@ export class Store {
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
   queues(): QueueStore {
-    this.queueStore ??= new QueueStore(this.db, () => this.baseId());
-    return this.queueStore;
+    return (this.queueStore ??= new QueueStore(this.db, () => this.baseId()));
   }
   /** F-268-T03: this base's id; null where none is configured (a test's bare store). */
   private baseId(): string | null {
@@ -2243,7 +2266,7 @@ export class Store {
           base: this.baseId(),
           ...(t.runner === 'claude-sdk'
             ? { jobUsd: credit.jobUsd, dayUsd: credit.dayUsd }
-            : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config?.apiCredit) : null, dayUsd: null }),
+            : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config ?? {}) : null, dayUsd: null }),
           ...(t.capUsd !== null || was.capUsd !== null ? { capUsd: t.capUsd } : {}),
         };
         endOwnBatch(queue);
@@ -2295,6 +2318,44 @@ export class Store {
       });
     });
     return action;
+  }
+  /** F-110-T08: saves a threshold to scrolls.json and makes the running gate use it at once. */
+  private saveSyncThreshold(value: number): number {
+    if (this.home) writeSyncThreshold(this.home, value);
+    this.ledger.policy = { ...this.ledger.policy, syncThreshold: value };
+    return value;
+  }
+  /**
+   * F-110-T08 (owner decision F-110-T07, b): the nervous RPC policy.setSyncThreshold. Raising the threshold (or keeping it)
+   * saves at once; lowering it makes a policy.lower_sync card and saves nothing until the owner approves it.
+   */
+  changeSyncThreshold(value: unknown): { syncThreshold: number; pending?: string } {
+    const to = checkSyncThreshold(value);
+    const from = this.ledger.policy.syncThreshold;
+    if (to >= from) return { syncThreshold: this.saveSyncThreshold(to) };
+    const sortieId = this.ledger.openSortie(
+      OWNER_SOURCE,
+      `Lower the Sync Ratio threshold from ${from}% to ${to}%`,
+      'trusted',
+    );
+    const p = this.ledger.propose(sortieId, {
+      tool: 'policy.lower_sync',
+      stage: 'production',
+      args: { from, to },
+    });
+    if (p.ballot.outcome !== 'approval' || !p.approvalId)
+      throw new Error(`the gate answered ${p.ballot.outcome}: ${p.ballot.reason}`);
+    return { syncThreshold: from, pending: p.approvalId };
+  }
+  /** F-110-T08: the policy.lower_sync executor, run once the owner approved its card. */
+  lowerSyncThreshold(args: Record<string, unknown>) {
+    const { from, to } = args;
+    if (Object.keys(args).length !== 2 || typeof from !== 'number' || typeof to !== 'number' || !(to < from))
+      throw new Error('policy.lower_sync takes from and to, with to below from.');
+    // The card is still about the value the owner saw: a threshold changed since then asks again.
+    if (this.ledger.policy.syncThreshold !== from)
+      throw new Error(`The threshold is now ${this.ledger.policy.syncThreshold}%, not ${from}%: ask again.`);
+    return { syncThreshold: this.saveSyncThreshold(to) };
   }
   /** F-268-T03: one act of the owner's own, through the gate and the Ledger; a refusal throws, so nothing is saved. */
   private approveOwner(tool: 'queue.set' | 'queue.go_on', request: string, args: object, by: string): void {
@@ -2353,6 +2414,7 @@ export class Store {
         count: this.queueCount(),
         start: (input, sortieId) => jobs.start(input, sortieId),
         wait: (repo, step) => jobs.neighbours.wait(repo, { job: '', step }, true),
+        repairText: (step, told) => repairText(this.db, step, told),
         limited: {
           told: (jobId) => this.sessionLimits.told(jobId),
           resume: (jobId, prompt) => jobs.resumeLimited(jobId, Date.now(), prompt),
@@ -2479,55 +2541,46 @@ export class Store {
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, in this database. */
   indexCache(): LiveIndexCache {
-    this.indexCacheStore ??= new LiveIndexCache(this.db);
-    return this.indexCacheStore;
+    return (this.indexCacheStore ??= new LiveIndexCache(this.db));
   }
   /** F-164: the Workshop's order draft, in this database. */
   orderDrafts(): OrderDraftStore {
-    this.orderDraftStore ??= new OrderDraftStore(this.db);
-    return this.orderDraftStore;
+    return (this.orderDraftStore ??= new OrderDraftStore(this.db));
   }
   private positionsDraftStore?: PositionsDraftStore;
   /** F-164-T26: the Workshop's positions draft, in this database. */
   positionsDrafts(): PositionsDraftStore {
-    this.positionsDraftStore ??= new PositionsDraftStore(this.db);
-    return this.positionsDraftStore;
+    return (this.positionsDraftStore ??= new PositionsDraftStore(this.db));
   }
   private stepNoteStore?: StepNoteStore;
   /** F-169-T02: the owner's notes on steps, in this database. */
   stepNotes(): StepNoteStore {
-    this.stepNoteStore ??= new StepNoteStore(this.db);
-    return this.stepNoteStore;
+    return (this.stepNoteStore ??= new StepNoteStore(this.db));
   }
   private gapDecisionStore?: GapDecisionStore;
   /** F-166-T17: the owner's decisions on Gap review proposals, in this database. */
   gapDecisions(): GapDecisionStore {
-    this.gapDecisionStore ??= new GapDecisionStore(this.db);
-    return this.gapDecisionStore;
+    return (this.gapDecisionStore ??= new GapDecisionStore(this.db));
   }
   private findingDecisionStore?: FindingDecisionStore;
   /** F-166-T18: the owner's decisions on review findings, in this database. */
   findingDecisions(): FindingDecisionStore {
-    this.findingDecisionStore ??= new FindingDecisionStore(this.db);
-    return this.findingDecisionStore;
+    return (this.findingDecisionStore ??= new FindingDecisionStore(this.db));
   }
   private forecastSettingsStore?: ForecastSettingsStore;
   /** F-170-T10: the forecast settings the owner saved, in this database. */
   forecastSettings(): ForecastSettingsStore {
-    this.forecastSettingsStore ??= new ForecastSettingsStore(this.db);
-    return this.forecastSettingsStore;
+    return (this.forecastSettingsStore ??= new ForecastSettingsStore(this.db));
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, in this database. */
   baselines(): BaselineStore {
-    this.baselineStore ??= new BaselineStore(this.db);
-    return this.baselineStore;
+    return (this.baselineStore ??= new BaselineStore(this.db));
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, in this database. */
   reviewMarks(): ReviewMarkStore {
-    this.reviewMarkStore ??= new ReviewMarkStore(this.db);
-    return this.reviewMarkStore;
+    return (this.reviewMarkStore ??= new ReviewMarkStore(this.db));
   }
   close() {
     this.landerValue?.stop();

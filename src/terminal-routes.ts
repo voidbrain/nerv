@@ -2,7 +2,7 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { isLoopbackHost } from './apps-view.ts';
-import { servesHost, type HostNames } from './host-check.ts';
+import { ownOrigin, servesHost, type HostNames } from './host-check.ts';
 import { MAX_FRAME, TerminalRefused, type Terminals } from './terminals.ts';
 
 /** 32 KB of code, each sign of it escaped. */
@@ -73,7 +73,7 @@ export async function handleTerminalRoute(
       await terminals.saveLayout(who.deviceId, await input());
       reply(200, { ok: true });
     } else if (one?.[2] === '/drop' && req.method === 'POST')
-      reply(200, await terminals.dropped(one[1]!, await input(), here));
+      reply(200, await terminals.dropped(one[1]!, await input(32 * 1024), here));
     else if (one?.[2] === '/confirm' && req.method === 'POST')
       reply(200, await terminals.confirm(one[1]!, await input(), page));
     else if (one?.[2] === '/talk' && req.method === 'POST') {
@@ -100,7 +100,7 @@ export async function handleTerminalRoute(
 /** Whether the page that asks is this base's own: its origin names the very host it asked, and this base serves it. */
 async function ownPage(req: IncomingMessage, hostNames: HostNames | undefined): Promise<boolean> {
   const { host, origin } = req.headers;
-  if (!host || !origin || (origin !== `http://${host}` && origin !== `https://${host}`)) return false;
+  if (!host || !ownOrigin(host, origin)) return false;
   return servesHost(host, []) || (hostNames !== undefined && servesHost(host, await hostNames()));
 }
 

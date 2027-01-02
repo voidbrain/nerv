@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-268-T17",
+  "parent": "F-268",
+  "title": "A job that starts again after a package install is told with what all its runs used",
+  "goal": "The owner is told the true amount",
+  "status": "planned",
+  "acceptance": [
+    "A job that went on after a usage limit and then starts anew after a package install is a new session for claude, so its reported cost leaves out the earlier runs: with 1.75 dollars before and 2.90 after, 4.65 in all is not told. The notice adds what earlier sessions used, and never counts a run twice that went on in the same session (B-614)",
+    "Failing test first, in test/claude-job-limits.test.ts. The spending limit itself already counts all runs"
+  ],
+  "dependsOn": [
+    "F-268-T16"
+  ],
+  "resources": [
+    "src/coding-job-runner.ts",
+    "test/claude-job-limits.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

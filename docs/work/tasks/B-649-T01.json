@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "B-649-T01",
+  "parent": "B-649",
+  "title": "A run on main that never got a machine did not run: said so, started again once, no repair",
+  "goal": "The keeper asks for a repair of main only when something on it really failed",
+  "status": "closed",
+  "acceptance": [
+    "test/main-did-not-run.test.ts, failing first: the words, one new start for each commit, none while a newer run waits, what really failed stays red, a repair already open ends by itself",
+    "2026-12-30, implemented (src/main-runs.ts, read by the keeper's look and by what a repair is told). Left: CI",
+    "2026-12-30, after an independent reading of #3119, failing tests first: a failure of an earlier attempt stays red; main is green only when each workflow the live index calls failed has a newer good run, else it is not known; a refused start is asked once for each commit; a newer run waits only while it has not ended. Left: a new start takes the place of no run started by hand (F-192-T18)",
+    "2026-12-31, looked at read-only on the installed NERV (63575fd), by somebody who did not build it: NERV started Native macOS again once for each of three commits that got no machine (86a9524, 2f994a3, 3f641ed; none refused). 2f994a3 then passed. On 3f641ed the second try really ran and one test failed, so main is red and a repair is open, as it should be. The earlier repair for main ended by itself. All 11 tests of test/main-did-not-run.test.ts passed in CI run 52874515375 (#3210). Closed."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/main-runs.ts",
+    "src/keeper.ts",
+    "src/keeper-readers.ts",
+    "src/keeper-evidence.ts",
+    "src/keeper-italian.ts",
+    "src/workshop-health.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement. Closed 2026-12-31. No actual: the building time was not measured on this step. Closed 2026-12-31.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": [
+    {
+      "pr": 3119,
+      "note": "built"
+    },
+    {
+      "pr": 3226,
+      "note": "seen on the installed NERV and closed"
+    }
+  ]
+}

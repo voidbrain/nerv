@@ -3,6 +3,7 @@ dist/
 .angular/
 .nodo/
 .env
+page-pictures/
 .harness/friction.jsonl
 .harness/behaviour.jsonl
 .harness/friction-session.json

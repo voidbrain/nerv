@@ -12,7 +12,11 @@ import { cloneReadings, folderReading, keeperReaders } from '../src/keeper-reade
 import { finishedFolders } from '../src/finished-folders.ts';
 import { looksAt } from '../src/keeper-duties.ts';
 import { type Reading } from '../src/keeper.ts';
+import type { WorkGraphData } from '../src/live-index.ts';
 import { gitProject, run } from './fixtures/git-project.ts';
+
+// The invented repositories are their own, also when a job runs this file with its own Git settings.
+for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name];
 
 const found = (r: Reading | undefined) => (r && 'found' in r ? r.found : assert.fail(`not read: ${JSON.stringify(r)}`));
 const unread = (r: Reading | undefined) => (r && 'unread' in r ? r.unread : assert.fail(`read: ${JSON.stringify(r)}`));
@@ -101,6 +105,22 @@ test('F-256-T12: open rules of the project and of the harness are one finding un
     'tools/rules-enforced.json': '{"open":0,"openProcedures":88}',
   });
   assert.match(found((await cloneReadings(c.root, 'alpha'))['rules-open'])[0]!.what, /89 instructions/);
+  // A check of the harness that does not run in this project yet is open too, and says where its step stands.
+  c.write('alpha', {
+    ...project,
+    'docs/rules-enforced.json': '{"open":0,"notRunning":{"0badc0de":"F-001-T02"}}',
+    'tools/rules-enforced.json': '{"open":0}',
+  });
+  const [waits] = found((await cloneReadings(c.root, 'alpha'))['rules-open']);
+  assert.match(
+    waits?.what ?? '',
+    /^1 check that does not run here yet; notRunning in docs\/rules-enforced\.json names its step\.$/,
+  );
+  c.write('alpha', { 'docs/rules-enforced.json': '{"open":2,"notRunning":{"0badc0de":"F-001-T02"}}' });
+  const [both] = found((await cloneReadings(c.root, 'alpha'))['rules-open']);
+  assert.match(both!.what, /^2 rules with no check and nobody who judges\. 1 check that/);
+  c.write('alpha', { 'docs/rules-enforced.json': '{"open":0,"notRunning":3}' });
+  assert.ok(unread((await cloneReadings(c.root, 'alpha'))['rules-open']));
   c.write('alpha', { 'tools/rules-enforced.json': '{"open":0,"openProcedures":"few"}' });
   assert.ok(unread((await cloneReadings(c.root, 'alpha'))['rules-open']));
   c.write('alpha', project);
@@ -153,6 +173,77 @@ test('F-256-T12: finished folders left on disk are a finding; a project git cann
   const names: string[] = [];
   await finishedFolders([{ ...gone, kind: 'worktree' }], (repo) => names.push(repo));
   assert.deepEqual(names, ['gone']);
+});
+
+test('F-256-T50: a branch with finished work of an open step is a finding after seven days, until somebody can see it', async (t) => {
+  const p = gitProject();
+  t.after(p.remove);
+  const commit = (cwd: string, day: string, subject: string, files: Record<string, string>) => {
+    for (const [path, text] of Object.entries(files)) p.put(join(cwd, path), text);
+    run(cwd, 'add', '-A');
+    execFileSync('git', ['-C', cwd, 'commit', '-qm', subject], {
+      stdio: 'pipe',
+      env: { ...process.env, GIT_COMMITTER_DATE: `${day}T10:00:00Z` },
+    });
+  };
+  const step = (id: string, status: string, ...acceptance: string[]) => ({
+    [`docs/work/tasks/${id}.json`]: JSON.stringify({ id, status, acceptance }),
+  });
+  const main = (day: string, subject: string, files: Record<string, string>) => {
+    commit(p.primary, day, subject, files);
+    run(p.primary, 'push', '-q', 'origin', 'main');
+  };
+  main('2030-02-01', 'steps', {
+    ...step('B-001-T01', 'planned'),
+    ...step('B-001-T02', 'closed'),
+    ...step('B-001-T03', 'ready', 'Brought in from branch seen'),
+  });
+  const branch = (name: string, day: string, subject: string, file = `src/${name}.ts`) => {
+    run(p.primary, 'checkout', '-q', '-b', name);
+    commit(p.primary, day, subject, { [file]: name });
+    run(p.primary, 'checkout', '-q', 'main');
+  };
+  branch('lost', '2030-03-01', 'feat(B-001-T01): lost');
+  branch('fresh', '2030-03-05', 'feat(B-001-T01): fresh');
+  branch('closed', '2030-03-01', 'feat(B-001-T02): its step is closed');
+  branch('seen', '2030-03-01', 'feat(B-001-T03): its step names the branch');
+  branch('no-step', '2030-03-01', 'feat: no step');
+  branch('unfinished', '2030-03-01', 'wip(B-001-T01): not finished');
+  branch('words', '2030-03-01', 'docs(B-001-T01): only words', 'docs/words.md');
+  branch('asked', '2030-03-01', 'feat(B-001-T01): its pull request is open');
+  branch('rebased', '2030-03-01', 'feat(B-001-T01): came in as another commit');
+  main('2030-03-02', 'feat(B-001-T01): came in as another commit', { 'src/rebased.ts': 'repaired' });
+  // One that is only at the origin.
+  run(p.primary, 'push', '-q', 'origin', 'lost:refs/heads/far');
+
+  let answers = true;
+  const look = async (project = 'relay') => {
+    const readers = keeperReaders({
+      index: {
+        liveIndexHealth: async () => ({ state: 'ready', projects: [] }),
+        liveIndexGaps: async () => ({ state: 'ready', gaps: [], notServed: [] }),
+      },
+      folders: () => p.folders(),
+      known: () => ['relay'],
+      clones: join(p.root, 'clones'),
+      gh: async () => {
+        if (!answers) throw new Error('invented refusal');
+        return '[{"number":7,"updated_at":"2030-03-09T00:00:00Z","ref":"asked"}]';
+      },
+      now: () => new Date('2030-03-10T12:00:00Z'),
+    });
+    return ((await readers.look(project, { night: false })) as Record<string, Reading>)['branches-left'];
+  };
+  const left = found(await look());
+  assert.deepEqual(left.map((f) => f.subject).sort(), ['far', 'lost']);
+  assert.match(left[0]!.what, /B-001-T01/);
+  assert.equal(left[0]!.since, '2030-03-01T10:00:00.000Z');
+  assert.ok(unread(await look('elsewhere')), 'NERV knows no folder of that project');
+  answers = false;
+  assert.ok(unread(await look()), 'which pull requests are open is not known');
+  answers = true;
+  main('2030-03-03', 'the step names it', step('B-001-T01', 'planned', 'Its work is on the branches lost and far'));
+  assert.deepEqual(found(await look()), []);
 });
 
 test('F-258-T10: the steps on main that closed without real hours are a finding of the keeper', async (t) => {
@@ -323,4 +414,47 @@ test('F-256-T12: a project the live index leaves out is still named, and unread'
   const read = await readers.look('alpha', { night: false });
   for (const kind of ['main-ci', 'copied-files', 'waits-on-done', 'finding-outcomes'] as const)
     assert.match(unread(read[kind]), /does not know this project/);
+});
+
+test('F-256-T78: the keeper reads a late look from the step graph, and a project the graph does not hold is not read', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  const at = '2030-03-10T12:00:00Z';
+  const alpha = { repo: 'alpha', harnessVersion: '3.1.0', lastAudit: null, reviews: [], readAt: at };
+  let unknown: { repo: string; reason: string }[] = [];
+  const late = { id: 'alpha:B-001-T01', repo: 'alpha', kind: 'step', state: 'available', status: 'implemented' };
+  const nodes = [
+    {
+      ...late,
+      title: 'An invented step',
+      implementedOn: '2030-03-01',
+      block: null,
+      claim: null,
+      prs: [],
+      dependsOn: [],
+    },
+  ];
+  const graph = { nodes, edges: [], problems: [] } as unknown as WorkGraphData;
+  const readers = keeperReaders({
+    index: {
+      liveIndexHealth: async () => ({ state: 'ready', projects: [alpha] }) as never,
+      liveIndexGaps: async () => ({ state: 'ready', gaps: [], notServed: [] }),
+      liveIndexGraph: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot: at, unknown, graph }),
+    },
+    folders: () => [],
+    known: () => ['alpha'],
+    clones: c.root,
+    gh: async () => '[]',
+    now: () => new Date(at),
+  });
+  const look = async () => {
+    await readers.projects();
+    return (await readers.look('alpha', { night: false }))['late-looks'];
+  };
+  const [first, ...others] = found(await look());
+  assert.equal(first?.subject, 'alpha:B-001-T01');
+  assert.match(first.what, /"An invented step"/);
+  assert.deepEqual(others, []);
+  unknown = [{ repo: 'alpha', reason: 'invented' }];
+  assert.ok(unread(await look()));
 });

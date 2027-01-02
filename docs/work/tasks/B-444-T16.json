@@ -8,7 +8,8 @@
   "acceptance": [
     "Found 2026-12-30 on #3093 (run 52657410607): windows-3 was stopped at 16 minutes with 269 files finished and two just started; nothing hung. The last full run on main took 15 to 16 and a half minutes in each part, so every larger change was near the limit.",
     "Four parts, dealt by measured time as before; each test file still runs exactly once and the two Gauntlet files stay apart. Test: test/verification-policy.test.mjs and test/windows-ci-script.test.ts, which name the number of parts",
-    "To see after merge: each part of the first full run ends in under 13 minutes"
+    "To see after merge: each part of the first full run ends in under 13 minutes",
+    "2026-12-31, kept implemented, hours 0 (F-256-T97): built; no builder work waits on it, only the CI runs that show the four parts."
   ],
   "dependsOn": [],
   "resources": [
@@ -32,7 +33,7 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

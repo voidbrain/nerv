@@ -2,6 +2,15 @@
   "version": 1,
   "parent": "F-256",
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3271,
+      "train": 3456,
+      "commit": "7836b34a244e32b975e4b4e8e92c930d25494185"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -17,11 +26,14 @@
   "id": "F-256-T35",
   "title": "After an update that leaves every queue without its sign-in, its set-up or GitHub, the owner is told once",
   "goal": "The owner hears of one cause once, not once a queue or not at all",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by a fresh reader of the joined roles, 2026-12-30: when every queue has the same of not set up, signed out, or GitHub not read after an update, nobody is told",
     "One message names the cause and what the owner does about it; it is not said again while it lasts, and the version stays",
-    "Failing test first, with every queue on one cause, with one queue apart, and with the cause gone and back"
+    "Failing test first, with every queue on one cause, with one queue apart, and with the cause gone and back",
+    "2026-12-31, built test first on coding/f-256-t35-fcecb1d9 (PR #3114 had only planned it): the look after an update tells one important message for the cause that every queue has, and keeps it until a queue works again. A queue that is paused, stopped, above the number or without a batch does not count. A signed-out agent is a cause of its own now (src/queue-idle.ts), before it was one with limits and timeouts. Proven by test/updater-lacks.test.ts for each of the three causes. The message each queue already sends when its own run fails is unchanged. Nothing is left to check.",
+    "2027-01-01, main joined: what an update can break beside NERV (F-256-T72) and what every queue lacks are both said after an update; the lack is said first and once while it lasts, also when the other waits. Left: CI",
+    "2027-01-01, 2027-01-01, NERV's review of #3271 mended: a queue whose agent is signed out needs the owner again (the River says needs you since), as it did before signed out was a cause of its own; and queues that cannot be read once no longer stop a good update from being settled, they are asked again until 25 minutes are over. Tests first. Left: CI"
   ],
   "dependsOn": [
     "F-256-T34"
@@ -29,20 +41,30 @@
   "resources": [
     "src/updater-role.ts",
     "src/updater-units.ts",
-    "test/**"
+    "src/updater-start.ts",
+    "src/queue-idle.ts",
+    "src/queue-supervisor.ts",
+    "src/notice-italian.ts",
+    "test/updater-lacks.test.ts",
+    "test/updater-queues.test.ts",
+    "test/updater-role.test.ts"
   ],
   "category": "code",
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-30. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 1
+    "estimate": "0 h agent",
+    "basis": "Built on 2026-12-31; no hours remain. Estimated 1 h on 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "prs": [
     {
       "pr": 3114,
       "note": "step planned"
+    },
+    {
+      "pr": 3271,
+      "note": "opened by NERV from coding/f-256-t35-fcecb1d9"
     }
   ]
 }

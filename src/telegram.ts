@@ -4,15 +4,21 @@ import { PUSH_FALLBACK_MS } from './delivery-state.ts';
 import { isQueueRefusal, refusalLog } from './refusal-log.ts';
 import { RpcFault } from './rpc.ts';
 import type { StoreApi } from './runtime.ts';
-import type { DocumentStore } from './documents.ts';
 import { builtinPackRegistry } from './packs.ts';
-import { MAX_PHOTO_BYTES, type PhotoOwnerKind, type PhotoStore } from './photos.ts';
+import { photoFile, readPhoto, type TelegramPicture } from './telegram-photos.ts';
+export { parsePhotoCaption } from './telegram-photos.ts';
 import { formatTelegramChecklist } from './lists.ts';
+import { decisionText, endOfDecision, lateAnswer, NEVER_SENT, PRESS_WORDS, stillApplying } from './late-decision.ts';
+export { decisionText };
 import { ONLINE_MS } from './kaji-link.ts';
 import type { ChannelState } from './channel-state.ts';
+import type { ChatOptions } from './chat-options.ts';
+import { asks, bareDecision, forRelay, keptWords, own, repliedFrom, type Leaves, type Relayed } from './kept-asks.ts';
+import type { ChatReply } from './runtime-api.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
+import { broughtText } from './package-brings.ts';
 import { printCardText } from './print-plate.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
@@ -49,10 +55,9 @@ interface Update {
     /** Set by Telegram when the owner forwards a message someone else (or a bot) wrote. */
     forward_origin?: unknown;
     via_bot?: unknown;
-    photo?: { file_id: string; file_size?: number; width: number; height: number }[];
     chat: { id: number; type: string };
     from?: { id: number };
-  };
+  } & TelegramPicture;
   callback_query?: {
     id: string;
     data?: string;
@@ -162,8 +167,9 @@ export class TelegramApi {
   }
 }
 /** B-585-T09: Telegram refuses the answer to a tap that comes late (a slow action); the card and the result still go. */
-const answerLate = (api: TelegramApi, id: string, text: string) =>
-  api.call('answerCallbackQuery', { callback_query_id: id, text }).catch(() => {});
+const toast = (api: TelegramApi, id: string, { text }: Leaves) =>
+  api.call('answerCallbackQuery', { callback_query_id: id, text });
+const answerLate = (api: TelegramApi, id: string, text: Leaves) => toast(api, id, text).catch(() => {});
 /** Private chats that sent /start, for `telegram link`: does not confirm updates, so the channel still sees them. */
 export async function startChats(api: TelegramApi): Promise<{ chatId: number; name: string }[]> {
   const seen = new Map<number, string>();
@@ -236,6 +242,8 @@ interface NightItem {
   text: string;
   id?: string;
   digest?: true;
+  /** `Leaves.here`: sent by this base's own bot alone. */
+  here?: true;
   buttons?: Button[][];
   baseId?: string;
 }
@@ -303,13 +311,14 @@ export function pages(text: string): string[] {
   }
   return parts.map((part, i) => `${i + 1}/${parts.length}\n${part}`);
 }
+/** Shown only through `leaving`, which asks first whether its request stays here. */
 export function card(a: Approval): { text: string; buttons: Button[][] } {
   const c = a.card;
   const detail =
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
       ? `${c.tool}: “${oneLine(c.args.oldText, Infinity)}” → “${oneLine(c.args.text, Infinity)}”`
       : c.tool === 'coding.install_package'
-        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.replaces === undefined ? '' : ` instead of ${String(c.args.replaces)}`}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}`
+        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.replaces === undefined ? '' : ` instead of ${String(c.args.replaces)}`}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}${broughtText(c.args)}`
         : githubCardText(c.tool, c.args, 'en') !== null
           ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
           : `${c.tool} ${shownArgs(c.tool, c.args, c.outside !== undefined)}`;
@@ -365,39 +374,13 @@ export const BUNDLE_WAIT_MS = 3000;
 /** B-436-T08: how long a tap the full process queue refused is tried again, and the pause between tries. */
 const TAP_RETRY_MS = 5000;
 const TAP_RETRY_EVERY_MS = 250;
-/** What the owner reads after a decision, the same for a tap here and one relayed from the main base. */
-export function decisionText(result: {
-  decision: string;
-  result?: unknown;
-  error?: string;
-  already?: boolean;
-  notRun?: true;
-}): string {
-  if (result.notRun && result.error) return result.error;
-  if (result.already) {
-    const word =
-      result.decision === 'approve' ? 'approved' : result.decision === 'reject' ? 'rejected' : result.decision;
-    return `Already answered: ${word}; nothing ran again.`;
-  }
-  return result.decision === 'approve'
-    ? 'error' in result && result.error
-      ? `Approved, but it failed: ${result.error}`
-      : 'result' in result && result.result !== undefined
-        ? `Approved and done: ${JSON.stringify(result.result).slice(0, 500)}`
-        : 'Approved.'
-    : result.decision === 'reject'
-      ? 'Rejected: nothing ran.'
-      : result.decision === 'expired'
-        ? 'Expired before you decided: nothing ran.'
-        : `Not applied: ${'error' in result ? result.error : result.decision}`;
-}
 /** F-036 phase 2. On a base that is not the main one: while the main base is online, this base's bot is quiet and what
     it would send goes to the main base's Aoba instead (cards keep their own approvals). */
 export interface OneChannel {
   destination?(): Promise<string | undefined>;
   quiet(): Promise<boolean>;
   /** `urgent`: the main base may show it in its quiet hours. */
-  relay(text: string, cards: { id: string; label: string }[], urgent: boolean): Promise<boolean>;
+  relay(text: Relayed, cards: { id: string; label: string }[], urgent: boolean): Promise<boolean>;
 }
 /**
  * F-016-T19: the Telegram state that moves with the coordinator. `load` reads what was replicated into
@@ -500,10 +483,10 @@ export class TelegramChannel {
    * caller does not call `urgent` is held for the morning (`line`: how it reads there). False: held, not sent.
    */
   private async out(
-    text: string,
+    text: Leaves,
     o: {
       buttons?: Button[][];
-      html?: string;
+      html?: Leaves;
       urgent?: boolean;
       id?: string;
       line?: string;
@@ -516,7 +499,8 @@ export class TelegramChannel {
       // A card of this base is read again after the night, and a part of the morning message is still in the state.
       if (!o.buttons && !o.kept)
         this.hold({
-          text: o.line ?? text,
+          text: o.line ?? text.text,
+          ...(text.here ? { here: true } : {}),
           ...(o.id ? { id: o.id } : {}),
           ...(o.digest ? { digest: true } : {}),
         });
@@ -528,18 +512,21 @@ export class TelegramChannel {
       buttons = await this.pendingRows(buttons);
       if (!buttons.length) return true;
     }
-    if (quiet) {
+    const relays = forRelay(text);
+    if (quiet && relays !== undefined) {
       const cards = (buttons ?? []).flatMap((row, i, all) => {
         const a = row.find((b) => /^a:[a-f0-9-]{36}$/.test(b.callback_data));
         return a ? [{ id: a.callback_data.slice(2), label: all.length > 1 ? String(i + 1) : '' }] : [];
       });
       // A card longer than one message: the last carries the buttons. One that fails sends the whole card from here.
-      const parts = cards.length ? pages(text) : [text];
+      const parts = cards.length ? pages(relays) : [relays];
       let relayed = true;
       for (const [i, part] of parts.entries())
-        relayed &&= await this.one!.relay(part, i === parts.length - 1 ? cards : [], o.urgent === true).catch(
-          () => false,
-        );
+        relayed &&= await this.one!.relay(
+          part as Relayed,
+          i === parts.length - 1 ? cards : [],
+          o.urgent === true,
+        ).catch(() => false);
       if (relayed) {
         this.delivered('main', 'accepted');
         return true;
@@ -651,7 +638,7 @@ export class TelegramChannel {
     return true;
   }
   private sendLocal(
-    text: string,
+    text: Leaves,
     buttons?: Button[][],
     fallback = false,
     baseId?: string,
@@ -668,7 +655,7 @@ export class TelegramChannel {
     });
   }
   private async sendMessage(
-    text: string,
+    text: Leaves,
     buttons?: Button[][],
     fallback = false,
     baseId?: string,
@@ -682,7 +669,7 @@ export class TelegramChannel {
         throw new Error('Telegram card cleanup backlog is full; delivery deferred.');
     }
     try {
-      const parts = buttons ? pages(text) : [text];
+      const parts = buttons ? pages(text.text) : [text.text];
       let id = 0;
       for (const [i, part] of parts.entries())
         ({ message_id: id } = await this.api.send(
@@ -729,7 +716,7 @@ export class TelegramChannel {
     const text = `🛰 ${fromName} · ${relay.text}`;
     const cards = buttons.length ? buttons : undefined;
     if (!relay.urgent && this.isNight()) this.hold({ text, ...(cards ? { buttons: cards, baseId: fromId } : {}) });
-    else await this.sendLocal(text, cards, false, fromId);
+    else await this.sendLocal(own(text), cards, false, fromId);
     return true;
   }
   private state: State = { cards: [] };
@@ -766,8 +753,11 @@ export class TelegramChannel {
     morningWaitMs?: number;
     /** B-436-T08: how long a tap the full process queue refused is tried again (tests). */
     tapRetryMs?: number;
+    /** B-651-T02: how often a card whose answer was lost is looked up (tests). */
+    lookEveryMs?: number;
   }) {
     this.tapRetryMs = options.tapRetryMs ?? TAP_RETRY_MS;
+    this.lookEveryMs = options.lookEveryMs;
     this.morningWaitMs = options.morningWaitMs ?? MORNING_WAIT_MS;
     this.pushFallbackMs = options.pushFallbackMs ?? PUSH_FALLBACK_MS;
     this.one = options.oneChannel;
@@ -800,6 +790,7 @@ export class TelegramChannel {
   private readonly pushFallbackMs: number;
   private readonly morningWaitMs: number;
   private readonly tapRetryMs: number;
+  private readonly lookEveryMs: number | undefined;
   private authorized(): boolean {
     try {
       return !this.authority || this.authority();
@@ -854,7 +845,7 @@ export class TelegramChannel {
         .then(async () => {
           if (this.stopping.signal.aborted) return;
           // F-249-T03: at night only while the owner is here; a restart also ends what nobody waits for.
-          await this.out(reply.reply ?? `I could not finish: ${reply.error ?? 'no reply'}`, { urgent: this.awake() });
+          await this.out(await this.answer(reply), { urgent: this.awake() });
           await this.deliver();
         })
         .catch((e) => this.log(`Telegram: ${e instanceof Error ? e.message : 'follow-up failed'}.`));
@@ -961,17 +952,11 @@ export class TelegramChannel {
       if (listToggle) {
         const toggled = await this.store.toggleListItem?.(listToggle[1]!);
         if (!toggled) {
-          await this.api.call('answerCallbackQuery', {
-            callback_query_id: q.id,
-            text: 'The list changed.',
-          });
+          await toast(this.api, q.id, own('The list changed.'));
           return;
         }
         const { text, buttons } = formatTelegramChecklist({ list: toggled.list, items: toggled.items });
-        await this.api.call('answerCallbackQuery', {
-          callback_query_id: q.id,
-          text: toggled.item.done ? 'Checked.' : 'Unchecked.',
-        });
+        await toast(this.api, q.id, own(toggled.item.done ? 'Checked.' : 'Unchecked.'));
         if (q.message) {
           await this.api
             .call('editMessageText', {
@@ -984,46 +969,63 @@ export class TelegramChannel {
         }
         return;
       }
+      const language = this.store.language?.() === 'it' ? 'it' : 'en';
+      const w = PRESS_WORDS[language];
+      const follow = { language, stop: this.stopping.signal, lookEveryMs: this.lookEveryMs } as const;
       const far = /^k:([A-Z0-9-]{1,16}):([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
       if (far && this.remote) {
+        const { remote } = this;
         let applied = true;
-        const outcome = await this.remote
-          .decide(far[1]!, far[3]!, far[2] === 'a' ? 'approve' : 'reject')
-          .catch((e: unknown) => {
+        let toasted = false;
+        const open = async () => {
+          if (!remote.pendingApprovalIds) throw new Error('No card status there.');
+          return (await remote.pendingApprovalIds(far[1]!, [far[3]!])).includes(far[3]!);
+        };
+        const outcome = await Promise.resolve()
+          .then(() => remote.decide(far[1]!, far[3]!, far[2] === 'a' ? 'approve' : 'reject'))
+          .catch(async (e: unknown) => {
             applied = false;
+            const { status, cause } = (e ?? {}) as { status?: unknown; cause?: { code?: string } };
             const why = e instanceof Error ? e.message : 'error';
-            // F-249-T05: a base that answered no was reached: its own reason.
-            return typeof (e as { status?: unknown } | undefined)?.status === 'number'
-              ? `Not applied: ${far[1]} answered: ${why}`
-              : `Not applied: ${far[1]} could not be reached (${why}). Try again when it is online.`;
+            // F-249-T05: a base that answered no was reached: its own reason. A bare "refused" is any failure there.
+            if (typeof status === 'number' && why !== 'refused') return w.answered(far[1]!, why);
+            if (cause?.code && NEVER_SENT.includes(cause.code)) return w.unreachable(far[1]!);
+            // B-651-T02: it may have arrived, so the card is looked up there.
+            toasted = true;
+            await answerLate(this.api, q.id, own(w.applyingShort));
+            await this.sendLocal(own(`🛰 ${far[1]} · ${w.applying}`));
+            const end = await endOfDecision(e, open, { ...follow, inOrder: false });
+            applied = end.decision === 'decided';
+            return decisionText(end, language);
           });
-        await answerLate(this.api, q.id, outcome.slice(0, 180));
+        if (this.stopping.signal.aborted) return;
+        if (!toasted) await answerLate(this.api, q.id, own(outcome.slice(0, 180)));
         const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
           (row) => !row.some((b) => b.callback_data.endsWith(':' + far[3])),
         );
+        await this.sendLocal(own(`🛰 ${far[1]} · ${outcome}`));
+        if (stillApplying(outcome))
+          applied = (await endOfDecision(null, open, { ...follow, inOrder: false })).decision === 'decided';
         if (q.message && applied) await this.markup(q.message.message_id, rest).catch(() => {});
-        await this.sendLocal(`🛰 ${far[1]} · ${outcome}`);
         return;
       }
       const tap = await choiceTap(q, this.store);
       if (tap) {
-        await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: tap.toast });
+        await toast(this.api, q.id, own(tap.toast));
         if (q.message && tap.done) await this.markup(q.message.message_id, []).catch(() => {});
-        if (tap.said) await this.sendLocal(tap.said);
+        if (tap.said) await this.sendLocal(own(tap.said));
         return;
       }
       const match = /^([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
       if (!match) {
-        await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: 'Unknown button.' });
+        await toast(this.api, q.id, own('Unknown button.'));
         return;
       }
       const decision = match[1] === 'a' ? 'approve' : 'reject';
       // F-124-T02: an approval answered before this tap (in the app or by an earlier tap) is reported as already
       // answered, not as a new decision; decide stays idempotent, so a race here only changes the wording.
-      const wasPending = await Promise.resolve()
-        .then(() => this.store.pendingApprovalIds([match[2]!]))
-        .then((ids) => ids.includes(match[2]!))
-        .catch(() => true);
+      const open = async () => (await this.store.pendingApprovalIds([match[2]!])).includes(match[2]!);
+      const wasPending = await open().catch(() => true);
       // B-436-T08: a tap the full queue refused (-32004: nothing was sent) is tried again for a few seconds; a
       // timeout (-32001) may have been applied, so it and any other error are never tried again.
       const giveUp = Date.now() + this.tapRetryMs;
@@ -1035,27 +1037,38 @@ export class TelegramChannel {
             await new Promise((done) => setTimeout(done, TAP_RETRY_EVERY_MS));
             return decideOnce();
           });
-      const decided = await decideOnce().catch((e: unknown) => ({
-        decision: 'error',
-        error: e instanceof Error ? e.message : 'Decision failed.',
-      }));
+      let toasted = false;
+      const decided = await decideOnce().catch(async (e: unknown) => {
+        // B-651-T02: out of time is not "not applied": its end is said when it comes.
+        if (lateAnswer(e)) {
+          toasted = true;
+          await answerLate(this.api, q.id, own(w.applyingShort));
+          await this.sendLocal(own(w.applying));
+        }
+        return endOfDecision(e, open, { ...follow, inOrder: true });
+      });
+      if (this.stopping.signal.aborted && toasted) return;
+      const noAnswer = ['error', 'open', 'unknown'].includes(decided.decision);
       const result = {
         ...decided,
-        already: !wasPending && decided.decision !== 'error' && decided.decision !== 'expired',
+        already: !wasPending && !noAnswer && decided.decision !== 'expired' && decided.decision !== 'decided',
       };
-      const said = result.decision === 'error' ? 'Could not apply it.' : result.already ? 'Already answered.' : '';
-      await answerLate(this.api, q.id, said || `Decision: ${result.decision}`);
-      const outcome = decisionText(result);
+      const said = noAnswer ? w.notShort : result.already ? w.alreadyShort : '';
+      if (!toasted) await answerLate(this.api, q.id, own(said || `Decision: ${result.decision}`));
+      // Why nothing was decided is NERV's own words; what an action gave back is not.
+      const bare = decisionText(noAnswer ? result : bareDecision(result), language);
+      const outcome = await asks(this.store, [match[2]!], decisionText(result, language), bare);
       // Only the decided card's row goes: in a bundle the other facts keep their buttons.
       const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
         (row) => !row.some((b) => b.callback_data.endsWith(':' + match[2])),
       );
-      if (q.message && result.decision !== 'error') await this.markup(q.message.message_id, rest).catch(() => {});
+      if (q.message && !noAnswer) await this.markup(q.message.message_id, rest).catch(() => {});
       await this.sendLocal(outcome);
       return;
     }
     const m = u.message;
-    if (!m || (!m.text && !m.photo?.length)) return;
+    const picture = m && photoFile(m);
+    if (!m || (!m.text && !picture)) return;
     if (m.chat.type !== 'private' || !this.owner(m.chat.id) || (m.from && !this.owner(m.from.id))) {
       this.log('Telegram: ignored a message from another chat.');
       return;
@@ -1064,42 +1077,43 @@ export class TelegramChannel {
     this.lastOwner = Math.max(this.lastOwner, m.date * 1000);
     // Messages queued while the service was down for long are not replayed as fresh requests.
     if (Date.now() / 1000 - m.date > STALE_SECONDS) {
-      await this.sendLocal('I was offline when you sent that; send it again if it still matters.');
+      await this.sendLocal(own('I was offline when you sent that; send it again if it still matters.'));
       return;
     }
-    if (!m.text && m.photo?.length) {
-      await this.handlePhoto(m.photo, m.caption ?? '');
+    if (!m.text) {
+      const read = await readPhoto(this.api, this.store, picture!, m.caption ?? '', this.stopping.signal);
+      if ('said' in read) await this.sendLocal(own(read.said));
+      else await this.ask(m.caption?.trim() ?? '', m.message_id, { picture: read.id });
       return;
     }
-    if (!m.text) return;
     const text = m.text.trim();
     // F-087-T16: a forwarded message is text the owner read, not his own words.
     const quoted = m.forward_origin !== undefined || m.via_bot !== undefined;
     if (text === '/start') {
-      await this.sendLocal('Aoba here. Write what you need; actions that need you arrive with buttons.');
+      await this.sendLocal(own('Aoba here. Write what you need; actions that need you arrive with buttons.'));
       return;
     }
     if (text.startsWith('/list ')) {
       const name = text.slice(6).trim();
       if (!name || !(await this.sendChecklist(name))) {
-        await this.sendLocal(`List "${name}" not found.`);
+        await this.sendLocal(own(`List "${name}" not found.`));
       }
       return;
     }
     const packTextReply = await builtinPackRegistry.handleTelegramText(text, this.store);
     if (packTextReply !== undefined) {
-      await this.sendLocal(packTextReply);
+      await this.sendLocal(own(packTextReply));
       return;
     }
     if (readCommand(text)?.name === 'cards') {
       const lang = requestLanguage(text, [], this.store.language?.());
       const pending = await this.store.approvals(10);
       if (!pending.length) {
-        await this.sendLocal(lang === 'it' ? 'Nessuna scheda in attesa.' : 'No pending approval cards.');
+        await this.sendLocal(own(lang === 'it' ? 'Nessuna scheda in attesa.' : 'No pending approval cards.'));
         return;
       }
       for (const a of pending) {
-        const c = card(a);
+        const c = await this.leaving([a]);
         await this.sendLocal(c.text, c.buttons);
       }
       return;
@@ -1115,14 +1129,15 @@ export class TelegramChannel {
         : active[0];
       if (!target) {
         await this.sendLocal(
-          lang === 'it' ? 'Nessuna sortita attiva o in attesa da fermare.' : 'No active or waiting sortie to stop.',
+          own(
+            lang === 'it' ? 'Nessuna sortita attiva o in attesa da fermare.' : 'No active or waiting sortie to stop.',
+          ),
         );
         return;
       }
       const ref = `S-${target.id.slice(0, 4).toUpperCase()}`;
-      const prompt =
-        lang === 'it' ? `🔱 Fermare la sortita ${ref} (${target.title})?` : `🔱 Stop sortie ${ref} (${target.title})?`;
-      await this.sendLocal(prompt, [
+      const stop = (which: string) => (lang === 'it' ? `🔱 Fermare la sortita ${which}?` : `🔱 Stop sortie ${which}?`);
+      await this.sendLocal(await asks(this.store, [target.id], stop(`${ref} (${target.title})`), stop(ref)), [
         [
           {
             text: lang === 'it' ? '🔱 Conferma Spear' : '🔱 Confirm Spear',
@@ -1133,8 +1148,11 @@ export class TelegramChannel {
       ]);
       return;
     }
+    await this.ask(text, m.message_id, quoted ? { quoted } : {});
+  }
+  private async ask(text: string, message: number | undefined, more: ChatOptions): Promise<void> {
     if (!this.store.chat) {
-      await this.sendLocal('The agent loop is not available.');
+      await this.sendLocal(own('The agent loop is not available.'));
       return;
     }
     const typing = setInterval(() => {
@@ -1146,21 +1164,21 @@ export class TelegramChannel {
       const reply = await this.store.chat(text.slice(0, 4000), `telegram:${this.chatId}`, {
         signal: this.stopping.signal,
         // F-087-T16: a message Telegram delivers again is the same request.
-        ...(m.message_id !== undefined ? { requestId: `telegram-${m.message_id}` } : {}),
-        ...(quoted ? { quoted } : {}),
+        ...(message !== undefined ? { requestId: `telegram-${message}` } : {}),
+        ...more,
         onQueued: (ahead) => {
-          void this.sendLocal(formatQueuedMessage(ahead, lang));
+          void this.sendLocal(own(formatQueuedMessage(ahead, lang)));
         },
       });
-      await this.sendLocal(reply.reply ?? `I could not finish: ${reply.error ?? 'no reply'}`);
+      await this.sendLocal(await this.answer(reply));
       await this.deliver();
     } catch (e) {
       if (e instanceof QueueFullError) {
-        await this.sendLocal(formatQueueFullMessage(e.maxQueued, lang));
+        await this.sendLocal(own(formatQueueFullMessage(e.maxQueued, lang)));
         return;
       }
       if (e instanceof QueueCancelledError) {
-        await this.sendLocal(lang === 'it' ? 'Richiesta annullata in coda.' : 'Queued request cancelled.');
+        await this.sendLocal(own(lang === 'it' ? 'Richiesta annullata in coda.' : 'Queued request cancelled.'));
         return;
       }
       throw e;
@@ -1224,8 +1242,7 @@ export class TelegramChannel {
         facts.set(a.card.sortieId, [...(facts.get(a.card.sortieId) ?? []), a]);
         continue;
       }
-      const c = card(a);
-      if (await this.sendCard(c, a, sounded)) sent([a.id]);
+      if (await this.sendCard(await this.leaving([a]), a, sounded)) sent([a.id]);
       sounded = true;
     }
     const now = Date.now();
@@ -1234,8 +1251,7 @@ export class TelegramChannel {
       if (this.held.get(sortie)?.key !== key) this.held.set(sortie, { key, since: now });
       if (now - this.held.get(sortie)!.since < BUNDLE_WAIT_MS) continue;
       this.held.delete(sortie);
-      const c = group.length > 1 ? bundle(group) : card(group[0]!);
-      if (await this.sendCard(c, group[0]!, sounded)) sent(group.map((a) => a.id));
+      if (await this.sendCard(await this.leaving(group), group[0]!, sounded)) sent(group.map((a) => a.id));
       sounded = true;
     }
   }
@@ -1277,15 +1293,15 @@ export class TelegramChannel {
             try {
               // B-450: a coding job's notice by its outcome, in HTML; ⏰ is for reminders only.
               if (item.kind === 'coding_job' && item.notice) {
-                const text = codingNoticeText(item.notice);
+                const text = own(codingNoticeText(item.notice));
                 // B-450 review: HTML Telegram refuses to parse (a 400) goes again as plain text. Any other failure (a
                 // timeout, the network, a 5xx) may have been delivered: it is the send's, retried as before.
-                sent = await this.out(text, { ...o, html: codingNoticeHtml(item.notice) }).catch((e: unknown) => {
+                sent = await this.out(text, { ...o, html: own(codingNoticeHtml(item.notice)) }).catch((e: unknown) => {
                   if ((e as { status?: number }).status === 400 && /parse|entit/i.test(String((e as Error).message)))
                     return this.out(text, o);
                   throw e;
                 });
-              } else sent = await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`, o);
+              } else sent = await this.out(own(plainKind(item.kind) ? item.message : `⏰ ${item.message}`), o);
             } catch (e) {
               await this.recordDelivery(item.id, 'failed', e instanceof Error ? e.message : 'send failed');
               throw e;
@@ -1320,6 +1336,22 @@ export class TelegramChannel {
   }
   /** F-249-T03: cards this channel left for the morning; the store counts their time from then. */
   private readonly nightCards = new Set<string>();
+  private words() {
+    return keptWords(this.store.language?.() ?? 'en');
+  }
+  /** Misato's answer; F-142-T04: one that knows a picture given elsewhere stays where it can be read. */
+  private answer(reply: ChatReply): Promise<Leaves> {
+    const text = reply.reply ?? `I could not finish: ${reply.error ?? 'no reply'}`;
+    const from = repliedFrom(reply);
+    return asks(this.store, from, text, this.words().answer(from));
+  }
+  /** Cards of one request as they may leave: whole with their buttons, or only that they wait and for which tool. */
+  private async leaving(cards: Approval[]): Promise<{ text: Leaves; buttons?: Button[][] }> {
+    const { text, buttons } = cards.length > 1 ? bundle(cards) : card(cards[0]!);
+    const waits = this.words().card(cards[0]!.card.tool);
+    const said = await asks(this.store, [cards[0]!.card.sortieId], text, waits);
+    return said.text === text ? { text: said, buttons } : { text: said };
+  }
   private cardsAtNight = false;
   /**
    * The cards to send now. In quiet hours only one that comes from what the owner just wrote in this chat: they are
@@ -1341,9 +1373,9 @@ export class TelegramChannel {
     return waiting.filter((a) => !held.includes(a));
   }
   /** At night a card that got here is the owner's own, so the main base may show it too; by day the main base decides. */
-  private sendCard(c: { text: string; buttons: Button[][] }, a: Approval, sounded: boolean): Promise<boolean> {
+  private sendCard(c: { text: Leaves; buttons?: Button[][] }, a: Approval, sounded: boolean): Promise<boolean> {
     return this.out(c.text, {
-      buttons: c.buttons,
+      ...(c.buttons ? { buttons: c.buttons } : {}),
       urgent: this.isNight(),
       silent: sounded && this.nightCards.has(a.id),
     });
@@ -1380,20 +1412,21 @@ export class TelegramChannel {
     for (const n of [...lines, ...notes().filter((n) => n.digest)]) {
       const text = n.digest ? `\n${n.text}` : `• ${n.text}`;
       const last = parts.at(-1);
-      if (last && last.text.length + text.length < MORNING_MAX) {
+      // Said by this bot alone, so in a message of its own.
+      if (last && last.items[0]!.here === n.here && last.text.length + text.length < MORNING_MAX) {
         last.text += `\n${text}`;
         last.items.push(n);
       } else parts.push({ text: parts.length || n.digest ? text.trim() : `${title}\n${text}`, items: [n] });
     }
     for (const part of parts) {
-      if (!(await this.out(part.text, { kept: true }))) return true;
+      if (!(await this.out(own(part.text, part.items[0]!.here), { kept: true }))) return true;
       drop(new Set(part.items));
       for (const n of part.items) if (n.id) await this.recordDelivery(n.id, 'sent');
     }
     let sounded = parts.length > 0;
     for (const n of (this.state.night ?? []).filter((n) => n.buttons))
       try {
-        await this.sendLocal(n.text, n.buttons, false, n.baseId, false, sounded);
+        await this.sendLocal(own(n.text), n.buttons, false, n.baseId, false, sounded);
         sounded = true;
         drop(new Set([n]));
       } catch (e) {
@@ -1416,7 +1449,7 @@ export class TelegramChannel {
       let failed = false;
       for (const item of due) {
         try {
-          const sent = await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`, {
+          const sent = await this.out(own(plainKind(item.kind) ? item.message : `⏰ ${item.message}`), {
             id: item.id,
             urgent: item.kind === 'reminder' || item.urgent === true,
             line: this.line(item.message),
@@ -1431,103 +1464,4 @@ export class TelegramChannel {
       if (failed || this.stopping.signal.aborted) return;
     }
   }
-
-  private async handlePhoto(
-    sizes: { file_id: string; file_size?: number; width: number; height: number }[],
-    rawCaption: string,
-  ) {
-    const parsed = parsePhotoCaption(rawCaption);
-    if (!parsed) {
-      await this.sendLocal(
-        'Caption a photo with "recipe: <name>" (optional "step N"), "crash: <drone|id>", "part: <drone> <position>", or "battery: <number|label>".',
-      );
-      return;
-    }
-    const s = this.store as StoreApi & {
-      documents?: DocumentStore;
-      photos?: PhotoStore;
-    };
-    if (!s.photos) {
-      await this.sendLocal('Photo storage is not available here.');
-      return;
-    }
-    const target = resolveTelegramPhotoTarget(s, parsed);
-    if (!target) {
-      await this.sendLocal(`No unique ${parsed.ownerKind} matching "${parsed.query}".`);
-      return;
-    }
-    const eligible = sizes
-      .filter((p) => p.file_size === undefined || p.file_size <= MAX_PHOTO_BYTES)
-      .sort((a, b) => b.width * b.height - a.width * a.height);
-    const chosen = eligible[0];
-    if (!chosen) {
-      await this.sendLocal(`Photo exceeds the ${MAX_PHOTO_BYTES} byte limit.`);
-      return;
-    }
-    try {
-      const bytes = await this.api.downloadFile(chosen.file_id, MAX_PHOTO_BYTES, this.stopping.signal);
-      const saved = s.photos.attach({
-        ownerKind: parsed.ownerKind,
-        ownerId: target.id,
-        stepIndex: parsed.stepIndex,
-        bytes,
-        caption: parsed.caption,
-      });
-      const where = saved.stepIndex !== null ? ` (step ${saved.stepIndex + 1})` : '';
-      await this.sendLocal(`Attached photo to "${target.label}"${where}: ${saved.url}`);
-    } catch (e) {
-      await this.sendLocal(`Photo could not be attached: ${e instanceof Error ? e.message : 'invalid photo'}`);
-    }
-  }
-}
-
-export interface ParsedPhotoCaption {
-  ownerKind: PhotoOwnerKind;
-  query: string;
-  stepIndex: number | null;
-  caption: string;
-}
-
-const CAPTION_KIND: Readonly<Record<string, PhotoOwnerKind>> = {
-  recipe: 'recipe',
-  ricetta: 'recipe',
-  crash: 'crash',
-  part: 'part',
-  parte: 'part',
-  battery: 'battery',
-  batteria: 'battery',
-};
-
-/** Parses a Telegram photo caption for a recipe, crash, part, or battery. */
-export function parsePhotoCaption(raw: string): ParsedPhotoCaption | null {
-  const trimmed = raw.trim();
-  const m = /^(recipe|ricetta|crash|part|parte|battery|batteria)\s*:\s*(.+)$/i.exec(trimmed);
-  if (!m) return null;
-  const ownerKind = CAPTION_KIND[m[1]!.toLowerCase()]!;
-  let rest = m[2]!.trim();
-  let stepIndex: number | null = null;
-  if (ownerKind === 'recipe') {
-    const stepMatch = /\s+(?:step|passaggio)\s+(\d+)\s*$/i.exec(rest);
-    if (stepMatch) {
-      const n = Number(stepMatch[1]);
-      if (!Number.isInteger(n) || n < 1) return null;
-      stepIndex = n - 1;
-      rest = rest.slice(0, stepMatch.index).trim();
-    }
-  }
-  if (!rest) return null;
-  return { ownerKind, query: rest, stepIndex, caption: trimmed };
-}
-
-function resolveTelegramPhotoTarget(
-  s: { documents?: DocumentStore },
-  parsed: ParsedPhotoCaption,
-): { id: string; label: string } | undefined {
-  if (parsed.ownerKind === 'recipe' && s.documents) {
-    const exact = s.documents.get(parsed.query);
-    const matches = exact ? [exact] : s.documents.recall(parsed.query);
-    const doc = exact ?? (matches.length === 1 ? matches[0]! : undefined);
-    return doc ? { id: doc.id, label: doc.title } : undefined;
-  }
-  return builtinPackRegistry.resolveTelegramPhoto(s, parsed.ownerKind, parsed.query);
 }

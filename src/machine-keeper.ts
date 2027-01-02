@@ -10,7 +10,9 @@ import type { HeardUsage } from './kaji-link.ts';
 import { KeeperStore, type Found, type KeeperScope, type Reading } from './keeper.ts';
 import { HourlyLook, KeeperProofs } from './keeper-proofs.ts';
 import type { MachineView } from './looks-view.ts';
+import { diskOf, loadOf, sayObserved } from './reading.ts';
 import { drillDue, drillTrouble, goodBackup, OFF_HOST, type DataFolder, type Drill } from './restore-drill.ts';
+import { whyFailed } from './why-failed.ts';
 
 export const MACHINE_KINDS = ['machine-load', 'machine-disk', 'machine-backups', 'machine-restore'] as const;
 export type MachineKind = (typeof MACHINE_KINDS)[number];
@@ -69,7 +71,6 @@ const days = (ms: number) => {
   const n = Math.floor(ms / (24 * HOUR));
   return n ? `${n} ${n === 1 ? 'day' : 'days'}` : `${Math.floor(ms / HOUR)} hours`;
 };
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
 
 /** The notes of `list`, oldest first, from the first to the last one of the newest ten minutes or more over the cores. */
 function overFor(list: readonly MachineSample[]): MachineSample[] {
@@ -85,7 +86,12 @@ function overFor(list: readonly MachineSample[]): MachineSample[] {
   return last;
 }
 
-export function loadReading(list: readonly MachineSample[]): Reading {
+export function loadReading(list: readonly MachineSample[], base?: string, now?: Date): Reading {
+  const last = list.at(-1);
+  if (base && now) {
+    const seen = loadOf(last, base, now);
+    if (seen.state !== 'read') return { unread: sayObserved(seen) };
+  }
   if (list.length < 2) return { unread: 'The load was not written down for ten minutes yet.' };
   const over = overFor(list);
   if (!over.length) return ok;
@@ -104,9 +110,10 @@ export function loadReading(list: readonly MachineSample[]): Reading {
   };
 }
 
-export function diskReading(last: MachineSample | undefined, minFreeGB: number): Reading {
-  if (!last || last.free === null) return { unread: 'The free disk space was not read.' };
-  const free = last.free / GB;
+export function diskReading(last: MachineSample | undefined, minFreeGB: number, base?: string, now?: Date): Reading {
+  const seen = diskOf(last, base ?? 'this base', now ?? new Date(last?.at ?? 0));
+  if (seen.state !== 'read') return { unread: sayObserved(seen) };
+  const free = seen.value / GB;
   if (free >= minFreeGB) return ok;
   return {
     found: [
@@ -271,12 +278,17 @@ export class MachineKeeper {
       const programs = own.load > own.cores ? await this.sources.programs().catch(() => []) : [];
       this.write(here, { ...own, at: now.toISOString(), programs });
     } catch (e) {
-      said.set(here, `Not read: ${reason(e)}`);
+      said.set(here, `Not read: ${whyFailed(e)}`);
     }
     for (const { id, heard } of await this.sources.others()) {
-      const s = heardSample(heard, now);
-      if (typeof s !== 'string') this.write(id, s);
-      said.set(id, typeof s === 'string' ? s : null);
+      // F-256-T55: a base whose word cannot be read is named, and those after it are still read.
+      try {
+        const s = heardSample(heard, now);
+        if (typeof s !== 'string') this.write(id, s);
+        said.set(id, typeof s === 'string' ? s : null);
+      } catch (e) {
+        said.set(id, `Not read: ${whyFailed(e)}`);
+      }
     }
     this.db.prepare('DELETE FROM machine_samples WHERE at<?').run(new Date(now.getTime() - KEPT_MS).toISOString());
     return said;
@@ -297,8 +309,8 @@ export class MachineKeeper {
     const last = list.at(-1);
     const notes = { from: list[0]?.at ?? null, to: last?.at ?? null, notes: list.length };
     const readings: Readings = {
-      'machine-load': silent ? { unread: silent } : loadReading(list),
-      'machine-disk': silent ? { unread: silent } : diskReading(last, this.sources.minFreeGB),
+      'machine-load': silent ? { unread: silent } : loadReading(list, id, now),
+      'machine-disk': silent ? { unread: silent } : diskReading(last, this.sources.minFreeGB, id, now),
       ...(id === this.sources.here
         ? await this.kept(now)
         : {
@@ -340,7 +352,7 @@ export class MachineKeeper {
         'machine-restore': restoreReading(folders, copies, drills, every, now),
       };
     } catch (e) {
-      const unread = `Not read: ${reason(e)}`;
+      const unread = `Not read: ${whyFailed(e)}`;
       return { 'machine-backups': { unread }, 'machine-restore': { unread } };
     }
   }

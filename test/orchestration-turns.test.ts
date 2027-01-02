@@ -495,3 +495,14 @@ test('F-193-T13: a card nobody decided in time is told as not decided and not ru
     },
   );
 });
+
+test('a plan of a request about a picture is marked in every piece, and no pilot is asked', async () => {
+  await withPlan({ coder: [{ reply: 'Done.' }] }, async ({ store, run, runner, asks, sortie, piece }) => {
+    const plan = store.orchestration.run(run)!.sortieId;
+    store.ledger.note(plan, 'misato.request', { text: 'x', kept: 'picture', route: 'local' });
+    await runner.run(run);
+    assert.deepEqual(asks, []);
+    assert.notEqual(piece().status, 'approved');
+    assert.ok(kinds(store, sortie()).includes('sortie.kept'));
+  });
+});

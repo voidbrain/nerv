@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-256-T95",
+  "parent": "F-256",
+  "title": "A role opens the rules and procedure pages it covers, and each rule names its role",
+  "goal": "The owner sees who answers for each rule, and which rules nobody answers for",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-30: \"will i see roles table in summary or somewhere else? / will i see rules / procedures they cover?\" The table is the Roles section of the Workshop's Summary (F-256-T15); the rules and procedures are missing there",
+    "A role's line lists the rules and the procedure pages it covers, by name; each opens its own text. In the Rules section each rule's line names its role. A rule or a page that no role covers is counted and shown first, and the role is not shown as complete by leaving it out",
+    "Bricks' parts only; Italian and English, 1440 and 390 px, keyboard, axe; failing test first, in test/workshop-summary-rules.browser.mjs"
+  ],
+  "dependsOn": [
+    "F-256-T43"
+  ],
+  "resources": [
+    "web/src/roles-map.ts",
+    "web/src/rules-map.ts",
+    "test/workshop-summary-rules.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-256-T43 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

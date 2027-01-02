@@ -29,6 +29,13 @@
       "pr": 2516,
       "train": 2529,
       "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
     }
   ],
   "validation": [
@@ -40,7 +47,8 @@
   "acceptance": [
     "The owner stops the NERV Agency service on NERV-01 (or its Ollama) at the agent's signal, and starts it again once F-006-T36 says so",
     "kaji list on NERV-02 shows NERV-01 online again and doctor reports no revision skew",
-    "2026-12-23 (owner-step check): also carries F-135-T04: NERV-01 stays off for 17 minutes, so the watcher's notice (limit 15 minutes) is seen in the same stop"
+    "2026-12-23 (owner-step check): also carries F-135-T04: NERV-01 stays off for 17 minutes, so the watcher's notice (limit 15 minutes) is seen in the same stop",
+    "2026-12-30, not the owner's turn yet: it needs the second computer, which the owner put aside for now (\"yes\", 2026-12-30, F-263-T10). Looked at again on 2027-06-30, or sooner when it is there"
   ],
   "dependsOn": [
     "F-006-T33",
@@ -66,6 +74,11 @@
     {
       "pr": 2516,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
-  ]
+  ],
+  "notBefore": "2027-06-30"
 }

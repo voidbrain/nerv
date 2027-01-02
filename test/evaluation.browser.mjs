@@ -720,8 +720,8 @@ test(
         await until(`${signedIn}&&${push}.includes('Add to Home Screen')`);
         assert.equal(await evaluate(`document.querySelector('#btn-push-enable')`), null, 'no Enable button in a tab');
         await page('Page.removeScriptToEvaluateOnNewDocument', { identifier: tab.identifier });
-
-        // The installed app, paired with a device credential; permission and the push service are stubbed.
+        // The installed app, paired with a device credential, its storage its own; permission and push service stubbed.
+        await evaluate(`localStorage.removeItem('nerv.browser'), sessionStorage.clear()`);
         await page('Page.addScriptToEvaluateOnNewDocument', {
           source: `Object.defineProperty(Navigator.prototype,'standalone',{configurable:true,get:()=>true});
             window.__perm='default';window.__asked=0;let sub=null;

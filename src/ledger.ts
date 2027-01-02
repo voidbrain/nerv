@@ -4,6 +4,7 @@ import { LedgerQueries } from './ledger-queries.ts';
 import { withoutKept } from './kept-requests.ts';
 import { AS_LOCAL, FROM_PEER, HIDES_SECRET, LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
 import { withStopped } from './stopped-request.ts';
+import { isKept } from './kept-here.ts';
 import { requestsBetween, savedDocument, summarized } from './outside-records.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { overlappingDomains } from './pilots.ts';
@@ -197,7 +198,7 @@ const iso = (now: Date, plus = 0) => new Date(now.getTime() + plus).toISOString(
 export class Ledger {
   readonly db: DatabaseSync;
   readonly tools: ReadonlyMap<string, Tool>;
-  readonly policy: Policy;
+  policy: Policy;
   readonly grantTtlMs: number;
   readonly approvalTtlMs: number;
   /** F-223-T03: set by the Store; without it no proposal is ever covered by a lane. */
@@ -775,6 +776,7 @@ export class Ledger {
       | 'misato.print-route'
       | 'owner.press'
       | 'owner.press_refused'
+      | 'sortie.kept'
       | 'terminal.closed'
       | 'terminal.unknown'
       | OwnerUseKind,
@@ -862,23 +864,21 @@ export class Ledger {
     });
   }
   private exchange(sortieId: string, requestPayload: string): Turn & { about?: string } {
-    const asLocal = this.db.prepare(AS_LOCAL).get(sortieId);
     const reply = this.db
       .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1")
       .get(sortieId) as { payload: string } | undefined;
-    const ran = (
-      this.db
-        .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='action.done' ORDER BY sequence")
-        .all(sortieId) as { payload: string }[]
-    ).map((e) => {
-      const p = withoutKept(JSON.parse(e.payload) as { tool: string; result: unknown });
-      return `${p.tool} → ${JSON.stringify(p.result).slice(0, 300)}`;
-    });
-    const { text, about } = JSON.parse(requestPayload) as { text: string; about?: string };
+    const done = this.db
+      .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='action.done' ORDER BY sequence")
+      .all(sortieId) as { payload: string }[];
+    const ran = done
+      .map((e) => withoutKept(JSON.parse(e.payload) as { tool: string; result: unknown }))
+      .map((p) => `${p.tool} → ${JSON.stringify(p.result).slice(0, 300)}`);
+    const { text, about } = JSON.parse(requestPayload) as EventPayloads['misato.request'];
     return {
       source: sortieId,
       tainted: this.trust(sortieId) === 'tainted',
-      ...(asLocal ? { local: true as const } : {}),
+      ...(this.db.prepare(AS_LOCAL).get(sortieId) ? { local: true as const } : {}),
+      ...(isKept(this.db, sortieId) ? { picture: true as const } : {}),
       ...(this.db.prepare(FROM_PEER).get(sortieId) ? { peer: true as const } : {}),
       request: text,
       ...(about ? { about } : {}),

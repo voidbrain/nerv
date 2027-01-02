@@ -4,10 +4,11 @@
   "parent": "B-199",
   "title": "Agent: start a codex coding job from the service on NERV-01",
   "goal": "codex output in the Coding jobs card",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "On NERV-01 after `nerv update` installs #954: the agent runs `nerv job start nerv F-153-T06 --agent codex` and records the Blue card it opens; it never approves that card itself (owner 2026-12-10, \"split it\": the approval is the owner's, B-199-T03)",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-30, closed: overtaken by the queues. On 2026-12-21 the service started codex nine times from a queue, and each run worked (coding_runs, read only); the one failure \"codex is not installed or not on PATH\" is the run of 2026-12-03, before the fix.. The test that keeps the repair: test/coding-agents.test.ts"
   ],
   "dependsOn": [
     "B-199-T01"
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement. Closed 2026-12-30.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
@@ -42,6 +43,10 @@
     {
       "pr": 1002,
       "note": "owner check became agent work"
+    },
+    {
+      "pr": 3127,
+      "note": "closed"
     }
   ],
   "relates": [

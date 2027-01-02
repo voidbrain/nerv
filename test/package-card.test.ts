@@ -21,7 +21,7 @@ afterEach(() => {
 
 const REQUEST = 'I need a package.\nNERV-PACKAGE-REQUEST {"name":"tiny-date","version":"1.2.3","why":"parse dates"}';
 
-function setup(request = REQUEST) {
+function setup(request = REQUEST, more: { allow?: string[]; brings?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-package-card-'));
   dirs.push(root);
   const repo = join(root, 'sample');
@@ -36,6 +36,7 @@ function setup(request = REQUEST) {
   const notices: CodingJobNotice[] = [];
   const installs: InstallInput[] = [];
   let runs = 0;
+  let looks = 0;
   store.codingJobs = new CodingJobs({
     db: store.db,
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
@@ -44,9 +45,14 @@ function setup(request = REQUEST) {
         ? { testPassed: false, testSummary: request, tokens: 1, costUsd: 0 }
         : { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 },
     installPackage: async (input) => {
-      installs.push(input);
-      return { ok: true, commit };
+      // B-651-T01: the look before the card is a dry run, which installs nothing.
+      if (!input.dryRun) installs.push(input);
+      else looks++;
+      const { brings } = more;
+      if (brings) return { ok: false, why: `needs your approval: ${brings}`, owner: [brings] };
+      return { ok: true, commit, integrity: 'sha512-invented' };
     },
+    packageAllowlist: () => more.allow ?? [],
     hider: (sortieId) => store.ledger.hider(sortieId),
     requestPackageApproval: (c) => store.proposePackageCard(c),
     notify: (line, _actor, notice) => {
@@ -71,7 +77,7 @@ function setup(request = REQUEST) {
     await store.codingJobs!.settled(jobId);
     return jobId;
   };
-  return { store, cards, run, inbox, notices, installs };
+  return { store, cards, run, inbox, notices, installs, looks: () => looks };
 }
 
 describe('F-228-T05 the owner card for an unknown package', () => {
@@ -103,6 +109,24 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     assert.match(card(pending).text, /npm package tiny-date@1\.2\.3 for sample, job .* Why: parse dates/);
   });
 
+  it('B-651-T01: no card for a package that brings one nobody approved, also when the named one is known', async () => {
+    for (const allow of [[], ['tiny-date@1.2.3']]) {
+      const { cards, run, inbox } = setup(REQUEST, { allow, brings: 'stranger@1.0.0' });
+      await run();
+      assert.deepEqual(cards(), [], 'a yes to tiny-date would not cover stranger');
+      assert.match(inbox.join('\n'), /the install stopped: .*stranger@1\.0\.0/);
+    }
+  });
+
+  it('B-651-T01: no look and no card for a job that was restarted for packages as often as it may', async () => {
+    const { store, cards, run, inbox, looks } = setup();
+    (store.codingJobs as unknown as { packageRestarts: Pick<Map<string, number>, 'get'> }).packageRestarts.get = () =>
+      3;
+    await run();
+    assert.deepEqual([cards(), looks()], [[], 0]);
+    assert.match(inbox.join('\n'), /already restarted 3 times for packages/);
+  });
+
   it('B-598-T03: a secret in the why is hidden, whole or cut, and the request is still read', async () => {
     for (const [why, shown] of [
       ['it opens with pwd=Gufo5521', 'it opens with pwd=[redacted]'],
@@ -125,6 +149,7 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     assert.equal(installs.length, 1, 'installed once');
     const install = installs[0]!;
     assert.deepEqual([install.request.name, install.request.version], ['tiny-date', '1.2.3']);
+    assert.equal(install.integrity, 'sha512-invented', 'B-651-T01: the checksum that the look found');
     assert.equal(install.gate({ name: 'tiny-date', version: '1.2.3' }).decision, 'pre-approved');
     assert.equal(
       install.gate({ name: 'tiny-date', version: '1.2.4' }).decision,

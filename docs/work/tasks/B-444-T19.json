@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-444-T19",
+  "parent": "B-444",
+  "title": "The Windows tests run in five parts: one of four ran into its time limit",
+  "goal": "The Windows tests run in five parts: one of four ran into its time limit",
+  "status": "implemented",
+  "acceptance": [
+    "Found 2027-01-02 on the merge train of #3392 (run 53257393625): windows-4 was stopped at 16 minutes. In the last ten full runs the four parts took 8 to 16 minutes, so the limit was met again three days after B-444-T16",
+    "Five parts, dealt by measured time as before; each test file still runs exactly once and the two Gauntlet files stay apart. The test that compares the parts reads their number from ci.yml. Test: test/windows-ci-script.test.ts, test/verification-policy.test.mjs",
+    "To see after the merge: each part of the first five full runs ends in under 13 minutes",
+    "2027-01-02, built. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".github/workflows/ci.yml",
+    "test/windows-ci-script.test.ts",
+    "test/verification-policy.test.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3477,
+      "train": 3479,
+      "commit": "1758565023389118f8fbd4b05fbfab6798ff738e"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 0,
+    "actualAgentHours": 0.25,
+    "actualSource": "stated"
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3477,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

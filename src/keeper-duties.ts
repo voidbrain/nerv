@@ -50,9 +50,32 @@ export const DUTIES: readonly Duty[] = [
     'nessuna pull request resta ferma, resta rossa o aspetta modifiche',
   ),
   look('landing', 'the lander goes on, and what may land lands', 'il lander va avanti, e quello che può entrare entra'),
+  {
+    ...look(
+      'queues-stopped',
+      'no coding queue stands still with work that nothing will start',
+      'nessuna coda di codice resta ferma con del lavoro che niente farà partire',
+    ),
+    only: ['nerv'],
+  },
+  look(
+    'limits-near',
+    'no limit of open pull requests is reached without a word before',
+    'nessun limite di pull request aperte è raggiunto senza un avviso prima',
+  ),
   look('security-alerts', 'security alerts are looked at', 'gli avvisi di sicurezza sono guardati'),
   look('folders-left', 'no finished folder stays on disk', 'nessuna cartella finita resta sul disco'),
+  look(
+    'branches-left',
+    'no finished work of an open step stays on a side branch',
+    'nessun lavoro finito di un passo aperto resta su un ramo laterale',
+  ),
   look('waits-on-done', 'no step waits for something already done', 'nessun passo aspetta qualcosa che è già fatto'),
+  look(
+    'late-looks',
+    'a built step has seven days for its look',
+    'un passo costruito ha sette giorni per essere guardato',
+  ),
   look('finding-outcomes', 'every review finding has its outcome', 'ogni rilievo di una revisione ha il suo esito'),
   {
     ...look(
@@ -74,6 +97,26 @@ export const DUTIES: readonly Duty[] = [
       'ogni sì del proprietario ha un passo che lo realizza',
     ),
     role: 'researcher',
+  },
+  {
+    ...look(
+      'stray-documents',
+      'no document or picture about our projects stands outside NERV and the repositories',
+      'nessun documento o immagine sui nostri progetti sta fuori da NERV e dai repository',
+    ),
+    look: 'nightly',
+    only: ['nerv'],
+  },
+  {
+    id: 'solution-look',
+    role: 'project-keeper',
+    what: {
+      en: 'every repository is a project, archived or left out with a reason, and somebody looks at each setting of no project',
+      it: 'ogni repository è un progetto, archiviato o lasciato fuori con un motivo, e qualcuno guarda ogni impostazione di nessun progetto',
+    },
+    by: 'code',
+    cost: 'nothing',
+    look: 'daily',
   },
   {
     id: 'look-outside',
@@ -175,4 +218,6 @@ export const DUTIES: readonly Duty[] = [
 
 /** What a keeper looks at in a project. */
 export const looksAt = (project: string): (Duty & { id: FindingKind; look: 'hourly' | 'nightly' })[] =>
-  DUTIES.filter((d) => d.look && (!d.only || d.only.includes(project))) as ReturnType<typeof looksAt>;
+  DUTIES.filter((d) => d.look && d.look !== 'daily' && (!d.only || d.only.includes(project))) as ReturnType<
+    typeof looksAt
+  >;

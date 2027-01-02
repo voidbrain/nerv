@@ -1,3 +1,4 @@
+import { MODEL_OPERATIONS } from './rpc-model-schemas.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -232,17 +233,7 @@ export class UsageStore {
     db.exec(USAGE_SCHEMA);
   }
   begin(operation: string): string {
-    if (
-      ![
-        'model.complete',
-        'misato.step',
-        'casper.verdict',
-        'consultant.advise',
-        'instrumentality.digest',
-        'orchestration.turn',
-      ].includes(operation)
-    )
-      throw new Error('Invalid model operation.');
+    if (!(MODEL_OPERATIONS as readonly string[]).includes(operation)) throw new Error('Invalid model operation.');
     const id = randomUUID();
     const r: UsageRecord = {
       id,

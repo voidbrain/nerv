@@ -6,7 +6,14 @@ import { ownerUseSchemas } from './rpc-schemas-owner.ts';
 import { gitSchemas } from './rpc-schemas-git.ts';
 import { HISTORY_LIMIT } from './history.ts';
 import { terminalSchemas } from './rpc-schemas-terminals.ts';
-import { cloudSpend, codingLeases, modelComplete } from './rpc-model-schemas.ts';
+import {
+  cloudSpend,
+  codingLeases,
+  KEPT_SCHEMA,
+  misatoPicture,
+  MODEL_OPERATIONS,
+  modelComplete,
+} from './rpc-model-schemas.ts';
 
 const history = {
   type: 'object',
@@ -126,6 +133,13 @@ const outboxResult = {
   },
   additionalProperties: false,
 };
+/** A call that names one request and nothing else. */
+const sortieOnly = {
+  type: 'object',
+  required: ['sortieId'],
+  properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
+  additionalProperties: false,
+};
 /** A name to look for: a document, an item (F-143-T03), its web images (F-143-T05). */
 const nameQuery = {
   type: 'object',
@@ -190,9 +204,7 @@ export const methodSchemas = {
   'coding.runInfo': {
     type: 'object',
     required: ['jobId'],
-    properties: {
-      jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' },
-    },
+    properties: { jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' } },
     additionalProperties: false,
   },
   'queue.startStep': {
@@ -272,16 +284,7 @@ export const methodSchemas = {
     type: 'object',
     required: ['operation'],
     properties: {
-      operation: {
-        enum: [
-          'model.complete',
-          'misato.step',
-          'casper.verdict',
-          'consultant.advise',
-          'instrumentality.digest',
-          'orchestration.turn',
-        ],
-      },
+      operation: { enum: [...MODEL_OPERATIONS] },
     },
     additionalProperties: false,
   },
@@ -577,6 +580,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'sorties.kept': KEPT_SCHEMA,
   'approvals.hold': {
     type: 'object',
     required: ['ids'],
@@ -779,18 +783,8 @@ export const methodSchemas = {
   'watch.poll': empty,
   'watch.recover': empty,
   'watch.claim': empty,
-  'watch.get': {
-    type: 'object',
-    required: ['sortieId'],
-    properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
-  'watch.plan': {
-    type: 'object',
-    required: ['sortieId'],
-    properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
+  'watch.get': sortieOnly,
+  'watch.plan': sortieOnly,
   'watch.finish': {
     type: 'object',
     required: ['sortieId', 'status', 'reply'],
@@ -807,15 +801,13 @@ export const methodSchemas = {
     properties: {
       title: { type: 'string', minLength: 1, maxLength: 500 },
       source: { enum: ['owner', 'misato', 'instrumentality', 'marduk'] },
+      from: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 100 } },
+      kept: { enum: ['picture'] },
+      agent: { type: 'string', pattern: '^[a-z0-9-]{1,30}$' },
     },
     additionalProperties: false,
   },
-  'sorties.remoteResults': {
-    type: 'object',
-    required: ['sortieId'],
-    properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
+  'sorties.remoteResults': sortieOnly,
   'documents.find': nameQuery,
   'documents.matches': nameQuery,
   'openverse.search': nameQuery,
@@ -1154,12 +1146,8 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'misato.claim': {
-    type: 'object',
-    required: ['sortieId'],
-    properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
+  'misato.claim': sortieOnly,
+  'misato.picture': misatoPicture,
   'misato.step': {
     type: 'object',
     required: ['request', 'history'],

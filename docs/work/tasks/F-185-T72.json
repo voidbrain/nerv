@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-185-T72",
+  "parent": "F-185",
+  "title": "A late look and a verify queue never take the same step, and a base says why it is unwell in the language of the owner",
+  "goal": "No look is made twice, and a message is read in one language",
+  "status": "planned",
+  "acceptance": [
+    "Seen by a reader on 2026-12-31: the keeper offers a late look of a built step to a coding queue, and a verify queue can freeze the same step before that look is in a batch; one of the two is then for nothing. The one that has it first keeps it, and the other leaves it out",
+    "A base that works worse after an update says why in short English words (src/base-health.ts), which stand as they are in the Italian message. Each reason NERV writes gets its Italian; one that it does not know is shown as given",
+    "Failing tests first, with invented steps and bases"
+  ],
+  "dependsOn": [
+    "F-256-T78",
+    "F-256-T72"
+  ],
+  "resources": [
+    "src/queue-store.ts",
+    "src/keeper-repair.ts",
+    "src/base-health.ts",
+    "src/notice-italian.ts",
+    "test/queue-verify-run.test.ts",
+    "test/notice-italian.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-31. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

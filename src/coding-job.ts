@@ -1265,12 +1265,18 @@ export const isAgyFolder = (path: string): boolean => /(^|\/)[._]agents?(\/|$)/i
 /** B-447-T08: documents for people, which the harness lists only because it gave their first version: no guard, no rule. */
 const HARNESS_DOCUMENTS = new Set(['README.md', 'docs/STYLE-GUIDE.md', 'docs/DESIGN.md']);
 
+const GUARDED = /^(\.github(\/|$)|\.harness\.json$|\.claude(\/settings\.json)?$)/iu;
 /**
- * B-447-T01: the guard and harness files a push may not change under a queue's standing approval: anything in
- * `.github/`, `.harness.json`, `.claude/settings.json` (where the guard's agent adapter is wired), agy's folders
- * (`isAgyFolder`) and every file the
- * base's `.harness.json` lists as copied, forked or adapted (the guard among them), HARNESS_DOCUMENTS aside. `harness` is that file's text, or
- * null when the base has none.
+ * B-447-T01: what no standing approval covers: `.github/`, `.harness.json`, `.claude/settings.json` (where the guard's
+ * agent adapter is wired) and agy's folders; the folders' own names too, as a link or a submodule, in any letter case.
+ */
+export const alwaysAsks = (path: string): boolean => GUARDED.test(path) || isAgyFolder(path);
+/** One name for all the ways a Mac may write it. */
+const sameName = (path: string): string => path.normalize('NFKC').toLowerCase();
+
+/**
+ * The files a push may not change under a queue's standing approval: those of `alwaysAsks` and each the base's
+ * `.harness.json` lists as copied, forked or adapted, HARNESS_DOCUMENTS aside. `harness` is its text, null without one.
  */
 export function protectedPushFiles(files: readonly string[], harness: string | null): string[] {
   const listed = new Set<string>();
@@ -1279,17 +1285,10 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
     for (const key of ['copied', 'forked', 'adapted']) {
       const v = parsed[key];
       const paths = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v) : [];
-      for (const p of paths) if (typeof p === 'string' && !HARNESS_DOCUMENTS.has(p)) listed.add(p);
+      for (const p of paths) if (typeof p === 'string' && !HARNESS_DOCUMENTS.has(p)) listed.add(sameName(p));
     }
   }
-  return files.filter(
-    (f) =>
-      f.startsWith('.github/') ||
-      f === '.harness.json' ||
-      f === '.claude/settings.json' ||
-      isAgyFolder(f) ||
-      listed.has(f),
-  );
+  return files.filter((f) => alwaysAsks(f) || listed.has(sameName(f)));
 }
 
 /**
@@ -1297,12 +1296,14 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
  * with `git ls-remote` (fetched when missing, no ref written), and the files are the trees' difference between that tip
  * and the approved head, renames split into both paths, read as src/verified-git.ts does. Any failure to read asks too, a
- * `signal` that stops it included. B-436-T13: no call here holds the event loop.
+ * `signal` that stops it included. B-436-T13: no call here holds the event loop. `draft`: whether these guarded files, of
+ * all these, may go out as a draft (B-651-T05).
  */
 export async function standingPushRefusal(
   request: Pick<CodingJobPushRequest, 'worktreePath' | 'baseBranch' | 'head' | 'remote'>,
   timeoutMs = PUSH_TIMEOUT_MS,
   signal?: AbortSignal,
+  draft?: (guarded: string[], files: string[]) => Promise<boolean>,
 ): Promise<string | null> {
   const prefix = 'Not covered by the standing approval:';
   try {
@@ -1337,7 +1338,7 @@ export async function standingPushRefusal(
     const files = await changedPaths(read, tip, request.head.trim());
     const harness = await rootFile(read, tip, '.harness.json');
     const hit = protectedPushFiles(files, harness);
-    if (!hit.length) return null;
+    if (!hit.length || (await draft?.(hit, files))) return null;
     const shown = hit.slice(0, 5).join(', ') + (hit.length > 5 ? ` and ${hit.length - 5} more` : '');
     return `${prefix} it changes guard or harness files (${shown}).`;
   } catch {

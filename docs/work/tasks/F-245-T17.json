@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "id": "F-245-T17",
+  "parent": "F-245",
+  "title": "Home, agents, health, usage, pilots and models are built from Bricks",
+  "goal": "The panels of the dashboard build nothing by hand",
+  "status": "planned",
+  "acceptance": [
+    "By the rules of F-245-T05: the parts and looks of these panels from Bricks, the counts of these files at zero or the reason beside each, the browser tests of these pages passing, a picture before and after where a page looks different",
+    "Test: npm run check:conventions refuses a higher count, with docs/ui-baseline.json lowered in the same pull request"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/home-chat.ts",
+    "web/src/home-needs.ts",
+    "web/src/home-page.ts",
+    "web/src/agents-talk.ts",
+    "web/src/agent-says.ts",
+    "web/src/agents-panel.ts",
+    "web/src/running-agents.ts",
+    "web/src/health-panel.ts",
+    "web/src/usage-panel.ts",
+    "web/src/usage-rings.ts",
+    "web/src/models-panel.ts",
+    "web/src/modules-panel.ts",
+    "web/src/pilots-panel.ts",
+    "web/src/pilot-names.ts",
+    "web/src/skills-panel.ts",
+    "web/src/tools-panel.ts",
+    "web/src/gauntlet-panel.ts",
+    "web/src/apps-page.ts",
+    "web/src/app-opening.ts",
+    "src/new-record.ts",
+    "docs/ui-baseline.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3471,
+      "train": 3482,
+      "commit": "f4f836be7296f381494db0fb265340ebb8b57802"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-30 from F-245-T05 (24 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 3451,
+      "note": "opened by NERV from coding/f-245-t17-2896d2e9"
+    },
+    {
+      "pr": 3471,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "one-version"
+  ],
+  "relates": [
+    {
+      "step": "F-245-T18",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    },
+    {
+      "step": "F-245-T19",
+      "kind": "distinct",
+      "why": "the same rules on other files; no file is in both"
+    }
+  ]
+}

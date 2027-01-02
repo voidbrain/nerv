@@ -1,5 +1,5 @@
 import { ownServers } from './own-servers.ts';
-import { renderMarkdown } from './coding-job-view.ts';
+import { renderMarkdown } from './markdown.ts';
 import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
@@ -7,7 +7,9 @@ import { agentCanStart, pasteTexts, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 import { failedRead } from './live-index-cache.ts';
 import { CLOSE_AFTER_BATCH, freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
-import { readTaskTexts, undoableSteps, type TaskText } from './queue-undoable.ts';
+import type { QueueNextOptions } from './queue-next-options.ts';
+import { bigSteps } from './queue-projects.ts';
+import { readTaskTexts, undoableSteps } from './queue-undoable.ts';
 import { nextActionOf } from './step-recap.ts';
 import { decisionOptions, problemOf } from './owner-brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -48,7 +50,7 @@ import { RpcFault } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
-import { filesUnread, ShippedReader } from './shipped-work.ts';
+import { ShippedReader, unreadNotes } from './shipped-work.ts';
 
 export { callModelWithUsage } from './model-call-usage.ts';
 
@@ -442,6 +444,7 @@ export type QueuePreviewView =
 export async function readQueuePreview(
   options: { home?: string; toolsProcess: () => ProcessClient },
   count: number,
+  order?: ReadonlyMap<string, number>,
 ): Promise<QueuePreviewView> {
   if (!Number.isInteger(count) || count < 1 || count > 8) throw new Error('Queues: a whole number from 1 to 8.');
   const view = await readLiveIndexGraph(options);
@@ -450,7 +453,7 @@ export async function readQueuePreview(
   const batches = new Map<number, string[]>();
   const taken = new Set<string>();
   for (let q = 1; q <= count; q++) {
-    const batch = freezeBatch(nodes, { taken });
+    const batch = freezeBatch(nodes, { taken, order });
     batch.forEach((id) => taken.add(id));
     batches.set(q, batch);
   }
@@ -501,15 +504,7 @@ const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
  * B-467: a step whose task file on its repository's origin default branch says a job cannot finish it is left out.
  */
 export async function readQueueNext(
-  options: {
-    home?: string;
-    toolsProcess: () => ProcessClient;
-    deadlineMs?: number;
-    shipped?: ShippedReader;
-    tasks?: (steps: readonly string[]) => Promise<ReadonlyMap<string, TaskText>>;
-    /** F-256-T13: the repairs of the project keepers, taken before the steps of the live index. */
-    first?: () => readonly WorkGraphNode[];
-  },
+  options: QueueNextOptions,
   queues: QueueStore,
   queue: number,
   named: readonly string[] = [],
@@ -521,7 +516,7 @@ export async function readQueueNext(
 ): Promise<QueueNext> {
   // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
   const open = queues.openBatchNext(queue);
-  if (open) return open;
+  if (open && !options.room) return open;
   const running = freezing.get(queues) ?? new Map<number, Promise<QueueNext>>();
   freezing.set(queues, running);
   let freeze = running.get(queue);
@@ -533,10 +528,13 @@ export async function readQueueNext(
           `The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`,
         );
       const nodes = [...(options.first?.() ?? []), ...view.graph.nodes];
+      const all = options.full?.([...new Set(nodes.map((n) => n.repo))]) ?? new Set<string>();
+      let full: ReadonlySet<string> = new Set([...all, ...(options.room ?? [])]);
       const take = async (verify: boolean, most = Infinity): Promise<QueueNext> => {
         // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
         const ready = nodes
           .filter((n) => n.kind === 'step' && (verify ? toVerify(n) : agentCanStart(n)))
+          .filter((n) => options.projects?.includes(n.repo) ?? true)
           .map((n) => n.id);
         const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
         const reader = options.shipped ?? shippedWork;
@@ -561,54 +559,52 @@ export async function readQueueNext(
           nodes,
           new Date(),
           await releases.unreleased(nodes),
-          named,
+          options.room ? [] : named,
           verify ? verifiedWork(nodes, ready, sources) : shippedSteps(ready, sources),
           openPrs,
           // B-467-T07: a record or step a line opens "only through" is open while one of its steps is neither done nor merged.
-          undoableSteps(ready, texts, (repo, id) =>
-            nodes.some(
-              (n) =>
-                n.repo === repo &&
-                n.kind === 'step' &&
-                (n.stepId === id || n.stepId.startsWith(`${id}-T`)) &&
-                n.state !== 'done' &&
-                n.status !== 'implemented',
+          new Map([
+            ...(options.projects ? bigSteps(nodes, ready) : []),
+            ...undoableSteps(ready, texts, (repo, id) =>
+              nodes.some(
+                (n) =>
+                  n.repo === repo &&
+                  n.kind === 'step' &&
+                  (n.stepId === id || n.stepId.startsWith(`${id}-T`)) &&
+                  n.state !== 'done' &&
+                  n.status !== 'implemented',
+              ),
             ),
-          ),
+          ]),
           verify,
           most === Infinity ? limit() : Math.min(limit() ?? most, most),
           lanes(),
+          { full, room: !!options.room, projects: options.projects },
         );
-        const cutFiles = new Set(
-          ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
-        );
-        const said = [
-          ...[...cutFiles].map(
-            (pr) =>
-              ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
-          ),
-          ...unread.map(
-            (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
-          ),
-          ...open.unread.map((u) =>
-            u.cut
-              ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
-              : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
-          ),
-        ];
+        const said = unreadNotes(ready, openPrs, unread, open);
         return said.length ? { ...r, note: r.note + said.join('') } : r;
       };
-      if (verify) return take(true);
-      // F-240-T03: after a batch of its own work a queue closes a few built steps, unless the owner named what goes first.
-      if (!named.length && queues.didOwnWork(queue)) {
-        const closing = await take(true, CLOSE_AFTER_BATCH);
-        if (closing.frozen) return closing;
+      // A queue that only verifies gets no step to build: it waits.
+      if (options.room)
+        return verify ? { frozen: false, batch: queues.current(queue), note: 'verifies only' } : take(false);
+      const chosen = await pick();
+      if (chosen.frozen || !full.size) return chosen;
+      // Every other repository has nothing: a full one's work is frozen after all, and waits there.
+      full = new Set();
+      return pick();
+      async function pick(): Promise<QueueNext> {
+        if (verify) return take(true);
+        // F-240-T03: after a batch of its own work a queue closes a few built steps, unless the owner named what goes first.
+        if (!named.length && queues.didOwnWork(queue)) {
+          const closing = await take(true, CLOSE_AFTER_BATCH);
+          if (closing.frozen) return closing;
+        }
+        const work = await take(false);
+        if (work.frozen) return work;
+        // Nothing of its own can start: it closes built steps instead of standing idle.
+        const closing = await take(true);
+        return closing.frozen ? closing : work;
       }
-      const work = await take(false);
-      if (work.frozen) return work;
-      // Nothing of its own can start: it closes built steps instead of standing idle.
-      const closing = await take(true);
-      return closing.frozen ? closing : work;
     })().finally(() => running.delete(queue));
     running.set(queue, freeze);
   }

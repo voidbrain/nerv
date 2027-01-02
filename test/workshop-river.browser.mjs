@@ -265,8 +265,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-352-T03: the now line is first scrolled out of view and asserted so, then Now brings it back; with a Now
           // that does nothing the last wait fails.
           const nowInView = `(() => { const a = ${area}.getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`;
+          // True at six looks in a row (50 ms apart): the page has come to rest.
+          const steady = async (expression) => {
+            await evaluate('window.steadyLooks = 0');
+            await until(`(window.steadyLooks = (${expression}) ? window.steadyLooks + 1 : 0) > 5`, 5000);
+          };
           // Scrolled again until it holds: the cards Stack all opened may still be growing.
-          await until(`(${area}.scrollTop = ${area}.scrollHeight, !${nowInView})`, 5000);
+          await steady(`(${area}.scrollTop = ${area}.scrollHeight, !${nowInView})`);
           assert.equal(await evaluate(nowInView), false, 'the now line is out of view before Now is pressed');
           assert.match(await evaluate(`${nowButton}.textContent.trim()`), words.toNow);
           await evaluate(`${nowButton}.click()`);
@@ -618,7 +623,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const scroller = `${plan}.querySelector('[data-panel="planned"] .bx-dock-body')`;
           assert.equal(await evaluate(`getComputedStyle(${scroller}).overflowY`), 'auto', 'the sections scroll');
           const calTop = `${plan}.querySelector('bx-calendar').getBoundingClientRect().top`;
+          // The dock folds the calendar once it has measured that the column has no room for every panel; a folded one
+          // is at 0 before and after, which proves nothing. Pressed, it is the panel that stays open.
+          await steady(
+            `(() => { const p = ${plan}.querySelector('[data-panel="calendar"]'); if (p.classList.contains('bx-dock-open')) return true; p.querySelector('.bx-dock-title').click(); return false; })()`,
+          );
           const top0 = await evaluate(calTop);
+          assert.ok(top0 > 0, 'the calendar is open');
           await evaluate(`${scroller}.scrollTop = ${scroller}.scrollHeight`);
           assert.equal(await evaluate(calTop), top0, 'the calendar stays put while the sections scroll');
           const queuesAt = `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => Math.round(h.getBoundingClientRect().left))`;
@@ -733,7 +744,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.bx-calendar-planner')`),
             false,
           );
-          const planner = `document.querySelector('[data-testid="tl-planner"]')`;
+          const planner = `document.querySelector('[data-testid="tl-planner"] input')`;
           assert.equal(await evaluate(`${planner}.closest('label').textContent.trim()`), words.planner);
           await evaluate(`${planner}.click()`);
           await until(

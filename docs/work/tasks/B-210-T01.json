@@ -17,7 +17,7 @@
   "resources": [
     "web/src/work-graph-layout.ts",
     "web/src/work-graph.ts",
-    "test/**",
+    "test/work-graph.test.ts",
     "docs/work/records/B-210.md",
     "generated:backlog-views"
   ],
@@ -41,7 +41,7 @@
   },
   "category": "code",
   "dependsOn": [
-    "F-235-T06"
+    "F-235-T07"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [

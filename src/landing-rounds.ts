@@ -8,6 +8,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Found } from './keeper.ts';
 
+/** The PRs of one train: what tools/merge-when-green.mjs takes without --train. */
+export const TRAIN_SIZE = 5;
+
 /** A round reads a few answers of GitHub, each with a limit of its own. */
 export const ROUND_LIMIT_MS = 10 * 60_000;
 /** A round is due every five minutes: with none for this long, the role does not run. */
@@ -16,7 +19,7 @@ const LATE_MS = 60 * 60_000;
 const MAKER_MS = 24 * 60 * 60_000;
 
 const TABLES = `
-CREATE TABLE IF NOT EXISTS landing_rounds(repo TEXT PRIMARY KEY, started TEXT NOT NULL, ended TEXT, error TEXT, unread TEXT, prs TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS landing_rounds(repo TEXT PRIMARY KEY, started TEXT NOT NULL, ended TEXT, error TEXT, unread TEXT, prs TEXT NOT NULL DEFAULT '[]', said TEXT);
 CREATE TABLE IF NOT EXISTS landing_repairs(repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL, asked TEXT NOT NULL, job INTEGER NOT NULL, owner TEXT, told TEXT, why TEXT NOT NULL, PRIMARY KEY(repo, pr));
 CREATE TABLE IF NOT EXISTS landing_runs(repo TEXT PRIMARY KEY, pid INTEGER, born TEXT, prs TEXT NOT NULL, started TEXT NOT NULL, due TEXT NOT NULL, ended TEXT);
 CREATE TABLE IF NOT EXISTS landing_told(id INTEGER PRIMARY KEY CHECK(id = 1), at TEXT NOT NULL);`;
@@ -39,6 +42,8 @@ export interface LandingProject {
   state: 'done' | 'running' | 'stuck' | 'late' | 'unread';
   /** When the last round that ended did. */
   last: string | null;
+  /** When `prs` was last written; null when a round before that was kept wrote it. */
+  said: string | null;
   /** When what is stuck began; null when nothing is. */
   since: string | null;
   /** Since when no round could read it; null once one did. */
@@ -59,6 +64,14 @@ export class LandingRounds {
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(TABLES);
+    // `unread` came three hours after the first table. `said` (F-185-T48) is when `prs` was last written: a round that
+    // never ends renews `started` and says nothing new.
+    const has = db
+      .prepare('PRAGMA table_info(landing_rounds)')
+      .all()
+      .map((c) => c.name);
+    for (const column of ['unread', 'said'])
+      if (!has.includes(column)) db.exec(`ALTER TABLE landing_rounds ADD COLUMN ${column} TEXT`);
   }
 
   begin(repo: string, now = new Date()): void {
@@ -79,9 +92,9 @@ export class LandingRounds {
     const prs = words && JSON.stringify(words.map((w): KeptWord => ({ ...w, since: since(w) })));
     this.db
       .prepare(
-        'UPDATE landing_rounds SET ended=?, error=?, unread=CASE WHEN ? IS NULL THEN NULL ELSE coalesce(unread,?) END, prs=coalesce(?,prs) WHERE repo=?',
+        'UPDATE landing_rounds SET ended=?, error=?, unread=CASE WHEN ? IS NULL THEN NULL ELSE coalesce(unread,?) END, prs=coalesce(?,prs), said=CASE WHEN ? THEN ? ELSE said END WHERE repo=?',
       )
-      .run(now.toISOString(), error, error, now.toISOString(), prs, repo);
+      .run(now.toISOString(), error, error, now.toISOString(), prs, prs === null ? 0 : 1, now.toISOString(), repo);
   }
 
   /** At NERV's start: a round without an end was cut short by its stop. It did not end well, and it does not hang. */
@@ -194,15 +207,23 @@ export class LandingRounds {
     ).map((r) => ({ ...r, prs: JSON.parse(r.prs) as number[] }));
   }
 
-  /** Whether the main branch holds what each landing left, asked until it does. */
-  async prove(repo: string, holds: (sha: string) => Promise<boolean>): Promise<void> {
+  /**
+   * Whether the main branch holds what each landing left, asked until it does. The pull requests whose commit could not
+   * be asked about are returned and asked again next round; the others are still proved.
+   */
+  async prove(repo: string, holds: (sha: string) => Promise<boolean>): Promise<number[]> {
     const open = this.db
       .prepare(
-        "SELECT id, merged_as AS sha FROM landings WHERE repo=? AND merged_as IS NOT NULL AND proof IS NOT 'held'",
+        "SELECT id, pr, merged_as AS sha FROM landings WHERE repo=? AND merged_as IS NOT NULL AND proof IS NOT 'held'",
       )
-      .all(repo) as { id: number; sha: string }[];
-    for (const { id, sha } of open)
-      this.db.prepare('UPDATE landings SET proof=? WHERE id=?').run((await holds(sha)) ? 'held' : 'missing', id);
+      .all(repo) as { id: number; pr: number; sha: string }[];
+    const unasked: number[] = [];
+    for (const { id, pr, sha } of open) {
+      const held = await holds(sha).catch(() => null);
+      if (held === null) unasked.push(pr);
+      else this.db.prepare('UPDATE landings SET proof=? WHERE id=?').run(held ? 'held' : 'missing', id);
+    }
+    return unasked;
   }
 
   /** Every project, with what its last round said and what is stuck, late or not proved. */
@@ -210,7 +231,7 @@ export class LandingRounds {
     // The lander makes its table when it is first asked for: before that nothing was landed.
     if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='landings'").get()) return [];
     const rounds = this.db
-      .prepare('SELECT repo,started,ended,error,unread,prs FROM landing_rounds ORDER BY repo')
+      .prepare('SELECT repo,started,ended,error,unread,prs,said FROM landing_rounds ORDER BY repo')
       .all() as {
       repo: string;
       started: string;
@@ -218,6 +239,7 @@ export class LandingRounds {
       error: string | null;
       unread: string | null;
       prs: string;
+      said: string | null;
     }[];
     const past = (at: string, ms: number) => now.getTime() - Date.parse(at) > ms;
     const list = (prs: number[]) => prs.map((n) => `#${n}`).join(', ');
@@ -240,6 +262,7 @@ export class LandingRounds {
         repo: r.repo,
         state: stuck ? 'stuck' : late ? 'late' : r.error ? 'unread' : r.ended ? 'done' : 'running',
         last: r.ended,
+        said: r.said,
         since: stuck ? (stuckRun?.started ?? r.started) : null,
         unread: r.unread,
         why: stuck ?? r.error ?? late,

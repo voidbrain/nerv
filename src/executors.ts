@@ -1,4 +1,6 @@
 import type { Tool, Trust } from './policy.ts';
+import { agendaResult } from './agenda.ts';
+import { executeSyncTool, LOWER_SYNC_ABOUT } from './sync-threshold.ts';
 import { GITHUB_LIMITS, OutcomeUnknown, type ActionLine } from './late-action.ts';
 import { DOCUMENTS_IN } from './outside-text.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
@@ -62,6 +64,7 @@ import {
   type BoundClick,
   type BrowserAdapterDriver,
 } from './browser-control.ts';
+import { INSTALL_LIMIT_MS } from './package-install.ts';
 import { liveBrowserDriver } from './browser-cdp-driver.ts';
 import { mintPeerApproval, type PeerApproval } from './peer-approval.ts';
 export interface AgencyBaseSnapshot {
@@ -324,6 +327,7 @@ export const builtinTools: Tool[] = [
   { name: 'queue.change', effect: 'write-local', owner: true },
   // F-268-T07: the owner's Go on anyway for a queue past 90% of a subscription's window: only Store.saveQueueGoOn makes it.
   { name: 'queue.go_on', effect: 'write-local', owner: true },
+  { name: 'policy.lower_sync', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -458,6 +462,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'queue.start_batch': 'agency',
   'queue.set': 'agency',
   'queue.go_on': 'agency',
+  'policy.lower_sync': 'agency',
   'queue.change': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
@@ -1032,7 +1037,7 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'coding.install_package': {
     about:
       "NERV's own card for an npm package a coding job asked for: one that no repository of the owner uses, or a newer version of one in use; installs it with scripts off only after the owner's approval.",
-    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string, "replaces"?: the version in use}',
+    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string, "replaces"?: the version in use, "brings"?: [what comes along or moves], "bringsKnown"?: [those in use elsewhere]}',
   },
   'lane.approve': {
     about:
@@ -1054,6 +1059,7 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
       "The owner's Go on anyway on the page or the phone: one queue starts jobs past 90% of a subscription's window until it renews; null takes it back; nothing else can propose it.",
     args: '{"queue": 1-8, "provider": "claude" or "codex", "until": ISO time or null}',
   },
+  'policy.lower_sync': LOWER_SYNC_ABOUT,
   'memory.forget_episode': {
     about: 'Stops recalling an episode; it stays in history. Owner card.',
     args: '{"id": episode id}',
@@ -1157,8 +1163,8 @@ const GITHUB_MS = GITHUB_LIMITS.waitMs + GITHUB_LIMITS.runMs + 10_000;
 /** Both and a margin, so that src/pr-worker.ts always answers first. */
 export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
 /**
- * Executors that answer later (a promise) and how long the store waits for each before it records action.failed
- * (B-132). The browser driver makes a few DevTools calls of at most 5 s each; a desktop replay lasts up to 120 s.
+ * B-132: how long the store waits for an answer that comes later, before it records action.failed. The browser driver
+ * makes a few DevTools calls of at most 5 s each; a desktop replay lasts up to 120 s.
  */
 const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'browser.click': 30_000,
@@ -1172,8 +1178,7 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'gmail.send': 60_000,
   // F-087-T08: the status read, the upload over the LAN and up to 30 s waiting for the printer to report the start.
   'printer.start': 180_000,
-  // F-087-T11: 10 s each to connect, log in and subscribe, 15 s for the report.
-  'printer.status': 50_000,
+  'printer.status': 50_000, // F-087-T11: 10 s each to connect, log in and subscribe, 15 s for the report
   // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
   'printer.pause': 80_000,
   'printer.resume': 80_000,
@@ -1190,6 +1195,7 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'github.land_pr': GITHUB_MS,
   'github.train_add': GITHUB_MS,
   'coding.approve_pr': GITHUB_MS,
+  'coding.install_package': INSTALL_LIMIT_MS,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1894,14 +1900,29 @@ function executeRaw(
       });
     }
     case 'coding.install_package': {
-      only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why', 'replaces']);
+      only(args, [
+        'runId',
+        'jobId',
+        'repoId',
+        'branch',
+        'name',
+        'version',
+        'dev',
+        'why',
+        'replaces',
+        'brings',
+        'bringsKnown',
+      ]);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       if (!context.sortieId) throw new Error('coding.install_package needs a sortie.');
       if (!context.ownerApproved) throw new Error('coding.install_package runs only from the owner’s approved card.');
       const card = { runId: text(args, 'runId'), name: text(args, 'name'), version: text(args, 'version') };
       const replaces = args.replaces === undefined ? {} : { replaces: text(args, 'replaces') };
       const dev = typeof args.dev === 'boolean' ? { dev: args.dev } : {};
-      return backend.codingJobs.approvePackage({ ...card, ...replaces, ...dev }, context.sortieId);
+      const lists = Object.fromEntries(
+        ['brings', 'bringsKnown'].filter((k) => args[k] !== undefined).map((k) => [k, args[k] as string[]]),
+      );
+      return backend.codingJobs.approvePackage({ ...card, ...replaces, ...lists, ...dev }, context.sortieId);
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);
@@ -2194,27 +2215,6 @@ function executeRaw(
       });
     }
     default:
-      throw new Error('No executor for this tool.');
+      return executeSyncTool(backend, tool, args, context.ownerApproved);
   }
-}
-
-/** F-171-T04: the agenda for Misato, its projects by label; why not, when the service could not read it. */
-function agendaResult(view: unknown): unknown {
-  const v = view as
-    | { state: 'ready'; agenda: Record<string, unknown>; repos?: { id: string; label: string }[]; commands?: string[] }
-    | { state: string; reason?: string; commands?: string[] }
-    | undefined;
-  if (!v || typeof v !== 'object') throw new Error('The agenda is not available here.');
-  if (v.state !== 'ready' || !('agenda' in v))
-    throw new Error(
-      `The agenda cannot be read now: ${('reason' in v && v.reason) || v.commands?.join(', ') || v.state}`.slice(
-        0,
-        300,
-      ),
-    );
-  return {
-    ...v.agenda,
-    projects: (v.repos ?? []).map((r) => ({ id: r.id, label: r.label })),
-    ...(v.commands?.length ? { toEnable: v.commands } : {}),
-  };
 }

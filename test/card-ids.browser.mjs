@@ -13,6 +13,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { measuredSteps } from './fixtures/measured-steps.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -42,6 +43,7 @@ test(
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
+        ...measuredSteps('coordinator'), // F-258-T13: a day needs five measured steps
         // F-170-T29 (deliberate): 8 h at the assumed 4 h a day cannot land today, so this Ready step may wait and reads
         // "ready" at any hour; one sure to start would read "starts now" (test/forecast.test.ts, fixed clock).
         { ...step('coordinator:F-035-T03', LONG), remainingHours: 8, earliestStart: 0, slack: 10 },

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-185-T58",
+  "parent": "F-185",
+  "title": "The River and the Summary show the hours each queue worked and stood, by cause",
+  "goal": "The owner sees where a week of the queues went",
+  "status": "planned",
+  "acceptance": [
+    "The River and the Summary show for each queue the hours it worked and stood in the last seven days, by cause. On that day the queues had no running job in about 95 of 100 hours since 16 December, nights and pauses included",
+    "Failing tests first, committed first: test/queue-hours.test.ts and test/queue-hours.browser.mjs; browser test in Italian and English at 1440 and 390 px where a page changes"
+  ],
+  "dependsOn": [
+    "F-185-T57"
+  ],
+  "resources": [
+    "src/queue-hours.ts",
+    "web/src/queue-hours.ts",
+    "web/src/queue-rows.ts",
+    "test/queue-hours.test.ts",
+    "test/queue-hours.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-185-T51 (5 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

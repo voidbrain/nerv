@@ -5,6 +5,7 @@
  */
 import { CODING_ROLES } from './coding-roles.ts';
 import type { ProjectRole } from './duty-types.ts';
+import { ESTIMATE_WITHIN_HOURS } from './estimate-state.ts';
 import { RESEARCH_WITHIN_HOURS } from './research-state.ts';
 
 /** The keepers look every hour; one look may be missed. */
@@ -152,8 +153,39 @@ export const ROLES: readonly ProjectRole[] = [
       },
       within: LOOKS,
     },
-    // Still missing: NERV itself down stops the stall watch too.
+    // Still missing until the look from outside has run once: NERV itself down stops the stall watch too.
     step: 'F-256-T30',
+  },
+  {
+    id: 'silent-look',
+    name: { en: 'Look from outside', it: 'Sguardo da fuori' },
+    reach: 'solution',
+    when: {
+      rhythm: 'hourly',
+      say: {
+        en: 'Every hour, from a timer of the Mac or of Windows, not from NERV',
+        it: 'Ogni ora, da un timer del Mac o di Windows, non da NERV',
+      },
+    },
+    held: { told: 'stall', test: 'test/silent-look.test.ts' },
+    outside: {
+      en: 'It reads the base of NERV and asks NERV if it answers, so no project is outside it',
+      it: 'Legge la base di NERV e chiede a NERV se risponde, quindi nessun progetto resta fuori',
+    },
+    does: {
+      en: 'Says when NERV did no round for an hour, with a message on that machine, so a stopped NERV never looks like a quiet day',
+      it: 'Dice quando NERV non ha fatto nessun giro per un’ora, con un messaggio su quella macchina, così un NERV fermo non sembra un giorno tranquillo',
+    },
+    never: { en: 'Starts or repairs anything', it: 'Avvia o ripara qualcosa' },
+    by: ['code'],
+    seen: {
+      evidence: { record: 'silent-look' },
+      how: {
+        en: 'Each run keeps its time beside the base, and the stall watch tells the owner when the runs stop',
+        it: 'Ogni esecuzione conserva l’ora accanto alla base, e il controllo dei blocchi avvisa il proprietario se si fermano',
+      },
+      within: LOOKS,
+    },
   },
   {
     id: 'dispatcher',
@@ -210,7 +242,7 @@ export const ROLES: readonly ProjectRole[] = [
       },
       within: LOOKS,
     },
-    // Still missing: NERV itself down is seen from outside it.
+    // Still missing until the look from outside has run once: NERV itself down is seen from outside it.
     step: 'F-256-T30',
   },
   {
@@ -311,8 +343,8 @@ export const ROLES: readonly ProjectRole[] = [
     when: {
       rhythm: 'weekly',
       say: {
-        en: 'Once a week, and when enough steps closed',
-        it: 'Una volta a settimana, e quando si sono chiusi abbastanza passi',
+        en: 'Once a week, on Monday before the day starts',
+        it: 'Una volta a settimana, il lunedì prima che inizi la giornata',
       },
     },
     outside: {
@@ -324,8 +356,18 @@ export const ROLES: readonly ProjectRole[] = [
       it: 'Confronta ogni stima con le ore vere del lavoro, e propone nuove ore per i passi aperti',
     },
     never: {
-      en: 'Counts nothing known as zero, or checks its own proposal',
-      it: 'Conta come zero quello che non si sa, o controlla la propria proposta',
+      en: 'Counts nothing known as zero, checks its own proposal, or writes the first new hours of a project',
+      it: 'Conta come zero quello che non si sa, controlla la propria proposta, o scrive le prime ore nuove di un progetto',
+    },
+    held: { told: 'stall', test: 'test/estimator.test.ts' },
+    by: ['code'],
+    seen: {
+      evidence: { record: 'new-hours' },
+      how: {
+        en: 'Each week leaves a dated proposal made from commits that exist; code can make it again and compare',
+        it: 'Ogni settimana lascia una proposta con la data, fatta da commit che esistono; il codice può rifarla e confrontare',
+      },
+      within: ESTIMATE_WITHIN_HOURS,
     },
     step: 'F-258-T10',
   },

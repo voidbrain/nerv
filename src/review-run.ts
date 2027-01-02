@@ -20,6 +20,7 @@ import { claudeMessageUsage } from './job-events.ts';
 import { isLockfile, lockfileChanges } from './lockfile-changes.ts';
 import { REVIEW_RUN_TOKENS, type ReviewFinding, type ReviewRow, type ReviewVerdict } from './pr-reviews.ts';
 import { runRemoteGitAsync } from './remote-git.ts';
+import { later } from './watch-rounds.ts';
 
 /** A larger diff than this no reader reads whole. */
 const DIFF_BYTES = 3 * 1024 * 1024;
@@ -43,11 +44,16 @@ export class NoVerdict extends Error {
   readonly tokens: number | null;
   readonly usage: readonly AgentUsage[];
   readonly last: boolean;
-  constructor(why: string, tokens: number | null = 0, usage: readonly AgentUsage[] = [], last = false) {
+  /** It passed its share of tokens (F-192-T20): what it was given is read in smaller parts. */
+  readonly over: boolean;
+  /** What the parts that were read found before this one ended; kept, never lost. */
+  found: ReviewFinding[] = [];
+  constructor(why: string, tokens: number | null = 0, usage: readonly AgentUsage[] = [], last = false, over = false) {
     super(why);
     this.tokens = tokens;
     this.usage = usage;
     this.last = last;
+    this.over = over;
   }
 }
 
@@ -60,6 +66,14 @@ export interface ReviewTask {
   /** The commit its branch was taken from. */
   from: string;
   model: string;
+  /** A second reading: `from` is the head of the one before, and its findings are to be checked as repaired or not. */
+  since?: { head: string; findings: readonly ReviewFinding[] };
+  /** What a review of an earlier commit asked for, and no difference shows: each is to be checked. */
+  known?: readonly ReviewFinding[];
+  /** One part of a large change: the files this reading owns. */
+  only?: readonly string[];
+  /** The last short look at a change that was read in parts: how the parts meet. */
+  joins?: boolean;
 }
 
 const run = promisify(execFile);
@@ -74,6 +88,9 @@ export interface LaidOut {
   removed: string[];
 }
 
+/** Why a reading had no difference to read: a second reading then goes on whole. */
+export const NOTHING_CHANGED = 'it changes nothing';
+
 /**
  * The PR's files at its head in `folder/files` and its diff in `folder/change.diff`; no Git folder, link or hook goes
  * along. Git leaves a file out of a diff when it holds a NUL or an attribute says so: text is put back, and what is no
@@ -81,7 +98,7 @@ export interface LaidOut {
  */
 export async function layOut(
   repoPath: string,
-  task: Pick<ReviewTask, 'head' | 'from'>,
+  task: Pick<ReviewTask, 'head' | 'from' | 'only'>,
   folder: string,
   signal?: AbortSignal,
 ): Promise<LaidOut> {
@@ -114,8 +131,9 @@ export async function layOut(
     git(['diff', '--no-ext-diff', '--no-textconv', '--no-color', ...args]).catch((e: { code?: unknown }) => {
       throw e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' ? large() : e;
     });
-  let diff = await diffOf('-M', task.from, task.head, '--');
-  if (!diff.trim()) throw new NoVerdict('it changes nothing', 0, [], true);
+  const owned = (task.only ?? []).map((p) => `:(literal)${p}`);
+  let diff = await diffOf('-M', task.from, task.head, '--', ...owned);
+  if (!diff.trim()) throw new NoVerdict(NOTHING_CHANGED, 0, [], true);
   /** A file at a commit; null when it is not there. */
   const blob = async (sha: string, path: string): Promise<Buffer | null> => {
     if (!(await git(['ls-tree', '--name-only', '-z', sha, '--', `:(literal)${path}`]))) return null;
@@ -133,7 +151,7 @@ export async function layOut(
   const open: string[] = [];
   const removed: string[] = [];
   const closed: string[] = [];
-  const left = (await diffOf('--numstat', '--no-renames', '-z', task.from, task.head, '--'))
+  const left = (await diffOf('--numstat', '--no-renames', '-z', task.from, task.head, '--', ...owned))
     .split('\0')
     .flatMap((line) => (line.startsWith('-\t-\t') ? [line.slice(4)] : []));
   for (const path of left) {
@@ -157,7 +175,7 @@ export async function layOut(
   // A link in the change is written as a file that names its target, so nothing leads out of the folder.
   await git(['-c', 'core.symlinks=false', 'checkout-index', '--all', '--quiet', `--prefix=${files}/`], index);
   rmSync(index.GIT_INDEX_FILE, { force: true });
-  const changed = (await git(['diff', '--name-only', '--no-renames', '-z', task.from, task.head, '--']))
+  const changed = (await git(['diff', '--name-only', '--no-renames', '-z', task.from, task.head, '--', ...owned]))
     .split('\0')
     .filter(Boolean);
   const locks: string[] = [];
@@ -270,7 +288,24 @@ const unshown = ({ open = [], removed = [] }: Partial<LaidOut>) =>
 
 export const question = (t: ReviewTask, changed: readonly string[], more: Partial<LaidOut> = {}) =>
   `Pull request ${t.pr} of ${t.repo}, commit ${t.head}. Its title, as its author wrote it: ${JSON.stringify(t.title.slice(0, 300))}. ` +
-  `${LOOK[t.class]}${changed.some((f) => DRAWN.test(f) && !UNSEEN.test(f)) ? SEEN : ''}${unshown(more)} Answer with this commit as head, your verdict and your findings.`;
+  `${LOOK[t.class]}${changed.some((f) => DRAWN.test(f) && !UNSEEN.test(f)) ? SEEN : ''}${unshown(more)}${scope(t)} Answer with this commit as head, your verdict and your findings.`;
+
+/** F-192-T20: what a second reading, a part of a large change, or the look at the joins is told. */
+function scope(t: ReviewTask): string {
+  const since = t.since
+    ? ` This commit was read before, at ${t.since.head}; change.diff is only what changed since. These were its findings: ${JSON.stringify(t.since.findings.map((f) => `${f.where}: ${f.what}`))}. Say for each whether it is repaired, and report what is still wrong or new.`
+    : '';
+  const known = t.known?.length
+    ? ` An earlier commit was read, with these findings that must be mended: ${JSON.stringify(t.known.map((f) => `${f.where}: ${f.what}`))}. Check each that your part holds, and report what is still wrong.`
+    : '';
+  const only = t.only
+    ? ` The change is read in parts: change.diff holds only your part of it, ${t.only.length} files. The rest is read by others; the whole project is under files/ for what your part calls.`
+    : '';
+  const joins = t.joins
+    ? ' The parts of this change were read one by one, and what is wrong inside each is known. This last look is short: read how the parts meet, where one calls or depends on another, and nothing else.'
+    : '';
+  return since + known + only + joins;
+}
 
 /** The answer, read strictly: another commit, an unknown word or a missing part is no verdict. */
 export function readAnswer(answer: unknown, head: string): Omit<ReviewVerdict, 'tokens'> | null {
@@ -294,6 +329,8 @@ export interface ReaderOptions {
   limitMs: number;
   /** The most tokens it may use: one that would pass them with its next message is stopped. */
   tokens?: number;
+  /** Told the tokens it used so far, at each message. */
+  onUse?: (tokens: number) => void;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -377,8 +414,12 @@ export async function askReader(
   if (!bin) throw new NoVerdict('the claude program is not on this computer');
   const share = o.tokens ?? REVIEW_RUN_TOKENS;
   let overShare = () => {};
-  const stream = readerStream(folder, (tokens, next) => tokens + next > share && overShare());
+  const stream = readerStream(folder, (tokens, next) => {
+    o.onUse?.(tokens);
+    if (tokens + next > share) overShare();
+  });
   let begun = true;
+  let passed = false;
   const { why, last } = await new Promise<{ why: string | null; last: boolean }>((done) => {
     let why: string | null = null;
     let last = false;
@@ -398,9 +439,11 @@ export async function askReader(
     };
     overShare = () => {
       last = true;
+      passed = true;
       end(`it needs more than the ${(share / 1e6).toFixed(1)} million tokens of one review`);
     };
-    const limit = setTimeout(
+    const limit = later(
+      'The limit of a reader',
       () => end(`the reader was not done in ${Math.round(o.limitMs / 60_000)} minutes`),
       o.limitMs,
     );
@@ -425,14 +468,20 @@ export async function askReader(
     child.once('close', (code) => over(code === 0 ? null : `the reader ended with code ${code ?? 'signal'}`));
   });
   const { result, opened, usage: soFar } = stream.end();
-  if (!result) throw new NoVerdict(why ?? 'the reader gave no answer', begun ? null : 0, soFar, last);
+  if (!result) throw new NoVerdict(why ?? 'the reader gave no answer', begun ? null : 0, soFar, last, passed);
   const said = parseAgentOutput('claude', result);
   const answer = (JSON.parse(result) as { structured_output?: unknown }).structured_output;
   const usage = said.usage ?? [];
   // A result with no count says nothing of what it used.
   const tokens = said.tokens || null;
   if (why || !said.ok)
-    throw new NoVerdict(why ?? `the reader stopped: ${redactOutput(said.text).slice(0, 200)}`, tokens, usage, last);
+    throw new NoVerdict(
+      why ?? `the reader stopped: ${redactOutput(said.text).slice(0, 200)}`,
+      tokens,
+      usage,
+      last,
+      passed,
+    );
   const verdict = readAnswer(answer, task.head);
   if (!verdict) throw new NoVerdict('the reader gave no verdict for this commit', tokens, usage);
   const unseen = laid.open.filter((path) => !opened.has(join(path)));

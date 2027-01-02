@@ -19,11 +19,12 @@ import type { PastBatchInput, ServedLane } from '../../src/batch-river.ts';
 import { forecastPlan, type ForecastSources } from '../../src/forecast-plan.ts';
 import type { BatchBudget, PrWait } from '../../src/queues.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import type { WorkGraphData, WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
 import { MAX_QUEUES, controlAfter, type QueueControlAction, type QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
+import type { RepoName } from '../../src/workshop-cards.ts';
 import { RequestError, Session } from './session.ts';
 import { UsageReading } from './usage-reading.ts';
 
@@ -74,6 +75,8 @@ export class ForecastStore {
   readonly unsaved = signal(false);
   /** F-258-T10: every step the Workshop read, before its filters; null until it reads them. */
   readonly measured = signal<ForecastSources['measured']>(null);
+  /** F-185-T78: the projects' names, as the Workshop read them with the steps. */
+  readonly repos = signal<readonly RepoName[]>([]);
   /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
   readonly baselinesSaved = signal(0);
   /** B-283-T02: the average number of queues that ran a day (14 days); one until the service answers. */
@@ -102,6 +105,8 @@ export class ForecastStore {
   readonly controls = signal<readonly QueueControlState[]>([]);
   /** B-612-T04: each queue's latest store batch, for queues above the saved number, PR waits and budgets. */
   readonly batches = signal<readonly StoredQueueBatch[]>([]);
+  /** F-185-T78: whether they were read: until then nobody knows which steps the queues hold. */
+  readonly batchesRead = signal(false);
   /** F-191-T20: the batches before them that ended in the last day (F-181-T31), from the same read. */
   readonly pastBatches = signal<readonly PastBatchInput[]>([]);
   /** F-239-T02: how many coding jobs the owner lets run in one repository, from the same read; undefined: no number set. */
@@ -292,7 +297,8 @@ export class ForecastStore {
    * F-258-T10: every step read is what the forecast's speed is measured on, whatever the filters leave; `unread`: why
    * the finished ones are not among them, unless an earlier read has them.
    */
-  measure(nodes: readonly WorkGraphNode[], unread?: 'reading' | 'failed'): void {
+  measure({ nodes, repos }: Pick<WorkGraphData, 'nodes' | 'repos'>, unread?: 'reading' | 'failed'): void {
+    this.repos.set(repos);
     const done = (of: readonly WorkGraphNode[]) => of.some((n) => n.state === 'done');
     if (unread && !done(nodes) && done(this.measured()?.nodes ?? [])) return;
     this.measured.set({ nodes, ...(unread && !done(nodes) ? { unread } : {}) });
@@ -330,6 +336,7 @@ export class ForecastStore {
       };
       this.jobsPerRepo.set(r.jobsPerRepo);
       this.batches.set(r.batches ?? []);
+      this.batchesRead.set(true);
       this.pastBatches.set(r.past ?? []);
     } catch {
       /* not read: the forecast and queue rows use no stored batches */

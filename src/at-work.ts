@@ -8,7 +8,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { codingJobsRunning, NO_PLACE, placesTaken, readersRunning } from './places.ts';
 import type { RepairLimits, Switches } from './config-switches.ts';
 import { MAX_CODING_JOBS, type JobWait } from './job-rules.ts';
-import { repairDay, repairsOff, type RepairDay } from './repair-day.ts';
+import { lookDay, repairDay, repairsOff, type LookDay, type RepairDay } from './repair-day.ts';
 
 export type Worker = 'repair' | 'lander' | 'reviewer' | 'updater';
 export interface AtWork {
@@ -103,8 +103,14 @@ export function repairWait(
   if (by) return { cause: 'at-work', repo, by };
   if (heldNow(db, step)) return { cause: 'repair-held', repo };
   const day = repairDay(db, limits);
-  return day.full ? { cause: 'repair-day', repo, day } : null;
+  if (day.full) return { cause: 'repair-day', repo, day };
+  const looks = isLook(db, step) ? lookDay(db) : null;
+  return looks && looks.ran >= looks.limit ? { cause: 'repair-day', repo, day, looks } : null;
 }
+const isLook = (db: DatabaseSync, step: string): boolean =>
+  has(db, 'keeper_repairs') &&
+  db.prepare("SELECT 1 FROM keeper_repairs WHERE n=? AND kind='late-looks'").get(Number(REPAIR_STEP.exec(step)![1])) !==
+    undefined;
 /** Somebody has all that a repair is for in hand: by the keepers' last look, or by what GitHub said since. */
 function heldNow(db: DatabaseSync, step: string): boolean {
   const n = Number(REPAIR_STEP.exec(step)![1]);
@@ -117,6 +123,17 @@ function heldNow(db: DatabaseSync, step: string): boolean {
     )
     .get(n) as { n: number; held: number };
   return look.n > 0 && look.n === look.held;
+}
+/** B-651-T03: what Dependabot has of a repair that a queue holds, as its reason; null for any other step. */
+export function dependabotTook(db: DatabaseSync, step: string): string | null {
+  const n = REPAIR_STEP.exec(step)?.[1];
+  if (!n || !has(db, 'keeper_evidence') || !has(db, 'keeper_repairs')) return null;
+  const row = db
+    .prepare(
+      "SELECT e.held FROM keeper_evidence e JOIN keeper_repairs r ON r.n=e.repair WHERE r.n=? AND r.kind='security-alerts'",
+    )
+    .get(Number(n)) as { held: string | null } | undefined;
+  return row?.held ?? null;
 }
 /** A pull request the lander has in its line is the lander's, though it does not run yet. */
 function givenToLander(db: DatabaseSync, repo: string, pr: number): AtWork | null {
@@ -206,6 +223,8 @@ export interface PlacesView {
   reviewLimit: number;
   /** The repairs of the last 24 hours and their limits. */
   day: RepairDay;
+  /** Those of them that are late looks at built steps; absent in an older answer. */
+  looks?: LookDay;
 }
 export function placesView(db: DatabaseSync, limits: RepairLimits = {}, now = new Date()): PlacesView {
   const jobs = codingJobsRunning(db);
@@ -217,5 +236,14 @@ export function placesView(db: DatabaseSync, limits: RepairLimits = {}, now = ne
     reviews: readersRunning(db, now).length,
     reviewLimit: REVIEWS_AT_ONCE,
     day: repairDay(db, limits, now),
+    looks: lookDay(db, now),
   };
 }
+
+/** F-256-T78: the steps a queue's batch holds and has not ended. */
+export const queuedSteps = (db: DatabaseSync): Set<string> =>
+  new Set(
+    has(db, 'queue_steps')
+      ? (db.prepare("SELECT step FROM queue_steps WHERE state='open'").all() as { step: string }[]).map((r) => r.step)
+      : [],
+  );

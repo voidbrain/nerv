@@ -9,6 +9,7 @@
     "Open http://127.0.0.1:4317/workshop on the Mac, press Batch river and compare the right column with docs/design/river-v2/panels-default-1440.png; click a batch and a step, drag Planned out and back, and compare with panels-open-1440.png. Expected: every zone matches and the page does not move",
     "Answer in chat: \"panels accepted\", or what differs (each becomes a step)"
   ],
+  "ownerLink": "docs/design/river-v2.md",
   "dependsOn": [
     "F-261-T02"
   ],
@@ -39,6 +40,10 @@
     {
       "pr": 2382,
       "note": "recorded"
+    },
+    {
+      "pr": 3226,
+      "note": "its page is named"
     }
   ],
   "areas": [

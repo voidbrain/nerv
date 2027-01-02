@@ -4,13 +4,18 @@
   "parent": "F-142",
   "title": "Image intake in chat: API, Telegram, storage and retention",
   "goal": "An image sent in chat is checked, stripped, stored locally and handed to the vision turn",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-30 in chat: \"start with g\": the first use is a screenshot given to Misato, who says in the owner's language what is on it. The other uses (a) to (d) stay candidates for later and share the way in, the route and the rules on untrusted text",
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
-    "POST /api/chat accepts one image (size and type checked by magic bytes, as photos.ts); EXIF/GPS removed before writing; stored under NERV's data directory with its sha256 and a retention sweep that deletes expired chat images",
-    "Telegram: a photo with an attach caption (recipe:, crash:, part:, battery:) still attaches as today; any other photo, with or without a caption, goes to the vision turn with the caption as the question",
-    "Tests across the join: Telegram update with a photo → stored image → vision turn request; oversize, wrong type and expired images"
+    "A picture is sent first, checked as photos.ts does (5 MiB, magic bytes), and gets an ID; POST /api/chat then names one ID (its body stays at 20 KB). Hidden data is removed before writing: for JPEG and PNG only the parts needed to draw it are copied, for WebP the EXIF and XMP parts go, and what follows the picture's end goes. Stored in chat-pictures/ under NERV's data directory, mode 0600, with its sha256; a daily sweep deletes it after 7 days (a default the owner can change) unless it was attached to an item, which keeps its own copy",
+    "Telegram: a photo with an attach caption (recipe:, crash:, part:, battery:) still attaches as today; any other photo goes to the picture turn with the caption as the question; so does a picture sent as a file, which Telegram does not make smaller",
+    "Tests across the join: Telegram update with a photo, and with a file → stored picture → the brain's call to the stand-in for Ollama; oversize, wrong type and expired pictures; a drawn picture with a place, a comment and a thumbnail comes out without them and still draws the same",
+    "2026-12-30, from the design (docs/decisions/vision-in-chat.md): the brain gets the picture's ID and reads the file itself (a message between processes takes 64 KB), then calls readPicture (src/picture-route.ts) through its own run(), so the picture waits for the model's turn; the picture turn is never passed to another base, and is stored as local and tainted",
+    "2026-12-30, implemented: POST /api/chat/pictures and `picture` in POST /api/chat (src/server-routes-chat.ts), the store and its sweep (src/chat-pictures.ts), hidden data (src/picture-clean.ts), the turn (src/picture-turn.ts), Telegram photos and files (src/telegram-photos.ts). Evidence: test/chat-picture-stored.test.ts and test/chat-picture-turn.test.ts, committed failing before the code; a real brain process writes down every address it connects to, and a picture reaches only the stand-in for Ollama with Misato on the local and on the cloud route",
+    "2026-12-30, changed: the sha256 is in the request's event and the time is the file's own, so there is no new table; the sweep runs at start and every hour; the days are `chatPictureDays` in config.json (1 to 365). Not built: attaching a picture from the chat to an item. A JPEG saved on its side and sent on Telegram as a file is not read: its turn is hidden data and the service has no picture library, so NERV asks for it as a photo, which Telegram turns (test/chat-picture-stored.test.ts)",
+    "2026-12-30, after the review: the size of the frame inside a WebP is checked too, against the limit and against what the file says of itself (src/picture-words.ts). Evidence: test/chat-picture-stored.test.ts, committed failing before the code",
+    "2026-12-30, noted by the second review, for later: a WebP with a second VP8X header that says a false size is still accepted"
   ],
   "dependsOn": [
     "F-142-T02"
@@ -18,9 +23,18 @@
   "resources": [
     "src/telegram.ts",
     "src/server.ts",
+    "src/server-routes-chat.ts",
+    "src/brain-process.ts",
+    "src/rpc-schemas.ts",
+    "src/rpc.ts",
     "src/runtime-chat.ts",
     "src/photos.ts",
     "test/**",
+    "src/chat-pictures.ts",
+    "src/picture-clean.ts",
+    "src/picture-turn.ts",
+    "src/telegram-photos.ts",
+    "src/picture-words.ts",
     "docs/work/records/F-142.md",
     "generated:backlog-views"
   ],
@@ -30,6 +44,15 @@
     "regression-design"
   ],
   "privacy": "Images stay on the owner's machines: no cloud route receives an image; tests use invented images generated in the test (no personal photos, no EXIF from real devices) and no secrets.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3158,
+      "train": 3176,
+      "commit": "03385e267c0a7379a2a4aac9925083d61dc413f4"
+    }
+  ],
   "validation": [
     "npm test",
     "npm run check:fast; final applicable CI"
@@ -39,12 +62,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h agent",
-    "basis": "Estimated 2026-11-26: reuses photos.ts checks; the Telegram routing change and the retention sweep carry most of the work. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.25,
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30 after the design (was 1.25 h): the picture travels by ID through a new upload and a new brain method, hidden data is removed for three formats without a picture library, and Telegram files are added. Not a measurement. Closed 2026-12-30. No actual: verified on main by reading, no time measured.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
-    "estimateAgentHours": 1.25
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [
@@ -55,6 +78,18 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 3111,
+      "note": "recorded"
+    },
+    {
+      "pr": 3158,
+      "note": "built"
+    },
+    {
+      "pr": 3184,
+      "note": "opened by NERV from coding/f-142-t03-85a5aec1"
     }
   ],
   "areas": [

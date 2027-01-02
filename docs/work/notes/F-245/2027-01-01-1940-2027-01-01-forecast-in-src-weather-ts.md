@@ -1,0 +1,1 @@
+2027-01-01: Forecast in src/weather.ts is now DayForecast and ChannelState in src/delivery-state.ts is DeliveryChannelState, so neither name is declared twice. 35 names are still declared in two or more files (Stage, Decision, Verdict, Plan, Lane, TraceEvent and others); each needs a copy to import the original, its own name, or a reason. F-245-T01 stays planned.

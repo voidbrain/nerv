@@ -7,17 +7,18 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { redactOutput } from './coding-job-output.ts';
-import type { KeeperFinding, KeeperStore, StandingFinding } from './keeper.ts';
+import { KeeperStore, type KeeperFinding, type StandingFinding } from './keeper.ts';
 import { readAnswer, type Answer } from './keeper-answer.ts';
 import type { FindingKind } from './keeper-duties.ts';
 import type { Outcome, OutcomeRow, Repair } from './keeper-outcome.ts';
 import { HARNESS, ROUTES } from './keeper-routes.ts';
-import { repairNode, repairNote } from './keeper-ticket.ts';
+import { repairNode, repairNote, repairOnCard } from './keeper-ticket.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { prNumber, REPAIR_STEP, REPAIRS_AT_ONCE } from './at-work.ts';
-import { KeeperTries } from './keeper-tries.ts';
-import { LET_GO } from './repair-day.ts';
-import { RepairEvidence, type RepairRead } from './repair-evidence.ts';
+import { KeeperTries, NOT_ITS_FAULT } from './keeper-tries.ts';
+import { letGo } from './repair-day.ts';
+import { dependabotHas, RepairEvidence, type RepairRead } from './repair-evidence.ts';
+import { promptHash } from './session-limit-resume.ts';
 import { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -34,23 +35,12 @@ const HOUR = 3_600_000;
 const AGAIN_MS = HOUR;
 /** The findings of one repair, as its job is told them. */
 const FINDINGS_MAX = 5_000;
+const overLimit = (step: string) =>
+  `${step}: its findings are too many (over ${FINDINGS_MAX} characters) to tell its job whole: nothing starts`;
 /** An ended repair must be seen in a look within this: its pull request is read, tested and merged meanwhile. */
 const SEEN_WITHIN_MS = 72 * HOUR;
 /** What the harness repairs reaches the projects with its next version. */
 const SEEN_FROM_HARNESS_MS = 7 * 24 * HOUR;
-/** Causes that say nothing about the repair: the job never had its chance. */
-const NOT_ITS_FAULT = [
-  'runner-missing',
-  'signed-out',
-  'bad-config',
-  'quota',
-  'rate-limit',
-  'use-limit',
-  'day-credit',
-  'cancelled',
-  'session-resume',
-  'git-settings',
-];
 const KINDS = Object.keys(ROUTES) as FindingKind[];
 
 /** Numbers move while the finding stays the same. */
@@ -225,10 +215,11 @@ export class KeeperRepairs {
         if (this.halt(r, failed.at(-1)?.reason ?? 'It ended with nothing to show.', now)) continue;
         const s = this.queued(r);
         if (s?.state === 'done') this.set(r, { state: 'ended', ended: s.updated, pr: s.pr });
-        else if (s?.state === 'skipped' && LET_GO.includes(s.note ?? '')) this.set(r, { attempt: r.attempt + 1 });
+        else if (s?.state === 'skipped' && letGo(s.note)) this.set(r, { attempt: r.attempt + 1 });
         else if (s?.state === 'skipped') {
           const answer = readAnswer(s.note);
-          if (!answer && this.noChance(r)) this.set(r, { attempt: r.attempt + 1 });
+          // F-185-T48: skipped before a job of it ran, nobody tried it.
+          if (!answer && (!this.begun(r) || this.noChance(r))) this.set(r, { attempt: r.attempt + 1 });
           else if (!answer) this.miss(r, `It changed nothing: ${s.note}`, now);
           else if (answer.outcome === 'owner') this.answer(r, answer, {}, now);
           else {
@@ -298,6 +289,7 @@ export class KeeperRepairs {
   /** Keeps what was read for a repair; a question is the owner's, and no job starts. */
   hand(r: Repair, said: RepairRead, now: Date): void {
     const without = ('without' in said && said.without) || [];
+    if ('prs' in said && said.prs) this.read.askPrs(r.repo, said.prs, now);
     const fresh = this.read.ask(r.repo, without, now, 'owner' in said);
     if (!('owner' in said)) return this.read.keep(r.n, stepOf(r), said, now);
     this.answer(r, { outcome: 'owner', matter: 'risk', question: said.owner }, {}, now);
@@ -305,15 +297,23 @@ export class KeeperRepairs {
   }
   private evidence = (r: Repair) => this.read.of(r.n, stepOf(r));
 
-  /** Repairs of a pull request that a queue has and whose job has not begun. */
+  /** Repairs of a pull request in a queue whose job has not begun; those Dependabot may take over also while it runs. */
   waiting(): { repair: Repair; about: OutcomeRow[] }[] {
     return this.repairs()
-      .filter((r) => r.state === 'open' && ROUTES[r.kind].replaces)
-      .filter((r) => this.queued(r)?.state === 'open' && !this.begun(r))
+      .filter((r) => r.state === 'open' && this.queued(r)?.state === 'open')
+      .filter((r) => ROUTES[r.kind].bot || (ROUTES[r.kind].replaces && !this.begun(r)))
       .map((repair) => ({ repair, about: this.about(repair) }));
   }
   /** What was read of one of them now: only whether somebody has it in hand, or that it is the owner's, changes it. */
   again(r: Repair, said: RepairRead, now: Date): void {
+    if (ROUTES[r.kind].bot) {
+      // Its job was told of all its packages: one that Dependabot has by now ends it, and the rest gets a new step.
+      if (!('prs' in said) || !said.prs) return;
+      this.read.askPrs(r.repo, said.prs, now);
+      const told = this.evidence(r)?.text ?? '';
+      const taken = said.prs.filter((p) => told.includes(`Update ${p.name} to `));
+      return this.read.hold(r.n, taken.length ? dependabotHas(taken) : null);
+    }
     if ('owner' in said) this.hand(r, said, now);
     else if (!('unread' in said)) this.read.hold(r.n, 'held' in said ? said.held : null);
   }
@@ -498,10 +498,15 @@ export class KeeperRepairs {
   }
 
   /**
-   * The repairs as steps of the queues, before all other work: at most `REPAIRS_AT_ONCE` and what the day has `room` for, one a project. One that is over
+   * The repairs as steps of the queues, before all other work: at most `REPAIRS_AT_ONCE` and what the day has `room` for, one a project; a `spare` kind only inside `looks`, where few drafts stand. One that is over
    * while a queue still holds it reads as done, so that the queue lets it go.
    */
-  nodes(repos: readonly string[], room = REPAIRS_AT_ONCE, now = new Date()): WorkGraphNode[] {
+  nodes(
+    repos: readonly string[],
+    room = REPAIRS_AT_ONCE,
+    now = new Date(),
+    looks: { room: number; few: (repo: string) => boolean } = { room: 0, few: () => false },
+  ): WorkGraphNode[] {
     const out: WorkGraphNode[] = [];
     const taken = new Set<string>();
     const held = (r: Repair) => this.queued(r)?.state === 'open';
@@ -511,11 +516,16 @@ export class KeeperRepairs {
       .sort(
         (a, b) => Number(b.held) - Number(a.held) || KINDS.indexOf(a.r.kind) - KINDS.indexOf(b.r.kind) || a.r.n - b.r.n,
       );
+    // One that a queue has and did not begin has its place of the day already.
+    let spare = looks.room - live.filter((l) => l.held && ROUTES[l.r.kind].spare && !this.begun(l.r)).length;
     for (const { r, held } of live) {
+      const idle = !held && !!ROUTES[r.kind].spare;
+      if (idle && (spare <= 0 || !looks.few(r.repo))) continue;
       if (!held && (taken.has(r.repo) || taken.size >= Math.min(room, REPAIRS_AT_ONCE))) continue;
       // What was skipped or done waits here for its answer to be judged.
       if (!held && (this.queued(r) || !this.ready(r, now))) continue;
       taken.add(r.repo);
+      if (idle) spare--;
       out.push(repairNode(stepOf(r), this.titleOf(r), false));
     }
     for (const r of this.repairs()) if (r.state !== 'open' && held(r)) out.push(repairNode(stepOf(r), '', true));
@@ -531,13 +541,17 @@ export class KeeperRepairs {
     if (this.sayAll(r) === null || (ROUTES[r.kind].evidence && !this.evidence(r)?.text)) return false;
     // The last one never had its chance: what kept it may still stand.
     const last = { ...r, attempt: r.attempt - 1 };
-    return !this.noChance(last) || now.getTime() - Date.parse(this.queued(last)?.updated ?? '') >= AGAIN_MS;
+    const left = this.queued(last);
+    const skipped = left?.state === 'skipped' && !this.begun(last) && !letGo(left.note);
+    return !(skipped || this.noChance(last)) || now.getTime() - Date.parse(left?.updated ?? '') >= AGAIN_MS;
   }
 
   /** What the job of a repair is told beside its step's ID; undefined for any other step. */
   note(step: string, language: 'en' | 'it' = 'en'): string | undefined {
     const r = this.repairs().find((x) => stepOf(x) === step);
     if (!r) return undefined;
+    // F-185-T49: findings that outgrew the limit while a queue holds the repair: its job is never told them empty.
+    if (this.sayAll(r) === null) throw new Error(overLimit(step));
     const last = r.misses ? ' An earlier try left the finding standing: do it another way.' : '';
     const have = ROUTES[r.kind].evidence ? this.evidence(r) : undefined;
     const read = have?.text ? { text: have.text, mark: have.mark } : null;
@@ -545,6 +559,19 @@ export class KeeperRepairs {
       { found: this.sayAll(r) ?? '', read, brief: `${ROUTES[r.kind].brief}${last}`, delicate: this.delicate(r.n) },
       language,
     );
+  }
+
+  /** F-185-T48: a repair on the start card (`repairOnCard`); undefined for any other step. */
+  onCard(step: string, language: 'en' | 'it'): ReturnType<typeof repairOnCard> | undefined {
+    const r = this.repairs().find((x) => stepOf(x) === step);
+    if (!r) return undefined;
+    const { title, brief } = ROUTES[r.kind];
+    // F-185-T49: the card names it, and the start refuses it (`note`), so no job starts with an empty "What was found".
+    if (this.sayAll(r) === null)
+      return { note: overLimit(step), told: promptHash(JSON.stringify([step, language, 'over'])) };
+    const about = this.about(r).map((o) => ({ ...o, what: redactOutput(title ?? o.what), same: same(o.what) }));
+    const read = this.evidence(r)?.text ?? '';
+    return repairOnCard({ step, about, read, rest: [brief, r.misses > 0, this.delicate(r.n)] }, language);
   }
 
   /** What the owner has not been told: repaired, answered, stopped, and what is his. */

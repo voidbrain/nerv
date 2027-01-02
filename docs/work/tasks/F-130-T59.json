@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "id": "F-130-T59",
+  "parent": "F-130",
+  "title": "A browser stays signed in for 30 days, renewed when it is used",
+  "goal": "The owner signs in once in each browser: a new tab, a bookmark or the typed address then opens NERV without a token",
+  "status": "closed",
+  "acceptance": [
+    "What the owner met on 2026-12-30: signed in on Coding, the Workshop in a new tab asks for the token. The sign-in lived in one tab (B-195). The owner's answer the same day: remembered for 30 days in each browser, renewed when used (docs/decisions/browser-sign-in.md)",
+    "Failing test first, in Chrome with two tabs: signed in on Coding, the Workshop opened in a new tab is signed in and never shows the sign-in box; signed out in one, the other is signed out too and a new tab asks",
+    "test/browser-sign-in.test.ts: a restart of NERV keeps it, 30 days without use end it, a use renews it, a revoked one is refused with its sessions, neither half works alone, another site or port cannot use it, and a session cannot make one",
+    "Settings lists the signed-in browsers beside the paired devices, with Sign out for this one and Revoke for the others; `nerv devices` lists and revokes them; `nerv sessions revoke` ends them all",
+    "`nerv open` opens the default browser, and `nerv open chrome`, `firefox`, `safari` or `edge` that one on a Mac, with a plain sentence when it is not installed (test/open-browser.test.ts)",
+    "Added after the first security reading: test/browser-turn.test.ts: each renewal replaces the page's half and an older one ends the sign-in, 12 renewals together and an answer that never came sign nobody out; a tab where the admin token was pasted goes on with an ordinary session, in both dashboards",
+    "Added after the second security reading, for 30 days without trouble: a browser that crashed just after a renewal stays signed in, and a new sign-in names an older one of the same browser name, with its address and Revoke (test/browser-turn.test.ts, test/browser-sign-in.browser.mjs)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/browser-sign-in.ts",
+    "src/device-book.ts",
+    "src/session-book.ts",
+    "src/server.ts",
+    "src/server-routes-owner.ts",
+    "src/open-browser.ts",
+    "web/src/session.ts",
+    "web/src/browser-sign-ins.ts",
+    "web/public/dashboard/live.js",
+    "docs/decisions/browser-sign-in.md",
+    "test/browser-sign-in.test.ts",
+    "test/browser-sign-in.browser.mjs",
+    "test/open-browser.test.ts",
+    "web/src/browser-sign-in-words.ts",
+    "docs/security/agentic-threats.md",
+    "src/browser-half.ts",
+    "test/browser-turn.test.ts",
+    "web/src/tab-session.ts"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3158,
+      "train": 3176,
+      "commit": "03385e267c0a7379a2a4aac9925083d61dc413f4"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed: one server module over the device book, the page's session, a list in Settings, the open command and three test files. Not a measurement. Closed 2026-12-31. No actual: a verification on main, not timed.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3129,
+      "note": "recorded"
+    },
+    {
+      "pr": 3158,
+      "note": "built"
+    },
+    {
+      "pr": 3233,
+      "note": "opened by NERV from coding/f-130-t59-695d9dad"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

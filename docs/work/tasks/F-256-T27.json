@@ -28,8 +28,19 @@
     "F-256-T13"
   ],
   "resources": [
-    "src/**",
-    "test/**"
+    "src/finding-answers.ts",
+    "src/keeper-repair.ts",
+    "src/keeper-day.ts",
+    "src/executors.ts",
+    "src/home-view.ts",
+    "src/nervous-process.ts",
+    "src/rpc.ts",
+    "src/rpc-schemas-owner.ts",
+    "src/keeper-roles.ts",
+    "test/finding-answers.test.ts",
+    "test/keeper-repair.test.ts",
+    "test/mcp.test.ts",
+    "test/misato-system-room.test.ts"
   ],
   "category": "code",
   "effort": {

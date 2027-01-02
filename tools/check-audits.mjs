@@ -217,7 +217,9 @@ if (isMain()) {
           `${args.includes('--github') ? '::warning title=Audit scope::' : '! '}Audit review due: ${result.due.join(', ')}. A scoped report refreshes only its declared areas.`,
         );
     }
-    if (stamp.audit?.enforce && result.due.length) process.exitCode = 1;
+    // the clock alone turns no pull request and no push red (due.mjs, byChange): the session start and the daily run fail
+    const byChange = /^(?:pull_request|push|merge_group)/.test(process.env.GITHUB_EVENT_NAME ?? '');
+    if (stamp.audit?.enforce && result.due.length && !byChange) process.exitCode = 1;
   } catch (e) {
     console.error(e.message);
     process.exitCode = 1;

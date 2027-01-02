@@ -4,11 +4,13 @@
   "parent": "B-583",
   "title": "Owner: keep or remove the invented jobs already in the usage store",
   "goal": "The owner decides about local data; nothing is deleted before that",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner answers A (keep them; reports leave them out by repository name) or B (move them to a dated folder beside the store, so it can be undone); the answer and its date are recorded here. No agent deletes or moves a row before",
     "How to tell them apart: `repository` in jobs/<id>.json is exactly `alpha` or `sample`; no repository of the solution has that name. On 2026-12-23 at 08:37 UTC: 2717 alpha and 578 sample of 3654 jobs, first on 2026-12-15, most since 2026-12-21; 0 token events belong to them, so token totals are not changed, only counts of jobs. 24 have no jobs/<id>.finished.json",
-    "With B, a step is added that moves exactly those jobs and their finished files, after a dry run that prints the count"
+    "With B, a step is added that moves exactly those jobs and their finished files, after a dry run that prints the count",
+    "2026-12-30, answered by the owner in chat: \"groups 1 and 2 ok\" (question 21 of docs/acceptance/owner-list-2026-12-30.md: \"May the invented test jobs move out of the usage figures into a dated folder?\"; recommended: yes). Answer B; a step of its own moves them after a dry run.",
+    "No test: it records the owner's answer and changes no code"
   ],
   "dependsOn": [
     "B-583-T01"
@@ -27,6 +29,13 @@
       "pr": 2513,
       "train": 2535,
       "commit": "b155edbb8ceb5b20d3c2ee9f50011c21e0714197"
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
     }
   ],
   "validation": [
@@ -39,11 +48,11 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-30",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -51,6 +60,10 @@
     {
       "pr": 2513,
       "note": "recorded"
+    },
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
     }
   ],
   "areas": [

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { localClock } from './brief.ts';
 import { localInstant } from './dates.ts';
+import { processGone, SELF } from './process-gone.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /** F-256-T03: the owner's general schedule: its store, its time rules and the decision to start a run. */
@@ -59,10 +60,12 @@ export interface ScheduleDecision {
 export const KEEPER_CHECK = 'project-keepers';
 /** F-256-T16: the researcher's round (src/researcher.ts), which NERV wakes by itself too. */
 export const RESEARCHER_CHECK = 'researcher';
+/** F-258-T10: the estimator's weekly run (src/estimator.ts). */
+export const ESTIMATOR_CHECK = 'estimator';
 /** The schedules that are NERV's own: its code does the work, and nobody can add a second one. */
-export const OWN_CHECKS: readonly string[] = [KEEPER_CHECK, RESEARCHER_CHECK];
+export const OWN_CHECKS: readonly string[] = [KEEPER_CHECK, RESEARCHER_CHECK, ESTIMATOR_CHECK];
 /** The fixed list of checks NERV's own code offers (F-256-T07 adds its first). */
-export const SCHEDULE_CHECKS = ['river-and-prs', KEEPER_CHECK, RESEARCHER_CHECK] as const;
+export const SCHEDULE_CHECKS = ['river-and-prs', KEEPER_CHECK, RESEARCHER_CHECK, ESTIMATOR_CHECK] as const;
 export const MAX_SCHEDULES = 20;
 const SHARE_LIMIT = 0.9;
 const LATE_AFTER_MS = 2 * 60_000;
@@ -227,10 +230,23 @@ const view = (r: Stored): ScheduleRow => ({
   created: r.created,
 });
 
+/** Beside a pending run: the process of NERV that works on it, and when that process started. */
+const BEGUN = `begun by ${SELF.join(' ')}`;
+/** So long the system is asked whether a round goes on, and a turn that is due waits; then it is said that nobody can tell. */
+const UNKNOWN_MS = 3_600_000;
+/** Beside a run that a stop cut off, until its role has heard of it. */
+const CUT = 'cut off';
+/** Why a run that a stop of NERV cut off has failed. */
+export const CUT_OFF = 'NERV stopped while it worked';
+
 export class Schedules {
   private readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) {
+  private readonly gone: typeof processGone;
+  /** The rounds of which nobody can tell yet whether they go on: since when, and whether that was said. */
+  private readonly unknown = new Map<string, { since: number; said: boolean }>();
+  constructor(db: DatabaseSync, gone = processGone) {
     this.db = db;
+    this.gone = gone;
     db.exec(`CREATE TABLE IF NOT EXISTS schedules(id TEXT PRIMARY KEY,name TEXT NOT NULL,job TEXT NOT NULL,when_ TEXT NOT NULL,time_zone TEXT NOT NULL,state TEXT NOT NULL,next_at TEXT,created TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS schedule_runs(schedule_id TEXT NOT NULL REFERENCES schedules(id),slot TEXT NOT NULL,state TEXT NOT NULL,reason TEXT,late INTEGER NOT NULL,created TEXT NOT NULL,PRIMARY KEY(schedule_id,slot));`);
   }
@@ -339,9 +355,59 @@ export class Schedules {
     this.db.prepare("UPDATE schedules SET state='deleted',next_at=NULL WHERE id=?").run(id);
   }
 
-  /** At a start of NERV: a run under way when it stopped is over. It may have done part of its work: never repeated. */
-  interruptRuns(): number {
-    return Number(this.db.prepare("UPDATE schedule_runs SET state='interrupted' WHERE state='pending'").run().changes);
+  /**
+   * A run whose process has ended was cut off: it may have done part of its work, so it has failed and is never repeated.
+   * Before anything is started, so that it holds no later turn. One that another process works on is left alone: the
+   * scheduler and the roles are two processes, and during an update there are two NERVs. Gives the schedules with a run
+   * of which the system is still asked.
+   */
+  private cutOff(): Set<string> {
+    const asking = new Set<string>();
+    const others = this.db
+      .prepare(
+        `SELECT r.schedule_id AS id,r.slot,r.reason,s.name FROM schedule_runs r JOIN schedules s ON s.id=r.schedule_id
+         WHERE r.state='pending' AND r.reason LIKE 'begun by %' AND r.reason<>?`,
+      )
+      .all(BEGUN) as { id: string; slot: string; reason: string; name: string }[];
+    for (const { id, slot, reason, name } of others) {
+      const [pid = NaN, started = NaN] = reason.slice('begun by '.length).split(' ').map(Number);
+      const gone = this.gone([pid, started]);
+      if (gone)
+        this.db
+          .prepare(
+            "UPDATE schedule_runs SET state='failed',reason=? WHERE schedule_id=? AND slot=? AND state='pending'",
+          )
+          .run(CUT, id, slot);
+      const key = `${id} ${slot}`;
+      if (gone !== null) {
+        this.unknown.delete(key);
+        continue;
+      }
+      const { since, said } = this.unknown.get(key) ?? { since: Date.now(), said: false };
+      const over = Date.now() - since >= UNKNOWN_MS;
+      this.unknown.set(key, { since, said: over });
+      if (!over) asking.add(id);
+      else if (!said)
+        console.error(
+          `${name}: whether its round of ${slot} still goes on cannot be read, so its next turns are skipped.`,
+        );
+    }
+    return asking;
+  }
+
+  /** The runs of one of NERV's own schedules that this process is to do now, marked as begun, and those cut off since it last asked. */
+  begin(id: string): { due: ScheduleRun[]; cut: ScheduleRun[] } {
+    return transaction(this.db, () => {
+      this.cutOff();
+      const own = this.runs().filter((r) => r.scheduleId === id);
+      const mark = this.db.prepare('UPDATE schedule_runs SET reason=? WHERE schedule_id=? AND state=? AND reason IS ?');
+      mark.run(BEGUN, id, 'pending', null);
+      mark.run(CUT_OFF, id, 'failed', CUT);
+      return {
+        due: own.filter((r) => r.state === 'pending' && (r.reason === null || r.reason === BEGUN)),
+        cut: own.filter((r) => r.state === 'failed' && r.reason === CUT),
+      };
+    });
   }
 
   /** A run of a request or a check is a watch run: when that run has ended, so has this one. Needs `watch_runs`. */
@@ -360,7 +426,7 @@ export class Schedules {
     return (
       Number(
         this.db
-          .prepare("UPDATE schedule_runs SET state=? WHERE schedule_id=? AND slot=? AND state='pending'")
+          .prepare("UPDATE schedule_runs SET state=?,reason=NULL WHERE schedule_id=? AND slot=? AND state='pending'")
           .run(state, id, slot).changes,
       ) > 0
     );
@@ -373,6 +439,7 @@ export class Schedules {
   tick(now: Date, ctx: RunContext): ScheduleDecision[] {
     if (!ctx.mainBase) return [];
     return transaction(this.db, () => {
+      const asking = this.cutOff();
       const due = this.db
         .prepare("SELECT * FROM schedules WHERE state='on' AND next_at<=? ORDER BY next_at,rowid")
         .all(now.toISOString()) as unknown as Stored[];
@@ -389,13 +456,20 @@ export class Schedules {
           const end = lateUntil(s.when, latest, s.timeZone);
           if (latest > slots[0]! && end && now < end) slots.push(latest);
         }
-        for (const planned of slots) this.decide(s, planned, now, ctx, out);
+        for (const planned of slots) this.decide(s, planned, now, ctx, out, asking.has(s.id));
       }
       return out;
     });
   }
 
-  private decide(s: ScheduleRow, planned: Date, now: Date, ctx: RunContext, out: ScheduleDecision[]): void {
+  private decide(
+    s: ScheduleRow,
+    planned: Date,
+    now: Date,
+    ctx: RunContext,
+    out: ScheduleDecision[],
+    asking: boolean,
+  ): void {
     const slot = planned.toISOString();
     const end = lateUntil(s.when, planned, s.timeZone);
     const late = now.getTime() - planned.getTime() >= LATE_AFTER_MS;
@@ -406,7 +480,8 @@ export class Schedules {
       outcome = 'skipped';
       reason = 'The run was missed and its time to catch up has passed.';
     } else if (this.db.prepare("SELECT 1 FROM schedule_runs WHERE schedule_id=? AND state='pending'").get(s.id)) {
-      outcome = 'skipped';
+      // One whose process may be gone is no reason yet to lose this turn: the next tick knows.
+      outcome = asking ? 'waiting' : 'skipped';
       reason = 'The previous run is still running.';
     } else {
       reason = limitReason(s.job, ctx) ?? undefined;

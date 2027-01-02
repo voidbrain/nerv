@@ -161,6 +161,7 @@ async function setUp() {
       },
       sortie: async () => null,
       events: async () => [],
+      kept: async () => [],
     }),
   });
   await la.start(60_000);

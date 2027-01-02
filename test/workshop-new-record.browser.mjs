@@ -95,7 +95,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(type('[data-testid="li-search"] input[role="combobox"]', 'Water the roses'));
           await until(`!!${q('li-new-record')}`, 10000);
           assert.equal(await evaluate(`${q('li-new-record')}.textContent.trim()`), words.offer);
-          await evaluate(`${q('li-new-record')}.click()`);
+          await evaluate(`${q('li-new-record')}.querySelector('button').click()`);
           await until(`!!document.querySelector('#li-new-record-repo')`, 5000);
           assert.equal(await evaluate(`document.querySelector('#li-new-record-title').value`), 'Water the roses');
           assert.deepEqual(
@@ -109,14 +109,14 @@ for (const [language, words] of /** @type {const} */ ([
 
           // A refusal is said in words and asks for no card.
           await evaluate(pick('beta'));
-          await evaluate(`${q('li-new-record-send')}.click()`);
+          await evaluate(`${q('li-new-record-send')}.querySelector('button').click()`);
           await until(`${words.refused}.test(${q('li-new-record-state')}.textContent)`, 10000);
           assert.equal(acted.length, 0);
 
           // The picked project and the title go to the owner's card; nothing is written without it.
           await evaluate(pick('alpha'));
           await evaluate(type('#li-new-record-title', 'Water the roses at dawn'));
-          await evaluate(`${q('li-new-record-send')}.click()`);
+          await evaluate(`${q('li-new-record-send')}.querySelector('button').click()`);
           await until(`${words.waiting}.test(${q('li-new-record-state')}.textContent)`, 10000);
           assert.deepEqual(proposed.at(-1), { repo: 'alpha', title: 'Water the roses at dawn' });
           assert.deepEqual(

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-651-T07",
+  "parent": "B-651",
+  "title": "Every approval card in Telegram and the inbox says its five lines, from one table",
+  "goal": "Every approval card in Telegram and the inbox says its five lines, from one table",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"it does not say in which queue, it is a wall of text, dont see what asking and want to change\". That card had 5,247 characters: the whole text of a pull request, the queue only inside it",
+    "The same five lines for every card, in Telegram, the inbox, the River and on the phone: the queue or who asks, with the project and its icon; the step with its title; what is asked, as one sentence with a verb; why it asks and does not go on alone; what happens after yes and after no",
+    "No more than 400 characters before the buttons. The files, the text of the pull request and the job's report are behind \"Details\", which opens the job in NERV",
+    "No names of tools, seats or inner parts (coding.push_pr, Casper, write-external), and no words a model wrote as if NERV had checked them (B-497-T06)",
+    "What each kind of card shows and offers stands in one table in the code; a test refuses a kind without its five lines, in Italian and English. Failing tests first"
+  ],
+  "dependsOn": [
+    "B-651-T04",
+    "B-651-T10"
+  ],
+  "resources": [
+    "src/card-lines.ts",
+    "src/telegram.ts",
+    "test/card-lines.test.ts",
+    "test/telegram.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

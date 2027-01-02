@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-444-T18",
+  "parent": "B-444",
+  "title": "The test of a slow server does not depend on how fast the Windows runner is",
+  "goal": "The test of a slow server does not depend on how fast the Windows runner is",
+  "status": "implemented",
+  "acceptance": [
+    "Seen 2027-01-01 on #3392, which changes no such code: windows-4 failed in test/quick-commands.test.ts, \"bounded by the timeout, not the server\". The invented server answered after 5 s and the test allowed 4 s for a limit of 1 s, so a busy runner had 3 s to spare",
+    "The invented server answers long after any delay of a runner, and the test still says that the answer came from the limit and not from the server",
+    "2027-01-01, the invented server answers after two minutes and the test allows 12 s for the limit of 1 s, under the 20 s a command has by itself, so a limit that is not passed on still fails (NERV's review of #3396); the answer must still say that it timed out. 7 of 7 pass, in 8 s as before. Test: test/quick-commands.test.ts. Left: CI",
+    "2027-01-02, seen on #3392: windows-4 passed the 12 s with all that comes before the call. The test has no clock of its own any more: the answer must name the limit that ended the wait, 1000 ms. Test: test/quick-commands.test.ts"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/quick-commands.test.ts",
+    "test/fixtures/fake-mcp.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-01",
+      "text": "Landed in a merge train",
+      "pr": 3396,
+      "train": 3405,
+      "commit": "de346d6df08cf632dbbc82ff867e8930ce2a41d8"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Left: CI",
+    "reviewed": "2027-01-01",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3396,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

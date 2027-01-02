@@ -159,6 +159,54 @@ export function neighbours(steps, subjects) {
   );
 }
 
+// F-173-T21 (AGENTS, "Script first"): the package scripts, tools, skills and agents nearest to what a new step or record
+// asks, to read before somebody writes another: how much of what is asked, by its words, the tool says of itself. A rare
+// word counts, a common one hardly. EXISTING is the share worth reading.
+const EXISTING = 0.35;
+export function existingTools(root, text) {
+  const list = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : []);
+  const read = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '');
+  const about = new Map();
+  for (const f of list('tools').filter((f) => /\.m?js$/.test(f) && !/^test-|-fixture\.|-fixtures\./.test(f)))
+    about.set(
+      `tools/${f}`,
+      read(`tools/${f}`)
+        .replace(/^#!.*\n/, '')
+        .match(/^(?:\/\/.*\n)+/)?.[0]
+        .replace(/^\/\/ ?/gm, '') ?? '',
+    );
+  const described = (file) => /^description:\s*(.+)$/m.exec(read(file))?.[1] ?? '';
+  for (const dir of ['skills', '.claude/skills'])
+    for (const f of list(dir))
+      if (read(`${dir}/${f}/SKILL.md`)) about.set(`${dir}/${f}/SKILL.md`, described(`${dir}/${f}/SKILL.md`));
+  for (const f of list('.claude/agents').filter((f) => f.endsWith('.md')))
+    about.set(`.claude/agents/${f}`, described(`.claude/agents/${f}`));
+  // a script that only starts one of these tools is that tool: its name helps to find it
+  for (const [name, command] of Object.entries(JSON.parse(read('package.json') || '{}').scripts ?? {})) {
+    const tool = [...about.keys()].find((path) => command.includes(path));
+    if (tool) about.set(tool, `${name} ${about.get(tool)}`);
+    else about.set(`npm run ${name}`, command);
+  }
+  const said = new Map([...about].map(([id, what]) => [id, new Set(words(`${id} ${what.slice(0, 250)}`))]));
+  const asked = [...new Set(words(text))];
+  const rare = (w) => Math.log((said.size + 1) / ([...said.values()].filter((d) => d.has(w)).length + 1));
+  const all = asked.reduce((n, w) => n + rare(w), 0) || 1;
+  return [...said]
+    .map(([name, d]) => ({ name, shared: asked.filter((w) => d.has(w)) }))
+    .map(({ name, shared }) => ({ name, shared, score: shared.reduce((n, w) => n + rare(w), 0) / all }))
+    .filter(({ shared, score }) => shared.length > 1 && score >= EXISTING)
+    .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name))
+    .slice(0, NEIGHBOURS)
+    .map(({ name, score }) => ({ name, score, about: about.get(name).trim().replace(/\s+/g, ' ').slice(0, 100) }));
+}
+export function showExisting(root, args) {
+  const said = args.filter((_, i) => ['--title', '--goal'].includes(args[i - 1])).join(' ');
+  const near = existingTools(root, said);
+  if (!near.length) return;
+  console.log('Scripts, skills and agents that may already do this (read them before you write another):');
+  for (const { name, about } of near) console.log(`  ${name}  ${about}`);
+}
+
 /** Steps added or reworded (title, goal or acceptance) since `base`; null when the base cannot be read. */
 function changedSince(root, base, tasksDir, byId) {
   const cwd = fileURLToPath(root);

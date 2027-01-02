@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-256-T88",
+  "parent": "F-256",
+  "title": "An assistant's note about a project that links to nothing is refused by the guard",
+  "goal": "What an assistant remembers about a project stands in the project",
+  "status": "planned",
+  "acceptance": [
+    "Left: the harness's guard refuses an assistant's note about a project (its own memory folder) that does not link to a document or record of that project or of NERV, and says where it belongs; for every project, with the rule in AGENTS.md; failing test first",
+    "Not before the harness has it: tools/guard.mjs here is a copy, so the refusal and its test are built in project-harness by a queue of that project, which has no step for it yet. Left for a job here: take the release and see the refusal"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/guard.mjs",
+    "AGENTS.md",
+    "contract:agents-md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Split 2026-12-30 from F-256-T23 (8 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

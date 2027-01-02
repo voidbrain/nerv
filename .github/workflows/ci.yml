@@ -89,7 +89,7 @@ jobs:
   # B-486-T03: validate gathers the test shards itself (no tests job between them and it: that job waited for a runner
   # of its own), so it merges the LCOV files and checks the coverage table.
   validate:
-    needs: [plan, checks, tests-shard]
+    needs: [plan, checks, switches, tests-shard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -98,11 +98,14 @@ jobs:
         env:
           PLAN: ${{ needs.plan.result }}
           CHECKS: ${{ needs.checks.result }}
+          SWITCHES: ${{ needs.switches.result }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           SHARDS: ${{ needs.tests-shard.result }}
           NODE_WORK: ${{ needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true' }}
         run: |
           test "$PLAN" = success
           test "$CHECKS" = success
+          test "$SWITCHES" = success || test "$SWITCHES:$PULL_REQUEST" = skipped:false
           test "$SHARDS" = success || { test "$SHARDS" = skipped && test "$NODE_WORK" = false; }
       - if: needs.plan.outputs.full == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -176,6 +179,10 @@ jobs:
         env:
           NERV_VERIFY_GROUPS: ${{ needs.plan.outputs.groups }}
           NERV_VERIFY_PATHS: ${{ needs.plan.outputs.paths }}
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
   checks:
     needs: plan
     runs-on: ubuntu-latest
@@ -207,6 +214,8 @@ jobs:
         run: npm run check:queue
       - name: Steps added or reworded are not near-copies of open steps (F-129)
         run: npm run check:overlap
+      - name: A fact stands in one page of the instructions, not two (F-173-T78)
+        run: npm run check:facts
       # Known vulnerabilities in production dependencies: warn by default, `audit.dependencies` in .harness.json (F-106).
       - run: npm run deps:audit
 
@@ -279,17 +288,20 @@ jobs:
       - run: npm run check:threats
       - name: Every test file is in a list that runs it
         run: npm run check:test-lists
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Bricks next-build pin at most 3 days old (F-178-T18)
         run: npm run check:bricks-pin
       - run: npm run check:integrations
       - run: npm run check:rules
-      - run: npm run check:switches
-        env:
-          GH_TOKEN: ${{ github.token }}
       - run: npm run check:private
       - run: npm run check:unused
       - run: npm run check:source-sizes
-      - name: Rule load budgets (warnings only)
+      - name: check:fast runs every light check of this workflow (F-173)
+        run: npm run check:fast-parts
+      - name: Rule load budgets
         run: npm run check:rule-load
       - run: npm run check:maintenance
       - run: npm run check:audits
@@ -298,7 +310,23 @@ jobs:
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness
 
-  # B-403-T03: the browser groups run on four runners in parallel; the browser-extended job only gathers them, so the
+  # Harness 18.3.0: a job of its own, because it reads this repository's settings on GitHub and not the code. validate
+  # needs it, so a switch that is off still stops the merge. Never `continue-on-error`: check:rules refuses it.
+  switches:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The switches outside this repository that its rules rest on are on
+        env:
+          GH_TOKEN: ${{ github.token }} # reads this repository's branch protection
+        run: npm run check:switches
+
+  # B-403-T03: the browser groups run on five runners in parallel; the browser-extended job only gathers them, so the
   # required check keeps its name. Each part uploads its evidence under its own name.
   # B-369-T09: the groups are dealt by their measured time, so each part takes about 15 minutes of its 20. A new group goes
   # in the part with the least time; which part runs which group is also in test/verification-policy.test.mjs.
@@ -317,41 +345,45 @@ jobs:
       - run: npm ci
       - id: build
         run: npm run build
+      - name: Extended Workshop browser acceptance (group A)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-a
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-a
       - name: Extended Workshop browser acceptance (group B)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node tools/evaluate.mjs --only=browser-workshop-b
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-b
-      - name: Extended Workshop browser acceptance (group C)
+      - name: Extended Workshop browser acceptance (group D)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-c
+        run: node tools/evaluate.mjs --only=browser-workshop-d
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-c
-      - name: Extended Workshop browser acceptance (group I)
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-d
+      - name: Extended Workshop browser acceptance (group X)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-i
+        run: node tools/evaluate.mjs --only=browser-workshop-x
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-i
-      - name: Extended Workshop browser acceptance (group L)
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-x
+      - name: Extended Workshop browser acceptance (group AB)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-l
+        run: node tools/evaluate.mjs --only=browser-workshop-ab
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-l
-      - name: Extended Workshop browser acceptance (group M)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-m
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-m
-      - name: Extended Workshop browser acceptance (group V)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-v
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-v
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ab
       - name: Extended Workshop browser acceptance (group AC)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node tools/evaluate.mjs --only=browser-workshop-ac
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ac
+      - name: Extended Workshop browser acceptance (group AH)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-ah
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ah
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -362,6 +394,63 @@ jobs:
           retention-days: 14
 
   browser-extended-2:
+    needs: plan
+    if: needs.plan.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: build
+        run: npm run build
+      - name: Extended Workshop browser acceptance (group C)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-c
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-c
+      - name: Extended Workshop browser acceptance (group K)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-k
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-k
+      - name: Extended Workshop browser acceptance (group L)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-l
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-l
+      - name: Extended Workshop browser acceptance (group U)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-u
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-u
+      - name: Extended Workshop browser acceptance (group Y)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-y
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-y
+      - name: Extended Workshop browser acceptance (group AD)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-ad
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ad
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
+      - name: Extended browser evaluation evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evaluation-evidence-browser-extended-2
+          path: artifacts/evaluations/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  browser-extended-3:
     needs: plan
     if: needs.plan.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -390,99 +479,30 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-h
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-h
-      - name: Extended Workshop browser acceptance (group J)
+      - name: Extended Workshop browser acceptance (group I)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-j
+        run: node tools/evaluate.mjs --only=browser-workshop-i
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-j
-      - name: Extended Workshop browser acceptance (group K)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-k
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-k
-      - name: Extended Workshop browser acceptance (group N)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-n
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-n
-      - name: Extended Workshop browser acceptance (group AA)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-aa
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-aa
-      - name: Extended Workshop browser acceptance (group AB)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-ab
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ab
-      - name: Extended Workshop browser acceptance (group AF)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-af
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-af
-      - name: Extended browser evaluation evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: evaluation-evidence-browser-extended-2
-          path: artifacts/evaluations/*.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-  browser-extended-3:
-    needs: plan
-    if: needs.plan.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - id: build
-        run: npm run build
-      - name: Extended Workshop browser acceptance (group P)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-p
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-p
-      - name: Extended Workshop browser acceptance (group Y)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-y
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-y
-      - name: Extended Workshop browser acceptance (group Q)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-q
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-q
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-i
       - name: Extended Workshop browser acceptance (group R)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node tools/evaluate.mjs --only=browser-workshop-r
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-r
-      - name: Extended Workshop browser acceptance (group S)
+      - name: Extended Workshop browser acceptance (group Z)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-s
+        run: node tools/evaluate.mjs --only=browser-workshop-z
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-s
-      - name: Extended Workshop browser acceptance (group T)
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-z
+      - name: Extended Workshop browser acceptance (group AE)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-t
+        run: node tools/evaluate.mjs --only=browser-workshop-ae
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-t
-      - name: Extended Workshop browser acceptance (group U)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-u
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-u
-      - name: Extended Workshop browser acceptance (group AD)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-ad
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ad
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ae
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -506,46 +526,45 @@ jobs:
       - run: npm ci
       - id: build
         run: npm run build
-      - name: Extended Workshop browser acceptance (group A)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-a
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-a
-      - name: Extended Workshop browser acceptance (group D)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-d
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-d
       - name: Extended Workshop browser acceptance (group E)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node tools/evaluate.mjs --only=browser-workshop-e
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-e
+      - name: Extended Workshop browser acceptance (group J)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-j
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-j
       - name: Extended Workshop browser acceptance (group O)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node tools/evaluate.mjs --only=browser-workshop-o
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-o
-      - name: Extended Workshop browser acceptance (group W)
+      - name: Extended Workshop browser acceptance (group V)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-w
+        run: node tools/evaluate.mjs --only=browser-workshop-v
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-w
-      - name: Extended Workshop browser acceptance (group X)
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-v
+      - name: Extended Workshop browser acceptance (group AA)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-x
+        run: node tools/evaluate.mjs --only=browser-workshop-aa
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-x
-      - name: Extended Workshop browser acceptance (group Z)
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-aa
+      - name: Extended Workshop browser acceptance (group AF)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-z
+        run: node tools/evaluate.mjs --only=browser-workshop-af
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-z
-      - name: Extended Workshop browser acceptance (group AE)
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-af
+      - name: Extended Workshop browser acceptance (group AG)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tools/evaluate.mjs --only=browser-workshop-ae
+        run: node tools/evaluate.mjs --only=browser-workshop-ag
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ae
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ag
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -555,8 +574,70 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  browser-extended-5:
+    needs: plan
+    if: needs.plan.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: build
+        run: npm run build
+      - name: Extended Workshop browser acceptance (group M)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-m
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-m
+      - name: Extended Workshop browser acceptance (group N)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-n
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-n
+      - name: Extended Workshop browser acceptance (group P)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-p
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-p
+      - name: Extended Workshop browser acceptance (group Q)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-q
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-q
+      - name: Extended Workshop browser acceptance (group S)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-s
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-s
+      - name: Extended Workshop browser acceptance (group T)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-t
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-t
+      - name: Extended Workshop browser acceptance (group W)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tools/evaluate.mjs --only=browser-workshop-w
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-w
+      # F-174-T19: a server or a browser the tests left, also when they failed; check:rules asks for this step.
+      - name: Nothing of the tests is left
+        if: always()
+        run: node tools/nothing-left.mjs .
+      - name: Extended browser evaluation evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evaluation-evidence-browser-extended-5
+          path: artifacts/evaluations/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   browser-extended:
-    needs: [plan, browser-extended-1, browser-extended-2, browser-extended-3, browser-extended-4]
+    needs: [plan, browser-extended-1, browser-extended-2, browser-extended-3, browser-extended-4, browser-extended-5]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -568,16 +649,17 @@ jobs:
           PART_2: ${{ needs.browser-extended-2.result }}
           PART_3: ${{ needs.browser-extended-3.result }}
           PART_4: ${{ needs.browser-extended-4.result }}
+          PART_5: ${{ needs.browser-extended-5.result }}
           FRONTEND: ${{ needs.plan.outputs.frontend }}
         run: |
           test "$PLAN" = success
           # Each test ends its own line: bash -e ignores a failure inside an && group that is not the last command.
-          for part in "$PART_1" "$PART_2" "$PART_3" "$PART_4"; do
+          for part in "$PART_1" "$PART_2" "$PART_3" "$PART_4" "$PART_5"; do
             test "$part" = success || test "$part/$FRONTEND" = skipped/false
           done
 
   # F-037: Windows bases (Tabgha). The suite, the build, and the real Task Scheduler service install.
-  # B-444-T01: the full suite runs as four parallel shards (tools/test-shard.mjs; one shard when the plan is not full);
+  # B-444-T01: the full suite runs as five parallel shards (tools/test-shard.mjs; one shard when the plan is not full);
   # the windows job below only checks their result, so full-suite still sees one Windows result.
   windows-shard:
     needs: plan
@@ -587,7 +669,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.full == 'true' && '[1, 2, 3, 4]' || '[1]') }}
+        shard: ${{ fromJSON(needs.plan.outputs.full == 'true' && '[1, 2, 3, 4, 5]' || '[1]') }}
     runs-on: windows-latest
     timeout-minutes: 23
     steps:
@@ -614,11 +696,11 @@ jobs:
       # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with its files dealt by measured time
       # (B-568-T02), the slowest three on different shards (with node --test-shard both Gauntlet files shared shard 3
       # and B-165's child run overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
-      # Limit: about 1.5x the slowest shard's measured time. Four shards since 2026-12-30: three took 13 to 16 minutes and
-      # one ran into the limit with two files left (B-444-T16).
-      - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 4
+      # Limit: about 1.5x the slowest shard's measured time. Five shards since 2027-01-02: four took 8 to 16 minutes and
+      # one ran into the limit (B-444-T19), as one of three had on 2026-12-30 (B-444-T16).
+      - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 5
         if: needs.plan.outputs.full == 'true'
-        run: node tools/test-shard.mjs ${{ matrix.shard }} 4
+        run: node tools/test-shard.mjs ${{ matrix.shard }} 5
         timeout-minutes: 16
       # B-118: the slowest files, and any file that started but never finished (the one a stopped run hung in).
       - name: Test file timings

@@ -3,6 +3,7 @@
  * each from the files it changes now (never the class stored when it was opened: a later commit may touch more), who
  * built it, and whether an approval still holds after only its base branch was merged in. Plain TypeScript.
  */
+import { ALWAYS_READ } from './landing-prs.ts';
 import { DEFAULT_OPUS } from './cloud-models.ts';
 import { prReviewClass, RANK, reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
 import { onlyBaseMerged, sameChange } from './same-change.ts';
@@ -134,12 +135,27 @@ export const mergeBase = async (gh: GhRun, repo: string, base: string, head: str
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('GitHub named no common commit');
   return sha;
 };
+/** How gh prints each file of a list: its name and, when it moved, its old one. */
+const NAMES = '[.filename, .previous_filename // empty] | @json';
+const namesOf = (said: string): string[][] =>
+  said
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as string[]);
+/**
+ * The files that changed between two commits of a branch, as GitHub lists them, one that moved at both its names; null
+ * when it does not list them whole.
+ */
+export const filesBetween = async (gh: GhRun, repo: string, from: string, head: string): Promise<string[][] | null> => {
+  const files = namesOf(await gh(['api', compare(repo, from, head), '--jq', `.files[] | ${NAMES}`]));
+  return files.length && files.length < 300 ? files.sort((a, b) => (a[0]! < b[0]! ? -1 : 1)) : null;
+};
 const compare = (repo: string, base: string, head: string) =>
   `repos/${OWNER}/${repo}/compare/${encodeURIComponent(base)}...${head}`;
 
 export class ReviewReads {
   private readonly gh: GhRun;
-  private readonly classes = new Map<string, { class: ReviewClass; files: string[] }>();
+  private readonly classes = new Map<string, { class: ReviewClass; files: string[]; whole: boolean }>();
   private readonly globs = new Map<string, { at: number; verification: unknown }>();
   private readonly same = new Map<string, boolean>();
   constructor(gh: GhRun) {
@@ -149,7 +165,7 @@ export class ReviewReads {
   /**
    * The class of a PR from the files it changes at this commit, each at its old and its new name, by the list of risky
    * paths on its base branch: the PR's own copy of that list decides nothing. Files GitHub does not list whole are
-   * security.
+   * security, and so is every change of the harness.
    */
   async classOf(pr: ReviewPr, now = Date.now()): Promise<ReviewClass> {
     return (await this.changed(pr, now)).class;
@@ -160,19 +176,19 @@ export class ReviewReads {
     return (await this.changed(pr, Date.now())).files;
   }
 
-  private async changed(pr: ReviewPr, now: number): Promise<{ class: ReviewClass; files: string[] }> {
+  /** The same, or null when GitHub does not list them all (it stops at 3,000). */
+  async wholeFilesOf(pr: ReviewPr): Promise<readonly string[] | null> {
+    const { files, whole } = await this.changed(pr, Date.now());
+    return whole ? files : null;
+  }
+
+  private async changed(pr: ReviewPr, now: number): Promise<{ class: ReviewClass; files: string[]; whole: boolean }> {
     const key = `${pr.repo} ${pr.pr} ${pr.head} ${pr.base}`;
     const kept = this.classes.get(key);
     if (kept) return kept;
     const api = `repos/${OWNER}/${pr.repo}/pulls/${pr.pr}`;
-    const said = await this.gh([
-      ...['api', '--paginate', `${api}/files?per_page=100`],
-      ...['--jq', '.[] | [.filename, .previous_filename // empty] | @json'],
-    ]);
-    const files = said
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as string[]);
+    const said = await this.gh([...['api', '--paginate', `${api}/files?per_page=100`], ...['--jq', `.[] | ${NAMES}`]]);
+    const files = namesOf(said);
     const verification = await this.verification(pr.repo, pr.base, now);
     const at = { repo: pr.repo, base: pr.base, head: pr.head };
     const many = (await newHours(this.gh, at, files as [string, string?][])) > MOST_NEW_HOURS;
@@ -181,9 +197,11 @@ export class ReviewReads {
       throw new Error(`#${pr.pr} got a new commit while it was read`);
     const own = reviewGlobs(verification);
     const names = files.flat();
-    const listed = files.length !== pr.changedFiles ? 'security' : own ? reviewClass(names, own) : prReviewClass(names);
+    const whole = files.length === pr.changedFiles;
+    const listed =
+      !whole || ALWAYS_READ.includes(pr.repo) ? 'security' : own ? reviewClass(names, own) : prReviewClass(names);
     const found = many && RANK[listed] < RANK.design ? 'design' : listed;
-    const read = { class: found, files: names };
+    const read = { class: found, files: names, whole };
     this.classes.set(key, read);
     return read;
   }
@@ -222,7 +240,17 @@ export class ReviewReads {
     if (holds === undefined) {
       const diff = (head: string) =>
         this.gh(['api', compare(pr.repo, pr.base, head), '-H', 'Accept: application/vnd.github.diff']);
-      holds = sameChange(await diff(last.head), await diff(pr.head));
+      // The newest commit first: one GitHub does not know yet is asked again. It knows that one and the base and not the
+      // approved commit: that is gone, or has no history in common, and stays so.
+      const now = await diff(pr.head);
+      const before = await diff(last.head).catch((e: unknown) => {
+        if (!/HTTP (?:404|422)/.test(String((e as { stderr?: unknown }).stderr ?? ''))) throw e;
+        console.error(
+          `Reviews: ${pr.repo}#${pr.pr}: GitHub cannot compare its approved commit any more; it is read again.`,
+        );
+        return null;
+      });
+      holds = before !== null && sameChange(before, now);
       this.same.set(key, holds);
     }
     return holds ? last : null;
@@ -237,7 +265,8 @@ export const onlyBaseMergedAfter = (pr: Pick<ReviewPr, 'commits' | 'head' | 'bas
 
 /**
  * The models that built a PR: those of NERV's own runs of its branch, and the ones its commits and its text name. A PR
- * of an agent that names none counts as built by the model most agents here run on.
+ * of an agent with a commit that names none counts as built by the model most agents here run on, too, and so does a run
+ * with no recorded model.
  */
 export function buildersOf(
   pr: Pick<ReviewPr, 'commits' | 'cut' | 'body' | 'author'>,
@@ -245,16 +274,25 @@ export function buildersOf(
 ): string[] {
   const found = new Set<string>();
   const add = (words: string) => {
-    for (const m of words.matchAll(/\bclaude[ -](opus|sonnet|haiku|fable)[ -](\d+)[.-](\d{1,2})(?!\d)/gi))
+    let named = false;
+    for (const m of words.matchAll(/\bclaude[ -](opus|sonnet|haiku|fable)[ -](\d+)[.-](\d{1,2})(?!\d)/gi)) {
       found.add(`claude-${m[1]!.toLowerCase()}-${m[2]}-${m[3]}`);
-    for (const m of words.matchAll(/\b(?:gpt|gemini)-[a-z0-9.-]*[a-z0-9]/gi)) found.add(m[0].toLowerCase());
+      named = true;
+    }
+    for (const m of words.matchAll(/\b(?:gpt|gemini)-[a-z0-9.-]*[a-z0-9]/gi)) {
+      found.add(m[0].toLowerCase());
+      named = true;
+    }
+    return named;
   };
-  for (const model of ran) if (model) add(model);
-  for (const c of pr.commits) for (const words of [c.message, c.by]) add(words);
+  // A run whose model was not recorded: what the commits say of it proves nothing.
+  for (const model of ran) if (!model || !add(model)) found.add(DEFAULT_OPUS);
+  const unnamed = pr.commits.filter((c) => !add(`${c.message}\n${c.by}`)).length > 0;
   add(/^Acted by:.*$/m.exec(pr.body)?.[0] ?? '');
-  if (pr.cut) found.add(DEFAULT_OPUS); // commits nobody read here
-  if (found.size) return [...found].sort();
-  return /^dependabot(?:\[bot\])?$/.test(pr.author) ? ['dependabot'] : [DEFAULT_OPUS];
+  if (!pr.cut && !found.size && /^dependabot(?:\[bot\])?$/.test(pr.author)) return ['dependabot'];
+  // Commits that name no model, or that nobody read here.
+  if (unnamed || pr.cut || !found.size) found.add(DEFAULT_OPUS);
+  return [...found].sort();
 }
 
 /** The models a reader may run on, best first: strong for behaviour and security, the middle one for mechanical changes. */

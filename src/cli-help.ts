@@ -22,7 +22,7 @@ export const HELP_GROUPS: HelpGroup[] = [
     title: 'Talk to NERV',
     commands: [
       { name: 'ask', args: '[--cloud] "text"', about: 'One question to the model; local unless --cloud' },
-      { name: 'chat', args: '"text"', about: 'Chat as you would in Telegram or the dashboard' },
+      { name: 'chat', args: '[--as AGENT] "text"', about: 'Chat as you would in Telegram; an agent signs with --as' },
       { name: 'act', args: '"request" TOOL [JSON]', about: 'Propose one tool action through the gate' },
       {
         name: 'job',
@@ -179,11 +179,12 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'agent',
-        args: 'start|beat|end [--name NAME] [--step REPO:ID] | list',
+        args: 'start|beat|end|brief [--name NAME] [--step REPO:ID] | list',
         about: 'An agent outside NERV registers itself: it shows read-only in the coding jobs list until it ends',
         usage: [
           'agent start [--name NAME] [--step REPO:ID] --what WORDS [--pr N] | agent beat [--name NAME] [--step REPO:ID]',
           'agent end [--name NAME] [--step REPO:ID] [--result finished|failed|stopped] | agent list [--json]',
+          'agent brief [--name NAME] --step REPO:ID [--what WORDS]: the step with its record, decisions and earlier findings; it also starts the agent on it',
           'It needs a name, a step or both; two agents on one step need names. The same name starting again has gone on to that.',
           'With no beat for 30 minutes it leaves the list and reads "not heard from since". Records stay 30 days.',
         ],
@@ -337,6 +338,12 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       { name: 'reload', about: 'Make the running service re-read its configuration' },
       {
+        name: 'silent-look',
+        args: '[on | off | test]',
+        about:
+          'One look from outside NERV: a message on this machine when NERV did no round for an hour (exit 1); on and off set and remove its hourly timer (macOS, Windows), test shows the message; starts nothing',
+      },
+      {
         name: 'update',
         args: '[--check | --release-stop FENCE | --confirm-running FENCE]',
         about: 'Update the install folder to origin/main; --check only reports',
@@ -409,12 +416,16 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       { name: 'clients', about: 'Paired companions and panels' },
       { name: 'revoke', args: 'CLIENT_ID', about: 'Unpair a companion or a panel' },
-      { name: 'sessions', args: 'revoke', about: 'Sign out every dashboard session' },
-      { name: 'devices', args: '[list] | revoke NAME|ID', about: 'Paired phones: list or revoke' },
+      { name: 'sessions', args: 'revoke', about: 'Sign out every browser' },
+      {
+        name: 'devices',
+        args: '[list] | revoke NAME|ID',
+        about: 'Paired phones and signed-in browsers: list or revoke',
+      },
       {
         name: 'open',
-        args: '[full | dashboard] [--print] [--phone [--qr] [--url URL]]',
-        about: 'Open the workspace signed in (full: the full dashboard), or pair a phone (with a QR)',
+        args: '[full | dashboard] [chrome | firefox | safari | edge] [--print] [--phone [--qr] [--url URL]]',
+        about: 'Open NERV signed in, in the default browser or the one named; or pair a phone (with a QR)',
       },
     ],
   },

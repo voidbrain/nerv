@@ -140,6 +140,7 @@ test('a source the brief cannot read is named, never shown as empty or fine, and
       expiredApprovals: async () => {
         throw new Error('x');
       },
+      keptHere: () => [],
     },
     new Date(Date.now() - 3600_000),
   );

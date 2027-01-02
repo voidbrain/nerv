@@ -39,6 +39,8 @@ export type QueueCause =
   | 'in-pr'
   | 'claimed'
   | 'not-ready'
+  // F-185-T69: only a session does the step.
+  | 'session'
   | 'owner'
   | 'release'
   | 'card'
@@ -58,9 +60,15 @@ export type QueueCause =
   | 'credit'
   // The next reading of the agent's limits says whether one stopped its job.
   | 'usage-unread'
+  // F-256-T35: its agent is signed out.
+  | 'signed-out'
   // The job of a step ended in a way that only the owner settles, and no fault of NERV: a limit whose end is unknown, a
-  // sign-in, a step out of time, a fix without its test.
+  // step out of time, a fix without its test.
   | 'run-stopped'
+  /** B-666: a job ended and its step is still open: the queue lets it go. */
+  | 'unfinished'
+  // F-185-T52: the step is implemented and only waits for a look at the running NERV, which is the owner's.
+  | 'look'
   // A run that broke: the agent is missing, its settings are refused, it crashed.
   | 'run-failed'
   // NERV could not make the start card, or could not start the step.
@@ -95,10 +103,6 @@ export interface QueueJob {
 export interface QueueIdleStatus {
   queue: number;
   control: string | null;
-  /** B-441-T04: NERV's own pause (src/queue-hold.ts), or null. */
-  held?: string | null;
-  /** B-441-T04, review of #1907: the hold lasted past QUEUE_HOLD_STUCK_MS (src/queue-hold.ts): it counts as idle again. */
-  heldStuck?: boolean;
   /** B-505-T02: the queue is above the count and drains: nothing new starts until the count rises. */
   drains?: boolean;
   batch: number | null;
@@ -119,8 +123,8 @@ export interface QueueIdleStatus {
 export interface QueueHealth {
   queue: number;
   /**
-   * working: a job runs (B-441-T08: only then); waiting: no job, and either it should work for under 10 minutes, NERV
-   * holds it, or it need not work (above the count, no batch); idle: should work, 10 minutes or more; B-471-T01:
+   * working: a job runs (B-441-T08: only then); waiting: no job, and either it should work for under 10 minutes,
+   * or it need not work (above the count, no batch); idle: should work, 10 minutes or more; B-471-T01:
    * paused or stopped: the owner's control.
    */
   state: 'working' | 'waiting' | 'idle' | 'paused' | 'stopped';
@@ -130,8 +134,8 @@ export interface QueueHealth {
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
   causes: QueueCause[];
-  /** B-505-T02: a wait with no known end: NERV's hold past its limit (stuck) or a drain; the River times none of its batches. */
-  noEnd: 'stuck' | 'drain' | null;
+  /** B-505-T02: a wait with no known end, a drain; the River times none of its batches. */
+  noEnd: 'drain' | null;
   /** Since when it starts nothing (ISO); null while it works. */
   since: string | null;
   /** What NERV does about it, in NERV's language; null while it works. */
@@ -176,6 +180,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   'in-pr': 'own',
   claimed: 'own',
   'not-ready': 'own',
+  session: 'own',
   owner: 'own',
   release: 'own',
   card: 'own',
@@ -189,7 +194,10 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   limit: 'normal',
   credit: 'normal',
   'usage-unread': 'normal',
+  'signed-out': 'own',
   'run-stopped': 'own',
+  unfinished: 'own',
+  look: 'own',
   'run-failed': 'broken',
   'start-failed': 'broken',
   'nerv-busy': 'broken',
@@ -231,6 +239,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'in-pr': 'starts again once that PR merges or its fix lands',
     claimed: 'starts the next step; this one is held by another agent',
     'not-ready': "starts once the step's record is ready for the queue again",
+    session: 'the queue lets it go; it keeps its place in the order',
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
@@ -244,7 +253,10 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     limit: 'goes on by itself when the limit renews',
     credit: 'goes on by itself when there is credit again',
     'usage-unread': 'goes on by itself after that reading',
+    'signed-out': 'starts nothing until then',
     'run-stopped': 'starts nothing until then',
+    unfinished: 'the queue lets the step go and takes the next one',
+    look: 'waits for your look at the running NERV',
     'run-failed': 'starts nothing until then',
     'start-failed': 'checks again every minute',
     'nerv-busy': null,
@@ -278,6 +290,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'in-pr': 'riparte quando quella PR è unita o arriva la sua correzione',
     claimed: 'avvia il passo successivo; questo è in mano a un altro agente',
     'not-ready': 'avvia quando il record del passo è di nuovo pronto per la coda',
+    session: "la coda lo lascia; tiene il suo posto nell'ordine",
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
@@ -291,7 +304,10 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     limit: 'riparte da sola quando il limite si rinnova',
     credit: "riparte da sola quando c'è di nuovo credito",
     'usage-unread': 'riparte da sola dopo quella lettura',
+    'signed-out': 'non avvia niente fino ad allora',
     'run-stopped': 'non avvia niente fino ad allora',
+    unfinished: 'la coda lascia il passo e prende il successivo',
+    look: 'aspetta il tuo sguardo a NERV in esecuzione',
     'run-failed': 'non avvia niente fino ad allora',
     'start-failed': 'ricontrolla ogni minuto',
     'nerv-busy': null,
@@ -307,18 +323,21 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
   },
 };
 
+/** F-185-T69: what a queue says of a step of its batch that only a session does; who does it, the River says. */
+export const notForQueue = (language: DateLanguage): string =>
+  language === 'it' ? 'non è per una coda' : 'not for a queue';
+
 const actionOf = (causes: readonly QueueCause[], language: DateLanguage): string | null =>
   causes.flatMap((c) => ACTIONS[language][c] ?? []).join('; ') || null;
 
 /**
- * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
- * no job, and no normal wait (KINDS) behind it.
+ * Whether the queue should be working: on, within the count, a batch to run, no job, and no normal wait (KINDS) behind it.
+ * F-256-T55: a pass that failed before the batch was read leaves none, and the queue stands all the same.
  */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.control === null &&
-  (!s.held || !!s.heldStuck) &&
   s.queue <= count &&
-  s.batch !== null &&
+  (s.batch !== null || s.causes.includes('start-failed')) &&
   !s.job &&
   !s.causes.some((c) => KINDS[c] === 'normal');
 
@@ -348,7 +367,7 @@ export function queueHealth(
 ): QueueHealth[] {
   return healthOf(statuses, since, now, language).map((h, i) => ({
     ...h,
-    noEnd: statuses[i]!.heldStuck ? 'stuck' : statuses[i]!.drains ? 'drain' : null,
+    noEnd: statuses[i]!.drains ? 'drain' : null,
     ...(statuses[i]!.tierNote ? { tierNote: statuses[i]!.tierNote } : {}),
   }));
 }
@@ -389,7 +408,7 @@ function healthOf(
         queue: s.queue,
         state: 'waiting',
         batch: s.batch,
-        wait: s.wait ?? s.held ?? null,
+        wait: s.wait ?? null,
         causes: [...s.causes],
         since: null,
         action: actionOf(s.causes, language),
@@ -427,8 +446,10 @@ export interface QueueHealthWords {
   rvHealthIdleDay: string;
 }
 
-/** The causes that end only when the owner acts: a decision or step, a card, a Save, a reconcile. */
-const OWNERS: ReadonlySet<QueueCause> = new Set([
+/** F-185-T52: who ends a cause: the owner, NERV by itself, an agent, or nobody (the queue is simply not to work). */
+export type CauseActor = 'owner' | 'nerv' | 'agent' | 'nobody';
+
+const OWNER_CAUSES: readonly QueueCause[] = [
   'owner',
   'card',
   'needs-save',
@@ -437,9 +458,25 @@ const OWNERS: ReadonlySet<QueueCause> = new Set([
   'git-settings',
   'run-over',
   'declined',
-]);
+  'look',
+  'run-stopped',
+  'signed-out',
+];
+const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready', 'unfinished', 'session'];
+const NOBODY_CAUSES: readonly QueueCause[] = ['paused', 'above', 'no-work'];
+
+/** Who acts on a cause: a decision, step, card, Save, reconcile or look is the owner's; everything else NERV ends. */
+export const causeActor = (c: QueueCause): CauseActor =>
+  OWNER_CAUSES.includes(c)
+    ? 'owner'
+    : AGENT_CAUSES.includes(c)
+      ? 'agent'
+      : NOBODY_CAUSES.includes(c)
+        ? 'nobody'
+        : 'nerv';
+
 const needsOwner = (h: QueueHealth): boolean =>
-  (h.state === 'waiting' || h.state === 'idle') && h.causes.some((c) => OWNERS.has(c));
+  (h.state === 'waiting' || h.state === 'idle') && h.causes.some((c) => causeActor(c) === 'owner');
 
 /** B-441-T06: how the queue does, for its mark on the River: it works, waits, is stuck, or needs the owner. */
 export function queueHealthTone(h: QueueHealth): 'ok' | 'waiting' | 'stuck' | 'owner' {

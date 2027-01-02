@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "id": "F-256-T44",
+  "parent": "F-256",
+  "title": "One reading of the last runs of a role: what it concluded, what came of it, and the proof",
+  "goal": "What each role concluded can be read from what it left",
+  "status": "planned",
+  "acceptance": [
+    "A role's line opens its last runs, newest first: the date, what it found or concluded in one plain sentence, what came of it (a repair, a step, a question to the owner, nothing) and a link to the proof or report, such as the researcher's report, the estimator's proposal or a review's verdict",
+    "Read from what each run left, never from its own word that it ran. A run without a conclusion says so; one that failed or stopped is never shown as nothing found. A secret or a security detail is not shown: the line says where the owner finds it",
+    "Beside F-256-T28, which shows the outcome of each finding on a project's line: one reading for both, by role here and by project there. T28 cannot carry it alone, because runs without a finding, reports and verdicts are not findings",
+    "Failing tests first, in test/role-runs.test.ts: a run without a conclusion, one that failed, one that was stopped, one with a security detail",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T96",
+    "2026-12-31, a part is built: src/role-runs.ts reads the last five runs of the coding pilots, the reviewer and Eva, and GET /api/live-index/roles gives them. Left: the researcher's report and the estimator's proposal as runs; the reading by project beside F-256-T28; the sentence of each run in Italian too, before F-256-T96 shows it; and a table that cannot be read says so, where today it looks like no runs",
+    "2026-12-31, left, from a second reading of #3289: `evaRun` in src/role-runs.ts tells a job of Eva that is `reconciled` as run to its end and one that is `uncertain` as failed, while `fromReceipt` in src/coding-job-history.ts takes both as cut off. One reading for both, failing test first",
+    "2027-01-01, mended, after NERV's review of #3308: a job of Eva that was cut off, also once released with `nerv eva reconcile`, is told as stopped; src/role-runs.ts and src/coding-job-history.ts share one reading (fromReceipt). Kept by test/role-runs.test.ts."
+  ],
+  "dependsOn": [
+    "F-256-T15"
+  ],
+  "resources": [
+    "src/role-runs.ts",
+    "src/keeper-outcomes.ts",
+    "test/role-runs.test.ts",
+    "src/coding-job-history.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3115,
+      "train": 3133,
+      "commit": "29bd8a8afe28160a62cbccb27dcefe0ee5d88f11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h left",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 3.5 h. Not a measurement. 2026-12-31: a part is built, about 1.25 h is left.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.25,
+    "baselineAgentHours": 3.5,
+    "estimateAgentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3115,
+      "note": "the owner's answers of 2026-12-30"
+    },
+    {
+      "pr": 3289,
+      "note": "opened by NERV from coding/f-256-t44-c0204e58"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

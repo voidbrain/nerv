@@ -16,8 +16,13 @@ import {
   taskCatalog,
   localDate,
 } from './work-items.mjs';
+import { jobFolder } from './job-folder.mjs';
+import { readRepairLines } from './repair-lines.mjs';
+import { BRIEF_RULES, LAND, READY, checkBrief } from './brief-rules.mjs';
+export { BRIEF_RULES, checkBrief };
 import { AUDIT_AREAS } from './check-audits.mjs';
-import { load, neighbours, NEIGHBOURS } from './overlap.mjs';
+import { load, neighbours, NEIGHBOURS, showExisting } from './overlap.mjs';
+import { refusedWork } from './refused-work.mjs';
 
 const PRIORITY = { P1: '🔺 P1', P2: '🔶 P2', P3: '🔹 P3' };
 const HUMAN = ['No', 'Procedure', 'Decision', 'Both'];
@@ -79,7 +84,12 @@ function noteFile(root, id, text, date, time, slug = slugOf(text)) {
   return file;
 }
 export function note(root, id, args, date = today(), time = utcTime()) {
-  const text = one(options(args, ['text']), 'text').trim();
+  const o = options(args, ['text', 'kind']);
+  const text = one(o, 'text').trim();
+  // F-173-T57: a repair made without a pull request is a note that holds the eight lines (docs/agents/repairs.md)
+  if (o.kind && one(o, 'kind') !== 'repair') throw Error('--kind is "repair" or left out');
+  const missing = o.kind ? readRepairLines(text).problems : [];
+  if (missing.length) throw Error(`A note of a repair holds the eight lines:\n${missing.join('\n')}`);
   const file = noteFile(root, id, text, date, time);
   mkdirSync(dirname(join(root, file)), { recursive: true });
   writeFileSync(join(root, file), text + '\n');
@@ -484,13 +494,13 @@ export function accept(root, id, args, date = localDate(Date.now())) {
 }
 
 // F-129-T02: the open steps a new step may repeat, to read now; check:overlap shows them again on the PR.
-function showNeighbours(id) {
+function showNeighbours(id, args) {
+  showExisting(process.cwd(), args);
   // A step file another tool left malformed is skipped by load(); check:work names it.
   const { steps } = load(pathToFileURL(process.cwd() + '/'));
   const made = steps.find((s) => s.id === id);
   const near = made ? neighbours(steps, [made]).get(id).slice(0, NEIGHBOURS) : [];
-  if (!near.length) return;
-  console.log('Nearest open steps to read (a relates note settles one this repeats):');
+  if (near.length) console.log('Nearest open steps to read (a relates note settles one this repeats):');
   for (const { step: s, score } of near) console.log(`  ${s.id}  ${score.toFixed(2)}  ${s.title}`);
 }
 
@@ -632,7 +642,8 @@ export function checkPrBody(text) {
   return problems;
 }
 export function pr(args) {
-  const o = options(args, ['ids', 'summary', 'change', 'test', 'no-test', 'owner', 'verify', 'review', 'agent']);
+  const known = 'ids summary change test no-test owner verify review agent repair no-repair';
+  const o = options(args, known.split(' '));
   const ids = one(o, 'ids')
     .split(',')
     .map((s) => s.trim());
@@ -653,6 +664,7 @@ export function pr(args) {
     '',
     ...(o.owner ? [`Owner: ${o.owner.map((v) => v.trim()).join('; ')}`, ''] : []),
     ...(o.verify ? ['To check:', ...list('verify'), ''] : []),
+    ...[...list('repair'), ...(o['no-repair'] ?? []).map((v) => `No repair: ${v.trim()}`), ''],
     `🤖 Generated with ${one(o, 'agent')}`,
     '',
   ].join('\n');
@@ -661,31 +673,6 @@ export function pr(args) {
   return text;
 }
 
-// The standard rules a coordinating agent pastes into a sub-agent's prompt (F-119-T04). Every line is a requirement
-// of AGENTS.md or parallel work; checkBrief names a missing one.
-export const BRIEF_RULES = [
-  'Work in your own git worktree created from origin/main after `git fetch`; never edit the primary checkout.',
-  'Install with `npm ci --prefer-offline`; never symlink node_modules. Run a test suite, a build or a browser run as `node tools/heavy.mjs -- <command>`, one at a time on this machine; locally only the tests your change touches, the whole suite is for CI.',
-  // F-147-T01: idle installs in parallel worktrees filled a disk; each lane frees its own.
-  "Once your work is committed and pushed, delete your worktree's installs and build output (node_modules, dist, .angular/cache and the like); remove the worktree itself once its branch is merged.",
-  'Never touch live services or their install folders.',
-  'Never print or commit secrets, tokens or personal data.',
-  'A bug fix starts with a committed test that fails without the fix; never edit that test to pass.',
-  'Open the PR against main and name it by its number in the records it touches; push that before the checks finish.',
-  'Never merge with a failing or pending check, never force-push, never change repository settings.',
-  'Poll slowly (GitHub API rate limit): at most every 5 minutes.',
-  'Re-run a job cancelled for runner capacity once; any other failure is yours to read and fix.',
-  'Stop every process you started (tests, watchers, servers, landers) before you end and before removing a worktree.',
-];
-const LAND =
-  'Land only when every check has passed: `node tools/merge-when-green.mjs <PR> --every 300`; then delete the branch and remove the worktree.';
-const READY =
-  'Stop at ready: push, open the PR with its evidence and do not merge it; the lander merges it and removes your worktree when it is clean, so leave nothing uncommitted there and stop your processes in it. While it waits, do not update it from `main` or rerun its checks (beyond the one rerun of a job cancelled for runner capacity): the lander does both.';
-export function checkBrief(text) {
-  return [...BRIEF_RULES, [LAND, READY]]
-    .filter((r) => (Array.isArray(r) ? !r.some((x) => text.includes(x)) : !text.includes(r)))
-    .map((r) => 'missing rule: ' + (Array.isArray(r) ? 'land or stop at ready' : r));
-}
 export function brief(args) {
   const o = options(args, ['repo', 'task', 'land', 'report']);
   const land = one(o, 'land', 'no');
@@ -1042,9 +1029,8 @@ export function release(root, args, date = today(), time = utcTime()) {
   }
 }
 
-// A night run script (F-119-T10): wait for the start, keep the machine awake until the deadline, stop what an earlier
-// run left, a fresh worktree from origin/main, each stage only when it can end before the deadline, all into one log.
-// Printed: save it outside the session's scratch space and start it in a terminal that outlives the session.
+// A night run script (F-119-T10): wait for the start, stay awake until the deadline, stop what an earlier run left, a
+// fresh worktree from origin/main, each stage only when it can end in time, one log. Save it outside the scratch space.
 const sh = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 const CLOCK = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 export function checkNight(text) {
@@ -1060,6 +1046,8 @@ export function checkNight(text) {
     problems.push('a stage runs outside the stage function (no deadline check or log)');
   return problems;
 }
+// In double quotes bash takes a backslash for itself only before one of these: a Windows path keeps its own.
+const inQuotes = (path) => path.replace(/["$`]|\\(?=["$`\\])/g, '\\$&');
 export function night(args) {
   const o = options(args, ['name', 'repo', 'start', 'deadline', 'cleanup', 'log', 'stage', 'minutes', 'run']);
   const name = one(o, 'name');
@@ -1080,7 +1068,9 @@ export function night(args) {
     '#!/usr/bin/env bash',
     `# Night run ${name}, generated by tools/new.mjs night (F-119-T10).`,
     'set -u',
-    `LOG=${sh(one(o, 'log', 'night.log'))}`,
+    // Without --log the log stands in the job folder, beside the work copy (F-173-T28).
+    o.log ? `LOG=${sh(one(o, 'log'))}` : `LOG="${inQuotes(jobFolder(one(o, 'repo')))}/night-${name}.log"`,
+    'mkdir -p "$(dirname "$LOG")"',
     `log() { printf '%s %s\\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG"; }`,
     '# next HH:MM AFTER: the first time at HH:MM not before AFTER (epoch seconds)',
     `next() { node -e 'const [h, m] = process.argv[1].split(":"); const after = Number(process.argv[2]); const d = new Date(after * 1000); d.setHours(+h, +m, 0, 0); if (d / 1000 < after) d.setDate(d.getDate() + 1); console.log(Math.floor(d / 1000));' "$1" "$2"; }`,
@@ -1095,8 +1085,8 @@ export function night(args) {
     '# Cleanup',
     `{ ${one(o, 'cleanup').trim()}; } >> "$LOG" 2>&1`,
     `REPO=${sh(one(o, 'repo'))}`,
-    `WORK="$REPO.worktrees/night-${name}-$(date +%Y%m%d-%H%M)"`,
-    'test ! -e "$WORK" && git -C "$REPO" fetch -q origin && git -C "$REPO" worktree add -q --detach "$WORK" origin/main && cd "$WORK" || {',
+    `WORK="${inQuotes(jobFolder(one(o, 'repo')))}/night-${name}-$(date +%Y%m%d-%H%M)"`,
+    'mkdir -p "$(dirname "$WORK")" && test ! -e "$WORK" && git -C "$REPO" fetch -q origin && git -C "$REPO" worktree add -q --detach "$WORK" origin/main && cd "$WORK" || {',
     '  log "stop: no fresh worktree at $WORK"',
     '  exit 1',
     '}',
@@ -1180,7 +1170,8 @@ const USAGE = `node tools/new.mjs <kind> [options]
              refused) and its status (planned, ready, implemented, verified or closed); the rest of its file stays. A
              dated note on a record is note <ID> --text T (one file per note), not accept
   pr --ids ID,… --summary S (--test T… | --no-test N…) --agent A [--change C…] [--owner O…] [--verify V…]
-             [--review R…]                                         prints the PR description
+             [--review R…] [--repair LINE… | --no-repair W]        prints the PR description; a repair gives its eight
+             lines (docs/agents/repairs.md), one --repair each, any other PR says in W what it is
   brief --repo OWNER/NAME --task T [--land yes|no] [--report R]  prints the standard sub-agent rules
   decision --subject S --title T --context C --decision D --by WHO --rejected R… [--supersedes P]
              writes docs/decisions/S.md and lists it in docs/decisions/README.md
@@ -1190,8 +1181,11 @@ const USAGE = `node tools/new.mjs <kind> [options]
              prints the owner's copy-paste steps, each with its expected result
   audit --topic T --baseline SHA --reviewed ISO-TIME [--areas code,tests…]  writes the report and manifest to fill in
   release --version X.Y.Z --headline H --summary S [--record ID]  bumps VERSION and adds the CHANGELOG entry
-  note <ID> --text T                                         writes docs/work/notes/<ID>/<date>-<HHMM>-<slug>.md (a record
-             kept as JSON; one file per note, so parallel PRs do not conflict)
+  note <ID> --text T [--kind repair]                         writes docs/work/notes/<ID>/<date>-<HHMM>-<slug>.md (a record
+             kept as JSON; one file per note, so parallel PRs do not conflict); --kind repair, for a repair
+             without a pull request, asks for the eight lines of docs/agents/repairs.md
+  refused --check NAME --rule RULE --why WHY                 writes docs/work/refused/<date>-<check>-<hash>.json: work that was
+             right and a check refused; the same check with the same rule twice is a finding of the harness
   style-entry --name N --text T                              writes docs/style-guide/entries/<slug>.md
   style-guide                                                prints docs/STYLE-GUIDE.md with its entries in place
   night --name N --repo PATH --deadline HH:MM --cleanup CMD (--stage S --minutes M --run CMD)… [--start HH:MM]
@@ -1214,7 +1208,7 @@ if (isMain()) {
     if (kind === 'record') {
       const r = record(process.cwd(), target, rest);
       console.log(`Wrote ${r.id} and ${r.step}.`);
-      showNeighbours(r.step);
+      showNeighbours(r.step, rest);
     } else if (kind === 'brief') {
       process.stdout.write(brief([target, ...rest]));
     } else if (kind === 'pr') {
@@ -1233,6 +1227,8 @@ if (isMain()) {
       console.log('Release prepared: review the CHANGELOG entry, run the checks, open the PR; tag after the merge.');
     } else if (kind === 'note') {
       console.log(`Wrote ${note(process.cwd(), target, rest).file}.`);
+    } else if (kind === 'refused') {
+      console.log(refusedWork(process.cwd(), options([target, ...rest], ['check', 'rule', 'why']), today()).say);
     } else if (kind === 'style-entry') {
       console.log(`Wrote ${styleEntry(process.cwd(), [target, ...rest]).file}.`);
     } else if (kind === 'style-guide') {
@@ -1246,7 +1242,7 @@ if (isMain()) {
     } else if (kind === 'step') {
       const made = step(process.cwd(), target, rest);
       console.log(`Wrote ${made.id}.`);
-      showNeighbours(made.id);
+      showNeighbours(made.id, rest);
     } else {
       console.log(USAGE);
       process.exitCode = kind ? 1 : 0;

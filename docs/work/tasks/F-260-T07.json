@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-260-T07",
+  "parent": "F-260",
+  "title": "Each train says what it holds, where it stands and who stopped a run",
+  "goal": "A waiting train is not a riddle, and a stopped run is no failure",
+  "status": "planned",
+  "acceptance": [
+    "Each train shows what it holds, which check it is at, how long it has waited for a machine and how long the last ones took. A run that somebody stopped says \"stopped by …\", not failed",
+    "Failing tests first: test/landing-zone.test.ts with a stopped run, and test/workshop-river-landing.browser.mjs in Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/landing-zone.ts",
+    "web/src/river-trains.ts",
+    "test/landing-zone.test.ts",
+    "test/workshop-river-landing.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Split 2026-12-30 from F-260-T04 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

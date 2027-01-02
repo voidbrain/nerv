@@ -119,7 +119,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await verifyCount(), 1, 'to verify only in the total');
 
           // An area pick: only that area's steps are shown (F-164-T39: a click hides the others).
-          await evaluate(`document.querySelector('button.area[data-area="alpha:core"]').click()`);
+          await evaluate(`document.querySelector('bx-button.area[data-area="alpha:core"] button').click()`);
           await until(`(${line}).includes(${JSON.stringify(w.area)})`, 5000);
           assert.ok((await evaluate(line)).includes(w.all), 'the total stays');
 

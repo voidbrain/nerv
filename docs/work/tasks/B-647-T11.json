@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-647-T11",
+  "parent": "B-647",
+  "title": "An HTML page goes out with a list of what is allowed, and a picture that is swapped has a test",
+  "goal": "What a browser learns to do later does not go out with a page from disk",
+  "status": "planned",
+  "acceptance": [
+    "Asked by the security reading of B-647-T06, 2026-12-30: src/page-clean.ts takes out what is known to act; an element or attribute that a browser gets later would go out",
+    "src/page-clean.ts keeps only listed elements and attributes of HTML, drawings and formulas, and takes out the rest; the words of an element that is not listed stay, unless it loads or runs something. The drawings under previews/ look the same before and after, seen in pictures",
+    "test/file-page.test.ts has an element and an attribute that no browser knows; test/file-page-network.browser.mjs passes unchanged",
+    "A test for the second-name check that readShownPicture (src/linked-files.ts) repeats on the open file: the file gets its second name between the first check and the reading, in a way that does not depend on luck; without the repeated check it fails",
+    "The links and the page they open are tried once in Safari and once in Firefox (from B-647-T06)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/page-clean.ts",
+    "src/linked-files.ts",
+    "test/file-page.test.ts",
+    "test/linked-files.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

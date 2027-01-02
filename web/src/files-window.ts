@@ -23,7 +23,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
 import { DATABASE_NAME } from '../../src/database-view.ts';
-import type { FileListing, FilePlace } from '../../src/files-view.ts';
+import { shownName, terminalFolder, type FileListing, type FilePlace } from '../../src/files-view.ts';
 import { hostOf } from '../../src/terminal-windows.ts';
 import { droppedUploadFiles, isExternalFileDrag, runFileUploads, type UploadTarget } from './files-upload.ts';
 import { Language } from './language.ts';
@@ -324,12 +324,12 @@ export class FilesWindow {
 
   private entry(path: string, name: string): FileTreeEntry {
     const read = this.listed()[path];
-    if (!read) return { path, name, kind: 'folder' };
+    if (!read) return { path, name: shownName(name), kind: 'folder' };
     const entries = 'failed' in read ? [] : read.entries;
     const line = this.line(read, name);
     return {
       path,
-      name,
+      name: shownName(name),
       kind: 'folder',
       children: [
         ...entries.map((e) =>
@@ -344,9 +344,10 @@ export class FilesWindow {
   }
   /** On another computer a file's size and day stand after its name, and a link says that it is one. */
   private row({ name, kind, size, day }: FileListing['entries'][number]): string {
-    const short = truncateMiddle(name, MAX_NAME);
+    const whole = shownName(name);
+    const short = truncateMiddle(whole, MAX_NAME);
     if (kind === 'link') return `${short} · ${this.t().fwLinkRow}`;
-    if (size === undefined || !day) return name;
+    if (size === undefined || !day) return whole;
     const lang = this.language.lang();
     return [short, bytes(size, lang), formatDate(day, lang).short].join(' · ');
   }
@@ -397,10 +398,10 @@ export class FilesWindow {
     const place = this.places().find((p) => p.id === at.place);
     return { ...at, pathInTree: path, name: entry.name, readOnly: !!hostOf(at.place) || !!place?.readOnly };
   }
-  /** The folder at a path of the tree that a terminal can open in (not files, headings or SSH hosts). */
+  /** The folder at a path of the tree that a terminal can open in (not files, headings, SSH hosts or NERV's installed folder). */
   private folderAt(path: string): FolderTarget | null {
     const folder = this.dropFolderAt(path);
-    return folder && !hostOf(folder.place) ? folder : null;
+    return folder && terminalFolder(folder) ? folder : null;
   }
   /** The place of a file of the tree that is named as a SQLite file and is on this Mac. */
   private databaseAt(path: string): FileAt | null {
@@ -575,5 +576,5 @@ export function filesProblem(e: unknown, t: ReturnType<Language['t']>, at: FileA
     wordOf(e, t) ??
     { 0: t.tmOffline, 403: t.fwNotShown, 404: t.fwGone, 503: t.fwUnread, 504: t.fwSilent }[statusOf(e)] ??
     (e as Error).message;
-  return why.replace('{name}', () => name);
+  return why.replace('{name}', () => shownName(name));
 }

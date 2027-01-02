@@ -1,7 +1,7 @@
 // Two readings of check-conventions.mjs that need only a file's text: the type any, and imports of the framework.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 /** B-204: where the TypeScript parser finds the type any; the word in a string, a comment or a template's markup is none. */
 export function anyTypes(ts, file, text) {
@@ -38,7 +38,8 @@ function injectedByConstructor(ts, file, text) {
   const found = [];
   const built = (node) =>
     (ts.canHaveDecorators(node) ? (ts.getDecorators(node) ?? []) : []).some(
-      ({ expression: e }) => ts.isCallExpression(e) && BUILT.test(e.expression.getText()),
+      ({ expression: e }) =>
+        ts.isCallExpression(e) && BUILT.test(e.expression.getText().split('.').pop()),
     );
   const visit = (node) => {
     if (ts.isClassLike(node) && built(node))
@@ -49,11 +50,21 @@ function injectedByConstructor(ts, file, text) {
   visit(source);
   return found;
 }
-/** A config that names JavaScript files alone: there is no place to write a type in them. */
-const javascriptOnly = (config) => {
-  const files = /"include":\s*\[([^\]]*)\]/.exec(config)?.[1].match(/"[^"]+"/g) ?? [];
-  return files.length > 0 && files.every((f) => /\.[mc]?js"$/.test(f));
-};
+/** A config without its comments; a // or /* in a string (a glob, an address) stays. */
+const uncommented = (config) =>
+  config.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_, text) => text ?? '');
+/** A config that names JavaScript files alone, and that no other config takes over: no place there to write a type. */
+function javascriptOnly(path, configs) {
+  const list = (key) =>
+    new RegExp(`"${key}":\\s*\\[([^\\]]*)\\]`).exec(configs[path])?.[1].match(/"[^"]+"/g) ?? [];
+  const files = [...list('include'), ...list('files')];
+  const taken = Object.entries(configs).some(([other, config]) =>
+    [...(/"extends":\s*("[^"]*"|\[[^\]]*\])/.exec(config)?.[1] ?? '').matchAll(/"([^"]+)"/g)]
+      .map(([, to]) => posix.join(posix.dirname(other), to))
+      .some((to) => to === path || `${to}.json` === path),
+  );
+  return !taken && files.length > 0 && files.every((f) => /\.[mc]?jsx?"$/.test(f));
+}
 const tsconfigs = (root, dir) =>
   (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [])
     .filter((f) => /^tsconfig.*\.json$/.test(f))
@@ -61,8 +72,13 @@ const tsconfigs = (root, dir) =>
 /** F-173-T23: strict types are on in the project's own tsconfig.json (TypeScript 6 has them on), no part switched off. */
 export function looseTypes(root, typescriptMajor) {
   const out = [];
-  for (const f of [...tsconfigs(root, '.'), ...tsconfigs(root, 'web')]) {
-    const config = readFileSync(join(root, f), 'utf8');
+  const configs = Object.fromEntries(
+    [...tsconfigs(root, '.'), ...tsconfigs(root, 'web')].map((f) => [
+      f,
+      uncommented(readFileSync(join(root, f), 'utf8')),
+    ]),
+  );
+  for (const [f, config] of Object.entries(configs)) {
     if (
       typescriptMajor < 6 &&
       /^(web\/)?tsconfig\.json$/.test(f) &&
@@ -70,7 +86,7 @@ export function looseTypes(root, typescriptMajor) {
     )
       out.push(`${f}: "strict": true is needed`);
     for (const [, off] of config.matchAll(/"(strict\w*|noImplicitAny)":\s*false/g))
-      if (off !== 'noImplicitAny' || !javascriptOnly(config)) out.push(`${f}: ${off} is off`);
+      if (off !== 'noImplicitAny' || !javascriptOnly(f, configs)) out.push(`${f}: ${off} is off`);
   }
   return out;
 }

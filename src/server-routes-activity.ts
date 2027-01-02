@@ -6,6 +6,7 @@ import { QUICK_RUN_TIMEOUT_MS, UnknownQuickCommand } from './quick-command-run.t
 import { builtinPackRegistry } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { gateCallTimeoutMs } from './executors.ts';
+import { onThisMac } from './terminal-routes.ts';
 import type { RouteContext } from './server-route-context.ts';
 
 const QUICK_RUN_PATH = /^\/api\/quick-commands\/[a-z0-9][a-z0-9-]{0,39}\/run$/;
@@ -192,7 +193,11 @@ export async function handleActivityRoutes(c: RouteContext): Promise<boolean> {
       reply(400, { error: e instanceof Error ? e.message : 'Could not regrant tools.' });
     }
   } else if (admin && options.apps && /^\/api\/apps(?:\/|$)/.test(path)) {
-    const { status, body: answer } = await options.apps(req, url);
+    const who = c.ownSignIn();
+    // A paired device may hold the same Mac, but it is no sign-in of the owner there.
+    const here = who?.deviceId === 'dashboard' && onThisMac(req);
+    const page = here ? { session: who.bearer, still: () => !!c.ownSignIn() && !req.socket.destroyed } : undefined;
+    const { status, body: answer } = await options.apps(req, url, page);
     reply(status, answer);
   } else if (req.method === 'GET' && path === '/api/modules') {
     // F-159: one switch per MCP server and built-in pack; off keeps grants and data.

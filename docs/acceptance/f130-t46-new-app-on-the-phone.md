@@ -1,5 +1,7 @@
 # F-130-T46: the new app on the phone
 
+> **Do not follow this page.** On 2026-12-30 the owner chose one app: the one made for the Mosaico takes NERV's pages in ([one iPhone app](../decisions/one-iphone-app.md)). These steps install the web app as a second icon; they are written again when the one app is there. They still describe the web app on another device.
+
 Owner steps for [F-130](../work/records/F-130.md) (step F-130-T46), about 15 minutes. The old app stays on the phone until step 6 has worked. You need the Mac NERV runs on and the iPhone on the same tailnet.
 
 ## 1. Mac: show the QR

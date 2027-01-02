@@ -32,7 +32,8 @@
     "src/keeper-evidence.ts",
     "src/keeper-round.ts",
     "src/review-class.ts",
-    "test/**"
+    "test/keeper-evidence.test.ts",
+    "test/repair-own-pr.test.ts"
   ],
   "category": "code",
   "effort": {

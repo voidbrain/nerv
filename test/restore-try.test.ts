@@ -7,11 +7,12 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   truncateSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -132,6 +133,9 @@ test('F-136-T02: an app with data of its own is a data folder too, with its newe
     assert.deepEqual([app().newest, app().changed], [null, true]);
     mkdirSync(join(b.root, '.clay/backups/one'), { recursive: true });
     writeFileSync(join(b.root, '.clay/backups/one/lamps.json'), '[]');
+    // The backup's time is kept in whole milliseconds: data written just before it, in the same one, has not changed since.
+    utimesSync(join(data, 'lamps.json'), 1_900_000_000.0001, 1_900_000_000.0001);
+    utimesSync(join(b.root, '.clay/backups/one'), 1_900_000_000.0003, 1_900_000_000.0003);
     assert.equal(app().changed, false);
     assert.deepEqual(
       runDrills(b.home, { days: 30, now: NOW, userHome: b.root }).map((d) => [d.folder, d.failed]),

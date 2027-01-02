@@ -70,7 +70,7 @@ const inspectHint = (p: ServicePlan): string =>
 /** B-367-T01: the fresh start plan, run with the service definition's Node (the plan's), as the exact command. */
 const freshStart = (p: ServicePlan) =>
   `Inspect and apply a fresh start plan with the service's Node: ${withDefinitionNode(p.context.node, p.context.source, ['nodes', 'lifecycle-inspect', '--action', 'start', '--out', 'PLAN.json'])}, then nodes lifecycle-apply.`;
-const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
+export const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
   p.action === 'update'
     ? forwardOnly
       ? [
@@ -95,11 +95,11 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
       ];
 
 /** B-589-T02: an update that ended at its last check may have left a healthy NERV: named before any step that stops it. */
-const confirmRunningStep = (fence: number): string =>
+export const confirmRunningStep = (fence: number): string =>
   `First, if NERV may be running, run nerv update --confirm-running ${fence}: it checks NERV again without stopping it and closes this update when NERV is healthy on the new version. Go on with the next steps only if it says so; when it says to try again, NERV can keep running.`;
 
 /** B-270: a failed stop names the one command that checks nothing it planned is alive and releases it. */
-const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
+export const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
   `When none of the processes this stop planned is alive (pid ${p.before.pids.join(', ') || 'none'}), run nerv update --release-stop ${fence}: it checks them and the stopped service, releases this stop and updates NERV if origin/main is ahead.`,
   'Or release it by hand with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
 ];
@@ -230,7 +230,7 @@ export function verifyUpdateBackup(
  * children (a tools process, a model call) start and end on their own. The service's pid stays, so a restarted service,
  * another registration, definition, revision or handler still refuses with a fresh plan to make.
  */
-function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids' | 'answer'> {
+export function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids' | 'answer'> {
   const { pids: _pids, answer: _answer, ...rest } = o;
   return rest;
 }

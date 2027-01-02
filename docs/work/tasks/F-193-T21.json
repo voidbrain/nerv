@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-193-T21",
+  "parent": "F-193",
+  "title": "A step keeps who built it and who read it, and does not land without the second model where it is due",
+  "goal": "The one who builds is never the one who judges",
+  "status": "planned",
+  "acceptance": [
+    "The review goes to another pilot on another model",
+    "Owner 2026-12-29: \"so this is a 2 models jobs? is it the only case? how do we design that? is enforced?\" A step keeps who built it and who read it: both pilots, both models and the exact commit that was read. The landing is refused when the reading is missing where it is due, when both models are the same, or when the code changed after it",
+    "It is due only where a mistake is costly: code with a P1 record, security, harness files, and findings declined or closed with nothing to do. What a script can prove needs no second model",
+    "There already: src/pr-reviews.ts keeps the builders, the reader, its model and the commit it read, and src/review-gate.ts refuses a landing without a verdict on the newest commit. Left: the two pilots, and the refusal of the same model named as such",
+    "Failing tests first, in test/review-gate.test.ts: the reading is missing, both models are the same, the code changed after it, and a change that needs none"
+  ],
+  "dependsOn": [
+    "F-193-T15"
+  ],
+  "resources": [
+    "src/pr-reviews.ts",
+    "src/review-reads.ts",
+    "src/review-gate.ts",
+    "test/review-gate.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Split 2026-12-30 from F-193-T17 (4 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.25
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

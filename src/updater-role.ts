@@ -32,6 +32,12 @@ export interface Before {
   moving: number;
   /** The queues that stand still for no reason that NERV knows. */
   idle: number;
+  /** F-256-T72: the other bases that were on, each with whether all worked there; absent in an older reading. */
+  bases?: Record<string, boolean>;
+  /** F-256-T72: what was open (src/restart-kept.ts); absent in an older reading. */
+  kept?: Record<string, string[]>;
+  /** F-256-T72: which of the two was not read, and why: it is said after the update, and stops none. */
+  unread?: string[];
 }
 export interface Unit {
   id: string;
@@ -52,16 +58,32 @@ export interface Unit {
   back?(to: string): Promise<void>;
   /** What does not work after an update; an empty list: all does. Absent: the look at NERV and its pages. */
   look?(): Promise<string[]>;
+  /** What else its update broke that the version before would not mend: it is said, and nothing goes back. */
+  also?(before: Before, began: string): Promise<string[]>;
 }
 export interface UpdaterSources {
   units(): Promise<Unit[]>;
   now(): Promise<Before>;
   /** What does not work any more, compared with before. */
   look(before: Before): Promise<string[]>;
+  /** What every queue lacks now, and whether a queue works. */
+  lacking(): Promise<{ every: QueueLack | null; works: boolean }>;
   policy(): AutoUpdatePolicy;
   timeZone(): string;
   notify(message: string, level: NoticeLevel): void;
 }
+
+/** F-256-T35: what every queue can lack after an update that is no fault of the new version, and what the owner does. */
+const LACKS = {
+  'signed-out':
+    'After the update no queue starts anything: their agents are signed out. Sign in with the command that each queue shows in the River, then press Pause, then Resume, on it.',
+  'not-set-up':
+    'After the update no queue starts anything: the agent or the project of their steps is not set up. Add what each queue names in the River to config.json; they then go on by themselves.',
+  'github-unread':
+    'After the update no queue starts anything: NERV cannot read GitHub. Run “gh auth status” in Terminal and sign in with “gh auth login” if it asks for it; they go on by themselves once GitHub answers.',
+} as const;
+export type QueueLack = keyof typeof LACKS;
+export const QUEUE_LACKS = Object.keys(LACKS) as QueueLack[];
 
 /** What a look read of a unit: the proof, read again at the next look. */
 interface Read {
@@ -153,6 +175,7 @@ export class Updater {
   /** One round. Only the active main base calls it. */
   async tick(now = new Date()): Promise<void> {
     const units = await this.sources.units();
+    await this.lackOver(now);
     await this.arrivals(units, now);
     for (const run of this.runs('ended IS NULL')) await this.settle(run, units, now);
     await this.hourly.when(now, () => this.look(units, now));
@@ -169,6 +192,25 @@ export class Updater {
       this.begin(unit, last.running, running, 'looking', now);
       this.proofs.keep(PREFIX + unit.id, KIND, now, { ...last, running });
     }
+  }
+
+  private told(): QueueLack | null {
+    return (this.proofs.of(BEFORE, 'told')?.read as QueueLack | null | undefined) ?? null;
+  }
+  /** What was told is over once a queue works: another wait, as after a restart, does not say that it is. */
+  private async lackOver(now: Date): Promise<void> {
+    if (!this.told()) return;
+    const read = await this.sources.lacking().catch(() => null); // not read: it may still last
+    if (read?.works) this.proofs.keep(BEFORE, 'told', now, null);
+  }
+  /** The version stays: the owner is told what every queue lacks, once while it lasts. False when it was not read. */
+  private async tellLack(now: Date): Promise<boolean> {
+    const read = await this.sources.lacking().catch(() => null);
+    if (read?.every && read.every !== this.told()) {
+      this.sources.notify(LACKS[read.every], 'important');
+      this.proofs.keep(BEFORE, 'told', now, read.every);
+    }
+    return read !== null;
   }
 
   private async settle(run: UpdateRun, units: readonly Unit[], now: Date): Promise<void> {
@@ -190,28 +232,46 @@ export class Updater {
         this.sources.notify(`The update of ${name} to ${short(run.to)} did not work: ${why}`, 'important');
     };
     if (!unit) return end('failed', 'it is not registered any more.');
+    const before = this.proofs.of(BEFORE, 'before')?.read as Before | undefined;
+    const beside = async () =>
+      before && unit.also ? unit.also(before, run.at).catch((e: unknown) => [`${reason(e)}.`]) : [];
+    /** An update that did not work can have taken something with it too. */
+    const failed = async (why: string) => end('failed', [why, ...(await beside())].join(' '));
     const wanted = run.state === 'back' ? run.from : run.to;
     const running = await unit.running().catch(() => null);
     if (running !== wanted) {
       // Its own update put the version before back: it says so at once, the others only by the time that passes.
       const problems = run.state === 'updating' && unit.look ? await unit.look() : [];
-      if (problems.length) end('failed', problems.join(' '));
+      if (problems.length) await failed(problems.join(' '));
       else if (now.getTime() - Date.parse(run.arrived ?? run.at) > UPDATE_MS)
-        end('failed', `${run.why ? `${run.why} ` : ''}It still does not run ${short(wanted)}.`);
+        await failed(`${run.why ? `${run.why} ` : ''}It still does not run ${short(wanted)}.`);
       return;
     }
     if (run.state === 'updating') this.set(run, { state: 'looking', arrived: now.toISOString() });
     const age = now.getTime() - Date.parse(run.arrived ?? run.at);
     if (!unit.look && age < SETTLED_MS) return;
-    const before = this.proofs.of(BEFORE, 'before')?.read as Before | undefined;
     const problems = unit.look
       ? await unit.look()
       : await this.sources.look(before ?? { steps: {}, moving: 0, idle: 0 });
-    if (!problems.length) return run.state === 'back' ? end('undone', run.why) : end('done', null);
+    if (!problems.length) {
+      // Not read: asked again at the next round, until the time is up; it never stops a good update.
+      if (!unit.look && !(await this.tellLack(now)) && age < GIVE_UP_MS) return;
+      const lost = await beside();
+      if (lost.length && age < GIVE_UP_MS) return;
+      if (run.state === 'back') return end('undone', [run.why, ...lost].join(' '));
+      if (!lost.length) return end('done', null);
+      // This one works: the run ends well, or the version would never be tried again. The rest is said, and kept beside it.
+      const said = lost.join(' ');
+      this.sources.notify(
+        `${unit.name} was updated to ${short(run.to)}, and something beside it is not well: ${said}`,
+        'important',
+      );
+      return end('done', said);
+    }
     if (age < GIVE_UP_MS) return;
     const why = problems.join(' ');
-    if (run.state === 'back') return end('failed', `${run.why} The version before does not work either: ${why}`);
-    if (!unit.back || !this.allowed(unit)) return end('failed', why);
+    if (run.state === 'back') return failed(`${run.why} The version before does not work either: ${why}`);
+    if (!unit.back || !this.allowed(unit)) return failed(why);
     const hold = await unit.hold(run.from).catch((e: unknown) => reason(e));
     if (hold) {
       if (!run.why)
@@ -222,7 +282,7 @@ export class Updater {
     try {
       await unit.back(run.from);
     } catch (e) {
-      end('failed', `${why} It could not go back to ${short(run.from)}: ${reason(e)}`);
+      await failed(`${why} It could not go back to ${short(run.from)}: ${reason(e)}`);
     }
   }
 

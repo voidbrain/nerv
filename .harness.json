@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "18.0.1",
+  "version": "18.11.0",
   "stacks": [
     "core",
     "angular"
@@ -97,13 +97,46 @@
     "tools/check-switches.mjs": "core/tools/check-switches.mjs",
     "tools/shell-words.mjs": "core/tools/shell-words.mjs",
     "tools/procedures.mjs": "core/tools/procedures.mjs",
-    "tools/heavy.mjs": "core/tools/heavy.mjs"
+    "tools/heavy.mjs": "core/tools/heavy.mjs",
+    "tools/due.mjs": "core/tools/due.mjs",
+    "tools/own-notes.mjs": "core/tools/own-notes.mjs",
+    "tools/inside-only.mjs": "core/tools/inside-only.mjs",
+    "tools/landing-service.mjs": "core/tools/landing-service.mjs",
+    "tools/check-instructions.mjs": "core/tools/check-instructions.mjs",
+    "tools/instruction-pages.mjs": "core/tools/instruction-pages.mjs",
+    "tools/instruction-records.mjs": "core/tools/instruction-records.mjs",
+    "tools/behaviour-fixtures.mjs": "core/tools/behaviour-fixtures.mjs",
+    "tools/finished-steps.mjs": "core/tools/finished-steps.mjs",
+    "tools/library-styles.mjs": "angular/tools/library-styles.mjs",
+    "tools/instruction-angular.mjs": "angular/tools/instruction-angular.mjs",
+    "tools/page-check.mjs": "angular/tools/page-check.mjs",
+    "tools/page-probes.mjs": "angular/tools/page-probes.mjs",
+    "tools/page-settings.mjs": "angular/tools/page-settings.mjs",
+    "tools/instruction-code.mjs": "core/tools/instruction-code.mjs",
+    "tools/instruction-tests.mjs": "core/tools/instruction-tests.mjs",
+    "tools/job-folder.mjs": "core/tools/job-folder.mjs",
+    "tools/repair-lines.mjs": "core/tools/repair-lines.mjs",
+    "docs/agents/repairs.md": "core/docs/agents/repairs.md",
+    ".github/workflows/other-day.yml": "core/.github/workflows/other-day.yml",
+    "tools/other-day.mjs": "core/tools/other-day.mjs",
+    "tools/out-of-sight.mjs": "core/tools/out-of-sight.mjs",
+    "tools/design-folders.mjs": "core/tools/design-folders.mjs",
+    "tools/cut-lists.mjs": "core/tools/cut-lists.mjs",
+    "tools/merge-steps.mjs": "core/tools/merge-steps.mjs",
+    "tools/nothing-left.mjs": "core/tools/nothing-left.mjs",
+    "tools/page-follows.mjs": "core/tools/page-follows.mjs",
+    "tools/unknown-fields.mjs": "core/tools/unknown-fields.mjs",
+    "tools/check-fast.mjs": "core/tools/check-fast.mjs",
+    "tools/brief-rules.mjs": "core/tools/brief-rules.mjs",
+    "tools/fact-twice.mjs": "core/tools/fact-twice.mjs",
+    "tools/refused-work.mjs": "core/tools/refused-work.mjs",
+    "tools/hand-built.mjs": "angular/tools/hand-built.mjs"
   },
   "forked": {
     "tools/check-pr-record.mjs": {
       "from": "core/tools/check-pr-record.mjs",
-      "base": "15.0.0",
-      "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json. B-411-T01: its main-module guard is the template's (14.5.2) realpath form, so it runs through a symlinked path."
+      "base": "18.11.0",
+      "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json. B-411-T01: its main-module guard is the template's (14.5.2) realpath form, so it runs through a symlinked path. B-370: it refuses an implemented step that names no PR. Merged with 18.4.0: the harness's questions about the target branch, the kind of a rule change and the review of a forked tool are in it too."
     },
     "tools/install-deps.mjs": {
       "from": "core/tools/install-deps.mjs",
@@ -749,6 +782,7 @@
     ".github/copilot-instructions.md": "core/.github/copilot-instructions.md",
     ".npmrc": "core/npmrc.txt",
     "docs/backlog/closure.md": "core/docs/backlog/closure.md",
+    ".github/dependabot.yml": "core/.github/dependabot.yml",
     "docs/backlog/documentation.md": "core/docs/backlog/documentation.md",
     "docs/backlog/estimates.md": "core/docs/backlog/estimates.md",
     "docs/backlog/evaluations.md": "core/docs/backlog/evaluations.md",
@@ -773,7 +807,8 @@
     ]
   },
   "landing": {
-    "waitService": "http://127.0.0.1:4317/api/pr-events/wait"
+    "waitService": "http://127.0.0.1:4317/api/pr-events/wait",
+    "mergeCheck": "http://127.0.0.1:4317/api/landing/may-merge"
   },
   "ciStatus": {
     "workflow": "CI",
@@ -785,7 +820,8 @@
     "ci.yml",
     "codeql.yml",
     "maintenance.yml",
-    "native.yml"
+    "native.yml",
+    "other-day.yml"
   ],
   "maintenance": {
     "enabled": true,
@@ -855,9 +891,9 @@
       ]
     ],
     "uiReconciled": {
-      "version": "18.0.1",
-      "total": 1286,
-      "previous": 1287
+      "version": "18.11.0",
+      "total": 1254,
+      "previous": 1268
     },
     "tokenFiles": [
       "src/dashboard-theme.ts"
@@ -1186,7 +1222,7 @@
       },
       {
         "start": "nerv-queue-grant-",
-        "madeBy": "test/queue-standing-grant.test.ts",
+        "madeBy": "test/fixtures/queue-grant.ts",
         "hours": 24
       },
       {
@@ -1466,10 +1502,50 @@
       }
     ]
   },
+  "pageCheck": {
+    "routes": [
+      "/",
+      "/full",
+      "/workshop",
+      "/gauntlet",
+      "/coding",
+      "/coding/jobs",
+      "/coding/jobs/7",
+      "/apps",
+      "/apps/open",
+      "/print"
+    ],
+    "languages": [
+      "en",
+      "it"
+    ],
+    "pairs": [
+      {
+        "text": "--text",
+        "on": "--bg"
+      },
+      {
+        "text": "--text",
+        "on": "--panel"
+      },
+      {
+        "text": "--muted",
+        "on": "--panel"
+      },
+      {
+        "text": "--brand-fg",
+        "on": "--accent"
+      }
+    ]
+  },
   "guard": {
     "fixedFolders": [
       "~/.nerv-app"
-    ]
+    ],
+    "repositories": [
+      "~/Projects/NERV"
+    ],
+    "privateFolder": "~/.nerv/private-notes"
   },
   "unused": {
     "allow": [
@@ -1489,5 +1565,15 @@
         "reason": "The other half of the review comment's form: a test writes one and reads it back"
       }
     ]
+  },
+  "checkFast": {
+    "notHere": {
+      "check:pr-record": "It reads the number of the pull request, which only CI has.",
+      "check:freshness": "It reads GitHub's runs and branches, and names what the day made due; the session start runs it.",
+      "check:audits": "Only the event of a CI run tells it that a change is judged, not the day; the session start asks for a due audit."
+    }
+  },
+  "otherDay": {
+    "setup": "npm run ci:sandboxes"
   }
 }

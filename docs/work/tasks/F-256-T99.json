@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-256-T99",
+  "parent": "F-256",
+  "title": "The Stop hook is set on this Mac and tried, and a machine without it says so",
+  "goal": "Documents and pictures for the owner are always in our own folders",
+  "status": "planned",
+  "acceptance": [
+    "Only after the owner's yes (F-256-T98), and once Harness 18.4.0 is in the primary checkout and in the installed NERV: the line is set beside the present hook, with a copy of the settings before",
+    "Tried with an invented answer that names a file on the desktop: stopped once, with the reason; one that names a file in docs/design passes",
+    "A machine without the hook says so in the Roles section, never in silence: named here, built with F-256-T53 or a step of its own",
+    "2027-01-01, set on the owner's Mac after that yes, beside the two hooks that were there, with a copy of the settings kept. Tried with the exact line and invented transcripts before it was set: a picture in a temporary folder is stopped with the reason, one in docs/design and a private note pass, and a folder outside the solution is left alone. Only a document that exists is looked at. Not seen yet: a live answer that it stops. Left: a machine without the hook says so"
+  ],
+  "dependsOn": [
+    "F-256-T98"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3440
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

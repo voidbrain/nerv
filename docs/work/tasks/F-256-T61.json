@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-256-T61",
+  "parent": "F-256",
+  "title": "A new version of the harness is brought to the projects by a role",
+  "goal": "No session has to carry a version from project to project",
+  "status": "planned",
+  "acceptance": [
+    "A new version of the harness is brought to the projects by a role: one pull request for each project, prepared by a queue, read by a second model",
+    "A job here builds the role and tries it on invented projects; the pull requests in the other repositories are opened later by the role itself, through the queues of those projects",
+    "Failing test first, in test/harness-rollout.test.ts: one new version and three projects give three orders, a project that has it gives none",
+    "2026-12-31, a part is built: src/harness-rollout.ts gives one order for each project behind the newest version, none for one that has it or whose version nobody knows (tests in test/harness-rollout.test.ts). Its orders are used by nothing yet: the keeper only takes from them which projects are behind (src/keeper-readers.ts), and no queue, job or pull request comes of them. Left: the role that turns each order into one queued pull request, read by a second model, tried on invented projects"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/harness-rollout.ts",
+    "test/harness-rollout.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3275,
+      "train": 3281,
+      "commit": "88f9f02f65080fadc25fe2e6c6819f0387d4f062"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "0.75 h agent",
+    "basis": "Split 2026-12-30 from F-256-T51 (10 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0.75
+  },
+  "prs": [
+    {
+      "pr": 3231,
+      "note": "opened by NERV from coding/f-256-t61-6387dfab"
+    },
+    {
+      "pr": 3275,
+      "note": "joined, mended after the reading"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

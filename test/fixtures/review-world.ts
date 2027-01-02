@@ -13,7 +13,13 @@ export interface FakePr {
   head: string;
   branch: string;
   files: string[];
+  /** The old name of a file that moved, by its new one. */
+  moved?: Record<string, string>;
+  /** How many files GitHub says it changes, when it does not list them all. */
+  changed?: number;
   draft?: boolean;
+  /** Somebody made it a draft again on GitHub. */
+  held?: boolean;
   fork?: boolean;
   base?: string;
   checks?: string | null;
@@ -38,6 +44,12 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
     answer: 'APPROVE' as ReviewVerdict['verdict'] | Error,
     /** Which of its calls GitHub does not answer. */
     refuse: (_call: string): boolean => false,
+    /** The commit a head was branched from, when it is not the first one. */
+    bases: {} as Record<string, string>,
+    /** The commits GitHub cannot compare with the base: gone, without common history, or not known yet. */
+    gone: [] as string[],
+    /** The heads that change nothing since the commit before them: GitHub lists no file between the two. */
+    empty: [] as string[],
   };
   const find = (n: string | undefined) => prs.find((p) => String(p.number) === n)!;
   const gh = async (args: string[]): Promise<string> => {
@@ -62,7 +74,7 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
                   headRefOid: p.head,
                   headRefName: p.branch,
                   baseRefName: p.base ?? 'main',
-                  changedFiles: p.files.length,
+                  changedFiles: p.changed ?? p.files.length,
                   mergeable: p.mergeable ?? 'MERGEABLE',
                   author: { login: p.author ?? 'voidbrain' },
                   commits: {
@@ -93,6 +105,8 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
       return '';
     }
     const path = args.find((a) => a.startsWith('repos/')) ?? '';
+    const events = /\/issues\/(\d+)\/events/.exec(path);
+    if (events) return find(events[1]).held ? '1\n' : '';
     if (path.includes('/contents/.harness.json'))
       return JSON.stringify({ verification: { risk: ['src/gate.ts'], documentation: [] } });
     const step = /repos\/voidbrain\/([^/]+)\/contents\/docs\/work\/tasks\/([^.]+)\.json(?:\?ref=(.+))?$/.exec(path);
@@ -102,10 +116,18 @@ export function world(prs: FakePr[], more: Partial<ReviewJobsDeps> = {}) {
       return JSON.stringify(kept);
     }
     const compared = /\/compare\/([^.]+)\.\.\.([0-9a-f]{40})$/.exec(path);
-    if (compared && args.includes('.merge_base_commit.sha')) return `${sha('0')}\n`;
+    if (compared && args.includes('.merge_base_commit.sha')) return `${state.bases[compared[2]!] ?? sha('0')}\n`;
+    const listed = (p: FakePr) => p.files.map((f) => JSON.stringify([f, p.moved?.[f] ?? []].flat())).join('\n');
+    const listing = args.some((a) => a.includes('.files'));
+    if (compared && listing && state.empty.includes(compared[2]!)) return '';
+    if (compared && args.includes('.files[].filename'))
+      return prs.map((p) => p.files.join('\n')).find(Boolean) + '\n';
+    if (compared && args.some((a) => a.includes('.previous_filename'))) return prs.map(listed).find(Boolean) + '\n';
+    if (compared && state.gone.includes(compared[2]!))
+      throw Object.assign(new Error('Command failed: gh'), { stderr: 'gh: Not Found (HTTP 404)' });
     if (compared) return prs.map((p) => p.diffs?.[compared[2]!]).find(Boolean) ?? 'diff --git a/x b/x\n+x\n';
     const pr = find(/\/pulls\/(\d+)/.exec(path)?.[1]);
-    return path.includes('/files') ? pr.files.map((f) => JSON.stringify([f])).join('\n') : `${pr.head}\n`;
+    return path.includes('/files') ? listed(pr) : `${pr.head}\n`;
   };
   const db = new DatabaseSync(':memory:');
   const reviews = new PrReviews(db);

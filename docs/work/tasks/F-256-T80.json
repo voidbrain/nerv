@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-256-T80",
+  "parent": "F-256",
+  "title": "The advice to start fresh is seen on the terminal, in the agents list and on the phone",
+  "goal": "The owner sees it where he works, once for each reason",
+  "status": "planned",
+  "acceptance": [
+    "The advice is an icon with words on the terminal, in the agents list and on the phone, not colour alone; one notice for each reason, no repeats",
+    "Failing first: browser test in Italian and English at 1440 and 390 px, light and dark, axe, test/session-fresh.browser.mjs"
+  ],
+  "dependsOn": [
+    "F-256-T49"
+  ],
+  "resources": [
+    "web/src/agents-panel.ts",
+    "web/src/terminals-panel.ts",
+    "test/session-fresh.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-30 from F-256-T49 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5
+  },
+  "prs": [],
+  "areas": [
+    "rules-enforced"
+  ]
+}

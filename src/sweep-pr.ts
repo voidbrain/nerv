@@ -5,6 +5,7 @@
  * `coding.push_pr`, approved with the owner's decision as its source. It never merges: the
  * lander role does (src/landing-duty.ts), while the PR changes the backlog only. Plain TypeScript.
  */
+import { decisionsIn } from './step-decisions.ts';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -13,13 +14,14 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { refWriteGitEnvAsync } from './coding-job-git-env.ts';
 import { gitCommandEnv, protectedPushFiles, type AllowedCodingRepo } from './coding-job.ts';
 import { readConfig } from './config.ts';
-import { DRAFT_PR_CAP, OPEN_PR_LIMIT } from './queues.ts';
+import { DRAFT_PR_CAP, OPEN_ABOVE_LIMIT, OPEN_PR_LIMIT } from './open-pr-limit.ts';
 import { landFailure } from './queue-land.ts';
 import { checkWordsIn, openOwnerQuestions, SWEEP_KEEP_CATEGORIES } from './queue-sweep.ts';
 import { SWEEP_PR_STEPS, SweepPrs, type SweepRow } from './queue-sweep-prs.ts';
 import { runRemoteGitAsync } from './remote-git.ts';
 import { RpcFault } from './rpc.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { stillDrafts } from './still-drafts.ts';
 import { OWNER_SOURCE, settledOutcome, type Store } from './store.ts';
 import { changedPaths, folderAt, rootFile, verifiedObject, type GitRead } from './verified-git.ts';
 
@@ -86,6 +88,7 @@ export function closeTask(raw: string, id: string, pr: number, openPrs: Readonly
     return { left: 'its check is not an agent’s' };
   if (acceptance.some((a) => checkWordsIn(a) !== null || LEFT_TO_SEE.test(a)))
     return { left: 'it names a check a merge cannot prove' };
+  if (decisionsIn(acceptance).length) return { left: 'a decision of the owner stands only in its text' };
   const ownerKind = task.ownerKind ?? effort.ownerKind;
   if (openOwnerQuestions({ acceptance, ...(typeof ownerKind === 'string' ? { ownerKind } : {}) }).length)
     return { left: 'it asks the owner something' };
@@ -130,12 +133,17 @@ async function listPrs(host: SweepPrHost, repo: string, ...which: string[]): Pro
 }
 
 /** What of the repository's open PRs holds a new one, or null. */
-function held(host: SweepPrHost, open: readonly GhPr[]): string | null {
+function held(host: SweepPrHost, repo: string, open: readonly GhPr[], now: Date): string | null {
   const sweep = open.find((p) => !p.isCrossRepository && SWEEP_BRANCH.test(p.headRefName));
   if (sweep) return `the sweep PR #${sweep.number} is open`;
   const limit = (host.home ? readConfig(host.home).queueOpenPrLimit : undefined) ?? OPEN_PR_LIMIT;
-  const drafts = open.filter((p) => p.isDraft === true).length;
-  if (open.length - drafts >= limit) return `${open.length - drafts} PRs are open (limit ${limit})`;
+  const all = open.filter((p) => p.isDraft === true);
+  const still = stillDrafts(host.db, repo, now);
+  const ready = open.filter((p) => p.isDraft !== true && !still.has(p.number)).length;
+  if (ready >= limit) return `${ready} PRs are open (limit ${limit})`;
+  if (open.length >= limit + OPEN_ABOVE_LIMIT)
+    return `${open.length} PRs are open in all (limit ${limit + OPEN_ABOVE_LIMIT})`;
+  const drafts = all.filter((p) => !still.has(p.number)).length;
   return drafts >= DRAFT_PR_CAP ? `${drafts} draft PRs are open (cap ${DRAFT_PR_CAP})` : null;
 }
 
@@ -229,6 +237,34 @@ async function taskTexts(git: GitRead, base: string, ids: readonly string[]): Pr
   return texts;
 }
 
+/** A step's record: its ID without the step number. */
+const recordOf = (id: string): string => id.slice(0, id.lastIndexOf('-T'));
+
+/**
+ * F-185-T47: whether each step of the records of `ids` is closed, as `base` has it (the files `STEP` names, `-T` and its
+ * number after the record). A file that cannot be read counts as open.
+ */
+async function closedSteps(git: GitRead, base: string, ids: readonly string[]): Promise<Map<string, boolean>> {
+  const records = new Set(ids.map(recordOf));
+  const out = new Map<string, boolean>();
+  for (const [name, entry] of await folderAt(git, base, TASKS)) {
+    const id = name.replace(/\.json$/, '');
+    if (!name.endsWith('.json') || !STEP.test(id) || !records.has(recordOf(id))) continue;
+    let closed = false;
+    if (entry.mode === '100644') {
+      try {
+        closed =
+          (JSON.parse((await verifiedObject(git, 'blob', entry.id)).toString('utf8')) as { status?: unknown })
+            .status === 'closed';
+      } catch {
+        // not JSON: it stays open
+      }
+    }
+    out.set(id, closed);
+  }
+  return out;
+}
+
 /**
  * The rule of a push under a standing approval (`standingPushRefusal`), against the remote's own tip: no guard or
  * harness file, and beyond it no path but the closed steps' own files.
@@ -288,7 +324,7 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
   const waiting = prs.waiting(repoId);
   if (!waiting.length) return { state: 'none' };
   const open = await listPrs(host, repoId, '--state', 'open');
-  const why = held(host, open);
+  const why = held(host, repoId, open, now);
   if (why) return { state: 'waits', why };
 
   const base = await fetchBase(repo, git);
@@ -299,6 +335,8 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
   let stillOpen: number | undefined;
   const steps = waiting.map((r) => idOf(r.step)).filter((id) => STEP.test(id));
   const texts = await certain(repo, (g) => taskTexts(g, base, steps));
+  const settled = await certain(repo, (g) => closedSteps(g, base, steps));
+  const closing = new Set<string>();
   for (const row of waiting) {
     if (closes.length === SWEEP_PR_STEPS) break;
     const id = idOf(row.step);
@@ -310,9 +348,16 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
     if ('closed' in r) prs.closed([row], now);
     else if ('waits' in r) stillOpen = r.waits;
     else if ('left' in r) left.push({ ...row, why: r.left });
+    else if (
+      ![...settled].some(
+        ([other, done]) => other !== id && recordOf(other) === recordOf(id) && !done && !closing.has(other),
+      )
+    )
+      left.push({ ...row, why: 'the last open step of its record' });
     else {
       files.set(taskFile(id), r.text);
       closes.push(row);
+      closing.add(id);
     }
   }
   if (left.length) prs.left(left, now);

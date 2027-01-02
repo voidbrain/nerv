@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-30",
+      "text": "Landed in a merge train",
+      "pr": 3124,
+      "train": 3133,
+      "commit": "37f8541775e6e6a64739caffb478a742b2002f7b"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T47",
+  "title": "The look for an approval without a step also reads what the owner wrote in chat",
+  "goal": "An agent that forgets is caught by NERV and not by the owner",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"you missed it many times in these days. order now, roles table, stale md docs out of nerv folders, etc. i dont need another rule but what about these and future slopes?\" Each had been said before, and each time the owner found it",
+    "Owner 2026-12-30: \"you said it was researcher role. so read backlog or chat history?\" F-256-T16 built that look, but it reads only decision documents (src/unbuilt-approvals.ts). It is extended, no second one is made: once a day it also reads the owner's own messages to agents on this computer, with a local model, and looks for each order or decision in the backlog, the order of the plan and the decisions. One without a match becomes a finding with its date and words",
+    "A finding goes first to the agent or role that can repair it. The owner sees one only when it is a day old and still open, or needs their decision",
+    "It stays one duty in the Roles section, with its last run and result; a look that did not run or could not read is said and never green",
+    "Nothing of the conversations leaves the computer or enters Git; the finding keeps the one sentence it is about",
+    "Failing tests first on invented messages: an order without a step, an order already in the plan, a question that is no order, a look that cannot read; in test/unbuilt-approvals.test.ts, with an invented reader in place of the local model, which a job cannot run",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-256-T82",
+    "2026-12-31, a part is built and not landed, because nothing in NERV used it yet and check:conventions refuses that: the look for an order without a step, src/owner-orders.ts; its first use is the daily look of src/plan-reader.ts, with the owner's messages and the local model, on the branch coding/f-256-t47-c43df171 (#3212). Start by merging that branch, then connect it: what is built lands with its first use. To mend while connecting: one message that cannot be read drops what was found in the others (F-256-T55); a finding is known by the model's own words, so another wording the next day makes a second one. check:conventions does not see that orderReading is unused, because web/src/live-index-card.ts has a field of that name"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/unbuilt-approvals.ts",
+    "src/owner-orders.ts",
+    "src/keeper-duties.ts",
+    "test/unbuilt-approvals.test.ts"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.75 h left",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 6 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.75,
+    "baselineAgentHours": 6,
+    "estimateAgentHours": 2.5
+  },
+  "prs": [
+    {
+      "pr": 3124,
+      "note": "planned"
+    },
+    {
+      "pr": 3212,
+      "note": "opened by NERV from coding/f-256-t47-c43df171; not landed, its branch is kept"
+    }
+  ]
+}

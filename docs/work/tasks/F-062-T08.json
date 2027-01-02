@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-062-T08",
+  "parent": "F-062",
+  "title": "NERV says which backup does not go to the home backup drive",
+  "goal": "NERV says which backup does not go to the home backup drive",
+  "status": "planned",
+  "acceptance": [
+    "config.json names the home backup drive once, by its folder; nerv doctor says of NERV and of each app with a backup whether its copies go to its own folder under it, and names the one that goes elsewhere or nowhere",
+    "Nothing is refused or moved by itself: a copy elsewhere stays until the owner changes it",
+    "Test: one committed failing first, with a copy in another folder, a missing drive and an app without a backup"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/offhost.ts",
+    "src/backup-cli.ts",
+    "test/offhost.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3431,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

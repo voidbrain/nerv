@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-185-T52",
+  "parent": "F-185",
+  "title": "A queue names what is really missing and who acts",
+  "goal": "The owner reads the real cause, and whether it is his turn",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-30: \"why they show wrong causes? will nerv prevent this?\"",
+    "The cause says what is really missing and who acts: the owner, NERV, an agent, or nobody. A job that checked everything but a look at the installed NERV says \"needs a look at the running NERV\", never \"waits for you to mark it done\". Seen the same day: queue 5 stood over an hour on F-256-T17 and F-256-T18, while their rows in the table of roles already showed the plan and the look",
+    "With several causes at once all are named, the one that somebody can end first; a cause that is over is gone at the next pass",
+    "Failing tests first, committed first, in test/queue-idle.test.ts: each cause with who acts. Browser test of the River's words in Italian and English at 1440 and 390 px, axe, in test/river-queue-health.browser.mjs",
+    "2026-12-31, a part is built (#3222): each cause has who ends it (causeActor in src/queue-idle.ts), and a step that is implemented says that it needs a look at the running NERV. Left: with several causes at once the one that somebody can end first comes first, in the words too; the words name the project when the step is not NERV's own (today they say NERV for each); the River's browser test in both languages at 1440 and 390 px (test/river-queue-health.browser.mjs)",
+    "2026-12-31, from the second reading of #3236: when several causes are true, what the owner can end stands first, and a step is named by its title, never by its number alone",
+    "2026-12-31, from the reading of #3229: the River still draws a wait whose end nobody knows, other than a drain (noEndFor in web/src/river-view.ts, test/river-queue-health.browser.mjs), and since NERV's own hold is gone nothing sends one. A cause that no time ends sends it (noEnd in src/queue-idle.ts), or that part of the page and its tests go"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-idle.ts",
+    "src/ended-job.ts",
+    "src/queue-health.ts",
+    "web/src/queue-health.ts",
+    "test/queue-idle.test.ts",
+    "test/river-queue-health.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h left",
+    "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement.",
+    "reviewed": "2026-12-31",
+    "agentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 3222,
+      "note": "opened by NERV from coding/f-185-t52-a79da22e"
+    },
+    {
+      "pr": 3236,
+      "note": "joined"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

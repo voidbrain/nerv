@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "After the update reaches the service, on the Mac run `nerv open dashboard`, Health → **Run doctor**: under the button a block reads \"Doctor · all checks pass\" (or lists the problems) with \"Revision …\", \"Database: integrity ok · schema N · M pending reminders\" and \"Update: …\"; Comms shows Maya's line \"Doctor: … · details in Health.\".",
-    "2026-12-10, owner (\"all agents\"): this live check is the agent's (browser automation with screenshots, the CLI and logs on this Mac)."
+    "2026-12-10, owner (\"all agents\"): this live check is the agent's (browser automation with screenshots, the CLI and logs on this Mac).",
+    "2026-12-30, Health is now a section of the dashboard, not of the old page. In the same look: the row Service sample has a value less than a minute old (B-111), and the row Credentials shows the ages and names a refused one, if any (F-138)"
   ],
   "dependsOn": [
     "B-129-T01"
@@ -29,13 +30,30 @@
     "size": "small",
     "estimate": "0.25 h agent",
     "basis": "Owner 2026-12-10: owner live check became agent work. Not a measurement.",
-    "reviewed": "2026-12-10",
+    "reviewed": "2026-12-30",
     "agentHours": 0.25,
     "ownerHours": 0
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3127,
+      "note": "reworded"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
+  ],
+  "relates": [
+    {
+      "step": "B-111-T02",
+      "kind": "supersedes",
+      "why": "the same look at Health; its row is in this step's acceptance"
+    },
+    {
+      "step": "F-138-T04",
+      "kind": "supersedes",
+      "why": "the same look at Health; its row is in this step's acceptance"
+    }
   ]
 }

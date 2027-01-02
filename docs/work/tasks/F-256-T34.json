@@ -17,12 +17,14 @@
   "id": "F-256-T34",
   "title": "A good update is not taken back for a queue that stood still before it",
   "goal": "NERV stays on a version that works",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found by a fresh reader of the joined roles, 2026-12-30: the look after an update counts every queue that stands still for no known reason, also one that already did before the update, so a good version goes back. First of the four steps F-256-T34 to T37",
     "Only a queue that became idle without an explanation since the look before the update counts",
     "Failing test first: one queue stopped by a failed run before the update, nothing moving after it, and the update stays; one that became idle with the update still takes it back",
-    "2026-12-30, built, test first: test/updater-queues.test.ts"
+    "2026-12-30, built, test first: test/updater-queues.test.ts",
+    "2026-12-30, verified on main after PR #3114: the look counts only a rise of unexplained idle queues (src/updater-units.ts:194 and :213), and test/updater-queues.test.ts:79 passes both cases. Nothing is left to check.",
+    "2026-12-31, looked at read-only on the installed NERV (3f641ed), by somebody who did not build it: four updates of NERV on 2026-12-30 stayed, each looked at again about 15 minutes later and ended as done; the last one, to 3f641ed, was compared with the state kept before it. That a queue which stood still before takes no version back, and one that stands since does, is proven by test/updater-queues.test.ts. CI run 52858111726 (pull request #3197, the same tree as main 3f641ed) is green with every test and browser group. Closed."
   ],
   "dependsOn": [
     "F-256-T18"
@@ -35,14 +37,18 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h agent",
-    "basis": "Built on 2026-12-30; left: a second reader and its pull request, which sets it to implemented. Not a measurement.",
-    "reviewed": "2026-12-30",
-    "agentHours": 0.25
+    "basis": "Built on 2026-12-30 and verified on main the same day; no hours remain. Not a measurement. Closed 2026-12-31. No actual: the building time was not measured on this step.",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
   },
   "prs": [
     {
       "pr": 3114,
       "note": "built"
+    },
+    {
+      "pr": 3147,
+      "note": "opened by NERV from coding/f-256-t34-9ef55a49"
     }
   ]
 }

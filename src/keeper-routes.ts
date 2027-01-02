@@ -10,7 +10,7 @@ import type { FindingKind } from './keeper-duties.ts';
 export const HARNESS = 'project-harness';
 
 export interface Route {
-  /** Something in NERV or Coordinator clears it by itself; a job starts only when it still stands after these hours. */
+  /** Something in NERV or Coordinator clears it by itself; a job starts only when it still stands after these hours (Infinity: never). */
   byItself?: number;
   /** Its cause may be the harness: the same finding in two projects is one repair there. */
   shared?: true;
@@ -18,10 +18,14 @@ export interface Route {
   repo?: string;
   /** Each finding is a job of its own; otherwise those of one kind in one project are one job. */
   each?: true;
+  /** Many can wait at once and none is urgent: a limit of its own a day, and only where few drafts stand (src/repair-day.ts). */
+  spare?: true;
   /** What stands in its place still has to be closed by a person: the repair ends in that question. */
   replaces?: true;
   /** NERV reads what is to be repaired and hands it over (src/keeper-evidence.ts); without it no job starts. */
   evidence?: true;
+  /** B-651-T03: Dependabot may open the pull request for it: it is looked at again until its job ends. */
+  bot?: true;
   /** It can touch a weakness: what others would read of it is looked at before the push (src/repair-push.ts). */
   delicate?: true;
   /** What others may read of it, when the finding itself is not for them. */
@@ -43,6 +47,7 @@ export const ROUTES: Record<FindingKind, Route> = {
   },
   'security-alerts': {
     evidence: true,
+    bot: true,
     delicate: true,
     title: 'Packages have a newer version that is needed.',
     brief:
@@ -74,16 +79,30 @@ export const ROUTES: Record<FindingKind, Route> = {
     brief:
       'Read what is wrong with the pull request below, its branch, and what main has since. When its work is still wanted, bring it onto your own branch, repaired. When main has it or something took its place, it is declined or nothing, and the proof is the commit or file of main that shows it. Never push to it or close it.',
   },
+  'branches-left': {
+    each: true,
+    brief:
+      "Compare the branch with main and with its open step. When its work is still wanted, bring it onto your own branch with its tests, naming its author. When main has it in another form or nobody wants it any more, write that in the step with the branch's name and the commit or file of main that shows it. Never push to the branch or delete it.",
+  },
   landing: {
     byItself: 6,
     repo: 'nerv',
     brief:
       "The lander of NERV does not go on in this project. Find why in NERV's code and repair that. Never merge, close or push to the pull request.",
   },
+  'queues-stopped': {
+    repo: 'nerv',
+    brief:
+      "A coding queue has work and starts none of it. Find why in NERV's code and repair that, so that the queue goes on by itself. Never touch the running service, its database or the queue.",
+  },
+  // F-256-T73: a word before, not a fault: no job is ever started for it, and landing or closing pull requests ends it.
+  'limits-near': { byItself: Infinity, brief: 'Nothing is repaired here.' },
   'approvals-open': {
     each: true,
     brief: 'Record the step that carries out what the owner agreed to, and name it beside his yes. Build nothing here.',
   },
+  // Its evidence is always the owner's question: no job reaches the folders of the Mac.
+  'stray-documents': { evidence: true, brief: 'The owner says where each document goes. Move nothing.' },
   'late-reviews': { brief: 'Do the review that is late, as its page says, and commit its dated result.' },
   coverage: { brief: 'Measure the coverage as the coverage guide says and commit the new table.' },
   'job-friction': { brief: 'Remove the cause named, in the script or brief that makes jobs repeat it.' },
@@ -100,5 +119,11 @@ export const ROUTES: Record<FindingKind, Route> = {
     byItself: 48,
     repo: 'nerv',
     brief: 'The nightly sweep left these folders for two days. Find why it does not take them and repair the sweep.',
+  },
+  'late-looks': {
+    each: true,
+    spare: true,
+    brief:
+      'Look at the step as its acceptance says, with the evidence in its record: close it, or open it again with what is missing. When only the owner can look, give that look a step of his and let this one depend on it.',
   },
 };

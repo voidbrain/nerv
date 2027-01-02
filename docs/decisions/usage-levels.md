@@ -2,7 +2,7 @@
 
 Status: the levels and their limits are **decided** by the owner (chat, 2026-12-23 and 24). The **first part** has passed its
 security review (F-273-T02, 2026-12-24) and may be built. The **later part** is **proposed**: it has its own review first
-(F-273-T18). Three questions to the owner are open; none of them holds the first part. Nothing is built.
+(F-273-T18). The owner answered its three questions on 2026-12-30: yes to each recommendation. Nothing is built.
 
 ## The levels
 
@@ -135,11 +135,13 @@ stay global: one job on Ridiculous spends from the same 20 dollars.
 
 ## Questions for the owner
 
+**Answered** 2026-12-30 in chat, "groups 1 and 2 ok": all three as recommended (F-273-T03).
+
 1. Which agents may work move to? **Recommended:** a list for each project with agent, provider and model; only those signed in,
    whose trial is done and whose sandbox is at least as strict as the agent they replace.
 2. May one queue or job have a higher level than the global one? **Recommended:** yes, with its own Save, inside the global
    number of queues, money and list.
-3. Does a raise to Ridiculous also need a tap in Telegram? **Recommended:** yes. Asked on 2026-12-24, not decided. Needed before F-273-T10.
+3. Does a raise to Ridiculous also need a tap in Telegram? **Recommended:** yes. Needed before F-273-T10.
 
 ## For the builder
 

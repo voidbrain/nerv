@@ -15,6 +15,7 @@ import {
   asked,
   filePlaces,
   FilesRefused,
+  INSTALL_PLACE,
   locate,
   openReal,
   ownerOf,
@@ -153,7 +154,7 @@ async function inspectExisting(target: string): Promise<{ info: Stats; version: 
 
 /** Writes a new file (or replaces one whose version matches) inside a verified local folder. */
 export async function uploadFile(roots: FileRoots, input: UploadInput): Promise<FileUploaded> {
-  if (isRemote(input.place)) throw new FilesRefused('read-only');
+  if (isRemote(input.place) || input.place === INSTALL_PLACE) throw new FilesRefused('read-only');
   const folderAsked = asked({ place: input.place, path: input.path });
   const name = plainName(input.name);
   if (input.bytes.length > MAX_UPLOAD_BYTES) throw new FilesRefused('too-big');
@@ -262,7 +263,7 @@ export async function uploadApart(
   input: { place: unknown; path: unknown; name: unknown; data: unknown; version?: unknown },
   { execArgv = [] }: { execArgv?: string[] } = {},
 ): Promise<FileUploaded> {
-  if (isRemote(input.place)) throw new FilesRefused('read-only');
+  if (isRemote(input.place) || input.place === INSTALL_PLACE) throw new FilesRefused('read-only');
   const folderAsked = asked({ place: input.place, path: input.path });
   const name = plainName(input.name);
   decodeBytes(input.data);
@@ -315,7 +316,7 @@ export async function handleFileUpload(
     if (Object.keys(value).some((k) => !['place', 'path', 'name', 'data', 'version'].includes(k)))
       throw new UploadRefused('bad-data');
     const { place, path, name, data, version } = value;
-    if (isRemote(place)) throw new FilesRefused('read-only');
+    if (isRemote(place) || place === INSTALL_PLACE) throw new FilesRefused('read-only');
     const folderAsked = asked({ place, path });
     const safeName = plainName(name);
     const bytes = decodeBytes(data);

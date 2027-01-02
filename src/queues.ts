@@ -2,10 +2,14 @@
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
 import { DEFAULT_JOBS_PER_REPO, type JobWait } from './job-rules.ts';
+import { OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './open-pr-limit.ts';
 import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
+import { forSession } from './step-category.ts';
 import { toVerify } from './step-state.ts';
 import { batchTier, type StepTier } from './step-tier.ts';
+
+export * from './open-pr-limit.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
 export const BATCH_SIZE = 10;
@@ -22,57 +26,15 @@ export interface QueueWait {
   queue: number | 'parked' | 'verification';
 }
 
-/** F-185-T11: a queue takes no new step while the step's repository has more than this many open PRs (a setting). */
-export const OPEN_PR_LIMIT = 10;
-
-/** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
-export const DRAFT_PR_CAP = 10;
-
-/** A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts (none when absent); or why it cannot be read. */
-export type OpenPrCount = { open: number; drafts?: number } | { open: null; why: string };
-
-/**
- * F-185-T11: the queue waits for merging to catch up (`open` ready PRs above `limit`), for a count it cannot read, or
- * (F-185-T41) for the draft cap (`drafts` at `draftCap` or more).
- */
-export interface PrWait {
-  repo: string;
-  open: number | null;
-  limit: number;
-  why?: string;
-  drafts?: number;
-  draftCap?: number;
-}
-
-/** The wait the count asks for, or null when the queue may take the step. */
-export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
-  if (count.open === null) return { repo, open: null, limit, why: count.why };
-  if (count.open > limit) return { repo, open: count.open, limit };
-  const drafts = count.drafts ?? 0;
-  return drafts >= DRAFT_PR_CAP ? { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP } : null;
-}
-
-/** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
-export function prWaitText(
-  w: PrWait,
-  name: string,
-  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
-): string {
-  if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
-  const [text, n, limit] =
-    w.draftCap !== undefined ? [words.rvPrWaitDrafts, w.drafts ?? 0, w.draftCap] : [words.rvPrWait, w.open, w.limit];
-  return text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));
-}
-
 /**
  * B-516-T01: why the queue will not start an open batch step although it is its turn: it already has an open PR from an
  * earlier job (the queue waits on that PR or its fix), another agent holds its task claim, or its record is no longer
- * ready for the queue. The step stays open in the batch; the queue takes the next startable step, or waits with this
+ * ready for the queue (or, F-185-T69, only a session does it). The step stays open in the batch; the queue takes the next startable step, or waits with this
  * reason on the River when none can run.
  */
 export interface QueueSkip {
   step: string;
-  kind: 'pr' | 'claim' | 'not-ready' | 'card' | 'job';
+  kind: 'pr' | 'claim' | 'not-ready' | 'session' | 'card' | 'job';
   /** The open PR's number (kind 'pr'). */
   pr?: number;
   /** The claim's owner (kind 'claim'), when known. */
@@ -89,8 +51,10 @@ export interface NextInQueue {
   waiting: QueueWait[];
   /** Every step of the batch is done: the next batch can be frozen. */
   done: boolean;
-  /** F-185-T11: the step's repository has too many open PRs, or their count cannot be read: the queue takes nothing. */
+  /** F-185-T11: each step it could take is in a repository with too many open PRs, or uncounted ones: the first of them. */
   prWait?: PrWait;
+  /** F-185-T42: the first full repository it passed over to reach `step`. */
+  passed?: PrWait;
   /** B-516-T01: the batch steps it did not start although it was their turn, each with why. */
   skipped: QueueSkip[];
 }
@@ -247,6 +211,7 @@ export function freezeBatch(
     hours = Infinity,
     unreleased = new Set(),
     tier = null,
+    order,
   }: {
     taken: ReadonlySet<string>;
     parked?: ReadonlySet<string>;
@@ -254,6 +219,8 @@ export function freezeBatch(
     hours?: number;
     unreleased?: ReadonlySet<string>;
     tier?: StepTier | null;
+    /** F-256-T29: the planner's order (planOrder): inside an area its steps go in it; areas, pinned steps and repairs (before all, below 0) stay. */
+    order?: ReadonlyMap<string, number>;
   },
 ): string[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -268,6 +235,15 @@ export function freezeBatch(
         !(unreleased.size && n.dependsOn.some((d) => unreleased.has(d))),
     )
     .sort(byOrder);
+  if (order) {
+    const none = Number.MAX_SAFE_INTEGER;
+    const movable = (n: WorkGraphNode) => !n.pinned && (n.placement ?? 0) >= 0;
+    for (const area of new Set(ready.filter(movable).map((n) => n.area))) {
+      const slots = ready.flatMap((n, i) => (movable(n) && n.area === area ? [i] : []));
+      const sorted = slots.map((i) => ready[i]!).sort((a, b) => (order.get(a.id) ?? none) - (order.get(b.id) ?? none));
+      slots.forEach((slot, k) => (ready[slot] = sorted[k]!));
+    }
+  }
   const fits = (n: WorkGraphNode, of: StepTier | null) => !of || !n.tier || n.tier === of;
   const first = ready.find((n) => fits(n, tier));
   if (!first || size < 1) return [];
@@ -368,19 +344,6 @@ export function batchBudget(hoursDone: readonly number[]): BatchBudget {
   return { hours: Math.round(hours * 100) / 100, batches };
 }
 
-/** F-185-T17: the budget and its basis in the page's words, the queue by `name`. */
-export function batchBudgetText(
-  b: BatchBudget,
-  name: string,
-  words: { tlBudget: string; tlBudgetDefault: string; decimalMark: string },
-): string {
-  const num = (h: number) => String(Math.round(h * 100) / 100).replace('.', words.decimalMark);
-  return (b.batches.length ? words.tlBudget : words.tlBudgetDefault)
-    .replace('{queue}', name)
-    .replace('{h}', num(b.hours))
-    .replace('{list}', b.batches.map(num).join('; '));
-}
-
 /** F-185-T23: a step's agent hours for the batch cap, as planned (F-258-T10); one hour when it has no estimate. */
 export const stepAgentHours = (n: WorkGraphNode) => agentHoursOf(n) ?? 1;
 const agentHoursOf = (n: WorkGraphNode) =>
@@ -427,6 +390,8 @@ export function nextInQueue(
   const batch = batches.get(queue) ?? [];
   const waiting: QueueWait[] = [];
   const skipped: QueueSkip[] = [];
+  // F-185-T42: a full repository's step keeps its place, and the queue looks for one of another repository.
+  let full: PrWait | null = null;
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
@@ -459,7 +424,7 @@ export function nextInQueue(
     // verify-and-close start (checks) is exempt: it runs an implemented step on its merged PR by design.
     if (!checks) {
       if (!agentCanStart(n)) {
-        skipped.push({ step: id, kind: 'not-ready' });
+        skipped.push({ step: id, kind: forSession(n) ? 'session' : 'not-ready' });
         continue;
       }
       const openPr = (n.prs ?? []).find((p) => p.state === 'open');
@@ -473,10 +438,13 @@ export function nextInQueue(
       }
     }
     const prs = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
-    if (prs) return { step: null, waiting, done: false, prWait: prs, skipped };
-    return { step: id, waiting, done: false, skipped };
+    if (prs) {
+      full ??= prs;
+      continue;
+    }
+    return { step: id, waiting, done: false, ...(full ? { passed: full } : {}), skipped };
   }
-  return { step: null, waiting, done: open.length === 0, skipped };
+  return { step: null, waiting, done: open.length === 0, ...(full ? { prWait: full } : {}), skipped };
 }
 
 /** F-164-T63: why Generate queue N took a step, or skipped one in its way. */
@@ -560,7 +528,7 @@ export function generateQueue(
     .filter(
       (n) =>
         n.kind === 'step' &&
-        (n.state === 'available' ? agentCanStart(n) : n.state === 'locked' && !isOwnersStep(n)) &&
+        (n.state === 'available' ? agentCanStart(n) : n.state === 'locked' && !isOwnersStep(n) && !forSession(n)) &&
         !awaitsVerification(n) &&
         !queueOf.has(n.id) &&
         !parkedSet.has(n.id),

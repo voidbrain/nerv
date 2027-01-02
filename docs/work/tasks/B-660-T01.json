@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-660-T01",
+  "parent": "B-660",
+  "title": "What the tools process loads of NERV is in src/ again, and a test on every pull request holds it",
+  "goal": "What the tools process loads of NERV is in src/ again, and a test on every pull request holds it",
+  "status": "implemented",
+  "acceptance": [
+    "The tools process starts in EVA-03, and an import from outside src/ is refused in a pull request.",
+    "2026-12-31, 2026-12-31, implemented: decisionsIn moved to src/step-decisions.ts, the lock is unchanged. Test: test/tools-process-imports.test.ts (every machine, failing first) and test/eva-runner.test.ts (Mac). Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/step-decisions.ts",
+    "src/sweep-pr.ts",
+    "src/queue-sweep.ts",
+    "tools/check-step-decisions.mjs",
+    "tools/check-step-decisions.d.mts",
+    "test/tools-process-imports.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-31",
+      "text": "Landed in a merge train",
+      "pr": 3333,
+      "train": 3346,
+      "commit": "7302fc7c005f2dffe34146671af5a12f09ecca25"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Left: CI",
+    "reviewed": "2026-12-31",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3333,
+      "note": "built"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

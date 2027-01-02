@@ -2,17 +2,22 @@
   "version": 1,
   "id": "F-235-T03",
   "parent": "F-235",
-  "title": "Workshop Kanban with fold and To verify on bx-work-graph",
-  "goal": "Workshop Kanban with fold and To verify on bx-work-graph",
+  "title": "The Kanban and the matrix draw through bx-work-graph, with their folds",
+  "goal": "The columns are drawn by Bricks",
   "status": "planned",
   "acceptance": [
-    "The Kanban and matrix layouts draw through bx-work-graph with matrixFolded, foldChange and showToVerify; the per-card move earlier/later buttons and the \"both rows of controls stay together at the top while the view scrolls\" behaviour hold; browser suites pass"
+    "The Kanban and matrix layouts draw through bx-work-graph with matrixFolded and foldChange",
+    "Test: test/workshop-layouts.browser.mjs, test/workshop-columns.browser.mjs and test/workshop-fold.browser.mjs; browser suites pass",
+    "2026-12-30, split into parts that one queue job can finish: the rest is F-235-T09"
   ],
   "dependsOn": [
     "F-235-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/work-graph.ts",
+    "test/workshop-layouts.browser.mjs",
+    "test/workshop-columns.browser.mjs",
+    "test/workshop-fold.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
@@ -26,10 +31,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 2.5,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2.5
   },
   "category": "code",
   "prs": [
