@@ -37,10 +37,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h left",
+    "estimate": "1 h left",
     "basis": "Split 2026-12-30 from F-185-T50 (6 h) so that one queue job can finish it. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 1.5
+    "agentHours": 1
   },
   "prs": [
     {

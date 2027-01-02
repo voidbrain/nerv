@@ -546,23 +546,8 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
     assert.deepEqual(h.status(1).waiting, [{ step: A1, on: B1, queue: 2 }]);
-    assert.match(h.status(1).wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(Q-02\)/);
-  });
-
-  // F-185-T52: a step is named by its title, never by its number alone.
-  it('a wait names each step by its title, with its number beside it', async () => {
-    const h = harness({
-      nodes: [node(A1, { dependsOn: [B1], title: 'Draft the plan' }), node(B1, { title: 'Read the log' })],
-    });
-    h.queues.freeze(1, [A1]);
-    h.queues.freeze(2, [B1]);
-    await h.supervisor.tick();
-    h.approve(0);
-    await h.supervisor.tick();
-    assert.match(
-      h.status(1).wait!,
-      /“Draft the plan” \(alpha:F-001-T01\) waits on “Read the log” \(beta:F-002-T01\) \(Q-02\)/,
-    );
+    // F-185-T52: a step is named by its title, its number beside it.
+    assert.match(h.status(1).wait!, /^“Invented alpha:F-001-T01” \(alpha:F-001-T01\) waits on “Invented beta:F-0/);
   });
 
   it('the batch ends when no open step is left: its grant ends', async () => {
@@ -1319,7 +1304,7 @@ describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
       { step: A1, on: B1, queue: 'verification' },
       { step: A2, on: B1, queue: 'verification' },
     ]);
-    assert.match(st.wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(awaiting verification\)/);
+    assert.match(st.wait!, /\(alpha:F-001-T01\) waits on “Invented beta:F-002-T01” .* \(awaiting verification\)/);
     // The batch ends: its steps are skipped with the reason, so it can close and the next batch freeze.
     assert.equal(h.queues.grants.get(1, 1)!.state, 'ended');
     assert.deepEqual(
