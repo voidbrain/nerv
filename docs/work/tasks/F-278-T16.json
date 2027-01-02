@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-278-T16",
+  "parent": "F-278",
+  "title": "One command says what loads the machine and fills the disk, by NERV's own causes",
+  "goal": "Nobody searches by hand for why the machine is slow or the disk is full",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2027-01-02: \"we do this a lot. are they manual or scripts? since cause is always nerv work, worth list the most common NERV cases\", and: \"plan the load and disk command as a step\"",
+    "`nerv machine` only reads and ends within 20 seconds on a machine at a load of 30; what it could not read in that time it says. It prints the load against the cores, memory and swap, and free disk, each with its limit, then the causes below with their share, the largest first, each with what helps. `--json` gives the same to a program",
+    "The causes, in this order: 1. installs, builds, tests and format checks that run at once, by queue job and by session, and which went past the line of heavy runs; 2. work copies for each project: how many, how many with an install, how many finished; 3. macOS file watching and Spotlight; 4. tests, browsers, servers and landers whose session or job has ended; 5. the coordinator's service and its git readings; 6. temporary files of sessions and tests; 7. old copies beside the projects, which no clean-up looks at",
+    "The keeper of the machine takes its finding from the same code and names the cause, not only the program. Linux and Windows say what they can read",
+    "The service log says after each clean-up how many work copies were removed, how many stay and the reasons with their counts: today it says only what was done with temporary files. F-278-T09 makes a finding of a finished copy that stays longer than a day",
+    "It ends no program and deletes nothing",
+    "Seen 2027-01-02: load 27 to 45 on 12 cores, swap 22 of 23.5 GB in use, 44 GB free, about 565 work copies of which 25 held an install; a trial of the clean-up over this repository's 281 work copies ran for more than 4 minutes without a line; it says as it goes on how far it is. Related: B-559-T06 takes the packages out of an ended job's folder"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/machine-causes.ts",
+    "src/machine-keeper.ts",
+    "src/machine-sources.ts",
+    "src/disk-guard.ts",
+    "src/cli-commands.ts",
+    "test/machine-causes.test.ts",
+    "test/machine-keeper.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2027-01-02 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
