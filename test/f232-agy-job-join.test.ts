@@ -85,7 +85,7 @@ function startNerv(agy: ReturnType<typeof fakeAgy>, home: string, repo: string) 
       `import { createAgentRunner } from ${src('coding-agents.ts')};
 import { runCodingJobInWorktree } from ${src('coding-job.ts')};
 const [bin, home, repo, sandbox] = process.argv.slice(1);
-const runner = createAgentRunner('antigravity', { bin, agySandbox: JSON.parse(sandbox), timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
+const runner = createAgentRunner('antigravity', { bin, agySandbox: { ...JSON.parse(sandbox), reach: async () => [] }, timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
 await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'f001', prompt: 'go' }, [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }], runner, { startRef: 'main' });`,
       agy.bin,
       home,
