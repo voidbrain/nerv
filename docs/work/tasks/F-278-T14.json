@@ -4,9 +4,11 @@
   "parent": "F-278",
   "title": "The first weekly run of the unit tests on another day is read",
   "goal": "What fails on another day, hour, time zone and home folder is known",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "After the merge: gh workflow run other-day.yml once; each failure is a finding for a bug record (or a time of its own for the test), never a gate"
+    "After the merge: gh workflow run other-day.yml once; each failure is a finding for a bug record (or a time of its own for the test), never a gate",
+    "2027-01-02, read: run 53213738889 (28 days ahead, Australia/Lord_Howe, another home folder) had 83 failures of 10,176 tests; run again on a Mac with the whole output kept. Most come from the tool: its clock reaches only the test's own process, and NERV starts its processes with a short list of settings, so its halves were 28 days apart and refused each other's messages as expired. With only the time zone changed three tests failed, all by a fixed day in the test (test/apps-view.test.ts twice, test/batch-river.test.ts); repaired, and seen passing in six time zones. With only the home folder changed none failed for that reason. The tool's own repairs are for the shared harness: one clock for every process, the names of what failed, no Linux setup on a Mac. Left: CI",
+    "2027-01-02, No actual: the session's time on it was not measured"
   ],
   "dependsOn": [
     "F-278-T13"
@@ -29,10 +31,15 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
     "reviewed": "2027-01-01",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3462,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "maintenance"
   ]
