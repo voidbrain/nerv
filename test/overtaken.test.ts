@@ -133,6 +133,26 @@ test('a new step is paired with the older decision nearest to it', () => {
   assert.deepEqual(unchanged, []);
 });
 
+test('decisions change nothing of what is found between steps, and do not push one another out', () => {
+  const input = { steps: [OLD, NEWER, ...OTHERS], changed: ['F-002-T01'] };
+  const near = (c: { kind: string }) => c.kind === 'near';
+  const before = findOvertaken(input).filter(near);
+  assert.equal(before.length, 1);
+  const decisions = [1, 2, 3, 4].map((n) => ({
+    id: `standing ${n}`,
+    text: `${NEWER.title}. ${NEWER.goal}, rule ${n}`,
+  }));
+  const found = findOvertaken({ ...input, decisions });
+  assert.deepEqual(found.filter(near), before);
+  // Of the four, the three nearest to the changed step, each of them a decision.
+  const ruled = found.filter((c) => c.kind === 'decision');
+  assert.equal(ruled.length, 3);
+  assert.ok(ruled.every((c) => c.step === 'F-002-T01' && c.other?.startsWith('standing ')));
+  const judged = Object.fromEntries(found.map((c) => [c.key, c.fingerprint]));
+  const again = findOvertaken({ ...input, decisions, judged }).filter((c) => judged[c.key]);
+  assert.deepEqual(again, []);
+});
+
 test('a pin whose step is built and waits for its check is not a dead pin', () => {
   const built = { ...OLD, status: 'implemented' };
   assert.deepEqual(findOvertaken({ steps: [built, ...OTHERS], changed: [], pins: ['F-001-T01'] }), []);

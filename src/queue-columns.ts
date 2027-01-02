@@ -2,8 +2,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 const COLUMNS: Record<string, readonly string[]> = {
-  // F-221-T01: a job's end cause, a limit's reset and the Stuck message's mark; F-164-T93: a queue Stop.
-  queue_jobs: ['cause TEXT', 'reset_at TEXT', 'notified TEXT', 'stopped TEXT', 'grant_id TEXT'],
+  // F-221-T01: a job's end cause, a limit's reset and the Stuck message's mark; F-164-T93: a queue Stop;
+  // F-268-T14: the Save whose job limit it counts towards, when it started on a switch's card.
+  queue_jobs: ['cause TEXT', 'reset_at TEXT', 'notified TEXT', 'stopped TEXT', 'grant_id TEXT', 'counts_for TEXT'],
   // F-185-T34: the queue grant a batch was started under; F-221-T02: the round's card was a switch offer; F-185-T48: the
   // round follows others whose card was too small for the batch.
   queue_grants: ['cover TEXT', 'switch_to TEXT', 'first_round INTEGER'],

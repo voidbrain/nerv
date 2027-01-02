@@ -132,7 +132,9 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { lastingNode, launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
+import { lastingNode, launcherCheck, rotateServiceLogs } from './service.ts';
+import { silentLookCommand } from './silent-look.ts';
+import { serviceWithTimer } from './silent-timer.ts';
 import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
 import { hasProgram } from './terminal-agents.ts';
 import { terminalFirstLine } from './terminal-first-line.ts';
@@ -252,6 +254,7 @@ let running = false;
 try {
   const home = dataHome();
   provideModelLists(() => readModelLists(home)); // F-259-T03
+  if (command === 'silent-look') process.exit(await silentLookCommand(args, home, databasePath(home))); // before the checks
   // F-016-T17 fourth review: while a promotion is unfinished no command opens the store (it would create or write
   // an empty nerv.sqlite mid-swap); only kaji promote resumes it, and help and service still answer.
   if (!(command === 'kaji' && args[0] === 'promote') && !['help', 'service', undefined].includes(command))
@@ -372,9 +375,8 @@ try {
   } else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
   else if (command === 'update') await updateCommand(args, home);
   else if (command === 'plan') console.log(planCommand(args, home));
-  else if (command === 'service') {
-    if (!(await serviceCommand(args[0] ?? '', home))) process.exitCode = 1;
-  } else if (await tryRunCliCommand(command, args, home, { readSecret, openPage, reloadIfRunning, flag })) {
+  else if (command === 'service') process.exitCode = await serviceWithTimer(args[0] ?? '', home);
+  else if (await tryRunCliCommand(command, args, home, { readSecret, openPage, reloadIfRunning, flag })) {
     // Handled by cli-commands.ts
   } else if (!command || command === 'help') {
     const detail = args[0] ? formatCommandHelp(args[0]) : undefined;

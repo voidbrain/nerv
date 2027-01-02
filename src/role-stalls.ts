@@ -1,7 +1,7 @@
 /**
  * F-256-T15: a role that is late, stuck or not proven is told to the owner by the stall watch (src/stall-watch.ts), with
  * its since. That watch has its own timer, and is neither the scheduler nor the keepers: they cannot tell that they
- * stopped. NERV itself down stays unseen here (F-256-T30). Plain TypeScript.
+ * stopped. NERV itself down is seen from outside it (src/silent-look.ts). Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { RepairLimits } from './config-switches.ts';
@@ -12,6 +12,7 @@ import type { LiveIndexGraphView } from './live-index.ts';
 import { inLanguage } from './notice-italian.ts';
 import { readPurposeFacts, rolePurposes } from './role-purpose.ts';
 import { readCommits, readRoleTimes, type RoleTimes, type RunResult } from './role-times.ts';
+import { silentRunOf } from './silent-run.ts';
 import type { Stall } from './stall-notices.ts';
 
 const WORDS = {
@@ -73,7 +74,9 @@ export async function roleTimesNow(
       );
     }),
   );
-  const times = readRoleTimes(db, { now, projects, limits, commit: (project, sha) => known.has(`${project} ${sha}`) });
+  const commit = (project: string, sha: string) => known.has(`${project} ${sha}`);
+  const outside = silentRunOf(db);
+  const times = readRoleTimes(db, { now, projects, limits, commit, ...(outside ? { outside } : {}) });
   if (!index) return times;
   const facts = readPurposeFacts(db, await index().catch(() => null), now);
   return { ...times, purposes: rolePurposes(ROLES, times.roles, facts, now), purposeLimits: 'proposed' };

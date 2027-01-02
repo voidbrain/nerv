@@ -21,21 +21,56 @@ const PR_LATE_MS = 10 * 60_000;
 export const justEnded = (ended: string | null, now: Date): boolean =>
   ended !== null && now.getTime() - Date.parse(ended) < PR_LATE_MS;
 
+/** The job's pull request that counts: the index may not know a new one yet; what it does know (closed, merged) counts. */
+export function livePr(
+  own: readonly number[],
+  known: readonly { number: number; state: string | null }[] | undefined,
+): number | undefined {
+  const state = new Map(known?.map((p) => [p.number, p.state]));
+  const live = own.filter((n) => ['open', 'merged'].includes(state.get(n) ?? 'open'));
+  return live.find((n) => state.get(n) === 'merged') ?? live[0];
+}
+
+/**
+ * B-666: a job that ended without its step and whose pull request did not come in time: `again` when the step was opened
+ * again since, `over` when nothing happened to it; null while there is still time, or for any other job.
+ */
+export function lateEnd(
+  last: { state: string; ended: string | null },
+  updated: string | null,
+  now: Date,
+): 'again' | 'over' | null {
+  if (last.state !== 'ended' || !last.ended || justEnded(last.ended, now)) return null;
+  return last.ended < (updated ?? '') ? 'again' : 'over';
+}
+
+/** Whether such a step is left out: the graph knows it, and it does not wait for its look (F-185-T52). */
+export function toLeave(step: string, nodes: readonly { id: string; state: string; status?: string }[]): boolean {
+  const node = nodes.find((n) => n.id === step);
+  return !!node && !toVerify(node);
+}
+
 /** The supervisor's own words for a job that did not report its step. */
 export const endedWords = {
   en: {
-    tried: 'job ended, step still open: waits for you to mark it done, skip it or start it again',
+    tried:
+      'job ended, step still open: NERV waits 10 minutes for its pull request, then leaves the step out and goes on; no session is started for it',
     look: (steps: string) => `${steps} is implemented: needs a look at the running NERV`,
     unreported: (letter: string, step: string) =>
-      `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
+      `${letter}: the job on ${step} ended without reporting its step: it is still open. NERV waits 10 minutes for its pull request, then leaves the step out and goes on; no session is started for it.`,
+    letGo: (job: string) =>
+      `job ended, step still open. NERV leaves the step out and goes on; it comes back when its record or its pull request changes; nothing for you to press (coding/${job})`,
     fromPr: (letter: string, step: string, pr: number) =>
       `${letter}: the job on ${step} ended without reporting; marked done from its PR #${pr}.`,
   },
   it: {
-    tried: 'job finito, passo ancora aperto: aspetta che tu lo segni fatto, lo salti o lo riavvii',
+    tried:
+      'job finito, passo ancora aperto: NERV aspetta 10 minuti la sua pull request, poi lascia fuori il passo e va avanti; nessuna sessione parte per lui',
     look: (steps: string) => `${steps} è implementato: serve uno sguardo a NERV in esecuzione`,
     unreported: (letter: string, step: string) =>
-      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
+      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. NERV aspetta 10 minuti la sua pull request, poi lascia fuori il passo e va avanti; nessuna sessione parte per lui.`,
+    letGo: (job: string) =>
+      `job finito, passo ancora aperto. NERV lascia fuori il passo e va avanti; torna quando cambia il suo record o la sua pull request; tu non devi premere nulla (coding/${job})`,
     fromPr: (letter: string, step: string, pr: number) =>
       `${letter}: il job su ${step} è finito senza riportare; segnato fatto dalla sua PR #${pr}.`,
   },
@@ -76,7 +111,7 @@ export function packageMissing(
 
 /**
  * F-185-T52: what steps whose job ended wait for. An implemented step waits for a look at the running NERV (the
- * owner's); any other still waits for the owner to settle it.
+ * owner's); any other is left out when no pull request comes (B-666: never put on the owner).
  */
 export function unsettled(
   steps: readonly string[],
@@ -92,7 +127,7 @@ export function unsettled(
   }
   if (steps.length > looks.length) {
     waits.push(w.tried);
-    causes.push('run-stopped');
+    causes.push('unfinished');
   }
   return [waits, causes];
 }
@@ -130,7 +165,7 @@ function packageCard(db: DatabaseSync, jobId: string) {
     | undefined;
 }
 
-/** Null: the job only did not report its step, which the owner settles (`tried`, `unreported`). */
+/** Null: the job only did not report its step (`tried`, `unreported`). */
 export function endedJob(
   db: DatabaseSync,
   job: QueueJob,

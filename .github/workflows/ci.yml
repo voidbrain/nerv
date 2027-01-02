@@ -659,7 +659,7 @@ jobs:
           done
 
   # F-037: Windows bases (Tabgha). The suite, the build, and the real Task Scheduler service install.
-  # B-444-T01: the full suite runs as four parallel shards (tools/test-shard.mjs; one shard when the plan is not full);
+  # B-444-T01: the full suite runs as five parallel shards (tools/test-shard.mjs; one shard when the plan is not full);
   # the windows job below only checks their result, so full-suite still sees one Windows result.
   windows-shard:
     needs: plan
@@ -669,7 +669,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.full == 'true' && '[1, 2, 3, 4]' || '[1]') }}
+        shard: ${{ fromJSON(needs.plan.outputs.full == 'true' && '[1, 2, 3, 4, 5]' || '[1]') }}
     runs-on: windows-latest
     timeout-minutes: 23
     steps:
@@ -696,11 +696,11 @@ jobs:
       # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with its files dealt by measured time
       # (B-568-T02), the slowest three on different shards (with node --test-shard both Gauntlet files shared shard 3
       # and B-165's child run overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
-      # Limit: about 1.5x the slowest shard's measured time. Four shards since 2026-12-30: three took 13 to 16 minutes and
-      # one ran into the limit with two files left (B-444-T16).
-      - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 4
+      # Limit: about 1.5x the slowest shard's measured time. Five shards since 2027-01-02: four took 8 to 16 minutes and
+      # one ran into the limit (B-444-T19), as one of three had on 2026-12-30 (B-444-T16).
+      - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 5
         if: needs.plan.outputs.full == 'true'
-        run: node tools/test-shard.mjs ${{ matrix.shard }} 4
+        run: node tools/test-shard.mjs ${{ matrix.shard }} 5
         timeout-minutes: 16
       # B-118: the slowest files, and any file that started but never finished (the one a stopped run hung in).
       - name: Test file timings

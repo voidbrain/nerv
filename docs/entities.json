@@ -475,12 +475,13 @@
     },
     {
       "id": "channel-state",
-      "what": "First-hand Telegram telemetry only. A common word that other files use for other things, so not held here: ChannelState",
+      "what": "First-hand Telegram telemetry only",
       "truth": "Written once, in src/channel-state.ts",
       "module": "src/channel-state.ts",
       "repeats": [],
       "file": "src/channel-state.ts",
       "names": [
+        "ChannelState",
         "HeardChannel"
       ]
     },
@@ -1227,12 +1228,13 @@
     },
     {
       "id": "forecast",
-      "what": "the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B, owner 2026-12-07). A common word that other files use for other things, so not held here: Forecast",
+      "what": "the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B, owner 2026-12-07)",
       "truth": "Written once, in src/forecast.ts",
       "module": "src/forecast.ts",
       "repeats": [],
       "file": "src/forecast.ts",
       "names": [
+        "Forecast",
         "ForecastSettings",
         "Speed"
       ]
@@ -2179,6 +2181,15 @@
       "names": [
         "PantryStore"
       ]
+    },
+    {
+      "id": "approval-end",
+      "what": "how an approval ended: done, failed with the reason, or withdrawn with the reason",
+      "truth": "Written once, in src/approval-end.ts, read from the ledger",
+      "module": "src/approval-end.ts",
+      "repeats": [],
+      "file": "src/approval-end.ts",
+      "names": ["ApprovalEnd"]
     },
     {
       "id": "peer-approval",
@@ -4756,6 +4767,11 @@
     }
   ],
   "allow": [
+    {
+      "name": "SilentRun",
+      "file": "src/silence.ts",
+      "reason": "F-256-T30: the last look from outside NERV, left by src/silent-look.ts in a file and read by the roles table (src/role-times.ts); no thing of its own"
+    },
     {
       "name": "Brought",
       "file": "src/package-brings.ts",
