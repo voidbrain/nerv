@@ -128,6 +128,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(click('alpha:ui'));
         await until(`${shown} === ${JSON.stringify(all)}`, 5000);
 
+        // A plain click on one of two picked areas keeps it alone, and it stays pressed.
+        await evaluate(click('alpha:api'));
+        await evaluate(click('beta:docs', true));
+        await until(`${shown} === '["alpha:F-001-T01","beta:F-003-T01"]'`, 5000);
+        await evaluate(click('alpha:api'));
+        await until(`${shown} === '["alpha:F-001-T01"]'`, 5000);
+        assert.equal(await evaluate(`${button('alpha:api')}.getAttribute('aria-pressed')`), 'true');
+        assert.equal(await evaluate(`${button('beta:docs')}.getAttribute('aria-pressed')`), 'false');
+        await evaluate(click('alpha:api'));
+        await until(`${shown} === ${JSON.stringify(all)}`, 5000);
+
         // An area two projects share is one card with both names and the total; a click picks both parts.
         assert.equal(await evaluate(`${button('beta:both')} === null`), true, 'no second card');
         const shared = await evaluate(`${button('alpha:both')}.textContent.replace(/\\s+/g, ' ')`);

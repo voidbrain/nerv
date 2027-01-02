@@ -177,6 +177,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await evaluate(`document.querySelector('[data-testid="wg-arrange-area"]').scrollIntoView()`);
               await picture(page, `arrange-${at.replace(' ', '-')}-${width}-${language}`);
             }
+            const small = await evaluate(
+              `[...document.querySelectorAll('[data-testid="wg-arrange"] .edit-list button')].map((b) => Math.round(b.getBoundingClientRect().height)).filter((h) => h < 44)`,
+            );
+            assert.deepEqual(small, [], `${at}: every Edit button is a 44 px target`);
             assert.ok(colours.seen.length > 1, `${at}: the area list and the project list`);
             for (const seen of colours.seen) assert.deepEqual(seen, colours.wanted, at);
             await evaluate(AXE_SOURCE);
