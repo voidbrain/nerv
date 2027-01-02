@@ -1,7 +1,7 @@
 // F-280-T01: who spends GitHub's hourly limit. Two readers and a lander write into one place; invented answers with
 // headers; the counted sum is held against what GitHub says was spent, for both of its counts. No gh runs.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it } from 'node:test';
@@ -75,3 +75,18 @@ it('Health shows the last hour in English and Italian', () => {
     undefined,
   );
 });
+
+it(
+  'keeps the file, which names projects, readable by its owner alone',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'spend-'));
+    try {
+      const file = join(dir, 'spend.jsonl');
+      await new GithubSpend(file).counted(async () => '{}')(['pr', 'list', '--repo', 'alpha']);
+      assert.equal(statSync(file).mode & 0o777, 0o600);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
