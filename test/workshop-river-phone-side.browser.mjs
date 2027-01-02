@@ -58,7 +58,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-    const toggle = `document.querySelector('[data-testid="wg-side-toggle"]')`;
+    const toggle = `document.querySelector('[data-testid="wg-side-toggle"] button')`;
     const side = `(() => { const s = document.querySelector('nerv-areas-panel'); return !!s && s.getBoundingClientRect().width > 0; })()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {

@@ -79,7 +79,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-      const button = (ref) => `document.querySelector('[data-testid="wg-areas"] button[data-area="${ref}"]')`;
+      const button = (ref) => `document.querySelector('[data-testid="wg-areas"] bx-button[data-area="${ref}"] button')`;
       const click = (ref, shift = false) =>
         `${button(ref)}.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: ${shift} }))`;
       const chips = `[...document.querySelectorAll('[data-testid="wg-bar"] [data-testid="wg-area-chip"] button')]`;

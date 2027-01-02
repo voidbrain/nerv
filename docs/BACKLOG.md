@@ -37,7 +37,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1112.5 h agent + 27.75 h owner across 825 open steps of 123 features and 116 other records. 170.5 h of actual effort recorded on 154 steps. Generated from the task files.
+**Remaining effort:** 1111 h agent + 27.75 h owner across 825 open steps of 123 features and 116 other records. 170.5 h of actual effort recorded on 154 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -10446,7 +10446,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-178.md)
+[Full notes & evidence](work/records/F-178.md) · [Notes](work/notes/F-178/)
 
 | Field | Value |
 |---|---|
@@ -10604,7 +10604,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 27.25 h | [F-235-T13](#f-235-t13) | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 25.75 h | [F-235-T13](#f-235-t13) | — | 🤖 | — | — |
 
 💻 **→** Next: F-245-T01 — Registry check: adopt 🦺 Harness:F-157-T01 (entities.json completeness in check:conventions) and complete NERV's registry (Planned).
 
@@ -10622,17 +10622,17 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-245-t03"></a>F-245-T03 — Adopt 🦺 Harness F-156: declare NERV's architecture boundary files and generated section | — | 0 h | 2 h | Planned | — | — | maintenance | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #3113](https://github.com/voidbrain/nerv/pull/3113) derived closing 2026-12-30 |
 | 🟡 Medium | <a id="f-245-t05"></a>F-245-T05 — The common stylesheet takes its looks from Bricks, and the count of hand-built parts goes down | 2.5 h | 0 h | 2.5 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | [PR #3123](https://github.com/voidbrain/nerv/pull/3123) reworded |
 | 🟡 Medium | <a id="f-245-t10"></a>F-245-T10 — Eva's stylesheets and screen effect take their looks from Bricks | — | 0 h | 2.25 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
-| 🟡 Medium | <a id="f-245-t11"></a>F-245-T11 — Timeline, Arrange, fastest order and Runway are built from Bricks | — | 0 h | 2.25 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
-| 🟡 Medium | <a id="f-245-t12"></a>F-245-T12 — Settings, display controls, sign-in and the battery cards are built from Bricks | — | 0 h | 2.25 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
-| 🟡 Medium | <a id="f-245-t13"></a>F-245-T13 — Summary, search, live index and areas are built from Bricks | — | 0 h | 2.25 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
+| 🟢 Small | <a id="f-245-t11"></a>F-245-T11 — Timeline, Arrange, fastest order and Runway are built from Bricks | — | 0 h | 0.75 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | [PR #3444](https://github.com/voidbrain/nerv/pull/3444) opened by NERV from coding/f-245-t11-e23af842; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded |
+| 🟡 Medium | <a id="f-245-t12"></a>F-245-T12 — Settings, display controls, sign-in and the battery cards are built from Bricks | — | 0 h | 2.25 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | [PR #3448](https://github.com/voidbrain/nerv/pull/3448) opened by NERV from coding/f-245-t12-070db2ad; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded |
+| 🟡 Medium | <a id="f-245-t13"></a>F-245-T13 — Summary, search, live index and areas are built from Bricks | — | 0 h | 2.25 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | [PR #3446](https://github.com/voidbrain/nerv/pull/3446) opened by NERV from coding/f-245-t13-0717b9b7; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded |
 | 🟡 Medium | <a id="f-245-t14"></a>F-245-T14 — The River, the queues and their forms are built from Bricks | — | 0 h | 2 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
 | 🟡 Medium | <a id="f-245-t15"></a>F-245-T15 — Sorties, your turn, reminders and Misato's cards are built from Bricks | — | 0 h | 2.25 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
-| 🟡 Medium | <a id="f-245-t16"></a>F-245-T16 — Jobs, Git and compare are built from Bricks | — | 0 h | 2 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
-| 🟡 Medium | <a id="f-245-t17"></a>F-245-T17 — Home, agents, health, usage, pilots and models are built from Bricks | — | 0 h | 2 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
+| 🟡 Medium | <a id="f-245-t16"></a>F-245-T16 — Jobs, Git and compare are built from Bricks | — | 0 h | 2 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | [PR #3450](https://github.com/voidbrain/nerv/pull/3450) opened by NERV from coding/f-245-t16-0db3894f; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded |
+| 🟡 Medium | <a id="f-245-t17"></a>F-245-T17 — Home, agents, health, usage, pilots and models are built from Bricks | — | 0 h | 2 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | [PR #3451](https://github.com/voidbrain/nerv/pull/3451) opened by NERV from coding/f-245-t17-2896d2e9; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded |
 | 🟡 Medium | <a id="f-245-t18"></a>F-245-T18 — Windows, files, databases, bases, terminals and the update notice are built from Bricks | — | 0 h | 2 h | Planned | — | [F-245-T20](#f-245-t20) | one-version | — |
 | 🟡 Medium | <a id="f-245-t19"></a>F-245-T19 — What is left of the Workshop graph is built from Bricks | — | 0 h | 1.5 h | Planned | [F-235-T13](#f-235-t13) | [F-245-T20](#f-245-t20) | one-version | — |
 | 🟢 Small | <a id="f-245-t20"></a>F-245-T20 — docs/ui-baseline.json counts nothing, and the interim list goes | — | 0 h | 0.5 h | Planned | [F-245-T05](#f-245-t05), [F-245-T10](#f-245-t10), [F-245-T11](#f-245-t11), [F-245-T12](#f-245-t12), [F-245-T13](#f-245-t13), [F-245-T14](#f-245-t14), [F-245-T15](#f-245-t15), [F-245-T16](#f-245-t16), [F-245-T17](#f-245-t17), [F-245-T18](#f-245-t18), [F-245-T19](#f-245-t19) | — | one-version | — |
-| 🟣 Very large | **Total** | 5.5 h (2 of 19 steps) | 0 h (0 of 19 steps recorded) | 27.25 h | 5 of 19 completed | | | | |
+| 🟣 Very large | **Total** | 5.5 h (2 of 19 steps) | 0 h (0 of 19 steps recorded) | 25.75 h | 5 of 19 completed | | | | |
 
 <details><summary>Done steps (5)</summary>
 
@@ -10653,7 +10653,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-245-T01: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2208](https://github.com/voidbrain/nerv/pull/2208) hold recorded; [PR #3113](https://github.com/voidbrain/nerv/pull/3113) derived closing 2026-12-30; [PR #3125](https://github.com/voidbrain/nerv/pull/3125) reworded; [PR #3454](https://github.com/voidbrain/nerv/pull/3454) opened by NERV from coding/f-245-t01-60f07a58 · F-245-T02: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2013](https://github.com/voidbrain/nerv/pull/2013) queue coding job; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · F-245-T03: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #3113](https://github.com/voidbrain/nerv/pull/3113) derived closing 2026-12-30 · F-245-T04: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-245-T05: [PR #3123](https://github.com/voidbrain/nerv/pull/3123) reworded · F-245-T06: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-245-T08: [PR #3046](https://github.com/voidbrain/nerv/pull/3046) built; [PR #3056](https://github.com/voidbrain/nerv/pull/3056) the dead index link removed; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-245-T09: [PR #3056](https://github.com/voidbrain/nerv/pull/3056) planned; [PR #3063](https://github.com/voidbrain/nerv/pull/3063) built; [PR #3173](https://github.com/voidbrain/nerv/pull/3173) opened by NERV from coding/f-245-t09-d2ac044b. — |
+| PR / evidence | Steps: F-245-T01: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2208](https://github.com/voidbrain/nerv/pull/2208) hold recorded; [PR #3113](https://github.com/voidbrain/nerv/pull/3113) derived closing 2026-12-30; [PR #3125](https://github.com/voidbrain/nerv/pull/3125) reworded; [PR #3454](https://github.com/voidbrain/nerv/pull/3454) opened by NERV from coding/f-245-t01-60f07a58 · F-245-T02: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2013](https://github.com/voidbrain/nerv/pull/2013) queue coding job; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · F-245-T03: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #3113](https://github.com/voidbrain/nerv/pull/3113) derived closing 2026-12-30 · F-245-T04: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-245-T05: [PR #3123](https://github.com/voidbrain/nerv/pull/3123) reworded · F-245-T06: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-245-T08: [PR #3046](https://github.com/voidbrain/nerv/pull/3046) built; [PR #3056](https://github.com/voidbrain/nerv/pull/3056) the dead index link removed; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-245-T09: [PR #3056](https://github.com/voidbrain/nerv/pull/3056) planned; [PR #3063](https://github.com/voidbrain/nerv/pull/3063) built; [PR #3173](https://github.com/voidbrain/nerv/pull/3173) opened by NERV from coding/f-245-t09-d2ac044b · F-245-T11: [PR #3444](https://github.com/voidbrain/nerv/pull/3444) opened by NERV from coding/f-245-t11-e23af842; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded · F-245-T12: [PR #3448](https://github.com/voidbrain/nerv/pull/3448) opened by NERV from coding/f-245-t12-070db2ad; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded · F-245-T13: [PR #3446](https://github.com/voidbrain/nerv/pull/3446) opened by NERV from coding/f-245-t13-0717b9b7; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded · F-245-T16: [PR #3450](https://github.com/voidbrain/nerv/pull/3450) opened by NERV from coding/f-245-t16-0db3894f; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded · F-245-T17: [PR #3451](https://github.com/voidbrain/nerv/pull/3451) opened by NERV from coding/f-245-t17-2896d2e9; [PR #3471](https://github.com/voidbrain/nerv/pull/3471) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |

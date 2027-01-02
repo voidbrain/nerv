@@ -153,6 +153,14 @@ for (const [language, words] of /** @type {const} */ ([
             'each mock picture and the screenshot dated',
           );
           await evaluate(AXE_SOURCE);
+          // Every date is short on screen, with the full date as its title and for a screen reader (the style guide).
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll('[data-testid="wg-mock"] time')].map((t) => { const full = t.querySelector('.bx-sr-only')?.textContent; return !!full && full === t.title && !!t.querySelector('[aria-hidden="true"]'); })`,
+            ),
+            [true, true, true],
+            'the full date in the tooltip and for a screen reader',
+          );
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the mock open');
 
           await open(evaluate, until, 'F-002-T01');
