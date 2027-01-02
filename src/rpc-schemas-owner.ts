@@ -36,4 +36,6 @@ export const ownerUseSchemas = {
     properties: { value: { type: 'integer', minimum: 0, maximum: 100 } },
     additionalProperties: false,
   },
+  // F-110-T08: the threshold in force, for the Settings panel.
+  'policy.syncThreshold': { type: 'object', properties: {}, additionalProperties: false },
 } as const;

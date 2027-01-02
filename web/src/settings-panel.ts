@@ -15,7 +15,7 @@ import {
   type SettingsDraft,
 } from '../../src/settings-view.ts';
 import { BrowserSignIns } from './browser-sign-ins.ts';
-import { SYNC_THRESHOLD } from '../../src/needs-view.ts';
+import { SyncThresholdSetting } from './sync-threshold-setting.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
@@ -52,7 +52,7 @@ const ANSWER_MS = 20_000;
  */
 @Component({
   selector: 'nerv-settings-panel',
-  imports: [BrowserSignIns, BxButton, BxDisclosure, BxToggle, BxCard],
+  imports: [BrowserSignIns, BxButton, BxDisclosure, BxToggle, BxCard, SyncThresholdSetting],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().stTitle" headingId="dash-settings" id="settings">
       <div class="cols">
@@ -100,7 +100,6 @@ const ANSWER_MS = 20_000;
               <input type="number" min="30" max="3600" step="1" data-field="channelFreshSeconds" [attr.aria-label]="w().freshWhat" [value]="draft().channelFreshSeconds" [disabled]="off()" />s
             </span>
           </div>
-          <p class="meta" data-testid="st-sync">{{ w().sync(SYNC_THRESHOLD) }}</p>
           @if (sources().length) {
             <div class="meta actions" data-testid="st-sources">
               @for (s of sources(); track s.key) {
@@ -200,6 +199,7 @@ const ANSWER_MS = 20_000;
           </p>
           <nerv-browser-sign-ins />
         </section>
+        <nerv-sync-threshold class="block" />
         <!-- The Workshop's one saved Show done, the same value as its views and the Summary's switch. -->
         <section class="block workshop" data-testid="st-workshop" [attr.aria-label]="t().stWorkshop">
           <h3>{{ t().stWorkshop }}</h3>
@@ -370,7 +370,6 @@ export class SettingsPanel {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   protected readonly w = computed(() => SETTINGS_WORDS[this.language.lang()]);
-  protected readonly SYNC_THRESHOLD = SYNC_THRESHOLD;
 
   private readonly policy = signal<unknown>(null);
   private readonly schedule = signal<unknown>(null);

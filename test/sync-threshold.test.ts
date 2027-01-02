@@ -74,11 +74,15 @@ describe('F-110-T08 through the nervous process', () => {
         syncThreshold: number;
         pending?: string;
       }>;
+    const inForce = () => runtime.nervous.call('policy.syncThreshold', {});
+    assert.deepEqual(await inForce(), { syncThreshold: 70 });
     assert.deepEqual(await call(75), { syncThreshold: 75 });
+    assert.deepEqual(await inForce(), { syncThreshold: 75 });
     assert.equal(saved(dir).syncThreshold, 75);
     const lowered = await call(40);
     assert.equal(lowered.syncThreshold, 75);
     assert.ok(lowered.pending);
+    assert.deepEqual(await inForce(), { syncThreshold: 75 });
     assert.equal(saved(dir).syncThreshold, 75);
     for (const bad of [101, -1, 50.5, '50']) await assert.rejects(call(bad));
     assert.deepEqual(saved(dir), { deny: ['mail.send'], syncThreshold: 75 });

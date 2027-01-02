@@ -121,6 +121,7 @@ export const communicationGraph = [
       'queue.saveSetting',
       'queue.goOn',
       'policy.setSyncThreshold',
+      'policy.syncThreshold',
       'queue.landGreen',
       'landing.mayMerge',
       'queue.openSweepPr',
