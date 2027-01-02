@@ -279,8 +279,11 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
   const allowWrite = [root, ...(git?.allow ?? [])];
   const denyWrite = git ? jobGitDenied(git) : [];
   if (!changes) {
+    // Only its packages are allowed; what the project has is denied too, as a denial holds over every permission.
     const own = existsSync(root) ? readdirSync(root).filter((name) => name !== 'node_modules') : [];
+    allowWrite.splice(0, allowWrite.length, join(root, 'node_modules'));
     denyWrite.push(...own.map((name) => join(root, name)), ...(git ? [git.common, git.run] : []));
+    if (!existsSync(root)) denyWrite.push(root);
   }
   const nerv = env.NERV_HOME ?? env.NODO_HOME;
   const denyRead = [...(env.HOME ? [real(env.HOME)] : []), ...(nerv ? [real(nerv)] : [])];

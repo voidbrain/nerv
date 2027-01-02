@@ -5,7 +5,8 @@
  */
 import { claudeRefusal, effortRefusal, type ListedEffort } from './runner-models.ts';
 import { RUNNERS, runnerModels, type Runner } from './queue-runs.ts';
-import { QUEUE_MCP } from './coding-agents.ts';
+import { testsOnlyRefusal } from './pilot-tests.ts';
+import { QUEUE_MCP } from './queue-mcp-name.ts';
 import {
   insideWorktree,
   jobCommandVerdict,
@@ -208,8 +209,6 @@ const mayUse = (pilot: PilotRights, tool: string): boolean =>
 export const pilotTools = (pilot: PilotRights, jobs: readonly string[]): string[] =>
   jobs.filter((tool) => mayUse(pilot, tool));
 
-/** The tests, and the install they need first. */
-const TESTS_ONLY = /^(npm test|npm run test(:[\w:-]+)?|node --test( [\w./-]+)*|npm ci --offline --ignore-scripts)$/;
 /** What git changes, and what it prints of a file: it needs the right itself, beside the one to run commands. */
 const GIT_NEEDS = new Map<string, 'change' | 'read'>([
   ...['add', 'commit', 'restore', 'rm', 'mv'].map((sub) => [sub, 'change'] as const),
@@ -217,9 +216,12 @@ const GIT_NEEDS = new Map<string, 'change' | 'read'>([
 ]);
 
 /** Why the pilot may not run this command; undefined when its rights allow it. */
-function commandRefusal(pilot: PilotRights, command: string): string | undefined {
-  if (!has(pilot, 'commands') && !TESTS_ONLY.test(command)) return `${pilot.name} may run tests only.`;
+function commandRefusal(pilot: PilotRights, command: string, worktree: string): string | undefined {
   const [program, sub = ''] = splitSimpleCommand(command) ?? [];
+  // A pilot that writes but does not read runs no code of its own: it could print what the pilot may not read.
+  const blind = has(pilot, 'change') && !has(pilot, 'read') && program !== 'git';
+  const why = !has(pilot, 'commands') || blind ? testsOnlyRefusal(command, worktree) : undefined;
+  if (why) return `${pilot.name} ${why}.`;
   const needs = program === 'git' ? GIT_NEEDS.get(sub) : undefined;
   return needs && !has(pilot, needs) ? `${pilot.name} has no right to ${needs}, so not to git ${sub}.` : undefined;
 }
@@ -244,7 +246,7 @@ export function pilotCallVerdict(
   if (!mayUse(pilot, known)) return no(`${pilot.name} has no right to use ${tool}.`);
   if (known === 'Bash') {
     const command = typeof input.command === 'string' ? input.command.trim() : '';
-    const why = commandRefusal(pilot, command);
+    const why = commandRefusal(pilot, command, worktree);
     return why ? no(why) : jobCommandVerdict(command, worktree);
   }
   if (known === 'Agent') {
@@ -253,9 +255,12 @@ export function pilotCallVerdict(
   }
   if (known === 'Edit' || known === 'Write') {
     const path = input.file_path;
-    return typeof path === 'string' && insideWorktree(worktree, path)
-      ? null
-      : no(`${String(path)} is outside the job's worktree.`);
+    if (typeof path !== 'string' || !insideWorktree(worktree, path))
+      return no(`${String(path)} is outside the job's worktree.`);
+    // The tests run the packages too.
+    return /(^|[\\/])node_modules([\\/]|$)/i.test(path) && !has(pilot, 'commands')
+      ? no(`${pilot.name} may run tests only, so it changes no package.`)
+      : null;
   }
   if (known === 'Grep' && input.output_mode === 'content' && !has(pilot, 'read'))
     return no(`${pilot.name} has no right to read, so Grep gives it file names only.`);

@@ -37,6 +37,7 @@ import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts'
 import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { pilotTools, runnerKeepsRights, type PilotRights } from './coding-pilots.ts';
+import { QUEUE_MCP } from './queue-mcp-name.ts';
 import { toolsOfJob } from './job-tools.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import { claudeDelta, claudeUsage, count, type AgentUsage } from './coding-usage.ts';
@@ -86,9 +87,6 @@ export interface QueueMcpServer {
   command: string;
   args: string[];
 }
-
-/** The queue's MCP server name, so its tools read `mcp__nerv-queue__queue_progress`. */
-export const QUEUE_MCP = 'nerv-queue';
 
 export interface AgentResult {
   ok: boolean;
