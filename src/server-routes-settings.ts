@@ -57,6 +57,14 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
     } catch (e) {
       reply(400, { error: (e as Error).message });
     }
+  } else if (req.method === 'GET' && path === '/api/settings/sync-threshold') {
+    // F-110-T08: the threshold the running gate uses.
+    const nervous = (store as { nervous?: { call(method: string, params: object): Promise<unknown> } }).nervous;
+    if (!nervous) {
+      reply(503, { error: 'The Sync Ratio threshold is unavailable.' });
+      return true;
+    }
+    reply(200, await nervous.call('policy.syncThreshold', {}));
   } else if (req.method === 'PUT' && path === '/api/settings/sync-threshold') {
     // F-110-T08 (owner decision F-110-T07, b): a raise is saved now; a lowering waits for the owner's card (202).
     const nervous = (store as { nervous?: { call(method: string, params: object): Promise<unknown> } }).nervous;

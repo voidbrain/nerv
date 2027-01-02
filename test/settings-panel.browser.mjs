@@ -69,6 +69,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         }),
       };
       let refuse = '';
+      let threshold = 80;
       const w = SETTINGS_WORDS[language];
       Object.assign(store, {
         scheduleSettings: () => schedule,
@@ -90,6 +91,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           return { key: 'timeZone', cleared: true, value: 'Europe/Berlin', from: 'common', issuer: 'NERV-01', seq: 2 };
         },
         reloadModels: async () => ({ roles: {} }),
+        // F-110-T08: the running gate's threshold; a raise saves, a lowering waits for the owner's card.
+        nervous: {
+          call: async (/** @type {string} */ method, /** @type {{ value: number }} */ params) => {
+            if (method === 'policy.syncThreshold') return { syncThreshold: threshold };
+            if (params.value < threshold) return { syncThreshold: threshold, pending: 'card-1' };
+            return { syncThreshold: (threshold = params.value) };
+          },
+        },
       });
       /** @type {unknown} */
       let saved = null;
@@ -279,6 +288,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           for (let i = 0; i < 50 && !store.workshopViews().get().showDone; i++)
             await new Promise((done) => setTimeout(done, 100));
           assert.equal(store.workshopViews().get().showDone, true);
+          // F-110-T08: the control shows the threshold in force; a raise is saved, a lowering says it waits for the card.
+          const syncValue = `${panel}.querySelector('[data-testid="st-sync-value"] input')`;
+          const syncStatus = `${panel}.querySelector('[data-testid="st-sync-status"]').textContent`;
+          await until(`${syncValue}?.value === '80'`, 10000);
+          const setSync = async (/** @type {string} */ v) => {
+            await evaluate(
+              `(() => { const f = ${syncValue}; f.value = '${v}'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+            );
+            await evaluate(`${panel}.querySelector('[data-testid="st-sync-set"] button').click()`);
+          };
+          await setSync('90');
+          await until(`${syncStatus}.includes(${JSON.stringify(w.syncSaved(90))})`, 10000);
+          assert.match(await evaluate(`${panel}.querySelector('[data-testid="st-sync"]').textContent`), /90%/);
+          await setSync('60');
+          await until(`${syncStatus}.includes(${JSON.stringify(w.syncWaits(90, 60))})`, 10000);
+          assert.equal(threshold, 90);
+          await setSync('100.5');
+          await until(`${syncStatus}.includes(${JSON.stringify(w.syncBad)})`, 10000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-settings-panel')), { violations: [], undecided: [] }, 'axe');
           // F-110-T09: a Bricks button stands next to the setting marked "this base" (never a "common" one) and restores the common value.
