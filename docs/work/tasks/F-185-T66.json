@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "A wait says the number it was decided on, and how old it is",
   "goal": "A wait says the number it was decided on, and how old it is",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A queue that waits for the Mac shows the load of its last look with its time; when that is older than two minutes it says so, so an old number is never read as the present one",
     "A start by hand (nerv queue N start) ends the note \"runs again\" of an earlier run as a start by itself does",
@@ -31,10 +31,15 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3385,
+      "note": "opened by NERV from coding/f-185-t66-0aa1fd64"
+    }
+  ],
   "areas": [
     "rules-enforced"
   ]

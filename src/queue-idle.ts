@@ -513,6 +513,14 @@ export function queueHealthHead(
   return other === null ? time.replace('{time}', when(h.since)) : date.replace('{day}', other);
 }
 
+/** F-185-T66: a wait for the Mac says the load of its last look and when it was; a look over two minutes old says so. */
+export function loadWait(language: 'en' | 'it', o: { load: number; cores: number }, at: string, old: boolean): string {
+  const [l, c] = [o.load.toFixed(1), o.cores];
+  return language === 'it'
+    ? `aspetta questa macchina: il carico era ${l} su ${c} core alle ${at}${old ? ' (più vecchio di 2 minuti)' : ''}`
+    : `waits for this machine: its load was ${l} on ${c} cores at ${at}${old ? ' (older than 2 minutes)' : ''}`;
+}
+
 /** B-441-T06: why a queue that starts nothing waits and what NERV does about it ("… · starts once …"); null while it works. */
 export const queueHealthWait = (h: QueueHealth): string | null =>
   h.state === 'working' || !h.wait ? null : [h.wait, ...(h.action ? [h.action] : [])].join(' · ');
