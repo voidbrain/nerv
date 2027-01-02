@@ -17,7 +17,7 @@ const WORDS = {
   en: {
     none: 'Choose at least one project.',
     alpha:
-      'It takes 1 step now, and the others of these projects as they become ready. Left out: 1 that wait, 1 over 3 h, to split first, 1 that need you.',
+      'It takes 1 step now, and the others of these projects as they become ready. Left out: waiting: 1, over 3 h (to split first): 1, for you: 1.',
     found: 'Nobody works on these now: Alpha, Beta.',
     only: /· only Alpha, Beta/,
     change: 'Change projects…',
@@ -26,7 +26,7 @@ const WORDS = {
   it: {
     none: 'Scegli almeno un progetto.',
     alpha:
-      'Prende 1 passo ora, e gli altri di questi progetti quando diventano pronti. Restano fuori: 1 che aspettano, 1 oltre le 3 h, da dividere prima, 1 che toccano a te.',
+      'Prende 1 passo ora, e gli altri di questi progetti quando diventano pronti. Restano fuori: in attesa: 1, oltre le 3 h (da dividere prima): 1, per te: 1.',
     found: 'Su questi non lavora nessuno ora: Alpha, Beta.',
     only: /· solo Alpha, Beta/,
     change: 'Cambia progetti…',
@@ -70,9 +70,10 @@ for (const language of /** @type {const} */ (['en', 'it']))
           step('alpha', 'F-001-T04', 4, { state: 'locked', dependsOn: ['alpha:F-001-T01'] }),
           step('beta', 'F-002-T01', 5),
           step('gamma', 'F-003-T01', 6),
+          step('delta', 'F-004-T01', 7, { status: 'implemented' }),
         ],
         edges: [],
-        repos: ['alpha', 'beta', 'gamma'].map((id) => ({
+        repos: ['alpha', 'beta', 'gamma', 'delta'].map((id) => ({
           id,
           emoji: null,
           label: id[0].toUpperCase() + id.slice(1),
@@ -180,6 +181,28 @@ for (const language of /** @type {const} */ (['en', 'it']))
             await until(`!document.querySelector('[data-testid="rv-projects-dialog"]')`, 5000);
             const changed = await savedAs((r) => r[0]?.projects?.length === 1);
             assert.deepEqual(changed, [{ ...added[0], projects: ['beta'] }]);
+
+            // A project the queue has with nothing to start now keeps its box, and a Save keeps it.
+            const settings = store.forecastSettings();
+            settings.save({ ...settings.get(), runs: [{ ...changed[0], projects: ['alpha', 'delta'] }] });
+            await page('Page.reload');
+            await until(`!${more} && !!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
+            await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
+            await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 10000);
+            await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
+            await until(`!!${more}`, 10000);
+            await evaluate(`${more}.click()`);
+            await until(`!!${item}`, 5000);
+            await evaluate(`${item}.click()`);
+            await until(
+              `!!document.querySelector('[data-testid="qp-projects"]') && ${box('Alpha')}?.checked && ${box('Delta')}.checked && !${box('Beta')}.checked`,
+              5000,
+            );
+            await evaluate(`${box('Beta')}.click()`);
+            await evaluate(`document.querySelector('[data-testid="rv-projects-save"] button').click()`);
+            await until(`!document.querySelector('[data-testid="rv-projects-dialog"]')`, 5000);
+            const kept = await savedAs((r) => r[0]?.projects?.length === 3);
+            assert.deepEqual(kept, [{ ...added[0], projects: ['alpha', 'beta', 'delta'] }]);
           }
           assert.deepEqual(errors, [], 'no page errors');
         });

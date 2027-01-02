@@ -44,6 +44,7 @@ import type { LiveIndexGapsView } from './workshop-gaps.ts';
 import type { LiveIndexGraphView } from './live-index.ts';
 import { lateLookReading } from './late-looks.ts';
 import { sideBranchReading } from './side-branches.ts';
+import { tooBigReading } from './queue-too-big.ts';
 import { strayReading } from './stray-documents.ts';
 import { whyFailed } from './why-failed.ts';
 
@@ -332,6 +333,11 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
         'late-looks': old
           ? { unread: old }
           : lateLookReading(graph, project, now(), sources.db ? queuedSteps(sources.db()) : new Set()),
+        'too-big': old
+          ? { unread: old }
+          : sources.db
+            ? tooBigReading(sources.db(), graph, project, now(), queuedSteps(sources.db()))
+            : { unread: 'The steps the jobs set aside cannot be read here.' },
         ...(looksAt(project).some((d) => d.id === 'service-behind')
           ? {
               'service-behind': old

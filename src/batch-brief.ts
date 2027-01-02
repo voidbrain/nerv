@@ -26,24 +26,24 @@ function brief(b: Batch, job: boolean): string {
     `${queueName(q)}, batch ${b.batch}: read this brief before step 1.`,
     '',
     job
-      ? "The batch's steps; your job is only the step it was started for, each other has its own job:"
+      ? "The batch's steps; your job is only the step it was started for, each other has its own:"
       : 'Steps, in this order, one after another; then the closing sweep and the report:',
     ...b.steps.map((s, i) => `${i + 1}. ${s.step}${s.brief ? ` (${s.brief})` : ''}`),
     '',
     `Repositories: ${repos.join(', ')}.`,
     job
-      ? 'NERV made your worktree and your branch, coding/<job>: <job> is the name of your worktree folder after "job-". HEAD is detached; commit, and NERV moves the branch to your last commit. Make no other branch or worktree, and name this branch in the record; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.'
+      ? 'NERV made your worktree and branch, coding/<job>: <job> is your folder name after "job-". HEAD is detached; commit, and NERV moves the branch to your last commit. Make no other branch or worktree; name this branch in the record; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.'
       : `In each: git fetch, then one branch for the batch (queue/q${q}-b${b.batch}) from origin/main in your own git worktree; never edit, switch or pull the primary checkout, and never touch a live service or its install folder.`,
     '',
     'Read first, in each repository: AGENTS.md, then docs/agents/session-start.md, docs/agents/pull-requests.md and the stack rules (docs/agents/<stack>.md) of what the step touches.',
     '',
     'Each step:',
     '- Read its task file (docs/work/tasks/<ID>.json) and its record first.',
-    `- Skip it with the reason (${job ? 'queue_progress: skipped, with the note' : `nerv queue ${q} skip STEP --note TEXT`}) when it asks the owner a question with no recorded answer, needs a real model run, the live service or another machine, a release publish, a scheduled job, a purchase or hardware, or a Bricks part that does not exist yet (record the Bricks need in the step's notes; never work around it locally). No reason: a reader's approval (it comes later); an open detail (take the smallest, say so).`,
-    '- A bug fix, and any step titled "Failing test first", makes two commits: first only the failing test (run it and see it fail), then the fix, in the same step; when main already has it, skip the step with that reason. Never test and source in one commit, and never edit that test to pass; NERV sends back a "Failing test first" job whose commits do not.',
+    `- Skip it with the reason (${job ? 'queue_progress: skipped, with the note' : `nerv queue ${q} skip STEP --note TEXT; with --too-big when no part of it fits one job`}) when it asks the owner a question with no recorded answer, needs a real model run, the live service or another machine, a release publish, a scheduled job, a purchase or hardware, or a Bricks part that does not exist yet (note the need in the step; no local workaround). No reason: a reader's approval (it comes later); an open detail (take the smallest, say so).`,
+    '- A bug fix, and any step titled "Failing test first", makes two commits: first only the failing test (run it and see it fail), then the fix, in the same step; when main has it, skip the step with that reason. Never test and source in one commit, and never edit that test to pass; NERV sends back a "Failing test first" job whose commits do not.',
     '- UI work follows docs/STYLE-GUIDE.md, Bricks first; the PR carries a screenshot beside any approved mock.',
     job
-      ? '- When its acceptance is met: status "implemented", 0 agent hours, a note under its record, not the step (npm run new -- note <RECORD> --text "…"; without that command, a dated line in the record), and commit. A part lands with its first use, else check:conventions refuses it. Unfinished: it stays "planned" with its remaining hours. Then report the step with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message.'
+      ? '- When its acceptance is met: status "implemented", 0 agent hours, a note under its record, not the step (npm run new -- note <RECORD> --text "…"; without that command, a dated line in the record), and commit. A part lands with its first use, else check:conventions refuses it. Unfinished: it stays "planned" with its remaining hours. Then report it with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message. Too big for one job: no commit, last line NERV-TOO-BIG WHY.'
       : `- Mark the step implemented in its record with the branch, commit and push, then write it back: nerv queue ${q} done STEP --pr N.`,
     // F-185-T39: the one sentence that lets NERV close the step by itself (src/sweep-pr.ts). F-185-T53: the exact mark
     // `looksIn` reads (src/queue-sweep.ts).
@@ -62,7 +62,7 @@ function brief(b: Batch, job: boolean): string {
       : []),
     '',
     'Checks before a PR: the touched tests and npm run check:fast; the full suite is CI’s.',
-    'Record IDs: after git fetch, take the next ID no remote branch already holds (git ls-tree -r --name-only origin/<branch> -- docs/work).',
+    'Record IDs: after git fetch, take the next ID no remote branch holds (git ls-tree -r --name-only origin/<branch> -- docs/work).',
     job
       ? 'NERV pushes, opens the PR and adds its number: never push, open, merge or land one.'
       : 'PRs: one per repository for the batch, against main, marked ready, its number named in every record it touches; never merge: PRs land through the landing queue.',

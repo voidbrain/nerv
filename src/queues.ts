@@ -114,6 +114,13 @@ export function skipMark(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNo
   ]);
 }
 
+/** F-185-T79: the agent hours (`agentHoursOf`) in such a mark; null when it has none. */
+export function markedHours(mark: string): number | null {
+  const at = JSON.parse(mark) as unknown[];
+  const hours = at[3] ?? at[7];
+  return typeof hours === 'number' ? hours : null;
+}
+
 /** B-445-T02: work already on main: a merged PR or a main commit of `repo`, by its name ("PR #7") and its words. */
 export interface ShippedWork {
   repo: string;

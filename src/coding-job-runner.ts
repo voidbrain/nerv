@@ -38,6 +38,7 @@ import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } fro
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
 import { NEEDS_ATTENTION, promptHash, type SessionLimitResumes } from './session-limit-resume.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { setAsideAsSaid, skippedStep } from './job-too-big.ts';
 import type { JobEnd } from './queue-grants.ts';
 import {
   parsePackageRequest,
@@ -845,7 +846,10 @@ export class CodingJobs {
           const signal = AbortSignal.timeout(this.deps.afterJobMs ?? AFTER_JOB_MS);
           const lacking = completed && stepId ? await this.testFirst(repo, stepId, res.branch, signal) : null;
           // Read before the job's row ends. B-467-T06: a step its job skipped, or one no queue started, is not judged.
-          const saidSkipped = queue !== undefined ? hide(this.skippedStep(queueRow)) : null;
+          // F-185-T79: with no commit only: a job that built a part leaves that to its PR.
+          if (queue !== undefined && completed && work?.commits === 0)
+            setAsideAsSaid(this.deps.db, queueRow, res.testResult.summary);
+          const saidSkipped = queue !== undefined ? hide(skippedStep(this.deps.db, queueRow)) : null;
           const judged = queue !== undefined && !saidSkipped;
           const skipped = lacking?.cause === 'fix-missing' ? saidSkipped : null;
           const refusal = skipped ? null : lacking;
@@ -1177,19 +1181,6 @@ export class CodingJobs {
     const line = `Coding job ${card.runId}: you refused ${card.name}@${card.version}. Nothing was installed and the request ended; the job does not restart (its branch keeps its work).`;
     // The run has ended, so the job is told on its own line (its notice), which the inbox also shows the owner.
     this.deps.notify(line, undefined, waiting?.tell('stopped', line));
-  }
-
-  /** B-551-T02: the skip note when this queue job skipped its step, else null. */
-  private skippedStep(jobId: string): { note: string | null } | null {
-    const has = (name: string) =>
-      !!this.deps.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
-    if (!has('queue_jobs') || !has('queue_steps')) return null;
-    const row = this.deps.db
-      .prepare(
-        "SELECT s.note FROM queue_jobs j JOIN queue_steps s ON s.queue = j.queue AND s.batch = j.batch AND s.step = j.step WHERE j.job_id = ? AND j.state = 'running' AND s.state = 'skipped'",
-      )
-      .get(jobId) as { note: string | null } | undefined;
-    return row ?? null;
   }
 
   /** B-476-T01, B-551-T01: why the job's branch is no 'Failing test first' step's work; null for any other step. */

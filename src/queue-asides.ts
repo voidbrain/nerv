@@ -6,12 +6,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { PUT_ASIDE, realSkip } from './queue-runs.ts';
 
-/** A step's progress; `aside`: NERV put the skipped step aside for a wait. */
+/** A step's progress; `aside`: NERV put the skipped step aside for a wait; `tooBig`: its job did, as too big (F-185-T79). */
 export interface StepProgress<State extends string> {
   state: State;
   pr?: number | null;
   note?: string | null;
   aside?: boolean;
+  tooBig?: boolean;
 }
 
 /** Makes the table; the notes from before the mark, which began with the words of PUT_ASIDE, are marked once. */

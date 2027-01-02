@@ -17,6 +17,7 @@ import {
 } from './queue-store.ts';
 import type { OpenPrCount } from './queues.ts';
 import { batchBrief, jobBrief } from './batch-brief.ts';
+import { tooBigMark } from './queue-too-big.ts';
 
 export interface QueueServerDeps {
   queue: number;
@@ -58,6 +59,11 @@ const TOOLS = [
         state: { type: 'string', enum: [...QUEUE_STEP_STATES] },
         pr: { type: 'integer', minimum: 1, maximum: MAX_PR },
         note: { type: 'string', maxLength: 500, description: 'One line; required when skipped.' },
+        tooBig: {
+          type: 'boolean',
+          description:
+            'With skipped, only when no part of the step fits one job: NERV has it split the same day. The note says where it can be cut. A line that needs another reader, a real model or the owner does not make the rest too big: build the rest.',
+        },
       },
       required: ['step', 'state'],
       additionalProperties: false,
@@ -84,7 +90,7 @@ const TOOLS = [
 ];
 const ARGUMENTS: Record<string, string[]> = {
   queue_batch: [],
-  queue_progress: ['step', 'state', 'pr', 'note'],
+  queue_progress: ['step', 'state', 'pr', 'note', 'tooBig'],
   queue_report: ['text', 'hours', 'contextOut'],
 };
 
@@ -94,15 +100,18 @@ function progressInput(args: Record<string, unknown>): {
   state: QueueStepState;
   pr: number | null;
   note: string | null;
+  tooBig: boolean;
 } {
-  const { step, state, pr, note } = args;
+  const { step, state, pr, note, tooBig = false } = args;
   if (typeof step !== 'string' || !step || step.length > 201)
     throw new Error('step is a step reference of this batch (repository:ID).');
   if (typeof state !== 'string') throw new Error('state is open, done or skipped.');
   if (pr !== undefined && (typeof pr !== 'number' || !Number.isInteger(pr) || pr < 1 || pr > MAX_PR))
     throw new Error(`pr is a whole number from 1 to ${MAX_PR}.`);
   if (note !== undefined && typeof note !== 'string') throw new Error('note is text.');
-  return { step, state: state as QueueStepState, pr: (pr as number | undefined) ?? null, note: note ?? null };
+  if (typeof tooBig !== 'boolean') throw new Error('tooBig is true or false.');
+  tooBigMark(step, state, note ?? null, tooBig, 'tooBig: true');
+  return { step, state: state as QueueStepState, pr: (pr as number | undefined) ?? null, note: note ?? null, tooBig };
 }
 
 /** F-185-T17: a queue_report's hours done and context, both or neither; the store checks their values. */

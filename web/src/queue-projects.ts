@@ -64,6 +64,8 @@ export class QueueProjects {
   protected readonly t = this.language.t;
   protected readonly mode = signal<'all' | 'some' | 'free'>('all');
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
+  /** The queue's projects as saved: each has its box, also with nothing to start now. */
+  private readonly saved = signal<readonly string[]>([]);
   protected readonly options = computed<SelectOption[]>(() => [
     { value: 'all', label: this.t().qpAll },
     { value: 'some', label: this.t().qpSome },
@@ -76,7 +78,7 @@ export class QueueProjects {
     () =>
       this.store.measured() !== null && (this.mode() !== 'free' || (this.store.jobsRead() && this.store.batchesRead())),
   );
-  protected readonly takes = computed(() => projectTakes(this.nodes(), new Date()));
+  protected readonly takes = computed(() => projectTakes(this.nodes(), new Date(), this.saved()));
   private readonly free = computed(() =>
     freeProjects(
       this.nodes(),
@@ -141,6 +143,7 @@ export class QueueProjects {
   show(projects: readonly string[] | undefined): void {
     this.mode.set(projects ? 'some' : 'all');
     this.picked.set(new Set(projects));
+    this.saved.set(projects ?? []);
   }
 
   /** The projects chosen; none chosen yet is an empty list, which the save refuses; undefined: every project. */

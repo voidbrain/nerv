@@ -81,6 +81,7 @@ import { runtimeBom } from './bom.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { formatQueuedMessage } from './request-queue.ts';
+import { tooBigMark } from './queue-too-big.ts';
 import { requestLanguage } from './misato.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readPrices } from './model-usage.ts';
@@ -290,7 +291,7 @@ export async function tryRunCliCommand(
   } else if (command === 'queue') {
     // F-185-T01: agents read their batch and write progress back, instead of editing a queue file.
     const usage =
-      'Usage: queue N [--json] | queue N freeze STEP… [--note TEXT] [--brief STEP=TEXT]… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
+      'Usage: queue N [--json] | queue N freeze STEP… [--note TEXT] [--brief STEP=TEXT]… | queue N done|skip|open STEP [--pr N] [--note TEXT] [--too-big]' +
       ' | queue N start STEP --runner R | queue N end' +
       ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- [--hours H [--context-out]] | queue N report --template' +
       ' | queue N sweep [--json] | queue N next | queue N brief';
@@ -310,9 +311,11 @@ export async function tryRunCliCommand(
     const runner = flag('runner');
     // F-185-T17: the report's hours done and whether the agent's context ran out, for the batch budget.
     const hours = flag('hours');
-    const contextOut = rest.includes('--context-out');
-    if (contextOut) rest.splice(rest.indexOf('--context-out'), 1);
-    if ((hours !== null || contextOut) && rest[1] !== 'report') throw new Error(usage);
+    const on = (name: string) => rest.includes('--' + name) && !!rest.splice(rest.indexOf('--' + name), 1);
+    const contextOut = on('context-out');
+    const tooBig = on('too-big');
+    if (((hours !== null || contextOut) && rest[1] !== 'report') || (tooBig && rest[1] !== 'skip'))
+      throw new Error(usage);
     if (contextOut && hours === null) throw new Error('--context-out goes with --hours H.');
     if (hours !== null && !/^\d+(\.\d+)?$/.test(hours)) throw new Error('--hours is a number of hours, as 3.5.');
     // F-185-T07: a freeze's brief per step, --brief STEP=TEXT, as often as there are steps to brief.
@@ -322,8 +325,7 @@ export async function tryRunCliCommand(
       if (at < 1) throw new Error('--brief is STEP=TEXT.');
       briefs[b.slice(0, at)] = b.slice(at + 1);
     }
-    const template = rest.includes('--template');
-    if (template) rest.splice(rest.indexOf('--template'), 1);
+    const template = on('template');
     const [n, sub, ...steps] = rest;
     if (!n) throw new Error(usage);
     const queue = parseQueueArg(n);
@@ -392,13 +394,11 @@ export async function tryRunCliCommand(
       } else if (runner !== null) throw new Error(usage);
       else if (Object.keys(briefs).length && sub !== 'freeze') throw new Error(usage);
       else if (sub === 'freeze') q.freeze(queue, steps, new Date(), { note, briefs });
-      else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1)
-        q.progress(queue, steps[0]!, {
-          state: sub === 'skip' ? 'skipped' : sub,
-          pr: pr === null ? null : Number(pr),
-          note,
-        });
-      else if (sub === 'sweep' && steps.length === 1 && ['done', 'skip', 'open'].includes(steps[0]!) && pr === null)
+      else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1) {
+        const state = sub === 'skip' ? 'skipped' : sub;
+        const big = tooBigMark(steps[0]!, state, note, tooBig, '--too-big');
+        q.progress(queue, steps[0]!, { state, pr: pr === null ? null : Number(pr), note, tooBig: big });
+      } else if (sub === 'sweep' && steps.length === 1 && ['done', 'skip', 'open'].includes(steps[0]!) && pr === null)
         q.sweep(queue, steps[0] === 'skip' ? 'skipped' : (steps[0] as 'done' | 'open'), note);
       else if (sub === 'report' && !steps.length && file !== null && pr === null && note === null) {
         q.report(
