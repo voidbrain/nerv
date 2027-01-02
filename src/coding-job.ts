@@ -5,6 +5,8 @@ import type { AgentUsage } from './coding-usage.ts';
 import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
 import { prCreateRefused } from './pr-limit.ts';
 import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
+import type { JobPreparation } from './agy-packages.ts';
+import { CodingAgentError, withMessage, type KnownCause } from './coding-agent-error.ts';
 import { killChild } from './kill-child.ts';
 import { keepJobTools } from './job-tools.ts';
 import { committedFile, stepTask, withStepProcedures } from './step-procedures.ts';
@@ -81,6 +83,8 @@ export {
   jobWorktreeGitEnvAsync,
 } from './coding-job-git-env.ts';
 
+export { CodingAgentError };
+
 export interface AllowedCodingRepo {
   id: string;
   localPath: string;
@@ -133,32 +137,12 @@ export type CodingJobAgentRunner = ((
   refusal?: () => string | undefined;
   /** F-268-T05: that refusal is the day's API credit. */
   outOfDayCredit?: () => boolean;
+  /** B-493-T07: what NERV does in the worktree before the agent starts; a failure ends the job without it. */
+  prepare?: (job: JobPreparation) => Promise<void>;
 };
 
 /** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
 export const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
-
-/** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
-export class CodingAgentError extends Error {
-  readonly spend: CodingJobResult['spend'];
-  /** B-493-T06: what the agent of a finished run answered: kept apart, since NERV reads the cause from the message. */
-  readonly answer: string | undefined;
-  /** B-591-T02: the spend was read before a stop and may be incomplete. */
-  readonly incomplete: boolean;
-  constructor(message: string, spend: CodingJobResult['spend'], answer?: string, incomplete = false) {
-    super(message);
-    this.spend = spend;
-    this.answer = answer;
-    this.incomplete = incomplete;
-  }
-}
-
-/** `error` with another message, keeping what the agent spent and answered. */
-function withMessage(error: unknown, message: string): Error {
-  return error instanceof CodingAgentError
-    ? new CodingAgentError(message, error.spend, error.answer, error.incomplete)
-    : new Error(message);
-}
 
 export interface CodingJobResult {
   status: 'completed' | 'cancelled' | 'failed' | 'not_started';
@@ -190,6 +174,8 @@ export interface CodingJobResult {
   dayCredit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
+  /** B-493-T07: why it failed, where NERV itself knows it; never read from words. */
+  knownCause?: KnownCause;
   /** F-216-T10: what NERV did with the work a failed run left; the end of `testResult.summary`, as a text of its own. */
   leftover?: string;
 }
@@ -1880,11 +1866,12 @@ export async function runCodingJobInWorktree(
     try {
       // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
       if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
+      await runner.prepare?.({ repoPath, worktreePath, start, signal: controller.signal });
       task = await stepTask(repoPath, start, request.stepId);
       prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, task);
     } catch (e) {
       const note = closedJobRun(worktreePath); // no agent ran: nothing to adopt
-      throw note ? new Error(`${e instanceof Error ? e.message : String(e)} ${note}`) : e;
+      throw note ? withMessage(e, `${e instanceof Error ? e.message : String(e)} ${note}`) : e;
     }
     startAgentsMd.set(resolve(worktreePath), agentsMd);
     const toolsDone = keepJobTools(worktreePath, task);
@@ -2002,6 +1989,7 @@ export async function runCodingJobInWorktree(
       ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
+      ...(err instanceof CodingAgentError && err.knownCause ? { knownCause: err.knownCause } : {}),
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);

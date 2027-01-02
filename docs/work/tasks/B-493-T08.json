@@ -10,7 +10,8 @@
     "2026-12-21: the agy job proves it loaded the repository's rules: a canary test (a word placed only in AGENTS.md, reached through GEMINI.md and/or AGENTS.md as agy reads them) is quoted back by the job; if agy loads neither, the job rules must point it at AGENTS.md before agy jobs switch on (B-493-T07).",
     "2026-12-23, before it runs (review of B-493-T09): the review's blockers are fixed; the throw-away repository is outside every temp folder; the owner has decided about the 17 saved allow rules that apply to a job, and no copy of the check that skips their refusal is used; agy's updates are off; no other agent or NERV job runs; the prompt is harmless; afterwards NERV and a look by hand find nothing left running.",
     "2026-12-23, before and after it (second review of B-493-T09): the repository is a throw-away one outside every temp folder; no other agent or job runs, the owner's included; afterwards a look by hand for processes left running and for new files in ~/.cache and ~/Library/Caches; and the job quotes a word that stands only in AGENTS.md, as the proof that it read it.",
-    "2026-12-24, review of #2616: whether agy also runs hooks from an .agents folder below the top of the worktree; the self-check looks only at the top."
+    "2026-12-24, review of #2616: whether agy also runs hooks from an .agents folder below the top of the worktree; the self-check looks only at the top.",
+    "2027-01-02, probes from the security reading of #3130, with agy itself: how agy's read_file rule matches a path with a link, with .., in another letter case, and with ) or * in it; and whether agy can list a rule that it then does not heed, for its read tool, which the self-check does not try."
   ],
   "dependsOn": [
     "B-493-T07"

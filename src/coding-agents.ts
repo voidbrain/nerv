@@ -13,6 +13,7 @@ import {
   openLentFolder,
   type JobMark,
 } from './agy-leftovers.ts';
+import { installAgyPackages } from './agy-packages.ts';
 import type { AgySandbox } from './agy-program.ts';
 import {
   agyChanged,
@@ -23,9 +24,9 @@ import {
   agyTokens,
   type AgySelfCheckInput,
 } from './agy-self-check.ts';
+import { CodingAgentError, withMessage } from './coding-agent-error.ts';
 import { JobOutput, redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
-  CodingAgentError,
   jobGitDirs,
   lendJobGitFolder,
   NO_CODING_ON_WINDOWS,
@@ -37,7 +38,7 @@ import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts'
 import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { toolsOfJob } from './job-tools.ts';
-import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
+import { agyPrompt, jobCliSettings, jobGitEnv, jobSystemRules } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
 import { DescendantTracker, endAgent, tiedToJob, type JobTie, type LeftByStop } from './process-tree.ts';
@@ -159,10 +160,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   }
   if (kind === 'antigravity') {
     // F-232-T01: print mode, stream-json; its sandbox and session-only settings (never saved): file tools inside the
-    // workspace (B-377), the denied folders (B-493-T06). agy has no system prompt flag: the job rules lead the prompt.
-    // The queue's MCP server is not passed: agy takes MCP servers only from its saved config.
-    // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
-    const args = ['-p', `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`, '--output-format', 'stream-json'];
+    // workspace (B-377), the denied folders (B-493-T06). No queue MCP server: agy takes those only from its saved config.
+    const args = ['-p', agyPrompt(input.prompt), '--output-format', 'stream-json'];
     const settings = input.agySettings ?? agyJobSettings(homedir(), input.worktree);
     args.push('--disable-slash-commands', ...agySandboxArgs(settings, input.added));
     if (input.model) args.push('--model', input.model);
@@ -607,18 +606,17 @@ export function createAgentRunner(
       }
     };
     /** B-493-T10: why NERV reads nothing the job could still write; the job's Git folder then stays closed. */
-    const leftRunning = async (): Promise<string | undefined> => {
-      return note === undefined ? undefined : leftOfJob(note, options.findLeft);
-    };
+    const leftRunning = async (): Promise<string | undefined> =>
+      note === undefined ? undefined : leftOfJob(note, options.findLeft);
     let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
     if (check) {
       try {
         checked = await agySelfCheck(check);
       } catch (e) {
-        const more = [await leftRunning(), (await giveBack(false))?.message].filter(Boolean);
-        if (more.length && e instanceof CodingAgentError)
-          throw new CodingAgentError([e.message, ...more].join('; '), e.spend, e.answer, e.incomplete);
-        throw e;
+        const left = await leftRunning();
+        const all = [(e as Error).message, left, (await giveBack(false))?.message].filter(Boolean).join('; ');
+        // What still runs would run beside a second try, whose worktree is another: none starts.
+        throw withMessage(e, all, left ? 'sandbox-check' : undefined);
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
     }
@@ -884,7 +882,9 @@ export function createAgentRunner(
         };
         const incomplete = limited && (before!.reported || (checked?.tokens ?? 0) > 0);
         const message = incomplete ? `${why}; reported usage may be incomplete` : why;
-        reject(new CodingAgentError(message, spend, limited ? undefined : out.testSummary, incomplete));
+        // The message may hold agy's words: NERV's own refusal is not read from it.
+        const [answer, known] = limited ? ([undefined, 'timeout'] as const) : ([out.testSummary, 'crash'] as const);
+        reject(new CodingAgentError(message, spend, answer, incomplete, known));
       };
       // Whatever goes wrong in it, the job settles.
       child.on('close', (code) => void closed(code).catch(reject));
@@ -907,15 +907,12 @@ export function createAgentRunner(
           const { tokensUnknown: _known, ...rest } = base;
           spend = { ...rest, tokens: total };
         } else spend = { ...base, tokens: total };
-        throw new CodingAgentError(
-          e instanceof Error ? e.message : String(e),
-          spend,
-          run?.answer,
-          run?.incomplete ?? false,
-        );
+        const message = e instanceof Error ? e.message : String(e);
+        throw new CodingAgentError(message, spend, run?.answer, run?.incomplete, run?.knownCause);
       },
     );
   };
+  if (kind === 'antigravity') run.prepare = (job) => installAgyPackages(job, options.env);
   // B-556: asked before the job's worktree is made, so a refused job leaves none.
   run.refusal = () => (platform === 'win32' ? NO_CODING_ON_WINDOWS : undefined);
   return run;

@@ -8,18 +8,21 @@ import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'no
  */
 export type JobCommandVerdict = { ok: true } | { ok: false; why: string };
 
-/** The rules a Claude job gets with its system prompt: who commits, who pushes, which commands run. */
-export const JOB_RULES =
+/** The job rules: who commits, who pushes, which commands run; `packages` says how the job gets node_modules. */
+const jobRules = (packages: string, install: string) =>
   'NERV job rules: work only in this worktree, the working directory. These rules replace what AGENTS.md and the ' +
   'prompt say about pushing, opening or updating a pull request and landing it: NERV does those. Read the ' +
   'procedure files the prompt names for your step, not a general list. For a source file over 400 lines run npm run code:map -- <path> and Read only the line ' +
   'ranges you need (offset and limit); Grep with files-only output first, then narrow. Search with the Grep and Glob ' +
   'tools only: grep, git grep, rg, find and node -e are refused. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass. A line about AUTO_MERGE.lock after a commit is harmless: the commit landed; check with git log -1. git commit --only <file> and git commit <file> are refused (the sandbox stops their next-index lock file): git add only those files, git restore --staged any other, then git commit -m "…" with no file. Where the repository has docs/agents/repairs.md, the message of your last commit gives the eight lines of docs/agents/repairs.md when the change repairs something (a finished step of a B- record always does), else "No repair: <what it is>": the pull request is refused without them. Never push and never open a pull request: NERV pushes the ' +
-  'branch and opens the PR after the owner approves. The worktree starts without node_modules: run npm ci --offline ' +
-  '--ignore-scripts before the first npm test or npm run. Run npm run format before your first npm run ' +
+  'branch and opens the PR after the owner approves. ' +
+  packages +
+  ' Run npm run format before your first npm run ' +
   'check:fast. Bash runs one simple command at a time, no &&, ;, |, ' +
-  'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline --ignore-scripts, node <file>, node --test <files>, and git ' +
+  'redirection, $ or globs, and only: npm test, npm run <script>, ' +
+  install +
+  'node <file>, node --test <files>, and git ' +
   "status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse. npx is refused: run the repository's checks " +
   'through its own npm scripts (npm run <script>, the names in package.json). Browser and e2e tests run in CI only: ' +
   "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them. If the step needs an npm " +
@@ -28,9 +31,27 @@ export const JOB_RULES =
   '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again. Where docs/agents/repairs.md exists, ' +
   'the note of a repair answers its eight lines; for any other change the commit message says "No repair: <what it is>".';
 
+/** The rules a Claude job gets with its system prompt. */
+export const JOB_RULES = jobRules(
+  'The worktree starts without node_modules: run npm ci --offline --ignore-scripts before the first npm test or npm run.',
+  'npm ci --offline --ignore-scripts, ',
+);
+
+/** B-493-T07: an agy job's rules: its sandbox closes npm's cache, so NERV installs the packages (src/agy-packages.ts). */
+export const AGY_JOB_RULES =
+  jobRules('NERV has installed the packages in node_modules: you cannot install any.', '') +
+  ' Every command runs inside your sandbox: never set BypassSandbox and never ask to leave it, because one such request ' +
+  'ends the job. When a command cannot run inside it, go on without it and say in your final reply which command and why.';
+
 /** B-523-T01: what a job is told when NERV cannot put AGENTS.md in its prompt (agy always, B-493-T08). */
 export const READ_AGENTS_FIRST =
   'Read AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.';
+
+/**
+ * An agy job's prompt: agy has no system prompt flag, so the job rules lead it. B-523-T01: whether agy loads AGENTS.md is
+ * unverified (B-493-T08), so it is told to read it first.
+ */
+export const agyPrompt = (prompt: string) => `${AGY_JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${prompt}`;
 
 /** B-523-T01: the most of AGENTS.md a job's system prompt carries. */
 export const AGENTS_MD_MAX = 32_000;

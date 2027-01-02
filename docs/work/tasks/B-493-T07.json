@@ -15,7 +15,12 @@
     "2026-12-23: 17 saved allow rules on the owner's Mac apply to a job, those agy shares with the Antigravity app. The 41 in agy's own settings do not: a job's empty allow list replaces them (docs/decisions/coding-jobs.md). The owner decision above is about the 17.",
     "2026-12-23, conditions from the review of B-493-T09, each settled with a test or a recorded probe: a temp folder per job, with /private/tmp and the user temp folder closed to it, also because NERV itself works there (src/package-install.ts, src/coding-job.ts); Keychain, Apple events, open and launchctl from a job's command; whether agy's own process runs git in the worktree or reads its settings again during a job; who reads the conversation folders (brain); packages without ~/.npm.",
     "2026-12-23: an agy that finds no sign-in opens a browser page and asks for a code (seen with an empty home folder). A job's agy, its self-check included, must stop with a named setup error instead and open nothing: a test first, then shown once. (Moved here from B-493-T08 on 2026-12-24; built in B-493-T15.)",
-    "2026-12-24, from the security review of #2379: the conditions above are steps of their own now, each to be closed first: B-493-T15 (one agy found, compared and started; no sign-in, no browser), T16 (pushes that change the folders agy runs hooks from), T17 (read again after the job), T18 (a temp folder per job), T19 (probes: Keychain, Apple events, open, launchctl, sockets, localhost), T20 (Git that agy itself may run), T21 (conversation folders, packages)."
+    "2026-12-24, from the security review of #2379: the conditions above are steps of their own now, each to be closed first: B-493-T15 (one agy found, compared and started; no sign-in, no browser), T16 (pushes that change the folders agy runs hooks from), T17 (read again after the job), T18 (a temp folder per job), T19 (probes: Keychain, Apple events, open, launchctl, sockets, localhost), T20 (Git that agy itself may run), T21 (conversation folders, packages).",
+    "2026-12-30: found finished on a local branch of 2026-12-23 that was never pushed, compared with main and brought onto it: NERV installs an agy job's packages before agy runs (src/agy-packages.ts), an agy job has job rules of its own, and a queue names a refused self-check and stops at once. The rest of that branch is on main in another form (B-493-T10, T11, T13 to T17, T20), except the temp folder per job (B-493-T18). agy jobs stay off. Needs a security reading by someone who did not build it",
+    "2027-01-02, owner decision: the saved \"always allow\" rules that agy shares with the Antigravity app are removed. Done on the owner's Mac; agy's /permissions shows none shared. This settles the point of 2026-12-22 and 2026-12-23 about the 17 rules. A new one can come whenever \"always allow\" is pressed: the self-check then refuses every agy job, the job's page names the rule, and the queue says to remove it in agy with /permissions. So no tool of NERV's moves rules",
+    "2027-01-02, after the security reading of #3130: the cause of a refused self-check is carried from the check to the job's end as a field and never read from text, and the owner's message is a fixed sentence (test/b493-agy-refusal.test.ts, test/queue-health.test.ts). Left in this step: switching agy jobs on, once the steps it depends on are closed",
+    "2027-01-02, second security reading of #3130: only what the check saw and judged wrong is a refusal. A check that agy did not answer is tried once more and then named (cause check-unfinished), a signed-out agy says signed out from its own answer to NERV, and packages that cannot be installed have a cause of their own; the job runs in none of these. Every text that comes from agy is cut and cleaned. Older and not changed here: other causes of a failed run (a 401, a quota) are still read from its text in src/queue-health.ts, for every agent; a typed cause for them too is open",
+    "2027-01-02, after the approval at 21b785532: what the canary did and printed is judged also when agy then failed; an unfinished check that left something running starts no second try; what NERV itself could not write or start has a cause and words of its own (check-not-made); a refusal of NERV's after the job is not read from agy's words; none of the causes of a job that never started counts against a repair (src/keeper-tries.ts)"
   ],
   "dependsOn": [
     "B-493-T05",
@@ -65,6 +70,10 @@
     {
       "pr": 2383,
       "note": "now waits on B-493-T10 and B-493-T11"
+    },
+    {
+      "pr": 3130,
+      "note": "packages and the queue's cause; the shared rules settled"
     }
   ],
   "areas": [

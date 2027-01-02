@@ -528,6 +528,10 @@ const STUCK_CAUSE: Record<RunFailure['cause'], QueueCause> = {
   timeout: 'run-stopped',
   'test-first': 'run-stopped',
   'fix-missing': 'run-stopped',
+  'sandbox-check': 'run-stopped',
+  'check-unfinished': 'run-stopped',
+  'check-not-made': 'run-stopped',
+  'install-failed': 'run-stopped',
   'use-limit': 'run-stopped',
   'day-credit': 'credit',
   'git-settings': 'git-settings',
@@ -2284,7 +2288,7 @@ export class QueueSupervisor {
     let cause = jobCause(job);
     let resetAt = job.resetAt;
     // B-492-T01: what agy prints at its quota is not known, so a crash with its window used up is the quota.
-    const agyCrash = job.runner === 'antigravity' && cause === 'crash';
+    const agyCrash = job.runner === 'antigravity' && (cause === 'crash' || cause === 'check-unfinished');
     if (!resetAt && (cause === 'quota' || cause === 'rate-limit' || agyCrash)) {
       const provider = allowanceProvider(job.runner, job.model);
       resetAt = quotaResetAt(provider, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));

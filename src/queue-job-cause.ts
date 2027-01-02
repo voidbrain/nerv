@@ -27,7 +27,7 @@ export function agyReadingDue(
   allowances: readonly AllowanceSnapshot[],
 ): { until: string; unknown: boolean } | null {
   if (job.runner !== 'antigravity' || !job.ended || job.resetAt) return null;
-  if (!['crash', 'quota', 'rate-limit'].includes(jobCause(job))) return null;
+  if (!['crash', 'check-unfinished', 'quota', 'rate-limit'].includes(jobCause(job))) return null;
   const provider = allowanceProvider(job.runner, job.model);
   const reading = allowances.find((s) => s.provider === provider);
   if (!reading) return null;

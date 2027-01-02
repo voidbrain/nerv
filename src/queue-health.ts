@@ -18,6 +18,12 @@ export type RunFailureCause =
   | 'timeout'
   | 'test-first'
   | 'fix-missing'
+  /** B-493-T07: NERV's check of agy's sandbox refused the job, as the job's end says; never read from a failure's words. */
+  | 'sandbox-check'
+  /** B-493-T07: that check could not be done, or the job's packages not installed: also only as the job's end says. */
+  | 'check-unfinished'
+  | 'check-not-made'
+  | 'install-failed'
   | 'use-limit'
   | 'day-credit'
   /** B-614: a job stopped at its usage limit could not go on after the reset. */
@@ -49,7 +55,7 @@ export type FailureAction =
 /** The lines of a failed run's log kept on a Stuck queue. */
 const LOG_TAIL_LINES = 10;
 
-const SIGN_IN: Record<string, string> = { claude: 'claude /login', codex: 'codex login' };
+const SIGN_IN: Record<string, string> = { claude: 'claude /login', codex: 'codex login', antigravity: 'agy' };
 
 const KINDS: readonly { cause: RunFailureCause; test: Pick<RegExp, 'test'> }[] = [
   { cause: 'runner-missing', test: /is not installed or not on PATH|ENOENT/i },
@@ -166,6 +172,51 @@ function texts(
           fix: 'Rifai il passo su un nuovo branch: il test che fallisce, poi la correzione (un passo che è solo un test indica solo file di test nelle sue resources); poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
+    case 'sandbox-check':
+      // Only NERV's own words: what the check found is on the job's page.
+      return {
+        en: {
+          reason: `${runner} did not start: NERV's check of its sandbox refused the job.`,
+          fix: 'The job’s page says why. If it names a saved “always allow” rule, remove the rule in agy with /permissions. Then press Pause, then Resume, on the queue in the River.',
+        },
+        it: {
+          reason: `${runner} non è partito: il controllo di NERV sulla sua sandbox ha rifiutato il lavoro.`,
+          fix: 'La pagina del lavoro dice perché. Se nomina una regola salvata “consenti sempre”, togli la regola in agy con /permissions. Poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
+        },
+      };
+    case 'check-unfinished':
+      return {
+        en: {
+          reason: `NERV could not finish its check of ${runner} before the job: it did not answer, or it updated itself.`,
+          fix: `The job’s page says what it answered. Check that ${runner} works in Terminal, then press Pause, then Resume, on the queue in the River.`,
+        },
+        it: {
+          reason: `NERV non ha potuto finire il controllo di ${runner} prima del lavoro: non ha risposto, o si è aggiornato.`,
+          fix: `La pagina del lavoro dice che cosa ha risposto. Controlla che ${runner} funzioni nel Terminale, poi premi Metti in pausa e poi Riprendi sulla coda nel River.`,
+        },
+      };
+    case 'check-not-made':
+      return {
+        en: {
+          reason: `NERV could not finish its check of ${runner} before the job: NERV itself could not write, start or read what the check needs.`,
+          fix: 'The job’s page says what. Settle that, then press Pause, then Resume, on the queue in the River.',
+        },
+        it: {
+          reason: `NERV non ha potuto finire il controllo di ${runner} prima del lavoro: NERV stesso non ha potuto scrivere, avviare o leggere ciò che serve al controllo.`,
+          fix: 'La pagina del lavoro dice che cosa. Risolvi, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
+        },
+      };
+    case 'install-failed':
+      return {
+        en: {
+          reason: `NERV could not install the job's packages, so ${runner} did not start.`,
+          fix: 'The job’s page says why. Settle that, or give the queue another agent, then press Pause, then Resume, on the queue in the River.',
+        },
+        it: {
+          reason: `NERV non ha potuto installare i pacchetti del lavoro, quindi ${runner} non è partito.`,
+          fix: 'La pagina del lavoro dice perché. Risolvi, o dai alla coda un altro agente, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
+        },
+      };
     case 'use-limit':
       return {
         en: {
@@ -251,8 +302,15 @@ export function afterRunFailure(
     case 'runner-missing':
     case 'signed-out':
     case 'bad-config':
+    case 'sandbox-check':
+    case 'install-failed':
     case 'not-resumed':
       return { do: 'stuck', stepBack: true, notify: true, logTail: null };
+    case 'check-unfinished':
+    case 'check-not-made':
+      return attempt < 2
+        ? { do: 'retry', freshSession: true }
+        : { do: 'stuck', stepBack: true, notify: true, logTail: null };
     case 'quota':
     case 'rate-limit':
       return failure.resetAt !== null && Date.parse(failure.resetAt) > now

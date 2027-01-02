@@ -51,6 +51,43 @@ test('a bad configuration is bad-config', () => {
   assert.equal(classifyRunFailure('claude', 'setup: claude could not start: EACCES').cause, 'bad-config');
 });
 
+test('B-493-T07: a refused agy sandbox self-check stops the queue until the owner acts, in words of NERV only', () => {
+  // The words of a failure, which may be the agent's, never say it.
+  for (const runner of ['claude', 'codex', 'antigravity'])
+    assert.equal(
+      classifyRunFailure(
+        runner,
+        "setup: agy's sandbox self-check failed, so the job did not run: agy has saved rules that also apply to a job: " +
+          'command(gh). Move them with: node invented-command.mjs',
+      ).cause,
+      'crash',
+    );
+  const words = describeFailure('sandbox-check', 'antigravity', null);
+  assert.match(words.en.reason, /check of its sandbox/);
+  assert.match(words.en.fix, /\/permissions.*Pause, then Resume/);
+  assert.match(words.it.fix, /\/permissions.*Metti in pausa e poi Riprendi/);
+  assert.deepEqual(afterRunFailure({ cause: 'sandbox-check', resetAt: null }, 1, '', NOW), {
+    do: 'stuck',
+    stepBack: true,
+    notify: true,
+    logTail: null,
+  });
+});
+
+test('B-493-T07: a check agy did not answer is tried once more, then named; packages NERV cannot install stop at once', () => {
+  const after = (cause: 'check-unfinished' | 'install-failed', attempt: number) =>
+    afterRunFailure({ cause, resetAt: null }, attempt, 'invented log', NOW);
+  const stuck = { do: 'stuck', stepBack: true, notify: true, logTail: null };
+  assert.equal(after('check-unfinished', 1).do, 'retry');
+  assert.deepEqual(after('check-unfinished', 2), stuck);
+  assert.deepEqual(after('install-failed', 1), stuck);
+  const unfinished = describeFailure('check-unfinished', 'antigravity', null);
+  assert.match(unfinished.en.reason, /could not finish its check/);
+  assert.match(unfinished.it.reason, /non ha potuto finire il controllo/);
+  assert.match(describeFailure('install-failed', 'antigravity', null).en.reason, /packages/);
+  assert.match(describeFailure('signed-out', 'antigravity', null).en.fix, /Run “agy” in Terminal/);
+});
+
 test('a usage limit with its reset is quota and keeps the reset time', () => {
   const at = NOW + 3_600_000;
   const f = classifyRunFailure('claude', 'Claude AI usage limit reached', at);
