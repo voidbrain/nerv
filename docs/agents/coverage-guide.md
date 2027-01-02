@@ -1,12 +1,16 @@
 # Code coverage
 
-How this project reads and maintains its coverage page, and the optional browser and combined figures. Moved from AGENTS.md in 3.3.0, unchanged in substance; AGENTS keeps the trigger. The policy on what coverage proves and on optional enforcement is in [maintenance guidance](maintenance.md), "Incremental quality policy".
+How this project reads and maintains its coverage page, and the optional browser and combined figures. AGENTS.md names when to read it. The policy on what coverage proves and on optional enforcement is in [maintenance guidance](maintenance.md), "Incremental quality policy".
 
 `docs/agents/coverage.md` shows, per folder, how much of the code the unit tests run (lines, statements, branches, functions) and the files no test runs; `npm run coverage` (or the stack's coverage run, then `node tools/coverage-table.mjs --write`) refreshes it and its baseline. CI prints the current table and warns when a folder drops more than `coverage.drop` points; projects opting into `coverage.enforce` fail the check against the main-branch baseline instead. Coverage says what ran, not that the behaviour is checked: a table to find untested parts, never a number to hit. The committed page and baseline change only in a PR that changes coverage on purpose (code removed, tests added for it) and in audits, never as a side effect of other work: CI prints the live table on every PR anyway, and parallel PRs that each rewrite the page conflict.
 
 ## No fixed waits in a test
 
 A test never waits a fixed time (`waitForTimeout(500)`, `await sleep(100)`): on a busy machine it is too short, and the test fails without a fault. Wait for what the test needs, with a limit: an expectation that repeats, an event, a loop that looks and pauses; where time itself is tested, use the runner's fake timers. `check:rules` refuses a new one in JavaScript and TypeScript; those that stand are counted per file in `docs/instruction-counts.json` and only become fewer: after you remove one, `node tools/check-instructions.mjs --write` lowers its number.
+
+## A tool or route refuses a field it does not know
+
+A misspelt field (`titel` for `title`) is never taken in silence: a tool, a command line or a route that reads named fields refuses any it does not list, and says which (`refuseUnknownFields(input, known, where)` in `tools/unknown-fields.mjs`). Its test points the shared `assertRefusesUnknownFields(run, { known, valid })` at the tool's own list: it runs `valid`, then `valid` plus a misspelling of each known field, and fails when one is taken, or refused without its name. A route may answer with a status of 400 or more, a command line with its exit code. A field the tool reads but the list leaves out is a gap in the list, so the tool and its test read the same one.
 
 ## Browser and combined coverage (optional)
 

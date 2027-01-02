@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-667",
+  "kind": "bug",
+  "title": "A queue waits for a step that a removed queue let go",
+  "priority": "P1",
+  "opened": "2027-01-01",
+  "reviewed": "2027-01-01"
+}

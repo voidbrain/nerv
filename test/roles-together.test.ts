@@ -96,6 +96,7 @@ const updater = (db: DatabaseSync, asked: string[]) => {
     units: async () => [unit],
     now: async () => ({ steps: {}, moving: 0, idle: 0 }),
     look: async () => [],
+    lacking: async () => ({ every: null, works: false }),
     policy: () => defaultAutoUpdatePolicy(),
     timeZone: () => 'UTC',
     notify: () => undefined,

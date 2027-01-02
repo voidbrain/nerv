@@ -11,6 +11,8 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CODE } from './instruction-code.mjs';
+import { DESIGN } from './design-folders.mjs';
+import { PAGE_FOLLOWS } from './page-follows.mjs';
 import { PAGES } from './instruction-pages.mjs';
 import { RECORDS } from './instruction-records.mjs';
 import { TESTS } from './instruction-tests.mjs';
@@ -21,7 +23,15 @@ export const COUNTS = 'docs/instruction-counts.json';
 const stack = ['./instruction-angular.mjs', '../../angular/tools/instruction-angular.mjs'].find((f) =>
   existsSync(fileURLToPath(new URL(f, import.meta.url))),
 );
-export const RULES = [...PAGES, ...RECORDS, ...CODE, ...TESTS, ...(stack ? (await import(stack)).ANGULAR : [])];
+export const RULES = [
+  ...PAGES,
+  ...RECORDS,
+  ...DESIGN,
+  ...PAGE_FOLLOWS,
+  ...CODE,
+  ...TESTS,
+  ...(stack ? (await import(stack)).ANGULAR : []),
+];
 const parse = (text) => {
   try {
     return JSON.parse(text);
