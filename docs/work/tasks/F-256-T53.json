@@ -48,10 +48,10 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "0.5 h left",
+    "estimate": "0.3 h left",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 10 h. 2026-12-31: the load is done; left are the readings of the keepers, the backups and the restore drill. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 0.5,
+    "agentHours": 0.3,
     "baselineAgentHours": 10,
     "estimateAgentHours": 2
   },
@@ -75,6 +75,10 @@
     {
       "pr": 3275,
       "note": "joined, mended after the reading"
+    },
+    {
+      "pr": 3339,
+      "note": "opened by NERV from coding/f-256-t53-1d016710"
     }
   ]
 }

@@ -10,7 +10,7 @@ import type { HeardUsage } from './kaji-link.ts';
 import { KeeperStore, type Found, type KeeperScope, type Reading } from './keeper.ts';
 import { HourlyLook, KeeperProofs } from './keeper-proofs.ts';
 import type { MachineView } from './looks-view.ts';
-import { diskOf, loadOf, sayObserved } from './reading.ts';
+import { diskOf, loadOf, sayObserved, unreadOf } from './reading.ts';
 import { drillDue, drillTrouble, goodBackup, OFF_HOST, type DataFolder, type Drill } from './restore-drill.ts';
 import { whyFailed } from './why-failed.ts';
 
@@ -314,8 +314,12 @@ export class MachineKeeper {
       ...(id === this.sources.here
         ? await this.kept(now)
         : {
-            'machine-backups': { unread: 'This base does not say how old its backups are.' },
-            'machine-restore': { unread: 'This base does not say when a restore was tried.' },
+            'machine-backups': {
+              unread: unreadOf('age of the last good backup', id, 'this base does not say how old its backups are'),
+            },
+            'machine-restore': {
+              unread: unreadOf('last restore tried', id, 'this base does not say when a restore was tried'),
+            },
           }),
     };
     this.store.keep(name, readings, now);
@@ -352,8 +356,12 @@ export class MachineKeeper {
         'machine-restore': restoreReading(folders, copies, drills, every, now),
       };
     } catch (e) {
-      const unread = `Not read: ${whyFailed(e)}`;
-      return { 'machine-backups': { unread }, 'machine-restore': { unread } };
+      const why = whyFailed(e);
+      const base = sources.here;
+      return {
+        'machine-backups': { unread: unreadOf('age of the last good backup', base, why) },
+        'machine-restore': { unread: unreadOf('last restore tried', base, why) },
+      };
     }
   }
 

@@ -51,6 +51,11 @@ export function loadOf(last: { at: string; load: number } | undefined, base: str
   return observe(last.load, { source, base, at: last.at, limitMs: NOTE_LIMIT_MS }, now);
 }
 
+/** The line of a reading that was not read, of which base it is: for the backups and the restore drill of a base. */
+export function unreadOf(source: string, base: string, why: string): string {
+  return sayObserved(notObserved(why, { source, base }));
+}
+
 /** One line for a person: what it is of, and when or why not. */
 export function sayObserved(r: Observed<unknown>): string {
   const of = `${r.source} of ${r.base}`;
