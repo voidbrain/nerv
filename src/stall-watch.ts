@@ -247,13 +247,13 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   // own did, and the line names that job; a wait that is only no longer seen says nothing. Without a job source the
   // stall is told as before, unnamed.
   const jobs = c.jobs && gone.some((r) => r.kind === 'idle') ? await c.jobs() : [];
-  const started = (r: StallRow): Job | null | undefined => {
+  const started = (r: StallRow): { title?: Job['title'] } | null | undefined => {
     if (r.kind !== 'idle' || !c.jobs) return undefined;
     const queue = r.key.startsWith('idle:queue:') ? Number(r.key.slice('idle:queue:'.length)) : null;
     const after = jobs.filter((j) => j.state !== 'not_started' && Date.parse(j.started) > Date.parse(r.since));
     const own = after.find((j) => queue === null || c.ledger.queueOf(j) === queue);
     // F-185-T66: a start by hand (nerv queue N start) ends a queue's wait as a start by itself does, unnamed.
-    return own ?? (queue !== null && c.ledger.startedByHand(queue, r.since) ? ({} as Job) : null);
+    return own ?? (queue !== null && c.ledger.startedByHand(queue, r.since) ? {} : null);
   };
   const moved = gone
     .filter(
