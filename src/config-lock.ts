@@ -3,7 +3,7 @@
  * Windows' refusals of a file that is open for a moment are waited for. Plain TypeScript.
  */
 import { closeSync, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
 /** How long a save waits for another process's save; a save takes milliseconds, and the wait blocks its thread. */
@@ -82,7 +82,11 @@ export function renameOver(from: string, to: string): void {
  * deleted is waited for the same way (B-557), then its own error is thrown.
  */
 export function withConfigLock<T>(home: string, fn: () => T): T {
-  const lock = join(home, 'config.json.lock');
+  return withFileLock(join(home, 'config.json.lock'), fn);
+}
+
+/** F-280-T01: the same lock for another file NERV's processes share: `lock` is its name with `.lock`. */
+export function withFileLock<T>(lock: string, fn: () => T): T {
   for (const until = Date.now() + CONFIG_LOCK_WAIT_MS; ;) {
     let fd: number;
     try {
@@ -93,7 +97,7 @@ export function withConfigLock<T>(home: string, fn: () => T): T {
       if (code !== 'EEXIST' && !deleting) throw e;
       if (!deleting) breakStaleLock(lock);
       if (Date.now() > until)
-        throw deleting ? e : new Error('config.json is being saved by another NERV process: try again.');
+        throw deleting ? e : new Error(`${basename(lock, '.lock')} is being saved by another NERV process: try again.`);
       pause(10);
       continue;
     }

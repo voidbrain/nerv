@@ -4,7 +4,7 @@
  * was. NERV's background readers wait while less than the reserve is left, so that opening a job's PR and landing have
  * room; those two never ask here. Plain TypeScript.
  */
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 
 /** What is left for a job's PR and for landing: background readers stop below it. */
 export const RESERVE = 1000;
@@ -48,8 +48,8 @@ export class GithubLimit {
   private answered = false;
   private asking: Promise<void> | null = null;
 
-  // ghLater by name, not by value: its module may be the one that loads this one, and then has not set it yet.
-  constructor(gh: GhRun = (...args) => ghLater(...args), now: () => number = Date.now) {
+  // ghLaterAs called late, not at load: its module may be the one that loads this one, and then has not set it yet.
+  constructor(gh: GhRun = (...args) => ghLaterAs('limit check')(...args), now: () => number = Date.now) {
     this.gh = gh;
     this.now = now;
   }

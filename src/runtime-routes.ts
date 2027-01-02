@@ -15,6 +15,7 @@ import type { McpHealth } from './runtime-tools.ts';
 import { FAILURES_FILE, failingReasons } from './failure-tracker.ts';
 import { readGhVersion, type GhVersionReport } from './gh-version.ts';
 import { githubLimit } from './github-limit.ts';
+import { GithubSpend } from './github-spend.ts';
 import { degradedReasons, type RouteHealth } from './route-health.ts';
 import type { Method, ModelCall } from './rpc.ts';
 import type { RuntimeInstrumentality } from './runtime-instrumentality.ts';
@@ -224,6 +225,7 @@ export class RuntimeRoutes {
       ],
       mcp,
       github: githubLimit.short(),
+      githubSpend: new GithubSpend().report(),
       gh,
       localModels: await this.localModels(),
       ...(await this.coordinator()),

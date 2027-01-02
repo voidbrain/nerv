@@ -133,9 +133,9 @@ export interface PartsIndex {
 }
 
 export function partsIndex(
-  opts: { today: string; old?: boolean; extraTools?: Record<string, unknown>[]; answers?: Record<string, unknown> },
+  opts: { today: string; graph?: Whole; old?: boolean; extraTools?: Record<string, unknown>[]; answers?: Record<string, unknown> },
   ): Promise<PartsIndex> {
-  let whole = partedGraph(opts.today);
+  let whole = opts.graph ?? partedGraph(opts.today);
   const calls: Record<string, unknown>[] = [];
   let gate: Promise<void> = Promise.resolve();
   let rebuild = false;

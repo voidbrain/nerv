@@ -13,7 +13,7 @@ import { inspectApp, readApps } from './apps.ts';
 import { gitCommandEnv } from './coding-job.ts';
 import { inClone, REPOSITORY } from './keeper-clones.ts';
 import { heldAt, runningService, SERVICES } from './keeper-service.ts';
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 import { remoteGitText } from './remote-git.ts';
 import { lostKept, readKept } from './restart-kept.ts';
 import { newestPassed, RUNS_READ } from './update-green.ts';
@@ -30,7 +30,7 @@ export interface MainReader {
 }
 /** Each project's main from the live index's clones, and its runs from GitHub: one request a look. */
 export const mainReader =
-  (clones: string, gh: GhRun = ghLater): MainReader =>
+  (clones: string, gh: GhRun = ghLaterAs('updater')): MainReader =>
   async (repo, running) => {
     if (!REPOSITORY.test(repo)) throw new Error('Its project is not known.');
     const said = await gh([

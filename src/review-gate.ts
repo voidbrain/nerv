@@ -167,7 +167,7 @@ export function reviewGateOf(store: {
 }): ReviewGate {
   return new ReviewGate({
     reviews: () => store.prThreads.reviews,
-    gh: ghAsync,
+    gh: (args) => ghAsync(args, 'review gate'),
     repos: () => (store.home ? (readConfig(store.home).codingRepos ?? []) : []).map((r) => r.id),
     viewer: ghViewer,
     ownerApproved: (repo, pr) => ownerApprovals(store.db, repo, pr),

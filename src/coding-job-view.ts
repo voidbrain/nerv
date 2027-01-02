@@ -3,6 +3,7 @@ import { redactDiff, redactFile, redactOutput } from './coding-job-output.ts';
 import { renderMarkdown } from './markdown.ts';
 import { execFileSync } from 'node:child_process';
 import { ghCall } from './gh-call.ts';
+import { countGh } from './github-spend.ts';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -88,8 +89,9 @@ export function insideWorktree(worktreePath: string, rel: string): boolean {
   }
 }
 
-export const defaultGh: GhRunner = (args, cwd) =>
-  execFileSync('gh', args, {
+export const defaultGh: GhRunner = (args, cwd) => {
+  countGh('jobs', args);
+  return execFileSync('gh', args, {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -97,9 +99,11 @@ export const defaultGh: GhRunner = (args, cwd) =>
     // B-390: gh's own git calls name the checkout's Git folder outright, so a `commondir` a job planted is not followed.
     env: repositoryGitEnv(cwd, gitCommandEnv()),
   });
+};
 
 /** B-436-T02: `defaultGh` as an asynchronous child process (same limit and environment), for a caller on a timer. */
-export async function defaultGhAsync(args: string[], cwd: string, timeout = 30_000): Promise<string> {
+export async function defaultGhAsync(args: string[], cwd: string, timeout = 30_000, who = 'jobs'): Promise<string> {
+  countGh(who, args);
   const env = repositoryGitEnv(cwd, gitCommandEnv());
   return ghCall(args, { cwd, env, timeout });
 }

@@ -16,6 +16,7 @@ import { offersOn } from './modules.ts';
 import { readHostUsage } from './host-usage.ts';
 import { ownDashboard } from './base-own-dashboard.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
+import { planCommand } from './plan-change.ts';
 import { servedHostNames } from './host-check.ts';
 import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
@@ -50,9 +51,7 @@ import { clickDesktopControl } from './desktop-control.ts';
 import { desktopDriverFor } from './desktop-macos-driver.ts';
 import { appWorkflowPlanHash, parseAppWorkflowPlan, runAppWorkflow } from './app-workflow.ts';
 import { createMacAppWorkflowDriver } from './app-workflow-macos.ts';
-
 import { SeatPool } from './seat-pool.ts';
-
 import { assertRootMigrationReady, rootMigrationCommand } from './root-migration.ts';
 import { formatCommandHelp, formatHelp } from './cli-help.ts';
 import { formatEpisodes } from './memory.ts';
@@ -375,6 +374,7 @@ try {
     } else console.log(JSON.stringify(value, null, 2));
   } else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
   else if (command === 'update') await updateCommand(args, home);
+  else if (command === 'plan') console.log(planCommand(args, home));
   else if (command === 'service') process.exitCode = await serviceWithTimer(args[0] ?? '', home);
   else if (await tryRunCliCommand(command, args, home, { readSecret, openPage, reloadIfRunning, flag })) {
     // Handled by cli-commands.ts

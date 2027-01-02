@@ -29,7 +29,7 @@ import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
 import type { QueueCause, QueueHealth } from './queue-idle.ts';
 import { queueName } from './queue-runs.ts';
-import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { ghLaterAs, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
 import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
 import type { Activity, LiveIndexHealthView } from './workshop-health.ts';
@@ -287,7 +287,7 @@ export interface KeeperSources {
 }
 
 export function keeperReaders(sources: KeeperSources): KeeperReaders {
-  const { clones = INDEX_CLONES, gh = ghLater, now = () => new Date(), home = homedir() } = sources;
+  const { clones = INDEX_CLONES, gh = ghLaterAs('keeper'), now = () => new Date(), home = homedir() } = sources;
   const failed = (why: string) => ({ state: 'failed' as const, reason: why });
   let health: LiveIndexHealthView = failed('It was not asked yet.');
   let gaps: LiveIndexGapsView = health;
