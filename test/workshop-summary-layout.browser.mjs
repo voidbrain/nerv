@@ -300,8 +300,8 @@ for (const [language, words] of /** @type {const} */ ([
           await click('[data-testid="li-tab-graph"]');
           await until(`!!document.querySelector('[data-testid="wg-hide-verify"] button')`, 15000);
           await click('[data-testid="wg-hide-verify"] button');
-          await until(`!!document.querySelector('button.area[data-area="alpha:core"]')`, 10000);
-          await click('button.area[data-area="alpha:core"]');
+          await until(`!!document.querySelector('bx-button.area[data-area="alpha:core"]')`, 10000);
+          await click('bx-button.area[data-area="alpha:core"] button');
           await evaluate(`localStorage.setItem('nerv.workshop.folded', '{"cols":["verify"],"rows":[]}')`);
           await click('[data-testid="li-tab-summary"]');
           const link = `document.querySelector('[data-testid="sm-sec-projects"] [data-testid="li-summary-to-verify"] button')`;

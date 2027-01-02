@@ -87,7 +87,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${row}`, 10000);
 
           // The time box is named, 19:00 by default; set to 09:00, then Keep on the step's row.
-          const box = '[data-testid="tl-keep-time"]';
+          const box = '[data-testid="tl-keep-time"] input';
           assert.equal(await evaluate(`${q(box)}.value`), '19:00');
           assert.equal(await evaluate(`${q(box)}.labels[0].textContent.trim()`), w.time);
           await evaluate(`{const b=${q(box)};b.value='09:00';b.dispatchEvent(new Event('change',{bubbles:true}))}`);

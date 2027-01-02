@@ -74,7 +74,7 @@ for (const [language, again] of /** @type {const} */ ([
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
-        await evaluate(`${button}.click()`);
+        await evaluate(`${button}.querySelector('button').click()`);
         await until(`!${button}`, 10000);
         await until(`document.body.textContent.includes('Invented step')`, 10000);
         assert.equal(reads, 2, 'read again once');
