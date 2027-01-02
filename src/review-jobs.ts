@@ -35,7 +35,7 @@ import {
   type ReviewPr,
 } from './review-reads.ts';
 import { partsOf, readInParts, short } from './review-parts.ts';
-import { NOTHING_CHANGED, NoVerdict, type ReviewTask } from './review-run.ts';
+import { NoVerdict, wholeNeeded, type ReviewTask } from './review-run.ts';
 import {
   budgetNotice,
   largeNotice,
@@ -550,7 +550,7 @@ export class ReviewJobs {
       // whole, in parts when it is large, and the reader is told what the first one asked for.
       const v = await read(since)
         .catch((e: unknown) => {
-          if (since && e instanceof NoVerdict && e.message === NOTHING_CHANGED)
+          if (since && wholeNeeded(e))
             return read(undefined, [...(known ?? []), ...since.findings.filter((f) => f.blocking)]);
           throw e;
         })

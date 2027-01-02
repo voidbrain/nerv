@@ -6,7 +6,7 @@
  */
 import type { AgentUsage } from './coding-usage.ts';
 import { REVIEW_PART_FILES, type ReviewFinding, type ReviewVerdict } from './pr-reviews.ts';
-import { NOTHING_CHANGED, NoVerdict, type ReviewTask } from './review-run.ts';
+import { NoVerdict, wholeNeeded, type ReviewTask } from './review-run.ts';
 import { later } from './watch-rounds.ts';
 
 type Read = (
@@ -140,7 +140,7 @@ export async function readInParts(
       return true;
     } catch (e) {
       // A second reading with no difference at all is planned again whole, whatever an earlier try of it found.
-      if (t.since && !t.only && e instanceof NoVerdict && e.message === NOTHING_CHANGED) throw e;
+      if (t.since && !t.only && wholeNeeded(e)) throw e;
       if (!split && !found.length && !(e instanceof NoVerdict && e.over)) throw e; // nothing came before it
       // Another error came before this part's reader began: it used nothing, and what was read before it stays.
       if (!(e instanceof NoVerdict)) return new NoVerdict(short(e), 0);
