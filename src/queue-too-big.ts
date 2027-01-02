@@ -4,14 +4,29 @@
  * (src/keeper-routes.ts, 'too-big'), and the finding goes once the step has fewer hours. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { REPAIR_STEP } from './at-work.ts';
 import { redactOutput } from './coding-job-output.ts';
 import type { Found, Reading } from './keeper.ts';
 import { inProgress, type LiveIndexGraphView } from './live-index.ts';
 import { BIG_STEP_HOURS } from './queue-projects.ts';
-import { agentHoursOf } from './queues.ts';
+import { agentHoursOf, markedHours } from './queues.ts';
+
+/** The line of a job's last message that says it, for an agent without the queue's tool: this word, then why. */
+export const TOO_BIG_LINE = 'NERV-TOO-BIG';
 
 /** Words that say it without the mark. */
-export const SAYS_TOO_BIG = /\btoo (?:big|large)\b/i;
+const SAYS_TOO_BIG = /\btoo (?:big|large)\b/i;
+
+/** Whether the progress carries the mark, or why it is refused; `mark` is how this way in writes it. */
+export function tooBigMark(step: string, state: string, note: string | null, tooBig: boolean, mark: string): boolean {
+  const split = step !== 'sweep' && !REPAIR_STEP.test(step);
+  if (tooBig && (state !== 'skipped' || !split))
+    throw new Error(`${mark} goes with a skipped step of the backlog: a repair does a part and records the rest.`);
+  // A step set aside as too big in words alone would wait for somebody to read them.
+  if (state === 'skipped' && !tooBig && split && SAYS_TOO_BIG.test(note ?? ''))
+    throw new Error(`a step too big for one job is skipped with ${mark}; for anything else use other words.`);
+  return tooBig;
+}
 
 const table = (db: DatabaseSync) =>
   db.exec(
@@ -19,7 +34,10 @@ const table = (db: DatabaseSync) =>
       'note TEXT NOT NULL, at TEXT NOT NULL, hours REAL, PRIMARY KEY(step, queue, batch))',
   );
 
-/** What a job said of its step in a batch: too big with why, or `note` null, which takes it back. */
+/**
+ * What a job said of its step in a batch: too big with why, or `note` null, which takes it back. The hours are those the
+ * step had then, as the skip's own mark has them; one that no graph had gets them at the first look.
+ */
 export function keepTooBig(
   db: DatabaseSync,
   { step, queue, batch }: { step: string; queue: number; batch: number },
@@ -29,11 +47,14 @@ export function keepTooBig(
   table(db);
   if (note === null)
     db.prepare('DELETE FROM queue_too_big WHERE step = ? AND queue = ? AND batch = ?').run(step, queue, batch);
-  else
+  else {
+    const skip = db.prepare('SELECT mark FROM queue_skip_marks WHERE step = ?').get(step) as
+      { mark: string } | undefined;
     db.prepare(
-      'INSERT INTO queue_too_big(step, queue, batch, note, at) VALUES(?, ?, ?, ?, ?) ' +
-        'ON CONFLICT(step, queue, batch) DO UPDATE SET note = excluded.note',
-    ).run(step, queue, batch, redactOutput(note), now.toISOString());
+      'INSERT INTO queue_too_big(step, queue, batch, note, at, hours) VALUES(?, ?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(step, queue, batch) DO UPDATE SET note = excluded.note, hours = coalesce(hours, excluded.hours)',
+    ).run(step, queue, batch, redactOutput(note), now.toISOString(), skip ? markedHours(skip.mark) : null);
+  }
 }
 
 const DONE = new Set(['implemented', 'verified', 'closed']);

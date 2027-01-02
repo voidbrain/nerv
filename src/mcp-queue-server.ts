@@ -16,9 +16,8 @@ import {
   type BatchEffort,
 } from './queue-store.ts';
 import type { OpenPrCount } from './queues.ts';
-import { REPAIR_STEP } from './at-work.ts';
 import { batchBrief, jobBrief } from './batch-brief.ts';
-import { SAYS_TOO_BIG } from './queue-too-big.ts';
+import { tooBigMark } from './queue-too-big.ts';
 
 export interface QueueServerDeps {
   queue: number;
@@ -111,12 +110,7 @@ function progressInput(args: Record<string, unknown>): {
     throw new Error(`pr is a whole number from 1 to ${MAX_PR}.`);
   if (note !== undefined && typeof note !== 'string') throw new Error('note is text.');
   if (typeof tooBig !== 'boolean') throw new Error('tooBig is true or false.');
-  const repair = REPAIR_STEP.test(step);
-  if (tooBig && (state !== 'skipped' || repair))
-    throw new Error('tooBig goes with a skipped step of the backlog: a repair does a part and records the rest.');
-  // A step set aside as too big in words alone would wait for somebody to read them.
-  if (state === 'skipped' && !tooBig && !repair && step !== 'sweep' && SAYS_TOO_BIG.test(note ?? ''))
-    throw new Error('a step too big for one job is skipped with tooBig: true; for anything else use other words.');
+  tooBigMark(step, state, note ?? null, tooBig, 'tooBig: true');
   return { step, state: state as QueueStepState, pr: (pr as number | undefined) ?? null, note: note ?? null, tooBig };
 }
 
