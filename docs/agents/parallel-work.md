@@ -24,7 +24,7 @@ All worktrees of a repository share one `git stash`: its newest entry may be ano
 
 ## Landing queue
 
-Moved to [landing queue](parallel-work-landing.md): "Landing queue" (F-133).
+[Landing queue](parallel-work-landing.md): the run that must be green is the train's.
 
 ## Batches
 

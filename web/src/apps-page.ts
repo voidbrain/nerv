@@ -1,13 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { BxBadge, BxButton, BxCard, BxDialog } from '@voidbrain/bricks/components';
-import type { AppRow, AppsAnswer } from '../../src/app-row.ts';
+import type { AppChange, AppRow, AppsAnswer } from '../../src/app-row.ts';
 import {
   APPS_CHANNEL,
   appCard,
   appsIntro,
   appsWords,
   backQuestion,
+  changeLines,
   fill,
   isAppAddress,
   isLoopbackHost,
@@ -27,7 +28,7 @@ import { RequestError, Session } from './session.ts';
 /** While an app starts, the page asks each second; else this often, and never while it is hidden. */
 const EVERY_MS = 10_000;
 const STARTING_MS = 1_000;
-type Act = 'stop' | 'update' | 'back';
+type Act = 'stop' | 'update' | 'back' | 'register';
 /** A start has 60 seconds (src/apps-state.ts); a little more for the answers on the way. */
 const OPEN_LIMIT_MS = 70_000;
 
@@ -74,11 +75,16 @@ const OPEN_LIMIT_MS = 70_000;
             <ng-container ngProjectAs="[bx-card-grow]" [ngTemplateOutlet]="buttons" />
           }
           <ng-template #buttons>
-            @if (c.open || c.opening || c.stop || c.update || c.back) {
+            @if (c.open || c.opening || c.register || c.stop || c.update || c.back) {
               <div class="row">
                 @if (c.open || c.opening) {
                   <bx-button variant="primary" [size]="size()" [disabled]="c.opening" data-act="open" (pressed)="open(c.id)">{{
                     c.opening ? w().opening : w().open
+                  }}</bx-button>
+                }
+                @if (c.register) {
+                  <bx-button variant="primary" [size]="size()" data-act="register" (pressed)="look(c.id)">{{
+                    acting().get(c.id) === 'register' ? w().registering : w().register
                   }}</bx-button>
                 }
                 @if (c.stop) {
@@ -111,6 +117,25 @@ const OPEN_LIMIT_MS = 70_000;
         <bx-button (pressed)="asked.set(null)">{{ w().cancel }}</bx-button>
         <bx-button [variant]="asked()?.act === 'stop' ? 'danger' : 'primary'" data-testid="apps-yes" (pressed)="yes()">{{
           asked()?.yes
+        }}</bx-button>
+      </div>
+    </bx-dialog>
+    <bx-dialog [dismissible]="true" [open]="!!changed()" [heading]="changed()?.heading ?? ''" (closed)="leave()">
+      @if (changed(); as c) {
+        <p>{{ w().registerText }}</p>
+        <dl>
+          @for (line of c.lines; track $index) {
+            <dt>{{ line.label }}</dt>
+            <dd>{{ line.value }}</dd>
+          }
+        </dl>
+        <p data-testid="apps-same">{{ c.change.sameWay ? w().registerSame : w().registerOther }}</p>
+        <p role="status" data-testid="apps-code">{{ c.code ? codeText(c.code) : '' }}</p>
+      }
+      <div class="row" bx-dialog-actions>
+        <bx-button data-testid="apps-register-no" (pressed)="leave()">{{ w().cancel }}</bx-button>
+        <bx-button variant="primary" [disabled]="!!changed()?.asks" data-testid="apps-register" (pressed)="register()">{{
+          w().registerYes
         }}</bx-button>
       </div>
     </bx-dialog>
@@ -158,6 +183,21 @@ const OPEN_LIMIT_MS = 70_000;
       flex-wrap: wrap;
       gap: var(--bx-space-2);
     }
+    dl {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--bx-space-1) var(--bx-space-3);
+      margin-block: var(--bx-space-3);
+      font-size: var(--bx-font-size-sm);
+    }
+    dt {
+      color: var(--muted);
+    }
+    dd {
+      margin: 0;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
     /* On the phone the buttons stand beside the text, at its foot. */
     .line {
       display: flex;
@@ -186,7 +226,17 @@ export class AppsPage {
   protected readonly said = signal('');
   /** What was asked of each app and is not answered yet: a second tap on the same app does nothing. */
   protected readonly acting = signal<ReadonlyMap<string, Act>>(new Map());
-  protected readonly asked = signal<(AppQuestion & { id: string; act: Act }) | null>(null);
+  protected readonly asked = signal<(AppQuestion & { id: string; act: Exclude<Act, 'register'> }) | null>(null);
+  /** B-665-T01: a changed app as it would be registered; `code`: the Mac asks now, with these digits. */
+  protected readonly changed = signal<{
+    id: string;
+    name: string;
+    heading: string;
+    change: AppChange;
+    lines: { label: string; value: string }[];
+    code?: string;
+    asks?: AbortController;
+  } | null>(null);
   /** Apps that are updated or put back, and since when: a read that began later says once how it ended. */
   private readonly updating = new Map<string, number>();
   private readonly narrow = matchMedia('(max-width: 640px)');
@@ -225,6 +275,7 @@ export class AppsPage {
     };
     inject(DestroyRef).onDestroy(() => {
       this.ended = true;
+      this.changed()?.asks?.abort();
       clearTimeout(this.timer);
       this.channel.close();
       this.narrow.removeEventListener('change', width);
@@ -382,6 +433,63 @@ export class AppsPage {
       const why = row?.busy ? fill(w.notUpdated, { why: w.failures.busy }) : this.why(failed);
       this.said.set(fill(w.updateRefused, { name, why }));
     } else this.sayHere(this.said() || fill(act === 'update' ? w.updateBegun : w.backBegun, { name }));
+  }
+
+  protected codeText(code: string): string {
+    return fill(this.w().registerCode, { code });
+  }
+
+  /** Shows what a changed app would run. Nothing is registered before the yes at the Mac. */
+  protected async look(id: string): Promise<void> {
+    const row = this.row(id);
+    if (!row || this.acting().has(id)) return;
+    this.said.set('');
+    const [w, name] = [this.w(), row.name];
+    try {
+      const { change } = (await this.session.request(`apps/${id}/register`)) as { change: AppChange };
+      const lines = changeLines(change, this.language.lang());
+      this.changed.set({ id, name, heading: fill(w.registerHeading, { name }), change, lines });
+    } catch (e) {
+      this.said.set(fill(w.registerFailed, { name, why: this.why(e) }));
+      await this.readAgain();
+    }
+  }
+
+  /** Cancel also takes the question back: a yes at the Mac after it registers nothing. */
+  protected leave(): void {
+    this.changed()?.asks?.abort();
+    this.changed.set(null);
+  }
+
+  protected async register(): Promise<void> {
+    const shown = this.changed();
+    if (!shown || shown.asks || this.acting().has(shown.id)) return;
+    const { id, name, change } = shown;
+    const asks = new AbortController();
+    this.changed.set({ ...shown, asks });
+    const send = (body: object) =>
+      this.session.request(`apps/${id}/register`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+        signal: asks.signal,
+      });
+    const mark = (act?: Act) =>
+      this.acting.update((all) => new Map([...all].filter(([other]) => other !== id).concat(act ? [[id, act]] : [])));
+    mark('register');
+    let text: string;
+    try {
+      const { question, code } = (await send({ seen: change.seen })) as { question: string; code: string };
+      this.changed.update((now) => (now?.asks === asks ? { ...now, code } : now));
+      await send({ seen: change.seen, question });
+      text = fill(this.w().registered, { name });
+    } catch (e) {
+      text = fill(this.w().registerFailed, { name, why: this.why(e) });
+    }
+    await this.readAgain();
+    mark();
+    if (asks.signal.aborted) return;
+    this.changed.set(null);
+    this.sayHere(text);
   }
 
   protected async stop(id: string, anyway = false): Promise<void> {

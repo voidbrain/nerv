@@ -55,7 +55,7 @@ export function askApart<T>(
   try {
     child.send(request, () => {});
   } catch (e) {
-    // It would wait for its question for ever.
+    // It would wait for its question for ever. The refusal is thrown below: nobody reads this answer any more.
     heard.catch(() => {});
     end();
     throw e;

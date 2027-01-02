@@ -7,15 +7,22 @@ export function prWaitText(
   w: PrWait,
   name: string,
   words: Record<
-    'rvPrWait' | 'rvPrWaitUnknown' | 'rvPrWaitDrafts' | 'rvPrOver' | 'rvPrOverUnknown' | 'rvPrOverDrafts',
+    | 'rvPrWait'
+    | 'rvPrWaitUnknown'
+    | 'rvPrWaitDrafts'
+    | 'rvPrWaitAll'
+    | 'rvPrOver'
+    | 'rvPrOverUnknown'
+    | 'rvPrOverDrafts'
+    | 'rvPrOverAll',
     string
   >,
   language: 'en' | 'it' = 'en',
 ): string {
   // F-185-T42: a full repository the queue passes over. Nothing here says that the queue waits: it may be at work.
   const [ready, drafts, unknown] = w.passed
-    ? [words.rvPrOver, words.rvPrOverDrafts, words.rvPrOverUnknown]
-    : [words.rvPrWait, words.rvPrWaitDrafts, words.rvPrWaitUnknown];
+    ? [w.all ? words.rvPrOverAll : words.rvPrOver, words.rvPrOverDrafts, words.rvPrOverUnknown]
+    : [w.all ? words.rvPrWaitAll : words.rvPrWait, words.rvPrWaitDrafts, words.rvPrWaitUnknown];
   if (w.open === null) return unknown.replace('{repo}', name).replace('{why}', w.why ?? '');
   const [text, n, limit] = w.draftCap !== undefined ? [drafts, w.drafts ?? 0, w.draftCap] : [ready, w.open, w.limit];
   const said = text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));

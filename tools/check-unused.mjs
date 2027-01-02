@@ -106,6 +106,52 @@ export function unused(files, { pkg = {}, skip = [], copied = [], allow = [] } =
   ];
 }
 
+const ROUTE = /\b(?:app|router|server|api)\.(?:get|post|put|patch|delete|all)\(\s*['"`](\/[^'"`]*)['"`]/g;
+const PART = /selector:\s*['"]([\w-]+)['"][^]*?\bclass\s+(\w+)/g;
+const LISTS = /^(?!docs\/(?:work|archive)\/)(?:\.github\/.*|.*\.(?:json|md))$/; // scripts, workflows, settings, guides
+
+/**
+ * F-173-T76: what is built and never reached, which the export and file-name checks above cannot see: a route no page
+ * or program calls (its static path stands in no other file), a tool in tools/ that no script, workflow, settings
+ * file or guide names and no other code imports, and a component whose selector no template holds and no route or bootstrap
+ * names. A text search, like the checks above. `files` are [path, text]; settings: { copied }.
+ */
+export function neverReached(files, { copied = [] } = {}) {
+  const own = files.filter(([f]) => !copied.includes(f) && !TEST.test(f));
+  const line = (text, index) => text.slice(0, index).split('\n').length;
+  const found = [];
+  for (const [file, text] of own) {
+    if (CODE.test(file))
+      for (const m of text.matchAll(ROUTE)) {
+        const fixed = m[1].split(/[:*]/)[0];
+        if (fixed.length > 1 && !own.some(([f, t]) => f !== file && t.includes(fixed)))
+          found.push(`${file}:${line(text, m.index)}: route ${m[1]} is never called`);
+      }
+    if (/\.ts$/.test(file))
+      for (const m of text.matchAll(PART)) {
+        const tag = new RegExp(`<${m[1]}(?![\\w-])`);
+        const named = new RegExp(`(?<![\\w$])${m[2]}(?![\\w$])`);
+        if (
+          !own.some(
+            ([f, t]) =>
+              f !== file &&
+              (tag.test(t) || (/\b(?:component|loadComponent|bootstrapApplication)\b/.test(t) && named.test(t))),
+          )
+        )
+          found.push(`${file}:${line(text, m.index)}: part ${m[1]} is shown by no page`);
+      }
+    if (/^tools\/[^/]+\.m?js$/.test(file)) {
+      const name = basename(file)
+        .replace(CODE, '')
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const imported = new RegExp(`(?:from|import)\\s*\\(?\\s*['"][^'"]*/${name}(?:\\.m?js)?['"]`);
+      const listed = (f, t) => (LISTS.test(f) ? t.includes(file) : f !== file && CODE.test(f) && imported.test(t));
+      if (!files.some(([f, t]) => !copied.includes(f) && listed(f, t))) found.push(`${file}: no list offers it`);
+    }
+  }
+  return found;
+}
+
 export function check(root) {
   const json = (path) => (existsSync(join(root, path)) ? JSON.parse(readFileSync(join(root, path), 'utf8')) : {});
   const stamp = json('.harness.json');
@@ -115,15 +161,20 @@ export function check(root) {
   const angular = (stamp.stacks ?? []).includes('angular');
   const dirs = angular ? (stamp.conventions?.sourceDirs ?? ['src']) : [];
   const copied = Array.isArray(stamp.copied) ? stamp.copied : Object.keys(stamp.copied ?? {});
-  return unused(
-    tracked.map((f) => [f, readFileSync(join(root, f), 'utf8')]),
-    {
+  const files = tracked.map((f) => [f, readFileSync(join(root, f), 'utf8')]);
+  const ignore = stamp.unused?.ignore ?? [];
+  return [
+    ...unused(files, {
       pkg: json('package.json'),
-      skip: [...dirs.map((d) => `${d.replace(/\/$/, '')}/`), ...(stamp.unused?.ignore ?? [])],
+      skip: [...dirs.map((d) => `${d.replace(/\/$/, '')}/`), ...ignore],
       copied,
       allow: stamp.unused?.allow ?? [],
-    },
-  );
+    }),
+    ...neverReached(
+      files.filter(([f]) => !ignore.some((prefix) => f.startsWith(prefix))),
+      { copied },
+    ),
+  ];
 }
 
 const isMain = () => {

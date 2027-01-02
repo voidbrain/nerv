@@ -80,6 +80,8 @@ test('F-185-T41: each wait says which cap holds, in the queue text and the page 
     rvPrWaitUnknown: 'unknown {repo} {why}',
     rvPrWaitDrafts: 'drafts {repo} {n} {limit}',
     rvPrOver: '',
+    rvPrOverAll: '',
+    rvPrWaitAll: '',
     rvPrOverUnknown: '',
     rvPrOverDrafts: '',
   };

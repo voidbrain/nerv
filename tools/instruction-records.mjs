@@ -1,12 +1,12 @@
 // F-173-T26: what the pages about records and steps ask (docs/backlog/, docs/agents/parallel-work*.md) and a script can
 // see. Copied from the project harness `core/tools/`; check-instructions.mjs runs these rules and says what `counted` is.
 // `asks` are the instructions a rule answers (tools/rules-enforced.json, "procedures").
+import { byBot } from './finished-steps.mjs';
+import { closingProblems } from './repair-lines.mjs';
+
 const DONE = ['verified', 'closed'];
 const OPEN = ['planned', 'ready'];
 const words = (text, n) => (String(text ?? '').match(/\p{L}{2,}/gu) ?? []).length >= n;
-// a bot closes a step on its green merge: it knows no hours, and may change nothing but the step
-const byBot = (t) =>
-  /derived closing|closed by NERV \(closing sweep\)/i.test(`${t.effort?.basis} ${(t.acceptance ?? []).join(' ')}`);
 // the failing test comes first: its commit says so with its prefix, or in these words
 const FIRST = /^test(?:\([^)]*\))?!?:|\bfailing first\b/i;
 // a line that says its step is done. What it says of something else (another pull request, a dialog) is no closing, and
@@ -46,6 +46,35 @@ const recordFiles = (here, re = /\.md$/) =>
 const section = (text, name) =>
   new RegExp(`^## ${name}[ \\t]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm').exec(text ?? '')?.[1] ?? '';
 
+/** Each bug record this branch closes, as [file, id, its text]: new in an archive, or closed in its place (F-154-T02). */
+function closedBugs(here) {
+  const blocks = (text) =>
+    (text ?? '')
+      .split(/^(?=#{2,3} )/m)
+      .map((b) => b.trim())
+      .filter((b) => /^### \S*?B-\d+/.test(b));
+  const changed = [...here.changed.keys()].filter((f) => /^docs\/archive\/backlog-\d{4}\.md$/.test(f));
+  const count = (list) => Map.groupBy(list, (b) => /B-\d+/.exec(b)[0]);
+  // an entry may move to another archive, and an old one may get a dated note: only one more of its ID is a closing
+  const before = count(changed.flatMap((f) => blocks(here.was(f))));
+  const now = count(changed.flatMap((f) => blocks(here.read(f))));
+  const moved = [...now]
+    .filter(([id, list]) => list.length > (before.get(id)?.length ?? 0))
+    .map(([id, list]) => {
+      const text = list.findLast((b) => !before.get(id)?.includes(b)) ?? list.at(-1);
+      return [changed.find((f) => here.read(f).includes(text)), id, text];
+    });
+  const notes = `${here.recordsDir.replace(/[^/]+$/, '')}notes`;
+  const inPlace = here.records
+    .filter((r) => /^B-\d+$/.test(r.id) && r.status === 'closed' && here.changed.has(r.file))
+    .filter((r) => here.parse(here.was(r.file) ?? '')?.status !== 'closed')
+    .map((r) => {
+      const own = here.files.filter((f) => f === r.file.replace(/json$/, 'md') || f.startsWith(`${notes}/${r.id}/`));
+      return [r.file, r.id, own.map(here.read).join('\n\n')];
+    });
+  return [...moved, ...inPlace];
+}
+
 /** A record's Markdown without its code, and each table row that a blank line or a missing head cuts off. */
 const plain = (text) => text.replace(/^ {0,3}(`{3,}|~{3,})[\s\S]*?^ {0,3}\1.*$/gm, '').replace(/`[^`\n]*`/g, '');
 function brokenTables(text) {
@@ -70,7 +99,56 @@ function deadLinks(here, file) {
     });
 }
 
+// F-173-T54: a step of a queue job (code, docs, research, or no category yet) that is open and larger than the limit
+const JOB_KINDS = ['code', 'docs', 'research'];
+const LIST = 'docs/instruction-counts.json';
+const stepHours = (here) => (Number.isFinite(here.stamp.rules?.stepHours?.limit) ? here.stamp.rules.stepHours : null);
+const tooLarge = (t, limit) =>
+  OPEN.includes(t.status) && (!t.category || JOB_KINDS.includes(t.category)) && (t.effort?.agentHours ?? 0) > limit;
+
 export const RECORDS = [
+  {
+    name: 'step-hours',
+    asks: ['859b6b2c'],
+    counted: true,
+    find: (here) => {
+      const setting = stepHours(here);
+      if (!setting) return null;
+      return here.tasks
+        .filter((t) => tooLarge(t, setting.limit))
+        .map((t) => {
+          const n = t.effort.agentHours;
+          return [
+            t.file,
+            `${t.id} has ${n} h, over the ${setting.limit} h a queue job finishes: split it with npm run new -- step <record> … once for each part, the first part under this ID with fewer hours`,
+            n,
+          ];
+        });
+    },
+  },
+  {
+    name: 'step-hours-list',
+    asks: [],
+    find: (here) => {
+      const setting = stepHours(here);
+      if (!setting)
+        return here.stamp.rules?.stepHours
+          ? [['.harness.json', 'rules.stepHours.limit is no number, so no step is looked at']]
+          : null;
+      const listed = Object.keys(here.parse(here.read(LIST))?.['step-hours'] ?? {});
+      return [
+        ...(setting.measure
+          ? []
+          : [['.harness.json', 'rules.stepHours has a limit and no measure: write beside it what the limit rests on']]),
+        ...listed
+          .filter((f) => !here.tasks.some((t) => t.file === f && tooLarge(t, setting.limit)))
+          .map((f) => [
+            LIST,
+            `${f} excuses nothing: it is not over ${setting.limit} h any more; node tools/check-instructions.mjs --write`,
+          ]),
+      ];
+    },
+  },
   {
     name: 'record-kept',
     asks: ['6a051dce', 'd0f6d97e'],
@@ -164,7 +242,7 @@ export const RECORDS = [
   {
     // what was so before is work-items check's to name: a warning, for two pull requests can each close one of the last two
     name: 'record-of-closed-steps',
-    asks: ['e59b0299'],
+    asks: ['ee0af048'],
     find: (here) => {
       const of = Map.groupBy(here.tasks, (t) => t.parent);
       const closed = steps(here).filter(({ was, is }) => is.status === 'closed' && was?.status !== 'closed');
@@ -178,6 +256,25 @@ export const RECORDS = [
           here.every(({ is }) => byBot(is)) ? 'warn' : 'refuse',
         ]);
     },
+  },
+  {
+    // F-173-T58: a merge alone closes no repair
+    name: 'repair-closed',
+    asks: ['277a21d0'],
+    find: (here) =>
+      closedBugs(here).flatMap(([file, id, text]) => {
+        const said = here.tasks
+          .filter((t) => t.parent === id)
+          .flatMap((t) => [t.acceptance, t.evidence, t.history])
+          .flatMap((list) => (Array.isArray(list) ? list : []))
+          .map((e) => String(e?.text ?? e));
+        const all = [text, ...said].join('\n\n');
+        if (words(/\bNo repair: *([^\n]*)/.exec(all)?.[1], 3)) return [];
+        return closingProblems(all).map((p) => [
+          file,
+          `${id} closes without its proof (docs/backlog/closure.md): ${p}`,
+        ]);
+      }),
   },
   {
     name: 'estimate-kept',

@@ -126,6 +126,14 @@ const sources = [
 ];
 if (!existsSync(join(root, 'docs/work/records'))) sources.push({ text: read('docs/BACKLOG.md') });
 
+// F-155-T08: a train of members that no step takes (a wide sweep, a member without a step) is named in the
+// reconciliation log alone; only the line the lander writes counts, since a draft entry lists PRs without a record too
+const trains = new Set(
+  list('docs/archive', /^reconciliation-\d{4}\.md$/).flatMap((f) =>
+    [...read(`docs/archive/${f}`).matchAll(/^Merge train #(\d+): .*merged together from /gm)].map((m) => m[1]),
+  ),
+);
+
 const recordsOnly = (merge) =>
   (git('diff', '--name-only', `${merge}^1`, merge)?.split('\n').filter(Boolean) ?? ['?']).every((f) =>
     /^docs\/(BACKLOG\.md|archive\/|audits\/)/.test(f),
@@ -155,7 +163,8 @@ for (const line of landed.filter(Boolean)) {
   const ids = namers(sources, number);
   prs.push({ number, ci, ids });
   if (ci !== 'green') flags.push(`! #${number} CI ${ci}${pr ? `: ${pr.title}` : ''} (npm run ci:status -- ${number}).`);
-  if (!ids.length) flags.push(`! #${number} is named by no record: add it to the record it changed, or say why none.`);
+  if (!ids.length && !trains.has(number))
+    flags.push(`! #${number} is named by no record: add it to the record it changed, or say why none.`);
 }
 
 const head = git('rev-parse', '--short=7', tip);
@@ -170,7 +179,10 @@ console.log(`${flags.length ? '\n' : ''}Draft entry (edit before use):\n
 ## ${new Date().toISOString().slice(0, 10)} — ${branch} \`${head}\`
 
 ${range} merged${prs.length === green ? ' on green CI' : `; ${green} of ${prs.length} on green CI`}. ${prs
-  .map((p) => `#${p.number}: ${p.ids.join(', ') || 'no record'}`)
+  .map(
+    (p) =>
+      `#${p.number}: ${p.ids.join(', ') || (trains.has(p.number) ? 'merge train, in the reconciliation log' : 'no record')}`,
+  )
   .join('; ')}.
 
 Then move the backlog header to ${branch} \`${head}\`.`);
