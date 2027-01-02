@@ -1,0 +1,45 @@
+// F-185-T79: a job with no queue tool says in its last message that its step is too big; the mark is kept all the same.
+// Invented data, the real supervisor, job runner and store; the agent is a fake.
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { A1, git, ok, ownerSaves, setup } from './fixtures/queue-grant.ts';
+
+describe('F-185-T79 a job without the queue tool', { skip: process.platform === 'win32' }, () => {
+  const says = (testSummary: string) => ({ ...ok, testSummary });
+  const run = async (agentDoes: NonNullable<Parameters<typeof setup>[0]>['agentDoes']) => {
+    const h = setup({ agentDoes });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    ownerSaves(h);
+    await h.supervisor.tick();
+    await h.settled();
+    const marks = h.store.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'queue_too_big'").get()
+      ? (h.store.db.prepare('SELECT step, note FROM queue_too_big').all() as { step: string; note: string }[])
+      : [];
+    const step = h.store.db.prepare('SELECT state, note FROM queue_steps WHERE step = ?').get(A1) as {
+      state: string;
+      note: string | null;
+    };
+    return { step, marks: marks.map((m) => ({ ...m })) };
+  };
+
+  it('sets its step aside with the mark when its last message has the line', async () => {
+    const r = await run(() => says('I read it all.\nNERV-TOO-BIG It touches the store, the page and two tools.'));
+    const note = 'It touches the store, the page and two tools.';
+    assert.deepEqual([r.step.state, r.step.note, r.marks], ['skipped', note, [{ step: A1, note }]]);
+  });
+
+  it('not from other words, and not when it left work on its branch', async () => {
+    const words = await run(() => says('This is too big for one job. NERV-TOO-BIG is a line I do not write.'));
+    assert.deepEqual([words.step.state === 'skipped', words.marks], [false, []]);
+    const built = await run((worktree) => {
+      writeFileSync(join(worktree, 'b.txt'), 'b\n');
+      git(worktree, 'add', '.');
+      git(worktree, 'commit', '-qm', 'a part');
+      return says('NERV-TOO-BIG The rest.');
+    });
+    assert.deepEqual([built.step.state === 'skipped', built.marks], [false, []]);
+  });
+});

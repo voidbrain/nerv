@@ -1,9 +1,14 @@
 // F-185-T79: a job says that its step is too big as a mark of its own; the keeper finds the step, a job of the queues
 // splits it, and the second time is said. Invented data, the real store, MCP server and keepers.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
+import { batchBrief, jobBrief } from '../src/batch-brief.ts';
 import type { LiveIndexGraphView, WorkGraphNode } from '../src/live-index.ts';
 import { plainFinding } from '../src/keeper-day.ts';
 import { ROUTES } from '../src/keeper-routes.ts';
@@ -129,6 +134,61 @@ describe('F-185-T79: a step too big for one job', () => {
   it('a closing sweep may say "too large" in its note: it has no such mark', async () => {
     const said = await report(queue(), { state: 'skipped', note: 'The list is too large.' }, 'sweep');
     assert.doesNotMatch(said.text, /tooBig/);
+  });
+
+  it('a closing sweep with the mark is refused: it has no step to split', async () => {
+    const said = await report(queue(), { state: 'skipped', note: 'The list is long.', tooBig: true }, 'sweep');
+    assert.deepEqual([said.refused, /tooBig/.test(said.text)], [true, true]);
+  });
+
+  it('keeps the hours the step had when it was set aside, so one split before the first look is no finding', async () => {
+    const db = queue();
+    new QueueStore(db).seeOpen([node()]);
+    await setAside(db);
+    assert.deepEqual(found(db, graph(node({ agentHours: 1 }))).found, []);
+    assert.equal(found(db).found.length, 1);
+  });
+
+  it('is said with the command line too: the mark, and no words alone', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-too-big-'));
+    const cli = (...a: string[]) => {
+      const env = { ...process.env, NERV_HOME: home, NERV_PORT: '9' };
+      return spawnSync(process.execPath, ['src/cli.ts', 'queue', '1', ...a], { env, encoding: 'utf8' });
+    };
+    const marks = () => {
+      const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+      try {
+        return found(db).found.map((f) => f.what);
+      } finally {
+        db.close();
+      }
+    };
+    try {
+      assert.equal(cli('freeze', STEP).status, 0);
+      const words = cli('skip', STEP, '--note', 'Too big for one job: split it first.');
+      assert.notEqual(words.status, 0);
+      assert.match(words.stderr, /--too-big/);
+      assert.deepEqual(marks(), []);
+      const marked = cli('skip', STEP, '--too-big', '--note', 'It touches the store and two tools.');
+      assert.equal(marked.status, 0, marked.stderr);
+      assert.match(marks().join(), /It touches the store and two tools\./);
+      for (const wrong of [
+        ['done', STEP, '--too-big'],
+        ['sweep', 'skip', '--too-big', '--note', 'Long.'],
+      ])
+        assert.notEqual(cli(...wrong).status, 0, wrong.join(' '));
+      assert.equal(cli('open', STEP).status, 0);
+      assert.deepEqual(marks(), []);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('each brief says how: the command line, and the last message of a job without the tool', () => {
+    const batch = { queue: 1, batch: 1, steps: [] };
+    assert.match(batchBrief(batch), /--too-big/);
+    assert.match(jobBrief(batch), /NERV-TOO-BIG WHY/);
+    assert.doesNotMatch(jobBrief(batch), /--too-big/);
   });
 
   it('is held while somebody works on it', async () => {
