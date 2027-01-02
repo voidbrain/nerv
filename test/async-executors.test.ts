@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { gateCallTimeoutMs, lateExecutorMs } from '../src/executors.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store } from '../src/store.ts';
 
 // B-132: an executor that answers later (a promise) used to reach the ledger and the caller as `{}`; a rejection was
@@ -42,6 +43,11 @@ function fakeGmail(send: () => Promise<unknown>) {
 }
 
 describe('B-132: executors that answer later', () => {
+  it('B-666: an approved package gets the time npm itself may take, and the press waits as long', () => {
+    assert.ok(lateExecutorMs('coding.install_package') > 10 * 60_000);
+    assert.ok(gateCallTimeoutMs('coding.install_package')! > lateExecutorMs('coding.install_package'));
+  });
+
   it('a rejection after the owner approves is recorded as action.failed and the reply carries the error', async () => {
     await withStore(async (store) => {
       Object.assign(store, { gmail: fakeGmail(() => Promise.reject(new Error('SMTP refused the message.'))) });
