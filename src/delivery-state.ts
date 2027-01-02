@@ -51,7 +51,7 @@ export type DeliveryChannel = (typeof DELIVERY_CHANNELS)[number];
 export type DeliveryOutcome = 'sent' | 'failed' | 'opened';
 
 /** A channel's state: opened beats sent, sent beats failed (a retry that worked); pending until any of them. */
-export interface ChannelState {
+export interface DeliveryChannelState {
   state: 'pending' | 'sent' | 'failed' | 'opened';
   created: string;
   sentAt: string | null;
@@ -60,7 +60,7 @@ export interface ChannelState {
   reason: string | null;
 }
 
-export type DeliveryState = Partial<Record<DeliveryChannel, ChannelState>>;
+export type DeliveryState = Partial<Record<DeliveryChannel, DeliveryChannelState>>;
 
 interface Row {
   channel: DeliveryChannel;
@@ -71,7 +71,7 @@ interface Row {
   reason: string | null;
 }
 
-export function channelState(row: Omit<Row, 'channel'>): ChannelState {
+export function channelState(row: Omit<Row, 'channel'>): DeliveryChannelState {
   const state = row.opened_at ? 'opened' : row.sent_at ? 'sent' : row.failed_at ? 'failed' : 'pending';
   return {
     state,

@@ -1,6 +1,6 @@
 # B-651: every approval card in five lines
 
-Drawing for the owner before B-651-T07, T08 and T09 build it. Open [cards.html](cards.html) in a browser: 16 kinds of card in Telegram and in NERV, in English and Italian; the same card in the River, in the light theme and on the phone; the button Change…; and an approval of a text. The jobs, people and numbers are invented, and the words are proposals.
+Status: **approved** (2027-01-01, "approve the 3 proposals."). Drawing for the owner before B-651-T07, T08 and T09 build it. Open [cards.html](cards.html) in a browser: 16 kinds of card in Telegram and in NERV, in English and Italian; the same card in the River, in the light theme and on the phone; the button Change…; and an approval of a text. The jobs, people and numbers are invented, and the words are proposals.
 
 NERV's cards are drawn by hand with the look and colours of 🧱 Bricks' `bx-card`, `bx-button` and `bx-input` (theme Simple). No new part is needed. Telegram's look is its own.
 
@@ -58,7 +58,9 @@ A kind is one card with one example. Each action in it gets its own sentence in 
 - The new card is the same five lines; its "Why" starts with the owner's words.
 - Kinds 6 and 7 have no Change…: the owner pressed the button themselves, and there is nobody to take the words.
 
-## For the owner to answer
+## What the owner answered
+
+On 2027-01-01 all three as drawn: the words stay, the whole text comes first, the expiry is behind Details.
 
 1. **Are the lines and words right?** One yes covers all the kinds; name any that is not.
 2. **A text to approve (part 4 of the drawing).** A mail or a document can be longer than 400 characters, and B-497-T06 keeps it in view. Drawn: the whole text first as its own message, then the five lines. The other way is the text behind Details, which is shorter, but then a mail can be approved unread.
