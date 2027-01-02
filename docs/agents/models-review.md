@@ -15,7 +15,7 @@
 
 - Every candidate model is evaluated against the relevant pilot test suite (F-155) before it can be proposed as a replacement.
 - A candidate that has not been measured is recorded under **Not measured yet** (with why), and is not listed as an actionable swap proposal.
-- Running real-model evaluations follows the standard owner-approval workflow for evaluation runs (see `AGENTS.md`).
+- Running real-model evaluations is an owner-approved campaign (the `gauntlet-runs` impact row in `docs/agents/impact-map.md`): it never runs in a job, and a candidate waits under **Not measured yet** until the owner approves the run.
 
 ## Result document format (`docs/reviews/models/<YYYY-MM-DD>.md`)
 

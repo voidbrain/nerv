@@ -221,7 +221,6 @@
         "src/socket.ts",
         "src/process-client.ts",
         "shared/**",
-        "web/src/status-card.ts",
         "src/worker*.ts",
         "src/kaji-auth.ts",
         "src/sqlite-transaction.ts",
@@ -292,7 +291,6 @@
       "id": "angular-browser",
       "when": [
         "web/src/**",
-        "shared/surface.ts",
         "angular.json",
         "package*.json",
         "src/server.ts",
