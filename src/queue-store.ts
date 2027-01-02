@@ -61,6 +61,15 @@ export interface FreezeNotes {
   briefs?: Readonly<Record<string, string>>;
 }
 
+/** A freeze that another queue's batch, which cannot be read, stopped: `queue` is the cause. */
+export class UnreadQueue extends Error {
+  readonly queue: number;
+  constructor(queue: number, cause: unknown) {
+    super(`${queueName(queue)} cannot be read: ${cause instanceof Error ? cause.message : String(cause)}`);
+    this.queue = queue;
+  }
+}
+
 export const SWEEP_STATES = ['open', 'done', 'skipped'] as const;
 
 /**
@@ -695,9 +704,29 @@ export class QueueStore {
           steps.map((s) => s.step),
         );
       } catch (e) {
-        if (!readable) throw e;
+        if (!readable) throw new UnreadQueue(queue, e);
       }
     return out;
+  }
+
+  /** What a freeze of another queue reads of this one: its latest batch and the one before it. */
+  private heldOf(queue: number): { cur: QueueBatch; before: QueueBatch | null } {
+    try {
+      const cur = this.current(queue)!;
+      return { cur, before: cur.batch > 1 ? this.current(queue, cur.batch - 1) : null };
+    } catch (e) {
+      throw new UnreadQueue(queue, e);
+    }
+  }
+
+  /** F-185-T70: whether the freeze of another queue can read this one now. */
+  readsAsOther(queue: number): boolean {
+    try {
+      this.heldOf(queue);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Starts the queue's next batch; refused while its batch has open steps or a step is in another queue's batch. */
@@ -754,7 +783,7 @@ export class QueueStore {
   private refuseTaken(queue: number, steps: readonly string[]): void {
     for (const other of this.queueNumbers()) {
       if (other === queue) continue;
-      const taken = this.current(other)!.steps.find((s) => s.state === 'open' && steps.includes(s.step));
+      const taken = this.heldOf(other).cur.steps.find((s) => s.state === 'open' && steps.includes(s.step));
       if (taken) throw new Error(`${taken.step} is already in ${queueName(other)}.`);
     }
   }
@@ -982,7 +1011,7 @@ export class QueueStore {
     // waits as its note said (its done steps follow the rule below).
     for (const other of this.batches().keys()) {
       if (other === queue) continue;
-      const cur = this.current(other)!;
+      const { cur, before } = this.heldOf(other);
       // A stopped queue holds only its open steps; its skips are free, and so is a step a Stop released (F-251-T01).
       const stopped = this.control(other) === 'stopped';
       const hold = (step: string) => {
@@ -993,7 +1022,7 @@ export class QueueStore {
       for (const s of cur.steps) if (s.state === 'open' || skips(s)) hold(s.step);
       for (const s of cur.steps)
         if (s.state === 'open') takenBy.set(s.step, `taken by ${queueName(other)} batch ${cur.batch} (open)`);
-      if (cur.batch > 1) for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (skips(s)) hold(s.step);
+      for (const s of before?.steps ?? []) if (skips(s)) hold(s.step);
     }
     // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
     // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a
