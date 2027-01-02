@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, linkedSignal, signal } from '@angular/core';
+import { BxFormField, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { Language, type Lang } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
@@ -11,14 +12,11 @@ import { Session } from './session.ts';
  */
 @Component({
   selector: 'nerv-language-control',
+  imports: [BxFormField, BxSelect],
   template: `
-    <label [title]="t().langHint"
-      >Lingua / Language
-      <select #sel [value]="lang.lang()" [disabled]="busy()" (change)="choose(sel)">
-        <option value="it">Italiano</option>
-        <option value="en">English</option>
-      </select></label
-    >
+    <bx-form-field label="Lingua / Language" [hint]="t().langHint">
+      <bx-select [options]="options" [value]="shown()" [disabled]="busy()" (valueChange)="choose($event)" />
+    </bx-form-field>
     <span class="bx-sr-only" role="status">{{ busy() ? t().langSaving : saved() ? t().langSaved : '' }}</span>
     @if (problem(); as err) {
       <span class="warn" role="alert">{{ t().langFailed }} {{ err }}</span>
@@ -27,26 +25,6 @@ import { Session } from './session.ts';
   styles: `
     :host {
       display: contents;
-    }
-    /* The header's picker look (the shell's labels and selects). */
-    label {
-      margin: 0;
-      font-size: 12px;
-      display: flex;
-      gap: 4px;
-      align-items: center;
-      color: var(--text);
-    }
-    select {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 4px;
-    }
-    select:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
     }
     .warn {
       flex-basis: 100%;
@@ -64,9 +42,16 @@ export class LanguageControl {
   protected readonly busy = signal(false);
   protected readonly saved = signal(false);
   protected readonly problem = signal('');
+  protected readonly options: SelectOption[] = [
+    { value: 'it', label: 'Italiano' },
+    { value: 'en', label: 'English' },
+  ];
+  /** What the select shows: the page's language, until a choice is refused. */
+  protected readonly shown = linkedSignal<string>(() => this.lang.lang());
 
-  protected async choose(sel: HTMLSelectElement): Promise<void> {
-    const next = sel.value as Lang;
+  protected async choose(value: string): Promise<void> {
+    const next = value as Lang;
+    this.shown.set(next);
     // Signed out there is nothing to save to: the sign-in box takes the chosen language, and the saved one after it.
     if (!this.session.token()) {
       this.lang.set(next);
@@ -86,7 +71,7 @@ export class LanguageControl {
       void this.feed.refresh(['doctor']);
     } catch (e) {
       // Not saved: the select goes back to the language the page follows.
-      sel.value = this.lang.lang();
+      this.shown.set(this.lang.lang());
       this.problem.set(e instanceof Error ? e.message : 'Request failed');
     } finally {
       this.busy.set(false);

@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { BxCard } from '@voidbrain/bricks/components';
+import { BxButton, BxCard } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { PushSwitch } from './push-switch.ts';
 
@@ -10,7 +10,7 @@ import { PushSwitch } from './push-switch.ts';
  */
 @Component({
   selector: 'nerv-push-panel',
-  imports: [BxCard],
+  imports: [BxButton, BxCard],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().puTitle" headingId="dash-push" id="push">
       @if (!push.available) {
@@ -28,9 +28,9 @@ import { PushSwitch } from './push-switch.ts';
       } @else {
         <p class="row">
           <span data-testid="pu-state">{{ push.on() ? t().puOn : t().puOff }}</span>
-          <button type="button" class="open" data-testid="pu-toggle" [disabled]="push.busy()" [attr.aria-pressed]="push.on()" (click)="push.toggle()">
+          <bx-button size="sm" data-testid="pu-toggle" [disabled]="push.busy()" [on]="push.on()" (click)="push.toggle()">
             {{ push.on() ? t().puTurnOff : t().puTurnOn }}
-          </button>
+          </bx-button>
         </p>
         <p role="status" class="meta" [class.danger]="push.failed()" [attr.data-testid]="push.declined() ? 'pu-note' : null">
           {{ push.failed() ? t().pushError : push.declined() ? t().puDeclined : '' }}
@@ -55,18 +55,6 @@ import { PushSwitch } from './push-switch.ts';
       align-items: center;
       flex-wrap: wrap;
       margin: 0;
-    }
-    .open {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .open:hover,
-    .open:focus-visible {
-      border-color: var(--accent);
     }
   `,
 })
