@@ -141,9 +141,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(
               `document.querySelector('[data-testid="wg-arrange"] details:not([open]) > summary')?.click()`,
             );
-            await until(`document.querySelector('[data-testid="wg-arrange-area"]')?.options.length === 2`, 15000);
+            await until(
+              `document.querySelector('[data-testid="wg-arrange-area"] select')?.options.length === 2`,
+              15000,
+            );
             await evaluate(
-              `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"]'); s.value = 'alpha:core'; s.dispatchEvent(new Event('change')); })()`,
+              `(() => { const s = document.querySelector('[data-testid="wg-arrange-area"] select'); s.value = 'alpha:core'; s.dispatchEvent(new Event('change')); })()`,
             );
             await until(
               `document.querySelectorAll('[data-testid="wg-arrange-lane"] li[data-item-id^="alpha:"]').length > 1`,

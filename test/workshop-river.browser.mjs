@@ -744,8 +744,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.bx-calendar-planner')`),
             false,
           );
-          const planner = `document.querySelector('[data-testid="tl-planner"]')`;
-          assert.equal(await evaluate(`${planner}.closest('label').textContent.trim()`), words.planner);
+          const planner = `document.querySelector('[data-testid="tl-planner"] input')`;
+          assert.equal(await evaluate(`${planner}.closest('.fld').textContent.trim()`), words.planner);
           await evaluate(`${planner}.click()`);
           await until(
             `!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.bx-calendar-planner [data-cal-night]')`,
