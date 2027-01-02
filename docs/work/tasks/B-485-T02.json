@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Failing test first (test/design-doc-check.test.ts): an open owner step whose link is the document with a heading (#your-answer) covers that document, so no second step is added; a link to another document covers nothing",
-    "Seen on #3436: F-192-T25 was added beside F-192-T10, which asks about the same page"
+    "Seen in the first commits of #3436: a second owner step about the same page was added beside F-192-T10, and taken out again"
   ],
   "dependsOn": [],
   "resources": [
