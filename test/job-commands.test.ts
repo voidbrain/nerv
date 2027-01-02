@@ -13,6 +13,10 @@ mkdirSync(join(worktree, 'tools'), { recursive: true });
 symlinkSync(root, join(worktree, 'out'));
 after(() => rmSync(root, { recursive: true, force: true }));
 
+it('B-666: a job says what its change repairs, or its pull request stays red where a project asks for it', () => {
+  assert.match(JOB_RULES, /docs\/agents\/repairs\.md.*eight lines.*"No repair: <what it is>"/);
+});
+
 describe('B-375: the commands a coding job may run', () => {
   for (const command of [
     'npm test',

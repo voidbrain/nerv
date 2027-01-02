@@ -2737,9 +2737,7 @@ export class RiverView {
                 ? t.rvPoolWeek.replace('{day}', dayLabel(g.day!, lang))
                 : g.bucket === 'month'
                   ? monthLabel(g.day!, lang)
-                  : g.bucket === 'all'
-                    ? t.rvPoolAll
-                    : t.rvPoolLater;
+                  : { all: t.rvPoolAll, later: t.rvPoolLater, session: t.rvForSession }[g.bucket];
     const byId = this.byId();
     const held = this.heldFor(count);
     // B-505-T03, B-505-T04: why a step or a milestone has no day: its queue holds it or runs it, or it waits on that queue.
