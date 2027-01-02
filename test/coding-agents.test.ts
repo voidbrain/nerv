@@ -4,8 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { CodingAgentError } from '../src/coding-agent-error.ts';
-import { toolDirs } from '../src/coding-job.ts';
+import { CodingAgentError, toolDirs } from '../src/coding-job.ts';
 import { AGY_JOB_RULES, JOB_RULES } from '../src/job-commands.ts';
 import {
   buildAgentCommand,

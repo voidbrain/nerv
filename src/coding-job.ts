@@ -83,6 +83,8 @@ export {
   jobWorktreeGitEnvAsync,
 } from './coding-job-git-env.ts';
 
+export { CodingAgentError };
+
 export interface AllowedCodingRepo {
   id: string;
   localPath: string;

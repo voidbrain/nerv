@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
-import { CodingAgentError } from '../src/coding-agent-error.ts';
+import { CodingAgentError } from '../src/coding-job.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';

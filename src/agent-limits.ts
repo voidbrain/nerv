@@ -1,6 +1,6 @@
 /** What a coding agent's output says of the usage limit it stopped at. Plain TypeScript. */
 import type { AgentResult } from './coding-agents.ts';
-import { CodingAgentError } from './coding-agent-error.ts';
+import { CodingAgentError } from './coding-job.ts';
 import { saysLimit } from './headless-resume.ts';
 
 /**

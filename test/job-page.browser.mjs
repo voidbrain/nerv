@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { explainActionFailure } from '../src/action-failure.ts';
-import { CodingAgentError } from '../src/coding-agent-error.ts';
+import { CodingAgentError } from '../src/coding-job.ts';
 import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-changes.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { codingJobWorktree, findCodingJob } from '../src/coding-job-view.ts';
