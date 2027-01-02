@@ -58,6 +58,11 @@ export const DUTIES: readonly Duty[] = [
     ),
     only: ['nerv'],
   },
+  look(
+    'limits-near',
+    'no limit of open pull requests is reached without a word before',
+    'nessun limite di pull request aperte è raggiunto senza un avviso prima',
+  ),
   look('security-alerts', 'security alerts are looked at', 'gli avvisi di sicurezza sono guardati'),
   look('folders-left', 'no finished folder stays on disk', 'nessuna cartella finita resta sul disco'),
   look(
@@ -92,6 +97,15 @@ export const DUTIES: readonly Duty[] = [
       'ogni sì del proprietario ha un passo che lo realizza',
     ),
     role: 'researcher',
+  },
+  {
+    ...look(
+      'stray-documents',
+      'no document or picture about our projects stands outside NERV and the repositories',
+      'nessun documento o immagine sui nostri progetti sta fuori da NERV e dai repository',
+    ),
+    look: 'nightly',
+    only: ['nerv'],
   },
   {
     id: 'solution-look',

@@ -178,7 +178,10 @@ describe('F-164-T26 the join: card HTTP calls -> reorder job -> Orange gate -> o
     roots.push(fake.root);
     const home = writeSolutionHome(fake.root, fake.checkout);
     const store = new Store(':memory:', undefined, { home });
-    store.codingPrOpener = () => 'https://github.com/example/solution/pull/8';
+    store.codingPrOpener = ({ body }) => {
+      assert.match(body, /\nNo repair: \S+ \S+/);
+      return 'https://github.com/example/solution/pull/8';
+    };
     Object.assign(store, {
       liveIndexPositions: () => showPositionsFromOrigin({ checkout: fake.checkout }),
       proposePositions: (input: unknown) =>

@@ -528,7 +528,7 @@ const STUCK_CAUSE: Record<RunFailure['cause'], QueueCause> = {
   'bad-config': 'run-failed',
   'not-resumed': 'run-failed',
   crash: 'run-failed',
-  'signed-out': 'run-stopped',
+  'signed-out': 'signed-out',
   quota: 'run-stopped',
   'rate-limit': 'run-stopped',
   timeout: 'run-stopped',
@@ -1892,12 +1892,12 @@ export class QueueSupervisor {
         last?.state === 'ended'
           ? endedJob(this.deps.db, last, ctx.now, this.deps.language(), this.keepsApprovals())
           : null;
+      const took = await this.beside.taken(s.step, ended, this.deps.cancelCard);
       const missing = ended && 'leave' in ended;
       const reopened = missing && last!.ended! < (s.updated ?? '');
-      if (spent || (missing && !reopened)) {
-        const note = spent
-          ? `${this.failure(spent)[this.deps.language()].reason} (coding/${spent.jobId})`
-          : (ended as { leave: string }).leave;
+      if (took || spent || (missing && !reopened)) {
+        const failed = spent && `${this.failure(spent)[this.deps.language()].reason} (coding/${spent.jobId})`;
+        const note = took ?? failed ?? (ended as { leave: string }).leave;
         const nodes = (await ctx.graph()) ?? undefined;
         this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
         left = true;
@@ -2059,6 +2059,7 @@ export class QueueSupervisor {
     // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
     const free = (r: string) => (running.get(r)?.length ?? 0) < (this.deps.jobsPerRepo?.() ?? 1);
     const openPrs = this.deps.openPrs && countsOf(candidates, this.deps.openPrs, free);
+    if (openPrs) this.rooms.piles(openPrs, ctx.now, this.deps, (m, undo) => this.say(m, 'important', undo));
     let cards = this.jobCards(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {

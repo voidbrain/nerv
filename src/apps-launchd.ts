@@ -25,7 +25,7 @@ const UNKNOWN: AppAnswer = { status: 404, error: 'No app with that id on this Ma
 
 function refusal(row: AppRow): string {
   if (row.state === 'port-used') return `Its port is used by ${row.usedBy ?? 'another program'}.`;
-  if (row.state === 'changed') return 'It changed: register it again with nerv apps add.';
+  if (row.state === 'changed') return 'It changed: register it again on its card.';
   return `It is ${row.state.replaceAll('-', ' ')}.`;
 }
 

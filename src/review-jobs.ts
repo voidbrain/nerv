@@ -14,6 +14,7 @@ import {
   REVIEW_LIMIT_MS,
   REVIEW_RANK,
   REVIEW_RUN_TOKENS,
+  REVIEW_TOTAL_TOKENS,
   reviewStand,
   type PrReviews,
   type ReviewFinding,
@@ -37,6 +38,7 @@ import { partsOf, readInParts, short } from './review-parts.ts';
 import { NoVerdict, type ReviewTask } from './review-run.ts';
 import {
   budgetNotice,
+  largeNotice,
   failedNotice,
   keptNotice,
   lateNotice,
@@ -95,6 +97,8 @@ export interface ReviewJobsDeps {
   dayTokens?: number;
   /** The most one run may use. */
   runTokens?: number;
+  /** The most one review may use in all. */
+  totalTokens?: number;
 }
 
 /** Why a PR is not asked about yet; null when a reader may have it. */
@@ -442,11 +446,7 @@ export class ReviewJobs {
     // What ended counts as used, what runs as what it used so far.
     const used = reviews.tokensSince(new Date(now.getTime() - DAY_MS), this.soFar);
     if (used <= budget || now.getTime() - reviews.toldBudget() < DAY_MS) return;
-    const since = now.getTime() - DAY_MS;
-    const big = reviews
-      .newest(500)
-      .filter((r) => r.tokens > REVIEW_LARGE_TOKENS && Date.parse(r.ended ?? r.started ?? r.asked) >= since);
-    this.deps.notify(budgetNotice(used, budget, this.deps.language(), big), 'important');
+    this.deps.notify(budgetNotice(used, budget, this.deps.language(), reviews.large(now)), 'important');
     reviews.tellsBudget(now);
   }
 
@@ -533,6 +533,7 @@ export class ReviewJobs {
       const v = await readInParts(this.deps.read, this.share(), path, task, moved || files, parts, {
         signal,
         limitMs,
+        total: { most: this.deps.totalTokens ?? REVIEW_TOTAL_TOKENS, used: reviews.usedSinceAsked(row.id) },
         onUse: (tokens) => void this.soFar.set(reader, tokens),
         before: reviews.of(row.repo, row.pr).find((r) => r.id === row.id)?.findings ?? [],
         onFound: (now) => this.stopped || reviews.finds(row.id, reader, now),
@@ -566,6 +567,9 @@ export class ReviewJobs {
     const now = reviews.of(row.repo, row.pr).find((r) => r.id === row.id)!;
     await this.deps.spent?.(now, usage, said ? 'done' : 'failed');
     if (this.stopped) return;
+    // One that failed says so by itself.
+    if (now.state !== 'failed' && now.tokens > REVIEW_LARGE_TOKENS && reviews.tellsLarge(now.id))
+      this.deps.notify(largeNotice(now, this.deps.language()), 'important');
     if (said) await this.showOne(now);
     else if (now.state === 'failed') this.tell();
   }

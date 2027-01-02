@@ -125,16 +125,19 @@ describe('F-191-T23 the owner is told once that automatic landing gave a PR up',
   for (const [language, line] of [
     [
       'en',
-      'NERV no longer tries to land alpha#7 by itself: 3 tries did not land it (a PR left the merge queue without merging). Press Land to try again.',
+      'NERV stops trying to land alpha#7: 3 tries did not land it (a PR left the merge queue without merging). To try again, press Land in its step: https://nerv.example.ts.net/workshop?step=alpha%3AF-001-T07',
     ],
     [
       'it',
-      'NERV non prova più a integrare alpha#7 da solo: 3 tentativi non riusciti (una PR è uscita dalla coda senza essere integrata). Premi Integra per riprovare.',
+      'NERV smette di provare a integrare alpha#7: 3 tentativi non riusciti (una PR è uscita dalla coda senza essere integrata). Per riprovare, premi Integra nel suo passo: https://nerv.example.ts.net/workshop?step=alpha%3AF-001-T07',
     ],
   ] as const)
     it(`after the third try, once per head, also after a restart (${language})`, async () => {
-      const s = setup({ language: () => language });
-      const told = () => s.notices.filter((n) => /by itself|da solo/.test(n));
+      const s = setup({
+        language: () => language,
+        stepPage: (repo) => `https://nerv.example.ts.net/workshop?step=${repo}%3AF-001-T07`,
+      });
+      const told = () => s.notices.filter((n) => /stops trying|smette di/.test(n));
       for (let i = 0; i < 3; i++) await s.pass('process.exit(4);');
       assert.deepEqual(told(), []);
       for (let i = 0; i < 3; i++) await s.pass('');
@@ -152,12 +155,12 @@ describe('F-191-T23 the owner is told once that automatic landing gave a PR up',
       assert.equal(told().length, 2, s.notices.join('\n'));
     });
 
-  it('a PR its landing sent back is said with what brings it back', async () => {
-    const s = setup();
+  it('a PR its landing sent back is said with who has it now, and never that Land would help (F-191-T30)', async () => {
+    const s = setup({ stepPage: () => null });
     for (let i = 0; i < 3; i++) await s.pass("console.log('#7: broke the train'); process.exit(3);");
-    const told = s.notices.filter((n) => n.includes('by itself'));
+    const told = s.notices.filter((n) => n.includes('back to be repaired'));
     assert.deepEqual(told, [
-      'NERV no longer tries to land alpha#7 by itself: its landing sent it back (a check failed). Press Land to try again.',
+      'alpha#7 did not land: a check failed in its landing. It goes back to be repaired, and NERV tries it again once it changes. Nothing for you to do now.',
     ]);
   });
 });

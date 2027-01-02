@@ -24,9 +24,13 @@ const AXE = axeRun('nerv-live-index-card', {
   'bx-sunburst-chart svg': CHART_SVG,
 });
 
-for (const [language, words] of /** @type {const} */ ([
-  ['en', 'Adoption (Tokens per session): worked, 1800 → 1000'],
-  ['it', 'Adozione (Token per sessione): ha funzionato, 1800 → 1000'],
+for (const [language, words, big] of /** @type {const} */ ([
+  ['en', 'Adoption (Tokens per session): worked, 1800 → 1000', 'A review used 3.5 million tokens: alpha#7'],
+  [
+    'it',
+    'Adozione (Token per sessione): ha funzionato, 1800 → 1000',
+    'Una revisione ha usato 3,5 milioni di token: alpha#7',
+  ],
 ])) {
   test(`tokens per session for an accepted result (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-adopt-web-'));
@@ -68,6 +72,12 @@ for (const [language, words] of /** @type {const} */ ([
     });
     const run = (date, openFindings) => ({ date, result: `docs/audits/${date}.md`, skills: null, openFindings });
     const store = new Store(':memory:', undefined, { home });
+    // F-192-T24: a review of 3.5 million tokens, as NERV's own writer keeps it: named with its pull request.
+    const { reviews } = store.prThreads;
+    const asked = { repo: 'alpha', pr: 7, head: 'a'.repeat(40), base: 'main', class: /** @type {const} */ ('design') };
+    const { id } = reviews.ask({ ...asked, builders: [] }, new Date());
+    reviews.begins(id, { reader: 'r7', model: 'invented', why: 'invented' }, new Date());
+    reviews.says(id, 'r7', { verdict: 'APPROVE', findings: [], tokens: 3_500_000 }, new Date());
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
@@ -121,6 +131,8 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${choose}.click()`);
         await until(`!!(${effect})`, 10000);
         assert.equal(await evaluate(effect), words);
+        const large = `[...document.querySelectorAll('[data-testid="li-summary-large"]')].map((e) => e.textContent.trim())`;
+        assert.deepEqual(await evaluate(large), [big]);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
         assert.deepEqual(errors, [], 'no page errors');

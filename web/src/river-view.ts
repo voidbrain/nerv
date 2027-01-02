@@ -87,7 +87,7 @@ import { noDateText } from './measured-words.ts';
 import { forecast, isoDay, landsAt, startDays, type Forecast, type ForecastSettings } from '../../src/forecast.ts';
 import { slotMoves, whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
-import { landingBoard, prQueues } from '../../src/landing-board.ts';
+import { landingBoard, needWork, opensStep, prQueues, prStep } from '../../src/landing-board.ts';
 import { riverReturns } from '../../src/river-returns.ts';
 import {
   backReason,
@@ -492,6 +492,7 @@ interface ServedBatch extends ServedLane {
           [stackable]="true"
           [stacked]="stackedCards()"
           (stackToggle)="cardStackToggle($event)"
+          (waitingOpen)="openPr($event.lander.id, $event.waiting.label)"
           (trainOpen)="openTrain($event)"
         />
       </bx-river>
@@ -1202,7 +1203,8 @@ export class RiverView {
         repository: this.river()?.narrow() ? name : t.rvLbName.replace('{project}', name),
         ...(mark === name ? {} : { mark }),
         queues: l.queues.map((q) => this.queueName(q)),
-        waiting: l.waiting.map((w) => ({ ...link(w.number), why: w.why, state: w.state })),
+        waiting: l.waiting.map((w) => ({ ...link(w.number), ...opensStep(l, w, this.storeSteps(), this.nodes()) })),
+        ...needWork(l, t),
         trains: l.trains.map((x) => ({
           ...this.drawnTrain(x, false),
           // The card is its repository's and each PR says its own state: no project, check or count is said twice.
@@ -1518,6 +1520,9 @@ export class RiverView {
     this.stepOpen.emit(id);
     this.column()?.show('step');
   }
+  /** F-191-T30: the step that opened a PR which did not land, its batch closed or not. */
+  protected openPr = (repo: string, label: string): void =>
+    this.openStep(prStep(this.storeSteps(), this.nodes(), repo, label)!);
   protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
   /**
    * B-356-T01: a train's head opens its panel (the batch panel makes way) and takes the focus: on its heading

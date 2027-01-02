@@ -54,7 +54,10 @@ export const troubledApps = () => [
     port: 4392,
     more: { usedBy: 'python' },
   }),
-  mac('swapped', '🧪', 'Swapped', 'An invented app', 'Un’app inventata', { state: 'changed', buttons: ['stop'] }),
+  mac('swapped', '🧪', 'Swapped', 'An invented app', 'Un’app inventata', {
+    state: 'changed',
+    buttons: ['register', 'stop'],
+  }),
   mac('silent', '🧪', 'Silent', 'An invented app', 'Un’app inventata', {
     state: 'not-answering',
     buttons: ['stop'],

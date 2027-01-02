@@ -41,6 +41,7 @@ import {
   changedCopies,
   putOff,
   stopsLanders,
+  withoutLook,
 } from './tighter.mjs';
 import { reached, runsPython, triggers } from './ci-commands.mjs';
 
@@ -511,6 +512,7 @@ export function checkRules(root) {
     ...(existsSync(join(root, '.harness.json'))
       ? [
           ...stopsLanders(root),
+          ...withoutLook(root, (w) => warnings.push(w)),
           ...dormant(root, stamp),
           ...changedCopies(root, stamp),
           ...hiddenCopies(root, stamp, Object.keys(json(join(root, 'tools/harness-files.json'))?.files ?? {})),
