@@ -247,6 +247,7 @@ export interface StoreApi extends ChatHistoryApi, MergeCheckApi {
   liveIndexGraph?(
     query?: import('./live-index.ts').LiveIndexGraphQuery,
     part?: 'open' | 'done',
+    shown?: boolean,
   ): Promise<import('./live-index.ts').LiveIndexGraphView>;
   /** F-164-T14: a record or step of any repository, read through the `record_document` read grant and rendered. */
   liveIndexRecord?(ref: unknown): Promise<import('./live-index.ts').LiveIndexRecordView>;
