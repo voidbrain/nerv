@@ -2,7 +2,8 @@
  * F-256-T45: finds, with no model, the open steps that another step may have overtaken. Three kinds of candidate:
  * `near` (a step closed or added since the last round and an open step the harness's overlap comparison ranks close),
  * `built` (an open step whose named files exist, or whose named pull requests are merged) and `dead-pin` (a pin of the
- * coordinator's positions with nothing open). A pair already judged is not read again until one of the two changes.
+ * coordinator's positions with nothing open); a fourth, `decision`, pairs a new or changed decision with the open steps
+ * nearest to it, and a new step with the decisions nearest to it. A pair already judged is not read again until one of the two changes.
  * Judging the candidates is F-256-T94. Plain TypeScript; the caller reads the steps, files and pins.
  */
 import { createHash } from 'node:crypto';
@@ -24,12 +25,16 @@ export interface OvertakenInput {
   files?: string[];
   /** Numbers of merged pull requests. */
   mergedPrs?: number[];
+  /** Decisions of docs/decisions and the standing decisions: an id and the text. */
+  decisions?: { id: string; text: string }[];
+  /** Ids of the decisions new or changed since the last round. */
+  changedDecisions?: string[];
   /** Pairs already judged: the pair's key, and the fingerprint it had then. */
   judged?: Record<string, string>;
 }
 
 export interface OvertakenCandidate {
-  kind: 'near' | 'built' | 'dead-pin';
+  kind: 'near' | 'built' | 'dead-pin' | 'decision';
   step: string;
   other?: string;
   score?: number;
@@ -73,12 +78,39 @@ export function findOvertaken(input: OvertakenInput): OvertakenCandidate[] {
     found.push(c);
   };
 
-  // New or closed steps against the nearest open ones: the comparison of tools/overlap.mjs, not a second one.
-  const subjects = input.changed.flatMap((id) => byId.get(id) ?? []);
-  const near = neighbours(input.steps, subjects);
+  // New or closed steps against the nearest open ones: the comparison of tools/overlap.mjs, not a second one. A decision
+  // is read as a step that stays open, so the same comparison pairs it with steps, whichever of the two is older.
+  const asStep = new Map(
+    (input.decisions ?? []).map((d) => [
+      d.id,
+      { id: d.id, title: d.id, goal: d.text, acceptance: [], status: 'decided' } as OverlapStep,
+    ]),
+  );
+  const subjects = [
+    ...input.changed.flatMap((id) => byId.get(id) ?? []),
+    ...(input.changedDecisions ?? []).flatMap((id) => asStep.get(id) ?? []),
+  ];
+  const near = neighbours([...input.steps, ...asStep.values()], subjects);
   for (const a of subjects)
     for (const { step: b, score } of (near.get(a.id) ?? []).slice(0, NEAREST)) {
       if (score < NEAR || CLOSED.includes(b.status ?? '')) continue;
+      const aDecision = asStep.has(a.id);
+      const bDecision = asStep.has(b.id);
+      if (aDecision && bDecision) continue;
+      if (aDecision || bDecision) {
+        const [s, d] = aDecision ? [b, a] : [a, b];
+        if (CLOSED.includes(s.status ?? '')) continue;
+        add({
+          kind: 'decision',
+          step: s.id,
+          other: d.id,
+          score,
+          reason: `${d.id} is ${aDecision ? 'new' : 'older'} and ${s.id} may not follow it`,
+          key: pairKey(s, d),
+          fingerprint: pairFingerprint(s, d),
+        });
+        continue;
+      }
       add({
         kind: 'near',
         step: b.id,
