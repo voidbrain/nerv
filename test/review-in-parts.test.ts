@@ -553,6 +553,27 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.row(1)!.state, 'approved');
   });
 
+  it('a commit that changes nothing after a no is read with what the no asked for', async () => {
+    const wrong = { where: 'src/a.ts:1', what: 'It is wrong.', blocking: true, security: false };
+    for (const files of [undefined, many]) {
+      const w = world([files ? job(1, { files }) : job(1)], {
+        read: async (_p, task) => {
+          w.tasks.push(task);
+          if (task.since) throw new NoVerdict('it changes nothing', 0, [], true);
+          const stands = w.tasks.length === 1 || task.known?.some((f) => f.what === wrong.what);
+          return { verdict: stands ? 'CHANGES' : 'APPROVE', findings: stands ? [wrong] : [], tokens: 1000, usage: [] };
+        },
+      });
+      await w.look();
+      const first = w.tasks.length;
+      w.prs[0]!.head = sha('b');
+      w.state.empty = [sha('b')];
+      await w.look();
+      assert.ok(w.tasks.slice(first).some((t) => !t.since && t.known?.length));
+      assert.equal(w.row(1)!.state, 'changes');
+    }
+  });
+
   it('the files between two commits count as GitHub lists them, a moved one once', async () => {
     const list = (count: number) =>
       filesBetween(
