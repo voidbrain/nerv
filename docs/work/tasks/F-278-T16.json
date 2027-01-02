@@ -42,7 +42,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3480,
+      "note": "planned"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
