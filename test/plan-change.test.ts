@@ -104,3 +104,36 @@ test('the command records a move and shows it; a refused one records nothing', (
   assert.match(shown[0]!, /^\* nerv:F-001-T03/);
   assert.match(shown[1]!, /^ {2}nerv:F-001-T01/);
 });
+
+test('an added step that merged without a place does not move the places of the others', () => {
+  const home = mkdtempSync(join(tmpdir(), 'plan-change-'));
+  planCommand(['add', 'nerv:F-001-T04', 'Fourth'], home);
+  const nodes = [
+    ...base.map((s, i) => ({ ...s, placement: i + 1 })),
+    { id: 'nerv:F-001-T04', title: 'Fourth', placement: null },
+  ];
+  assert.deepEqual(
+    markPlanChanges(nodes, home).map((n) => n.placement),
+    [1, 2, 3, null],
+  );
+});
+
+test('a file of changes that cannot be read leaves the graph as Git has it', () => {
+  const home = mkdtempSync(join(tmpdir(), 'plan-change-'));
+  const nodes = base.map((s, i) => ({ ...s, placement: i + 1 }));
+  for (const text of ['{ half', '[null, {"kind":"change","id":"nerv:F-001-T01"}]']) {
+    writeFileSync(join(home, 'plan-changes.json'), text);
+    assert.deepEqual(markPlanChanges(nodes, home), nodes);
+  }
+});
+
+test('a change Git holds is forgotten once the whole graph shows it, so a later order of Git stands', () => {
+  const home = mkdtempSync(join(tmpdir(), 'plan-change-'));
+  const nodes = base.map((s, i) => ({ ...s, placement: i + 1 }));
+  const merged = [nodes[2]!, nodes[0]!, nodes[1]!].map((n, i) => ({ ...n, placement: i + 1 }));
+  planCommand(['move', 'nerv:F-001-T03'], home);
+  markPlanChanges(merged, home);
+  assert.equal(markPlanChanges(nodes, home)[2]!.notInGit, true, 'a part of the graph forgets nothing');
+  markPlanChanges(merged, home, true);
+  assert.deepEqual(markPlanChanges(nodes, home, true), nodes);
+});
