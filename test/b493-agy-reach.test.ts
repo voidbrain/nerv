@@ -58,7 +58,14 @@ const NAMED: [what: string, rule: string][] = [
   ['launchd (launchctl)', '(allow job-creation (literal "/usr/bin/true"))'],
   ['launchd (launchctl)', '(allow job-creation (subpath "/usr"))'],
   ['launchd (launchctl)', `(allow job-creation (subpath "${PLACE}"))`],
+  ['other programs through Apple events', '(allow appleevent-send (appleevent-destination "com.google.antigravity"))'],
+  ['launchd (launchctl)', '(allow job-creation (literal "/usr/bin/git"))'],
   ["other programs' settings", '(allow user-preference-write (preference-domain "com.apple.Terminal"))'],
+];
+/** Named targets that not every Mac has. */
+const MAYBE: [what: string, rule: string, path: string][] = [
+  ['programs through open', 'lsopen', '/Applications/Antigravity.app'],
+  ['launchd (launchctl)', 'job-creation', '/usr/local'],
 ];
 const signal = new AbortController().signal;
 
@@ -96,6 +103,11 @@ describe('B-493-T19: askReach', { skip }, () => {
   for (const [what, rule] of NAMED)
     it(`names ${what} when the sandbox allows only ${rule.replace(PLACE, 'the job folder')}`, async () => {
       assert.deepEqual(await ask([rule], closed), [what]);
+    });
+
+  for (const [what, operation, path] of MAYBE)
+    it(`names ${what} when the sandbox allows only ${path}, and leaves it out on a Mac without it`, async () => {
+      assert.deepEqual(await ask([`(allow ${operation} (subpath "${path}"))`], closed), existsSync(path) ? [what] : []);
     });
 
   it('gives no answer about a place that is not there: macOS refuses it whatever the rules say', async () => {
@@ -150,6 +162,13 @@ describe(
     });
   },
 );
+
+describe('B-493-T19: the agy that is checked is asked about too', { skip }, () => {
+  it("refuses the job when launchd may start agy's own file only", async () => {
+    const rules = `${Object.values(RULES).join('')}(allow job-creation (regex #"/nerv-fake-agy-[^/]+/agy$"))`;
+    await refused(setup({ rules }), /could reach launchd \(launchctl\)$/);
+  });
+});
 
 describe('B-493-T19: the user temp folder without TMPDIR', { skip }, () => {
   it('still tries a socket there', async () => {
