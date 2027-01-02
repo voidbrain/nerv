@@ -92,7 +92,7 @@ describe('B-667-T01 what a batch holds for the other queues', () => {
     w.queues.freeze(2, [B1]);
     const st = await w.run();
     assert.deepEqual(st.waiting, [{ step: A1, on: B1, queue: 2 }]);
-    assert.throws(() => w.queues.freeze(1, [B1]), /already/);
+    assert.throws(() => w.queues.freeze(3, [B1]), /is already in Q-02/);
   });
 });
 
