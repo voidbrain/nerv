@@ -549,6 +549,22 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.match(h.status(1).wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(Q-02\)/);
   });
 
+  // F-185-T52: a step is named by its title, never by its number alone.
+  it('a wait names each step by its title, with its number beside it', async () => {
+    const h = harness({
+      nodes: [node(A1, { dependsOn: [B1], title: 'Draft the plan' }), node(B1, { title: 'Read the log' })],
+    });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [B1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.match(
+      h.status(1).wait!,
+      /“Draft the plan” \(alpha:F-001-T01\) waits on “Read the log” \(beta:F-002-T01\) \(Q-02\)/,
+    );
+  });
+
   it('the batch ends when no open step is left: its grant ends', async () => {
     const h = harness({ queues: 1 });
     h.queues.freeze(1, [A1]);
