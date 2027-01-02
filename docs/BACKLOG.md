@@ -13,7 +13,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 131 | 150 |
+| **Open** | 131 | 152 |
 | **Require Human 🧑** | 16 | 3 |
 
 ### Require Human 🧑
@@ -37,7 +37,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1109.25 h agent + 27.75 h owner across 825 open steps of 123 features and 116 other records. 170.5 h of actual effort recorded on 154 steps. Generated from the task files.
+**Remaining effort:** 1114.75 h agent + 27.75 h owner across 829 open steps of 123 features and 118 other records. 170.5 h of actual effort recorded on 154 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3067,49 +3067,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-665"></a>[🐞 B-665](#top)
-
-**A message that sends the owner to a terminal gives no button**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-665-T01 — Register again is a button on the app's card, with Touch ID in place of the terminal (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner 2027-01-01 in chat, word for word: "apps, some say Register it again in a terminal but give no buttons options" and "button to directly execute command or at least open terminal". On the Apps page a changed app shows only "Register it again in a terminal" (src/apps-view.ts, changedNote): no command and no button. About 25 messages on the pages name a terminal or a nerv command in the same way (apps-view, health-view, skills-view, and the git, models, pairing and host words of web/src/i18n.ts). Decided by the owner's words: every such message has a button, which runs the command directly where that is safe, or else opens a NERV terminal with the command typed and not run. |
-| **Reproduce** | Install a new version of a registered app with its own installer and open /apps: the card says Register it again in a terminal and has no button. |
-| **Check** | Each message that names a terminal command has its button on the Mac, and a new one without a button is refused by a check. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-665-t01"></a>B-665-T01 — Register again is a button on the app's card, with Touch ID in place of the terminal | — | 0 h | 0 h | Implemented; verification pending | — | [B-665-T02](#b-665-t02) | companion-and-phone | [PR #3408](https://github.com/voidbrain/nerv/pull/3408) recorded |
-| 🟡 Medium | <a id="b-665-t02"></a>B-665-T02 — A message with a terminal command opens a NERV terminal with the command typed, not run | — | 0 h | 3 h | Planned | [B-665-T01](#b-665-t01) | [B-665-T03](#b-665-t03) | companion-and-phone | — |
-| 🟢 Small | <a id="b-665-t03"></a>B-665-T03 — A message that names a terminal command without its button is refused by a check | — | 0 h | 1 h | Planned | [B-665-T02](#b-665-t02) | — | companion-and-phone | — |
-| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 4 h | 0 of 3 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-665.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-665-T01: [PR #3408](https://github.com/voidbrain/nerv/pull/3408) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2027-01-01 |
-| Verification | Pending |
-| Reviewed | 2027-01-01 |
-
-</details>
-
----
-
 ### <a id="b-667"></a>[🐞 B-667](#top)
 
 **A queue waits for a step that a removed queue let go**
@@ -3563,6 +3520,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-665"></a>[🐞 B-665](#top)
+
+**A message that sends the owner to a terminal gives no button**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 7 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-665-T01 — Register again is a button on the app's card, with Touch ID in place of the terminal (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2027-01-01 in chat, word for word: "apps, some say Register it again in a terminal but give no buttons options" and "button to directly execute command or at least open terminal". On the Apps page a changed app shows only "Register it again in a terminal" (src/apps-view.ts, changedNote): no command and no button. About 25 messages on the pages name a terminal or a nerv command in the same way (apps-view, health-view, skills-view, and the git, models, pairing and host words of web/src/i18n.ts). Decided by the owner's words: every such message has a button, which runs the command directly where that is safe, or else opens a NERV terminal with the command typed and not run. |
+| **Reproduce** | Install a new version of a registered app with its own installer and open /apps: the card says Register it again in a terminal and has no button. |
+| **Check** | Each message that names a terminal command has its button on the Mac, and a new one without a button is refused by a check. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-665-t01"></a>B-665-T01 — Register again is a button on the app's card, with Touch ID in place of the terminal | — | 0 h | 0 h | Implemented; verification pending | — | [B-665-T02](#b-665-t02) | companion-and-phone | [PR #3408](https://github.com/voidbrain/nerv/pull/3408) recorded |
+| 🟡 Medium | <a id="b-665-t04"></a>B-665-T04 — A job that a restart cut off is released by NERV when nothing of it can be alive, else by a button in the River | — | 0 h | 3 h | Planned | — | — | companion-and-phone | [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded |
+| 🟡 Medium | <a id="b-665-t02"></a>B-665-T02 — A message with a terminal command opens a NERV terminal with the command typed, not run | — | 0 h | 3 h | Planned | [B-665-T01](#b-665-t01) | [B-665-T03](#b-665-t03) | companion-and-phone | — |
+| 🟢 Small | <a id="b-665-t03"></a>B-665-T03 — A message that names a terminal command without its button is refused by a check | — | 0 h | 1 h | Planned | [B-665-T02](#b-665-t02) | — | companion-and-phone | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 7 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-665.md) · [Notes](work/notes/B-665/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-665-T01: [PR #3408](https://github.com/voidbrain/nerv/pull/3408) recorded · B-665-T04: [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2027-01-01 |
+| Verification | Pending |
+| Reviewed | 2027-01-02 |
+
+</details>
+
+---
+
 ### <a id="f-240"></a>[✨ F-240](#top)
 
 **Steps awaiting verification are verified automatically: after each landed train and nightly.**
@@ -3893,7 +3894,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-278-t12"></a>F-278-T12 — All green is said only when every rule is held in the project itself | — | 0 h | 0.75 h | Planned | — | — | workshop-and-planning | 🤖 | — |
 | 🟢 Small | <a id="f-278-t13"></a>F-278-T13 — NERV on harness 18.11.0; a pull request that NERV opens says what it repairs | — | 0 h | 0 h | Implemented; verification pending | — | [F-278-T14](#f-278-t14) | maintenance | 🤖 | [PR #3457](https://github.com/voidbrain/nerv/pull/3457) recorded |
 | 🟢 Small | <a id="f-278-t14"></a>F-278-T14 — The first weekly run of the unit tests on another day is read | — | 0 h | 0 h | Implemented; verification pending | [F-278-T13](#f-278-t13) | — | maintenance | 🤖 | [PR #3462](https://github.com/voidbrain/nerv/pull/3462) recorded |
-| 🟡 Medium | <a id="f-278-t16"></a>F-278-T16 — One command says what loads the machine and fills the disk, by NERV's own causes | — | 0 h | 4 h | Planned | — | — | updates-and-reliability | 🤖 | [PR #3480](https://github.com/voidbrain/nerv/pull/3480) planned |
+| 🟡 Medium | <a id="f-278-t16"></a>F-278-T16 — One command says what loads the machine and fills the disk, by NERV's own causes | — | 0 h | 4 h | Planned | — | — | updates-and-reliability | 🤖 | [PR #3480](https://github.com/voidbrain/nerv/pull/3480) planned; [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded |
 | 🟣 Very large | **Total** | — | 0 h (0 of 15 steps recorded) | 16.75 h | 7 of 15 completed | | | | | |
 
 <details><summary>Done steps (7)</summary>
@@ -3917,7 +3918,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-278-T01: [PR #2918](https://github.com/voidbrain/nerv/pull/2918) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T02: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T03: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded; [PR #3040](https://github.com/voidbrain/nerv/pull/3040) opened by NERV from coding/f-278-t03-419cdcc8; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T04: [PR #3048](https://github.com/voidbrain/nerv/pull/3048) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T05: [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built · F-278-T06: [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T07: [PR #3066](https://github.com/voidbrain/nerv/pull/3066) built; [PR #3226](https://github.com/voidbrain/nerv/pull/3226) closed · F-278-T08: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T09: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T10: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T11: [PR #3235](https://github.com/voidbrain/nerv/pull/3235) built · F-278-T13: [PR #3457](https://github.com/voidbrain/nerv/pull/3457) recorded · F-278-T14: [PR #3462](https://github.com/voidbrain/nerv/pull/3462) recorded · F-278-T16: [PR #3480](https://github.com/voidbrain/nerv/pull/3480) planned. — |
+| PR / evidence | Steps: F-278-T01: [PR #2918](https://github.com/voidbrain/nerv/pull/2918) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T02: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T03: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded; [PR #3040](https://github.com/voidbrain/nerv/pull/3040) opened by NERV from coding/f-278-t03-419cdcc8; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T04: [PR #3048](https://github.com/voidbrain/nerv/pull/3048) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T05: [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built · F-278-T06: [PR #3051](https://github.com/voidbrain/nerv/pull/3051) built; [PR #3096](https://github.com/voidbrain/nerv/pull/3096) read and closed · F-278-T07: [PR #3066](https://github.com/voidbrain/nerv/pull/3066) built; [PR #3226](https://github.com/voidbrain/nerv/pull/3226) closed · F-278-T08: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T09: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T10: [PR #3068](https://github.com/voidbrain/nerv/pull/3068) planned · F-278-T11: [PR #3235](https://github.com/voidbrain/nerv/pull/3235) built · F-278-T13: [PR #3457](https://github.com/voidbrain/nerv/pull/3457) recorded · F-278-T14: [PR #3462](https://github.com/voidbrain/nerv/pull/3462) recorded · F-278-T16: [PR #3480](https://github.com/voidbrain/nerv/pull/3480) planned; [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-27 |
@@ -6904,6 +6905,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-23 |
 | Verification | Pending |
 | Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### <a id="b-593"></a>[🐞 B-593](#top)
+
+**"Dimmi gli ingredienti" does not start the cooking session, so the next words go to the model**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-593-T01 — Failing test first: "ingredienti per …" starts the cooking session, in Italian and English (Planned).
+
+| | |
+|---|---|
+| **Issue** | Asking for a saved recipe's ingredients lists them but starts no cooking session: readCookingCommand (src/cooking-session.ts) starts one only on cuciniamo, cucina, prepariamo, cook or let's cook. The next "vai col primo step" and "imposta un timer di 10 minuti" then go to the model, which invents a first step and sets no timer. Found by the agent check F-083-T09 on 2026-12-23, on a throwaway NERV with an invented recipe and the local model. |
+| **Reproduce** | Save an invented recipe, then in one conversation: nerv chat "dimmi gli ingredienti per la torta di avena", "vai col primo step", "imposta un timer di 10 minuti", "avanti". The first answer lists the ingredients; the second is not step 1 of the recipe, the third asks what the timer is for, the fourth repeats that question |
+| **Check** | The four messages give the ingredients, step 1, a running timer and step 2, in Italian and in English, with "primo step" and a timer in words ("dieci minuti", "ten minutes") too; a question about ingredients that names no saved recipe still goes to the model |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-593-t01"></a>B-593-T01 — Failing test first: "ingredienti per …" starts the cooking session, in Italian and English | — | 0 h | 1 h | Planned | assistant-skills | [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-593.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-593-T01: [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2027-01-02 |
 
 </details>
 
@@ -13616,6 +13658,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-594"></a>[🐞 B-594](#top)
+
+**Workshop card parts stick out past the card's edge on the phone and in the Kanban**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-594-T01 — Failing test first: a card's touch buttons stay inside it in the Graph (Planned).
+
+| | |
+|---|---|
+| **Issue** | Graph on a touch screen: a card's move and menu buttons end 54 px past its right edge at 390 px, because moveW() and the vertical offset in web/src/work-graph.ts make room for the 44 px touch buttons only in the List (listCoarse, B-395 and B-396). Kanban at 1440 px: the hours cross the card's right edge. Found by the agent check F-164-T09 on 2026-12-23, with invented steps. |
+| **Reproduce** | Open the Workshop with touch at 390 px, Steps, Graph: the buttons with the arrows and the three dots sit partly outside every card. At 1440 px press Kanban: the hours beside a step ID such as F-005-T01 (0.25h) cross the border |
+| **Check** | At 390 px with touch and at 1440 px, in the Graph and the Kanban, every button and the hours of a card lie inside its edges, buttons stay 44 px on touch, axe is clean |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-594-t01"></a>B-594-T01 — Failing test first: a card's touch buttons stay inside it in the Graph | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded |
+| 🟢 Small | <a id="b-594-t02"></a>B-594-T02 — Failing test first: a Kanban card's hours stay inside it at 1440 px | — | 0 h | 0.5 h | Planned | workshop-and-planning | [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-594.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-594-T01: [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded · B-594-T02: [PR #3485](https://github.com/voidbrain/nerv/pull/3485) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2027-01-02 |
 
 </details>
 

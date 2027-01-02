@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-594-T02",
+  "parent": "B-594",
+  "title": "Failing test first: a Kanban card's hours stay inside it at 1440 px",
+  "goal": "Failing test first: a Kanban card's hours stay inside it at 1440 px",
+  "status": "planned",
+  "acceptance": [
+    "A browser test at 1440 px with a 0.25 h step fails before the fix: the hours lie inside the card in the Kanban, whatever the length of the step ID"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-card-edges.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3485,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
