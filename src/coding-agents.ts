@@ -24,10 +24,9 @@ import {
   agyTokens,
   type AgySelfCheckInput,
 } from './agy-self-check.ts';
+import { CodingAgentError, withMessage } from './coding-agent-error.ts';
 import { JobOutput, redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
-  CodingAgentError,
-  withMessage,
   jobGitDirs,
   lendJobGitFolder,
   NO_CODING_ON_WINDOWS,

@@ -6,6 +6,7 @@ import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
 import { prCreateRefused } from './pr-limit.ts';
 import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
 import type { JobPreparation } from './agy-packages.ts';
+import { CodingAgentError, withMessage } from './coding-agent-error.ts';
 import { killChild } from './kill-child.ts';
 import { keepJobTools } from './job-tools.ts';
 import { committedFile, stepTask, withStepProcedures } from './step-procedures.ts';
@@ -140,37 +141,6 @@ export type CodingJobAgentRunner = ((
 
 /** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
 export const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
-
-/** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
-export class CodingAgentError extends Error {
-  readonly spend: CodingJobResult['spend'];
-  /** B-493-T06: what the agent of a finished run answered: kept apart, since NERV reads the cause from the message. */
-  readonly answer: string | undefined;
-  /** B-591-T02: the spend was read before a stop and may be incomplete. */
-  readonly incomplete: boolean;
-  /** B-493-T07: NERV's check of agy's sandbox refused the job before agy ran it. */
-  readonly sandboxRefused: boolean;
-  constructor(
-    message: string,
-    spend: CodingJobResult['spend'],
-    answer?: string,
-    incomplete = false,
-    sandboxRefused = false,
-  ) {
-    super(message);
-    this.spend = spend;
-    this.answer = answer;
-    this.incomplete = incomplete;
-    this.sandboxRefused = sandboxRefused;
-  }
-}
-
-/** `error` with another message, keeping what else it knows of the run. */
-export function withMessage(error: unknown, message: string): Error {
-  return error instanceof CodingAgentError
-    ? new CodingAgentError(message, error.spend, error.answer, error.incomplete, error.sandboxRefused)
-    : new Error(message);
-}
 
 export interface CodingJobResult {
   status: 'completed' | 'cancelled' | 'failed' | 'not_started';

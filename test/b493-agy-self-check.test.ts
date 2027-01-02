@@ -23,7 +23,7 @@ import { basename, delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { agyChanged, agyJobSettings } from '../src/agy-self-check.ts';
 import { buildAgentCommand, createAgentRunner } from '../src/coding-agents.ts';
-import { CodingAgentError } from '../src/coding-job.ts';
+import { CodingAgentError } from '../src/coding-agent-error.ts';
 import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
 
 const dirs: string[] = [];

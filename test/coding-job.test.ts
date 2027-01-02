@@ -21,9 +21,9 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { afterEach, describe, it, mock } from 'node:test';
+import { CodingAgentError } from '../src/coding-agent-error.ts';
 import {
   buildHarnessPushProposal,
-  CodingAgentError,
   defaultPrOpener,
   detachJobHeadAsync,
   jobBranchCommits,

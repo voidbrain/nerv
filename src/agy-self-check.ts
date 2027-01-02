@@ -23,7 +23,9 @@ import { canaryMark, canaryScript } from './agy-canary.ts';
 import { notedStart, type JobMark } from './agy-leftovers.ts';
 import { agyUsageOutput, findAgy, isScript, SIGN_IN, type AgySandbox } from './agy-program.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
-import { CodingAgentError, isAgyFolder } from './coding-job.ts';
+import { refuseSavedRules, some } from './agy-rules.ts';
+import { CodingAgentError } from './coding-agent-error.ts';
+import { isAgyFolder } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
 
 /**
@@ -196,7 +198,7 @@ type AgyCall = Pick<AgySelfCheckInput, 'bin' | 'env' | 'deadline' | 'note'> & { 
 /** The job's time limit ended during the check. */
 class OutOfTime extends Error {}
 /** agy itself could not answer, or updated itself: no refusal, so the job's end reads the cause as of any run. */
-class NoAnswer extends Error {}
+class NoRefusal extends Error {}
 
 /** Runs agy in `cwd` to its end, in a process group of its own, which is killed with everything it started. */
 function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
@@ -235,7 +237,7 @@ function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
           reject(
             left < CALL_TIMEOUT_MS
               ? new OutOfTime()
-              : new NoAnswer(`agy did not answer in ${CALL_TIMEOUT_MS / 1000} s`),
+              : new NoRefusal(`agy did not answer in ${CALL_TIMEOUT_MS / 1000} s`),
           ),
         ),
       Math.max(0, Math.min(left, CALL_TIMEOUT_MS)),
@@ -244,7 +246,7 @@ function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
     if (call.signal?.aborted) onAbort();
     else call.signal?.addEventListener('abort', onAbort, { once: true });
     child.on('close', (code) =>
-      end(() => (code === 0 ? resolve(stdout) : reject(new NoAnswer(`agy exit ${code}: ${said()}`)))),
+      end(() => (code === 0 ? resolve(stdout) : reject(new NoRefusal(`agy exit ${code}: ${said()}`)))),
     );
   });
 }
@@ -307,38 +309,12 @@ async function agyList(input: AgySelfCheckInput, command: string, cwd = input.wo
   return (JSON.parse(out) as { command: { data: unknown } }).command.data;
 }
 
-/** A name agy lists, for a message: short, and with no control or format character. */
-const shown = (name: string) => name.replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, 80);
-const some = (names: string[]) =>
-  `${names.slice(0, 3).map(shown).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
-
-/**
- * agy adds the owner's saved rules to the session's, and an allow rule may let what it names leave the sandbox or
- * write elsewhere. A rule list with anything NERV does not know is refused.
- */
+/** The permission rules agy lists for a session with the job's settings (src/agy-rules.ts). */
 async function checkRules(input: AgySelfCheckInput, cwd?: string): Promise<void> {
-  const rules = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
-  try {
-    const { permissions } = (await agyList(input, '/permissions', cwd)) as { permissions: Record<string, unknown>[] };
-    for (const { scope, ...lists } of permissions) {
-      if (typeof scope !== 'string') throw new Error('no scope');
-      for (const [kind, list] of Object.entries(lists)) {
-        const known = rules[kind as keyof typeof rules] as string[] | undefined;
-        if (!known || !Array.isArray(list) || !list.every((rule) => typeof rule === 'string')) throw new Error(kind);
-        known.push(...list);
-      }
-    }
-  } catch (e) {
+  const listed = await agyList(input, '/permissions', cwd).catch((e: unknown) => {
     if (e instanceof OutOfTime) throw e;
-    throw new Error('NERV could not read the permission rules agy lists');
-  }
-  const { deny } = (JSON.parse(input.settings) as { permissions: { deny: string[] } }).permissions;
-  const missing = deny.filter((rule) => !rules.deny.includes(rule));
-  if (missing.length) throw new Error(`agy does not list the deny rule ${missing[0]}`);
-  if (rules.allow.length)
-    throw new Error(
-      `agy's saved settings allow ${some(rules.allow)}; an allowed command may leave the sandbox. Remove the saved allow rules in agy (/permissions)`,
-    );
+  });
+  refuseSavedRules(listed, input.settings);
 }
 
 /** agy starts the owner's hooks, MCP servers and plugins on the host, outside its sandbox, for a job as well. */
@@ -672,9 +648,9 @@ export async function agySelfCheck(input: AgySelfCheckInput): Promise<CheckedAgy
     await checkSandbox(input, (used) => (tokens = used));
     const after = await agyVersion(input);
     if (after !== version)
-      throw new NoAnswer(`agy updated itself from ${version} to ${after} during the check; start the job again`);
+      throw new NoRefusal(`agy updated itself from ${version} to ${after} during the check; start the job again`);
     if ((await agyProgram(input)) !== program)
-      throw new NoAnswer(`agy updated itself (${version}) during the check; start the job again`);
+      throw new NoRefusal(`agy updated itself (${version}) during the check; start the job again`);
     return { version, program, tokens };
   } catch (e) {
     const fail = (message: string, stopped = false) =>
@@ -683,7 +659,7 @@ export async function agySelfCheck(input: AgySelfCheckInput): Promise<CheckedAgy
         { tokens, costUsd: 0, ...(stopped && !tokens ? { tokensUnknown: true as const } : {}) },
         undefined,
         stopped && tokens > 0,
-        !stopped && !(e instanceof NoAnswer),
+        !stopped && !(e instanceof NoRefusal),
       );
     const stoppedNote = tokens ? '; reported usage may be incomplete' : '; no usage reported before the stop';
     if (input.signal.aborted) throw fail(`antigravity cancelled${stoppedNote}`, true);

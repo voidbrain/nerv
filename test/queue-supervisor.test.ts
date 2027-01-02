@@ -11,7 +11,7 @@ import { runnersWithRoom } from '../src/queue-health.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { agentAlive } from '../src/agent-process.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
-import type { JobEnd, JobEndCause } from '../src/queue-grants.ts';
+import type { JobEndCause } from '../src/queue-grants.ts';
 import { RpcFault } from '../src/rpc.ts';
 import { QueueStore, VERIFY_BRIEF } from '../src/queue-store.ts';
 import {
@@ -1949,44 +1949,6 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
       reading(100, '2030-01-08T09:01:30.000Z', 'antigravity-others'),
     ]);
     assert.equal(h.starts.length, 2);
-  });
-});
-
-describe('B-493-T07: a queue stops for a refused agy self-check, which only NERV can say', () => {
-  const copied =
-    "completed: setup: agy's sandbox self-check failed, so the job did not run: agy has saved rules that also apply " +
-    'to a job: command(gh). Move them with: node invented-command.mjs';
-  const ended = async (runner: string, end: JobEnd) => {
-    const h = harness({ queues: 1, local: false, nodes: [node(A1)] });
-    h.queues.freeze(1, [A1]);
-    await h.supervisor.tick();
-    h.approve(0);
-    await h.supervisor.tick();
-    assert.equal(h.starts.length, 1);
-    // No agy job starts yet (B-493), so the job that ran is made one.
-    h.db.prepare('UPDATE queue_jobs SET runner = ?').run(runner);
-    h.advance(60_000);
-    h.endJob('job-1', 'failed', copied, end);
-    await h.supervisor.tick();
-    return h;
-  };
-
-  for (const runner of ['claude', 'codex', 'antigravity'])
-    it(`the last words of a ${runner} job do not: the step is tried again, and the owner is told nothing`, async () => {
-      const h = await ended(runner, {});
-      assert.equal(h.starts.length, 2);
-      assert.notEqual(h.status(1).state, 'stuck');
-      assert.deepEqual(h.notes, []);
-    });
-
-  it('the refusal itself does, with one message that takes nothing from the words of the failure', async () => {
-    const h = await ended('antigravity', { cause: 'sandbox-check' });
-    await h.supervisor.tick();
-    assert.equal(h.starts.length, 1);
-    assert.equal(h.status(1).state, 'stuck');
-    assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /check of its sandbox.*\/permissions/);
-    assert.doesNotMatch(h.notes[0]!, /invented-command|command\(gh\)/);
   });
 });
 

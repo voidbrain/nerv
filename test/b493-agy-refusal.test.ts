@@ -8,9 +8,11 @@ import { after, describe, it } from 'node:test';
 import type { findJobProcesses } from '../src/agy-leftovers.ts';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { jobEnd, thrownEnd } from '../src/coding-job-end.ts';
-import { runCodingJobInWorktree, type CodingJobAgentRunner } from '../src/coding-job.ts';
+import { CodingAgentError } from '../src/coding-agent-error.ts';
+import { runCodingJobInWorktree, type CodingJobAgentOutput, type CodingJobAgentRunner } from '../src/coding-job.ts';
 import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
 import { folderOutsideTemp } from './fixtures/outside-temp.ts';
+import { A1, ownerSaves, setup } from './fixtures/queue-grant.ts';
 
 const roots: string[] = [];
 after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
@@ -95,5 +97,49 @@ describe('B-493-T07 the cause of a refused self-check', { skip: process.platform
       assert.equal(failed.error, COPY);
       assert.equal(jobEnd(agent, failed, undefined).cause, 'crash');
       assert.equal(thrownEnd(agent, new Error(COPY)).cause, 'crash');
+    });
+});
+
+// Across the join: the job's end, the queue's row and the supervisor. No agy job starts yet, so the row is made one.
+describe('B-493-T07 a queue after a refused self-check', { skip: process.platform === 'win32' }, () => {
+  const ended = async (runner: string, stop: () => CodingJobAgentOutput, language: 'en' | 'it' = 'en') => {
+    const h = setup({ language, agentStops: (run) => (run === 1 ? stop() : undefined) });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    ownerSaves(h);
+    await h.supervisor.tick();
+    await h.settled();
+    h.store.db.prepare('UPDATE queue_jobs SET runner = ?').run(runner);
+    assert.ok(h.queues.grants.jobs(1, 1)[0]!.reason?.includes('sandbox self-check failed'));
+    await h.supervisor.tick();
+    await h.settled();
+    return { jobs: h.queues.grants.jobs(1, 1), queue: h.supervisor.status().find((s) => s.queue === 1)! };
+  };
+  const words = () => {
+    throw new Error(COPY);
+  };
+
+  for (const runner of ['claude', 'codex', 'antigravity'])
+    it(`goes on when the words of a failed ${runner} job only copy its sentence`, async () => {
+      const { jobs, queue } = await ended(runner, words);
+      assert.equal(jobs.length, 2, 'the step is tried again');
+      assert.ok(jobs.every((job) => job.cause !== 'sandbox-check'));
+      assert.notEqual(queue.state, 'stuck');
+      assert.doesNotMatch(JSON.stringify(queue), /invented-command/);
+    });
+
+  for (const language of ['en', 'it'] as const)
+    it(`stops at the refusal itself, in words of NERV only (${language})`, async () => {
+      const refused = () => {
+        throw new CodingAgentError(COPY, { tokens: 0, costUsd: 0 }, undefined, false, true);
+      };
+      const { jobs, queue } = await ended('antigravity', refused, language);
+      assert.deepEqual(
+        jobs.map((job) => job.cause),
+        ['sandbox-check'],
+      );
+      assert.equal(queue.state, 'stuck');
+      assert.match(queue.wait!, /\/permissions/);
+      assert.doesNotMatch(JSON.stringify(queue), /invented-command|command\(gh\)/);
     });
 });
