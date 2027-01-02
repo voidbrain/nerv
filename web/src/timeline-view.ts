@@ -1,5 +1,4 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { modelLabel } from './model-label.ts';
 import {
   afterNextRender,
   Component,
@@ -16,10 +15,15 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  BxButton,
   BxCalendar,
+  BxCheckbox,
   BxDisclosure,
   BxGantt,
+  BxInput,
+  BxSelect,
   BxTrainPanel,
+  type SelectOption,
   type CalendarLanding,
   type CalendarNightSlot,
   type CalendarSession,
@@ -54,6 +58,7 @@ import { dayLabel, formatDate } from '../../src/dates.ts';
 import { basisLines, basisText, ForecastStore, perDayText, queuesText, reasonText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { NewCountNote } from './new-count-note.ts';
+import { NightQueueForm } from './night-queue-form.ts';
 import { noDateText, ratioText } from './measured-words.ts';
 import { calendarMarks, sessionTime } from '../../src/availability.ts';
 import { calendarLandings, landingBars, LANDINGS } from '../../src/calendar-landings.ts';
@@ -64,9 +69,8 @@ import { GroupPanel } from './group-panel.ts';
 import { QueueForm } from './queue-form.ts';
 import { onQueuesMoved, QueueHealthReading } from './queue-health.ts';
 import { queueActionLabel, QueueRows, type QueueButton } from './queue-rows.ts';
-import { MAX_QUEUES, queueName, RUNNERS, runnerModels, type Runner } from '../../src/queue-runs.ts';
+import { queueName, RUNNERS } from '../../src/queue-runs.ts';
 import { controlRows } from '../../src/queue-rows.ts';
-import { NIGHT_FROM, NIGHT_TO } from '../../src/night-queue.ts';
 import { groupItems, nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
@@ -86,7 +90,11 @@ const PR_WAIT_EVERY_MS = 30_000;
   selector: 'nerv-timeline',
   imports: [
     BxGantt,
+    BxButton,
     BxCalendar,
+    BxCheckbox,
+    BxInput,
+    BxSelect,
     BxTrainPanel,
     BxDataTable,
     BxDisclosure,
@@ -94,6 +102,7 @@ const PR_WAIT_EVERY_MS = 30_000;
     GroupPanel,
     NewCountNote,
     NgTemplateOutlet,
+    NightQueueForm,
     QueueForm,
     QueueRows,
     TimelineRowsPick,
@@ -101,26 +110,32 @@ const PR_WAIT_EVERY_MS = 30_000;
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar tl-settings">
-        <label
-          >{{ t().tlQueues }}
-          <select data-testid="tl-queues" [value]="'' + draft().queues" (change)="set('queues', $event)">
-            @for (q of queueChoices(); track q) {
-              <option [value]="'' + q" [selected]="q === draft().queues">{{ q }}</option>
-            }
-          </select></label
-        >
+        <span class="fld">
+          <label for="tl-queues-select">{{ t().tlQueues }}</label>
+          <bx-select
+            size="sm"
+            selectId="tl-queues-select"
+            data-testid="tl-queues"
+            [options]="queueOptions()"
+            [value]="'' + draft().queues"
+            (valueChange)="set('queues', $event)"
+          />
+        </span>
         <nerv-queue-form [today]="today" />
-        <label
-          >{{ t().tlHours }}
-          <input
+        <span class="fld">
+          <label for="tl-hours-input">{{ t().tlHours }}</label>
+          <bx-input
+            size="sm"
+            inputId="tl-hours-input"
             data-testid="tl-hours"
             type="number"
             min="0.5"
             max="24"
             step="0.5"
-            [value]="draft().hoursPerDay"
-            (change)="set('hoursPerDay', $event)"
-        /></label>
+            [value]="'' + draft().hoursPerDay"
+            (change)="set('hoursPerDay', $any($event.target).value)"
+          />
+        </span>
         <nerv-timeline-rows-pick [(rows)]="rowsBy" [(order)]="rowsOrder" />
       </p>
       <nerv-new-count [nodes]="nodes()" [all]="allNodes()" />
@@ -135,9 +150,9 @@ const PR_WAIT_EVERY_MS = 30_000;
             · {{ t().tlWhatIf }} <b data-testid="tl-whatif">{{ day(whatIf().last) }}</b>
           }
           @if (settingsChanged()) {
-            <button type="button" class="btn" data-testid="tl-save" (click)="save()">{{ t().tlSave }}</button>
+            <bx-button size="sm" data-testid="tl-save" (pressed)="save()">{{ t().tlSave }}</bx-button>
           }
-          <button type="button" class="btn" (click)="reset()">{{ t().tlReset }}</button>
+          <bx-button size="sm" (pressed)="reset()">{{ t().tlReset }}</bx-button>
         }
         @if (store.unsaved()) {
           · <span data-testid="tl-unsaved">{{ t().tlUnsaved }}</span>
@@ -165,57 +180,72 @@ const PR_WAIT_EVERY_MS = 30_000;
         </p>
         <p class="tl-bar tl-settings">
           @for (q of agentQueues(); track q.queue) {
-            <label
-              >{{ q.label }}
-              <select data-testid="tl-agent" [attr.data-queue]="q.queue" (change)="setAgent(q.queue, $event)">
-                @for (r of runners; track r) {
-                  <option [value]="r" [selected]="r === q.runner">{{ r }}</option>
-                }
-              </select></label
-            >
+            <span class="fld">
+              <label [for]="'tl-agent-' + q.queue">{{ q.label }}</label>
+              <bx-select
+                size="sm"
+                [selectId]="'tl-agent-' + q.queue"
+                data-testid="tl-agent"
+                [attr.data-queue]="q.queue"
+                [options]="runnerOptions"
+                [value]="q.runner"
+                (valueChange)="setAgent(q.queue, $event)"
+              />
+            </span>
           }
         </p>
         <p class="tl-bar tl-settings">
-          <label
-            >{{ t().tlUpgrade }}
-            <select data-testid="tl-upgrade" (change)="setUpgrade({ provider: $any($event.target).value })">
-              <option value="" [selected]="!upgrade()">{{ t().tlUpgradeNone }}</option>
-              @for (a of upgradable(); track a.provider) {
-                <option [value]="a.provider" [selected]="a.provider === upgrade()?.provider">{{ a.provider }}</option>
-              }
-            </select></label
-          >
+          <span class="fld">
+            <label for="tl-upgrade-select">{{ t().tlUpgrade }}</label>
+            <bx-select
+              size="sm"
+              selectId="tl-upgrade-select"
+              data-testid="tl-upgrade"
+              [options]="upgradeOptions()"
+              [value]="upgrade()?.provider ?? ''"
+              (valueChange)="setUpgrade({ provider: $event })"
+            />
+          </span>
           @if (upgrade(); as u) {
-            <label
-              >{{ t().tlUpgradeFactor }}
-              <input
+            <span class="fld">
+              <label for="tl-upgrade-factor-input">{{ t().tlUpgradeFactor }}</label>
+              <bx-input
+                size="sm"
+                inputId="tl-upgrade-factor-input"
                 data-testid="tl-upgrade-factor"
                 type="number"
                 min="1.5"
                 max="20"
                 step="0.5"
-                [value]="u.factor"
+                [value]="'' + u.factor"
                 (change)="setUpgrade({ factor: +$any($event.target).value })"
-            /></label>
-            <label
-              >{{ t().tlUpgradeFrom }}
-              <select data-testid="tl-upgrade-from" (change)="setUpgrade({ from: +$any($event.target).value })">
-                @for (w of upgradeWeeks(); track w.week) {
-                  <option [value]="w.week" [selected]="w.week === u.from">{{ w.label }}</option>
-                }
-              </select></label
-            >
-            <label
-              >{{ t().tlUpgradeWeeks }}
-              <input
+              />
+            </span>
+            <span class="fld">
+              <label for="tl-upgrade-from-select">{{ t().tlUpgradeFrom }}</label>
+              <bx-select
+                size="sm"
+                selectId="tl-upgrade-from-select"
+                data-testid="tl-upgrade-from"
+                [options]="upgradeWeekOptions()"
+                [value]="u.from"
+                (valueChange)="setUpgrade({ from: $event })"
+              />
+            </span>
+            <span class="fld">
+              <label for="tl-upgrade-weeks-input">{{ t().tlUpgradeWeeks }}</label>
+              <bx-input
+                size="sm"
+                inputId="tl-upgrade-weeks-input"
                 data-testid="tl-upgrade-weeks"
                 type="number"
                 min="1"
                 max="12"
                 step="1"
-                [value]="u.weeks"
+                [value]="'' + u.weeks"
                 (change)="setUpgrade({ weeks: +$any($event.target).value })"
-            /></label>
+              />
+            </span>
           }
         </p>
         <p class="meta">{{ t().tlAllowanceHint }}</p>
@@ -264,56 +294,12 @@ const PR_WAIT_EVERY_MS = 30_000;
               >{{ t().tlNightQueue.replace('{q}', letter(n.queue)) }} · {{ n.runner }} · {{ n.model }} ·
               {{ n.from }}–{{ n.to }}</span
             >
-            <button type="button" class="btn" data-testid="tl-night-remove" (click)="store.setNight(n.queue, null)">
+            <bx-button size="sm" data-testid="tl-night-remove" (pressed)="store.setNight(n.queue, null)">
               {{ t().tlNightRemove }}
-            </button>
+            </bx-button>
           </p>
         }
-        <p class="tl-bar">
-          <label
-            >{{ t().tlNightQueueLabel }}
-            <select data-testid="tl-night-q" (change)="nightQueue.set(+$any($event.target).value)">
-              @for (q of queueNumbers(); track q) {
-                <option [value]="q" [selected]="q === nightQueue()">{{ letter(q) }}</option>
-              }
-            </select></label
-          >
-          <label
-            >{{ t().tlNightRunner }}
-            <select data-testid="tl-night-runner" (change)="pickRunner($any($event.target).value)">
-              @for (r of runners; track r) {
-                <option [value]="r" [selected]="r === nightRunner()">{{ r }}</option>
-              }
-            </select></label
-          >
-          <label
-            >{{ t().tlNightModel }}
-            <select data-testid="tl-night-model" (change)="nightModel.set($any($event.target).value)">
-              @for (m of nightModels(); track m) {
-                <option [value]="m" [selected]="m === nightModel()">{{ nightLabel(m) }}</option>
-              }
-            </select></label
-          >
-          <label
-            >{{ t().tlNightFrom }}
-            <input
-              data-testid="tl-night-from"
-              class="wide"
-              type="time"
-              [value]="nightFrom()"
-              (change)="nightFrom.set($any($event.target).value)"
-          /></label>
-          <label
-            >{{ t().tlNightTo }}
-            <input
-              data-testid="tl-night-to"
-              class="wide"
-              type="time"
-              [value]="nightTo()"
-              (change)="nightTo.set($any($event.target).value)"
-          /></label>
-          <button type="button" class="btn" data-testid="tl-night-save" (click)="saveNight()">{{ t().tlNightSave }}</button>
-        </p>
+        <p class="tl-bar"><nerv-night-queue-form [queues]="draft().queues" /></p>
         @if (store.nightError(); as e) {
           <p class="tl-bar" role="alert" data-testid="tl-night-error">{{ e }}</p>
         }
@@ -321,16 +307,12 @@ const PR_WAIT_EVERY_MS = 30_000;
       <fieldset class="tl-week" data-testid="tl-weekly-off">
         <legend>{{ t().tlWeeklyOff }}</legend>
         @for (d of weekdays(); track d.day) {
-          <label
-            ><input type="checkbox" [checked]="d.off" (change)="toggleWeekday(d.day)" />
-            {{ d.name }}</label
-          >
+          <bx-checkbox size="sm" [checked]="d.off" (checkedChange)="toggleWeekday(d.day)">{{ d.name }}</bx-checkbox>
         }
       </fieldset>
-      <label class="tl-planner"
-        ><input type="checkbox" data-testid="tl-planner" [checked]="planner()" (change)="planner.set(!planner())" />
-        {{ t().tlPlanner }}</label
-      >
+      <bx-checkbox size="sm" class="tl-planner" data-testid="tl-planner" [(checked)]="planner">{{
+        t().tlPlanner
+      }}</bx-checkbox>
       <bx-calendar
         [label]="t().tlCalendarLabel"
         [anchorDate]="today"
@@ -385,14 +367,17 @@ const PR_WAIT_EVERY_MS = 30_000;
       <bx-disclosure class="tl-sec" data-testid="tl-sec-unscheduled" [summary]="t().tlUnscheduled + ' (' + unscheduled().length + ')'" [open]="true">
       @if (unscheduled().length) {
         <p class="tl-bar">
-          <label
-            >{{ t().tlKeepTime }}
-            <input
+          <span class="fld">
+            <label for="tl-keep-time-input">{{ t().tlKeepTime }}</label>
+            <bx-input
+              size="sm"
+              inputId="tl-keep-time-input"
               type="time"
               data-testid="tl-keep-time"
               [value]="keepTime()"
               (change)="keepTime.set($any($event.target).value || defaultTime)"
-          /></label>
+            />
+          </span>
         </p>
         <bx-data-table
           data-testid="tl-unscheduled"
@@ -411,25 +396,28 @@ const PR_WAIT_EVERY_MS = 30_000;
           <p class="tl-bar">
             <span>{{ t().tlPvaRepo }}: {{ u.project }}</span>
             <span>{{ t().tlColHours }}: {{ u.hours }}</span>
-            <button type="button" class="btn" (click)="confirm([u.id], u.day)">{{ t().tlKeep }}</button>
+            <bx-button size="sm" (pressed)="confirm([u.id], u.day)">{{ t().tlKeep }}</bx-button>
           </p>
         }
       </ng-template>
       </bx-disclosure>
       <bx-disclosure class="tl-sec" data-testid="tl-sec-baseline" [summary]="t().tlPva" [open]="true">
         <p class="tl-bar">
-          <button type="button" class="btn" data-testid="tl-save-baseline" (click)="saveBaseline()">
+          <bx-button size="sm" data-testid="tl-save-baseline" (pressed)="saveBaseline()">
             {{ t().tlSaveBaseline }}
-          </button>
+          </bx-button>
           @if (baselines().length) {
-            <label
-              >{{ t().tlBaseline }}
-              <select data-testid="tl-baseline" [value]="'' + (chosen() ?? '')" (change)="choose($event)">
-                @for (b of baselines(); track b.id) {
-                  <option [value]="'' + b.id">{{ baselineName(b) }}</option>
-                }
-              </select></label
-            >
+            <span class="fld">
+              <label for="tl-baseline-select">{{ t().tlBaseline }}</label>
+              <bx-select
+                size="sm"
+                selectId="tl-baseline-select"
+                data-testid="tl-baseline"
+                [options]="baselineOptions()"
+                [value]="'' + (chosen() ?? '')"
+                (valueChange)="choose($event)"
+              />
+            </span>
           }
           <span class="meta" role="status" data-testid="tl-baseline-note">{{ baselineNote() }}</span>
         </p>
@@ -470,37 +458,23 @@ const PR_WAIT_EVERY_MS = 30_000;
       gap: var(--bx-space-2) var(--bx-space-4);
       align-items: end;
     }
-    .tl-settings label {
-      display: grid;
+    .fld {
+      display: inline-flex;
+      align-items: center;
       gap: var(--bx-space-1);
-      color: var(--muted);
     }
-    .tl-settings label :is(select, input) {
-      margin-left: 0;
+    .tl-settings .fld {
+      display: grid;
+      align-items: stretch;
+    }
+    .tl-settings label {
+      color: var(--muted);
     }
     .meta {
       color: var(--muted);
     }
     .small {
       font-size: 0.8rem;
-    }
-    select,
-    input {
-      margin-left: 6px;
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 4px;
-    }
-    input {
-      width: 4.5em;
-    }
-    input.wide {
-      width: 9em;
-    }
-    input[type='checkbox'] {
-      width: auto;
     }
     .tl-week {
       display: flex;
@@ -510,11 +484,6 @@ const PR_WAIT_EVERY_MS = 30_000;
       padding: 4px 8px;
       border: 1px solid var(--border);
       border-radius: 4px;
-    }
-    /* The what-if's fields in rows, each label over its field, without the page's label and input margins. */
-    .tl-prov label,
-    .tl-prov label :is(select, input) {
-      margin: 0;
     }
     /* The forecast's basis, one fact a line, folded under the result. */
     .tl-over,
@@ -539,18 +508,6 @@ const PR_WAIT_EVERY_MS = 30_000;
     }
     bx-gantt {
       --bx-gantt-max-height: none;
-    }
-    .btn {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .btn:hover,
-    .btn:focus-visible {
-      border-color: var(--accent);
     }
     /* Plan versus actual, as the Summary's tables. */
     bx-data-table {
@@ -658,8 +615,21 @@ export class TimelineView {
             : this.t().tlWeekIn.replace('{n}', String(week)),
     })),
   );
-  protected setAgent(queue: number, e: Event): void {
-    const runner = (e.target as HTMLSelectElement).value;
+  protected readonly runnerOptions: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
+  protected readonly queueOptions = computed((): SelectOption[] =>
+    this.queueChoices().map((q) => ({ value: '' + q, label: '' + q })),
+  );
+  protected readonly upgradeOptions = computed((): SelectOption[] => [
+    { value: '', label: this.t().tlUpgradeNone },
+    ...this.upgradable().map((a) => ({ value: a.provider, label: a.provider })),
+  ]);
+  protected readonly upgradeWeekOptions = computed((): SelectOption<number>[] =>
+    this.upgradeWeeks().map((w) => ({ value: w.week, label: w.label })),
+  );
+  protected readonly baselineOptions = computed((): SelectOption[] =>
+    this.baselines().map((b) => ({ value: '' + b.id, label: this.baselineName(b) })),
+  );
+  protected setAgent(queue: number, runner: string): void {
     const { [queue]: _, ...rest } = this.agentEdits();
     const base = queueRunners(this.draft(), this.draft().nights ?? [], this.now, {});
     this.agentEdits.set(base[queue] === runner ? rest : { ...rest, [queue]: runner });
@@ -1125,36 +1095,7 @@ export class TimelineView {
     this.store.confirm(ids, day, undefined, this.keepTime());
   }
 
-  /** F-170-T15: the night queue form: which queue, its runner, a model from that runner's list, From and To. */
-  // Only queues past the day queues set: a day queue's number never doubles as a night queue's.
-  protected readonly queueNumbers = computed(() =>
-    Array.from({ length: MAX_QUEUES }, (_, i) => i + 1).filter((q) => q > this.draft().queues),
-  );
-  protected readonly runners = RUNNERS;
   protected readonly letter = queueName;
-  protected readonly nightQueue = signal(MAX_QUEUES);
-  protected readonly nightRunner = signal<Runner>('claude');
-  protected readonly nightModels = computed(() => runnerModels(this.nightRunner()));
-  protected readonly nightModel = signal('default');
-  protected nightLabel(model: string): string {
-    return model === 'default' ? model : modelLabel(this.nightRunner(), model, this.t());
-  }
-  protected readonly nightFrom = signal(NIGHT_FROM);
-  protected readonly nightTo = signal(NIGHT_TO);
-
-  protected pickRunner(runner: Runner): void {
-    this.nightRunner.set(runner);
-    this.nightModel.set('default');
-  }
-
-  protected saveNight(): void {
-    void this.store.setNight(this.nightQueue(), {
-      runner: this.nightRunner(),
-      model: this.nightModel(),
-      from: this.nightFrom(),
-      to: this.nightTo(),
-    });
-  }
 
   private edit(part: Partial<ForecastSettings>): void {
     const next = { ...this.edits(), ...part };
@@ -1163,8 +1104,8 @@ export class TimelineView {
     this.edits.set(next);
   }
 
-  protected set(key: 'queues' | 'hoursPerDay', e: Event): void {
-    const v = Number((e.target as HTMLInputElement | HTMLSelectElement).value);
+  protected set(key: 'queues' | 'hoursPerDay', raw: string): void {
+    const v = Number(raw);
     if (Number.isFinite(v) && v > 0) this.edit({ [key]: v });
   }
 
@@ -1307,10 +1248,8 @@ export class TimelineView {
     if (this.chosen() === id) this.baseline.set(r.baseline);
   }
 
-  protected choose(e: Event): void {
-    void this.readBaseline(Number((e.target as HTMLSelectElement).value)).catch(() =>
-      this.baselineNote.set(this.t().tlBaselineUnread),
-    );
+  protected choose(raw: string): void {
+    void this.readBaseline(Number(raw)).catch(() => this.baselineNote.set(this.t().tlBaselineUnread));
   }
 
   protected async saveBaseline(): Promise<void> {

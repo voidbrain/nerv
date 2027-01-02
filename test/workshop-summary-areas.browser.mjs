@@ -275,7 +275,7 @@ for (const [language, words] of /** @type {const} */ ([
             `[...${rows}.find((r) => r.innerText.includes('Invented docs')).querySelectorAll('td, th')].at(-1).querySelector('button').click()`,
           );
           await until(
-            `document.querySelector('[data-area="alpha:docs"]')?.getAttribute('aria-pressed') === 'true'`,
+            `document.querySelector('[data-area="alpha:docs"] button')?.getAttribute('aria-pressed') === 'true'`,
             10000,
           );
           assert.deepEqual(errors, [], 'no page errors');

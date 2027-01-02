@@ -224,7 +224,7 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(
           `document.querySelector('dialog[open]').addEventListener('close', () => (window.__closed = true), { once: true })`,
         );
-        await evaluate(`${close}.click()`);
+        await evaluate(`${close}.querySelector('button').click()`);
         await until(`!document.querySelector('dialog[open]') && window.__closed === true`, 10000);
         // mark it evaluated with a note: the dialog closes, the review reads Evaluated with the note, nothing to check
         await evaluate(`${buttons}[0].click()`);
@@ -235,7 +235,7 @@ for (const [language, words] of /** @type {const} */ ([
         );
         const accept = `document.querySelector('dialog[open] [data-testid="li-summary-evaluate"]')`;
         assert.equal(await evaluate(`${accept}.textContent.trim()`), words.accept);
-        await evaluate(`${accept}.click()`);
+        await evaluate(`${accept}.querySelector('button').click()`);
         await until(`!document.querySelector('dialog[open]')`, 10000);
         await until(`${mark}?.textContent.includes(${JSON.stringify(words.accepted)})`, 10000);
         assert.match(await evaluate(`${mark}.textContent`), /Invented note/);

@@ -195,6 +195,15 @@ for (const [name, cause, make] of [
     assert.deepEqual(await afterUpdate(st.causes), []);
   });
 
+test('F-185-T66: a wait for the Mac says the load of its last look with its time, and when that is old', async () => {
+  const look = (at: string) => frozen({ timeZone: () => 'UTC', overload: () => ({ load: 3.24, cores: 2, at }) });
+  const fresh = await look('2030-01-08T08:59:00.000Z').look();
+  assert.match(fresh.wait!, /its load was 3\.2 on 2 cores at 08:59$/);
+  assert.deepEqual(fresh.causes, ['load']);
+  const old = await look('2030-01-08T08:55:00.000Z').look();
+  assert.match(old.wait!, /its load was 3\.2 on 2 cores at 08:55 \(older than 2 minutes\)$/);
+});
+
 /** No wait without a cause compiles: these lines are errors, or `npm run typecheck` fails. */
 export function noWaitWithoutCause(st: QueueStatus): QueueStatus {
   // @ts-expect-error the words alone

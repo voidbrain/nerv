@@ -574,10 +574,10 @@ test(
 
         // F-164-T25: the areas panel lists the areas in the solution order with progress and problems; a click
         // filters the Workshop to that area, the same click clears it. The Now lane shows pinned steps, each with its project, area and title (B-650).
-        await until(`document.querySelectorAll('[data-testid="wg-areas"] button[data-area]').length === 2`, 10000);
+        await until(`document.querySelectorAll('[data-testid="wg-areas"] bx-button[data-area]').length === 2`, 10000);
         assert.deepEqual(
           await evaluate(
-            `[...document.querySelectorAll('[data-testid="wg-areas"] button[data-area]')].map((b) => b.dataset.area)`,
+            `[...document.querySelectorAll('[data-testid="wg-areas"] bx-button[data-area]')].map((b) => b.dataset.area)`,
           ),
           ['alpha:api', 'beta:ui'],
         );
@@ -599,7 +599,8 @@ test(
         const nodeIds = `[...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => n.dataset.nodeId)`;
         const rankOf = `Object.fromEntries([...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => [n.dataset.nodeId, n.querySelector('.wg-rank')?.textContent.trim()]))`;
         const ranksBefore = await evaluate(rankOf);
-        await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
+        const apiArea = `document.querySelector('[data-testid="wg-areas"] bx-button[data-area="alpha:api"] button')`;
+        await evaluate(`${apiArea}.click()`);
         await until(`${nodeIds}.length === 2`, 10000);
         assert.deepEqual((await evaluate(nodeIds)).sort(), ['alpha:F-001-T01', 'alpha:F-001-T02']);
         const ranksAfter = await evaluate(rankOf);
@@ -628,15 +629,10 @@ test(
           ),
           { title: '#1 of 2 in this area', sr: '#1 of 2 in this area', fits: true },
         );
-        assert.equal(
-          await evaluate(
-            `document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').getAttribute('aria-pressed')`,
-          ),
-          'true',
-        );
+        assert.equal(await evaluate(`${apiArea}.getAttribute('aria-pressed')`), 'true');
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with an area picked and the others hidden');
-        await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
+        await evaluate(`${apiArea}.click()`);
         await until(`${nodeIds}.length === 4`, 10000);
 
         // Goal filter ("time to reach goal"). F-164-T62 (deliberate): the filter is a type-to-search combobox.

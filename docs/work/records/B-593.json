@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-593",
+  "kind": "bug",
+  "title": "\"Dimmi gli ingredienti\" does not start the cooking session, so the next words go to the model",
+  "priority": "P2",
+  "opened": "2026-12-23",
+  "reviewed": "2027-01-02"
+}

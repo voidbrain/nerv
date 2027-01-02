@@ -103,7 +103,7 @@ for (const [language, again] of /** @type {const} */ ([
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
-        await evaluate(`${buttons}.forEach((b) => b.click())`);
+        await evaluate(`${buttons}.forEach((b) => b.querySelector('button').click())`);
         await until(`${buttons}.length === 0`, 10000);
         await until(`!!document.querySelector('[data-testid="li-summary-projects"]')`, 10000);
         assert.deepEqual(reads, { merged: 2, health: 2, gaps: 2 }, 'each card read again once');
