@@ -321,7 +321,7 @@ class WholeAnswer extends Error {
  * are read and merged. An index that does not know `part` answers the whole graph, read as `all`.
  */
 export async function readLiveIndexGraph(
-  options: { home?: string; toolsProcess: () => ProcessClient },
+  options: { home?: string; toolsProcess: () => ProcessClient; shown?: boolean },
   query: LiveIndexGraphQuery = {},
   part?: 'open' | 'done',
 ): Promise<LiveIndexGraphView> {
@@ -420,8 +420,10 @@ export async function readLiveIndexGraph(
       read = 'all';
     }
     const { snapshot, unknown, graph } = view;
-    const whole = read === 'all' && !unknown.length;
-    const seen = options.home ? { ...graph, nodes: markPlanChanges(graph.nodes, options.home, whole) } : graph;
+    const whole = read === 'all' && !unknown.length && !Object.keys(args).length;
+    const marked = options.home ? markPlanChanges(graph.nodes, options.home, whole) : graph.nodes;
+    // F-256-T46: only the Workshop's answer shows pending changes; queues, agenda and the rest read Git's graph.
+    const seen = options.shown ? { ...graph, nodes: marked } : graph;
     return { state: 'ready', screen, snapshot, unknown, graph: seen, part: read };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);

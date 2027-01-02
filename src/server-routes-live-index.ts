@@ -68,7 +68,7 @@ export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
     reply(
       200,
       await fromIndex('graph', JSON.stringify({ ...query, part }, [...Object.keys(query), 'part'].sort()), () =>
-        store.liveIndexGraph!(query, part),
+        store.liveIndexGraph!(query, part, true),
       ),
     );
   } else if (req.method === 'GET' && path === '/api/live-index/areas') {
