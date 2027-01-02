@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-219-T02",
   "parent": "F-219",
-  "title": "Side-by-side quality run of XERJ and FTS5 in Italian and English",
-  "goal": "Run the same questions against XERJ (BM25, hybrid and the facts model) and FTS5 on the T01 fixtures, with Italian and English cases from the Gauntlet search/memory pack, and record wrong answers, declines (UNKNOWN) and conflicts (CONFLICT). The pack is 🤖 Gauntlet:F-079-T01 (voidbrain/gauntlet-protocol#178).",
+  "title": "Side-by-side quality run of XERJ, Cognee and FTS5 in Italian and English",
+  "goal": "Run the same questions against XERJ (BM25, hybrid and the facts model), Cognee and FTS5 on the T01 fixtures, with Italian and English cases from the Gauntlet search/memory pack, and record wrong answers, declines (UNKNOWN) and conflicts (CONFLICT). The pack is 🤖 Gauntlet:F-079-T01 (voidbrain/gauntlet-protocol#178).",
   "status": "planned",
   "acceptance": [
     "The same question set, Italian and English, runs against both engines on the T01 fixtures; the cases come from the Gauntlet search/memory pack (Gauntlet step named in this record's notes)",
-    "The evaluation records per engine and language: correct, wrong, declined (UNKNOWN) and conflict (CONFLICT) counts, with the wrong answers listed"
+    "The evaluation records per engine and language: correct, wrong, declined (UNKNOWN) and conflict (CONFLICT) counts, with the wrong answers listed",
+    "2027-01-02, Cognee (https://github.com/topoteretes/cognee) answers the same question set; recorded: how Italian fares (its example settings translate other languages to English, so the run states the settings used), and whether a forgotten item is really erased from every store"
   ],
   "dependsOn": [
     "F-219-T01"
@@ -27,15 +28,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at 2 h; raised 2027-01-02 by 1 h for Cognee (a third engine, the Italian settings and the erase check). Not a measurement.",
+    "reviewed": "2027-01-02",
+    "agentHours": 3
   },
   "category": "evaluation",
   "prs": [
     {
       "pr": 1630,
+      "note": "recorded"
+    },
+    {
+      "pr": 3491,
       "note": "recorded"
     }
   ],
