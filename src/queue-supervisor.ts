@@ -11,7 +11,6 @@ import type { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, liveClaim, type WorkGraphNode } from './live-index.ts';
-import { toVerify } from './step-state.ts';
 import type { QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
 import { recordQueueState } from './work-lanes.ts';
 import {
@@ -25,7 +24,9 @@ import {
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
 import { nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type StepBlock } from './queue-hold.ts';
-import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
+import { stuckCard } from './queue-stuck-card.ts';
+import { UnreadHolds, unreadWhy } from './queue-unread.ts';
+import { notForQueue, queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   PUT_ASIDE,
   queueName,
@@ -63,18 +64,11 @@ import { transaction } from './sqlite-transaction.ts';
 import { limitName, SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
 import { countsOf, RoomAsks } from './queue-room.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
-import {
-  JOBS_USED_UP,
-  QueueStore,
-  VERIFY_BRIEF,
-  type QueueBatch,
-  type QueueNext,
-  type StuckReason,
-} from './queue-store.ts';
+import { JOBS_USED_UP, QueueStore, VERIFY_BRIEF, type QueueBatch, type QueueNext, UnreadQueue } from './queue-store.ts';
 import { LOOKED, settleSwept } from './own-look.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { Switches } from './config-switches.ts';
-import { NEXT_DAY, REPAIR_HELD, REPAIRS_OFF } from './repair-day.ts';
+import { LET_GO } from './repair-day.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
 import { waitFor, waitForNothing, type QueueStatus } from './queue-status.ts';
@@ -82,8 +76,10 @@ import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
-import { justEnded, endedJob, endedWords, unsettled, type EndedWait } from './ended-job.ts';
-import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
+import { endedJob, endedWords, lateEnd, unsettled, type EndedWait } from './ended-job.ts';
+import { LatePrs, settleEnded } from './queue-ended.ts';
+import { toVerify } from './step-state.ts';
+import { busyText, jobWaitText, numberLine, prWaitText } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
@@ -528,7 +524,7 @@ const STUCK_CAUSE: Record<RunFailure['cause'], QueueCause> = {
   'bad-config': 'run-failed',
   'not-resumed': 'run-failed',
   crash: 'run-failed',
-  'signed-out': 'run-stopped',
+  'signed-out': 'signed-out',
   quota: 'run-stopped',
   'rate-limit': 'run-stopped',
   timeout: 'run-stopped',
@@ -569,8 +565,10 @@ export class QueueSupervisor {
    */
   private readonly freezeWait = new Map<
     number,
-    { batch: number; until: number; ms: number; graph: string | null; count: number; why: string }
+    { batch: number; until: number; ms: number; graph: string | null; count: number; why: string; unread?: number }
   >();
+  private readonly latePrs = new LatePrs();
+  private readonly unread = new UnreadHolds();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
   /** F-260-T01: this pass's read, whether the queues hold for GitHub, and whether the log already said it is unread. */
@@ -744,7 +742,9 @@ export class QueueSupervisor {
     this.takeBackUnsaid();
     this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
+    this.sayUnread(now, count);
     this.busyRead = undefined;
+    await this.latePrs.pass(this.deps.db, this.deps.branchPrs, this.words, now, this.say.bind(this));
     this.nightlySweep(now);
     await this.closeOldCards(now);
     const lowGB = this.disk.check(now);
@@ -869,6 +869,9 @@ export class QueueSupervisor {
           st,
           health,
         });
+        const unread = this.freezeWait.get(queue)?.unread; // F-185-T70: the unreadable queue is the reason
+        if (unread !== undefined && st.wait === this.words.done(b.batch))
+          waitFor(st, unreadWhy(this.deps.language(), unread), 'no-work');
         const note = tierNote(this.store.grants.get(queue, b.batch)?.steps ?? [], this.deps.language());
         if (note) st.tierNote = note;
         // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
@@ -1071,6 +1074,17 @@ export class QueueSupervisor {
     if (text && text !== report) this.store.reportNext(queue, b.batch, text);
   }
 
+  /** F-185-T70: the messages of a queue another's unreadable batch holds; once it reads again, its next freeze is now. */
+  private sayUnread(now: Date, count: number): void {
+    const o = {
+      reads: (cause: number) => this.store.readsAsOther(cause),
+      idle: (q: number) => !!this.store.control(q) || !!this.store.night(q) || q > count,
+      quiet: !this.deps.notify || !!this.deps.quiet?.(now),
+    };
+    for (const [queue, cause] of this.unread.pass(now, o, this.deps.language(), this.say.bind(this)))
+      if (this.freezeWait.get(queue)?.unread === cause) this.freezeWait.delete(queue);
+  }
+
   /** Freezes the batch after `last` (0: the queue's first) and says what it did; null when it is not the time to ask. */
   private async freezeNext(
     queue: number,
@@ -1091,9 +1105,17 @@ export class QueueSupervisor {
     const wait = this.freezeWait.get(queue);
     const changed = !!wait && ((startable !== null && startable !== wait.graph) || count > wait.count);
     if (wait?.batch === last && now.getTime() < wait.until && !changed) return null;
-    const backOff = (why: string) => {
+    const backOff = (why: string, unread?: number) => {
       const ms = wait?.batch === last && !changed ? Math.min(wait.ms * 2, FREEZE_RETRY_MAX_MS) : FREEZE_RETRY_MS;
-      this.freezeWait.set(queue, { batch: last, until: now.getTime() + ms, ms, graph: startable, count, why });
+      this.freezeWait.set(queue, {
+        batch: last,
+        until: now.getTime() + ms,
+        ms,
+        graph: startable,
+        count,
+        why,
+        ...(unread === undefined ? {} : { unread }),
+      });
       return ms;
     };
     try {
@@ -1105,8 +1127,13 @@ export class QueueSupervisor {
       } else backOff(r.note);
       return nextBatchText(r.note, steps);
     } catch (e) {
-      const why = `could not start the next batch: ${e instanceof Error ? e.message : String(e)}`;
-      const ms = backOff(why);
+      const unread = e instanceof UnreadQueue ? e.queue : undefined;
+      if (unread !== undefined) this.unread.start(queue, unread, now);
+      const why =
+        unread === undefined
+          ? `could not start the next batch: ${e instanceof Error ? e.message : String(e)}`
+          : unreadWhy(this.deps.language(), unread);
+      const ms = backOff(why, unread);
       console.error(`${queueName(queue)} closed batch ${last} but ${why}; tried again in ${ms / 60_000} min.`);
       return nextBatchText(why, []);
     }
@@ -1457,8 +1484,8 @@ export class QueueSupervisor {
     if ((terms.runner === 'opencode-local' || g?.switchTo) && !st.job) {
       if (terms.until !== null && terms.until <= ctx.now.toISOString())
         return waitFor(st, this.words.runEnded, 'run-over');
-      // The switch's card says that the step limit does not count its steps.
-      if (terms.runner === 'opencode-local' && this.jobsLeft(queue, ctx.now) === 0) {
+      // F-268-T14: a switched batch counts towards the queue's job limit, as its card says.
+      if (this.jobsLeft(queue, ctx.now) === 0) {
         st.agent = terms.runner;
         return waitFor(st, this.words.jobsUsed, 'approval-limit');
       }
@@ -1525,7 +1552,8 @@ export class QueueSupervisor {
    * B-435-T04: a queue whose freeze found nothing to run gets one information card (an inbox notice, no approval)
    * saying why, once per stuck spell (the store keeps the same causes as one); held while NERV is quiet. Review of
    * #1884: when it is said, a queue paused, stopped, a night queue or above the count drops it unsaid, and its reasons
-   * are read again, so a card held overnight says only what still holds, or nothing when the queue could move.
+   * are read again, so a card held overnight says only what still holds, or nothing when the queue could move. A card
+   * that cannot be made is named and tried again at the next pass; the queues after it are still said (F-185-T70).
    */
   private async sayStuck(
     now: Date,
@@ -1534,48 +1562,23 @@ export class QueueSupervisor {
   ): Promise<void> {
     if (!this.deps.notify || this.deps.quiet?.(now)) return;
     for (const { queue } of this.store.unsaidStuck()) {
-      if (this.store.control(queue) || this.store.night(queue) || queue > (settings.queues ?? 0)) {
-        this.store.dropStuck(queue);
-        continue;
+      try {
+        if (this.store.control(queue) || this.store.night(queue) || queue > (settings.queues ?? 0)) {
+          this.store.dropStuck(queue);
+          continue;
+        }
+        const nodes = await graph();
+        if (!nodes) return;
+        const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run;
+        const reasons = this.store.stuckNow(queue, nodes, now, run?.steps, run?.projects);
+        if (!reasons) continue;
+        const card = stuckCard(this.words, queue, reasons);
+        this.store.markStuckSaid(queue, now);
+        this.say(card, 'important', () => this.store.unsayStuck(queue, now));
+      } catch (e) {
+        console.error(`${queueName(queue)}'s stuck card was not made: ${whyFailed(e)}; the next pass tries again.`);
       }
-      const nodes = await graph();
-      if (!nodes) return;
-      const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run;
-      const reasons = this.store.stuckNow(queue, nodes, now, run?.steps, run?.projects);
-      if (!reasons) continue;
-      const card = this.stuckCard(queue, reasons);
-      this.store.markStuckSaid(queue, now);
-      this.say(card, 'important', () => this.store.unsayStuck(queue, now));
     }
-  }
-
-  /** B-435-T04: the stuck card's words: the queue, then each reason with what would unstick it, grouped by cause. */
-  private stuckCard(queue: number, reasons: readonly StuckReason[]): string {
-    const w = this.words;
-    const list = (steps: string[]) =>
-      steps.length > 1 ? `${steps.slice(0, -1).join(', ')} ${w.and} ${steps.at(-1)}` : steps[0]!;
-    const groups = new Map<string, string[]>();
-    const lines: (() => string)[] = [];
-    const group = (key: string, step: string, line: (steps: string[]) => string) => {
-      const g = groups.get(key);
-      if (g) return void g.push(step);
-      const steps = [step];
-      groups.set(key, steps);
-      lines.push(() => line(steps));
-    };
-    for (const r of reasons)
-      if (r.kind === 'prerequisite')
-        group(`on:${r.on}`, r.step, (s) => w.waitsOnPrerequisite(list(s), r.on, s.length > 1));
-      else if (r.kind === 'queue')
-        group(`queue:${r.queue}`, r.step, (s) => w.heldByQueue(list(s), queueName(r.queue), s.length > 1));
-      else if (r.kind === 'pr') lines.push(() => w.inPr(r.step, r.pr));
-      else if (r.kind === 'night') lines.push(() => w.night(r.step));
-      else if (r.kind === 'release') lines.push(() => w.release(r.step, r.on));
-      else if (r.kind === 'skipped')
-        lines.push(() => (r.once ? w.skippedOnce(r.step, r.note) : w.skippedTwice(r.step, r.note)));
-      else if (r.kind === 'undoable') lines.push(() => w.undoable(r.step, r.need));
-      else lines.push(() => w.noneReady);
-    return [w.stuckHead(queueName(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
   }
 
   /**
@@ -1830,7 +1833,7 @@ export class QueueSupervisor {
     if (made) return waits(made);
     try {
       const res = await this.deps.act({
-        request: `${ctx.rest ? `${ctx.rest.changed ? changedCardNote(this.deps.language()) : this.words.restCard} ` : ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language(), !ctx.switchTo)}` : ''}`,
+        request: `${ctx.rest ? `${ctx.rest.changed ? changedCardNote(this.deps.language()) : this.words.restCard} ` : ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language())}` : ''}`,
         tool: 'queue.start_batch',
         args: { ...card },
       });
@@ -1908,42 +1911,19 @@ export class QueueSupervisor {
         continue;
       }
       // F-164-T93: a job the queue's Stop stopped: its step went back to Ready and starts again in a fresh session.
-      if (reopened || (last?.state === 'failed' && last.stopped && last.cause === 'cancelled')) {
+      const late = last && lateEnd(last, s.updated, ctx.now);
+      if (reopened || late === 'again' || (last?.state === 'failed' && last.stopped && last.cause === 'cancelled')) {
         retry.add(s.step);
         tried.delete(s.step);
         continue;
       }
-      // A stop by the owner is never retried. A job whose own session goes on after its limit is waited for until the
-      // reset; then the step starts as any other, under all that holds a start, and goes on in that session (B-614).
-      // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
-      if (last?.state === 'ended' && (last.notified === null || justEnded(last.ended, ctx.now))) {
-        // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
-        // with one line saying so. Only the job's branch counts: a reopened step's older merged PR never does.
-        const nodes = await ctx.graph();
-        const node = nodes?.find((n) => n.id === s.step);
-        let own: readonly number[] = [];
-        try {
-          if (node) own = (await this.deps.branchPrs?.(node.repo, `coding/${last.jobId}`)) ?? [];
-        } catch {
-          // B-441-T17: gh did not answer: the job stays unmarked and the next pass checks again.
-          continue;
-        }
-        const first = this.store.grants.markNotified(last.jobId, ctx.now);
-        // The index may not know a new PR yet; what it does know (closed since, merged since) counts.
-        const known = new Map(node?.prs?.map((p) => [p.number, p.state]));
-        const live = own.filter((n) => ['open', 'merged'].includes(known.get(n) ?? 'open'));
-        const pr = live.find((n) => known.get(n) === 'merged') ?? live[0];
-        if (pr) {
-          // The line is the step's note, which the batch text shows, and the message.
-          const line = this.words.fromPr(queueName(queue), s.step, pr);
-          this.store.progress(queue, s.step, { state: 'done', pr, note: line }, ctx.now, nodes ?? undefined);
-          this.say(line, 'debug', () => {});
-        } else if (first)
-          this.sayOfJob(
-            this.words.unreported(queueName(queue), s.step),
-            'info',
-            () => this.store.current(queue)?.steps.some((e) => e.step === s.step && e.state === 'open') ?? false,
-          );
+      // A stop by the owner is never retried. A job that goes on after its limit is waited for, then goes on (B-614).
+      // B-437-T01, B-666: a job that ended with its step still open reported nothing.
+      if (last?.state === 'ended') {
+        const told = { say: this.say.bind(this), sayOfJob: this.sayOfJob.bind(this), branchPrs: this.deps.branchPrs };
+        const of = { store: this.store, words: this.words, queue, step: s.step, last, over: late === 'over' };
+        if (await settleEnded({ ...of, ...told, now: ctx.now, graph: ctx.graph })) left = true;
+        continue;
       }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
@@ -2059,6 +2039,7 @@ export class QueueSupervisor {
     // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
     const free = (r: string) => (running.get(r)?.length ?? 0) < (this.deps.jobsPerRepo?.() ?? 1);
     const openPrs = this.deps.openPrs && countsOf(candidates, this.deps.openPrs, free);
+    if (openPrs) this.rooms.piles(openPrs, ctx.now, this.deps, (m, undo) => this.say(m, 'important', undo));
     let cards = this.jobCards(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
@@ -2127,13 +2108,11 @@ export class QueueSupervisor {
       return waitFor(st, busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()), 'github-busy');
     }
     // F-256-T13: a repair over the limit of the day would hold the batch until tomorrow: the queue lets it go.
-    const letGo: Partial<Record<JobWait['cause'], string>> = {
-      'repair-day': NEXT_DAY,
-      'repair-off': REPAIRS_OFF,
-      'repair-held': REPAIR_HELD,
-    };
+    // F-185-T69: a step that only a session does is let go too: nothing the queue waits for would start it.
+    const language = this.deps.language();
+    const letGo = { ...LET_GO, session: `${PUT_ASIDE[language]}${notForQueue(language)}` };
     for (const s of next.skipped) {
-      const note = s.wait && letGo[s.wait.cause];
+      const note = letGo[(s.wait?.cause ?? s.kind) as keyof typeof letGo];
       if (note) this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
     }
     st.waiting = next.waiting;
@@ -2187,16 +2166,16 @@ export class QueueSupervisor {
     const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
     const allUnverified = open.every((s) => unverified.has(s.step));
     const w = this.words;
-    // F-185-T50 (replaces B-441-T04's hold): every open step waits on other work (another repository, a failing check,
-    // the owner): they are put aside with their reason and the batch ends, for the next to freeze; a skip is marked,
-    // so each step comes back by itself once its wait is over. Verification waits end the batch just below.
+    // F-185-T50 (replaces B-441-T04's hold): every open step waits on other work (another repository, a check, the
+    // owner): each is put aside with its reason, the batch ends, and the marked skip brings it back. Verification: below.
     const queuedSteps = new Set([...batches.values()].flat());
     if (!(waits.length || allUnverified || open.some((s) => tried.has(s.step)))) {
       const aside = nervHold(candidates, nodes, queuedSteps);
       if (aside) {
         for (const s of open) {
           const on = nervHold([s.step], nodes, queuedSteps)?.on.join(', ');
-          if (on) this.store.progress(queue, s.step, { state: 'skipped', note: w.putAside(on) }, ctx.now, nodes);
+          if (on)
+            this.store.progress(queue, s.step, { state: 'skipped', note: w.putAside(on), aside: true }, ctx.now, nodes);
         }
         this.store.grants.end(queue, b.batch, w.done(b.batch));
         st.grant = 'ended';
@@ -2216,7 +2195,7 @@ export class QueueSupervisor {
         this.store.progress(
           queue,
           s.step,
-          { state: 'skipped', note: w.verificationSkip(unverified.get(s.step)!) },
+          { state: 'skipped', note: w.verificationSkip(unverified.get(s.step)!), aside: true },
           ctx.now,
           nodes,
         );
@@ -2256,9 +2235,9 @@ export class QueueSupervisor {
         waits.push(w.jobCardWait(s.step, s.card!.job));
         causes.add('card');
         st.approval ??= s.card!.approval;
-      } else if (!sayBlocked(s.step)) {
-        waits.push(w.notReadyWait(s.step));
-        causes.add('not-ready');
+      } else if (s.kind === 'session' || !sayBlocked(s.step)) {
+        waits.push(s.kind === 'session' ? `${s.step}: ${notForQueue(language)}` : w.notReadyWait(s.step));
+        causes.add(s.kind);
       }
     }
     for (const a of asks.values()) {

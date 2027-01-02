@@ -244,13 +244,44 @@ describe('F-185-T50 a batch whose every step waits is put aside, and the queue g
       batch: 2,
       frozen: '2030-01-08T10:00:00Z',
       closing: { sweep: 'skipped', updated: '2030-01-08T11:00:00Z' },
-      carried: [{ step: aside, from: 1, reason: `put aside: waits on ${B9}` }],
-      steps: [{ step: aside, state: 'skipped', note: 'put aside: waits on beta:F-008-T01', pr: null }],
+      carried: [{ step: aside, from: 1, reason: `put aside: waits on ${B9}`, aside: true }],
+      steps: [{ step: aside, state: 'skipped', note: 'put aside: waits on beta:F-008-T01', pr: null, aside: true }],
     };
     const { closed, numbers } = servedLanes([batch], []);
     const plan = riverPlan(nodes, { queues: 2, rounds: 1, current: new Map(), closed, numbers });
     const holds = (queue: number) => plan.some((b) => b.queue === queue && b.steps.some((s) => s.id === aside));
     assert.deepEqual([holds(1), holds(2)], [false, true]);
+  });
+
+  // F-185-T65: a step put aside is known by its mark, not by the first words of its note (the owner's language).
+  describe('F-185-T65 the mark of a step put aside', () => {
+    const open = (note: string, aside: boolean, queues: QueueStore, clock: Date) => {
+      queues.progress(1, A1, { state: 'skipped', note, ...(aside ? { aside: true } : {}) } as never, clock);
+      queues.sweep(1, 'skipped', 'invented');
+      queues.report(1, REPORT);
+    };
+
+    it('a wait put aside never counts as skipped, whatever its note says, and the verification wait too', () => {
+      const queues = new QueueStore(new DatabaseSync(':memory:'));
+      const clock = new Date('2030-01-08T10:30:00Z');
+      const graph = [node(A1, { agentReady: true } as Partial<WorkGraphNode>)];
+      queues.freeze(1, [A1], clock);
+      open('in attesa di un controllo', true, queues, clock);
+      assert.ok(queues.next(1, graph, clock).frozen);
+      open(`waits on ${B9}, awaiting verification`, true, queues, clock);
+      assert.deepEqual(queues.skippedTwice(), []);
+    });
+
+    it('a note that only begins with the old words is a real skip without the mark', () => {
+      const queues = new QueueStore(new DatabaseSync(':memory:'));
+      const clock = new Date('2030-01-08T10:30:00Z');
+      const graph = [node(A1, { agentReady: true } as Partial<WorkGraphNode>)];
+      queues.freeze(1, [A1], clock);
+      open('put aside: by hand', false, queues, clock);
+      assert.ok(queues.next(1, graph, clock).frozen);
+      open('put aside: by hand', false, queues, clock);
+      assert.equal(queues.skippedTwice().length, 1);
+    });
   });
 
   it('a batch with one step that can still run is not put aside', async () => {

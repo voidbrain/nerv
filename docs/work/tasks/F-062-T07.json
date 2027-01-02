@@ -2,13 +2,13 @@
   "version": 1,
   "id": "F-062-T07",
   "parent": "F-062",
-  "title": "Owner: put NERV's backup on the UT2, with its key on a USB stick, and restore one copy, 15 minutes",
+  "title": "Owner: put NERV's backup on the home backup drive, with its key on a USB stick, and restore one copy, 15 minutes",
   "goal": "A real encrypted off-host copy restores into a new folder within the agreed bounds, with identities, grants, reminders and checkpoints intact",
   "status": "ready",
   "acceptance": [
     "Steps 4–6 of the procedure pasted back: a copy exists, restore within 1 h, equal counts on every table",
     "2026-12-30: part of one sitting, docs/acceptance/owner-list-2026-12-30.md#sitting-terminal; its result is recorded here from that one answer. The steps themselves: docs/acceptance/f062-t07-restore-drill.md",
-    "Owner, 2027-01-01: \"can be used for the backups\", and on the order: \"rewrite its instructions for the UT2, dont prioritize\". The copies go to the UnifyDrive UT2 on the home network, the key to a USB stick; the page is written for that, and the step keeps its place in the pinned order. Read in src/offhost.ts: a folder that is not there is reported and nothing is written elsewhere. Not tried: the background service writing to a network folder; step 4 of the page shows it. The commands of the page ran on 2027-01-01 on an invented base in a folder of this Mac: key, settings, copy and restore"
+    "Owner, 2027-01-01: \"can be used for the backups\", and on the order: \"rewrite its instructions for\" the home backup drive (its name is left out here), \"dont prioritize\". The copies go to that drive on the home network, in the folder `NERV-backups/nerv`, the key to a USB stick; the page is written for that, and the step keeps its place in the pinned order. Read in src/offhost.ts: a folder that is not there is reported and nothing is written elsewhere. Not tried: the background service writing to a network folder; step 4 of the page shows it. The commands of the page ran on 2027-01-01 on an invented base in a folder of this Mac: key, settings, copy and restore"
   ],
   "dependsOn": [
     "F-062-T04",
@@ -63,7 +63,7 @@
     },
     {
       "pr": 3250,
-      "note": "the page is written for the UT2"
+      "note": "the page is written for the home backup drive"
     }
   ],
   "areas": [

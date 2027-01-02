@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { adoptionEffect } from '../src/review-marks.ts';
 import { readReviewTokens } from '../src/review-tokens.ts';
+import type { PrReviews } from '../src/pr-reviews.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 
@@ -83,6 +84,15 @@ const mark = {
   skill: '',
 };
 
+/** A review as NERV's own writer keeps it: asked, begun and ended with a verdict `hoursAgo`. */
+function reviewed(reviews: PrReviews, repo: string, pr: number, tokens: number, hoursAgo: number): void {
+  const at = new Date(Date.now() - hoursAgo * 3_600_000);
+  const key = { repo, pr, head: String(pr).padStart(40, 'a'), base: 'main' };
+  const row = reviews.ask({ ...key, class: 'design', builders: [] }, at);
+  assert.ok(reviews.begins(row.id, { reader: `r${pr}`, model: 'invented', why: 'invented' }, at));
+  assert.ok(reviews.says(row.id, `r${pr}`, { verdict: 'APPROVE', findings: [], tokens }, at));
+}
+
 describe('F-166-T21 tokens per review session', () => {
   it('reads the counted review jobs per repository; coding jobs and unknown counts are left out', () => {
     const base = inventedStore();
@@ -140,6 +150,32 @@ describe('F-166-T21 tokens per review session', () => {
       const data = (await res.json()) as { tokens: unknown[] };
       assert.equal(res.status, 200);
       assert.deepEqual(data.tokens, readReviewTokens(base));
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('F-192-T24: the answer names the large reviews of the last 24 hours with their pull request', async () => {
+    const base = inventedStore();
+    const store = new Store(':memory:');
+    const { reviews } = store.prThreads;
+    reviewed(reviews, 'alpha', 7, 3_500_000, 1);
+    reviewed(reviews, 'alpha', 8, 3_000_000, 1); // not more than 3 million
+    reviewed(reviews, 'beta', 9, 4_000_000, 25); // a day ago
+    const token = 'e'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome', usageStore: base });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    try {
+      const res = await fetch(origin + '/api/live-index/review-marks', {
+        headers: { authorization: 'Bearer ' + token },
+      });
+      assert.deepEqual(((await res.json()) as { large: unknown }).large, [{ repo: 'alpha', pr: 7, tokens: 3_500_000 }]);
     } finally {
       await new Promise<void>((done) => {
         server.close(() => done());

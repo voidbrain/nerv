@@ -8,7 +8,7 @@
   "acceptance": [
     "Owner 2026-12-30: \"i see the review alert for the 22 million tokens. fix if some review got too large but dont stop for the 25m limit\"",
     "Measured on 2026-12-30: 22 reviews used 21.9 million tokens, and two of them 9.5 million, both of the same change, nerv #3111. The first reading used 4.5 million; the second, after the repairs, read the whole change again, passed its 5 million and ended without a verdict",
-    "A change that was read before is read from the head of that reading: the difference, the findings and whether each is repaired. The whole change is read again only when the base moved under it or the reader asks, and says why. Test: test/review-starts.test.ts, committed failing first",
+    "A change that was read before is read from the head of that reading: the difference, the findings and whether each is repaired. The whole change is read again when the base moved under it, when its next commit changes nothing, or when the reader asks and says why. Test: test/review-starts.test.ts, committed failing first",
     "A change too large for one reading is split by files that belong together before it starts, each part with its own share and verdict; the change is approved when every part is, and one last short look reads how the parts meet. Test: test/review-starts.test.ts, committed failing first",
     "A reading that passes its share keeps what it found so far and goes on with the rest; it is never lost. Test: test/review-starts.test.ts, committed failing first",
     "The page of a review and the Summary name a review that used more than 3 million tokens, with its change",
@@ -19,7 +19,8 @@
     "2026-12-30, after a second reading, failing tests first: a blocking finding is kept on the row as soon as a part has it; an error of another kind, a switch-off, a restart or a later try of the same commit does not lose it; a first reading of a lighter class does not count for a stricter one",
     "2026-12-30, after a third reading, failing tests first: a change that was not read whole is marked on its row and read whole at its next commit; the joins are read after a no too; the tokens of a reading before an error count",
     "2026-12-30, failing test first: a second reading that passes its share is split in halves by the files changed since the first reading (test/review-in-parts.test.ts)",
-    "Left, 1 h: after a no, a commit that changes nothing is read whole and does not fail; the reader can ask for the whole change with a reason; one large change is tried with a real reader. Tests failing first",
+    "Left, 0.5 h: the reader can ask for the whole change with a reason, which needs a field in its answer; one large change is tried with a real reader, the owner's look. Tests failing first",
+    "2027-01-01 and 02, failing tests first (test/review-in-parts.test.ts): a second reading of a commit that changes nothing since the first is planned and read whole, in parts when the change is large, with its own limit and share",
     "2026-12-31, after a reading, failing tests first (test/review-in-parts.test.ts): a file that moved since the first reading is listed at both its names, which stay in the same half; the limit of 300 counts the files as GitHub lists them",
     "2026-12-31, failing test first (test/review-in-parts.test.ts): the last look at the joins may use what any reading may, 5 million tokens, in place of a fifth. Owner that day, of the notices \"more than 1.0 million\": \"worth alert without blocking?\". Measured: all three reviews in parts that stopped that day (nerv #3275, #3292, bricks #852) had read every part, then failed at this look, 13.8 million tokens with no verdict. A review above 3 million was only marked, and named in the notice of the day",
     "2026-12-31, owner: \"but now with new plan a review can go infinite?\", then \"yes, build both limits\". Failing tests first: one review ends at 15 million tokens in all, over its parts and tries, until the owner asks for it again, the change gets a stricter class or it is opened again; past 3 million the owner is told once and it goes on. Each commit is a review of its own. A reading NERV cut short counts whole, 5 million, so three switch-offs in one review can end it too early: the owner is told"
@@ -51,6 +52,13 @@
       "pr": 3311,
       "train": 3402,
       "commit": "0974d45167fc40bdcfae777a45e2c02c5e6d1353"
+    },
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3434,
+      "train": 3468,
+      "commit": "4d625b84a186e2e517f977c5eca582225513b792"
     }
   ],
   "validation": [
@@ -61,12 +69,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1 h left",
-    "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-31",
-    "agentHours": 1,
+    "estimate": "0.5 h left",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 0.5,
     "baselineAgentHours": 5,
-    "estimateAgentHours": 1
+    "estimateAgentHours": 0.5
   },
   "category": "code",
   "areas": [
@@ -92,6 +100,10 @@
     {
       "pr": 3311,
       "note": "the last look has a whole share"
+    },
+    {
+      "pr": 3434,
+      "note": "opened by NERV from coding/f-192-t20-085c965c"
     }
   ]
 }

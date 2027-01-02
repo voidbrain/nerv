@@ -3,7 +3,7 @@
  * schedule, a registered Mac app by its Update, Coordinator as its docs/live-index-install.md says (pull forward only,
  * start again). What cannot be read says why.
  */
-import { explained, type QueueCause } from './queue-idle.ts';
+import { explained, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
@@ -17,7 +17,7 @@ import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { remoteGitText } from './remote-git.ts';
 import { lostKept, readKept } from './restart-kept.ts';
 import { newestPassed, RUNS_READ } from './update-green.ts';
-import type { Before, Unit } from './updater-role.ts';
+import { QUEUE_LACKS, type Before, type QueueLack, type Unit } from './updater-role.ts';
 
 const COORDINATOR = 'coordinator';
 /** What a page may take after a restart; the server itself ends a request after 15 seconds. */
@@ -195,6 +195,20 @@ export async function readBefore(get: Get): Promise<Before> {
     moving: count('working', 'waiting'),
     idle: queues.filter((q) => q.state === 'idle' && !explained(q.causes)).length,
   };
+}
+
+/**
+ * F-256-T35: what every queue lacks, of the three that no update is taken back for, and whether a queue works. A queue
+ * that need not work (the owner's Pause or Stop, above the number, no batch) does not count.
+ */
+export async function lacking(get: Get): Promise<{ every: QueueLack | null; works: boolean }> {
+  const { queues } = (await get('/api/queues/health')) as { queues: Pick<QueueHealth, 'state' | 'causes'>[] };
+  const counted = queues.filter(
+    ({ state, causes }) =>
+      state !== 'paused' && state !== 'stopped' && !causes.some((c) => c === 'above' || c === 'no-work'),
+  );
+  const every = QUEUE_LACKS.find((lack) => counted.length > 0 && counted.every((q) => q.causes.includes(lack)));
+  return { every: every ?? null, works: queues.some((q) => q.state === 'working') };
 }
 
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\.$/, '');

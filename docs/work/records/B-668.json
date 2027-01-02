@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-668",
+  "kind": "bug",
+  "title": "A repair of the keeper can wait for days while the pull request says it is being repaired",
+  "priority": "P2",
+  "opened": "2027-01-02",
+  "reviewed": "2027-01-02"
+}

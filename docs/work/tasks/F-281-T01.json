@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-281-T01",
+  "parent": "F-281",
+  "title": "Bombadil is installed and tried on the River with invented data",
+  "goal": "Bombadil is installed and tried on the River with invented data",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2027-01-01: \"install and try it on the River after the clean-up.\"",
+    "After the clean-up: every condition of F-256-T14 is green first, also when its status already says implemented",
+    "It runs only against a NERV started by the test with invented data, in a data home of its own, on a free port, with no account, key, printer or runner: it presses every button it finds. Failing test first: the start refuses the real data home and the real port",
+    "At least four rules are written: a removed queue holds no other; a queue that stands says why; the same step is never in two queues; no page shows an error or stays empty",
+    "The version and its checksum are pinned, and what the program sends out is looked at once on the network before the trial, since its pages do not say",
+    "One hour here and ten minutes in CI, then a page in docs/evaluations/: found faults each with its trace, false alarms, how often a trace fails again, the load of the Mac. It stays only if it finds a fault the tests did not, or the page says why not"
+  ],
+  "dependsOn": [
+    "F-256-T14"
+  ],
+  "resources": [
+    "test/river-explore/**",
+    "docs/evaluations/**",
+    "package.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 3
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 3431,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "rules-enforced"
+  ]
+}

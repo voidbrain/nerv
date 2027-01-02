@@ -240,7 +240,17 @@ export class ReviewReads {
     if (holds === undefined) {
       const diff = (head: string) =>
         this.gh(['api', compare(pr.repo, pr.base, head), '-H', 'Accept: application/vnd.github.diff']);
-      holds = sameChange(await diff(last.head), await diff(pr.head));
+      // The newest commit first: one GitHub does not know yet is asked again. It knows that one and the base and not the
+      // approved commit: that is gone, or has no history in common, and stays so.
+      const now = await diff(pr.head);
+      const before = await diff(last.head).catch((e: unknown) => {
+        if (!/HTTP (?:404|422)/.test(String((e as { stderr?: unknown }).stderr ?? ''))) throw e;
+        console.error(
+          `Reviews: ${pr.repo}#${pr.pr}: GitHub cannot compare its approved commit any more; it is read again.`,
+        );
+        return null;
+      });
+      holds = before !== null && sameChange(before, now);
       this.same.set(key, holds);
     }
     return holds ? last : null;

@@ -39,6 +39,8 @@ export type QueueCause =
   | 'in-pr'
   | 'claimed'
   | 'not-ready'
+  // F-185-T69: only a session does the step.
+  | 'session'
   | 'owner'
   | 'release'
   | 'card'
@@ -58,9 +60,13 @@ export type QueueCause =
   | 'credit'
   // The next reading of the agent's limits says whether one stopped its job.
   | 'usage-unread'
+  // F-256-T35: its agent is signed out.
+  | 'signed-out'
   // The job of a step ended in a way that only the owner settles, and no fault of NERV: a limit whose end is unknown, a
-  // sign-in, a step out of time, a fix without its test.
+  // step out of time, a fix without its test.
   | 'run-stopped'
+  /** B-666: a job ended and its step is still open: the queue lets it go. */
+  | 'unfinished'
   // F-185-T52: the step is implemented and only waits for a look at the running NERV, which is the owner's.
   | 'look'
   // A run that broke: the agent is missing, its settings are refused, it crashed.
@@ -174,6 +180,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   'in-pr': 'own',
   claimed: 'own',
   'not-ready': 'own',
+  session: 'own',
   owner: 'own',
   release: 'own',
   card: 'own',
@@ -187,7 +194,9 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   limit: 'normal',
   credit: 'normal',
   'usage-unread': 'normal',
+  'signed-out': 'own',
   'run-stopped': 'own',
+  unfinished: 'own',
   look: 'own',
   'run-failed': 'broken',
   'start-failed': 'broken',
@@ -230,6 +239,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'in-pr': 'starts again once that PR merges or its fix lands',
     claimed: 'starts the next step; this one is held by another agent',
     'not-ready': "starts once the step's record is ready for the queue again",
+    session: 'the queue lets it go; it keeps its place in the order',
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
@@ -243,7 +253,9 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     limit: 'goes on by itself when the limit renews',
     credit: 'goes on by itself when there is credit again',
     'usage-unread': 'goes on by itself after that reading',
+    'signed-out': 'starts nothing until then',
     'run-stopped': 'starts nothing until then',
+    unfinished: 'the queue lets the step go and takes the next one',
     look: 'waits for your look at the running NERV',
     'run-failed': 'starts nothing until then',
     'start-failed': 'checks again every minute',
@@ -278,6 +290,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'in-pr': 'riparte quando quella PR è unita o arriva la sua correzione',
     claimed: 'avvia il passo successivo; questo è in mano a un altro agente',
     'not-ready': 'avvia quando il record del passo è di nuovo pronto per la coda',
+    session: "la coda lo lascia; tiene il suo posto nell'ordine",
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
@@ -291,7 +304,9 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     limit: 'riparte da sola quando il limite si rinnova',
     credit: "riparte da sola quando c'è di nuovo credito",
     'usage-unread': 'riparte da sola dopo quella lettura',
+    'signed-out': 'non avvia niente fino ad allora',
     'run-stopped': 'non avvia niente fino ad allora',
+    unfinished: 'la coda lascia il passo e prende il successivo',
     look: 'aspetta il tuo sguardo a NERV in esecuzione',
     'run-failed': 'non avvia niente fino ad allora',
     'start-failed': 'ricontrolla ogni minuto',
@@ -307,6 +322,10 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     other: 'ricontrolla ogni minuto',
   },
 };
+
+/** F-185-T69: what a queue says of a step of its batch that only a session does; who does it, the River says. */
+export const notForQueue = (language: DateLanguage): string =>
+  language === 'it' ? 'non è per una coda' : 'not for a queue';
 
 const actionOf = (causes: readonly QueueCause[], language: DateLanguage): string | null =>
   causes.flatMap((c) => ACTIONS[language][c] ?? []).join('; ') || null;
@@ -441,8 +460,9 @@ const OWNER_CAUSES: readonly QueueCause[] = [
   'declined',
   'look',
   'run-stopped',
+  'signed-out',
 ];
-const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready'];
+const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready', 'unfinished', 'session'];
 const NOBODY_CAUSES: readonly QueueCause[] = ['paused', 'above', 'no-work'];
 
 /** Who acts on a cause: a decision, step, card, Save, reconcile or look is the owner's; everything else NERV ends. */

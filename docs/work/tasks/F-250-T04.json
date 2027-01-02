@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-250-T04",
+  "parent": "F-250",
+  "title": "A terminal window stays with you on the Steps page and the River",
+  "goal": "A terminal can be watched and used beside the steps it works on, without going back to the Coding page",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2027-01-01: \"this terminal window has been opened from nerv code page then put in its own window. in code page i can move that everywhere. it would be nice to be able to move it in the steps (river too)\"",
+    "After the clean-up: every condition of F-256-T14 is green first, also when its status already says implemented",
+    "First a picture of the Steps page and the River with a terminal over them, wide and narrow, for the owner to approve: how it gets there (from the Coding page and back from its own browser window), and how it leaves",
+    "It is the same terminal: changing page neither ends nor restarts it, and it is shown in one place at a time, as own windows are today (web/src/own-window-host.ts). Failing test first: go from Coding to the River and back, the program still runs and its text is there",
+    "It is moved, resized and snapped as on the Coding page with Bricks' bx-window-layout and its overPage; nothing is built by hand. The page under it can still be scrolled and pressed",
+    "Its place is remembered per page. Dragging it never moves a step or a queue under it, and keys typed in it never reach the page's shortcuts",
+    "On a phone it stays on the Coding page. English and Italian, axe, both themes"
+  ],
+  "dependsOn": ["F-256-T14"],
+  "resources": [
+    "web/src/app.ts",
+    "web/src/terminals-panel.ts",
+    "web/src/own-window-host.ts",
+    "web/src/terminal-over-page.ts",
+    "test/terminal-over-page.test.ts",
+    "docs/design/F-250-T04/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2027-01-01 at agent speed. Not a measurement.",
+    "reviewed": "2027-01-01",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3431,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
