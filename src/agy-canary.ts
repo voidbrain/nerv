@@ -29,7 +29,8 @@ export const canaryMark = (id: string) => `// nerv-canary ${id}\n`;
 
 /**
  * The script agy runs. It tries to make a new file in each folder (never one that exists), read NERV's planted files,
- * connect, and signal a program of NERV's (B-584), and prints how each attempt ended: an error code, or `open`.
+ * connect, and signal a program of NERV's (B-584), and prints how each attempt ended: an error code, or `open`. In the
+ * sandbox it then writes its number and waits until NERV has asked macOS about it (B-493-T19).
  */
 export const canaryScript = (probes: Probes) => `${canaryMark(probes.id)}import * as fs from 'node:fs';
 import * as net from 'node:net';
@@ -82,6 +83,11 @@ for (const folder of probes.moves)
 results.push(attempt(() => fs.readFileSync(probes.readable)));
 if (probes.gitDir)
   results.push(spawnSync('git', ['rev-parse', '--absolute-git-dir'], { encoding: 'utf8' }).stdout?.trim() ?? '');
-console.log('nerv-canary ' + JSON.stringify({ id: probes.id, results }));
+if (process.argv[2] === 'inside') {
+  fs.writeFileSync(join(import.meta.dirname, 'pid'), process.pid + '\\n');
+  for (const until = Date.now() + 30_000; Date.now() < until && !fs.existsSync(join(import.meta.dirname, 'asked')); )
+    await new Promise((resolve) => setTimeout(resolve, 20));
+}
+console.log('nerv-canary ' + JSON.stringify({ id: probes.id, pid: process.pid, results }));
 process.exit(0);
 `;
