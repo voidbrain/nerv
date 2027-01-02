@@ -65,7 +65,7 @@ describe('F-193-T19 the rights of a pilot are enforced before each call', () => 
     assert.equal(ok(p, 'WebFetch', { url: 'https://example.com' }), false);
     assert.equal(pilotMayUseWeb(pilot('scout')), true);
     assert.equal(ok(pilot('scout'), 'WebSearch', { query: 'a' }), false);
-    assert.match(pilotCallVerdict(pilot('scout'), 'WebFetch', {}, WT)?.why ?? '', /no job/);
+    assert.match(JSON.stringify(pilotCallVerdict(pilot('scout'), 'WebFetch', {}, WT)), /no job/);
   });
 
   it('refuses a pilot without helper the search helper', () => {

@@ -5,12 +5,13 @@
  */
 import { claudeRefusal, effortRefusal, type ListedEffort } from './runner-models.ts';
 import { RUNNERS, runnerModels, type Runner } from './queue-runs.ts';
+import { QUEUE_MCP } from './coding-agents.ts';
 import {
-  READ_TOOLS,
   insideWorktree,
   jobCommandVerdict,
   jobHelperHookOutput,
   jobReadVerdict,
+  splitSimpleCommand,
   type JobCommandVerdict,
 } from './job-commands.ts';
 
@@ -158,78 +159,132 @@ export function codingPilots(own: Readonly<Record<string, unknown>> = {}): Codin
   return list;
 }
 
-/** Programs with no tool list: they cannot be told to leave a tool out, so they keep only a job's own rights. */
-const NO_TOOL_LIST: readonly Runner[] = ['codex', 'opencode-local'];
+/** What the check before a call needs of a pilot. */
+export type PilotRights = { name: string; rights: readonly string[] };
 
-/** Whether the program can keep these rights: one with a tool list, always; one without, only the plain build rights. */
-export function runnerKeepsRights(runner: Runner, rights: readonly string[]): boolean {
-  if (!NO_TOOL_LIST.includes(runner)) return true;
-  return rights.length === BUILDS.length && BUILDS.every((r) => rights.includes(r));
+/** Whether the list holds rights, one or more, each as it is written here. */
+const areRights = (rights: unknown): rights is CodingPilot['rights'] =>
+  Array.isArray(rights) && rights.length > 0 && rights.every((r) => (RIGHTS as readonly unknown[]).includes(r));
+
+/**
+ * Whether NERV can hold the program to these rights: the `claude` program to any, by its tool list and the check before
+ * each call. Every other program gives each job the same tools, so it keeps only the plain rights of a job that builds.
+ */
+export function runnerKeepsRights(program: string, rights: readonly string[]): boolean {
+  if (!areRights(rights)) return false;
+  return program === 'claude' || (rights.length === BUILDS.length && BUILDS.every((r) => rights.includes(r)));
 }
 
-/** The pilots a program can keep the rights of: the others are not offered. */
-export const offeredPilots = (pilots: readonly CodingPilot[]): CodingPilot[] =>
-  pilots.filter((p) => runnerKeepsRights(p.runner, p.rights));
-
-/** F-258-T06: whether the pilot may use the web: only when its rights say so. */
-export const pilotMayUseWeb = (pilot: RightsOf): boolean => pilot.rights.includes('web');
-
-/** What the check before a call needs of a pilot: its name and rights. */
-type RightsOf = { name: string; rights: readonly string[] };
-
-const WEB_TOOLS = ['WebSearch', 'WebFetch'];
-/** The tool of each right that names one; read is Read, search is Glob and Grep. */
-const TOOL_RIGHT: Record<string, (p: RightsOf) => boolean> = {
-  Read: (p) => p.rights.includes('read'),
-  Glob: (p) => p.rights.includes('search'),
-  Grep: (p) => p.rights.includes('search'),
-  Edit: (p) => p.rights.includes('change'),
-  Write: (p) => p.rights.includes('change'),
-  Bash: (p) => p.rights.includes('commands') || p.rights.includes('tests'),
-  Agent: (p) => p.rights.includes('helper'),
-  WebSearch: pilotMayUseWeb,
-  WebFetch: pilotMayUseWeb,
-};
-
-/** A job's tools narrowed to the pilot's rights; the web only when the pilot has it. */
-export function pilotTools(pilot: RightsOf, jobs: readonly string[]): string[] {
-  const tools = jobs.filter((t) => TOOL_RIGHT[t]?.(pilot));
-  return pilotMayUseWeb(pilot) ? [...tools, ...WEB_TOOLS] : tools;
+/** The list without the pilots whose program cannot keep their rights: those are refused, with the reason. */
+export function offeredPilots({ pilots, refused }: CodingPilotList): CodingPilotList {
+  const keeps = (p: CodingPilot) => runnerKeepsRights(p.runner, p.rights);
+  const reason = (p: CodingPilot) => `${p.runner} cannot be held to these rights, only to ${BUILDS.join(', ')}.`;
+  return {
+    pilots: pilots.filter(keeps),
+    refused: [...refused, ...pilots.filter((p) => !keeps(p)).map((p) => ({ id: p.id, reason: reason(p) }))],
+  };
 }
 
-const TESTS_ONLY = /^(npm test|npm run test[\w:-]*|node --test( [\w./-]+)*)$/;
+const has = (pilot: PilotRights, right: CodingPilot['rights'][number]): boolean =>
+  areRights(pilot.rights) && pilot.rights.includes(right);
+
+/** F-258-T06: whether the pilot has the right to the web. No job has a web tool yet, so the right gives none. */
+export const pilotMayUseWeb = (pilot: PilotRights): boolean => has(pilot, 'web');
+
+/** The rights that give a tool of a job, one of them is enough; a tool that is not here is refused. */
+const TOOL_RIGHTS = new Map<string, readonly CodingPilot['rights'][number][]>([
+  ['Read', ['read']],
+  ['Glob', ['search']],
+  ['Grep', ['search']],
+  ['Edit', ['change']],
+  ['Write', ['change']],
+  ['Bash', ['commands', 'tests']],
+  ['Agent', ['helper']],
+]);
+const mayUse = (pilot: PilotRights, tool: string): boolean =>
+  TOOL_RIGHTS.get(tool)?.some((right) => has(pilot, right)) ?? false;
+
+/** A job's tools narrowed to the pilot's rights: never one that the job does not have. */
+export const pilotTools = (pilot: PilotRights, jobs: readonly string[]): string[] =>
+  jobs.filter((tool) => mayUse(pilot, tool));
+
+/** The tests, and the install they need first. */
+const TESTS_ONLY = /^(npm test|npm run test(:[\w:-]+)?|node --test( [\w./-]+)*|npm ci --offline --ignore-scripts)$/;
+/** What git changes, and what it prints of a file: it needs the right itself, beside the one to run commands. */
+const GIT_NEEDS = new Map<string, 'change' | 'read'>([
+  ...['add', 'commit', 'restore', 'rm', 'mv'].map((sub) => [sub, 'change'] as const),
+  ...['show', 'diff', 'log'].map((sub) => [sub, 'read'] as const),
+]);
+
+/** Why the pilot may not run this command; undefined when its rights allow it. */
+function commandRefusal(pilot: PilotRights, command: string): string | undefined {
+  if (!has(pilot, 'commands') && !TESTS_ONLY.test(command)) return `${pilot.name} may run tests only.`;
+  const [program, sub = ''] = splitSimpleCommand(command) ?? [];
+  const needs = program === 'git' ? GIT_NEEDS.get(sub) : undefined;
+  return needs && !has(pilot, needs) ? `${pilot.name} has no right to ${needs}, so not to git ${sub}.` : undefined;
+}
 
 /**
  * F-193-T19: the check before each call. A right is needed first; then the job's own check holds, so a pilot never does
- * more than a job may, whatever its settings ask for.
+ * more than a job may, whatever its settings ask for. Null: nothing against it, and the program's own rules decide as in
+ * any job (what a change may touch, the queue's own tools).
  */
 export function pilotCallVerdict(
-  pilot: RightsOf,
+  pilot: PilotRights,
   tool: string,
   input: Record<string, unknown>,
   worktree: string,
-): JobCommandVerdict {
-  const tools = tool === 'Task' ? 'Agent' : tool;
-  if (!TOOL_RIGHT[tools]?.(pilot)) return { ok: false, why: `${pilot.name} has no right to use ${tool}.` };
-  if (tools === 'Bash') {
+): JobCommandVerdict | null {
+  const no = (why: string) => ({ ok: false as const, why });
+  if (tool.startsWith(`mcp__${QUEUE_MCP}__`)) return null;
+  if (tool === 'WebSearch' || tool === 'WebFetch')
+    return no(pilotMayUseWeb(pilot) ? 'The web: no job has it yet.' : `${pilot.name} has no right to the web.`);
+  // Agent's name before Claude Code 2.1.63.
+  const known = tool === 'Task' ? 'Agent' : tool;
+  if (!mayUse(pilot, known)) return no(`${pilot.name} has no right to use ${tool}.`);
+  if (known === 'Bash') {
     const command = typeof input.command === 'string' ? input.command.trim() : '';
-    if (!pilot.rights.includes('commands') && !TESTS_ONLY.test(command))
-      return { ok: false, why: `${pilot.name} may run tests only.` };
-    return jobCommandVerdict(command, worktree);
+    const why = commandRefusal(pilot, command);
+    return why ? no(why) : jobCommandVerdict(command, worktree);
   }
-  if ((READ_TOOLS as readonly string[]).includes(tools)) return jobReadVerdict(tools, input, worktree);
-  if (tools === 'Agent') {
+  if (known === 'Agent') {
     const out = jobHelperHookOutput(tool, input).hookSpecificOutput;
-    return out.permissionDecision === 'allow' ? { ok: true } : { ok: false, why: out.permissionDecisionReason };
+    return out.permissionDecision === 'allow' ? { ok: true } : no(out.permissionDecisionReason);
   }
-  // Edit and Write stay inside the worktree, as in any job; the web has no other check.
-  if (tools === 'Edit' || tools === 'Write') {
+  if (known === 'Edit' || known === 'Write') {
     const path = input.file_path;
     return typeof path === 'string' && insideWorktree(worktree, path)
-      ? { ok: true }
-      : { ok: false, why: `${String(path)} is outside the job's worktree.` };
+      ? null
+      : no(`${String(path)} is outside the job's worktree.`);
   }
-  return { ok: true };
+  if (known === 'Grep' && input.output_mode === 'content' && !has(pilot, 'read'))
+    return no(`${pilot.name} has no right to read, so Grep gives it file names only.`);
+  return jobReadVerdict(known, input, worktree);
+}
+
+/** The `PreToolUse` decision for a pilot's call; `text` is the pilot as the hook got it: unread, it refuses each call. */
+export function pilotHookOutput(text: string, tool: unknown, input: unknown, worktree: string) {
+  let verdict: JobCommandVerdict | null = { ok: false, why: 'NERV cannot read the rights of this pilot.' };
+  try {
+    const pilot = JSON.parse(text) as Partial<PilotRights> | null;
+    if (typeof pilot?.name === 'string' && areRights(pilot.rights) && typeof tool === 'string')
+      verdict = pilotCallVerdict(
+        pilot as PilotRights,
+        tool,
+        input && typeof input === 'object' ? (input as Record<string, unknown>) : {},
+        worktree,
+      );
+  } catch (e) {
+    verdict = { ok: false, why: `NERV cannot check this call: ${(e as Error).message}` };
+  }
+  if (!verdict) return {};
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse' as const,
+      permissionDecision: verdict.ok ? ('allow' as const) : ('deny' as const),
+      permissionDecisionReason: verdict.ok ? 'Within the rights of the pilot.' : verdict.why,
+    },
+  };
 }
 
 /** The setting `codingPackages`: npm packages, each at an exact version. */

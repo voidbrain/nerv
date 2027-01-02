@@ -7,8 +7,9 @@
   "status": "implemented",
   "acceptance": [
     "A pilot only narrows a job: a test for each right that a pilot without it is refused, also when its settings ask for more than a job may do",
-    "A program that cannot keep a right is not offered for that pilot",
-    "It also says whether a pilot may use the web (F-258-T06: 61 of 61 searches were refused)",
+    "A program that cannot keep a right is not offered for that pilot: the settings refuse it with the reason, and no job starts with it. Only the claude program can be held to fewer rights than a job that builds",
+    "It also says whether a pilot may use the web (F-258-T06: 61 of 61 searches were refused). No job has the web, so the right gives no tool: a job with the web would do more than a job may, which is the owner's to decide",
+    "A right is not had through another one: without change no git command that changes and no write of the project or a commit by what a command runs; without read no git command that prints files and no lines from Grep. A tool, a right or a pilot that NERV cannot read is refused",
     "Failing tests first, one for each right, in test/coding-pilot-rights.test.ts"
   ],
   "dependsOn": [
@@ -16,9 +17,12 @@
   ],
   "resources": [
     "src/coding-pilots.ts",
-    "src/job-tools.ts",
+    "src/job-command-hook.ts",
     "src/job-commands.ts",
     "src/coding-agents.ts",
+    "src/coding-usage.ts",
+    "src/store.ts",
+    "docs/design/F-193-coding-pilots.md",
     "test/coding-pilot-rights.test.ts"
   ],
   "capabilities": [
@@ -36,7 +40,7 @@
     "size": "medium",
     "estimate": "2.5 h agent",
     "basis": "Split 2026-12-30 from F-193-T15 (5 h) so that one queue job can finish it. Not a measurement.",
-    "reviewed": "2026-12-30",
+    "reviewed": "2027-01-02",
     "agentHours": 0
   },
   "prs": [
@@ -47,5 +51,11 @@
   ],
   "areas": [
     "rules-enforced"
+  ],
+  "evidence": [
+    {
+      "date": "2027-01-02",
+      "text": "test/coding-pilot-rights.test.ts: each right, the names and rights that cannot be read, the hook as a process, and the sandbox settings of a real job worktree. No pilot has run a real job yet: no queue, start or command names one until F-193-T16 and F-193-T20."
+    }
   ]
 }

@@ -269,14 +269,19 @@ export function jobToolchainReads(
  * B-375: Claude Code's own sandbox for every Bash command of a job, so the code a command runs (tests and scripts the
  * agent wrote) is confined too: no network but loopback (tests bind it), writes only in the worktree and its Git
  * directory, never the Git hooks or config, no reads in the home folder but the worktree and the toolchain (B-378-T02),
- * and no command outside the sandbox. The CLI refuses to start when the sandbox cannot run.
+ * and no command outside the sandbox. The CLI refuses to start when the sandbox cannot run. F-193-T19: without `changes`
+ * (a pilot with no right to change) no command writes what the project has, nor its Git folders, so none commits.
  */
-export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.env) {
+export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.env, changes = true) {
   const root = real(worktree);
   // B-390: in the Git folder, only what a commit in this worktree writes.
   const git = jobGitWrites(root);
   const allowWrite = [root, ...(git?.allow ?? [])];
   const denyWrite = git ? jobGitDenied(git) : [];
+  if (!changes) {
+    const own = existsSync(root) ? readdirSync(root).filter((name) => name !== 'node_modules') : [];
+    denyWrite.push(...own.map((name) => join(root, name)), ...(git ? [git.common, git.run] : []));
+  }
   const nerv = env.NERV_HOME ?? env.NODO_HOME;
   const denyRead = [...(env.HOME ? [real(env.HOME)] : []), ...(nerv ? [real(nerv)] : [])];
   // B-378-T02, B-390-T02: the worktree and, of its Git folders, only what a commit reads (see `jobGitReads`), then the
@@ -507,7 +512,6 @@ export function jobHookOutput(command: unknown, worktree: string) {
 export function jobCliSettings(worktree: string, pilot?: { name: string; rights: readonly string[] }): string {
   const hook = join(import.meta.dirname, 'job-command-hook.ts');
   const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
-  // F-193-T19: a pilot's job also has its rights checked before each call, Edit, Write and the web's tools included.
   const asPilot = pilot ? ` ${q(JSON.stringify({ name: pilot.name, rights: pilot.rights }))}` : '';
   const hooks = [
     { type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}${asPilot}`, onFailure: 'block' },
@@ -515,14 +519,14 @@ export function jobCliSettings(worktree: string, pilot?: { name: string; rights:
   return JSON.stringify({
     hooks: {
       PreToolUse: [
-        { matcher: 'Bash', hooks },
-        // B-377: the same hook keeps Read, Glob and Grep inside the worktree.
-        { matcher: READ_TOOLS.join('|'), hooks },
-        // B-561: and starts no helper but Explore, now or later.
-        { matcher: HELPER_TOOLS.join('|'), hooks },
-        ...(pilot ? [{ matcher: 'Edit|Write|WebSearch|WebFetch', hooks }] : []),
+        // B-375 the commands; B-377 keeps Read, Glob and Grep inside the worktree; B-561 starts no helper but Explore.
+        // F-193-T19: a pilot's rights are checked before each call, whatever the tool.
+        ...(pilot ? ['*'] : ['Bash', READ_TOOLS.join('|'), HELPER_TOOLS.join('|')]).map((matcher) => ({
+          matcher,
+          hooks,
+        })),
       ],
     },
-    sandbox: jobSandbox(worktree),
+    sandbox: jobSandbox(worktree, process.env, !pilot || pilot.rights.includes('change')),
   });
 }
