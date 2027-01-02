@@ -22,7 +22,10 @@ test('a large change goes to the pilot that takes architecture', () => {
 
 test('pages and components go to Interface; a step that may not change goes to Scout', () => {
   assert.equal(proposePilot({ size: 'medium', files: ['web/src/app/page.ts'] }, pilots).pilot?.id, 'interface');
-  assert.equal(proposePilot({ size: 'medium', files: ['src/a.ts'], capabilities: ['read-only'] }, pilots).pilot?.id, 'scout');
+  assert.equal(
+    proposePilot({ size: 'medium', files: ['src/a.ts'], capabilities: ['read-only'] }, pilots).pilot?.id,
+    'scout',
+  );
 });
 
 test('what a pilot finished before ranks pilots that take the same kind', () => {
@@ -37,7 +40,12 @@ test('what a pilot finished before ranks pilots that take the same kind', () => 
 });
 
 test('a local model is proposed only for a kind it passed', () => {
-  const local = { ...pilots.find((p) => p.id === 'fixer')!, id: 'local-fixer', name: 'Local', runner: 'opencode-local' as const };
+  const local = {
+    ...pilots.find((p) => p.id === 'fixer')!,
+    id: 'local-fixer',
+    name: 'Local',
+    runner: 'opencode-local' as const,
+  };
   const list = [local, ...pilots.filter((p) => p.id !== 'fixer')];
   const step = { size: 'small', files: ['README.md'] } as const;
   assert.equal(proposePilot(step, list, { passedLocal: [] }).pilot, null);
@@ -45,7 +53,12 @@ test('a local model is proposed only for a kind it passed', () => {
 });
 
 test('a job that failed on a local model goes back with the reason, never to a paid model', () => {
-  const local = { ...pilots.find((p) => p.id === 'fixer')!, id: 'local-fixer', name: 'Local', runner: 'opencode-local' as const };
+  const local = {
+    ...pilots.find((p) => p.id === 'fixer')!,
+    id: 'local-fixer',
+    name: 'Local',
+    runner: 'opencode-local' as const,
+  };
   const step = { size: 'small', files: ['README.md'], failed: { pilot: 'local-fixer', reason: 'tests red' } } as const;
   const p = proposePilot(step, [local, ...pilots], { passedLocal: ['repair'] });
   assert.equal(p.pilot, null);
