@@ -39,6 +39,8 @@ export type QueueCause =
   | 'in-pr'
   | 'claimed'
   | 'not-ready'
+  // F-185-T69: only a session does the step.
+  | 'session'
   | 'owner'
   | 'release'
   | 'card'
@@ -176,6 +178,7 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   'in-pr': 'own',
   claimed: 'own',
   'not-ready': 'own',
+  session: 'own',
   owner: 'own',
   release: 'own',
   card: 'own',
@@ -233,6 +236,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'in-pr': 'starts again once that PR merges or its fix lands',
     claimed: 'starts the next step; this one is held by another agent',
     'not-ready': "starts once the step's record is ready for the queue again",
+    session: 'the queue lets it go; it keeps its place in the order',
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
@@ -282,6 +286,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     'in-pr': 'riparte quando quella PR è unita o arriva la sua correzione',
     claimed: 'avvia il passo successivo; questo è in mano a un altro agente',
     'not-ready': 'avvia quando il record del passo è di nuovo pronto per la coda',
+    session: "la coda lo lascia; tiene il suo posto nell'ordine",
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
@@ -312,6 +317,10 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     other: 'ricontrolla ogni minuto',
   },
 };
+
+/** F-185-T69: what a queue says of a step of its batch that only a session does; who does it, the River says. */
+export const notForQueue = (language: DateLanguage): string =>
+  language === 'it' ? 'non è per una coda' : 'not for a queue';
 
 const actionOf = (causes: readonly QueueCause[], language: DateLanguage): string | null =>
   causes.flatMap((c) => ACTIONS[language][c] ?? []).join('; ') || null;
@@ -448,7 +457,7 @@ const OWNER_CAUSES: readonly QueueCause[] = [
   'run-stopped',
   'signed-out',
 ];
-const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready'];
+const AGENT_CAUSES: readonly QueueCause[] = ['in-pr', 'claimed', 'outside-agent', 'not-ready', 'session'];
 const NOBODY_CAUSES: readonly QueueCause[] = ['paused', 'above', 'no-work'];
 
 /** Who acts on a cause: a decision, step, card, Save, reconcile or look is the owner's; everything else NERV ends. */

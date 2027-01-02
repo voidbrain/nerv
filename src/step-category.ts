@@ -11,4 +11,8 @@ export const STEP_CATEGORIES = [
   'purchase',
   'hardware',
 ] as const;
+
+/** F-185-T69: a step that only a session does (project-harness:F-174-T12): no queue starts, plans or drafts it. */
+export const forSession = (n: { worker?: 'session' | null }): boolean => n.worker === 'session';
+
 export const OWNER_CATEGORIES: ReadonlySet<string> = new Set(['owner-check', 'purchase', 'hardware']);

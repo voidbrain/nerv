@@ -8,7 +8,7 @@
  */
 import { realHours, type RealHours } from './real-hours.ts';
 import { claimOf, type StepClaim } from './step-claim.ts';
-import { OWNER_CATEGORIES, STEP_CATEGORIES } from './step-category.ts';
+import { forSession, OWNER_CATEGORIES, STEP_CATEGORIES } from './step-category.ts';
 import { readTier, type StepTier } from './step-tier.ts';
 import { readRepoNames, type RepoName } from './workshop-cards.ts';
 import { readStepBlock, type StepBlock } from './workshop-runway.ts';
@@ -87,7 +87,7 @@ export function isOwnersStep(n: {
 export function agentCanStart(
   n: Pick<WorkGraphNode, 'agentReady' | 'state' | 'ownerKind' | 'category'> & Pick<Partial<WorkGraphNode>, 'worker'>,
 ): boolean {
-  if (n.worker === 'session') return false;
+  if (forSession(n)) return false;
   return n.agentReady ?? (n.state === 'available' && !isOwnersStep(n));
 }
 

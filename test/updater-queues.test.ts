@@ -36,6 +36,7 @@ test('F-256-T18: only a queue that stands for no reason of its own says that an 
     'in-pr': 'own',
     'claimed': 'own',
     'not-ready': 'own',
+    session: 'own',
     'owner': 'own',
     'release': 'own',
     'card': 'own',

@@ -16,6 +16,7 @@ import {
 import { isoDay, landsAt, type ForecastItem } from './forecast.ts';
 import { leftOut } from './queue-projects.ts';
 import { freeSkip, realSkip, type QueueControlState } from './queue-runs.ts';
+import { forSession } from './step-category.ts';
 import type { PrLanding } from './step-landing.ts';
 import { batchTier, type StepTier } from './step-tier.ts';
 import type { StepBlock } from './workshop-runway.ts';
@@ -681,7 +682,7 @@ export function riverPlan(
       }),
     category: n.category,
     tier: n.tier ?? null,
-    ...(n.worker === 'session' ? { session: true } : {}),
+    ...(forSession(n) ? { session: true } : {}),
   });
   for (let round = 1; round <= rounds; round++) {
     // Nothing says when a queue above the number or a step held past its limit ends: what needs them waits too.
@@ -690,6 +691,7 @@ export function riverPlan(
       n.kind === 'step' &&
       n.state !== 'done' &&
       !isOwnersStep(n) &&
+      !forSession(n) &&
       n.block === null &&
       n.dependsOn.every((d) => finished.has(d) || byId.get(d)?.state === 'done');
     const frozen = new Map<number, string[]>();
@@ -714,7 +716,7 @@ export function riverPlan(
               ...wanted,
               ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
                 const n = byId.get(id)!;
-                return !isDone(n) && n.block === null && !heldSkips.has(id) && !out.has(id);
+                return !isDone(n) && !forSession(n) && n.block === null && !heldSkips.has(id) && !out.has(id);
               }),
               ...nodes
                 .filter(
@@ -1033,7 +1035,7 @@ export function riverFind(plan: readonly RiverPlanBatch[], query: string): River
 }
 
 /** F-181-T14: a pool group's estimate label, from the step's forecast start: today, tomorrow, a day this week, then less precise. */
-export type PoolBucket = 'today' | 'tomorrow' | 'day' | 'next-week' | 'week' | 'month' | 'all' | 'later';
+export type PoolBucket = 'today' | 'tomorrow' | 'day' | 'next-week' | 'week' | 'month' | 'all' | 'later' | 'session';
 /** B-351, F-238-T09: what the pool is grouped by, picked on its own head (bx-river's groupBy). */
 export type PoolGroupBy = 'day' | 'week' | 'month' | 'all';
 
@@ -1107,6 +1109,8 @@ interface Bucket {
   until: string | null;
 }
 const LATER: Bucket = { id: 'later', bucket: 'later', rank: Number.MAX_SAFE_INTEGER, day: null, until: null };
+/** F-185-T69: no queue starts these, so no time stands over them: a group of its own, the last. */
+const SESSION: Bucket = { ...LATER, id: 'session', bucket: 'session', rank: Infinity };
 /** The month (YYYY-MM) `by` months after `month`, and its first and last days. */
 function monthSpan(month: string, by: number): { key: string; day: string; until: string } {
   const [y, m] = month.split('-').map(Number);
@@ -1195,8 +1199,8 @@ export function riverPool(
   const inPool = new Set(open.map((n) => n.id));
   const groups = new Map<string, RiverPoolPlanGroup & { rank: number }>();
   for (const n of open) {
-    const start = noEnd.has(n.id) ? null : (item.get(n.id)?.start ?? null);
-    const b = groupBucket(now, start, groupBy);
+    const start = forSession(n) || noEnd.has(n.id) ? null : (item.get(n.id)?.start ?? null);
+    const b = forSession(n) ? SESSION : groupBucket(now, start, groupBy);
     const g = groups.get(b.id) ?? {
       id: b.id,
       bucket: b.bucket,
