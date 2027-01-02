@@ -202,6 +202,9 @@ for (const [language, displayLabel, widths] of /** @type {const} */ ([
               deviceScaleFactor: 1,
               mobile: width < 640,
             });
+            await until(`window.innerWidth === ${width}`, 10000);
+            await evaluate(SETTLED);
+
             // A field on a phone is at 16 px (the style guide), or it zooms the page when it takes the focus.
             if (width <= 850)
               assert.deepEqual(
@@ -211,8 +214,6 @@ for (const [language, displayLabel, widths] of /** @type {const} */ ([
                 ['16px'],
                 where,
               );
-            await until(`window.innerWidth === ${width}`, 10000);
-            await evaluate(SETTLED);
 
             // Closed-header axe measures every header element (including .clock) unoccluded.
             assert.deepEqual(

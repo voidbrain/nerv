@@ -202,7 +202,7 @@ for (const [language, words] of /** @type {const} */ ([
         // Clicking a record ID opens the record in the Workshop task panel.
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the explain panel open');
-        await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-record"] button').click()`);
+        await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-record"]').click()`);
         await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);

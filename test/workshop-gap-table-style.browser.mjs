@@ -154,6 +154,13 @@ for (const [language, tab] of /** @type {const} */ ([
             ),
             ['alpha:F-001-T02', 'alpha:F-001-T02', 'alpha:F-001'],
           );
+          // An ID inside a sentence reads as a link: underlined, no frame, no box of its own in the line.
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll('[data-testid="li-gap-panel"] [data-testid="li-gap-record"]')].map((e) => { const b = e.matches('button') ? e : e.querySelector('button'); const s = getComputedStyle(b); return [s.textDecorationLine, s.borderTopWidth, s.paddingLeft]; })`,
+            ),
+            Array(3).fill(['underline', '0px', '0px']),
+          );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe');
           await page('Emulation.setDeviceMetricsOverride', {
