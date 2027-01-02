@@ -78,39 +78,12 @@ export function findOvertaken(input: OvertakenInput): OvertakenCandidate[] {
     found.push(c);
   };
 
-  // New or closed steps against the nearest open ones: the comparison of tools/overlap.mjs, not a second one. A decision
-  // is read as a step that stays open, so the same comparison pairs it with steps, whichever of the two is older.
-  const asStep = new Map(
-    (input.decisions ?? []).map((d) => [
-      d.id,
-      { id: d.id, title: d.id, goal: d.text, acceptance: [], status: 'decided' } as OverlapStep,
-    ]),
-  );
-  const subjects = [
-    ...input.changed.flatMap((id) => byId.get(id) ?? []),
-    ...(input.changedDecisions ?? []).flatMap((id) => asStep.get(id) ?? []),
-  ];
-  const near = neighbours([...input.steps, ...asStep.values()], subjects);
+  // New or closed steps against the nearest open ones: the comparison of tools/overlap.mjs, not a second one.
+  const subjects = input.changed.flatMap((id) => byId.get(id) ?? []);
+  const near = neighbours(input.steps, subjects);
   for (const a of subjects)
     for (const { step: b, score } of (near.get(a.id) ?? []).slice(0, NEAREST)) {
       if (score < NEAR || CLOSED.includes(b.status ?? '')) continue;
-      const aDecision = asStep.has(a.id);
-      const bDecision = asStep.has(b.id);
-      if (aDecision && bDecision) continue;
-      if (aDecision || bDecision) {
-        const [s, d] = aDecision ? [b, a] : [a, b];
-        if (CLOSED.includes(s.status ?? '')) continue;
-        add({
-          kind: 'decision',
-          step: s.id,
-          other: d.id,
-          score,
-          reason: `${d.id} is ${aDecision ? 'new' : 'older'} and ${s.id} may not follow it`,
-          key: pairKey(s, d),
-          fingerprint: pairFingerprint(s, d),
-        });
-        continue;
-      }
       add({
         kind: 'near',
         step: b.id,
@@ -121,6 +94,35 @@ export function findOvertaken(input: OvertakenInput): OvertakenCandidate[] {
         fingerprint: pairFingerprint(a, b),
       });
     }
+
+  // A decision is read as a step that stays open, in a comparison of its own: in the one above it would take the place
+  // of a step, and its words would move the scores.
+  const asStep = new Map<string, OverlapStep>(
+    (input.decisions ?? []).map((d) => [
+      d.id,
+      { id: d.id, title: d.id, goal: d.text, acceptance: [], status: 'decided' } as OverlapStep,
+    ]),
+  );
+  const changed = (input.changedDecisions ?? []).flatMap((id) => asStep.get(id) ?? []);
+  const asked = asStep.size ? [...subjects.filter((s) => !CLOSED.includes(s.status ?? '')), ...changed] : [];
+  const paired = asked.length ? neighbours([...input.steps, ...asStep.values()], asked) : new Map();
+  for (const a of asked) {
+    const isNew = asStep.has(a.id);
+    const others = (paired.get(a.id) ?? []) as { step: OverlapStep; score: number }[];
+    for (const { step: b, score } of others.filter((o) => asStep.has(o.step.id) !== isNew).slice(0, NEAREST)) {
+      if (score < NEAR || CLOSED.includes(b.status ?? '')) continue;
+      const [s, d] = isNew ? [b, a] : [a, b];
+      add({
+        kind: 'decision',
+        step: s.id,
+        other: d.id,
+        score,
+        reason: `${d.id} is ${isNew ? 'new' : 'older'} and ${s.id} may not follow it`,
+        key: pairKey(s, d),
+        fingerprint: pairFingerprint(s, d),
+      });
+    }
+  }
 
   // An open step whose files exist or whose pull requests merged may be built already.
   const files = new Set(input.files);

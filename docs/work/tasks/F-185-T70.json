@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "While one queue's batch cannot be read, the others name it as their reason, and the owner hears of it after an hour",
   "goal": "While one queue's batch cannot be read, the others name it as their reason, and the owner hears of it after an hour",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From the reading of #3275. A queue that may freeze no new batch because another queue's batch cannot be read says which queue is the cause, on the River and in the list, in both languages",
     "The owner gets one message after an hour, not only the keeper's daily one; one more when it is over",
@@ -20,6 +20,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2027-01-02",
+      "text": "Landed in a merge train",
+      "pr": 3406,
+      "train": 3467,
+      "commit": "6643681b33bf09189cd0d56cee409c7ad434f9db"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -31,10 +40,15 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-31 at agent speed. Not a measurement.",
     "reviewed": "2026-12-31",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 3406,
+      "note": "opened by NERV from coding/f-185-t70-b1c4309c"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
