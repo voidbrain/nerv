@@ -11,7 +11,8 @@ import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
-import { freezeBatch, generateQueue, nextInQueue } from '../src/queues.ts';
+import { generateQueue } from '../src/generated-queue.ts';
+import { freezeBatch, nextInQueue } from '../src/queues.ts';
 import { stateWords } from '../src/river-draft.ts';
 import { messages } from '../web/src/i18n.ts';
 

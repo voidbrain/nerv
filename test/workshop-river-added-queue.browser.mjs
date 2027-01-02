@@ -176,7 +176,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`(${band('q3-b1')}?.textContent ?? '').includes(${JSON.stringify(w.stops)})`, 10000);
           assert.deepEqual(await states(), ['todo']);
           assert.equal(await evaluate(`!!${band('q3-b2')}`), false, 'nothing is planned after it');
-          // The other four stay the queue's: listed as a draft of what a Save starts (F-185-T61), and nowhere as free.
+          // The other four stay the queue's, nowhere as free. While it has a job left no Save is offered, so no draft asks
+          // for one (F-185-T61); with its jobs used up they are the draft of what a Save starts.
           const four = ['T22', 'T23', 'T24', 'T25'];
           const listed = () =>
             evaluate(
@@ -188,7 +189,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
           const drafts = [true, ...four];
           assert.deepEqual(await listed(), []);
-          assert.deepEqual(await drafted(), drafts);
+          assert.equal(await evaluate(`!!${band('q3-draft')}`), false, 'no draft while a job is left');
 
           // The one job ran and its step is done.
           const store = /** @type {import('../src/store.ts').Store} */ (kept);
@@ -201,6 +202,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             )
             .run(id(21));
           store.queues().progress(3, id(21), { state: 'done', pr: 7 });
+          // The supervisor says so, and the River offers the Save.
+          const used = {
+            ...{ queue: 3, state: 'waiting', batch: 1, wait: null, causes: ['approval-limit'], noEnd: null },
+            ...{ since: null, action: null, standing: 'g', agent: 'claude' },
+          };
+          Object.assign(store, { queueHealth: () => [used] });
           await fixture.open(b);
           await until(`(${band('q3-b1')}?.textContent ?? '').includes(${JSON.stringify(w.used)})`, 10000);
           assert.deepEqual(await states(), ['done']);

@@ -358,12 +358,12 @@ export class MachineKeeper {
   }
 
   /** Since when the load of this machine has been too high, while it still is; null when it is not. */
-  overload(now = new Date()): { since: string; load: number; cores: number } | null {
+  overload(now = new Date()): { since: string; load: number; cores: number; at: string } | null {
     const list = this.samples(this.sources.here, now.getTime() - KEPT_MS, now.getTime());
     const over = overFor(list);
     const last = over.at(-1);
     if (!last || last.at !== list.at(-1)!.at || now.getTime() - Date.parse(last.at) > OLD_MS) return null;
-    return { since: over[0]!.at, load: last.load, cores: last.cores };
+    return { since: over[0]!.at, load: last.load, cores: last.cores, at: last.at };
   }
 
   /** Whether what a look read is still there to be read again. */
