@@ -784,7 +784,7 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     const asked = h.waiting();
     assert.ok(asked, h.inbox.join('\n'));
     assert.deepEqual([asked.card.args.version, asked.card.args.replaces], ['1.3.0', '1.2.3']);
-    assert.match(card(asked).text, /npm package tiny-date@1\.3\.0 instead of 1\.2\.3 for sample/);
+    assert.match(card(asked).text, /^Install a package: tiny-date@1\.3\.0 instead of 1\.2\.3$/m);
     const branch = `coding/${jobId}`;
     assert.equal(git(h.repo, 'rev-parse', branch), git(h.repo, 'rev-parse', 'main'), 'nothing before the yes');
     assert.equal(h.jobs.list().length, 1);

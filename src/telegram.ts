@@ -20,6 +20,7 @@ import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
 import { broughtText } from './package-brings.ts';
 import { printCardText } from './print-plate.ts';
+import { cardText } from './card-lines.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
 import { allApprovals } from './approval-pages.ts';
@@ -311,9 +312,24 @@ export function pages(text: string): string[] {
   }
   return parts.map((part, i) => `${i + 1}/${parts.length}\n${part}`);
 }
-/** Shown only through `leaving`, which asks first whether its request stays here. */
+/**
+ * Shown only through `leaving`, which asks first whether its request stays here. B-651-T07: five lines from one table
+ * (`card-lines.ts`). Two cards keep the whole text until "Details" opens it: one with outside text (B-585: what the owner
+ * approves counts as their own) and a package install that brings others along (B-651-T06: each is named).
+ */
 export function card(a: Approval): { text: string; buttons: Button[][] } {
   const c = a.card;
+  const whole = c.outside !== undefined || (c.tool === 'coding.install_package' && broughtText(c.args) !== '');
+  if (!whole)
+    return {
+      text: cardText(c, 'en'),
+      buttons: [
+        [
+          { text: '✅ Approve once', callback_data: 'a:' + a.id },
+          { text: '❌ Reject', callback_data: 'r:' + a.id },
+        ],
+      ],
+    };
   const detail =
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
       ? `${c.tool}: “${oneLine(c.args.oldText, Infinity)}” → “${oneLine(c.args.text, Infinity)}”`

@@ -128,7 +128,7 @@ test('F-046: matchExistingReminders, misatoAsk, waitingReply and Telegram card f
       expires: '2030-02-03T12:00:00Z',
     },
   };
-  assert.match(card(approval).text, /memory\.edit: “I don't like tea” → “I like tea”/);
+  assert.match(card(approval).text, /Change what is remembered: “I don't like tea” → “I like tea”/);
 });
 
 test('F-046-T01/T02 (EN): reminders support new, same (no duplicate), and changed (reminders.update) through scheduler', async () => {
@@ -286,7 +286,7 @@ test('F-046-T02/T03 (EN & IT): facts support new, same (no duplicate), and chang
       assert.match(enEdit.reply!, /I don't like tea → I like tea/);
       const enCards = await runtime.approvals();
       assert.equal(enCards.length, 1);
-      assert.match(card(enCards[0]!).text, /memory\.edit: “I don't like tea” → “I like tea”/);
+      assert.match(card(enCards[0]!).text, /Change what is remembered: “I don't like tea” → “I like tea”/);
       await runtime.decide(enEdit.waiting[0]!.approvalId, 'approve', 'api');
       await until(() => resumed.length === 2);
       assert.match(resumed[1]!.reply!, /Updated/);
