@@ -74,21 +74,37 @@ export function settlePending(base: readonly PlannedStep[], pending: readonly Pl
 /**
  * The live index's nodes with every pending change applied: a changed title shows, a moved step takes its new place among
  * the placements the placed steps already hold, and each touched node is marked not yet in Git. An added step has no node
- * to show here (`plan show` lists it); a change Git already holds is settled away.
+ * to show here (`plan show` lists it). A change Git already holds is settled away, and forgotten for good when the nodes
+ * are the `whole` graph: a part of it cannot say where a step stands. Recorded changes that cannot be read change nothing:
+ * the graph is never lost to them.
  */
 export function markPlanChanges<N extends { id: string; title: string; placement: number | null; notInGit?: boolean }>(
   nodes: readonly N[],
   home: string,
+  whole = false,
 ): N[] {
-  const changes = readPendingChanges(home);
+  let changes: PlanChange[];
+  try {
+    changes = readPendingChanges(home);
+  } catch {
+    console.error('The recorded plan changes cannot be read; the graph is shown without them.');
+    return [...nodes];
+  }
   if (!changes.length) return [...nodes];
   const placed = nodes.filter((n) => n.placement !== null).sort((a, b) => a.placement! - b.placement!);
   const base: PlannedStep[] = placed.map((n) => ({ id: n.id, title: n.title }));
-  const seen = seenPlan(base, settlePending(base, changes));
-  const places = placed.map((n) => n.placement!);
   const byId = new Map(nodes.map((n) => [n.id, n]));
+  // An added step Git holds is settled also while it has no place.
+  const pending = settlePending(
+    base,
+    changes.filter((c) => !(c.kind === 'add' && byId.has(c.id))),
+  );
+  if (whole && pending.length < changes.length) writePendingChanges(home, pending);
+  const places = placed.map((n) => n.placement!);
   const shown = new Map<string, { step: PlannedStep; placement: number }>();
-  seen.filter((s) => byId.has(s.id)).forEach((step, i) => shown.set(step.id, { step, placement: places[i]! }));
+  seenPlan(base, pending)
+    .filter((s) => byId.has(s.id))
+    .forEach((step, i) => shown.set(step.id, { step, placement: places[i]! }));
   return nodes.map((n) => {
     const t = shown.get(n.id);
     if (!t) return n;
@@ -143,7 +159,11 @@ function readPendingChanges(home: string): PlanChange[] {
   const path = join(home, FILE);
   if (!existsSync(path)) return [];
   const raw: unknown = JSON.parse(readFileSync(path, 'utf8'));
-  return Array.isArray(raw) ? (raw as PlanChange[]) : [];
+  if (!Array.isArray(raw)) return [];
+  // An entry without what its kind needs is no change.
+  return (raw as (Partial<{ kind: string; id: string; title: string }> | null)[]).filter(
+    (c) => typeof c?.id === 'string' && (c.kind === 'move' || typeof c.title === 'string'),
+  ) as PlanChange[];
 }
 
 function writePendingChanges(home: string, pending: readonly PlanChange[]): void {

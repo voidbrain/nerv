@@ -420,7 +420,8 @@ export async function readLiveIndexGraph(
       read = 'all';
     }
     const { snapshot, unknown, graph } = view;
-    const seen = options.home ? { ...graph, nodes: markPlanChanges(graph.nodes, options.home) } : graph;
+    const whole = read === 'all' && !unknown.length;
+    const seen = options.home ? { ...graph, nodes: markPlanChanges(graph.nodes, options.home, whole) } : graph;
     return { state: 'ready', screen, snapshot, unknown, graph: seen, part: read };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
