@@ -17,7 +17,7 @@
   "id": "F-193-T17",
   "title": "NERV and Misato propose the pilot for a step, and say why",
   "goal": "The right pilot is offered without a search",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-29: \"more coding pilots with different rights (and models? local / claude) so they are picked in coding page and everywhere for coding?\" Plan: docs/design/F-193-coding-pilots.md",
     "The proposal follows the step's size, files and capabilities, and what each pilot finished before (runs, repeats, tokens, minutes)",
@@ -39,7 +39,7 @@
     "estimate": "2.25 h agent",
     "basis": "Split 2026-12-30 so that one queue job can finish it: what stays here of the 4 h. Not a measurement.",
     "reviewed": "2026-12-30",
-    "agentHours": 2.25,
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 2.25
   },
@@ -51,6 +51,10 @@
     {
       "pr": 3057,
       "note": "planned"
+    },
+    {
+      "pr": 3478,
+      "note": "opened by NERV from coding/f-193-t17-29d14e3d"
     }
   ]
 }
