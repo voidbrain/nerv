@@ -1307,6 +1307,22 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
 describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
   // B-441-T08 (requirement changed, review of #2000): a wait on verification is its own cause, 'verification', so the
   // health action says "verified", not "done or merged".
+  it('B-667-T01: a prerequisite implemented whose PR closed unmerged says it needs its check, and who does it', async () => {
+    const closed = { number: 12, state: 'closed', ci: null } as WorkGraphNode['prs'][number];
+    const h = harness({
+      queues: 1,
+      nodes: [
+        node(A1, { dependsOn: [B1] }),
+        node(B1, { status: 'implemented', remainingHours: 0, prs: [closed] } as Partial<WorkGraphNode>),
+      ],
+    });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.match(h.queues.current(1)!.steps[0]!.note ?? '', /PR #12 closed unmerged: it needs its check, done by the owner/);
+  });
+
   it('names the cause verification and the step waited on, and ends the batch so the next can freeze', async () => {
     const h = harness({
       queues: 1,
