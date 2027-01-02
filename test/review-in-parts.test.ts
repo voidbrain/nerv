@@ -525,6 +525,23 @@ describe('F-192-T20: a large review is read in parts, a second reading only what
     assert.equal(w.tasks.length, 3);
   });
 
+  it('a second reading whose reader asks for the whole change is read whole, and does not fail', async () => {
+    const w = world(jobs(1), {
+      read: async (_p, task) => {
+        w.tasks.push(task);
+        if (task.since) throw new NoVerdict('the reader asked for the whole change', 500, [], true);
+        return { verdict: 'APPROVE', findings: [], tokens: 1000, usage: [] };
+      },
+    });
+    await w.look();
+    w.prs[0]!.head = sha('b');
+    await w.look();
+    const last = w.tasks.at(-1)!;
+    assert.equal(last.since, undefined);
+    assert.equal(last.from, sha('0'));
+    assert.equal(w.row(1)!.state, 'approved');
+  });
+
   it('a large change read in parts is read in parts again when its next commit changes nothing', async () => {
     const w = world([job(1, { files: many })], {
       read: async (_p, task) => {

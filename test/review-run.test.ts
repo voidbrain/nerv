@@ -185,4 +185,15 @@ describe('what the reader answers', { skip }, () => {
     assert.equal(readAnswer({ head, verdict: 'approve', findings: [] }, head), null);
     assert.equal(readAnswer({ head, verdict: 'APPROVE', findings: [{ where: 'a' }] }, head), null);
   });
+
+  it('a reader may ask for the whole change and say why; an empty or other ask is none', () => {
+    const base = { head, verdict: 'APPROVE', findings: [] };
+    assert.equal(
+      readAnswer({ ...base, whole: 'The caller is outside the difference.' }, head)!.whole,
+      'The caller is outside the difference.',
+    );
+    assert.equal(readAnswer({ ...base, whole: '  ' }, head)!.whole, undefined);
+    assert.equal(readAnswer({ ...base, whole: 7 }, head)!.whole, undefined);
+    assert.equal(readAnswer(base, head)!.whole, undefined);
+  });
 });
