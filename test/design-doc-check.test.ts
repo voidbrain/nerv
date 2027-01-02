@@ -72,6 +72,21 @@ describe('B-464 ownerCheckFor', () => {
     );
   });
 
+  it('B-485: a link naming a heading of the document covers it; a link to another document covers nothing', () => {
+    assert.equal(
+      ownerCheckFor({
+        ...base,
+        tasks: [{ id: 'B-900-T02', category: 'owner-check', ownerLink: 'docs/design/x.md#your-answer' }],
+      }),
+      null,
+    );
+    const other = ownerCheckFor({
+      ...base,
+      tasks: [{ id: 'B-900-T02', category: 'owner-check', ownerLink: 'docs/design/xy.md#your-answer' }],
+    });
+    assert.equal(other?.id, 'B-900-T03');
+  });
+
   it('adds nothing for no document, and takes a feature step id as well', () => {
     assert.equal(ownerCheckFor({ ...base, docs: [], tasks: [] }), null);
     assert.equal(ownerCheckFor({ ...base, stepId: 'F-001-T02', tasks: [{ id: 'F-001-T02' }] })?.id, 'F-001-T03');
