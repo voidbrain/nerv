@@ -51,5 +51,13 @@ export function setAsideAsSaid(db: DatabaseSync, jobId: string, text: string, no
   if (!row || REPAIR_STEP.test(row.step)) return;
   const queues = new QueueStore(db);
   if (queues.current(row.queue)?.batch !== row.batch) return;
-  queues.progress(row.queue, row.step, { state: 'skipped', note: taken(note), tooBig: true }, now);
+  // Both or neither: a step set aside without its mark would wait for somebody to read its words.
+  db.exec('SAVEPOINT too_big');
+  try {
+    queues.progress(row.queue, row.step, { state: 'skipped', note: taken(note), tooBig: true }, now);
+  } catch (e) {
+    db.exec('ROLLBACK TO too_big');
+    console.error(`${row.step} was not set aside as too big: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  db.exec('RELEASE too_big');
 }

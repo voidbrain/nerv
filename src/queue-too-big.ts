@@ -14,8 +14,9 @@ import { agentHoursOf, markedHours } from './queues.ts';
 /** The line of a job's last message that says it, for an agent without the queue's tool: this word, then why. */
 export const TOO_BIG_LINE = 'NERV-TOO-BIG';
 
-/** Words that say it without the mark. */
-const SAYS_TOO_BIG = /\btoo (?:big|large)\b/i;
+/** Words that say it of the step without the mark; a file or a picture may be too large. */
+const SAYS_TOO_BIG =
+  /\btoo (?:big|large) for (?:one|a|a single) job\b|(?:^|[.:;,] *)(?:(?:it|this|(?:the|this) step) is )?too (?:big|large)\b/i;
 
 /** Whether the progress carries the mark, or why it is refused; `mark` is how this way in writes it. */
 export function tooBigMark(step: string, state: string, note: string | null, tooBig: boolean, mark: string): boolean {

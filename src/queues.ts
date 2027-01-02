@@ -117,7 +117,7 @@ export function skipMark(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNo
 /** F-185-T79: the agent hours (`agentHoursOf`) in such a mark; null when it has none. */
 export function markedHours(mark: string): number | null {
   const at = JSON.parse(mark) as unknown[];
-  const hours = at[5] ?? at[7];
+  const hours = at[3] ?? at[7];
   return typeof hours === 'number' ? hours : null;
 }
 
