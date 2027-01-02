@@ -85,6 +85,20 @@ describe('F-185-T69 a step for a session is left out of a queue', () => {
     assert.deepEqual(generateQueue([forSession, forQueue, later, after], { queues: [] }).steps, [QUEUE, after.id]);
   });
 
+  it('no milestone stands under the steps for a session, also one that lands after every dated group', () => {
+    const now = Date.parse('2027-01-04T09:00:00Z');
+    const day = 86_400_000;
+    // Starts tomorrow and ends weeks later, so its area lands after the only dated group.
+    const long = node(QUEUE, { area: 'pumps', parent: 'F-001' });
+    const items = [{ id: QUEUE, start: now + day, end: now + 40 * day }] as never;
+    for (const by of ['day', 'week', 'month'] as const) {
+      const { groups, milestones } = riverPool([forSession, long], [], items, now, [], by);
+      assert.equal(groups.at(-1)!.id, 'session', by);
+      assert.ok(milestones.length, by);
+      assert.deepEqual([...new Set(milestones.map((m) => m.group))], [groups[0]!.id], by);
+    }
+  });
+
   it('the River’s pool puts it under no time, and the words are the same wherever they stand', () => {
     const now = new Date(2030, 0, 8, 9).getTime();
     const items = [SESSION, QUEUE].map((id) => ({ id, start: now, workEnd: now + 3_600_000 }));
