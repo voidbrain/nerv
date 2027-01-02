@@ -30,6 +30,11 @@ export const KEEPERS: readonly (readonly [en: string, it: string])[] = [
   ['Finished steps are not closed.', 'Dei passi finiti non sono chiusi.'],
   ['Security alerts are open.', 'Ci sono avvisi di sicurezza aperti.'],
   ['Waits on work that is done: {0}', 'Aspetta un lavoro già fatto: {0}'],
+  ['A step is too big for one job: {0}.', 'Un passo è troppo grande per un solo lavoro: {0}.'],
+  [
+    'A step is too big for one job, {0} times now: {1}.',
+    'Un passo è troppo grande per un solo lavoro, già {0} volte: {1}.',
+  ],
   ['A built step waits for its look since {0}: {1}.', 'Un passo costruito aspetta di essere guardato dal {0}: {1}.'],
   ['The step graph was not read.', 'Il grafo dei passi non è stato letto.'],
   ['The step graph does not have this project.', 'Il grafo dei passi non ha questo progetto.'],

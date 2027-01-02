@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join, resolve as resolvePath } from 'node:path';
+import type { askReach } from './agy-reach.ts';
 
 /**
  * B-493-T15: agy's program file, and the one way to start it that can open no browser: for its limits (B-439-T09) and for
@@ -96,6 +97,8 @@ export interface AgySandbox {
   sandboxExec?: string;
   /** The programs agy may start: macOS's keychain command, where its sign-in is kept. */
   mayRun?: readonly string[];
+  /** How NERV asks macOS what the canary reaches beside files (B-493-T19). */
+  reach?: typeof askReach;
 }
 
 export interface AgyUsageCall extends AgySandbox {
