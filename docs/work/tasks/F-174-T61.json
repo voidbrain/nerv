@@ -18,9 +18,13 @@
     "F-174-T03"
   ],
   "resources": [
-    "src/**",
-    "web/src/**",
-    "test/**",
+    "src/terminal-mac-open.ts",
+    "src/terminal-routes.ts",
+    "src/terminal-guard.ts",
+    "web/src/terminal-window.ts",
+    "web/src/terminal-screen-words.ts",
+    "test/terminal-mac-open.test.ts",
+    "test/terminal-mac-open.browser.mjs",
     "docs/decisions/coding-mac-terminal.md"
   ],
   "capabilities": [
