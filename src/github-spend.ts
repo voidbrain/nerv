@@ -80,7 +80,7 @@ export class GithubSpend {
 
   private append(line: Line): void {
     try {
-      appendFileSync(this.file, `${JSON.stringify(line)}\n`);
+      appendFileSync(this.file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
     } catch {
       // counting never breaks a question
     }
@@ -117,7 +117,7 @@ export class GithubSpend {
     const recent = lines.filter((l) => l.at > since);
     try {
       if (statSync(this.file).size > MAX_BYTES)
-        writeFileSync(this.file, recent.map((l) => `${JSON.stringify(l)}\n`).join(''));
+        writeFileSync(this.file, recent.map((l) => `${JSON.stringify(l)}\n`).join(''), { mode: 0o600 });
     } catch {
       // cutting back is for the next read
     }
