@@ -518,7 +518,7 @@
     let late = false;
     const read = (async () => { while (polling && !late) await pause(50); if (!late) await poll(); })();
     await Promise.race([read, pause(5000)]); late = true;
-    deciding -= 1;
+    deciding -= 1; needsMoved = performance.now(); // the buttons are free: a moment from here
   }
   window.decide = async function (apId, decision) {
     const payload = decision === "use-fix" ? { decision: "approve", useSuggestedFix: true } : { decision };

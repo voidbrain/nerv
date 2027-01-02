@@ -225,7 +225,7 @@ export class HomeNeeds {
 
   protected readonly asked = computed(() => this.feed.history()?.questions.length ?? 0);
 
-  protected readonly steady = new SteadyCards(this.cards);
+  protected readonly steady = new SteadyCards(this.cards, this.approvals.busy);
 
   constructor() {
     this.approvals.note.set(null);

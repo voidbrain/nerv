@@ -265,8 +265,8 @@ export class NeedsPanel {
     needCards(this.feed.approvals(), this.feed.sorties(), this.language(), this.eva()),
   );
   protected readonly asked = computed(() => this.feed.history()?.questions.length ?? 0);
-  protected readonly steady = new SteadyCards(this.cards);
   protected readonly busy = this.approvals.busy;
+  protected readonly steady = new SteadyCards(this.cards, this.busy);
   protected readonly armed = signal<{ id: string; decision: 'approve' | 'reject' } | null>(null);
   protected readonly note = this.approvals.note;
   private armTimer: ReturnType<typeof setTimeout> | undefined;

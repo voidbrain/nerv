@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-599-T02",
+  "parent": "B-599",
+  "title": "A card takes a press only after it has stood there for a moment",
+  "goal": "A card takes a press only after it has stood there for a moment",
+  "status": "implemented",
+  "acceptance": [
+    "A press decides only the card that stood under it when the pointer went down, unchanged and in place for a moment, also where no card stood before, after a slow answer and when what stands above moves it",
+    "2027-01-02, measured on Home and /full with real pointer events 200 to 2400 ms apart: a card that came where none stood, or into the place of the last one, took a press 114 ms after it was drawn. Now every coming, going or change of a card, the end of a decision and a card's change of place start the moment again; the very first drawing of a list does not, there is no card before it. The same on the old dashboard. Not tried: a real phone. Not changed: a press 700 ms or more after the next card stands there decides it, as a press on purpose. Left: CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/steady-cards.ts",
+    "web/public/dashboard/dashboard.js",
+    "web/public/dashboard/live.js",
+    "test/fixtures/double-press.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Left: CI",
+    "reviewed": "2027-01-02",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

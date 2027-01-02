@@ -49,6 +49,19 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         await page('Page.navigate', { url: origin + path + '#code=' + login.code });
         await until(`!!document.querySelector('nerv-needs-panel, nerv-home-needs, #needs-list')`, 30000);
 
+        /** The cards say the same in the same place for a second: a title can come after its card, and starts the wait again. */
+        const still = async () => {
+          let last = '';
+          let since = performance.now();
+          for (const end = since + 20000; performance.now() - since < 1000; await pause(50)) {
+            assert.ok(performance.now() < end, 'the cards never stand still');
+            const now = await evaluate(
+              `JSON.stringify([...document.querySelectorAll('${cards}')].map((c) => [c.textContent, Math.round(c.getBoundingClientRect().top + scrollY)]))`,
+            );
+            if (now !== last) since = performance.now();
+            last = now;
+          }
+        };
         /** Three cards on the page, whatever is left of the ones before. */
         const three = async () => {
           for (const a of await store.approvals(20))
@@ -67,7 +80,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
             20000,
           );
           await evaluate(`document.querySelector('${cards}').scrollIntoView({ block: 'center' })`);
-          await pause(1000);
+          await still();
         };
         /** A new card, by id. */
         const card = async (/** @type {string} */ title) => {
@@ -90,7 +103,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
             20000,
           );
           await evaluate(`document.querySelector('${cards}').scrollIntoView({ block: 'center' })`);
-          await pause(1000);
+          await still();
         };
         const spot = (/** @type {string} */ button) =>
           evaluate(
@@ -117,16 +130,28 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
           });
           if (!autoRepeat) await page('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode });
         };
-        /** At each of these moments presses the button that is first on the page then; says how many cards are left. */
+        /**
+         * At each of these moments presses the button that is first on the page then; says how many cards are left.
+         * On a busy machine a press can come late, and one 700 ms after the card before it is a press on purpose: when
+         * two presses may have been that far apart, the trial starts again.
+         */
         const presses = async (/** @type {number[]} */ moments, press = click, button = approve) => {
-          await three();
-          const start = performance.now();
-          for (const moment of moments) {
-            await pause(Math.max(0, start + moment - performance.now()));
-            await press(await spot(button));
+          for (let tries = 0; tries < 5; tries++) {
+            await three();
+            const start = performance.now();
+            let before = start;
+            let late = false;
+            for (const [i, moment] of moments.entries()) {
+              await pause(Math.max(0, start + moment - performance.now()));
+              const now = performance.now();
+              await press(await spot(button));
+              late ||= i > 0 && moment - moments[i - 1] < 700 && performance.now() - before >= 700;
+              before = now;
+            }
+            await pause(1500);
+            if (!late) return waiting();
           }
-          await pause(1500);
-          return waiting();
+          return assert.fail('this machine is too slow to press twice within 700 ms');
         };
 
         for (const gap of GAPS) assert.equal(await presses([0, gap]), 2, `two presses ${gap} ms apart`);
@@ -189,7 +214,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         await click(await spot(reject));
         for (let n = 0; n < 40 && (await waiting()) === left; n++) await pause(50);
         assert.equal(await waiting(), left - 1, 'a card can be decided after a failed refresh');
-        // B-670: a card that has just come, where no card stood, takes no press: a finger still there was meant for
+        // B-599: a card that has just come, where no card stood, takes no press: a finger still there was meant for
         // the one that is gone. The same press a moment later does decide it.
         await one();
         await click(await spot(approve));
@@ -218,15 +243,19 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         assert.equal(await waiting(), 2, 'a press as the buttons come back after a slow answer');
         await evaluate(`window.slowAnswer = 0`);
 
-        // Something above the cards goes, and the second card's button comes where the first one's was.
+        // Something above the cards goes, and they all move up. The page may scroll itself back at once, so the press goes
+        // where the first card's button stands then, and the case says first that it does.
         await three();
-        await evaluate(`{ const [a, b] = document.querySelectorAll('${cards}'), gap = document.createElement('div');
-          gap.id = 'gone-soon'; gap.style.height = b.getBoundingClientRect().top - a.getBoundingClientRect().top + 'px';
-          a.parentElement.insertBefore(gap, a); a.scrollIntoView({ block: 'center' }); }`);
+        await evaluate(`{ const a = document.querySelector('${cards}');
+          a.parentElement.style.paddingTop = '300px'; a.scrollIntoView({ block: 'center' }); }`);
         await pause(1500);
-        const where = await spot(approve);
-        await evaluate(`document.querySelector('#gone-soon').remove()`);
-        await click(where);
+        const moved = await evaluate(`(() => { const a = document.querySelector('${cards}'), b = a.querySelector('${approve}');
+          const before = a.offsetTop; a.parentElement.style.paddingTop = '';
+          b.scrollIntoView({ block: 'center' });
+          const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+          return { x, y, up: before - a.offsetTop, under: b.contains(document.elementFromPoint(x, y)) }; })()`);
+        assert.ok(moved.up >= 200 && moved.under, `the card moved and its button is under the pointer: ${JSON.stringify(moved)}`);
+        await click({ x: moved.x, y: moved.y });
         await pause(1500);
         assert.equal(await waiting(), 3, 'a card that has just moved up under the pointer');
         assert.deepEqual(errors, [], 'no page errors');

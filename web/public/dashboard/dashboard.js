@@ -454,26 +454,26 @@ function healthIssues() {
 }
 
 /* ================= RENDER: needs you ================= */
-/* B-599: a decision takes one card. When a card goes, the next one moves under the pointer (its button is the same
-   element with a new id), so a press counts only when it began on the card it decides, no decision runs, and the cards
-   have stood still for a moment since they were drawn. */
-var needsOrder = "", needsMoved = -Infinity, needsPress = null, deciding = 0; // var: renderNeeds may run before this line
+/* B-599: a decision takes one card. A press counts only when it began on the card it decides, no decision runs, and
+   that card has stood there for a moment: since a card last came or went, the answer came, and it last changed place. */
+var needsOrder = null, needsMoved = -Infinity, needsPress = null, deciding = 0, needsAt = {}; // var: renderNeeds may run before this line
 function needsSettled(at) {
   if (at - needsMoved >= 700) return true;
   needsMoved = Math.max(needsMoved, at); return false;
 }
 function mayDecide(button, at) {
   const press = needsPress; needsPress = null;
-  return !deciding && (!press || press.key === (button.dataset.ap || button.dataset.ids)) && needsSettled(press ? press.at : at);
+  return !deciding && (!press || (press.key === (button.dataset.ap || button.dataset.ids) && press.at - press.moved >= 700)) && needsSettled(press ? press.at : at);
 }
+function needsSpot(card) { let y = 0; for (let e = card; e; e = e.offsetParent) y += e.offsetTop; const id = card.dataset.card, was = needsAt[id]; if (!was || was.y !== y) needsAt[id] = { y, at: was ? performance.now() : -Infinity }; return needsAt[id].at; } setInterval(() => document.querySelectorAll("#needs-list [data-card]").forEach(needsSpot), 200);
 document.addEventListener("pointerdown", e => {
   const b = e.target.closest && e.target.closest("[data-ap],[data-ids]");
-  needsPress = b ? { key:b.dataset.ap || b.dataset.ids, at:e.timeStamp } : null;
+  const card = b && b.closest("[data-card]"); needsPress = b ? { key:b.dataset.ap || b.dataset.ids, at:e.timeStamp, moved: card ? needsSpot(card) : -Infinity } : null;
 }, true);
 function renderNeeds() {
   const order = state.approvals.map(ap => ap.id).join(" ");
-  if (needsOrder && order !== needsOrder) needsMoved = performance.now();
-  needsOrder = order;
+  if (needsOrder !== null && order !== needsOrder) needsMoved = performance.now();
+  if (order || needsOrder !== null) needsOrder = order;
   const box = document.getElementById("needs-list");
   setText(document.getElementById("needs-count"), state.approvals.length);
   if (!state.approvals.length) { patchHTML(box, "<div class='muted small'>Nothing needs you. When an action needs your yes, its card appears here with the exact action, why it stopped and when it expires: answer here, with the keys a and r, or on Telegram.</div>"); return; }
