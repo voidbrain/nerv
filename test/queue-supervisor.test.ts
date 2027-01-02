@@ -549,6 +549,30 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.match(h.status(1).wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(Q-02\)/);
   });
 
+  it('B-667-T01: a step in the batch of a removed queue holds no other queue', async () => {
+    const h = harness({ nodes: [node(A1, { dependsOn: [B1] }), node(B1)] });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [B1]);
+    h.queues.remove(2);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.status(1).waiting.filter((w) => w.queue === 2).length, 0);
+    assert.doesNotMatch(h.status(1).wait ?? '', /Q-02/);
+  });
+
+  it('B-667-T01: a step that a queue set aside holds no other queue', async () => {
+    const h = harness({ nodes: [node(A1, { dependsOn: [B1] }), node(B1)] });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [B1]);
+    h.queues.progress(2, B1, { state: 'skipped', note: 'invented: too big' });
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.status(1).waiting.filter((w) => w.queue === 2).length, 0);
+    assert.doesNotMatch(h.status(1).wait ?? '', /Q-02/);
+  });
+
   it('the batch ends when no open step is left: its grant ends', async () => {
     const h = harness({ queues: 1 });
     h.queues.freeze(1, [A1]);
