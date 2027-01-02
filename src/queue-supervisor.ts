@@ -81,7 +81,8 @@ import { DISK_MIN_FREE_GB, DiskHold } from './queue-disk.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
-import { endedJob, endedWords, justEnded, lateEnd, livePr, toLeave, unsettled, type EndedWait } from './ended-job.ts';
+import { endedJob, endedWords, lateEnd, unsettled, type EndedWait } from './ended-job.ts';
+import { LatePrs, settleEnded } from './queue-ended.ts';
 import { toVerify } from './step-state.ts';
 import { busyText, jobWaitText, numberLine, prWaitText, type JobWait } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
@@ -571,6 +572,7 @@ export class QueueSupervisor {
     number,
     { batch: number; until: number; ms: number; graph: string | null; count: number; why: string }
   >();
+  private readonly latePrs = new LatePrs();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
   /** F-260-T01: this pass's read, whether the queues hold for GitHub, and whether the log already said it is unread. */
@@ -745,6 +747,7 @@ export class QueueSupervisor {
     this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
     this.busyRead = undefined;
+    await this.latePrs.pass(this.deps.db, this.deps.branchPrs, this.words, now, this.say.bind(this));
     this.nightlySweep(now);
     await this.closeOldCards(now);
     const lowGB = this.disk.check(now);
@@ -1915,35 +1918,11 @@ export class QueueSupervisor {
         continue;
       }
       // A stop by the owner is never retried. A job that goes on after its limit is waited for, then goes on (B-614).
-      // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
-      if (last?.state === 'ended' && (last.notified === null || justEnded(last.ended, ctx.now))) {
-        // B-441-T11: an open or merged PR of the job's own branch marks it done; a reopened step's older PR never does.
-        const nodes = await ctx.graph();
-        const node = nodes?.find((n) => n.id === s.step);
-        let own: readonly number[] = [];
-        try {
-          if (node) own = (await this.deps.branchPrs?.(node.repo, `coding/${last.jobId}`)) ?? [];
-        } catch {
-          // B-441-T17: gh did not answer: the job stays unmarked and the next pass checks again.
-          continue;
-        }
-        const first = this.store.grants.markNotified(last.jobId, ctx.now);
-        const pr = livePr(own, node?.prs);
-        if (pr) {
-          const line = this.words.fromPr(queueName(queue), s.step, pr);
-          this.store.progress(queue, s.step, { state: 'done', pr, note: line }, ctx.now, nodes ?? undefined);
-          this.say(line, 'debug', () => {});
-        } else if (first)
-          this.sayOfJob(
-            this.words.unreported(queueName(queue), s.step),
-            'info',
-            () => this.store.current(queue)?.steps.some((e) => e.step === s.step && e.state === 'open') ?? false,
-          );
-      }
-      const graph = late ? await ctx.graph() : null;
-      if (graph && toLeave(s.step, graph)) {
-        this.store.progress(queue, s.step, { state: 'skipped', note: this.words.letGo(last!.jobId) }, ctx.now, graph);
-        left = true;
+      // B-437-T01, B-666: a job that ended with its step still open reported nothing.
+      if (last?.state === 'ended') {
+        const told = { say: this.say.bind(this), sayOfJob: this.sayOfJob.bind(this), branchPrs: this.deps.branchPrs };
+        const of = { store: this.store, words: this.words, queue, step: s.step, last, over: late === 'over' };
+        if (await settleEnded({ ...of, ...told, now: ctx.now, graph: ctx.graph })) left = true;
         continue;
       }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).

@@ -53,20 +53,22 @@ export function toLeave(step: string, nodes: readonly { id: string; state: strin
 /** The supervisor's own words for a job that did not report its step. */
 export const endedWords = {
   en: {
-    tried: 'job ended, step still open: a coding session finishes it; nothing for you to press',
+    tried:
+      'job ended, step still open: NERV waits 10 minutes for its pull request, then leaves the step out and goes on; no session is started for it',
     look: (steps: string) => `${steps} is implemented: needs a look at the running NERV`,
     unreported: (letter: string, step: string) =>
-      `${letter}: the job on ${step} ended without reporting its step: it is still open; a coding session finishes it; nothing for you to press.`,
+      `${letter}: the job on ${step} ended without reporting its step: it is still open. NERV waits 10 minutes for its pull request, then leaves the step out and goes on; no session is started for it.`,
     letGo: (job: string) =>
       `job ended, step still open. NERV leaves the step out and goes on; it comes back when its record or its pull request changes; nothing for you to press (coding/${job})`,
     fromPr: (letter: string, step: string, pr: number) =>
       `${letter}: the job on ${step} ended without reporting; marked done from its PR #${pr}.`,
   },
   it: {
-    tried: 'job finito, passo ancora aperto: lo finisce una sessione di lavoro; tu non devi premere nulla',
+    tried:
+      'job finito, passo ancora aperto: NERV aspetta 10 minuti la sua pull request, poi lascia fuori il passo e va avanti; nessuna sessione parte per lui',
     look: (steps: string) => `${steps} è implementato: serve uno sguardo a NERV in esecuzione`,
     unreported: (letter: string, step: string) =>
-      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto; lo finisce una sessione di lavoro; tu non devi premere nulla.`,
+      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. NERV aspetta 10 minuti la sua pull request, poi lascia fuori il passo e va avanti; nessuna sessione parte per lui.`,
     letGo: (job: string) =>
       `job finito, passo ancora aperto. NERV lascia fuori il passo e va avanti; torna quando cambia il suo record o la sua pull request; tu non devi premere nulla (coding/${job})`,
     fromPr: (letter: string, step: string, pr: number) =>
@@ -109,7 +111,7 @@ export function packageMissing(
 
 /**
  * F-185-T52: what steps whose job ended wait for. An implemented step waits for a look at the running NERV (the
- * owner's); any other waits for a session that finishes it (B-666: never the owner).
+ * owner's); any other is left out when no pull request comes (B-666: never put on the owner).
  */
 export function unsettled(
   steps: readonly string[],
@@ -163,7 +165,7 @@ function packageCard(db: DatabaseSync, jobId: string) {
     | undefined;
 }
 
-/** Null: the job only did not report its step, which a session finishes (`tried`, `unreported`). */
+/** Null: the job only did not report its step (`tried`, `unreported`). */
 export function endedJob(
   db: DatabaseSync,
   job: QueueJob,

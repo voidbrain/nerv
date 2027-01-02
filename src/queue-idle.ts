@@ -63,7 +63,7 @@ export type QueueCause =
   // The job of a step ended in a way that only the owner settles, and no fault of NERV: a limit whose end is unknown, a
   // step out of time, a fix without its test.
   | 'run-stopped'
-  /** B-666: a job ended and its step is still open: a session finishes it. */
+  /** B-666: a job ended and its step is still open: the queue lets it go. */
   | 'unfinished'
   // F-185-T52: the step is implemented and only waits for a look at the running NERV, which is the owner's.
   | 'look'

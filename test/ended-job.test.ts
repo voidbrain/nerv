@@ -282,8 +282,8 @@ describe('B-640-T01 a job that ended with its step still open', () => {
       const again = h.jobs.list().find((j) => j.jobId !== job)!;
       await h.jobs.settled(again.jobId);
       await h.tick();
-      // B-666 changed this deliberately: a session finishes the step.
-      assert.match(h.status().wait!, /a coding session finishes it; nothing for you to press/);
+      // B-666 changed this deliberately: the step is left out when no pull request comes.
+      assert.match(h.status().wait!, /leaves the step out and goes on/);
     });
 
   it('leaves the step out when the install fails after the yes', async () => {
@@ -309,12 +309,12 @@ describe('B-640-T01 a job that ended with its step still open', () => {
       assert.doesNotMatch(h.status().wait!, NOT_YOURS);
     });
 
-  // B-666: a session finishes such a step, so neither the River nor the message puts it on the owner.
+  // B-666: nothing is the owner's to press on such a step, so neither the River nor the message puts it on him.
   for (const [language, said, noted] of [
-    ['en', /a coding session finishes it; nothing for you to press/, /ended without reporting its step/],
-    ['it', /lo finisce una sessione di lavoro; tu non devi premere nulla/, /finito senza riportare il suo passo/],
+    ['en', /leaves the step out and goes on/, /ended without reporting its step/],
+    ['it', /lascia fuori il passo e va avanti/, /finito senza riportare il suo passo/],
   ] as const)
-    it(`puts a job that only did not report its step on a session, not on the owner, in ${language}`, async () => {
+    it(`puts a job that only did not report its step on an agent, not on the owner, in ${language}`, async () => {
       const h = setup('I looked at it.', { language });
       await h.firstJob();
       await h.tick();
